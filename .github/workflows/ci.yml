@@ -169,8 +169,11 @@ jobs:
           /tmp/exam-archive-venv/bin/python scripts/exams/test_archive.py
 
       # Node is used only for dependency-free tests; production is a single HTML file.
+      # audit-scripts.test.mjs pins the two independent data-audit scripts
+      # (exam hash completeness + vocabulary structured pairs) whose regression
+      # controls fail when the audited checks are removed.
       - name: Run static app logic, scoring and single-file tests
-        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js
+        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs
 
       - name: Verify browser shard partition, failure capture and workflow-injection scanning
         run: |

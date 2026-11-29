@@ -298,19 +298,22 @@ test('scanner CLI exits 2 with a loud message when no YAML parser is available (
   const dir = await mkdtemp(join(tmpdir(), 'scanner-noparser-'));
   try {
     // Deleting NODE_PATH is NOT enough to hide yaml: createRequire resolves
-    // modules by walking up from the script's own directory, so a developer
-    // who followed the CLI's own instruction (`npm install yaml@2.9.1` in the
-    // repository) would have the parser discovered through <repo>/node_modules
-    // and the child would run the parsed scan instead of refusing. Running a
-    // COPY of the scanner from a temp dir moves the whole module-search chain
-    // outside the repository (tmpdir -> /tmp -> /), so the parser is genuinely
-    // absent. The scanner is self-contained (node: builtins + 'yaml' only),
-    // and main() exits 2 before any repo-relative work, so the copy is safe.
+    // modules by walking up from the script's own directory (so a developer
+    // who followed the CLI's own instruction — `npm install yaml@2.9.1` in the
+    // repository — would have the parser discovered through
+    // <repo>/node_modules), and Node ALSO searches global module directories
+    // ($HOME/.node_modules, $HOME/.node_libraries, $NODE_PATH-style prefixes)
+    // that a copied script still reaches. `--no-global-search-paths` (available
+    // since Node 21; CI pins Node 22, verified) disables that global walk, and
+    // the temp-dir copy moves the directory walk outside the repository —
+    // together the parser is genuinely undiscoverable. The scanner is
+    // self-contained (node: builtins + 'yaml' only), and main() exits 2 before
+    // any repo-relative work, so the copy is safe.
     const cli = join(dir, 'scan_workflow_injection.mjs');
     await copyFile(fileURLToPath(new URL('../scripts/scan_workflow_injection.mjs', import.meta.url)), cli);
     const env = { ...process.env };
     delete env.NODE_PATH; // force the parser-less environment
-    const child = spawn(process.execPath, [cli], { env, cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, ['--no-global-search-paths', cli], { env, cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
     let stderr = '';
     child.stderr.on('data', (chunk) => { stderr += chunk; });
     const code = await new Promise((resolve) => child.on('exit', (c) => resolve(c)));
