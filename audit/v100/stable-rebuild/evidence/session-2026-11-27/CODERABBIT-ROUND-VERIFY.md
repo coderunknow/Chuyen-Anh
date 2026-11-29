@@ -173,5 +173,7 @@ Post-fix battery on `2c1a7d0`: Node suite **361/361** (parser mode, 0 skip) and 
 suite totals Node 363/363 + 361/2-skip fallback, mutants 14/14 + 7/7 + D-SR1 OK;
 `audit-scripts.test.mjs` in BOTH `ci.yml` and `deploy.yml`. CI on the final head
 `c8a9f2f` (run `46252799918`) and the Phase-8 manual review remain PENDING on the
-GitHub-hosted runner starvation episode; 13-item report:
+GitHub-hosted runner starvation episode (observed continuously 07:06→12:23 UTC
+2026-11-29: run `46253482010` sat in `pending` from 10:40:34 with all 16 jobs
+queued and none ever dispatched); 13-item report:
 `evidence/session-2026-11-27/ROUND10-FINAL-REPORT.md`.
