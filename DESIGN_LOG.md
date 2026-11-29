@@ -2895,3 +2895,22 @@ and all work landed on top of it.
   exam core 106/6,708/3,292/0/0, gates held.
 - No merge, no tag, no release, no Pages/Vercel/Supabase change, no
   production telemetry POST, no protected-file edits; logs append-only.
+
+## 2026-11-29 — Round 10: audit-tool hardening (F-01/F-02/F-03) design notes
+
+- `independent_exam_audit.mjs` now mirrors the production builder's BOTH-hashes
+  contract: `isWellFormedHash` (`/^[0-9a-f]{64}$/`) on `promptSha256` AND
+  `optionsSha256`; incomplete entries are verdict-failing and never counted as
+  checked; orphan curated papers fail the verdict. Exports (`sha`,
+  `canonicalOptions`, `auditExamData`) plus a `realpathSync` main-guard make the
+  script importable by its regression suite without side effects.
+- `independent_vocab_deep_audit.mjs` replaces the compound `word|meaning` key
+  with structured pairs and `Map<word, Set<meaning>>` — escaped pipes inside
+  meanings survive; distinct-pair / distinct-meaning / word-duplicate checks
+  operate on full values (the vocabulary parser preserves escaped `|`).
+- The workflow-injection scanner's no-parser CLI control now spawns the child
+  with `--no-global-search-paths` on a tmp-dir copy: Node ≥ 21 documents the
+  flag; CI pins Node 22. `NODE_PATH` deletion alone provably cannot hide a
+  globally installed `yaml` (`$HOME/.node_modules` walk).
+- Data unchanged: APP_VERSION `v1.0.0`, DEPLOY_HOLD `v1.0.0-rc11`, no schema,
+  scoring, grading or data-format changes in this round.

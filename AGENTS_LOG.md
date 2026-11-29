@@ -2067,3 +2067,24 @@ Final state, stated precisely to avoid a self-referential chase:
   lockless host, clean-tree scan 0 findings both modes, probe batteries
   0 flags, exam core 106/6,708/3,292/0/0.
 - No merge/tag/release/deploy; protected files untouched; logs append-only.
+
+## Round 10 — final independent audit remediation (2026-11-29, head `f95c953`)
+
+- Final independent audit of PR #88 (base `948f6f9`, then-head `85d0884`): fixed
+  the three known findings with tests-first fail-verification — F-01 both-hashes
+  completeness in `independent_exam_audit.mjs` (removal control: 4 negative
+  tests fail), F-02 structured `{word, meaning}` pairs in
+  `independent_vocab_deep_audit.mjs` (removal control: 5 escaped-pipe tests
+  fail), F-03 `--no-global-search-paths` isolation in the no-parser scanner
+  control (removal control: planted global yaml@2.9.1 flips the test to fail).
+- New `tests/audit-scripts.test.mjs` (16 tests) wired into the `ci.yml` checks
+  list; 7 open review threads replied with evidence and resolved.
+- Fresh multi-pass audit of the 97-file cumulative diff: doc drift fixed
+  (DEFECTS R3-3 semantics, current Node totals 316 → 332 in CHANGELOG +
+  readiness tables); scanner adversarial probes identical across both parser
+  paths; data-integrity gates re-run exit 0; release/deploy gates held.
+- Battery at this head: Node 361/361 parsed (0 skip) + 360/1 documented skip
+  fallback, Python 307 OK (9 env skips), archive 5/5, mutants 14/14 + D-SR1 OK,
+  shard check OK, sense-sources 4844/4084 exit 0.
+- No merge, no tag, no release, no Vercel/Supabase change, no production
+  telemetry POST, no protected-file edits; logs append-only.
