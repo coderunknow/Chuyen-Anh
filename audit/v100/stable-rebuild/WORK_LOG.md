@@ -452,3 +452,32 @@ literal-only include merge preserved as safe. Register: Round 4 table in
    pathname bug, committed runnable reproduction helpers (with a count-pinning
    regression), and corrected six documentation claims.
 4. Count gates re-synced: telemetry-api 20 → Node 316; python 307; totals 312/316.
+
+### Session 10 addendum 2 (2026-11-29) — final independent audit: F-01/F-02/F-03 remediation with fail-verification + round 9/10 thread closure
+
+1. Baseline re-fetched: #88 base `948f6f9`, head `85d0884` (26 commits, 96 files),
+   CI `46159019967` SUCCESS 16/16; 7 open threads (F-01/F-02/F-03 + 4 round-9).
+2. Round-9 items were already fixed at `85d0884`; re-verified each in source and
+   replied with code pointers (threads resolved 2026-11-29).
+3. F-01 (`independent_exam_audit.mjs`): BOTH hashes now required and well-formed
+   (missing/null/empty/malformed = incomplete → verdict fails, never counted as
+   checked), re-derived against re-parsed data; orphan curated papers fail the
+   verdict. Real data: 2146 checked / 0 incomplete / 0 mismatch.
+4. F-02 (`independent_vocab_deep_audit.mjs`): structured `{word, meaning}` pairs
+   replace the compound key + `split('|')`, so escaped pipes survive; distinct-pair,
+   distinct-meaning and word-duplicate checks operate on full meanings.
+   Real data: defectCount=0 (8,852 rows / 8,928 senses).
+5. F-03 (`workflow-injection-scan.test.mjs`): no-parser child now runs with
+   `--no-global-search-paths` (Node ≥ 21; CI pins 22) on a tmp-dir copy — the
+   global-yaml discovery gap was PROVEN with a planted yaml@2.9.1 in a fake HOME
+   (exit 1 without the flag vs exit 2 with it) before fixing.
+6. New `tests/audit-scripts.test.mjs` (16 tests) pins both audit scripts; wired
+   into the explicit CI checks list in `ci.yml`. Fail-verification: removing the
+   F-01 completeness gate fails exactly its 4 negative controls; restoring the
+   compound split fails exactly the 5 escaped-pipe controls; dropping the
+   isolation flag under the planted parser fails the no-parser control.
+7. Battery on `2c1a7d0`: Node 361/361 (parser mode) + 360/1 documented skip
+   (fallback), Python 307 (9 env skips), archive 5/5, shard check OK, mutants
+   14/14 + D-SR1 controls OK, `audit_sense_sources.py --check` exit 0
+   (4844/4084), release/deploy gates exit 0 (both held). All 7 threads replied
+   (cids 4730401337…4730402313) and resolved; CI on the new head: `46235691546`.
