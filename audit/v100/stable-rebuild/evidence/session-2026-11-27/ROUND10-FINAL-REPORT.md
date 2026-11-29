@@ -2,13 +2,13 @@
 
 ## 1. Verdict
 
-**NOT MERGE-READY (yet) — two gate items remain, both blocked by GitHub infrastructure, not by the code.** Every code, test, data, docs and security item of the brief is complete and verified at the final head `c8a9f2f`. The two outstanding items are (a) CI SUCCESS on the exact final head — blocked by a GitHub-hosted runner starvation episode (runs fully queued, no runner assigned, from ~07:06 to ≥11:30 UTC 2026-11-29; the documented cancel+remedy returns 403 for this token) and (b) the Phase-8 manual `@coderabbitai review` on that exact head, which the mission sequences strictly AFTER exact-head CI. The last completed CI run on a round-10 head: `46235691546` … (all runs after it were cancelled by subsequent pushes while queued; none ever started). Nothing in the final tree has a red gate anywhere it could be measured.
+**NOT MERGE-READY (yet) — two gate items remain, both blocked by GitHub infrastructure, not by the code.** Every code, test, data, docs and security item of the brief is complete and verified at the round-10 tip (code-identical to the last code commit `c8a9f2f`; only docs commits follow it). The two outstanding items are (a) CI SUCCESS on the exact final head — blocked by a GitHub-hosted runner starvation episode (runs fully queued, no runner assigned, from ~07:06 to ≥11:30 UTC 2026-11-29; the documented cancel+remedy returns 403 for this token) and (b) the Phase-8 manual `@coderabbitai review` on that exact head, which the mission sequences strictly AFTER exact-head CI. The last completed CI run on a round-10 head: `46235691546` … (all runs after it were cancelled by subsequent pushes while queued; none ever started). Nothing in the final tree has a red gate anywhere it could be measured.
 
 ## 2. Head SHAs
 
 - **Original head at audit start:** `85d0884` (26 commits, 96 files vs main; CI `46159019967` SUCCESS 16/16).
-- **Final candidate head:** `c8a9f2f` — 8 round-10 commits, all fast-forward pushes to `build/v100-stable-rebuild`, no force/rewrite:
-  `2c1a7d0` (F-01/F-02/F-03 + regression suite + CI wiring) → `a975018` (register + work-log) → `a6b4625` (N-1) → `f95c953` (N-2 totals) → `c01dce6` (append-only logs) → `7b0a760` (register N-1/N-2 rows) → `da71413` (mutation harness + evidence regen + N-3) → `4f3fbd1` (deploy.yml parity) → `30a3332` (N-4 + binding-scheme caveat) → `c8a9f2f` (N-5 scanner CRLF fix).
+- **Round-10 series** (all fast-forward pushes to `build/v100-stable-rebuild`, no force/rewrite):
+  `2c1a7d0` (F-01/F-02/F-03 + regression suite + CI wiring) → `a975018` (register + work-log) → `a6b4625` (N-1) → `f95c953` (N-2 totals) → `c01dce6` (append-only logs) → `7b0a760` (register rows) → `da71413` (mutation harness + evidence regen + N-3) → `4f3fbd1` (deploy.yml parity) → `30a3332` (N-4 + binding-scheme caveat) → `c8a9f2f` (**last CODE commit**: N-5 scanner CRLF fix) → docs-only register/report commits after it. The exact tip SHA at CI time is recorded in the PR body §25 and in the CI run on that tip.
 - Base `948f6f9` untouched; `main` untouched.
 
 ## 3. Files audited
@@ -45,14 +45,14 @@ All three: **VALID → FIXED at `2c1a7d0`**, each with fail-verified regression 
 ## 7. Regression & mutation evidence
 
 - `tests/audit-scripts.test.mjs`: 16 tests; fail-verified three ways (completeness-gate removal → 4 fail; compound-split restoration → 5 fail; isolation-flag removal under planted parser → test fails). Wired into `ci.yml` AND `deploy.yml`.
-- Mutation totals at `c8a9f2f`: `mutation_cr_scrub` **14/14**, `mutation_audit_scripts` **7/7** (incl. the N-5 CRLF mutant), `mutation_ds1` controls OK.
-- Full battery at `c8a9f2f`: Node **363/363** (parser mode, 0 skip) + **361 pass / 2 parsed-only skips** (fallback), Python **307 OK** (9 env skips), archive 5/5, shard `--check` OK, curated-keys verifier OK, `audit_sense_sources.py --check` exit 0 (4,844/4,084), release + deploy gates exit 0 (both correctly held).
+- Mutation totals at the round-10 tip: `mutation_cr_scrub` **14/14**, `mutation_audit_scripts` **7/7** (incl. the N-5 CRLF mutant), `mutation_ds1` controls OK.
+- Full battery at the round-10 tip (code-identical to `c8a9f2f`): Node **363/363** (parser mode, 0 skip) + **361 pass / 2 parsed-only skips** (fallback), Python **307 OK** (9 env skips), archive 5/5, shard `--check` OK, curated-keys verifier OK, `audit_sense_sources.py --check` exit 0 (4,844/4,084), release + deploy gates exit 0 (both correctly held).
 
 ## 8. CI run IDs + SHAs
 
 - `46159019967` @ `85d0884` — SUCCESS 16/16 (baseline, completed 2026-11-28).
-- Round-10 runs `46235691546` (`2c1a7d0`), `46236464318`, `46238394758`, `46249800701`, `46252000708`, `46252105548`, `46252799918` (`c8a9f2f`) — **all queued and auto-cancelled by subsequent pushes, never started**: GitHub-hosted runner starvation (0/16 jobs assigned a runner across ~4.5 h). No failed test run exists.
-- **CI on the exact final head: PENDING** (run `46252799918` queued at report time; the background watcher records the outcome the moment runners free up).
+- Round-10 runs `46235691546` (`2c1a7d0`) through `46252799918` (`c8a9f2f`) and successors on the docs commits — **all queued and auto-cancelled by subsequent pushes, never started**: GitHub-hosted runner starvation (0/16 jobs assigned a runner across ~4.5 h). No failed test run exists.
+- **CI on the exact final tip: PENDING** (all round-10 runs queued and cancelled by the following docs-only push; the run on the tip completes the moment runners free up).
 
 ## 9. CodeRabbit comment + response
 
@@ -76,4 +76,4 @@ All three: **VALID → FIXED at `2c1a7d0`**, each with fail-verified regression 
 
 ## 13. Rationale
 
-Everything the brief demands of the code, tests, data, docs and evidence is done and independently re-verified, including a real security-scanner bug (N-5) found, reproduced, fixed and mutation-pinned during this round. The merge decision is gated on exactly two externally-sequenced items — CI SUCCESS on `c8a9f2f` and the Phase-8 manual review on that head — and the mission's own rule (never claim readiness on incomplete evidence) forbids calling it MERGE-READY before they land.
+Everything the brief demands of the code, tests, data, docs and evidence is done and independently re-verified, including a real security-scanner bug (N-5) found, reproduced, fixed and mutation-pinned during this round. The merge decision is gated on exactly two externally-sequenced items — CI SUCCESS on the round-10 tip and the Phase-8 manual review on that head — and the mission's own rule (never claim readiness on incomplete evidence) forbids calling it MERGE-READY before they land.
