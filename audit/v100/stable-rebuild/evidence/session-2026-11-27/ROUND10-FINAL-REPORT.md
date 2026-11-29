@@ -29,6 +29,7 @@ The full cumulative diff vs `948f6f9` was re-audited fresh this round: **97 file
 | **N-5** | **Major (scanner correctness)** | `scripts/scan_workflow_injection.mjs` fallback | **CRLF-edited workflows scanned as ZERO findings in fallback mode** (trailing `\r` broke every run-header anchor; parsed walk flagged the same file) — reproduced with CRLF + lone-CR fixtures | FIXED + fail-verified + mutant |
 | N-6 | Minor (audit completeness) | `scripts/independent_exam_audit.mjs` | duplicate `(examId, questionId)` curated entries silently last-won in the audit's Map (builder + verifier reject them) | FIXED + fail-verified + 8th mutant |
 | **N-7** | Minor (privacy-doc precision) | `PRIVACY.md` (EN) | claimed the client HMAC "is never stored" — it IS persisted in `telemetry.rate_limits` (only the IP is never stored); retention wording made exact | FIXED |
+| N-11 | Minor (CI workflow) | `.github/workflows/pages-smoke.yml` | the PR-triggered live probe demanded the branch's APP_VERSION against the pre-merge Pages build (serves main) → guaranteed failure for version-bumping PRs; reproduced by run `46281111556` | FIXED tests-first (override step gated to release/dispatch events; PR runs fall back to the DEPLOY_HOLD tag; probe itself unchanged) |
 | N-10 | Minor (i18n) | `index.html` `EN_UI_TRANSLATIONS` | residual whole-app throw sweep found 2 single-quoted import-validation literals (`study`/`flagged` corruption) still missing EN entries | FIXED tests-first (2 map entries + failing-first assertions; global re-scan: 0 unmapped user-reachable throws; 4 residual unmapped throws recorded as unreachable data-guards) |
 | N-9 | Minor (release-gate hardening) | `scripts/deploy_gate.py` | a nonexistent `--root` directory was treated as "no hold marker" → `deploy=true` (fail-open; operator-reachable only) | FIXED tests-first (fail-verified regression test; nonexistent root now holds; count-gate totals refreshed) |
 | N-8 | Minor (i18n) | `index.html` `EN_UI_TRANSLATIONS` | 4 user-reachable backup/import error messages had no EN entry; the import toast prints `error.message` raw, so EN users saw Vietnamese | FIXED (4 map entries + regression assertions; thrown texts unchanged) |
@@ -38,7 +39,7 @@ The full cumulative diff vs `948f6f9` was re-audited fresh this round: **97 file
 ## 5. Fixed by severity
 
 - **Major:** N-5 (scanner fallback CRLF blind spot).
-- **Minor:** F-01, F-02, F-03 (thread findings), N-1–N-10, 3 test-fixture defects.
+- **Minor:** F-01, F-02, F-03 (thread findings), N-1–N-11, 3 test-fixture defects.
 - No Critical/Blocker found. No finding declined this round.
 
 ## 6. F-01 / F-02 / F-03 disposition

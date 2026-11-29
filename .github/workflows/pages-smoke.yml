@@ -89,6 +89,15 @@ jobs:
 
       - name: Determine the version that should be served
         id: expected
+        # N-11: a pull_request checkout names the branch's own APP_VERSION, but
+        # Pages still serves main's build until the PR merges and deploys, so
+        # demanding the branch version here failed every pre-merge run of a
+        # version-bumping PR. Only the events that wait for a deployment
+        # (release, dispatched verification of a released tag) pin the
+        # override; on a pull_request the output stays empty and the probe
+        # falls back to the DEPLOY_HOLD tag — the build the live page is
+        # expected to carry while the hold is in force.
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         run: |
           # The served page is the build main declares. The newest published
           # release is not a reliable reference: a stable v1.0.0 published after

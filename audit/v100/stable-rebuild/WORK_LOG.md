@@ -522,4 +522,7 @@ literal-only include merge preserved as safe. Register: Round 4 table in
    re-scan leaves 0 unmapped user-reachable throws; quota/XSS-echo/structural
    -exclusion leads probed clean (R10-O12..O14).
 10. CI on the round-10 heads: runner starvation broke 07:06→14:44 UTC, then
-   dispatch resumed; the final head's Static checks run is the merge condition.
+   dispatch resumed; Static checks 16/16 SUCCESS and Validate exam archive
+   SUCCESS landed on `ba18a46`, and N-11 (pages-smoke PR event demanding the
+   branch APP_VERSION against the pre-merge Pages build) was fixed tests-first;
+   the post-fix head's full CI is the merge condition.
