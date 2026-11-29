@@ -2,13 +2,13 @@
 
 ## 1. Verdict
 
-**NOT MERGE-READY (yet) — two gate items remain, both blocked by GitHub infrastructure, not by the code.** Every code, test, data, docs and security item of the brief is complete and verified at the round-10 tip (code-identical to the last code commit `c8a9f2f`; only docs commits follow it). The two outstanding items are (a) CI SUCCESS on the exact final head — blocked by a GitHub-hosted runner starvation episode (runs fully queued, no runner assigned, from ~07:06 to ≥11:30 UTC 2026-11-29; the documented cancel+remedy returns 403 for this token) and (b) the Phase-8 manual `@coderabbitai review` on that exact head, which the mission sequences strictly AFTER exact-head CI. The last completed CI run on a round-10 head: `46235691546` … (all runs after it were cancelled by subsequent pushes while queued; none ever started). Nothing in the final tree has a red gate anywhere it could be measured.
+**NOT MERGE-READY (yet) — two gate items remain, both blocked by GitHub infrastructure, not by the code.** Every code, test, data, docs and security item of the brief is complete and verified at the round-10 tip (code-identical to the last code commit `c8a9f2f`; only docs commits follow it). The two outstanding items are (a) CI SUCCESS on the exact final head — blocked by a GitHub-hosted runner starvation episode (runs fully queued with zero jobs dispatched, 07:06→13:45+ UTC 2026-11-29, observed continuously; the documented cancel+remedy returns 403 for this token) and (b) the Phase-8 manual `@coderabbitai review` on that exact head, which the mission sequences strictly AFTER exact-head CI. The last completed CI run on a round-10 head: `46235691546` … (all runs after it were cancelled by subsequent pushes while queued; none ever started). Nothing in the final tree has a red gate anywhere it could be measured.
 
 ## 2. Head SHAs
 
 - **Original head at audit start:** `85d0884` (26 commits, 96 files vs main; CI `46159019967` SUCCESS 16/16).
 - **Round-10 series** (all fast-forward pushes to `build/v100-stable-rebuild`, no force/rewrite):
-  `2c1a7d0` (F-01/F-02/F-03 + regression suite + CI wiring) → `a975018` (register + work-log) → `a6b4625` (N-1) → `f95c953` (N-2 totals) → `c01dce6` (append-only logs) → `7b0a760` (register rows) → `da71413` (mutation harness + evidence regen + N-3) → `4f3fbd1` (deploy.yml parity) → `30a3332` (N-4 + binding-scheme caveat) → `c8a9f2f` (**last CODE commit**: N-5 scanner CRLF fix) → docs-only register/report commits after it. The exact tip SHA at CI time is recorded in the PR body §25 and in the CI run on that tip.
+  `2c1a7d0` (F-01/F-02/F-03 + regression suite + CI wiring) → `a975018` (register + work-log) → `a6b4625` (N-1) → `f95c953` (N-2 totals) → `c01dce6` (append-only logs) → `7b0a760` (register rows) → `da71413` (mutation harness + evidence regen + N-3) → `4f3fbd1` (deploy.yml parity) → `30a3332` (N-4 + binding-scheme caveat) → `c8a9f2f` (N-5 scanner CRLF fix) → `da71413`→`7c9da56` chain (mutation harness 8/8, deploy.yml parity, N-4, N-6 + grading-sweep instrument, N-7, F-SR15 ledger, R10-O observations) → docs-only commits after it. The exact tip SHA at CI time is recorded in the PR body §25 and in the CI run on that tip.
 - Base `948f6f9` untouched; `main` untouched.
 
 ## 3. Files audited
@@ -27,26 +27,31 @@ The full cumulative diff vs `948f6f9` was re-audited fresh this round: **97 file
 | N-3 | Minor (test strength) | `tests/audit-scripts.test.mjs` | malformed-shape loop didn't pin INCOMPLETE-vs-mismatch classification | FIXED (assertion + mutant) |
 | N-4 | Minor (docs) | stable-rebuild `FINAL_READINESS.md` | exempt split conflated category vs ungradeableReason levels | FIXED |
 | **N-5** | **Major (scanner correctness)** | `scripts/scan_workflow_injection.mjs` fallback | **CRLF-edited workflows scanned as ZERO findings in fallback mode** (trailing `\r` broke every run-header anchor; parsed walk flagged the same file) — reproduced with CRLF + lone-CR fixtures | FIXED + fail-verified + mutant |
+| N-6 | Minor (audit completeness) | `scripts/independent_exam_audit.mjs` | duplicate `(examId, questionId)` curated entries silently last-won in the audit's Map (builder + verifier reject them) | FIXED + fail-verified + 8th mutant |
+| **N-7** | Minor (privacy-doc precision) | `PRIVACY.md` (EN) | claimed the client HMAC "is never stored" — it IS persisted in `telemetry.rate_limits` (only the IP is never stored); retention wording made exact | FIXED |
 | (3 self-caught) | test-fixture bugs | `tests/audit-scripts.test.mjs` | unkeyed secondary questions skewed `noKey`; wrong duplicate-word fixture; stale expected counts | FIXED before first green run |
+| (2 probe artifacts self-caught) | audit hygiene | export/import + typed probes | fabricated data tripped the strict validator/exporter shapes (the strictness is the feature); re-verified with real-store-shaped probes and the pinned round-trip tests | recorded, no defect |
 
 ## 5. Fixed by severity
 
 - **Major:** N-5 (scanner fallback CRLF blind spot).
-- **Minor:** F-01, F-02, F-03 (thread findings), N-1–N-4, 3 test-fixture defects.
+- **Minor:** F-01, F-02, F-03 (thread findings), N-1–N-7, 3 test-fixture defects.
 - No Critical/Blocker found. No finding declined this round.
 
 ## 6. F-01 / F-02 / F-03 disposition
 
 All three: **VALID → FIXED at `2c1a7d0`**, each with fail-verified regression controls and a committed mutant in `scripts/mutation_audit_scripts.mjs`:
-- F-01: BOTH well-formed hashes required (missing/null/empty/malformed = incomplete → verdict fails, never counted as checked); re-derived against re-parsed data; orphan curated papers fail the verdict. Removal control: 4 negative controls fail when the gate is neutralized. Real data: 2,146 checked / 0 incomplete / 0 mismatches; `verify_curated_keys` (app gate) fail-closes on malformed/missing/wrong hashes; builder canonicalization mirrored byte-exactly; pipe-ambiguity probed (no real rearrangement collision; documented as a builder-owner scheme note).
+- F-01: BOTH well-formed hashes required (missing/null/empty/malformed = incomplete → verdict fails, never counted as checked); re-derived against re-parsed data; orphan curated papers AND duplicate curated keys fail the verdict (N-6). Removal controls: 4 negative controls + the duplicate-key test fail when the respective checks are removed. Real data: 2,146 checked / 0 incomplete / 0 mismatches; `verify_curated_keys` (app gate) fail-closes on malformed/missing/wrong hashes; builder canonicalization mirrored byte-exactly; pipe-ambiguity probed (no real rearrangement collision; documented as a builder-owner scheme note).
 - F-02: structured `{word, meaning}` pairs; `Map<word, Set<meaning>>` over full meanings. Removal control: 5 escaped-pipe scenarios fail when the compound split is restored. Real data: defectCount=0 (8,852 rows / 8,928 senses); evidence JSON regenerated byte-identical.
 - F-03: `--no-global-search-paths` (Node ≥ 21, CI pins 22) + tmp-dir copy; the gap was PROVEN with a planted `yaml@2.9.1` in `$HOME/.node_modules` before fixing (exit 1 without flag = false clean verdict); the committed mutant kills the flag-removal with a network-free stub parser.
 
 ## 7. Regression & mutation evidence
 
-- `tests/audit-scripts.test.mjs`: 16 tests; fail-verified three ways (completeness-gate removal → 4 fail; compound-split restoration → 5 fail; isolation-flag removal under planted parser → test fails). Wired into `ci.yml` AND `deploy.yml`.
-- Mutation totals at the round-10 tip: `mutation_cr_scrub` **14/14**, `mutation_audit_scripts` **7/7** (incl. the N-5 CRLF mutant), `mutation_ds1` controls OK.
-- Full battery at the round-10 tip (code-identical to `c8a9f2f`): Node **363/363** (parser mode, 0 skip) + **361 pass / 2 parsed-only skips** (fallback), Python **307 OK** (9 env skips), archive 5/5, shard `--check` OK, curated-keys verifier OK, `audit_sense_sources.py --check` exit 0 (4,844/4,084), release + deploy gates exit 0 (both correctly held).
+- `tests/audit-scripts.test.mjs`: 17 tests; fail-verified (completeness-gate removal → 4 fail; compound-split restoration → 5 fail; isolation-flag removal under planted parser → fail; duplicate-key verdict removal → fail). Wired into `ci.yml` AND `deploy.yml`.
+- Mutation totals at the round-10 tip: `mutation_cr_scrub` **14/14**, `mutation_audit_scripts` **8/8** (incl. the N-5 CRLF mutant and the N-6 duplicate-key mutant), `mutation_ds1` controls OK.
+- **NEW instrument** `scripts/independent_grading_sweep.mjs` (round 10): app parser + app grader + embedded keys across ALL 106 papers — 5,155 scorable keys, **5,924 candidates all grade correct (full credit), 13,071 MC distractors all rejected**, 0 empty-candidate keys (evidence: `grading-sweep.json`); previously only the 2,146 curated entries were runtime-graded.
+- Additional fresh probes (all clean): parser robustness 9/9, search 500/500 words found + adversarial queries 0 throws, typed grading 8,849/8,849 words (variants correct, 0 cross-word leaks), matching-board fuzz 400/400 clean, embed-drift none (vocabulary/phrases identical to `data/*.json`), backup-caps and PRIVACY/SECURITY claims verified against code and migrations, live Supabase telemetry grants re-verified read-only (RLS on both tables, 0 policies, `service_role`-only execute).
+- Full battery at the round-10 tip: Node **333/333** static/telemetry/audit-script + **31** shard/scanner (29 pass + 2 parsed-only skips fallback), Python **307 OK** (9 env skips), archive 5/5, shard `--check` OK, curated-keys verifier OK, `audit_sense_sources.py --check` exit 0 (4,844/4,084), release + deploy gates exit 0 (both correctly held).
 
 ## 8. CI run IDs + SHAs
 
