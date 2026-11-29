@@ -2092,7 +2092,11 @@ Final state, stated precisely to avoid a self-referential chase:
   deploy-gate nonexistent-root hold test), archive 5/5, mutants 14/14 +
   audit-scripts 8/8 + D-SR1 OK, shard check OK, sense-sources 4844/4084 exit 0.
 - Continuation fixes at the tip: N-8 (4 EN translations for user-reachable
-  backup/import error literals) and N-9 (deploy_gate nonexistent-root hold,
-  tests-first); count-gate totals refreshed (307→308, 312/312→313/313).
+  backup/import error literals), N-9 (deploy_gate nonexistent-root hold,
+  tests-first), N-10 (2 more single-quoted import-validation literals found by
+  a whole-app 41-site throw sweep — 0 unmapped user-reachable throws remain);
+  count-gate totals refreshed (307→308, 312/312→313/313); probes R10-O9..O14
+  (formatNextReview unreachability, corrections merge fuzz, streak/badge/timer,
+  quota fail-soft, HTML-echo audit, structural exclusions end-to-end).
 - No merge, no tag, no release, no Vercel/Supabase change, no production
   telemetry POST, no protected-file edits; logs append-only.

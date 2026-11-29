@@ -517,5 +517,9 @@ literal-only include merge preserved as safe. Register: Round 4 table in
 8. N-9: deploy_gate.py treated a nonexistent `--root` as a lifted hold
    (deploy=true, the gate's only fail-open direction) — fixed tests-first
    with a fail-verified regression test; count-gate totals refreshed.
-9. CI on the round-10 heads remains blocked by the GitHub-hosted runner
-   starvation (0/16 jobs dispatched, 07:06→14:4x UTC observed continuously).
+9. N-10: whole-app throw sweep (41 sites) found 2 single-quoted
+   import-validation literals still unmapped for EN — fixed tests-first;
+   re-scan leaves 0 unmapped user-reachable throws; quota/XSS-echo/structural
+   -exclusion leads probed clean (R10-O12..O14).
+10. CI on the round-10 heads: runner starvation broke 07:06→14:44 UTC, then
+   dispatch resumed; the final head's Static checks run is the merge condition.

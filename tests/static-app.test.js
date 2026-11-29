@@ -263,6 +263,10 @@ test('English interface labels are localized while unknown source text and Vietn
   assert.equal(translateUiText('Huy hiệu đã đạt không hợp lệ.', 'en'), 'Invalid achieved-badge data.');
   assert.equal(translateUiText('Dữ liệu cụm từ phải là một mảng.', 'en'), 'The phrase data must be an array.');
   assert.equal(translateUiText('Cần phiên luyện đề đã nộp và bản đề để tạo kết quả.', 'en'), 'A submitted exam attempt and its paper are required to build the result.');
+  // Round-10 (N-10): the whole-app throw sweep found two single-quoted
+  // import-validation literals still missing EN entries.
+  assert.equal(translateUiText('Cài đặt phiên học không hợp lệ.', 'en'), 'Invalid study-session settings.');
+  assert.equal(translateUiText('Danh sách từ khó không hợp lệ.', 'en'), 'Invalid hard-word list.');
   assert.equal(translateUiText('Import thất bại: Tiến độ cụm từ không hợp lệ.', 'en'), 'Import failed: Invalid phrase progress.');
   assert.equal(translateUiText('Tất cả năm', 'en'), 'All years');
   assert.equal(translateUiText('  Tất cả năm  ', 'en'), '  All years  ');
