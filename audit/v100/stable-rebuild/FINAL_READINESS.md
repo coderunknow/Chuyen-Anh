@@ -46,10 +46,10 @@ document.
 - **Tests:** Python 307/307 (incl. 9 telemetry-smoke structural gate tests;
   their declared PyYAML dependency ships as `tests/requirements.txt` and is
   installed by both workflows, skipped-with-reason on a fresh checkout);
-  Node 332/332 static/telemetry/audit-script (incl. the round-2 scrubber
+  Node 333/333 static/telemetry/audit-script (incl. the round-2 scrubber
   regression tests and the round-10 fail-verified audit-script controls)
-  plus 31 shard-partition/failure-capture/workflow-injection tests (30 pass
-  + 1 documented skip without `yaml` — the scanner suite grew by the two
+  plus 31 shard-partition/failure-capture/workflow-injection tests (29 pass
+  + 2 parsed-only skips without `yaml` — the scanner suite grew by the two
   round-10 CRLF regressions, one of which is parsed-only; parsed mode REQUIRED
   in CI, where the pinned parser is installed); archive 5/5;
   21 validator commands exit 0; both browser suites green on Chromium

@@ -101,6 +101,18 @@ test('F-01: orphan and unparseable-question checks are preserved', () => {
   assert.equal(report.verdictOk, false);
 });
 
+// Round-10: the builder and verify_curated_keys reject duplicate (examId,
+// questionId) entries; the independent audit must mirror that instead of
+// silently letting the last entry win.
+test('F-01: a duplicate curated (examId, questionId) entry fails the verdict and is counted', () => {
+  const duplicate = { ...E1 };
+  const report = audit([{}], [E1, duplicate, E2]);
+  assert.equal(report.verdictOk, false, 'a duplicate curated key must fail the verdict');
+  assert.equal(report.curatedDuplicateKeys, 1);
+  assert.deepEqual(report.curatedDuplicateSample, ['2024/test/so/q1']);
+  assert.equal(report.curatedHashChecked, 2, 'the duplicate must not be hash-checked twice');
+});
+
 test('F-01 real-data smoke: the shipped archive passes the tightened audit', async () => {
   const result = await new Promise((resolve) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../scripts/independent_exam_audit.mjs', import.meta.url))], { stdio: ['ignore', 'pipe', 'pipe'] });

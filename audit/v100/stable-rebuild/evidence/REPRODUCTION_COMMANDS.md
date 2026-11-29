@@ -59,6 +59,11 @@ node scripts/independent_exam_audit.mjs
 # Independent vocabulary sample audit:
 node scripts/independent_vocab_audit.mjs
 
+# Independent grading sweep (round 10): app parser + app grader + embedded keys
+# across the WHOLE archive — every candidate grades correct (full credit), every
+# MC distractor does not, every scorable key has candidates:
+node scripts/independent_grading_sweep.mjs
+
 # Supabase old vs hardened ingest behaviour against the real SQL (in-memory
 # Postgres). Needs @electric-sql/pglite, installed outside the repo:
 #   npm install --prefix /tmp/pw --no-save --package-lock=false @electric-sql/pglite

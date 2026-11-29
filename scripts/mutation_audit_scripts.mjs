@@ -92,8 +92,13 @@ const EXAM_MUTANTS = [
   },
   {
     name: 'F-01: hash mismatches no longer fail the verdict',
-    from: 'const verdictOk = hashMismatches.length === 0 && noKey === 0 && orphanExamIds.length === 0;',
-    to: 'const verdictOk = noKey === 0 && orphanExamIds.length === 0;'
+    from: 'const verdictOk = hashMismatches.length === 0 && noKey === 0 && orphanExamIds.length === 0 && curatedDuplicateKeys === 0;',
+    to: 'const verdictOk = noKey === 0 && orphanExamIds.length === 0 && curatedDuplicateKeys === 0;'
+  },
+  {
+    name: 'F-01: duplicate curated keys no longer fail the verdict',
+    from: 'const verdictOk = hashMismatches.length === 0 && noKey === 0 && orphanExamIds.length === 0 && curatedDuplicateKeys === 0;',
+    to: 'const verdictOk = hashMismatches.length === 0 && noKey === 0 && orphanExamIds.length === 0;'
   }
 ];
 

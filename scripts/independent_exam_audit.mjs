@@ -35,6 +35,8 @@ export function auditExamData({ examData, curated, parseExamQuestions }) {
   const curatedByPaper = new Map();
   const embeddedPaperIds = new Set(examData.map(r => r.id));
   const orphanExamIds = [];
+  let curatedDuplicateKeys = 0;
+  const curatedDuplicateSample = [];
   for (const entry of curated) {
     // A curated entry naming a paper the embedded archive does not hold is never
     // hash-checked by the paper loop below, so it would silently escape every
@@ -42,7 +44,16 @@ export function auditExamData({ examData, curated, parseExamQuestions }) {
     // Track orphans and fail the verdict on any of them.
     if (!embeddedPaperIds.has(entry.examId)) orphanExamIds.push(entry.examId);
     if (!curatedByPaper.has(entry.examId)) curatedByPaper.set(entry.examId, new Map());
-    curatedByPaper.get(entry.examId).set(entry.questionId, entry);
+    const paperMap = curatedByPaper.get(entry.examId);
+    // The production builder and verify_curated_keys both reject duplicate
+    // (examId, questionId) entries; the independent audit must mirror that
+    // instead of silently letting the last entry win (round 10).
+    if (paperMap.has(entry.questionId)) {
+      curatedDuplicateKeys += 1;
+      if (curatedDuplicateSample.length < 8) curatedDuplicateSample.push(`${entry.examId}/${entry.questionId}`);
+      continue;
+    }
+    paperMap.set(entry.questionId, entry);
   }
 
   for (const record of examData) {
@@ -97,7 +108,7 @@ export function auditExamData({ examData, curated, parseExamQuestions }) {
     }
   }
 
-  const verdictOk = hashMismatches.length === 0 && noKey === 0 && orphanExamIds.length === 0;
+  const verdictOk = hashMismatches.length === 0 && noKey === 0 && orphanExamIds.length === 0 && curatedDuplicateKeys === 0;
   return {
     papers: examData.length, total, scorable, exempt, noKey,
     scorablePct: +(100 * scorable / total).toFixed(2),
@@ -109,6 +120,8 @@ export function auditExamData({ examData, curated, parseExamQuestions }) {
     hashMismatchSample: hashMismatches.slice(0, 8),
     curatedOrphanExamIds: orphanExamIds.length,
     curatedOrphanSample: [...new Set(orphanExamIds)].slice(0, 8),
+    curatedDuplicateKeys,
+    curatedDuplicateSample,
     noKeySample,
     verdictOk
   };
