@@ -291,7 +291,12 @@ function fallbackLiteralMatrixKeys(lines, job) {
 // Scan one file without a parser: every `run:` key's FULL script text (header,
 // block-scalar body, inline continuations) is inspected.
 function fallbackScanFile(text, file) {
-  const lines = text.split('\n');
+  // Windows-edited workflows use CRLF (and YAML accepts lone CR as a line
+  // break): without normalising, every line keeps a trailing `\r` and the
+  // run-header patterns below (whose trailing anchors exclude `\r`) stop
+  // matching `run:` keys at all — a CRLF file would scan as zero findings.
+  // Line COUNT is unchanged, so reported line numbers stay correct.
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const findings = [];
   const jobs = findJobRanges(lines);
   const jobOf = (index) => jobs.find(job => index > job.start && index < job.end) || null;

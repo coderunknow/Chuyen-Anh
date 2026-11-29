@@ -527,3 +527,40 @@ jobs:
     assert.equal(report.findings[0].step, 'Example');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+// Round-10 finding: Windows-edited workflows use CRLF. The fallback split on
+// '\n' left a trailing '\r' on every line and the run-header anchors stopped
+// matching, so a CRLF workflow scanned as ZERO findings while the parsed walk
+// (yaml@2.9.1 handles \r\n) flagged it — the fallback must agree. Lone CR is
+// also accepted by YAML as a line break, so the normalisation covers it too.
+const CRLF_POISON = [
+  'name: CRLF probe',
+  'on: pull_request',
+  'jobs:',
+  '  leak:',
+  '    runs-on: ubuntu-latest',
+  '    steps:',
+  '      - run: echo "crlf ${{ github.head_ref }}"'
+].join('\r\n') + '\r\n';
+
+test('fallback: a CRLF (and lone-CR) workflow is scanned like an LF one — the run-header anchors must not miss it', async () => {
+  const crlf = await fixtureDir({ 'crlf.yml': CRLF_POISON });
+  const loneCr = await fixtureDir({ 'lone-cr.yml': CRLF_POISON.replace(/\r\n/g, '\r') });
+  try {
+    const report = await scanWorkflows({ dir: crlf, yamlParse: null });
+    assert.equal(report.injectionShapedExpressions, 1, JSON.stringify(report.findings));
+    assert.equal(report.findings[0].expression, 'github.head_ref');
+    assert.equal(report.findings[0].line, 7, 'line numbers must stay correct after CR normalisation');
+    const reportCr = await scanWorkflows({ dir: loneCr, yamlParse: null });
+    assert.equal(reportCr.injectionShapedExpressions, 1, JSON.stringify(reportCr.findings));
+  } finally { await rm(crlf, { recursive: true, force: true }); await rm(loneCr, { recursive: true, force: true }); }
+});
+
+(yamlParse ? test : test.skip)('parsed walk: a CRLF workflow is a finding too (parity with the fixed fallback)', async () => {
+  const dir = await fixtureDir({ 'crlf.yml': CRLF_POISON });
+  try {
+    const report = await scanWorkflows({ dir, yamlParse });
+    assert.equal(report.injectionShapedExpressions, 1, JSON.stringify(report.findings));
+    assert.equal(report.findings[0].expression, 'github.head_ref');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

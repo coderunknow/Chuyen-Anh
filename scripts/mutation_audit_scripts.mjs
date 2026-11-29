@@ -54,6 +54,10 @@ function runTest(testFile, namePattern, env) {
 }
 
 function applyAndRun(file, mutant, testFile, namePattern, env) {
+  file = mutant.target || file;
+  testFile = mutant.testFile || testFile;
+  namePattern = mutant.namePattern || namePattern;
+  env = mutant.env || env;
   const original = readFileSync(file, 'utf8');
   if (!original.includes(mutant.from)) {
     console.error(`FIXTURE MISSING in ${file}: the fixed text for "${mutant.name}" was not found.`);
@@ -102,12 +106,22 @@ const VOCAB_MUTANTS = [
   }
 ];
 
-// --- F-03 mutant: the no-parser isolation flag --------------------------------
+// --- F-03 mutants: the no-parser isolation flag and the fallback CR normalisation
+const WIS_TEST_FILE = 'tests/workflow-injection-scan.test.mjs';
+const SCANNER_FILE = 'scripts/scan_workflow_injection.mjs';
 const WIS_MUTANTS = [
   {
     name: 'F-03: --no-global-search-paths removed from the no-parser child',
     from: "spawn(process.execPath, ['--no-global-search-paths', cli]",
     to: 'spawn(process.execPath, [cli]'
+  },
+  {
+    name: 'CRLF: fallback CR normalisation removed (CRLF workflows scan as zero findings)',
+    target: SCANNER_FILE,
+    from: "const lines = text.replace(/\\r\\n?/g, '\\n').split('\\n');",
+    to: "const lines = text.split('\\n');",
+    testFile: WIS_TEST_FILE,
+    namePattern: 'CRLF'
   }
 ];
 

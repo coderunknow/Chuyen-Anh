@@ -48,9 +48,10 @@ document.
   installed by both workflows, skipped-with-reason on a fresh checkout);
   Node 332/332 static/telemetry/audit-script (incl. the round-2 scrubber
   regression tests and the round-10 fail-verified audit-script controls)
-  plus 29 shard-partition/failure-capture/workflow-injection tests (28 pass
-  + 1 documented skip without `yaml`; parsed mode REQUIRED in CI, where the
-  pinned parser is installed); archive 5/5;
+  plus 31 shard-partition/failure-capture/workflow-injection tests (30 pass
+  + 1 documented skip without `yaml` — the scanner suite grew by the two
+  round-10 CRLF regressions, one of which is parsed-only; parsed mode REQUIRED
+  in CI, where the pinned parser is installed); archive 5/5;
   21 validator commands exit 0; both browser suites green on Chromium
   133.0.6943.0 at the round-2 head (learning: 35 phases incl. WCAG 2.1 A/AA
   axe runs, responsive 320/375/768, light/dark, reduced-motion, backup
