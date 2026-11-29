@@ -514,5 +514,8 @@ literal-only include merge preserved as safe. Register: Round 4 table in
    (the import toast prints `error.message` raw) — 4 `EN_UI_TRANSLATIONS`
    entries added and pinned by the translation test; the 5 EN-thrown internal
    exam guards recorded as unreachable through validated flows.
-8. CI on the round-10 heads remains blocked by the GitHub-hosted runner
+8. N-9: deploy_gate.py treated a nonexistent `--root` as a lifted hold
+   (deploy=true, the gate's only fail-open direction) — fixed tests-first
+   with a fail-verified regression test; count-gate totals refreshed.
+9. CI on the round-10 heads remains blocked by the GitHub-hosted runner
    starvation (0/16 jobs dispatched, 07:06→14:4x UTC observed continuously).

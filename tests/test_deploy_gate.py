@@ -44,6 +44,17 @@ class ReadHoldTests(unittest.TestCase):
         self.write('not a tag! with spaces')
         self.assertEqual(self.mod.read_hold(self.root), (True, None))
 
+    def test_nonexistent_root_holds_instead_of_deploying(self):
+        # A mistyped --root is a caller error, not a lifted hold: treating a
+        # missing directory as "no marker" would print deploy=true past an
+        # active hold (the only fail-open direction in the gate).
+        missing = self.root / 'does-not-exist'
+        self.assertEqual(self.mod.read_hold(missing), (True, None))
+        deploy, reason = self.mod.decide_deploy(
+            has_hold=True, hold_tag=None, status='missing', force=False, repo=None)
+        self.assertFalse(deploy)
+        self.assertIn('held', reason)
+
 
 class ReleaseStatusTests(unittest.TestCase):
     def setUp(self):
