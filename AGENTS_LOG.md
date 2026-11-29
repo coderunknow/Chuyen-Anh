@@ -2095,7 +2095,7 @@ Final state, stated precisely to avoid a self-referential chase:
   backup/import error literals), N-9 (deploy_gate nonexistent-root hold,
   tests-first), N-10 (2 more single-quoted import-validation literals found by
   a whole-app 41-site throw sweep — 0 unmapped user-reachable throws remain);
-  count-gate totals refreshed (307→308, 312/312→313/313); N-11 pages-smoke PR-event fix (tests-first) after CI reproduced it; probes R10-O9..O14
+  count-gate totals refreshed (307→308, 312/312→313/313); N-11 pages-smoke PR-event fix (tests-first) after CI reproduced it on `ba18a46`; full CI GREEN on `b1b2f38` (Static 16/16 + pages-smoke + archive, 20:04 UTC); Phase-8 @coderabbitai review requested on `b1b2f38` (20:05 UTC, response pending); probes R10-O9..O14
   (formatNextReview unreachability, corrections merge fuzz, streak/badge/timer,
   quota fail-soft, HTML-echo audit, structural exclusions end-to-end).
 - No merge, no tag, no release, no Vercel/Supabase change, no production

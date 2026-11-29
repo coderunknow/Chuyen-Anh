@@ -522,7 +522,11 @@ literal-only include merge preserved as safe. Register: Round 4 table in
    re-scan leaves 0 unmapped user-reachable throws; quota/XSS-echo/structural
    -exclusion leads probed clean (R10-O12..O14).
 10. CI on the round-10 heads: runner starvation broke 07:06→14:44 UTC, then
-   dispatch resumed; Static checks 16/16 SUCCESS and Validate exam archive
-   SUCCESS landed on `ba18a46`, and N-11 (pages-smoke PR event demanding the
-   branch APP_VERSION against the pre-merge Pages build) was fixed tests-first;
-   the post-fix head's full CI is the merge condition.
+   dispatch resumed. CI first REPRODUCED a real defect on `ba18a46`
+   (N-11: pages-smoke PR event demanding the branch APP_VERSION against the
+   pre-merge Pages build) — fixed tests-first at `b1b2f38`, after which ALL
+   THREE workflows went GREEN on that exact head (Static checks 16/16,
+   Pages content smoke, Validate exam archive; concluded 20:04 UTC).
+   Phase-8 `@coderabbitai review` requested on `b1b2f38` at 20:05 UTC
+   (comment 7261793921, acked "Review triggered"); response externally owned
+   and pending at 22:55 UTC. Merge remains the owner's explicit action.
