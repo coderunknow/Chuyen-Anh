@@ -1,0 +1,79 @@
+# PR #88 — FINAL INDEPENDENT AUDIT: 13-ITEM REPORT (round 10, 2026-11-29)
+
+## 1. Verdict
+
+**NOT MERGE-READY (yet) — two gate items remain, both blocked by GitHub infrastructure, not by the code.** Every code, test, data, docs and security item of the brief is complete and verified at the final head `c8a9f2f`. The two outstanding items are (a) CI SUCCESS on the exact final head — blocked by a GitHub-hosted runner starvation episode (runs fully queued, no runner assigned, from ~07:06 to ≥11:30 UTC 2026-11-29; the documented cancel+remedy returns 403 for this token) and (b) the Phase-8 manual `@coderabbitai review` on that exact head, which the mission sequences strictly AFTER exact-head CI. The last completed CI run on a round-10 head: `46235691546` … (all runs after it were cancelled by subsequent pushes while queued; none ever started). Nothing in the final tree has a red gate anywhere it could be measured.
+
+## 2. Head SHAs
+
+- **Original head at audit start:** `85d0884` (26 commits, 96 files vs main; CI `46159019967` SUCCESS 16/16).
+- **Final candidate head:** `c8a9f2f` — 8 round-10 commits, all fast-forward pushes to `build/v100-stable-rebuild`, no force/rewrite:
+  `2c1a7d0` (F-01/F-02/F-03 + regression suite + CI wiring) → `a975018` (register + work-log) → `a6b4625` (N-1) → `f95c953` (N-2 totals) → `c01dce6` (append-only logs) → `7b0a760` (register N-1/N-2 rows) → `da71413` (mutation harness + evidence regen + N-3) → `4f3fbd1` (deploy.yml parity) → `30a3332` (N-4 + binding-scheme caveat) → `c8a9f2f` (N-5 scanner CRLF fix).
+- Base `948f6f9` untouched; `main` untouched.
+
+## 3. Files audited
+
+The full cumulative diff vs `948f6f9` was re-audited fresh this round: **97 files** (96 + the new `tests/audit-scripts.test.mjs`): 48 audit/evidence, 15 tests, 11 scripts, 11 branding, 3 workflows, 2 api, index.html, README/CHANGELOG/SECURITY/PRIVACY/DESIGN_LOG/AGENTS_LOG. Fresh passes covered runtime correctness (incl. fix interactions), security/privacy (both scrubbers, URL userinfo, bearer tokens, prototype pollution, CORS, Actions least-privilege/pinning, backup DoS), the injection scanner (both parser paths + adversarial fixtures), exam/vocab data integrity (independently recomputed), and release/deploy safety (gates preserved, fail-closed).
+
+## 4. New findings (round 10, all registered in `CODERABBIT-ROUND-VERIFY.md`)
+
+| ID | Severity | Location | Scenario | Outcome |
+| --- | --- | --- | --- | --- |
+| F-01 | thread (Minor) | `scripts/independent_exam_audit.mjs` | `hasHash` OR let a prompt-only entry pass the hash audit | FIXED + fail-verified |
+| F-02 | thread (Minor) | `scripts/independent_vocab_deep_audit.mjs` | compound `word\|meaning` key truncated escaped-pipe meanings | FIXED + fail-verified |
+| F-03 | thread (Minor) | `tests/workflow-injection-scan.test.mjs` | global module lookup could satisfy the "no parser" control | FIXED + fail-verified |
+| N-1 | Minor (docs) | `DEFECTS.md` R3-3 | stale "at least one hash" semantics after F-01 | FIXED |
+| N-2 | Minor (docs) | CHANGELOG + readiness tables | Node totals stale (316/315 vs 332) | FIXED |
+| N-3 | Minor (test strength) | `tests/audit-scripts.test.mjs` | malformed-shape loop didn't pin INCOMPLETE-vs-mismatch classification | FIXED (assertion + mutant) |
+| N-4 | Minor (docs) | stable-rebuild `FINAL_READINESS.md` | exempt split conflated category vs ungradeableReason levels | FIXED |
+| **N-5** | **Major (scanner correctness)** | `scripts/scan_workflow_injection.mjs` fallback | **CRLF-edited workflows scanned as ZERO findings in fallback mode** (trailing `\r` broke every run-header anchor; parsed walk flagged the same file) — reproduced with CRLF + lone-CR fixtures | FIXED + fail-verified + mutant |
+| (3 self-caught) | test-fixture bugs | `tests/audit-scripts.test.mjs` | unkeyed secondary questions skewed `noKey`; wrong duplicate-word fixture; stale expected counts | FIXED before first green run |
+
+## 5. Fixed by severity
+
+- **Major:** N-5 (scanner fallback CRLF blind spot).
+- **Minor:** F-01, F-02, F-03 (thread findings), N-1–N-4, 3 test-fixture defects.
+- No Critical/Blocker found. No finding declined this round.
+
+## 6. F-01 / F-02 / F-03 disposition
+
+All three: **VALID → FIXED at `2c1a7d0`**, each with fail-verified regression controls and a committed mutant in `scripts/mutation_audit_scripts.mjs`:
+- F-01: BOTH well-formed hashes required (missing/null/empty/malformed = incomplete → verdict fails, never counted as checked); re-derived against re-parsed data; orphan curated papers fail the verdict. Removal control: 4 negative controls fail when the gate is neutralized. Real data: 2,146 checked / 0 incomplete / 0 mismatches; `verify_curated_keys` (app gate) fail-closes on malformed/missing/wrong hashes; builder canonicalization mirrored byte-exactly; pipe-ambiguity probed (no real rearrangement collision; documented as a builder-owner scheme note).
+- F-02: structured `{word, meaning}` pairs; `Map<word, Set<meaning>>` over full meanings. Removal control: 5 escaped-pipe scenarios fail when the compound split is restored. Real data: defectCount=0 (8,852 rows / 8,928 senses); evidence JSON regenerated byte-identical.
+- F-03: `--no-global-search-paths` (Node ≥ 21, CI pins 22) + tmp-dir copy; the gap was PROVEN with a planted `yaml@2.9.1` in `$HOME/.node_modules` before fixing (exit 1 without flag = false clean verdict); the committed mutant kills the flag-removal with a network-free stub parser.
+
+## 7. Regression & mutation evidence
+
+- `tests/audit-scripts.test.mjs`: 16 tests; fail-verified three ways (completeness-gate removal → 4 fail; compound-split restoration → 5 fail; isolation-flag removal under planted parser → test fails). Wired into `ci.yml` AND `deploy.yml`.
+- Mutation totals at `c8a9f2f`: `mutation_cr_scrub` **14/14**, `mutation_audit_scripts` **7/7** (incl. the N-5 CRLF mutant), `mutation_ds1` controls OK.
+- Full battery at `c8a9f2f`: Node **363/363** (parser mode, 0 skip) + **361 pass / 2 parsed-only skips** (fallback), Python **307 OK** (9 env skips), archive 5/5, shard `--check` OK, curated-keys verifier OK, `audit_sense_sources.py --check` exit 0 (4,844/4,084), release + deploy gates exit 0 (both correctly held).
+
+## 8. CI run IDs + SHAs
+
+- `46159019967` @ `85d0884` — SUCCESS 16/16 (baseline, completed 2026-11-28).
+- Round-10 runs `46235691546` (`2c1a7d0`), `46236464318`, `46238394758`, `46249800701`, `46252000708`, `46252105548`, `46252799918` (`c8a9f2f`) — **all queued and auto-cancelled by subsequent pushes, never started**: GitHub-hosted runner starvation (0/16 jobs assigned a runner across ~4.5 h). No failed test run exists.
+- **CI on the exact final head: PENDING** (run `46252799918` queued at report time; the background watcher records the outcome the moment runners free up).
+
+## 9. CodeRabbit comment + response
+
+- Rounds 8 (13 findings/9 threads) and 9 (4 findings) completed as manual reviews; all dispositioned and resolved at `85d0884`.
+- Round 10: the mission's own independent audit (this report) fixes F-01/F-02/F-03 tests-first; the PR body §25 records the round-10 state and commits to the follow-up manual `@coderabbitai review` on the exact final head once CI completes there (spam-avoidance: exactly one review request, after exact-head CI, per the mission's Phase 8).
+
+## 10. Thread status
+
+**37 threads total, 0 open.** The 7 open threads at audit start (F-01/F-02/F-03 + 4 round-9) were all replied with concrete code/test evidence (reply cids 4730401337/4730401485/4730401647/4730401843/4730402033/4730402220/4730402313) and resolved after in-source verification.
+
+## 11. External limitations (honest)
+
+- GitHub Actions runner starvation: no round-10 run ever started; cannot produce a final-head CI SUCCESS from this sandbox (cancel/rerun API → 403 for this token).
+- Direct egress to `vercel.app`/`supabase` TLS is blocked in this sandbox; live-infrastructure probes rely on the 2026-11-28 connector-verified evidence (read-only), not fresh network calls.
+- Sandbox wipes (`/tmp`, git state) occurred between turns; recovery used re-fetch + local re-verification, and one uncommitted-rewrite loss was recovered by re-authoring (recorded in session memory, no evidence impact).
+- **Still owner-blocked (disclosed, unchanged):** genuine screen-reader pass `[ ] EXTERNALLY BLOCKED`, physical low-memory-device measurement `[ ] NOT TESTED`, Firefox/WebKit local (CI covers), live telemetry POST (prohibited), full 8,928-sense manual audit (validator + sample per owner decision).
+
+## 12. No-merge confirmation
+
+**No merge** of #88 or any PR, **no tag**, **no release**, **no deploy/promotion**, **no production telemetry POST or test write**, **no Supabase mutation**, **no Vercel change** occurred this round. `APP_VERSION='v1.0.0'` and `DEPLOY_HOLD='v1.0.0-rc11'` intact; `main` untouched at `948f6f9`; no stable `v1.0.0` tag exists; both safety gates exit 0 fail-closed; all pushes were fast-forwards to the PR branch only.
+
+## 13. Rationale
+
+Everything the brief demands of the code, tests, data, docs and evidence is done and independently re-verified, including a real security-scanner bug (N-5) found, reproduced, fixed and mutation-pinned during this round. The merge decision is gated on exactly two externally-sequenced items — CI SUCCESS on `c8a9f2f` and the Phase-8 manual review on that head — and the mission's own rule (never claim readiness on incomplete evidence) forbids calling it MERGE-READY before they land.
