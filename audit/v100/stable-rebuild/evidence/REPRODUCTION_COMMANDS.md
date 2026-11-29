@@ -49,6 +49,10 @@ node --test tests/telemetry-api.test.js
 # Review-round scrubber mutation controls (8 mutants; all must be killed):
 node scripts/mutation_cr_scrub.mjs
 
+# Round-10 audit-script mutation controls (F-01/F-02/F-03; plants a local STUB
+# yaml in a fake HOME for the F-03 isolation proof — no network, no installs):
+node scripts/mutation_audit_scripts.mjs
+
 # Independent exam audit (fresh code, production parser):
 node scripts/independent_exam_audit.mjs
 

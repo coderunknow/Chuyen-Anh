@@ -63,6 +63,7 @@ test('F-01: both hashes missing fails; null, empty and malformed shapes count as
     const r = audit([{}], [E2, { examId: '2024/test/so', questionId: 'q1', promptSha256: bad, optionsSha256: E1.optionsSha256 }]);
     assert.equal(r.verdictOk, false, `a ${JSON.stringify(bad)} promptSha256 must fail`);
     assert.equal(r.curatedHashChecked, 1, 'only the complete E2 counts');
+    assert.equal(r.curatedHashIncomplete, 1, `a ${JSON.stringify(bad)} promptSha256 must count as INCOMPLETE, not as a mismatch`);
   }
 });
 

@@ -27,7 +27,11 @@
     "LOW": 874
   },
   "curatedHashChecked": 2146,
+  "curatedHashIncomplete": 0,
   "curatedHashMismatches": 0,
   "hashMismatchSample": [],
-  "noKeySample": []
+  "curatedOrphanExamIds": 0,
+  "curatedOrphanSample": [],
+  "noKeySample": [],
+  "verdictOk": true
 }
