@@ -510,5 +510,9 @@ literal-only include merge preserved as safe. Register: Round 4 table in
    `constructor` key survives only in the validator-only mode — the sole
    production caller passes `validIds`); telemetry send-report HTTP semantics;
    embed-drift none; CR4 worktree procedure executed end-to-end.
-7. CI on the round-10 heads remains blocked by the GitHub-hosted runner
-   starvation (0/16 jobs dispatched, 07:06→14:2x UTC observed continuously).
+7. N-8: 4 user-reachable backup/import error messages lacked EN translations
+   (the import toast prints `error.message` raw) — 4 `EN_UI_TRANSLATIONS`
+   entries added and pinned by the translation test; the 5 EN-thrown internal
+   exam guards recorded as unreachable through validated flows.
+8. CI on the round-10 heads remains blocked by the GitHub-hosted runner
+   starvation (0/16 jobs dispatched, 07:06→14:4x UTC observed continuously).

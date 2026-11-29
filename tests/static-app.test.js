@@ -257,6 +257,13 @@ test('English interface labels are localized while unknown source text and Vietn
   assert.equal(translateUiText('lượt còn lại', 'en'), 'turns left');
   assert.equal(translateUiText('Tiến độ của từ 17 không hợp lệ.', 'en'), 'Progress for word 17 is invalid.');
   assert.equal(translateUiText('Tệp sao lưu phải là một đối tượng JSON.', 'en'), 'The backup file must contain a JSON object.');
+  // Round-10 (N-8): every user-reachable backup/import error message must have an
+  // EN entry — the import toast prints error.message raw for EN users otherwise.
+  assert.equal(translateUiText('Tiến độ cụm từ không hợp lệ.', 'en'), 'Invalid phrase progress.');
+  assert.equal(translateUiText('Huy hiệu đã đạt không hợp lệ.', 'en'), 'Invalid achieved-badge data.');
+  assert.equal(translateUiText('Dữ liệu cụm từ phải là một mảng.', 'en'), 'The phrase data must be an array.');
+  assert.equal(translateUiText('Cần phiên luyện đề đã nộp và bản đề để tạo kết quả.', 'en'), 'A submitted exam attempt and its paper are required to build the result.');
+  assert.equal(translateUiText('Import thất bại: Tiến độ cụm từ không hợp lệ.', 'en'), 'Import failed: Invalid phrase progress.');
   assert.equal(translateUiText('Tất cả năm', 'en'), 'All years');
   assert.equal(translateUiText('  Tất cả năm  ', 'en'), '  All years  ');
   assert.equal(translateUiText('Kho đề Chuyên Anh', 'vi'), 'Kho đề Chuyên Anh');
