@@ -187,9 +187,13 @@ against the current source; all were valid and are fixed. No finding dismissed.
 ### R3-3 (Minor) — exam audit counted checked, not passing, hashes; always exited 0 — FIXED
 
 `independent_exam_audit.mjs` now counts an entry as passing only when it
-carries at least one hash and every supplied hash matches, and exits non-zero
-on any mismatch or missing key (`verdictOk` in the JSON output). Re-run:
-2,146/2,146, `verdictOk: true`.
+carries BOTH well-formed hashes and both match the re-derived data — the
+round-10 hardening (F-01) replaced the earlier "at least one hash" rule:
+missing, null, empty or malformed hashes are recorded as incomplete, fail the
+verdict and are never counted as checked. It exits non-zero on any mismatch,
+incomplete entry, missing key or orphan curated paper (`verdictOk` in the JSON
+output). Re-run: 2,146/2,146 checked, 0 incomplete, 0 mismatches,
+`verdictOk: true`.
 
 ### R3-4 (Minor) — naive CSV/TSV splitting — FIXED
 
