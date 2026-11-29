@@ -481,3 +481,34 @@ literal-only include merge preserved as safe. Register: Round 4 table in
    14/14 + D-SR1 controls OK, `audit_sense_sources.py --check` exit 0
    (4844/4084), release/deploy gates exit 0 (both held). All 7 threads replied
    (cids 4730401337…4730402313) and resolved; CI on the new head: `46235691546`.
+
+### Session 10 addendum 3 (2026-11-29, continuation) — deep-audit probes, N-6/N-7, workflow hardening
+
+1. NEW permanent instrument `scripts/independent_grading_sweep.mjs`: the app parser
+   + app grader + embedded keys over the WHOLE archive — 5,155 scorable keys,
+   5,924 candidates all grade correct (full credit), 13,071 MC distractors all
+   rejected, 0 empty-candidate keys (`evidence/grading-sweep.json`). Previously
+   only the 2,146 curated entries were runtime-graded.
+2. N-6: the independent exam audit mirrored the builder/verifier duplicate rule —
+   duplicate curated keys counted + verdict-failing (test fail-verified, 8th mutant).
+3. N-7: PRIVACY.md (EN) HMAC "never stored" wording made exact (the truncated
+   HMAC persists in `telemetry.rate_limits`; only the IP is never stored), purge
+   semantics stated; fresh live verification (RLS both tables, 0 policies,
+   `service_role`-only execute, zero browser-role grants) — recorded in the
+   round-10 register.
+4. Workflow stability: `concurrency: cancel-in-progress` extended to the four
+   workflows that lacked it; every job verified to carry `timeout-minutes`;
+   `deploy.yml` runs the new audit-script suite (parity with `ci.yml`).
+5. F-SR15 (ledger): scanner fallback CRLF blind spot — fixed with CRLF/lone-CR +
+   parsed-parity regressions and the 7th/8th mutants (8/8).
+6. Probed clean (recorded R10-O1…O6 in the register): flashcard scheduling fuzz
+   35,000 transitions with the real `updateProgress(progress, correct,
+   responseTimeMs, now)` contract (ease 1.3–2.8, counters exact, wrong → `weak`,
+   no past scheduling, 0 violations); phrase search 400/400; typed grading
+   8,849/8,849 words with 0 cross-word leaks; matching-board fuzz 400/400;
+   progress-backup validator adversarial round (`__proto__` keys dropped,
+   `constructor` key survives only in the validator-only mode — the sole
+   production caller passes `validIds`); telemetry send-report HTTP semantics;
+   embed-drift none; CR4 worktree procedure executed end-to-end.
+7. CI on the round-10 heads remains blocked by the GitHub-hosted runner
+   starvation (0/16 jobs dispatched, 07:06→14:2x UTC observed continuously).

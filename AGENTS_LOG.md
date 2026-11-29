@@ -2083,8 +2083,12 @@ Final state, stated precisely to avoid a self-referential chase:
   (DEFECTS R3-3 semantics, current Node totals 316 → 332 in CHANGELOG +
   readiness tables); scanner adversarial probes identical across both parser
   paths; data-integrity gates re-run exit 0; release/deploy gates held.
-- Battery at this head: Node 361/361 parsed (0 skip) + 360/1 documented skip
-  fallback, Python 307 OK (9 env skips), archive 5/5, mutants 14/14 + D-SR1 OK,
-  shard check OK, sense-sources 4844/4084 exit 0.
+- Continuation: full-archive grading sweep instrument (5,924 candidates correct,
+  13,071 distractors rejected); N-6 duplicate-curated-key detection, N-7
+  PRIVACY HMAC wording; workflow concurrency parity + deploy.yml suite; flashcard
+  scheduling fuzz 35k transitions 0 violations; live telemetry grants re-verified.
+- Battery at the round-10 tip: Node 364/364 parsed (0 skip) + 362/2 parsed-only
+  skips fallback, Python 307 OK (9 env skips), archive 5/5, mutants 14/14 +
+  audit-scripts 8/8 + D-SR1 OK, shard check OK, sense-sources 4844/4084 exit 0.
 - No merge, no tag, no release, no Vercel/Supabase change, no production
   telemetry POST, no protected-file edits; logs append-only.
