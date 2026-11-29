@@ -186,3 +186,24 @@
   extract(epoch from now())/600)*600)`, the same expression as the SQL's
   `v_window`) instead of querying the row table. Re-run: both behaviours
   demonstrated, exit 0.
+
+## F-SR15 — workflow-injection scanner fallback had a CRLF blind spot (round 10, 2026-11-29)
+
+- **Raw outcome:** the round-10 adversarial probe found that a CRLF-edited
+  workflow scanned as ZERO findings in the no-parser fallback (0 findings vs
+  the parsed walk's 2 on the same fixture): the fallback split the file on
+  `\n` only, leaving a trailing `\r` on every line, and the run-header anchors
+  (whose character classes exclude `\r`) stopped matching `run:` keys at all.
+- **Cause:** YAML accepts CRLF and lone CR as line breaks; the fallback line
+  model did not.
+- **Fix:** the fallback normalises `\r\n` and lone `\r` to `\n` before the
+  line scan (line count unchanged, reported line numbers correct); regressions
+  for CRLF and lone-CR fixtures plus a parsed-mode parity test.
+- **Negative controls:** with the normalisation removed the new tests fail
+  (verified), and the 7th/8th mutants in `scripts/mutation_audit_scripts.mjs`
+  are killed (8/8). Edge sweep (empty file, lone `\r\n`, comment-only `run:`,
+  no trailing newline, BOM, 20k-line body): exactly the 3 real injections
+  flagged, 27 ms.
+- **Recorded failure impact:** none on the shipped tree (the repository's own
+  workflows use LF); the blind spot would have hidden injections in
+  Windows-edited PRs, which is exactly the fixture class a scanner must cover.
