@@ -9,6 +9,14 @@ import { realpathSync } from 'node:fs';
 
 export const sha = value => createHash('sha256').update(String(value ?? ''), 'utf8').digest('hex');
 export const canonicalOptions = q => (q?.options || []).map(o => `${o.id}:${o.label}:${o.text}`).join('|');
+// Binding-scheme note (round 10): the production builder (build_answer_keys.mjs)
+// serialises options with this same `id:label:text` + `|` join, and the audit must
+// mirror it exactly — the hashes it verifies were produced with it. The join is not
+// injective when an option TEXT itself contains `|` (two option arrays can serialise
+// identically); the empirically probed real data admits no such rearrangement, and
+// the binding targets accidental drift, not an adversary who can rewrite both the
+// data and the manifest. Any scheme change belongs to the builder owner, together
+// with a full rehash.
 
 // The production builder (scripts/exams/build_answer_keys.mjs) requires BOTH
 // hashes for every curated entry, so the audit must treat a partial, missing,

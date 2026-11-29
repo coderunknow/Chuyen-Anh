@@ -125,9 +125,12 @@ document.
   only; no physical-device claim
   (`evidence/review-round/speed-benchmark-round2.json`).
 - **Exam data (independent recomputation, fresh code):** 106 papers, 6,708
-  questions, 5,155 scorable (76.85%), 1,553 exempt with the exact category
-  split (749 ocr-structural + 12 option-overflow + 7 key-not-an-option + 627
-  stimulus-incomplete + 158 essay), 100% non-exempt coverage; all 2,146
+  questions, 5,155 scorable (76.85%), 1,553 exempt across the three
+  `exemptionCategory` values the embedded data carries —
+  `structural_transcription_defect` 768 (by `ungradeableReason`:
+  ocr-structural-defect 749 + option-overflow 12 + key-not-an-option 7),
+  `missing_stimulus` 627, `open_ended_writing_or_speaking` 158 — with 100%
+  non-exempt coverage; all 2,146
   curated SHA-256 bindings re-derived with 0 mismatches; deterministic
   10-question solving sample: 8/8 verifiable agree (2 listening/context items
   left unclaimed rather than guessed).
