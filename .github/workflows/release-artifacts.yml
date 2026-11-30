@@ -57,6 +57,15 @@ jobs:
         with:
           node-version: 22
 
+      # Same public-origin precondition as the release job: a dry run of the
+      # stable tag runs the same guard and must fail for the right reason.
+      - name: Point origin at the public URL for the stable SHA guard
+        run: |
+          origin_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git remote remove origin 2>/dev/null || true
+          git remote add origin "${origin_url}"
+          test "$(git remote get-url origin)" = "${origin_url}"
+
       - name: Build and validate one existing tag without mutation
         env:
           GH_TOKEN: ${{ github.token }}
@@ -78,15 +87,19 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The stable guard compares the tag commit with remote `main` HEAD, and
-      # that comparison needs the `origin` remote to exist. A checkout leaves no
-      # remote behind, and `git ls-remote <url> refs/heads/main` works without
-      # credentials (this repository is public), so register the public URL and
-      # never a token-bearing one.
-      - name: Register the public origin for the stable SHA guard
-        # Built from the runner's own variables rather than an expression
-        # interpolation, so nothing from the event is spliced into shell source.
-        run: git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+      # The stable guard compares the tag commit with remote `main` HEAD, so the
+      # `origin` remote must point at the public, credential-free URL: a dispatch
+      # checkout can carry a token-bearing origin, and `ls-remote` must never send
+      # a credential anywhere. A checkout usually defines `origin` already — adding
+      # it again fails, which is exactly how the first tag run failed closed — so
+      # set the URL unconditionally instead (values come from the runner's own
+      # environment, never spliced in from the event).
+      - name: Point origin at the public URL for the stable SHA guard
+        run: |
+          origin_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git remote remove origin 2>/dev/null || true
+          git remote add origin "${origin_url}"
+          test "$(git remote get-url origin)" = "${origin_url}"
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
