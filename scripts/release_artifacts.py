@@ -20,10 +20,16 @@ FILES = ("index.html", "README.md", "LICENSE")
 # Prereleases retain their existing pattern. Only the explicitly targeted stable
 # version is newly accepted; arbitrary stable refs remain rejected.
 TAG_RE = re.compile(r"^v\d+\.\d+\.\d+-(?:dev|beta|rc)\d+$")
+STABLE_TAG = "v1.0.0"
+# A commit identity is a full SHA (40 for SHA-1, 64 for SHA-256 repositories);
+# an abbreviated SHA is a name for a commit, not the commit, and must not be
+# compared as if it were one.
+FULL_SHA = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
+REMOTE_TIMEOUT_SEC = 30
 
 
 def is_supported_tag(tag: str) -> bool:
-    return tag == "v1.0.0" or bool(TAG_RE.fullmatch(tag or ""))
+    return tag == STABLE_TAG or bool(TAG_RE.fullmatch(tag or ""))
 
 
 def is_prerelease_tag(tag: str) -> bool:
@@ -137,7 +143,7 @@ def build(tag: str, commit: str, temp: pathlib.Path) -> dict[str, pathlib.Path]:
         archive_status = archive.wait()
     if archive_status != 0:
         raise RuntimeError(f"git archive failed for {tag}")
-    if tag == "v1.0.0":
+    if tag == STABLE_TAG:
         # A stable package must contain the version it purports to release.
         app = (extracted / "index.html").read_text(encoding="utf-8")
         declarations = re.findall(r"^\s*export\s+const\s+APP_VERSION\s*=\s*['\"]([^'\"]+)['\"]\s*;", app, re.MULTILINE)
@@ -154,7 +160,7 @@ def build(tag: str, commit: str, temp: pathlib.Path) -> dict[str, pathlib.Path]:
     shutil.copyfile(extracted / "index.html", html_path)
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
         for name in FILES:
-            if tag == "v1.0.0":
+            if tag == STABLE_TAG:
                 # Avoid local timezone, extraction timestamps and umask affecting ZIP bytes.
                 info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
                 info.create_system = 3
@@ -192,6 +198,69 @@ def release_notes(tag: str) -> str:
     )
 
 
+def remote_main_sha() -> str:
+    """The full SHA of remote `main` HEAD.
+
+    Returned only when exactly one ref line comes back and it carries a full
+    commit SHA. Every other outcome — an unreachable remote, a timeout, a
+    malformed ref or an abbreviated SHA — raises: a caller about to cut a
+    stable release must not treat "could not ask" as "matches".
+    """
+    try:
+        result = subprocess.run(["git", "ls-remote", "origin", "refs/heads/main"], cwd=ROOT,
+                                check=True, text=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, timeout=REMOTE_TIMEOUT_SEC)
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"Could not query remote main SHA: git ls-remote exited {exc.returncode}") from exc
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError(f"Could not query remote main SHA: {exc}") from exc
+    lines = [line.split() for line in result.stdout.splitlines() if line.strip()]
+    if len(lines) != 1 or len(lines[0]) != 2 or not FULL_SHA.fullmatch(lines[0][0]):
+        raise RuntimeError("Could not resolve exactly one full origin/main SHA")
+    return lines[0][0]
+
+
+def require_stable_sha(tag: str, commit: str, main_sha: str) -> None:
+    """Stable artifacts may only be built from the current remote `main` tip.
+
+    Compares full commit SHAs. Version strings and ancestry are not evidence:
+    the stable package must be the commit `main` resolves to right now, so a
+    release can never be cut from a branch tip, a stale fetch or a re-pointed
+    tag.
+    """
+    if not FULL_SHA.fullmatch(commit or "") or not FULL_SHA.fullmatch(main_sha or ""):
+        raise RuntimeError(f"Stable tag {tag} or origin/main did not resolve to a full commit SHA")
+    if commit != main_sha:
+        raise RuntimeError(f"Stable tag {tag} commit {commit} does not match origin/main HEAD {main_sha}")
+
+
+def assert_stable_release(tag: str) -> str:
+    """Pre-flight for a stable tag: resolve remote `main` and confirm the tag points at it.
+
+    Runs before `build()`, draft creation or upload. README/docs edits on `main`
+    after the tag was cut legitimately move `main` ahead; they must NOT make
+    publication impossible — the published release still has to match the
+    deployable app bytes exactly. So a diverged tag is accepted only when the
+    application bytes are identical on both commits; any difference, an
+    unanswerable query, or a non-full SHA fails closed.
+    """
+    main_sha = remote_main_sha()
+    tag_sha = run(["git", "rev-parse", f"{tag}^{{commit}}"], capture=True)
+    if not FULL_SHA.fullmatch(tag_sha or ""):
+        raise RuntimeError(f"Tag {tag} did not resolve to a full commit SHA")
+    if tag_sha == main_sha:
+        return main_sha
+    tip_app = run(["git", "rev-parse", f"{main_sha}:index.html"], capture=True)
+    tag_app = run(["git", "rev-parse", f"{tag_sha}:index.html"], capture=True)
+    if not FULL_SHA.fullmatch(tip_app or "") or tip_app != tag_app:
+        raise RuntimeError(
+            f"Stable tag {tag} commit {tag_sha} is not origin/main HEAD {main_sha} and its "
+            "index.html differs from main's; refusing to build or publish")
+    print(f"stable guard: tag {tag} is {tag_sha}, main advanced to {main_sha}; "
+          "index.html blob is identical, publishing the tagged application bytes", flush=True)
+    return main_sha
+
+
 def process(tag: str, *, future: bool = False, dry_run: bool = False) -> None:
     """Verify one release and attach any missing artifact; never replaces an asset.
 
@@ -219,6 +288,12 @@ def process(tag: str, *, future: bool = False, dry_run: bool = False) -> None:
     remote = json.loads(run(["gh", "api", f"repos/{os.environ['GH_REPO']}/commits/{tag}"], capture=True))
     if remote["sha"] != commit:
         raise RuntimeError(f"GitHub tag {tag} resolves to {remote['sha']}, local fetched tag resolves to {commit}")
+
+    # A stable package must be the commit remote `main` currently points at.
+    # Checked here — after tag resolution, before `build()`, draft creation or
+    # any upload — so a mismatch has no side effects. Prereleases are untouched.
+    if tag == STABLE_TAG:
+        assert_stable_release(tag)
 
     with tempfile.TemporaryDirectory(prefix="release-assets-") as directory:
         temp = pathlib.Path(directory)

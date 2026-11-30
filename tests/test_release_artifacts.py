@@ -3,6 +3,7 @@
 The network-facing `gh`/`git` calls are replaced with recorded fakes so every
 branch of the packaging contract can be exercised deterministically.
 """
+import hashlib
 import importlib.util
 import json
 import os
@@ -110,6 +111,111 @@ class ReleaseArtifactUnitTests(unittest.TestCase):
         manifest_lines = artifacts[manifest_name].read_text(encoding='utf-8').strip().splitlines()
         self.assertEqual(manifest_lines[0], f"{self.mod.sha(artifacts[html_name])}  {html_name}")
         self.assertEqual(manifest_lines[1], f"{self.mod.sha(artifacts[zip_name])}  {zip_name}")
+
+
+class StableShaGuardUnitTests(unittest.TestCase):
+    """The stable guard compares full commit SHAs and fails closed on every gap."""
+
+    MAIN = '1' * 40
+
+    def setUp(self):
+        self.mod = load_module()
+
+    def result(self, stdout='', code=0):
+        return type('Result', (), {'returncode': code, 'stdout': stdout})()
+
+    def test_remote_main_sha_returns_the_single_full_ref_sha(self):
+        with patch.object(self.mod.subprocess, 'run',
+                          return_value=self.result(f'{self.MAIN}\trefs/heads/main\n')) as run:
+            self.assertEqual(self.mod.remote_main_sha(), self.MAIN)
+        self.assertEqual(run.call_args.kwargs['timeout'], self.mod.REMOTE_TIMEOUT_SEC)
+        self.assertEqual(run.call_args.args[0], ['git', 'ls-remote', 'origin', 'refs/heads/main'])
+
+    def test_remote_main_sha_refuses_abbreviated_absent_or_ambiguous_results(self):
+        outputs = ['', f'{self.MAIN[:12]}\trefs/heads/main\n',
+                   f'{self.MAIN}\trefs/heads/main\n{"2" * 40}\trefs/heads/main\n',
+                   f'{self.MAIN}\n', 'not-a-sha\trefs/heads/main\n']
+        for stdout in outputs:
+            with self.subTest(stdout=stdout), \
+                 patch.object(self.mod.subprocess, 'run', return_value=self.result(stdout)):
+                with self.assertRaisesRegex(RuntimeError, 'exactly one full origin/main SHA'):
+                    self.mod.remote_main_sha()
+
+    def test_remote_main_sha_fails_closed_when_the_remote_cannot_be_queried(self):
+        failures = (subprocess.CalledProcessError(128, 'git ls-remote'),
+                    subprocess.TimeoutExpired('git', 30), OSError('no network'))
+        for failure in failures:
+            with self.subTest(failure=type(failure).__name__), \
+                 patch.object(self.mod.subprocess, 'run', side_effect=failure):
+                with self.assertRaisesRegex(RuntimeError, 'Could not query remote main SHA'):
+                    self.mod.remote_main_sha()
+
+    def test_require_stable_sha_compares_full_commit_identity_only(self):
+        self.mod.require_stable_sha('v1.0.0', self.MAIN, self.MAIN)
+        for commit, main in ((self.MAIN, '2' * 40), (self.MAIN[:12], self.MAIN),
+                             (self.MAIN, self.MAIN[:12]), ('', self.MAIN), (self.MAIN, '')):
+            with self.subTest(commit=commit, main=main):
+                with self.assertRaises(RuntimeError):
+                    self.mod.require_stable_sha('v1.0.0', commit, main)
+
+    def test_assert_stable_release_accepts_main_and_identical_application_bytes(self):
+        tag = 'HEAD^{commit}'
+        self.assertEqual(tag, 'HEAD^{commit}')
+        calls = []
+
+        def fake_run(args, *, cwd=None, capture=False):
+            calls.append(args)
+            if args[:2] == ['git', 'rev-parse']:
+                object_ = args[2]
+                if object_.endswith('^{commit}'):
+                    return '1' * 40          # tag commit == remote main
+                return 'a' * 40              # the identical app blob
+            raise AssertionError(args)
+
+        with patch.object(self.mod, 'remote_main_sha', return_value='1' * 40), \
+             patch.object(self.mod, 'run', side_effect=fake_run):
+            self.assertEqual(self.mod.assert_stable_release('v1.0.0'), '1' * 40)
+        self.assertEqual(calls, [['git', 'rev-parse', 'v1.0.0^{commit}']],
+                         'an aligned tag must not need any further blob comparison')
+
+    def test_assert_stable_release_allows_a_main_advanced_by_non_app_commits(self):
+        blobs = {'2' * 40 + ':index.html': 'b' * 40, '1' * 40 + ':index.html': 'b' * 40}
+
+        def fake_run(args, *, cwd=None, capture=False):
+            if args[2].endswith('^{commit}'):
+                return '1' * 40
+            return blobs[args[2]]
+
+        with patch.object(self.mod, 'remote_main_sha', return_value='2' * 40), \
+             patch.object(self.mod, 'run', side_effect=fake_run):
+            self.assertEqual(self.mod.assert_stable_release('v1.0.0'), '2' * 40)
+
+    def test_assert_stable_release_refuses_a_diverged_tag_with_other_app_bytes(self):
+        blobs = {'2' * 40 + ':index.html': 'b' * 40, '1' * 40 + ':index.html': 'c' * 40}
+
+        def fake_run(args, *, cwd=None, capture=False):
+            if args[2].endswith('^{commit}'):
+                return '1' * 40
+            return blobs[args[2]]
+
+        with patch.object(self.mod, 'remote_main_sha', return_value='2' * 40), \
+             patch.object(self.mod, 'run', side_effect=fake_run):
+            with self.assertRaisesRegex(RuntimeError, 'differs from main'):
+                self.mod.assert_stable_release('v1.0.0')
+
+    def test_assert_stable_release_refuses_a_tag_that_is_not_a_full_sha(self):
+        with patch.object(self.mod, 'remote_main_sha', return_value='2' * 40), \
+             patch.object(self.mod, 'run', return_value='1' * 12):
+            with self.assertRaisesRegex(RuntimeError, 'full commit SHA'):
+                self.mod.assert_stable_release('v1.0.0')
+
+    def test_assert_stable_release_propagates_a_remote_query_failure(self):
+        for failure in (RuntimeError('Could not query remote main SHA: boom'),
+                        subprocess.CalledProcessError(1, 'git')):
+            with self.subTest(failure=repr(failure)), \
+                 patch.object(self.mod, 'remote_main_sha', side_effect=failure):
+                with self.assertRaises(Exception):
+                    self.mod.assert_stable_release('v1.0.0')
 
 
 class ProcessFlowTests(unittest.TestCase):
@@ -231,6 +337,87 @@ class ProcessFlowTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'digest'):
             self.mod.process(self.TAG, future=True)
 
+    def stable_artifacts(self):
+        self.TAG = 'v1.0.0'
+        self.artifacts = {}
+        for suffix in ('.html', '.zip', '-checksums.txt'):
+            name = f'chuyen-anh-{self.TAG}{suffix}'
+            path = self.temp / name
+            path.write_bytes(f'stable-{name}'.encode())
+            self.artifacts[name] = path
+        self.release_state = None
+
+    def stable_guard_attempt(self, *, process_kwargs=None, **patch_kwargs):
+        """Run a stable process() with the real guard, capturing every git/gh call.
+
+        The pre-guard tag checks are faked exactly as GitHub reports them (local
+        and remote tag agree); only the remote-main comparison decides. `build`
+        raising AssertionError proves the failure happened before packaging, and
+        any `gh release create/upload` would be recorded as a side effect.
+        """
+        self.stable_artifacts()
+        calls = []
+
+        def fake_run(args, *, cwd=None, capture=False):
+            calls.append(args)
+            if args[:2] == ['git', 'rev-parse']:
+                if args[2].endswith('^{commit}'):
+                    return self.COMMIT
+                # Distinct trees get distinct app blobs: only an explicitly
+                # identical object would make a diverged tag acceptable.
+                return hashlib.sha1(args[2].encode()).hexdigest()
+            if args[:2] == ['gh', 'api']:
+                return json.dumps({'sha': self.COMMIT})
+            if args[0] == 'gh' and args[1] == 'release' and args[2] == 'create':
+                self.created.append(args)
+                return ''
+            if args[0] == 'gh' and args[1] == 'release' and args[2] == 'upload':
+                self.uploaded.extend(args[4:])
+                return ''
+            raise AssertionError(f'unexpected call: {args}')
+
+        with patch.object(self.mod, 'run', side_effect=fake_run), \
+             patch.object(self.mod, 'build', side_effect=AssertionError('must not build')), \
+             patch.multiple(self.mod, **patch_kwargs):
+            self.mod.process(self.TAG, **process_kwargs)
+        return calls
+
+    def test_stable_sha_mismatch_blocks_build_create_and_upload(self):
+        with self.assertRaisesRegex(RuntimeError, 'not origin/main HEAD'):
+            self.stable_guard_attempt(process_kwargs={'future': True}, remote_main_sha=lambda: '2' * 40)
+        self.assertEqual(self.created, [], 'a mismatched stable tag must create no release')
+        self.assertEqual(self.uploaded, [], 'a mismatched stable tag must upload nothing')
+
+    def test_unreachable_remote_main_blocks_before_any_side_effect(self):
+        def explode():
+            raise RuntimeError('Could not query remote main SHA')
+
+        with self.assertRaisesRegex(RuntimeError, 'Could not query remote main SHA'):
+            self.stable_guard_attempt(process_kwargs={'future': True}, remote_main_sha=explode)
+        self.assertEqual(self.created, [])
+        self.assertEqual(self.uploaded, [])
+
+    def test_stable_dry_run_is_subject_to_the_same_sha_guard(self):
+        self.release_state = {'assets': [], 'isDraft': True, 'isPrerelease': False, 'tagName': 'v1.0.0'}
+        with self.assertRaisesRegex(RuntimeError, 'not origin/main HEAD'):
+            self.stable_guard_attempt(
+                process_kwargs={'dry_run': True},
+                remote_main_sha=lambda: '2' * 40,
+                release_for=lambda tag: {'assets': [], 'isDraft': True,
+                                         'isPrerelease': False, 'tagName': 'v1.0.0'})
+        self.assertEqual(self.uploaded, [])
+
+    def test_prerelease_flow_never_consults_remote_main(self):
+        def refuse():
+            raise AssertionError('prereleases must not be gated on main')
+
+        self.release_state = None
+        with patch.object(self.mod, 'remote_main_sha', side_effect=refuse), \
+             patch.object(self.mod, 'assert_stable_release', side_effect=refuse):
+            self.mod.process(self.TAG, future=True)
+        self.assertEqual(len(self.created), 1)
+        self.assertEqual(len(self.uploaded), 3)
+
     def test_future_stable_tag_creates_only_stable_draft_and_uploads_assets(self):
         self.TAG = 'v1.0.0'
         self.release_state = None
@@ -240,7 +427,8 @@ class ProcessFlowTests(unittest.TestCase):
             path = self.temp / name
             path.write_bytes(f'stable-{name}'.encode())
             self.artifacts[name] = path
-        self.mod.process(self.TAG, future=True)
+        with patch.object(self.mod, 'assert_stable_release', return_value=self.COMMIT):
+            self.mod.process(self.TAG, future=True)
         self.assertEqual(len(self.created), 1)
         self.assertIn('--draft', self.created[0])
         self.assertNotIn('--prerelease', self.created[0])

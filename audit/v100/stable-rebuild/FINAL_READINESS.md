@@ -1,22 +1,65 @@
-# FINAL READINESS — `v1.0.0` stable candidate rebuild (2026-11-17)
+# FINAL READINESS — `v1.0.0` stable candidate (supersedes the 2026-11-17 pre-merge report)
 
-**Verdict: NOT-YET-STABLE — verified stable CANDIDATE, delivered as a Draft PR.**
-Round 2 (2026-11-17) resolved all seven CodeRabbit review findings and removed
-the automatic production-write trigger from the telemetry smoke workflow. The
-owner-authorized `@coderabbitai review` on that head then produced a fresh
-review (13 findings, 2 Major); round 3 (2026-11-17) resolved all of them —
-including the real gap it caught (the Bearer class omitted `-`, which RFC 6750
-allows) — and hardened every audit script the review flagged. The independent
-audits were re-run at the round-3 head: vocabulary deep audit 0 defects, exam
-totals and 2,146/2,146 curated hashes re-derived (`verdictOk: true`),
-transcript fallback exactly 307 scorable / all LOW, injection scan clean with
-negative controls, browser suites green, sprint benchmark 22.09 s median with
-0 page errors. Every remaining item is either the CI run on the exact final
-head (recorded in the PR body, §15 of the PR — recording it here would require
-another commit and a new head), the next CodeRabbit pass on that head, an
-owner decision, or an externally blocked infrastructure check. No merge, tag,
-release or deployment has been performed, and none may be inferred from this
-document.
+**Verdict: MERGED STABLE CANDIDATE — NOT A PUBLISHED STABLE RELEASE, NOT DEPLOYED.**
+
+PR #88 (`build/v100-stable-rebuild`) was merged into `main` as merge commit
+`38c167bba7e2e81ca751085759e6c372d988e662` (2026-11-30). That SHA is evidence of
+integration only. As of this report: **no `v1.0.0` tag exists**, **no stable
+release is published**, and **GitHub Pages has not been cut over** —
+`DEPLOY_HOLD` remains `v1.0.0-rc11`, the last published prerelease. No release
+or deployment may be inferred from this document; only the independent
+verification steps below can establish one.
+
+The pre-merge candidate evidence (rounds 2–5, owner/ChatGPT review rounds,
+sessions 6–6b, round 10/11) is retained verbatim below "What changed on the
+branch". It is historical review context, not release evidence.
+
+## Stable cutover procedure and gates (current)
+
+Order matters; each step is verified on its own commit identity, not on a green
+workflow alone.
+
+| # | Step | Verification that must pass first |
+| --- | --- | --- |
+| 1 | Merge the stable candidate | done — PR #88 → `38c167b` |
+| 2 | Verify CI on `main` | static checks, archive validation, gated deploy run all green **at the merge SHA** |
+| 3 | Create annotated tag `v1.0.0` | tag commit == full `main` HEAD SHA → recorded as `RELEASE_SHA`; tag never moved or forced |
+| 4 | Draft artifacts (`release-artifacts.yml` on the tag push) | **SHA guard**: remote `origin/main` HEAD == tag commit (or `index.html` blob identical if `main` legitimately advanced past the tag) — checked before build/create/upload |
+| 5 | Verify the draft | `isDraft = true`, `isPrerelease = false`, tag SHA == `RELEASE_SHA`, exactly three assets, HTML == `index.html`@`RELEASE_SHA`, ZIP members byte-identical, manifest digests correct, fresh download passes `sha256sum -c` |
+| 6 | Publish the draft | only after step 5 passes; re-read the release to confirm published, non-prerelease, tag unmoved |
+| 7 | Authorize Pages (`release-published-dispatch.yml` dispatch, `stable_deploy_authorized=true`) | publication alone is **not** authorization; the dispatch is a separate, explicit action on `main` |
+| 8 | Verify production Pages | deployment state `success`, deployment SHA == `RELEASE_SHA`, environment URL recorded, `pages-smoke.yml` with `release_tag=v1.0.0` passes against live `APP_VERSION = 'v1.0.0'` |
+
+### Fail-closed SHA consistency guard
+
+- **Artifacts** — `scripts/release_artifacts.py::assert_stable_release` runs
+  before `build()`, `gh release create` or any upload. It resolves remote
+  `origin/main` HEAD with `git ls-remote` (full SHA only; abbreviated,
+  ambiguous or unreachable results raise) and requires the tag to identify that
+  commit. A tag that `main` has legitimately moved past (docs/README commits)
+  is accepted only when the `index.html` blob is byte-identical on both
+  commits; any application difference aborts.
+- **Pages** — `scripts/app_release_gate.py::stable_tag_matches_main` requires
+  the release tag to resolve (`gh api repos/<repo>/commits/<tag>`) to the exact
+  commit the job deploys, and `deployed_commit()` requires the checkout HEAD to
+  agree with `GITHUB_SHA`. The check precedes every override branch, so
+  `force_deploy` and `stable_deploy_authorized` cannot bypass it.
+- **Prereleases are unchanged**: no remote-main query, no GITHUB_SHA coupling.
+
+### Verification status of this change (local, in-sandbox, before CI)
+
+- Python `unittest` **333/333 collected, all pass with the declared
+  `tests/requirements.txt` installed** (9 telemetry-smoke gate tests skip on a
+  fresh checkout without PyYAML; CI installs it, so CI runs 333).
+- The three guard suites — `tests/test_release_artifacts.py`,
+  `tests/test_app_release_gate.py`, `tests/test_stable_release_path.py` —
+  cover matching SHA, mismatched SHA, unreachable remote, abbreviated SHA and
+  "fails before any side effect" ordering.
+- **Mutation controls (4/4 killed)**: skipping the SHA comparison, treating a
+  failed remote query as a match, ignoring the gate result, and accepting an
+  abbreviated SHA each turn the suite red.
+- CI on the exact PR head and the post-merge `main` runs are recorded in the
+  PR/run history; this document does not stand in for them.
 
 ## What changed on the branch (base: `948f6f9`)
 
