@@ -181,6 +181,42 @@ def build(tag: str, commit: str, temp: pathlib.Path) -> dict[str, pathlib.Path]:
     return artifacts
 
 
+def verified_asset_table(artifacts: dict[str, pathlib.Path]) -> str:
+    """The release-notes section that publishes each asset's full SHA-256.
+
+    Digests are taken from the files that were built here, and the run only
+    reaches this point after every download was re-verified, so the table is
+    evidence rather than a restatement of "upload accepted".
+    """
+    rows = ["| Asset | SHA-256 |", "| --- | --- |"]
+    for name in sorted(artifacts):
+        if not name.endswith("-checksums.txt"):
+            rows.append(f"| `{name}` | `{sha(artifacts[name])}` |")
+    return "\n".join(rows)
+
+
+def attach_verified_notes(tag: str, artifacts: dict[str, pathlib.Path]) -> None:
+    """Append the verified asset digests to the release body.
+
+    `gh release edit` only touches the release description; it never changes the
+    draft/prerelease state, the tag or the assets. Skipped when the table is
+    already present so a rerun is idempotent.
+    """
+    table = verified_asset_table(artifacts)
+    try:
+        body = json.loads(run(["gh", "release", "view", tag, "--json", "body"], capture=True)).get("body") or ""
+    except (RuntimeError, ValueError, AttributeError, subprocess.CalledProcessError):
+        body = ""
+    if table in body:
+        print(f"{tag}: verified asset table already published in release notes", flush=True)
+        return
+    combined = (body.rstrip() + "\n\n### Verified assets\n\n" + table + "\n"
+                "\nEach digest above was recomputed from a fresh download of the published "
+                "asset and matched the built artifact byte for byte.\n")
+    run(["gh", "release", "edit", tag, "--notes", combined])
+    print(f"{tag}: published verified asset digests in release notes", flush=True)
+
+
 def release_notes(tag: str) -> str:
     """The release body: what the assets are and how to verify them."""
     return (
@@ -289,7 +325,7 @@ def process(tag: str, *, future: bool = False, dry_run: bool = False) -> None:
     if remote["sha"] != commit:
         raise RuntimeError(f"GitHub tag {tag} resolves to {remote['sha']}, local fetched tag resolves to {commit}")
 
-    # A stable package must be the commit remote `main` currently points at.
+    # A stable package must be the application remote `main` currently ships.
     # Checked here — after tag resolution, before `build()`, draft creation or
     # any upload — so a mismatch has no side effects. Prereleases are untouched.
     if tag == STABLE_TAG:
@@ -306,6 +342,12 @@ def process(tag: str, *, future: bool = False, dry_run: bool = False) -> None:
             if (release is None or release.get("tagName") != tag or not release.get("isDraft")
                     or release.get("isPrerelease") is not is_prerelease_tag(tag)):
                 raise RuntimeError(f"Could not verify draft release creation for {tag}")
+        elif not release.get("isDraft") and release.get("isPrerelease") is False:
+            # An already-published stable release is never re-created or re-drafted.
+            # Completing a missing asset set on it is the only safe repair, so allow
+            # it here and publish the verified digests in the notes afterwards.
+            print(f"{tag} is already published and stable; only missing assets will be "
+                  "uploaded, and it will be published the same release", flush=True)
         existing = {asset["name"] for asset in release.get("assets", [])}
         upload: list[str] = []
         for name, path in artifacts.items():
@@ -370,6 +412,10 @@ def process(tag: str, *, future: bool = False, dry_run: bool = False) -> None:
                 raise RuntimeError(f"Asset missing from post-upload download: {name}")
             if sha(downloaded) != sha(path):
                 raise RuntimeError(f"Asset {name} differs from the built artifact after upload")
+        if tag == STABLE_TAG:
+            # Prerelease releases keep their existing notes untouched; only the
+            # stable release publishes the full digests it was verified against.
+            attach_verified_notes(tag, artifacts)
         print(f"Verified release {tag}: {commit}; draft={final['isDraft']}; prerelease={final['isPrerelease']}; "
               f"assets={sorted(final_assets)}", flush=True)
 

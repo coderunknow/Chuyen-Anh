@@ -105,6 +105,68 @@ def deployed_commit() -> str:
     return head if COMMIT.fullmatch(head) else ''
 
 
+def deployed_application() -> str:
+    """True object id of the application this job would publish, or ''.
+
+    `git hash-object` of the checked-out `index.html` names its content, so two
+    commits that ship identical bytes name the same application no matter how
+    far ahead `main` has moved. Anything unreadable returns '' (blocked).
+    """
+    app = ROOT / 'index.html'
+    if not app.is_file():
+        return ''
+    try:
+        result = subprocess.run(['git', 'hash-object', str(app)], cwd=ROOT, text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                check=True, timeout=TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return ''
+    object_id = result.stdout.strip()
+    return object_id if re.fullmatch(r'[0-9a-f]{40}(?:[0-9a-f]{24})?', object_id) else ''
+
+
+def release_application_sha(repo: str, version: str) -> str:
+    """Object id of `index.html` at the stable tag, read from GitHub, or ''.
+
+    This is the *second* half of the SHA consistency guard: the tag must name
+    the same application bytes the deploy publishes, which is what makes a
+    release "the one deployed" even though `main` may carry later non-app
+    commits (a docs or workflow commit must not freeze Pages forever).
+    """
+    if not VERSION.fullmatch(version or '') or '-' in version:
+        return ''
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo or ''):
+        return ''
+    try:
+        result = subprocess.run(['gh', 'api', f'repos/{repo}/contents/index.html?ref={version}',
+                                 '--jq', '.sha'],
+                                text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                check=False, timeout=TIMEOUT)
+        if result.returncode != 0:
+            return ''
+        object_id = result.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+    return object_id if re.fullmatch(r'[0-9a-f]{40}(?:[0-9a-f]{24})?', object_id) else ''
+
+
+def stable_tag_matches_deployment(version: str, repo: str, deployed: str) -> bool:
+    """The deployable application at the tag must be the application deployed.
+
+    Accepts an exact commit match or, when `main` legitimately advanced past the
+    tag with non-application commits, an identical `index.html` object. A
+    differing application, an unverifiable tag, or an unknown deployment commit
+    is False.
+    """
+    if not deployed:
+        return False
+    if stable_tag_matches_main(version, repo, deployed):
+        return True
+    tag_app = release_application_sha(repo, version)
+    deployed_app = deployed_application()
+    return bool(tag_app) and tag_app == deployed_app
+
+
 def main() -> int:
     """Evaluate application release publication and stable-deploy authorization for GitHub Actions.
 
@@ -129,11 +191,10 @@ def main() -> int:
     # can deploy a stable build from a different commit.
     sha_mismatch = False
     if is_stable:
-        main_sha = deployed_commit()
-        sha_mismatch = not stable_tag_matches_main(version, repo, main_sha)
+        sha_mismatch = not stable_tag_matches_deployment(version, repo, deployed_commit())
     if sha_mismatch:
         allowed = False
-        reason = (f'stable release {version} tag does not resolve to the exact commit being '
+        reason = (f'stable release {version} tag does not carry the exact application being '
                   'deployed (or the SHA could not be verified); held')
     elif force and (version is None or is_stable) and not stable_auth:
         if version is None:
