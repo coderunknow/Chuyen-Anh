@@ -528,5 +528,15 @@ literal-only include merge preserved as safe. Register: Round 4 table in
    THREE workflows went GREEN on that exact head (Static checks 16/16,
    Pages content smoke, Validate exam archive; concluded 20:04 UTC).
    Phase-8 `@coderabbitai review` requested on `b1b2f38` at 20:05 UTC
-   (comment 7261793921, acked "Review triggered"); response externally owned
-   and pending at 22:55 UTC. Merge remains the owner's explicit action.
+   (comment 7261793921, acked "Review triggered").
+11. Phase-8 closed: CI went GREEN again on the final head `fcad25f` (runs
+   46320373059 Static checks 16/16, 46320373039 archive, 46320373044 pages;
+   completed 23:03–23:57 UTC 2026-11-29). The manual `@coderabbitai review`
+   returned the terminal "Review finished … incremental review system …"
+   ack (20:05:15 UTC), and an explicit re-request with incremental scope
+   (commits after `d677d64`) returned the identical ack (2026-11-30
+   04:12:52 UTC) — no new actionable findings; the bot does not re-review
+   on demand, disclosed rather than papered over. The third-party Kilo Code
+   Review check on `fcad25f` is `action_required` ("insufficient credits",
+   never started) — external app, owner-owned, disclosed. Merge remains the
+   owner's explicit action.
