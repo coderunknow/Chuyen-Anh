@@ -39,6 +39,19 @@ class AppReleaseGateTests(unittest.TestCase):
         with patch.object(gate.subprocess, 'run', return_value=type('Result', (), {'returncode': 0, 'stdout': 'not json'})()):
             self.assertFalse(gate.release_is_published('v1.0.0', 'owner/repo'))
 
+    def test_stable_tag_sha_must_match_deployment_sha(self):
+        sha = 'a' * 40
+        result = lambda payload, code=0: type('Result', (), {'returncode': code, 'stdout': json.dumps(payload)})()
+        with patch.object(gate.subprocess, 'run', return_value=result({'sha': sha})):
+            self.assertTrue(gate.stable_tag_matches_main('v1.0.0', 'owner/repo', sha))
+        for payload, code in (({'sha': 'b' * 40}, 0), ({}, 1)):
+            with patch.object(gate.subprocess, 'run', return_value=result(payload, code)):
+                self.assertFalse(gate.stable_tag_matches_main('v1.0.0', 'owner/repo', sha))
+        with patch.object(gate.subprocess, 'run', side_effect=gate.subprocess.TimeoutExpired('gh', 15)):
+            self.assertFalse(gate.stable_tag_matches_main('v1.0.0', 'owner/repo', sha))
+        self.assertFalse(gate.stable_tag_matches_main('v1.0.0', 'owner/repo', 'short'))
+        self.assertFalse(gate.stable_tag_matches_main('v1.0.0-rc10', 'owner/repo', sha))
+
     def test_version_extraction_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / 'index.html'
@@ -87,10 +100,11 @@ class AppReleaseGateTests(unittest.TestCase):
             ]
             for version, published, extra_env, expected in cases:
                 out.write_text('', encoding='utf-8')
-                env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo', **extra_env}
+                env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo', 'GITHUB_SHA': 'a' * 40, **extra_env}
                 with self.subTest(version=version, published=published, extra_env=extra_env), \
                      patch.object(gate, 'app_version', return_value=version), \
                      patch.object(gate, 'release_is_published', return_value=published), \
+                     patch.object(gate, 'stable_tag_matches_main', return_value=True), \
                      patch.dict('os.environ', env, clear=True):
                     self.assertEqual(gate.main(), 0)
                     self.assertEqual(out.read_text(encoding='utf-8').strip(), expected)

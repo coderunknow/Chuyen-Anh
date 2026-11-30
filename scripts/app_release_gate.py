@@ -56,6 +56,23 @@ def release_is_published(version: str, repo: str) -> bool:
         return False
 
 
+def stable_tag_matches_main(version: str, repo: str, main_sha: str) -> bool:
+    """Stable release tag must identify the exact commit being deployed from main."""
+    if version != 'v1.0.0' or not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo or ''):
+        return False
+    try:
+        result = subprocess.run(['gh', 'api', f'repos/{repo}/commits/{version}'],
+                                text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                check=False, timeout=TIMEOUT)
+        if result.returncode != 0:
+            return False
+        payload = json.loads(result.stdout)
+        tag_sha = payload.get('sha') if isinstance(payload, dict) else None
+        return bool(re.fullmatch(r'[0-9a-f]{40,64}', main_sha or '') and tag_sha == main_sha)
+    except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
+        return False
+
+
 def main() -> int:
     """Evaluate application release publication and stable-deploy authorization for GitHub Actions.
 
@@ -72,8 +89,20 @@ def main() -> int:
     stable_auth = os.environ.get('STABLE_DEPLOY_AUTHORIZED', '').strip().lower() in {'1', 'true', 'yes'}
     version = app_version(ROOT / 'index.html')
     is_stable = bool(version and '-' not in version)
-    published = bool(version and release_is_published(version, os.environ.get('GITHUB_REPOSITORY', '')))
-    if force and (version is None or is_stable) and not stable_auth:
+    repo = os.environ.get('GITHUB_REPOSITORY', '')
+    published = bool(version and release_is_published(version, repo))
+    try:
+        deployed_sha = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True,
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                      check=True, timeout=TIMEOUT).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        deployed_sha = ''
+    stable_sha_ok = (version != 'v1.0.0' or
+                     stable_tag_matches_main(version, repo, deployed_sha))
+    if version == 'v1.0.0' and not stable_sha_ok:
+        allowed = False
+        reason = 'stable release tag commit does not match the exact main commit being deployed (or SHA query failed)'
+    elif force and (version is None or is_stable) and not stable_auth:
         if version is None:
             reason = ('APP_VERSION unclassified (missing, malformed, or duplicated declaration): '
                       'the build cannot be proven non-stable, so force override also requires '

@@ -1,3 +1,10 @@
+> **HISTORICAL SNAPSHOT — SUPERSEDED.** This report predates PR #88 merge and
+> is not the current release status. See
+> [`audit/v100/stable-rebuild/FINAL_READINESS.md`](stable-rebuild/FINAL_READINESS.md)
+> for current readiness and cutover gates. The historical evidence below is
+> retained unchanged; it does not establish that v1.0.0 was published or Pages
+> deployed.
+
 # Chuyên Anh `v1.0.0` — Final Stable-Candidate Readiness Report
 
 - **Date:** `2026-11-08`

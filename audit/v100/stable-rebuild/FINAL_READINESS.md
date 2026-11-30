@@ -1,22 +1,25 @@
-# FINAL READINESS — `v1.0.0` stable candidate rebuild (2026-11-17)
+# FINAL READINESS — v1.0.0 stable candidate (updated after PR #88)
 
-**Verdict: NOT-YET-STABLE — verified stable CANDIDATE, delivered as a Draft PR.**
-Round 2 (2026-11-17) resolved all seven CodeRabbit review findings and removed
-the automatic production-write trigger from the telemetry smoke workflow. The
-owner-authorized `@coderabbitai review` on that head then produced a fresh
-review (13 findings, 2 Major); round 3 (2026-11-17) resolved all of them —
-including the real gap it caught (the Bearer class omitted `-`, which RFC 6750
-allows) — and hardened every audit script the review flagged. The independent
-audits were re-run at the round-3 head: vocabulary deep audit 0 defects, exam
-totals and 2,146/2,146 curated hashes re-derived (`verdictOk: true`),
-transcript fallback exactly 307 scorable / all LOW, injection scan clean with
-negative controls, browser suites green, sprint benchmark 22.09 s median with
-0 page errors. Every remaining item is either the CI run on the exact final
-head (recorded in the PR body, §15 of the PR — recording it here would require
-another commit and a new head), the next CodeRabbit pass on that head, an
-owner decision, or an externally blocked infrastructure check. No merge, tag,
-release or deployment has been performed, and none may be inferred from this
-document.
+**Status: MERGED CANDIDATE; NOT A PUBLISHED STABLE RELEASE.** PR #88 merged
+into `main` at `38c167bba7e2e81ca751085759e6c372d988e662`. That merge SHA is
+evidence of integration only: no stable tag/release or production Pages
+cutover is asserted here. `DEPLOY_HOLD` remains `v1.0.0-rc11`.
+
+The stable cutover sequence is: verify all CI on current `main`; create the
+annotated `v1.0.0` tag at the exact full `main` SHA; let
+`release-artifacts.yml` create the draft; verify draft state, channel, tag SHA,
+exactly three assets, and downloaded bytes/checksums independently; publish
+the verified release; re-confirm `main` still has that fixed release SHA; then
+separately dispatch `release-published-dispatch.yml` on `main` with
+`stable_deploy_authorized=true`. Stable artifact generation is blocked unless
+the tag commit equals remote `main` before any build or mutation. Stable Pages
+is independently blocked unless the release tag commit equals the exact `main`
+commit checked out for deployment. Query errors and SHA mismatches fail closed;
+prerelease behavior remains unchanged. Deployment success must be confirmed by
+Pages deployment SHA and live smoke assertions, not merely a green workflow.
+
+The historical candidate audit evidence below records the pre-merge review and
+verification context; it is not evidence that a release or deployment occurred.
 
 ## What changed on the branch (base: `948f6f9`)
 

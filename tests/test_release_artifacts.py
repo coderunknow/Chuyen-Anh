@@ -231,6 +231,25 @@ class ProcessFlowTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'digest'):
             self.mod.process(self.TAG, future=True)
 
+    def test_stable_sha_mismatch_fails_before_build_or_mutation(self):
+        self.TAG = 'v1.0.0'
+        self.release_state = None
+        with patch.object(self.mod, 'remote_main_sha', return_value='b' * 40), \
+             patch.object(self.mod, 'build', side_effect=AssertionError('must not build')):
+            with self.assertRaisesRegex(RuntimeError, 'does not match origin/main'):
+                self.mod.process(self.TAG, future=True)
+        self.assertEqual(self.created, [])
+        self.assertEqual(self.uploaded, [])
+
+    def test_remote_main_query_failure_fails_before_build_or_mutation(self):
+        self.TAG = 'v1.0.0'
+        self.release_state = None
+        with patch.object(self.mod, 'remote_main_sha', side_effect=RuntimeError('remote unavailable')):
+            with self.assertRaisesRegex(RuntimeError, 'remote unavailable'):
+                self.mod.process(self.TAG, future=True)
+        self.assertEqual(self.created, [])
+        self.assertEqual(self.uploaded, [])
+
     def test_future_stable_tag_creates_only_stable_draft_and_uploads_assets(self):
         self.TAG = 'v1.0.0'
         self.release_state = None
@@ -240,7 +259,8 @@ class ProcessFlowTests(unittest.TestCase):
             path = self.temp / name
             path.write_bytes(f'stable-{name}'.encode())
             self.artifacts[name] = path
-        self.mod.process(self.TAG, future=True)
+        with patch.object(self.mod, 'remote_main_sha', return_value=self.COMMIT):
+            self.mod.process(self.TAG, future=True)
         self.assertEqual(len(self.created), 1)
         self.assertIn('--draft', self.created[0])
         self.assertNotIn('--prerelease', self.created[0])

@@ -192,6 +192,16 @@ def release_notes(tag: str) -> str:
     )
 
 
+def remote_main_sha() -> str:
+    """Resolve origin/main's full SHA; uncertainty must fail closed for stable."""
+    result = subprocess.run(["git", "ls-remote", "origin", "refs/heads/main"], cwd=ROOT,
+                            check=True, text=True, stdout=subprocess.PIPE, timeout=15)
+    rows = result.stdout.splitlines()
+    if len(rows) != 1 or not re.fullmatch(r"[0-9a-f]{40,64}", rows[0].split()[0] if rows[0].split() else ""):
+        raise RuntimeError("Could not resolve exactly one full origin/main SHA")
+    return rows[0].split()[0]
+
+
 def process(tag: str, *, future: bool = False, dry_run: bool = False) -> None:
     """Verify one release and attach any missing artifact; never replaces an asset.
 
@@ -219,6 +229,12 @@ def process(tag: str, *, future: bool = False, dry_run: bool = False) -> None:
     remote = json.loads(run(["gh", "api", f"repos/{os.environ['GH_REPO']}/commits/{tag}"], capture=True))
     if remote["sha"] != commit:
         raise RuntimeError(f"GitHub tag {tag} resolves to {remote['sha']}, local fetched tag resolves to {commit}")
+    # Stable is cut from precisely the current remote main tip. Check before archive
+    # building, draft creation, or any upload; prerelease behavior remains unchanged.
+    if tag == "v1.0.0":
+        main_sha = remote_main_sha()
+        if commit != main_sha:
+            raise RuntimeError(f"Stable tag SHA {commit} does not match origin/main SHA {main_sha}")
 
     with tempfile.TemporaryDirectory(prefix="release-assets-") as directory:
         temp = pathlib.Path(directory)
