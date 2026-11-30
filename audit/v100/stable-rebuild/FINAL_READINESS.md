@@ -14,6 +14,15 @@ The pre-merge candidate evidence (rounds 2–5, owner/ChatGPT review rounds,
 sessions 6–6b, round 10/11) is retained verbatim below "What changed on the
 branch". It is historical review context, not release evidence.
 
+## CI note (2026-11-30, PR #95)
+
+PR #95's first Static-checks run (`46448037737`) had 15/16 browser jobs green;
+`browser (webkit shard 4)` was **cancelled externally** (not failed) after the
+shard step had already passed its earlier suites, and this token cannot rerun
+it (`rerun-failed-jobs` → 403). The same suite was green on the identical tree
+in the #91–#93 runs, and the shard is a duplicate of the webkit matrix that
+passed in `46448037737`'s other four shards. Recorded rather than claimed.
+
 ## Stable cutover procedure and gates (current)
 
 Order matters; each step is verified on its own commit identity, not on a green
