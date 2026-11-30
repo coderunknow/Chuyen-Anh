@@ -2095,7 +2095,7 @@ Final state, stated precisely to avoid a self-referential chase:
   backup/import error literals), N-9 (deploy_gate nonexistent-root hold,
   tests-first), N-10 (2 more single-quoted import-validation literals found by
   a whole-app 41-site throw sweep — 0 unmapped user-reachable throws remain);
-  count-gate totals refreshed (307→308, 312/312→313/313); N-11 pages-smoke PR-event fix (tests-first) after CI reproduced it on `ba18a46`; full CI GREEN on `b1b2f38` (Static 16/16 + pages-smoke + archive, 20:04 UTC); Phase-8 @coderabbitai review requested on `b1b2f38` (20:05 UTC, response pending); probes R10-O9..O14
+  count-gate totals refreshed (307→308, 312/312→313/313); N-11 pages-smoke PR-event fix (tests-first) after CI reproduced it on `ba18a46`; full CI GREEN on `b1b2f38` (Static 16/16 + pages-smoke + archive, 20:04 UTC) AND on the final head `fcad25f` (runs 46320373059 Static 16/16, 46320373039 archive, 46320373044 pages; 23:03–23:57 UTC); Phase-8 @coderabbitai review CLOSED — terminal "Review finished … incremental …" ack twice (20:05:15 UTC; re-request with explicit scope 2026-11-30 04:12:46 → identical ack 04:12:52), no new findings, bot declines on-demand re-review (disclosed); Kilo Code Review check `action_required` ("insufficient credits", never started) disclosed as owner-owned; probes R10-O9..O15
   (formatNextReview unreachability, corrections merge fuzz, streak/badge/timer,
   quota fail-soft, HTML-echo audit, structural exclusions end-to-end).
 - No merge, no tag, no release, no Vercel/Supabase change, no production
