@@ -117,7 +117,7 @@ const VOCAB_MUTANTS = [
 ];
 
 // --- R11-5 mutant: the sweep's distractor-invariant submission shape ----------
-const SWEEP_FILE = 'scripts/independent_grading_sweep.mjs';
+const SWEEP_FILE = join(REPO, 'scripts', 'independent_grading_sweep.mjs');
 const SWEEP_MUTANTS = [
   {
     name: 'R11-5: sweep submits option labels again (distractor invariant vacuous)',

@@ -342,3 +342,15 @@ test('R11-5: multiple-response items submit the full candidate set and single-el
   assert.equal(report.gradedCandidates, 2, 'each candidate of the full set is graded through the set submission');
   assert.equal(report.distractorChecks, 1, 'only choice-C is a distractor');
 });
+
+// Round-11 (CodeRabbit): the harness's mutation targets are resolved against
+// the repository root (join(REPO, ...)) so the harness mutates THIS checkout
+// even when it is started from another directory — the sweep target must
+// follow the same rule instead of silently depending on the caller's cwd.
+test('R11-7: the harness resolves every mutation target against the repository root', async () => {
+  const src = await readFile(new URL('../scripts/mutation_audit_scripts.mjs', import.meta.url), 'utf8');
+  assert.match(src, /const SWEEP_FILE = join\(REPO, 'scripts', 'independent_grading_sweep\.mjs'\);/,
+    'the sweep target must be repository-rooted like the other targets');
+  assert.doesNotMatch(src, /const SWEEP_FILE = 'scripts\//,
+    'a cwd-relative target mutates a different checkout (or ENOENTs) when the harness runs outside the root');
+});
