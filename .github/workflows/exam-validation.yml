@@ -16,6 +16,10 @@ on:
       - '.github/workflows/exam-*.yml'
 permissions:
   contents: read
+concurrency:
+  group: exam-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     runs-on: ubuntu-latest

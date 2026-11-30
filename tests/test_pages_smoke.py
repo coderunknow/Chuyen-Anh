@@ -185,6 +185,18 @@ class ExpectedVersionTests(unittest.TestCase):
         self.assertNotIn("\n  push:", workflow.split("jobs:")[0], "a push starts the probe before the deploy and races it")
         self.assertIn("EXPECTED_VERSION: ${{ steps.expected.outputs.expected }}", workflow)
         self.assertIn("Wait for the Pages deployment of a released commit", workflow)
+        # N-11: a pull_request checkout names the branch's own APP_VERSION, but
+        # Pages still serves main's build until the PR merges and deploys — so
+        # demanding the branch version on a pull_request is a guaranteed failure
+        # for every version-bumping PR (PR #88 exactly). The strict override is
+        # computed only for the events that wait for a deployment; a pull_request
+        # leaves it empty and the probe falls back to the DEPLOY_HOLD tag.
+        step_region = workflow.split("Determine the version that should be served", 1)[1]
+        step_region = step_region.split("Probe the published application", 1)[0]
+        self.assertIn(
+            "if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')",
+            step_region,
+            "the branch APP_VERSION must not be demanded against the pre-merge Pages build")
         self.assertIn("inputs.release_tag != ''", workflow,
                       "manual verification can exercise the same wait against an already deployed release without publishing one")
         # Every release event waits for its deployment: the stable release is

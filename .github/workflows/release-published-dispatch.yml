@@ -15,6 +15,10 @@ permissions:
   actions: write
   contents: read
 
+concurrency:
+  group: release-published-dispatch-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   dispatch-deploy:
     if: github.event.release.prerelease == true

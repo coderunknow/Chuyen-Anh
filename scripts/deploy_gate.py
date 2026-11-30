@@ -30,9 +30,14 @@ def read_hold(root: pathlib.Path = ROOT) -> tuple[bool, str | None]:
     """Return (has_hold, tag). `tag` is None for a missing or unreadable marker.
 
     An unreadable marker counts as a hold: deploying past it would silently
-    break the release ordering the marker exists to enforce.
+    break the release ordering the marker exists to enforce. The same applies
+    to a root directory that does not exist: a mistyped --root is a caller
+    error, not a lifted hold, and "no marker" must stay reserved for a real
+    checkout that genuinely has no DEPLOY_HOLD file.
     """
     path = root / HOLD_FILE
+    if not root.is_dir():
+        return True, None
     if not path.exists():
         return False, None
     try:

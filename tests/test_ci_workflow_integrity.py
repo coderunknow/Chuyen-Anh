@@ -464,5 +464,44 @@ class BlockExtractionTests(unittest.TestCase):
         self.assertNotIn('- "a"', push)
 
 
+class ReleaseArtifactsConcurrencyTests(unittest.TestCase):
+    """Round-11 CodeRabbit finding: a dry_run dispatch is read-only and must
+    never cancel a mutating release run, and mutating runs for different tags
+    must not cancel each other. The group therefore carries a mode component
+    (dry vs write) and, for write dispatches, the requested tag; dry runs may
+    supersede stale dry runs only, and mutating runs queue instead of cancel."""
+
+    def setUp(self) -> None:
+        self.text = (WORKFLOWS / "release-artifacts.yml").read_text(encoding="utf-8")
+
+    def test_the_group_keys_dry_runs_separately_from_mutating_runs(self) -> None:
+        self.assertIn("inputs.dry_run == true && 'dry'", self.text,
+                      "the group expression must give dry runs their own mode component")
+        self.assertIn("format('write-{0}', inputs.tag || 'auto')",
+                      self.text,
+                      "write dispatches must key on the requested tag")
+
+    def test_the_tag_is_part_of_the_write_dispatch_group(self) -> None:
+        # Two write dispatches for different tags on the same branch must land
+        # in different groups (the tag was previously not part of the key).
+        self.assertIn("inputs.tag || 'auto'", self.text)
+
+    def test_mutating_runs_queue_instead_of_cancelling(self) -> None:
+        match = re.search(r"cancel-in-progress: \$\{\{ (.+?) \}\}", self.text)
+        self.assertIsNotNone(match, "cancel-in-progress must be an expression")
+        expression = match.group(1).strip()
+        self.assertEqual(
+            expression,
+            "github.event_name == 'push' && false || inputs.dry_run == true",
+            "truth table: push -> false (queue), write dispatch -> false (queue), "
+            "dry dispatch -> true (stale dry runs may supersede each other)")
+
+    def test_dry_runs_still_supersede_stale_dry_runs(self) -> None:
+        # The dry-run dispatch passes `inputs.dry_run == true`, so the same
+        # expression must evaluate TRUE for dry runs.
+        expression = re.search(r"cancel-in-progress: \$\{\{ (.+?) \}\}", self.text).group(1)
+        self.assertIn("inputs.dry_run == true", expression)
+
+
 if __name__ == "__main__":
     unittest.main()
