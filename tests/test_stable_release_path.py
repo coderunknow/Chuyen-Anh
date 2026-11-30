@@ -1,5 +1,6 @@
 """Stable tags use the stable release channel, never a prerelease draft."""
 import importlib.util
+import json
 import os
 import subprocess
 import tempfile
@@ -91,6 +92,67 @@ class StableReleasePathTests(unittest.TestCase):
         self.assertNotIn('--prerelease', mod.release_create_command('v1.0.0'))
         self.assertIn('--prerelease', mod.release_create_command('v1.0.0-rc10'))
         self.assertIn('--draft', mod.release_create_command('v1.0.0'))
+
+
+class StableArtifactRecoveryTests(unittest.TestCase):
+    """A pushed tag whose packaging run failed must be recoverable without moving it."""
+
+    def test_a_pushed_tag_can_be_packaged_by_explicit_dispatch(self):
+        calls = []
+        with patch.dict(os.environ, {'PUSH_TAG': '', 'INPUT_TAG': 'v1.0.0',
+                                     'CREATE_IF_MISSING': 'true'}, clear=True), \
+             patch.object(mod, 'process', lambda tag, **kw: calls.append((tag, kw))):
+            mod.main()
+        self.assertEqual(calls, [('v1.0.0', {'future': True, 'dry_run': False})],
+                         'recovery packages the existing tag exactly like a tag push')
+
+    def test_recovery_is_off_by_default(self):
+        calls = []
+        with patch.dict(os.environ, {'PUSH_TAG': '', 'INPUT_TAG': 'v1.0.0'}, clear=True), \
+             patch.object(mod, 'process', lambda tag, **kw: calls.append((tag, kw))):
+            mod.main()
+        self.assertEqual(calls, [('v1.0.0', {'future': False, 'dry_run': False})],
+                         'the plain dispatch path must keep refusing a missing release')
+
+    def test_recovery_refuses_ambiguous_or_conflicting_invocations(self):
+        for env in ({'INPUT_TAG': '', 'CREATE_IF_MISSING': 'true'},
+                    {'INPUT_TAG': 'v1.0.0', 'CREATE_IF_MISSING': 'true', 'DRY_RUN': 'true'},
+                    {'INPUT_TAG': 'v1.0.0', 'PUSH_TAG': 'v1.0.0', 'CREATE_IF_MISSING': 'true'},
+                    {'INPUT_TAG': 'v1.0.1', 'CREATE_IF_MISSING': 'true'}):
+            with self.subTest(env=env), patch.dict(os.environ, env, clear=True), \
+                 patch.object(mod, 'process', side_effect=AssertionError('must not process')):
+                with self.assertRaises(RuntimeError):
+                    mod.main()
+
+    def test_recovery_still_runs_the_stable_sha_guard(self):
+        import importlib.util as loader
+        spec = loader.spec_from_file_location('release_artifacts_recovery',
+                                              ROOT / 'scripts/release_artifacts.py')
+        module = loader.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        def fake(args, *, cwd=None, capture=False):
+            if args[:2] == ['git', 'rev-parse']:
+                if args[2].endswith('^{commit}'):
+                    return '1' * 40
+                return '3' * 40 if args[2].startswith('2' * 40) else '4' * 40
+            if args[:2] == ['gh', 'api']:
+                return json.dumps({'sha': '1' * 40})
+            raise AssertionError(args)
+
+        with patch.object(module, 'remote_main_sha', return_value='2' * 40), \
+             patch.object(module, 'release_for', return_value=None), \
+             patch.object(module, 'run', side_effect=fake), \
+             patch.dict(os.environ, {'GH_REPO': 'coderunknow/Chuyen-Anh'}), \
+             patch.object(module, 'build', side_effect=AssertionError('must not build')):
+            with self.assertRaisesRegex(RuntimeError, 'not origin/main HEAD'):
+                module.process('v1.0.0', future=True)
+
+    def test_workflow_exposes_the_recovery_input(self):
+        text = (ROOT / '.github/workflows/release-artifacts.yml').read_text(encoding='utf-8')
+        self.assertIn('create_if_missing:', text)
+        self.assertIn('default: false', text.split('create_if_missing:', 1)[1][:220])
+        self.assertIn("CREATE_IF_MISSING: ${{ inputs.create_if_missing == true }}", text)
 
 
 class StableShaConsistencyContractTests(unittest.TestCase):

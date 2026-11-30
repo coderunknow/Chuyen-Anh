@@ -12,6 +12,11 @@ on:
         required: false
         type: boolean
         default: false
+      create_if_missing:
+        description: "Recovery: package an already-pushed tag that has no release yet (requires tag; runs the same stable SHA guard)"
+        required: false
+        type: boolean
+        default: false
   push:
     tags:
       # dev/beta/rc prereleases and the explicitly targeted stable version.
@@ -113,4 +118,5 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
           PUSH_TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
           DRY_RUN: 'false'
+          CREATE_IF_MISSING: ${{ inputs.create_if_missing == true }}
         run: python3 scripts/release_artifacts.py

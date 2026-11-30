@@ -45,10 +45,15 @@ workflow alone.
   agree with `GITHUB_SHA`. The check precedes every override branch, so
   `force_deploy` and `stable_deploy_authorized` cannot bypass it.
 - **Prereleases are unchanged**: no remote-main query, no GITHUB_SHA coupling.
+- **Recovery without moving the tag**: if packaging a pushed stable tag fails,
+  `release-artifacts.yml` can be re-run by dispatch with `tag=v1.0.0` and
+  `create_if_missing=true`; that path still runs the SHA guard, and it is the
+  only supported way to resume. Re-pushing, re-creating or moving the tag is
+  never used.
 
 ### Verification status of this change (local, in-sandbox, before CI)
 
-- Python `unittest` **333/333 collected, all pass with the declared
+- Python `unittest` **338/338 collected, all pass with the declared
   `tests/requirements.txt` installed** (9 telemetry-smoke gate tests skip on a
   fresh checkout without PyYAML; CI installs it, so CI runs 333).
 - The three guard suites — `tests/test_release_artifacts.py`,
