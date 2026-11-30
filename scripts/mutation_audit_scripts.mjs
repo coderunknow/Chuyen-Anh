@@ -116,6 +116,19 @@ const VOCAB_MUTANTS = [
   }
 ];
 
+// --- R11-5 mutant: the sweep's distractor-invariant submission shape ----------
+const SWEEP_FILE = 'scripts/independent_grading_sweep.mjs';
+const SWEEP_MUTANTS = [
+  {
+    name: 'R11-5: sweep submits option labels again (distractor invariant vacuous)',
+    target: SWEEP_FILE,
+    from: 'const grade = app.gradeExamQuestion(question, isMulti ? [option.id] : option.id, key);',
+    to: 'const grade = app.gradeExamQuestion(question, option.label, key);',
+    testFile: AUDIT_TEST,
+    namePattern: 'R11-5'
+  }
+];
+
 // --- F-03 mutants: the no-parser isolation flag and the fallback CR normalisation
 const WIS_TEST_FILE = 'tests/workflow-injection-scan.test.mjs';
 const SCANNER_FILE = 'scripts/scan_workflow_injection.mjs';
@@ -205,6 +218,21 @@ if (crlfClean !== 'pass') {
 }
 console.log('clean tree: CRLF fallback regressions pass (baseline for the CRLF mutant)');
 
+// Round-11: the R11-5 mutant selects the sweep-invariant tests, so those get
+// the same clean-baseline treatment before any mutant is applied.
+const sweepClean = runTest(AUDIT_TEST, 'R11-5', CLEAN_ENV);
+if (sweepClean === 'infra') {
+  rmSync(stubHome, { recursive: true, force: true });
+  console.error('An infrastructure failure occurred on the clean sweep-invariant control; cannot run mutation controls.');
+  process.exit(2);
+}
+if (sweepClean !== 'pass') {
+  rmSync(stubHome, { recursive: true, force: true });
+  console.error('The sweep distractor-invariant tests do not pass on the unmutated tree; the mutant kill would be meaningless.');
+  process.exit(2);
+}
+console.log('clean tree: sweep distractor-invariant tests pass (baseline for the R11-5 mutant)');
+
 let survived = [];
 let inconclusive = 0;
 const record = (outcome, name) => {
@@ -218,6 +246,7 @@ try {
   for (const mutant of EXAM_MUTANTS) record(applyAndRun(EXAM, mutant, AUDIT_TEST, 'F-01', CLEAN_ENV), mutant.name);
   for (const mutant of VOCAB_MUTANTS) record(applyAndRun(VOCAB, mutant, AUDIT_TEST, 'F-02', CLEAN_ENV), mutant.name);
   for (const mutant of WIS_MUTANTS) record(applyAndRun(WIS_TEST, mutant, 'tests/workflow-injection-scan.test.mjs', 'module lookup isolated', STUB_ENV), mutant.name);
+  for (const mutant of SWEEP_MUTANTS) record(applyAndRun(SWEEP_FILE, mutant, AUDIT_TEST, 'R11-5', CLEAN_ENV), mutant.name);
 } finally {
   rmSync(stubHome, { recursive: true, force: true });
 }
@@ -231,4 +260,4 @@ if (inconclusive) {
   console.error(`\n${inconclusive} mutant run(s) failed for infrastructure or load reasons; results are inconclusive.`);
   process.exit(2);
 }
-console.log(`\nall ${EXAM_MUTANTS.length + VOCAB_MUTANTS.length + WIS_MUTANTS.length} mutants killed: the round-10 regression tests genuinely guard every hardened check`);
+console.log(`\nall ${EXAM_MUTANTS.length + VOCAB_MUTANTS.length + WIS_MUTANTS.length + SWEEP_MUTANTS.length} mutants killed: the round-10 regression tests genuinely guard every hardened check`);

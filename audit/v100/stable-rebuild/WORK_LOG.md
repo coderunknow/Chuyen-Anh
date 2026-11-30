@@ -561,3 +561,12 @@ unresolved Minor threads verified on current code and fixed tests-first):
    before applying the CRLF mutant (exit 2 on baseline failure, fail-verified
    with a sabotaged scanner) and runs that mutant in the clean dependency-free
    environment — its earlier "kill" was a stub-environment artifact; 9/9.
+16. R11-5 (CodeRabbit automatic review on `6b2fe8a`): the grading sweep's
+   distractor check submitted option LABELS — the choice-id grader returns
+   `ungraded` for labels, so the invariant passed vacuously. Sweep now submits
+   option IDs (arrays for `multiple` items); 3 fixture tests fail-verified;
+   real re-run: 9,778 real distractors all `incorrect`, 0 failures; new mutant
+   killed → 10/10 with its own clean baseline; evidence JSON regenerated; the
+   earlier "13,071 distractors all rejected" claim corrected as vacuous.
+17. R11-6 (same automatic round): the report attributed `f2bc725`'s CI runs to
+   the reviewed revision — §8 now records CI per revision; §2 lists revisions.

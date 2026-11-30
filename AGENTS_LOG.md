@@ -2095,7 +2095,7 @@ Final state, stated precisely to avoid a self-referential chase:
 - Round-11 closure: all 4 unresolved CodeRabbit Minor threads re-verified VALID
   and fixed tests-first at `f2bc725` (release concurrency scoping, sense-source
   count consistency, learner key-source model in both exam audits, mutation
-  harness CRLF baseline); 42/42 threads resolved; CI 3/3 GREEN on `f2bc725`
+  harness CRLF baseline, sweep submission shape); 42/42 threads resolved; CI 3/3 GREEN on `f2bc725`
   (Static 16/16, archive, pages; 05:08–05:14 UTC 2026-11-30).
 - Continuation fixes at the tip: N-8 (4 EN translations for user-reachable
   backup/import error literals), N-9 (deploy_gate nonexistent-root hold,

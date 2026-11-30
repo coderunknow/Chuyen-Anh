@@ -59,21 +59,27 @@ export async function gradingSweep(html) {
         failures.push(`${rec.id}/${key.questionId}: scorable key with no candidates`);
         continue;
       }
+      // Round-11 (CodeRabbit): choice items grade by option ID — a submitted
+      // option LABEL is `ungraded`, so label-based submissions made the
+      // distractor invariant vacuous. Submit IDs; `multiple` items grade only
+      // array responses (the full candidate set for the candidate check,
+      // single-element arrays for distractors).
+      const isMulti = question.responseType === 'multiple';
       for (const candidate of candidates) {
         gradedCandidates += 1;
-        const grade = app.gradeExamQuestion(question, candidate, key);
+        const grade = app.gradeExamQuestion(question, isMulti ? [...candidates] : candidate, key);
         if (grade.result !== 'correct' || grade.earnedCredit !== 1) {
           failures.push(`${rec.id}/${key.questionId}: candidate ${JSON.stringify(String(candidate).slice(0, 40))} graded ${grade.result}/${grade.earnedCredit}`);
         }
       }
       if (question.options && question.options.length) {
-        const candSet = new Set(candidates.map(c => String(c).trim().toUpperCase()));
+        const candSet = new Set(candidates.map(c => String(c).trim()));
         for (const option of question.options) {
-          if (candSet.has(String(option.label).trim().toUpperCase())) continue;
+          if (candSet.has(option.id)) continue;
           distractorChecks += 1;
-          const grade = app.gradeExamQuestion(question, option.label, key);
+          const grade = app.gradeExamQuestion(question, isMulti ? [option.id] : option.id, key);
           if (grade.result === 'correct') {
-            failures.push(`${rec.id}/${key.questionId}: distractor ${option.label} ${JSON.stringify(String(option.text).slice(0, 30))} graded correct`);
+            failures.push(`${rec.id}/${key.questionId}: distractor ${option.id} (label ${option.label}) ${JSON.stringify(String(option.text).slice(0, 30))} graded correct`);
           }
         }
       }

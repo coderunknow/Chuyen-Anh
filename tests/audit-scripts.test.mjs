@@ -282,3 +282,63 @@ test('F-02 real-data smoke: the shipped vocabulary and phrase bank stay clean', 
   assert.equal(report.senses, 8928);
   assert.equal(report.rows, 8852);
 });
+
+// ---------------------------------------------------------------- R11-5: sweep submission shape
+// Round-11 (CodeRabbit, verified against the real grader): grading a choice
+// item by its option LABEL returns `ungraded` — the app grades by option ID
+// (`normalization: 'choice-id'`). The sweep previously built its skip set from
+// labels and submitted labels, so every "distractor" was ungraded and the
+// distractor invariant passed vacuously. The sweep must submit option IDs
+// (arrays for `multiple` items) so the invariant is genuinely exercised.
+const CHOICE_QUESTION = { id: 'q1', responseType: 'choice', options: [{ id: 'choice-A', label: 'A', text: 'a' }, { id: 'choice-B', label: 'B', text: 'b' }] };
+// The sweep imports the app from a data: URL (ESM), so the stub must EXPORT
+// the three functions the sweep calls. objSrc is an object-literal SOURCE string.
+const stubHtml = (objSrc, candidates = '["choice-A"]') => `<!doctype html><script type="module" id="app-script">
+const app = ${objSrc};
+export const parseExamQuestions = app.parseExamQuestions;
+export const gradeExamQuestion = app.gradeExamQuestion;
+export const extractExamAnswerKeys = app.extractExamAnswerKeys;
+</script><script id="exam-data" type="application/json">[{"id":"p/so","markdown":"---\\nq\\n---\\nbody","answerKey":[{"questionId":"q1","candidates":${candidates},"scorable":true,"normalization":"choice-id"}]}]</script>`;
+async function runSweep(objSrc, candidates) {
+  const { gradingSweep } = await import('../scripts/independent_grading_sweep.mjs');
+  return gradingSweep(stubHtml(objSrc, candidates));
+}
+
+test('R11-5: the sweep submits option IDs — a correct grader passes with exactly one real distractor check', async () => {
+  const report = await runSweep(`{
+    parseExamQuestions: () => [JSON.parse(JSON.stringify(${JSON.stringify(CHOICE_QUESTION)}))],
+    gradeExamQuestion: (question, response) => {
+      if (response === 'choice-A') return { result: 'correct', earnedCredit: 1 };
+      if (typeof response === 'string' && response.length === 1) return { result: 'correct', earnedCredit: 1 }; // label trap: a label-submitting sweep would credit 'B'
+      return { result: 'incorrect', earnedCredit: 0 };
+    },
+    extractExamAnswerKeys: () => { throw new Error('aligned embedded keys are used'); }
+  }`);
+  assert.equal(report.failureCount, 0, report.failures.join('; '));
+  assert.equal(report.distractorChecks, 1, 'only the non-candidate option is a distractor (the candidate option must be skipped by ID)');
+  assert.equal(report.gradedCandidates, 1);
+});
+
+test('R11-5: a grader that credits a wrong option ID is caught by the sweep', async () => {
+  const report = await runSweep(`{
+    parseExamQuestions: () => [JSON.parse(JSON.stringify(${JSON.stringify(CHOICE_QUESTION)}))],
+    gradeExamQuestion: () => ({ result: 'correct', earnedCredit: 1 }), // credits EVERYTHING (the defect class the invariant guards)
+    extractExamAnswerKeys: () => { throw new Error('aligned embedded keys are used'); }
+  }`);
+  assert.equal(report.failureCount, 1);
+  assert.match(report.failures[0], /choice-B/);
+});
+
+test('R11-5: multiple-response items submit the full candidate set and single-element distractor arrays', async () => {
+  const report = await runSweep(`{
+    parseExamQuestions: () => [{ id: 'q1', responseType: 'multiple', options: [{ id: 'choice-A', label: 'A', text: 'a' }, { id: 'choice-B', label: 'B', text: 'b' }, { id: 'choice-C', label: 'C', text: 'c' }] }],
+    gradeExamQuestion: (question, response, key) => {
+      if (Array.isArray(response) && response.length === key.candidates.length && key.candidates.every(c => response.includes(c))) return { result: 'correct', earnedCredit: 1 };
+      return { result: 'incorrect', earnedCredit: 0 };
+    },
+    extractExamAnswerKeys: () => { throw new Error('aligned embedded keys are used'); }
+  }`, '["choice-A","choice-B"]');
+  assert.equal(report.failureCount, 0, report.failures.join('; '));
+  assert.equal(report.gradedCandidates, 2, 'each candidate of the full set is graded through the set submission');
+  assert.equal(report.distractorChecks, 1, 'only choice-C is a distractor');
+});
