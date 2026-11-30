@@ -234,6 +234,8 @@ class ProcessFlowTests(unittest.TestCase):
         self.created = []
         self.release_state = {'assets': [], 'isDraft': True, 'isPrerelease': True, 'tagName': self.TAG}
         self.remote_sha = self.COMMIT
+        self.release_body = 'Existing release notes for v1.0.0-dev5.'
+        self.notes_edits = []
         self.download_content = {}
         self.artifacts = {}
         for name in (f'chuyen-anh-{self.TAG}.html', f'chuyen-anh-{self.TAG}.zip',
@@ -263,6 +265,12 @@ class ProcessFlowTests(unittest.TestCase):
                         'name': name,
                         'digest': f"sha256:{mod.sha(self.artifacts[name])}",
                     })
+                return ''
+            if args[0] == 'gh' and args[1] == 'release' and args[2] == 'view':
+                return json.dumps({'body': self.release_body})
+            if args[0] == 'gh' and args[1] == 'release' and args[2] == 'edit':
+                self.notes_edits.append(args)
+                self.release_body = args[args.index('--notes') + 1]
                 return ''
             if args[0] == 'gh' and args[1] == 'release' and args[2] == 'download':
                 target = pathlib.Path(args[-1])
@@ -435,6 +443,82 @@ class ProcessFlowTests(unittest.TestCase):
         self.assertEqual(len(self.uploaded), 3)
         self.assertTrue(self.release_state['isDraft'])
         self.assertFalse(self.release_state['isPrerelease'])
+
+    def test_published_stable_release_without_assets_is_completed_in_place(self):
+        """The incident case: v1.0.0 published with zero assets.
+
+        No second release may be created and the release must not be re-drafted;
+        the only repair is uploading the three missing assets to that release and
+        verifying the downloads.
+        """
+        self.TAG = 'v1.0.0'
+        self.release_state = {'assets': [], 'isDraft': False, 'isPrerelease': False, 'tagName': self.TAG}
+        self.artifacts = {}
+        for suffix in ('.html', '.zip', '-checksums.txt'):
+            name = f'chuyen-anh-{self.TAG}{suffix}'
+            path = self.temp / name
+            path.write_bytes(f'stable-{name}'.encode())
+            self.artifacts[name] = path
+        with patch.object(self.mod, 'assert_stable_release', return_value=self.COMMIT):
+            self.mod.process(self.TAG)
+        self.assertEqual(self.created, [], 'an existing release must never be created again')
+        self.assertEqual(len(self.uploaded), 3, 'all three missing assets are uploaded')
+        self.assertEqual(len(self.release_state['assets']), 3)
+        self.assertFalse(self.release_state['isDraft'], 'the release must stay published, not re-drafted')
+
+    def test_published_prerelease_without_assets_is_completed_in_place(self):
+        self.release_state = {'assets': [], 'isDraft': False, 'isPrerelease': True, 'tagName': self.TAG}
+        self.mod.process(self.TAG)
+        self.assertEqual(self.created, [])
+        self.assertEqual(len(self.uploaded), 3)
+
+    def test_draft_release_is_still_filled_as_a_draft(self):
+        self.release_state = {'assets': [], 'isDraft': True, 'isPrerelease': True, 'tagName': self.TAG}
+        self.mod.process(self.TAG, future=True)
+        self.assertEqual(self.created, [], 'an existing draft is reused, never recreated')
+        self.assertEqual(len(self.uploaded), 3)
+        self.assertTrue(self.release_state['isDraft'])
+
+    def stable_with_existing_notes(self):
+        """A stable tag whose release already exists, ready for the notes assertions."""
+        self.stable_artifacts()
+        self.release_state = {'assets': [], 'isDraft': True, 'isPrerelease': False, 'tagName': 'v1.0.0'}
+        return patch.object(self.mod, 'assert_stable_release', return_value=self.COMMIT)
+
+    def test_verified_digests_are_published_in_the_release_notes(self):
+        with self.stable_with_existing_notes():
+            self.mod.process(self.TAG, future=True)
+        self.assertEqual(len(self.notes_edits), 1, 'the verified digests must be attached once')
+        args = self.notes_edits[0]
+        notes = args[args.index('--notes') + 1]
+        for name in self.artifacts:
+            if name.endswith('-checksums.txt'):
+                continue
+            self.assertIn(self.mod.sha(self.artifacts[name]), notes, name)
+            self.assertIn(name, notes)
+        self.assertIn('### Verified assets', notes)
+        self.assertIn('Existing release notes for v1.0.0-dev5.', notes, 'existing notes are preserved')
+
+    def test_attaching_notes_is_idempotent(self):
+        with self.stable_with_existing_notes():
+            self.mod.process(self.TAG, future=True)
+            first = self.release_body
+            self.mod.process(self.TAG, future=True)
+        self.assertEqual(len(self.notes_edits), 1, 'a rerun must not duplicate the table')
+        self.assertEqual(self.release_body, first)
+
+    def test_notes_edit_never_changes_release_state(self):
+        with self.stable_with_existing_notes():
+            self.mod.process(self.TAG, future=True)
+        args = self.notes_edits[0]
+        self.assertEqual(args[:3], ['gh', 'release', 'edit'])
+        for forbidden in ('--draft', '--prerelease', '--latest', '--tag', '--target'):
+            self.assertNotIn(forbidden, args, f'release notes must not touch {forbidden}')
+
+    def test_prerelease_notes_are_left_untouched(self):
+        self.mod.process(self.TAG, future=True)
+        self.assertEqual(self.notes_edits, [],
+                         'prerelease publication behaviour must not change')
 
     def test_future_tag_creates_a_draft_prerelease_with_verification_notes(self):
         self.release_state = None

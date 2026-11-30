@@ -91,6 +91,88 @@ class AppReleaseGateTests(unittest.TestCase):
              patch.dict('os.environ', {}, clear=True):
             self.assertEqual(gate.deployed_commit(), '')
 
+    def test_stable_gate_accepts_an_identical_application_after_main_moves_on(self):
+        """`main` legitimately advances past the tag (docs, workflows, CI fixes).
+
+        Requiring the tag commit to equal `main` HEAD would freeze Pages forever
+        the moment a README commit lands, which is how the cutover was blocked.
+        The honest invariant is the application bytes: the tag must ship the same
+        `index.html` object the deploy publishes.
+        """
+        tag_app = 'b' * 40
+        with patch.object(gate, 'stable_tag_matches_main', return_value=False), \
+             patch.object(gate, 'release_application_sha', return_value=tag_app), \
+             patch.object(gate, 'deployed_application', return_value=tag_app):
+            self.assertTrue(gate.stable_tag_matches_deployment('v1.0.0', 'owner/repo', 'a' * 40))
+        # ...an exact commit match is still accepted without any content lookup
+        with patch.object(gate, 'stable_tag_matches_main', return_value=True), \
+             patch.object(gate, 'release_application_sha', side_effect=AssertionError('no lookup needed')):
+            self.assertTrue(gate.stable_tag_matches_deployment('v1.0.0', 'owner/repo', 'a' * 40))
+
+    def test_stable_gate_refuses_different_application_or_unknown_commits(self):
+        cases = {
+            'different application': ('c' * 40, 'b' * 40, 'a' * 40),
+            'unknown tag application': ('', 'b' * 40, 'a' * 40),
+            'unknown local application': ('b' * 40, '', 'a' * 40),
+            'unknown deployment commit': ('b' * 40, 'b' * 40, ''),
+        }
+        for label, (tag_app, local_app, deployed) in cases.items():
+            with self.subTest(label), \
+                 patch.object(gate, 'stable_tag_matches_main', return_value=False), \
+                 patch.object(gate, 'release_application_sha', return_value=tag_app), \
+                 patch.object(gate, 'deployed_application', return_value=local_app):
+                self.assertFalse(gate.stable_tag_matches_deployment('v1.0.0', 'owner/repo', deployed), label)
+
+    def test_application_lookups_fail_closed(self):
+        def result(stdout, code=0):
+            return type('Result', (), {'returncode': code, 'stdout': stdout})()
+
+        with patch.object(gate.subprocess, 'run', return_value=result('b' * 40 + '\n')) as run, \
+             patch.object(gate, 'ROOT', pathlib.Path('/tmp')):
+            with patch.object(pathlib.Path, 'is_file', return_value=True):
+                self.assertEqual(gate.deployed_application(), 'b' * 40)
+        self.assertEqual(run.call_args.args[0][:2], ['git', 'hash-object'])
+        # A non-zero exit must be checked with check=True honoured, so feed the
+        # helper a raised error rather than a result object with returncode 1.
+        for stdout in ('', '   \n', 'not-a-sha\n', 'b' * 12 + '\n'):
+            with patch.object(gate, 'ROOT', pathlib.Path('/tmp')), \
+                 patch.object(pathlib.Path, 'is_file', return_value=True), \
+                 patch.object(gate.subprocess, 'run', return_value=result(stdout)):
+                self.assertEqual(gate.deployed_application(), '', repr(stdout))
+        with patch.object(gate, 'ROOT', pathlib.Path('/tmp')), \
+             patch.object(pathlib.Path, 'is_file', return_value=True), \
+             patch.object(gate.subprocess, 'run',
+                          side_effect=gate.subprocess.CalledProcessError(128, 'git')):
+            self.assertEqual(gate.deployed_application(), '')
+        with patch.object(gate, 'ROOT', pathlib.Path('/tmp')), \
+             patch.object(pathlib.Path, 'is_file', return_value=False):
+            self.assertEqual(gate.deployed_application(), '', 'a missing index.html is not an application')
+        with patch.object(gate, 'ROOT', pathlib.Path('/tmp')), \
+             patch.object(pathlib.Path, 'is_file', return_value=True), \
+             patch.object(gate.subprocess, 'run', side_effect=OSError('no git')):
+            self.assertEqual(gate.deployed_application(), '')
+
+        with patch.object(gate.subprocess, 'run', return_value=result('b' * 40 + '\n')) as run:
+            self.assertEqual(gate.release_application_sha('owner/repo', 'v1.0.0'), 'b' * 40)
+        self.assertIn('contents/index.html?ref=v1.0.0', run.call_args.args[0][2])
+        for stdout in ('', '   \n', 'short\n', 'b' * 12 + '\n'):
+            with patch.object(gate.subprocess, 'run', return_value=result(stdout)):
+                self.assertEqual(gate.release_application_sha('owner/repo', 'v1.0.0'), '', repr(stdout))
+        with patch.object(gate.subprocess, 'run', return_value=result('b' * 40, 1)):
+            self.assertEqual(gate.release_application_sha('owner/repo', 'v1.0.0'), '')
+        with patch.object(gate.subprocess, 'run', side_effect=gate.subprocess.TimeoutExpired('gh', 15)):
+            self.assertEqual(gate.release_application_sha('owner/repo', 'v1.0.0'), '')
+        # A prerelease version must never trigger the lookup at all.
+        for version in ('v1.0.0-rc11', 'v1.0.0-dev5', 'not-a-version', ''):
+            with patch.object(gate.subprocess, 'run',
+                              side_effect=AssertionError(f'unexpected lookup for {version!r}')):
+                self.assertEqual(gate.release_application_sha('owner/repo', version), '',
+                                 f'{version!r} must not be looked up')
+        for repo in ('', 'not-a-repo', 'a/b/c'):
+            with patch.object(gate.subprocess, 'run', side_effect=AssertionError('unexpected lookup')):
+                self.assertEqual(gate.release_application_sha(repo, 'v1.0.0'), '',
+                                 f'{repo!r} must not be looked up')
+
     def test_version_extraction_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / 'index.html'
@@ -144,7 +226,7 @@ class AppReleaseGateTests(unittest.TestCase):
                      patch.object(gate, 'app_version', return_value=version), \
                      patch.object(gate, 'release_is_published', return_value=published), \
                      patch.object(gate, 'deployed_commit', return_value='a' * 40), \
-                     patch.object(gate, 'stable_tag_matches_main', return_value=True), \
+                     patch.object(gate, 'stable_tag_matches_deployment', return_value=True), \
                      patch.dict('os.environ', env, clear=True):
                     self.assertEqual(gate.main(), 0)
                     self.assertEqual(out.read_text(encoding='utf-8').strip(), expected)
@@ -159,9 +241,9 @@ class AppReleaseGateTests(unittest.TestCase):
                 for matches in (False, None):
                     out.write_text('', encoding='utf-8')
                     env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo', **extra_env}
-                    patcher = (patch.object(gate, 'stable_tag_matches_main', return_value=matches)
+                    patcher = (patch.object(gate, 'stable_tag_matches_deployment', return_value=matches)
                                if matches is not None else
-                               patch.object(gate, 'stable_tag_matches_main', return_value=False))
+                               patch.object(gate, 'stable_tag_matches_deployment', return_value=False))
                     with self.subTest(extra_env=extra_env, matches=matches), \
                          patch.object(gate, 'app_version', return_value='v1.0.0'), \
                          patch.object(gate, 'release_is_published', return_value=True), \
@@ -177,7 +259,7 @@ class AppReleaseGateTests(unittest.TestCase):
             with patch.object(gate, 'app_version', return_value='v1.0.0-rc10'), \
                  patch.object(gate, 'release_is_published', return_value=True), \
                  patch.object(gate, 'deployed_commit', side_effect=AssertionError('prerelease must not query')), \
-                 patch.object(gate, 'stable_tag_matches_main', side_effect=AssertionError('prerelease must not query')), \
+                 patch.object(gate, 'stable_tag_matches_deployment', side_effect=AssertionError('prerelease must not query')), \
                  patch.dict('os.environ', env, clear=True):
                 self.assertEqual(gate.main(), 0)
             self.assertEqual(out.read_text(encoding='utf-8').strip(), 'deploy=true')

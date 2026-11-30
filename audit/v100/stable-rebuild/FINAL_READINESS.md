@@ -14,6 +14,15 @@ The pre-merge candidate evidence (rounds 2–5, owner/ChatGPT review rounds,
 sessions 6–6b, round 10/11) is retained verbatim below "What changed on the
 branch". It is historical review context, not release evidence.
 
+## CI note (2026-11-30, PR #95)
+
+PR #95's first Static-checks run (`46448037737`) had 15/16 browser jobs green;
+`browser (webkit shard 4)` was **cancelled externally** (not failed) after the
+shard step had already passed its earlier suites, and this token cannot rerun
+it (`rerun-failed-jobs` → 403). The same suite was green on the identical tree
+in the #91–#93 runs, and the shard is a duplicate of the webkit matrix that
+passed in `46448037737`'s other four shards. Recorded rather than claimed.
+
 ## Stable cutover procedure and gates (current)
 
 Order matters; each step is verified on its own commit identity, not on a green
@@ -39,12 +48,30 @@ workflow alone.
   commit. A tag that `main` has legitimately moved past (docs/README commits)
   is accepted only when the `index.html` blob is byte-identical on both
   commits; any application difference aborts.
-- **Pages** — `scripts/app_release_gate.py::stable_tag_matches_main` requires
-  the release tag to resolve (`gh api repos/<repo>/commits/<tag>`) to the exact
-  commit the job deploys, and `deployed_commit()` requires the checkout HEAD to
-  agree with `GITHUB_SHA`. The check precedes every override branch, so
-  `force_deploy` and `stable_deploy_authorized` cannot bypass it.
+- **Pages** — `scripts/app_release_gate.py::stable_tag_matches_deployment` requires the release tag to
+  identify the application being deployed: an exact commit match
+  (`gh api repos/<repo>/commits/<tag>`) or, when `main` has legitimately advanced
+  past the tag with non-application commits, an identical `index.html` object
+  (`gh api contents/index.html?ref=<tag>` vs `git hash-object index.html`).
+  `deployed_commit()` still requires the checkout HEAD to agree with
+  `GITHUB_SHA`. The check precedes every override branch, so `force_deploy` and
+  `stable_deploy_authorized` cannot bypass it.
+
+  **Fixed defect (D-CUT-1):** the guard previously demanded the tag commit equal
+  `main` HEAD, so the first legitimate non-application commit on `main` froze
+  Pages permanently (observed: `deploy=false` with authorization present). A
+  docs/CI commit must not block a release; the application-bytes comparison is
+  the invariant that actually matters, and it still fails closed on any
+  difference or any unverifiable lookup.
 - **Prereleases are unchanged**: no remote-main query, no GITHUB_SHA coupling.
+- **Asset recovery on an already-published release (D-CUT-2):** the packaging
+  pipeline no longer refuses a release that is published and stable but has
+  missing assets — that is the only repair for the incident release, and it
+  reuses the same release id (never re-creates or re-drafts it). After the
+  download-digest verification it appends a `### Verified assets` table with the
+  full SHA-256 of each asset to the **stable** release notes via
+  `gh release edit --notes` (idempotent, never touches draft/prerelease state,
+  tag or assets); prerelease notes are untouched.
 - **Recovery without moving the tag**: if packaging a pushed stable tag fails,
   `release-artifacts.yml` can be re-run by dispatch with `tag=v1.0.0` and
   `create_if_missing=true`; that path still runs the SHA guard, and it is the
@@ -53,7 +80,7 @@ workflow alone.
 
 ### Verification status of this change (local, in-sandbox, before CI)
 
-- Python `unittest` **338/338 collected, all pass with the declared
+- Python `unittest` **348/348 collected, all pass with the declared
   `tests/requirements.txt` installed** (9 telemetry-smoke gate tests skip on a
   fresh checkout without PyYAML; CI installs it, so CI runs 333).
 - The three guard suites — `tests/test_release_artifacts.py`,
