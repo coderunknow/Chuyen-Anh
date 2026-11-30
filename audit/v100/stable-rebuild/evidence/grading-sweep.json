@@ -1,5 +1,9 @@
 {
   "papers": 106,
+  "keySource": {
+    "embeddedAlignedPapers": 106,
+    "markdownExtractedPapers": 0
+  },
   "scorableKeys": 5155,
   "gradedCandidates": 5924,
   "distractorChecks": 13071,

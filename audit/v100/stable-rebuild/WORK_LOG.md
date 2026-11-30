@@ -540,3 +540,24 @@ literal-only include merge preserved as safe. Register: Round 4 table in
    Review check on `fcad25f` is `action_required` ("insufficient credits",
    never started) — external app, owner-owned, disclosed. Merge remains the
    owner's explicit action.
+
+Session 11 addendum (2026-11-30, round-11 CodeRabbit findings — all four
+unresolved Minor threads verified on current code and fixed tests-first):
+12. R11-1 release concurrency: release-artifacts.yml's workflow concurrency
+   let a read-only dry_run dispatch cancel a mutating release run and let
+   write dispatches for different tags cancel each other — group now carries
+   mode + tag, mutating runs queue, dry runs supersede dry runs only;
+   4 semantics tests fail-verified; deploy.yml/pages-smoke left by-design.
+13. R11-2 sense-source count: the report's "4,844/4,084" was the
+   assessed/not-assessed split written as a fraction — every readiness record
+   now states 4,844/4,844 verified + 4,084 not assessed for this evidence
+   class; a cross-record consistency test pins it (fail-verified).
+14. R11-3 curated-only exam keys: both audit instruments now model the
+   learner's real key source (positionally-aligned embedded keys, else
+   markdown extraction; curated entries are never a learner key source);
+   shipped numbers unchanged (106/106 aligned, noKey=0, verdict green);
+   +1 mutation control → 9/9; evidence JSONs regenerated additive-only.
+15. R11-4 CRLF mutation baseline: the harness now baselines the CRLF tests
+   before applying the CRLF mutant (exit 2 on baseline failure, fail-verified
+   with a sabotaged scanner) and runs that mutant in the clean dependency-free
+   environment — its earlier "kill" was a stub-environment artifact; 9/9.

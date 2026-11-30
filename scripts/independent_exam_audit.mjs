@@ -26,7 +26,10 @@ export const canonicalOptions = q => (q?.options || []).map(o => `${o.id}:${o.la
 const HASH_SHAPE = /^[0-9a-f]{64}$/;
 const isWellFormedHash = value => typeof value === 'string' && HASH_SHAPE.test(value);
 
-export function auditExamData({ examData, curated, parseExamQuestions }) {
+export function auditExamData({ examData, curated, parseExamQuestions, extractExamAnswerKeys }) {
+  if (typeof extractExamAnswerKeys !== 'function') {
+    throw new Error('extractExamAnswerKeys is required: the audit must model the learner key source');
+  }
   let total = 0, scorable = 0, exempt = 0, noKey = 0;
   const exemptByCategory = {}, sourceStatuses = {}, confidence = {};
   const noKeySample = [];
@@ -56,16 +59,29 @@ export function auditExamData({ examData, curated, parseExamQuestions }) {
     paperMap.set(entry.questionId, entry);
   }
 
+  let embeddedAlignedPapers = 0, markdownExtractedPapers = 0;
   for (const record of examData) {
-    const body = (record.markdown || '').split(/^---\n[\s\S]*?\n---\n/m)[1] || record.markdown || '';
-    const questions = parseExamQuestions(body, record.id);
+    // Learner parity (round 11): the app's examQuestionsFor parses the full
+    // record.markdown, and examAnswerKeysFor uses the embedded answerKey ONLY
+    // when it is positionally aligned with the parsed questions — otherwise it
+    // extracts keys from the markdown for the WHOLE paper. The audit must
+    // grade exactly what the learner grades: the curated manifest is never a
+    // learner key source (the app does not read it), so a curated fallback
+    // cannot rescue a question the learner cannot grade.
+    const questions = parseExamQuestions(record.markdown, record.id);
     const qById = new Map(questions.map(q => [q.id, q]));
     const embeddedKeys = new Map((record.answerKey || []).map(k => [k.questionId, k]));
+    const aligned = Array.isArray(record.answerKey) && record.answerKey.length === questions.length
+      && record.answerKey.every((k, i) => k.questionId === questions[i]?.id);
+    const learnerKeys = aligned
+      ? embeddedKeys
+      : new Map(extractExamAnswerKeys(record.markdown, questions, record).map(k => [k.questionId, k]));
     const curatedMap = curatedByPaper.get(record.id) || new Map();
+    if (aligned) embeddedAlignedPapers += 1; else markdownExtractedPapers += 1;
 
     for (const q of questions) {
       total += 1;
-      const key = embeddedKeys.get(q.id) || curatedMap.get(q.id);
+      const key = learnerKeys.get(q.id);
       if (!key) { noKey += 1; if (noKeySample.length < 10) noKeySample.push(`${record.id}/${q.id}`); continue; }
       if (key.exempt || key.scorable === false) {
         exempt += 1;
@@ -111,6 +127,7 @@ export function auditExamData({ examData, curated, parseExamQuestions }) {
   const verdictOk = hashMismatches.length === 0 && noKey === 0 && orphanExamIds.length === 0 && curatedDuplicateKeys === 0;
   return {
     papers: examData.length, total, scorable, exempt, noKey,
+    keySource: { embeddedAlignedPapers, markdownExtractedPapers },
     scorablePct: +(100 * scorable / total).toFixed(2),
     nonExemptCoveragePct: +(100 * scorable / (scorable + noKey)).toFixed(2),
     exemptByCategory, sourceStatuses, confidence,
@@ -133,7 +150,7 @@ async function main() {
   const app = await import(`data:text/javascript;base64,${Buffer.from(appSource).toString('base64')}`);
   const examData = JSON.parse(html.match(/<script id="exam-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
   const curatedDoc = JSON.parse(await readFile(new URL('../data/exam-curated-keys.json', import.meta.url), 'utf8'));
-  const report = auditExamData({ examData, curated: curatedDoc.entries, parseExamQuestions: app.parseExamQuestions });
+  const report = auditExamData({ examData, curated: curatedDoc.entries, parseExamQuestions: app.parseExamQuestions, extractExamAnswerKeys: app.extractExamAnswerKeys });
   console.log(JSON.stringify(report, null, 2));
   // Exit non-zero so CI or a release gate can act on a failed audit.
   process.exitCode = report.verdictOk ? 0 : 1;

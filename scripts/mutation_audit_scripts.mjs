@@ -99,6 +99,11 @@ const EXAM_MUTANTS = [
     name: 'F-01: duplicate curated keys no longer fail the verdict',
     from: 'const verdictOk = hashMismatches.length === 0 && noKey === 0 && orphanExamIds.length === 0 && curatedDuplicateKeys === 0;',
     to: 'const verdictOk = hashMismatches.length === 0 && noKey === 0 && orphanExamIds.length === 0;'
+  },
+  {
+    name: 'F-01: curated fallback restored as a learner key source (round-11 regression)',
+    from: 'const key = learnerKeys.get(q.id);',
+    to: 'const key = learnerKeys.get(q.id) || curatedMap.get(q.id);'
   }
 ];
 
@@ -114,6 +119,13 @@ const VOCAB_MUTANTS = [
 // --- F-03 mutants: the no-parser isolation flag and the fallback CR normalisation
 const WIS_TEST_FILE = 'tests/workflow-injection-scan.test.mjs';
 const SCANNER_FILE = 'scripts/scan_workflow_injection.mjs';
+// The dependency-free environment (no NODE_PATH, real HOME): the workflow-
+// injection suite's parsed-parity tests are gated on a resolvable yaml parser,
+// so under the planted stub they would RUN and fail for reasons unrelated to
+// any mutation. The CRLF tests exercise the in-process fallback and must be
+// baselined AND mutated in this clean environment.
+const CLEAN_ENV = { ...process.env };
+delete CLEAN_ENV.NODE_PATH;
 const WIS_MUTANTS = [
   {
     name: 'F-03: --no-global-search-paths removed from the no-parser child',
@@ -126,7 +138,11 @@ const WIS_MUTANTS = [
     from: "const lines = text.replace(/\\r\\n?/g, '\\n').split('\\n');",
     to: "const lines = text.split('\\n');",
     testFile: WIS_TEST_FILE,
-    namePattern: 'CRLF'
+    namePattern: 'CRLF',
+    // Round-11 (CodeRabbit): the CRLF tests must run in the same clean
+    // environment as their baseline — under the stub HOME the parsed-parity
+    // guard would fail regardless of the mutation (a false kill).
+    env: CLEAN_ENV
   }
 ];
 
@@ -143,9 +159,6 @@ function plantStubHome() {
   writeFileSync(join(pkg, 'index.js'), 'module.exports = { parse: () => ({}) };\n');
   return home;
 }
-
-const CLEAN_ENV = { ...process.env };
-delete CLEAN_ENV.NODE_PATH;
 
 // Sanity first: the unmuted suites must PASS, or a mutant "kill" means nothing.
 const examClean = runTest(AUDIT_TEST, 'F-01', CLEAN_ENV);
@@ -174,6 +187,23 @@ if (wisClean !== 'pass') {
   process.exit(2);
 }
 console.log('clean tree: no-parser control passes with a stub yaml planted in $HOME/.node_modules');
+
+// Round-11 (CodeRabbit): the CRLF mutant selects the CRLF tests, so the clean
+// baseline must prove THOSE pass with the SAME environment the mutant uses
+// (the clean, dependency-free environment — under the stub HOME the parsed-
+// parity guard fails for reasons unrelated to any mutation).
+const crlfClean = runTest(WIS_TEST_FILE, 'CRLF', CLEAN_ENV);
+if (crlfClean === 'infra') {
+  rmSync(stubHome, { recursive: true, force: true });
+  console.error('An infrastructure failure occurred on the clean CRLF control; cannot run mutation controls.');
+  process.exit(2);
+}
+if (crlfClean !== 'pass') {
+  rmSync(stubHome, { recursive: true, force: true });
+  console.error('The CRLF fallback regressions do not pass on the unmutated tree; the CRLF mutant kill would be meaningless.');
+  process.exit(2);
+}
+console.log('clean tree: CRLF fallback regressions pass (baseline for the CRLF mutant)');
 
 let survived = [];
 let inconclusive = 0;

@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { auditExamData, sha, canonicalOptions } from '../scripts/independent_exam_audit.mjs';
 import { auditVocabularyDeep } from '../scripts/independent_vocab_deep_audit.mjs';
@@ -25,9 +26,20 @@ const completeEntry = (qid, prompt, options) => ({
 const [q1, q2] = QUESTIONS;
 const E1 = completeEntry('q1', q1.prompt, q1.options);
 const E2 = completeEntry('q2', q2.prompt, q2.options);
-// both questions keyed by default so the verdict isolates the hash scenario
+// both questions keyed by default so the verdict isolates the hash scenario.
+// Round-11 (CodeRabbit): the audit now models the learner's key source, so the
+// fixture papers (answerKey: [] is never positionally aligned) get their keys
+// from an injected extractor — exactly what the app does for such a paper.
+const DEFAULT_EXTRACT = () => [
+  { questionId: 'q1', candidates: ['a'], scorable: true },
+  { questionId: 'q2', candidates: ['b'], scorable: true }
+];
 function audit(papers, curated = [E1, E2]) {
-  return auditExamData({ examData: examDataOf(papers), curated, parseExamQuestions: parserFor(new Map([['2024/test/so', QUESTIONS]])) });
+  return auditExamData({ examData: examDataOf(papers), curated, parseExamQuestions: parserFor(new Map([['2024/test/so', QUESTIONS]])), extractExamAnswerKeys: DEFAULT_EXTRACT });
+}
+// Same, but with an explicit extractor: the learner-faithful key-source tests.
+function auditWithExtractor(papers, curated, extract) {
+  return auditExamData({ examData: examDataOf(papers), curated, parseExamQuestions: parserFor(new Map([['2024/test/so', QUESTIONS]])), extractExamAnswerKeys: extract });
 }
 
 test('F-01 control: complete matching hashes pass the audit', () => {
@@ -95,7 +107,8 @@ test('F-01: orphan and unparseable-question checks are preserved', () => {
   const report = auditExamData({
     examData: examDataOf([{}]),
     curated: [E1, E2, { examId: '2024/ghost/so', questionId: 'q1', promptSha256: E1.promptSha256, optionsSha256: E1.optionsSha256 }],
-    parseExamQuestions: parserFor(new Map([['2024/test/so', QUESTIONS]]))
+    parseExamQuestions: parserFor(new Map([['2024/test/so', QUESTIONS]])),
+    extractExamAnswerKeys: DEFAULT_EXTRACT
   });
   assert.equal(report.curatedOrphanExamIds, 1);
   assert.equal(report.verdictOk, false);
@@ -113,6 +126,62 @@ test('F-01: a duplicate curated (examId, questionId) entry fails the verdict and
   assert.equal(report.curatedHashChecked, 2, 'the duplicate must not be hash-checked twice');
 });
 
+// Round-11 (CodeRabbit): the audit graded questions through a curated-manifest
+// fallback the learner path does not have. The app (`examAnswerKeysFor`) uses
+// the embedded answerKey only when it is positionally aligned; otherwise it
+// extracts keys from the paper markdown for the WHOLE paper. A curated entry
+// is never a learner key source (the app never reads the manifest), so it
+// cannot rescue a question the learner cannot grade.
+test('F-01: the audit models the learner key source (embedded only when aligned, else markdown extraction)', () => {
+  // A misaligned embedded array (1 of 2 questions) — the learner extracts.
+  const report = auditWithExtractor(
+    [{ answerKey: [{ questionId: 'q1', candidates: ['a'], scorable: true }] }],
+    [E1, E2],
+    () => [{ questionId: 'q1', candidates: ['a'], scorable: true }, { questionId: 'q2', candidates: ['b'], scorable: true }]
+  );
+  assert.equal(report.keySource.markdownExtractedPapers, 1);
+  assert.equal(report.keySource.embeddedAlignedPapers, 0);
+  assert.equal(report.scorable, 2, 'extraction keys grade the paper, not the embedded remainder');
+  assert.equal(report.noKey, 0);
+  assert.equal(report.verdictOk, true);
+});
+
+test('F-01: an aligned embedded key array is used as-is and the extractor is never consulted', () => {
+  const report = auditWithExtractor(
+    [{ answerKey: [{ questionId: 'q1', candidates: ['a'], scorable: true }, { questionId: 'q2', candidates: ['b'], scorable: true }] }],
+    [],
+    () => { throw new Error('the extractor must not run for a positionally aligned paper'); }
+  );
+  assert.equal(report.keySource.embeddedAlignedPapers, 1);
+  assert.equal(report.keySource.markdownExtractedPapers, 0);
+  assert.equal(report.scorable, 2);
+  assert.equal(report.noKey, 0);
+  assert.equal(report.verdictOk, true);
+});
+
+test('F-01: a paper the extractor cannot key counts as noKey and fails the verdict', () => {
+  const report = auditWithExtractor(
+    [{ answerKey: [{ questionId: 'q1', candidates: ['a'], scorable: true }] }],
+    [],
+    () => []
+  );
+  assert.equal(report.noKey, 2);
+  assert.equal(report.verdictOk, false, 'questions the learner cannot grade must fail the verdict');
+});
+
+test('F-01: a curated manifest entry cannot rescue a question the learner cannot grade', () => {
+  // Curated entries carry complete, matching hashes — yet the app never reads
+  // the manifest, so they must not change the learner-side classification.
+  const report = auditWithExtractor(
+    [{ answerKey: [{ questionId: 'q1', candidates: ['a'], scorable: true }] }],
+    [E1, E2],
+    () => []
+  );
+  assert.equal(report.noKey, 2, 'the curated manifest is not a learner key source');
+  assert.equal(report.curatedHashChecked, 2, 'hash verification still covers the curated entries');
+  assert.equal(report.verdictOk, false);
+});
+
 test('F-01 real-data smoke: the shipped archive passes the tightened audit', async () => {
   const result = await new Promise((resolve) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../scripts/independent_exam_audit.mjs', import.meta.url))], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -126,6 +195,26 @@ test('F-01 real-data smoke: the shipped archive passes the tightened audit', asy
   assert.equal(report.curatedHashIncomplete, 0, 'every shipped curated entry carries BOTH well-formed hashes');
   assert.equal(report.curatedHashMismatches, 0);
   assert.ok(report.curatedHashChecked > 0);
+  assert.equal(report.keySource.embeddedAlignedPapers, 106, 'every shipped paper keeps its embedded key array positionally aligned');
+  assert.equal(report.keySource.markdownExtractedPapers, 0);
+  assert.equal(report.noKey, 0, 'the learner can grade every parsed question through its real key source');
+});
+
+// Round-11 (CodeRabbit): the CRLF mutant selects the CRLF tests, but the clean
+// baseline only ran the `module lookup isolated` pattern — a pre-existing CRLF
+// failure would have been misreported as a mutant kill. The harness must
+// baseline the CRLF pattern with the same environment BEFORE applying mutants.
+test('F-01: the mutation harness baselines the CRLF tests before applying the CRLF mutant', async () => {
+  const src = await readFile(new URL('../scripts/mutation_audit_scripts.mjs', import.meta.url), 'utf8');
+  const baselineIdx = src.indexOf("runTest(WIS_TEST_FILE, 'CRLF'");
+  assert.notEqual(baselineIdx, -1, 'the harness must run a clean CRLF-pattern baseline');
+  const baselineGuard = src.indexOf('CRLF fallback regressions pass', baselineIdx);
+  assert.notEqual(baselineGuard, -1, 'the CRLF baseline outcome must be logged');
+  const exit2Idx = src.indexOf("process.exit(2)", baselineIdx);
+  assert.notEqual(exit2Idx, -1, 'a failing CRLF baseline must abort the mutation run with exit 2');
+  const mutantLoopIdx = src.indexOf('for (const mutant of WIS_MUTANTS)');
+  assert.ok(baselineIdx < mutantLoopIdx, 'the CRLF baseline must run BEFORE the mutants are applied');
+  assert.ok(exit2Idx < mutantLoopIdx, 'the abort must happen before any mutant is applied');
 });
 
 // ---------------------------------------------------------------- F-02 fixtures

@@ -23,9 +23,20 @@ on:
 permissions:
   contents: read
 
+# Round-11 (CodeRabbit): a dry_run dispatch is READ-ONLY and must never cancel
+# a mutating release run, and mutating runs for different tags must not cancel
+# each other. Push runs already key on the tag ref; dispatch runs key on the
+# branch ref, so the group carries a mode component (dry vs write) and, for
+# write dispatches, the requested tag. Truth table:
+#   push (tag ref)            -> group ...-write,  queued (never cancels a
+#                                draft upload mid-flight; a rerun recovers)
+#   dispatch dry_run=true     -> group ...-dry,     in-progress dry runs may
+#                                supersede stale dry runs only
+#   dispatch dry_run!=true    -> group ...-write-<tag|auto>, queued; different
+#                                tags never cancel each other
 concurrency:
-  group: release-artifacts-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ format('release-artifacts-{0}-{1}', github.ref, github.event_name == 'push' && 'write' || (inputs.dry_run == true && 'dry' || format('write-{0}', inputs.tag || 'auto'))) }}
+  cancel-in-progress: ${{ github.event_name == 'push' && false || inputs.dry_run == true }}
 
 jobs:
   dry-run:

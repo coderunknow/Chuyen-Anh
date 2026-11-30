@@ -4,6 +4,10 @@
   "scorable": 5155,
   "exempt": 1553,
   "noKey": 0,
+  "keySource": {
+    "embeddedAlignedPapers": 106,
+    "markdownExtractedPapers": 0
+  },
   "scorablePct": 76.85,
   "nonExemptCoveragePct": 100,
   "exemptByCategory": {
@@ -32,6 +36,8 @@
   "hashMismatchSample": [],
   "curatedOrphanExamIds": 0,
   "curatedOrphanSample": [],
+  "curatedDuplicateKeys": 0,
+  "curatedDuplicateSample": [],
   "noKeySample": [],
   "verdictOk": true
 }

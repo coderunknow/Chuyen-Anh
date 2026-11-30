@@ -150,5 +150,26 @@ class AuditDocumentCountTests(unittest.TestCase):
                          f"the changelog's per-suite numbers sum to {sum(parts)}, it claims {stated_node}")
 
 
+    def test_the_sense_source_records_state_the_verified_numbers_consistently(self) -> None:
+        """Round-11 CodeRabbit finding: the final report wrote `4,844/4,084` for
+        `audit_sense_sources.py --check` while the readiness records wrote
+        `4,844/4,844`. Ground truth: the check verifies 100% of the 4,844
+        SOURCE-LOCATOR-BACKED senses (exit 0); the remaining 4,084 senses are
+        not assessed for this evidence class. Every record must state the same
+        verified fraction (whitespace-normalised) and never the split-as-fraction."""
+        documents = [
+            ROOT / "audit" / "v100" / "FINAL_READINESS_CHECKLIST.md",
+            ROOT / "audit" / "v100" / "stable-rebuild" / "FINAL_READINESS.md",
+            ROOT / "audit" / "v100" / "stable-rebuild" / "FINAL_READINESS_CHECKLIST.md",
+            ROOT / "audit" / "v100" / "stable-rebuild" / "evidence" / "session-2026-11-27" / "ROUND10-FINAL-REPORT.md",
+        ]
+        for document in documents:
+            compact = document.read_text(encoding="utf-8").replace(" ", "")
+            self.assertIn("4,844/4,844", compact,
+                          f"{document.name} must state the verified sense-source fraction 4,844/4,844")
+            self.assertNotIn("4,844/4,084", compact,
+                             f"{document.name} must not present the assessed/not-assessed split as a fraction")
+
+
 if __name__ == "__main__":
     unittest.main()
