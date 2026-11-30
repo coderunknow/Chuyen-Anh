@@ -2090,7 +2090,13 @@ Final state, stated precisely to avoid a self-referential chase:
 - Battery at the round-10 tip: Node 364/364 parsed (0 skip) + 362/2 parsed-only
   skips fallback, Python 308 OK (9 env skips, incl. the fail-verified N-9
   deploy-gate nonexistent-root hold test), archive 5/5, mutants 14/14 +
-  audit-scripts 8/8 + D-SR1 OK, shard check OK, sense-sources 4844/4084 exit 0.
+  audit-scripts 8/8 + D-SR1 OK, shard check OK, sense-sources exit 0
+  (4,844 verified; 4,084 not assessed for this evidence class).
+- Round-11 closure: all 4 unresolved CodeRabbit Minor threads re-verified VALID
+  and fixed tests-first at `f2bc725` (release concurrency scoping, sense-source
+  count consistency, learner key-source model in both exam audits, mutation
+  harness CRLF baseline); 42/42 threads resolved; CI 3/3 GREEN on `f2bc725`
+  (Static 16/16, archive, pages; 05:08–05:14 UTC 2026-11-30).
 - Continuation fixes at the tip: N-8 (4 EN translations for user-reachable
   backup/import error literals), N-9 (deploy_gate nonexistent-root hold,
   tests-first), N-10 (2 more single-quoted import-validation literals found by
