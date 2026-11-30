@@ -67,7 +67,8 @@ All three: **VALID → FIXED at `2c1a7d0`**, each with fail-verified regression 
   - `fcad25f` — Static checks `46320373059` 16/16 (23:57:18 UTC), Validate exam archive `46320373039`, Pages content smoke `46320373044` (2026-11-29).
   - `f2bc725` — Static checks `46357623253` 16/16 (05:14:53 UTC), Validate exam archive `46357623263`, Pages content smoke `46357623305` (2026-11-30).
   - `6b2fe8a` (docs-only) — Static checks `46358503130` 16/16, Validate exam archive `46358503132`, Pages content smoke `46358503123` (2026-11-30).
-  - The revision AFTER this report's fix round (sweep submission shape) is stamped in the closing docs commit once its runs conclude.
+  - `eb46621` (sweep submission-shape fix) — Static checks `46361744242` 16/16 (05:51:49 UTC), Validate exam archive `46361744239`, Pages content smoke `46361744319` (2026-11-30).
+  - `e44e9f2` (R11-7 repo-rooted sweep target) — Static checks `46368524573` 16/16 (06:50:48 UTC), Validate exam archive `46368524626`, Pages content smoke `46368524708` (2026-11-30). Docs-only commits after it (`f636151` — `SUCCESS` Static `46363418592` 16/16 + archive + pages) are stamped likewise; each revision's runs are recorded separately.
   - Third-party `Kilo Code Review` app on `fcad25f` (check `141526842509`): `action_required` — "insufficient credits", never started; owner-owned (§1/§11).
 
 ## 9. CodeRabbit comment + response
