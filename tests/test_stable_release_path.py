@@ -96,17 +96,22 @@ class StableReleasePathTests(unittest.TestCase):
 class StableShaConsistencyContractTests(unittest.TestCase):
     """End-to-end wiring: the guards exist in code AND the workflows can satisfy them."""
 
-    def test_release_workflow_gives_the_guard_a_remote_to_query(self):
+    def test_release_workflow_gives_the_guard_a_credential_free_origin(self):
         text = (ROOT / '.github/workflows/release-artifacts.yml').read_text(encoding='utf-8')
-        # The stable guard calls `git ls-remote origin refs/heads/main`, but a
-        # checkout leaves no remote behind: without this step every stable run
-        # would fail closed for the wrong reason (no origin) instead of passing.
-        self.assertIn('git remote add origin', text)
+        # The stable guard calls `git ls-remote origin refs/heads/main`, so the
+        # remote must exist and must not carry a credential. The first tag run
+        # failed because a checkout DOES define `origin` and the step added it
+        # again; the step must therefore be idempotent.
+        self.assertIn('git remote remove origin 2>/dev/null || true', text,
+                      'the step must tolerate an origin the checkout already created')
+        self.assertIn('origin_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"', text)
+        self.assertIn('test "$(git remote get-url origin)" = "${origin_url}"', text)
         self.assertIn('persist-credentials: false', text)
-        anchor = text.index('- name: Backfill releases or package pushed tag')
-        self.assertLess(text.index('git remote add origin'), anchor,
-                        'the origin must exist before the release script runs')
         self.assertNotIn('x-access-token', text, 'never register a token-bearing remote URL')
+        for anchor in ('- name: Backfill releases or package pushed tag',
+                       '- name: Build and validate one existing tag without mutation'):
+            self.assertLess(text.index('origin_url='), text.index(anchor),
+                            'the origin must be normalised before the release script runs')
 
     def test_release_script_consults_remote_main_before_building_stable_artifacts(self):
         source = (ROOT / 'scripts/release_artifacts.py').read_text(encoding='utf-8')
