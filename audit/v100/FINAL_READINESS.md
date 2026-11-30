@@ -1,3 +1,11 @@
+> **HISTORICAL SNAPSHOT — SUPERSEDED (2026-11-08).** This report predates the
+> PR #88 merge (`38c167b`) and does **not** describe the current release status.
+> It is retained unchanged as evidence of the state on its own date; nothing in
+> it establishes that `v1.0.0` was tagged, published or deployed.
+>
+> Current status and the stable cutover gates live in
+> [`audit/v100/stable-rebuild/FINAL_READINESS.md`](stable-rebuild/FINAL_READINESS.md).
+
 # Chuyên Anh `v1.0.0` — Final Stable-Candidate Readiness Report
 
 - **Date:** `2026-11-08`

@@ -39,6 +39,58 @@ class AppReleaseGateTests(unittest.TestCase):
         with patch.object(gate.subprocess, 'run', return_value=type('Result', (), {'returncode': 0, 'stdout': 'not json'})()):
             self.assertFalse(gate.release_is_published('v1.0.0', 'owner/repo'))
 
+    def test_stable_tag_sha_must_equal_the_deployment_commit(self):
+        main = 'a' * 40
+
+        def result(payload, code=0):
+            return type('Result', (), {'returncode': code, 'stdout': json.dumps(payload)})()
+
+        with patch.object(gate.subprocess, 'run', return_value=result({'sha': main})) as run:
+            self.assertTrue(gate.stable_tag_matches_main('v1.0.0', 'owner/repo', main))
+        self.assertEqual(run.call_args.kwargs['timeout'], 15)
+        self.assertIn('/commits/v1.0.0', run.call_args.args[0][-1])
+        refusals = [
+            ({'sha': 'b' * 40}, main, 0),      # different commit
+            ({'sha': main[:12]}, main, 0),     # abbreviated answer is not the commit
+            ({}, main, 0),                     # no sha field
+            ({'sha': main}, main[:12], 0),     # abbreviated deployment sha
+            ({'sha': main}, '', 0),            # unknown deployment sha
+            ({'sha': main}, main, 1),          # gh answered with an error
+        ]
+        for payload, deployed, code in refusals:
+            with self.subTest(payload=payload, deployed=deployed, code=code), \
+                 patch.object(gate.subprocess, 'run', return_value=result(payload, code)):
+                self.assertFalse(gate.stable_tag_matches_main('v1.0.0', 'owner/repo', deployed))
+        for failure in (OSError('offline'), gate.subprocess.TimeoutExpired('gh', 15)):
+            with patch.object(gate.subprocess, 'run', side_effect=failure):
+                self.assertFalse(gate.stable_tag_matches_main('v1.0.0', 'owner/repo', main))
+        with patch.object(gate.subprocess, 'run', return_value=type('Result', (), {'returncode': 0, 'stdout': '[]'})()):
+            self.assertFalse(gate.stable_tag_matches_main('v1.0.0', 'owner/repo', main))
+        # Only the stable channel is subject to this guard.
+        self.assertFalse(gate.stable_tag_matches_main('v1.0.0-rc10', 'owner/repo', main))
+        self.assertFalse(gate.stable_tag_matches_main('v1.0.0', 'not-a-repo', main))
+
+    def test_deployed_commit_requires_agreement_between_checkout_and_run(self):
+        def git(value, code=0):
+            return type('Result', (), {'returncode': code, 'stdout': value})()
+
+        sha = 'a' * 40
+        with patch.object(gate.subprocess, 'run', return_value=git(sha + '\n')) as run, \
+             patch.dict('os.environ', {'GITHUB_SHA': sha}, clear=True):
+            self.assertEqual(gate.deployed_commit(), sha)
+        self.assertEqual(run.call_args.args[0], ['git', 'rev-parse', 'HEAD'])
+        with patch.object(gate.subprocess, 'run', return_value=git(sha + '\n')), \
+             patch.dict('os.environ', {}, clear=True):
+            self.assertEqual(gate.deployed_commit(), sha, 'a local run without GITHUB_SHA is still verifiable')
+        for event_sha, output in ((('b' * 40), sha + '\n'), (('a' * 12), sha + '\n'), (sha, sha[:12] + '\n')):
+            with self.subTest(event_sha=event_sha, output=output), \
+                 patch.object(gate.subprocess, 'run', return_value=git(output)), \
+                 patch.dict('os.environ', {'GITHUB_SHA': event_sha}, clear=True):
+                self.assertEqual(gate.deployed_commit(), '')
+        with patch.object(gate.subprocess, 'run', side_effect=gate.subprocess.CalledProcessError(128, 'git')), \
+             patch.dict('os.environ', {}, clear=True):
+            self.assertEqual(gate.deployed_commit(), '')
+
     def test_version_extraction_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / 'index.html'
@@ -91,6 +143,41 @@ class AppReleaseGateTests(unittest.TestCase):
                 with self.subTest(version=version, published=published, extra_env=extra_env), \
                      patch.object(gate, 'app_version', return_value=version), \
                      patch.object(gate, 'release_is_published', return_value=published), \
+                     patch.object(gate, 'deployed_commit', return_value='a' * 40), \
+                     patch.object(gate, 'stable_tag_matches_main', return_value=True), \
                      patch.dict('os.environ', env, clear=True):
                     self.assertEqual(gate.main(), 0)
                     self.assertEqual(out.read_text(encoding='utf-8').strip(), expected)
+
+    def test_stable_sha_mismatch_holds_even_with_every_authorization(self):
+        """Publication, stable authorization and force are all satisfied — and the
+        deploy is still refused, because the tag names a different commit."""
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory) / 'gh-output.txt'
+            for extra_env in ({'STABLE_DEPLOY_AUTHORIZED': 'true'},
+                              {'FORCE_DEPLOY': 'true', 'STABLE_DEPLOY_AUTHORIZED': 'true'}):
+                for matches in (False, None):
+                    out.write_text('', encoding='utf-8')
+                    env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo', **extra_env}
+                    patcher = (patch.object(gate, 'stable_tag_matches_main', return_value=matches)
+                               if matches is not None else
+                               patch.object(gate, 'stable_tag_matches_main', return_value=False))
+                    with self.subTest(extra_env=extra_env, matches=matches), \
+                         patch.object(gate, 'app_version', return_value='v1.0.0'), \
+                         patch.object(gate, 'release_is_published', return_value=True), \
+                         patch.object(gate, 'deployed_commit', return_value='a' * 40), \
+                         patcher, patch.dict('os.environ', env, clear=True):
+                        self.assertEqual(gate.main(), 0)
+                        self.assertEqual(out.read_text(encoding='utf-8').strip(), 'deploy=false')
+
+    def test_prerelease_deploy_is_not_gated_on_the_stable_tag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory) / 'gh-output.txt'
+            env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo'}
+            with patch.object(gate, 'app_version', return_value='v1.0.0-rc10'), \
+                 patch.object(gate, 'release_is_published', return_value=True), \
+                 patch.object(gate, 'deployed_commit', side_effect=AssertionError('prerelease must not query')), \
+                 patch.object(gate, 'stable_tag_matches_main', side_effect=AssertionError('prerelease must not query')), \
+                 patch.dict('os.environ', env, clear=True):
+                self.assertEqual(gate.main(), 0)
+            self.assertEqual(out.read_text(encoding='utf-8').strip(), 'deploy=true')

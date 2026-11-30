@@ -18,6 +18,8 @@ import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 VERSION = re.compile(r'v\d+\.\d+\.\d+(?:-(?:dev|beta|rc)\d+)?\Z')
+# Full commit SHA only: an abbreviated SHA names a commit, it is not the commit.
+COMMIT = re.compile(r'[0-9a-f]{40}(?:[0-9a-f]{24})?\Z')
 DECLARATION = re.compile(r'^\s*export\s+const\s+APP_VERSION\s*=\s*[\'"]([^\'"]+)[\'"]\s*;', re.MULTILINE)
 TIMEOUT = 15
 
@@ -56,6 +58,53 @@ def release_is_published(version: str, repo: str) -> bool:
         return False
 
 
+def stable_tag_matches_main(version: str, repo: str, main_sha: str) -> bool:
+    """True only if the stable release tag resolves to exactly `main_sha`.
+
+    Fail-closed: a query error, a timeout, a non-dict payload, a missing/abbreviated
+    `sha`, or any difference is False. Ancestry and version strings are not
+    evidence — the deploy must publish the very commit the tag names.
+    """
+    if not VERSION.fullmatch(version or '') or '-' in version:
+        return False
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo or ''):
+        return False
+    if not COMMIT.fullmatch(main_sha or ''):
+        return False
+    try:
+        result = subprocess.run(['gh', 'api', f'repos/{repo}/commits/{version}'],
+                                text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                check=False, timeout=TIMEOUT)
+        if result.returncode != 0:
+            return False
+        payload = json.loads(result.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
+        return False
+    if not isinstance(payload, dict):
+        return False
+    return payload.get('sha') == main_sha
+
+
+def deployed_commit() -> str:
+    """The full commit SHA this job actually deployed from.
+
+    `GITHUB_SHA` is what the workflow run was started for; `git rev-parse HEAD`
+    in the checked-out tree is what the job's files are. Both must agree, so an
+    unusual checkout or a locally modified tree cannot pass off another commit
+    as the deployment commit. Any disagreement or failure returns '' (blocked).
+    """
+    try:
+        head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              check=True, timeout=TIMEOUT).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ''
+    event_sha = os.environ.get('GITHUB_SHA', '').strip()
+    if event_sha and event_sha != head:
+        return ''
+    return head if COMMIT.fullmatch(head) else ''
+
+
 def main() -> int:
     """Evaluate application release publication and stable-deploy authorization for GitHub Actions.
 
@@ -72,8 +121,21 @@ def main() -> int:
     stable_auth = os.environ.get('STABLE_DEPLOY_AUTHORIZED', '').strip().lower() in {'1', 'true', 'yes'}
     version = app_version(ROOT / 'index.html')
     is_stable = bool(version and '-' not in version)
-    published = bool(version and release_is_published(version, os.environ.get('GITHUB_REPOSITORY', '')))
-    if force and (version is None or is_stable) and not stable_auth:
+    repo = os.environ.get('GITHUB_REPOSITORY', '')
+    published = bool(version and release_is_published(version, repo))
+    # Stable publication and authorization are necessary but not sufficient: the
+    # release tag must name the exact commit this job deploys. Checked before any
+    # decision branch so no override combination (force, stable_deploy_authorized)
+    # can deploy a stable build from a different commit.
+    sha_mismatch = False
+    if is_stable:
+        main_sha = deployed_commit()
+        sha_mismatch = not stable_tag_matches_main(version, repo, main_sha)
+    if sha_mismatch:
+        allowed = False
+        reason = (f'stable release {version} tag does not resolve to the exact commit being '
+                  'deployed (or the SHA could not be verified); held')
+    elif force and (version is None or is_stable) and not stable_auth:
         if version is None:
             reason = ('APP_VERSION unclassified (missing, malformed, or duplicated declaration): '
                       'the build cannot be proven non-stable, so force override also requires '

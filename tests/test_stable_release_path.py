@@ -93,6 +93,43 @@ class StableReleasePathTests(unittest.TestCase):
         self.assertIn('--draft', mod.release_create_command('v1.0.0'))
 
 
+class StableShaConsistencyContractTests(unittest.TestCase):
+    """End-to-end wiring: the guards exist in code AND the workflows can satisfy them."""
+
+    def test_release_workflow_gives_the_guard_a_remote_to_query(self):
+        text = (ROOT / '.github/workflows/release-artifacts.yml').read_text(encoding='utf-8')
+        # The stable guard calls `git ls-remote origin refs/heads/main`, but a
+        # checkout leaves no remote behind: without this step every stable run
+        # would fail closed for the wrong reason (no origin) instead of passing.
+        self.assertIn('git remote add origin', text)
+        self.assertIn('persist-credentials: false', text)
+        anchor = text.index('- name: Backfill releases or package pushed tag')
+        self.assertLess(text.index('git remote add origin'), anchor,
+                        'the origin must exist before the release script runs')
+        self.assertNotIn('x-access-token', text, 'never register a token-bearing remote URL')
+
+    def test_release_script_consults_remote_main_before_building_stable_artifacts(self):
+        source = (ROOT / 'scripts/release_artifacts.py').read_text(encoding='utf-8')
+        guard = source.index('assert_stable_release(tag)')
+        self.assertLess(guard, source.index('artifacts = build(tag, commit, temp)'),
+                        'the stable SHA guard must run before any artifact is built')
+        self.assertLess(guard, source.index('run(release_create_command(tag))'),
+                        'the stable SHA guard must run before a draft release is created')
+        self.assertIn('if tag == STABLE_TAG:', source.split('def process', 1)[1],
+                      'the guard must be limited to the stable tag')
+
+    def test_deploy_workflow_checks_out_main_so_the_sha_gate_has_a_real_commit(self):
+        text = (ROOT / '.github/workflows/deploy.yml').read_text(encoding='utf-8')
+        checkout = text.index('- name: Checkout')
+        self.assertIn('ref: main', text[checkout:checkout + 250])
+        gate_step = text.index('- name: Verify the application release')
+        run_block = text[gate_step:gate_step + 900]
+        self.assertIn('python3 scripts/app_release_gate.py', run_block)
+        self.assertIn('STABLE_DEPLOY_AUTHORIZED:', run_block)
+        self.assertIn('GITHUB_SHA: ${{ github.sha }}', run_block,
+                      'the gate cross-checks the checked-out commit against the run SHA')
+
+
 class StableDispatchContractTests(unittest.TestCase):
     def test_stable_dispatch_requires_separate_explicit_confirmation(self):
         text = (ROOT / '.github/workflows/release-published-dispatch.yml').read_text(encoding='utf-8')

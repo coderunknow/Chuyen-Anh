@@ -78,6 +78,16 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The stable guard compares the tag commit with remote `main` HEAD, and
+      # that comparison needs the `origin` remote to exist. A checkout leaves no
+      # remote behind, and `git ls-remote <url> refs/heads/main` works without
+      # credentials (this repository is public), so register the public URL and
+      # never a token-bearing one.
+      - name: Register the public origin for the stable SHA guard
+        # Built from the runner's own variables rather than an expression
+        # interpolation, so nothing from the event is spliced into shell source.
+        run: git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
