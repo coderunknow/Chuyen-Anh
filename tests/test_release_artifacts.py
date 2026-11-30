@@ -479,7 +479,7 @@ class PushTagValidationTests(unittest.TestCase):
         with patch.dict(os.environ, {'PUSH_TAG': '', 'INPUT_TAG': 'v1.0.0-rc10', 'DRY_RUN': 'true'}, clear=False), \
                 patch.object(self.mod, 'process', lambda tag, **kw: calls.append((tag, kw))):
             self.mod.main()
-        self.assertEqual(calls, [('v1.0.0-rc10', {'dry_run': True})])
+        self.assertEqual(calls, [('v1.0.0-rc10', {'future': False, 'dry_run': True})])
 
     def test_dry_run_refuses_a_blank_backfill_before_listing_releases(self):
         with patch.dict(os.environ, {'PUSH_TAG': '', 'INPUT_TAG': '', 'DRY_RUN': 'true'}, clear=False):

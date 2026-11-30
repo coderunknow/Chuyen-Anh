@@ -378,16 +378,25 @@ def main() -> None:
     push_tag = os.environ.get("PUSH_TAG", "").strip()
     requested = os.environ.get("INPUT_TAG", "").strip()
     dry_run = os.environ.get("DRY_RUN", "").strip().lower() in {"1", "true", "yes"}
+    # An explicit, off-by-default recovery switch for a tag that was already
+    # pushed but whose packaging run failed (or never started): the normal
+    # dispatch path is a backfill that refuses to create a missing release, and
+    # re-pushing the same tag is not a way to retrigger anything.
+    create_if_missing = os.environ.get("CREATE_IF_MISSING", "").strip().lower() in {"1", "true", "yes"}
     if dry_run and push_tag:
         raise RuntimeError("DRY_RUN is only allowed for an explicit workflow_dispatch tag, not a pushed tag")
     if dry_run and not requested:
         raise RuntimeError("DRY_RUN requires INPUT_TAG for one existing release")
+    if create_if_missing and (dry_run or not requested or push_tag):
+        raise RuntimeError("CREATE_IF_MISSING requires INPUT_TAG and is incompatible with DRY_RUN/push")
     if push_tag:
         if not is_supported_tag(push_tag):
             raise RuntimeError(f"Unexpected tag push: {push_tag}")
         process(push_tag, future=True)
     elif requested:
-        process(requested, dry_run=dry_run)
+        if create_if_missing and not is_supported_tag(requested):
+            raise RuntimeError(f"Unsupported release tag: {requested}")
+        process(requested, future=create_if_missing, dry_run=dry_run)
     else:
         releases = json.loads(run(["gh", "api", "repos/{owner}/{repo}/releases?per_page=100"], capture=True))
         for release in releases:
