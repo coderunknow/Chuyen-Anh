@@ -152,7 +152,68 @@ class StableArtifactRecoveryTests(unittest.TestCase):
         text = (ROOT / '.github/workflows/release-artifacts.yml').read_text(encoding='utf-8')
         self.assertIn('create_if_missing:', text)
         self.assertIn('default: false', text.split('create_if_missing:', 1)[1][:220])
-        self.assertIn("CREATE_IF_MISSING: ${{ inputs.create_if_missing == true }}", text)
+        line = next(line for line in text.splitlines() if 'CREATE_IF_MISSING:' in line)
+        self.assertIn('inputs.create_if_missing == true', line,
+                      'the manual recovery input must keep working')
+        self.assertIn("github.event_name == 'repository_dispatch'", line)
+
+
+class RepositoryDispatchTriggerTests(unittest.TestCase):
+    """A contents-scoped token can resume packaging but must not gain new powers.
+
+    `workflow_dispatch` needs `actions: write`; `repository_dispatch` needs only
+    `contents: write`. The resume path must therefore exist on the same jobs, and
+    must not become a way around the guards.
+    """
+
+    def test_release_artifacts_resumes_on_a_repository_dispatch(self):
+        text = (ROOT / '.github/workflows/release-artifacts.yml').read_text(encoding='utf-8')
+        self.assertIn('repository_dispatch:', text)
+        self.assertIn('- release-artifacts-resume', text)
+        self.assertIn("github.event_name == 'repository_dispatch'", text)
+        self.assertIn('github.event.client_payload.tag', text)
+        # The dispatch starts the same job, so the stable guard still runs.
+        self.assertIn('scripts/release_artifacts.py', text)
+        # The dry-run job stays dispatch-only: a resume must never be read-only.
+        dry_run_job = text.split('\n  release:', 1)[0]
+        self.assertNotIn('repository_dispatch', dry_run_job.split('\njobs:', 1)[1])
+
+    def test_artifact_resume_only_fills_missing_assets(self):
+        """Resume is `create_if_missing` under a different trigger, nothing more."""
+        text = (ROOT / '.github/workflows/release-artifacts.yml').read_text(encoding='utf-8')
+        line = next(line for line in text.splitlines() if 'CREATE_IF_MISSING:' in line)
+        self.assertIn("github.event_name == 'repository_dispatch'", line)
+        self.assertIn('inputs.create_if_missing == true', line)
+
+    def test_stable_deploy_can_be_authorized_by_a_repository_dispatch(self):
+        text = (ROOT / '.github/workflows/release-published-dispatch.yml').read_text(encoding='utf-8')
+        self.assertIn('repository_dispatch:', text)
+        self.assertIn('- stable-deploy-authorized', text)
+        job = text.split('dispatch-stable-deploy:', 1)[1]
+        self.assertIn("github.event_name == 'repository_dispatch'", job.split('runs-on:', 1)[0])
+        self.assertIn("STABLE_DEPLOY_AUTHORIZED: ${{ github.event_name == 'repository_dispatch' || "
+                      "inputs.stable_deploy_authorized == true }}", job)
+        # It still only requests the deploy: the gate decides, and the request
+        # carries the same explicit input the manual path sends.
+        self.assertIn('python3 scripts/app_release_gate.py', job)
+        self.assertIn("steps.app_release.outputs.deploy == 'true'", job)
+        self.assertIn('"stable_deploy_authorized":true', job)
+
+    def test_prerelease_dispatch_path_is_unchanged_and_stable_is_not_routed_through_it(self):
+        text = (ROOT / '.github/workflows/release-published-dispatch.yml').read_text(encoding='utf-8')
+        prerelease_job = text.split('dispatch-deploy:', 1)[1].split('dispatch-stable-deploy:', 1)[0]
+        self.assertIn('github.event.release.prerelease == true', prerelease_job)
+        self.assertNotIn('repository_dispatch', prerelease_job,
+                         'a repository dispatch must never take the prerelease shortcut')
+
+    def test_dispatch_trigger_does_not_weaken_the_stable_sha_guard(self):
+        source = (ROOT / 'scripts/release_artifacts.py').read_text(encoding='utf-8')
+        # No environment variable introduced by the dispatch may skip the guard.
+        self.assertIn('if tag == STABLE_TAG:\n        assert_stable_release(tag)', source)
+        gate = (ROOT / 'scripts/app_release_gate.py').read_text(encoding='utf-8')
+        self.assertIn('sha_mismatch = not stable_tag_matches_deployment(', gate)
+        self.assertNotIn('BYPASS', source)
+        self.assertNotIn('BYPASS', gate)
 
 
 class StableShaConsistencyContractTests(unittest.TestCase):

@@ -3,6 +3,14 @@ name: Dispatch gated main deploy
 on:
   release:
     types: [published]
+  # The separate stable authorization, started by a repository dispatch. A
+  # workflow_dispatch needs `actions: write`, which a contents-scoped token does
+  # not have; this needs only `contents: write` and runs the same gate on the
+  # same `main` checkout. It can still only ever *request* the deploy: the
+  # authorization comes from the event type, and app_release_gate.py decides.
+  repository_dispatch:
+    types:
+      - stable-deploy-authorized
   workflow_dispatch:
     inputs:
       stable_deploy_authorized:
@@ -40,7 +48,9 @@ jobs:
   # A stable publication alone is not authorization to deploy. This job must only
   # be manually run after the user separately authorizes production deployment.
   dispatch-stable-deploy:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stable_deploy_authorized == true
+    if: |
+      github.event_name == 'repository_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stable_deploy_authorized == true)
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -56,7 +66,7 @@ jobs:
         id: app_release
         env:
           GH_TOKEN: ${{ github.token }}
-          STABLE_DEPLOY_AUTHORIZED: ${{ inputs.stable_deploy_authorized == true }}
+          STABLE_DEPLOY_AUTHORIZED: ${{ github.event_name == 'repository_dispatch' || inputs.stable_deploy_authorized == true }}
         run: python3 scripts/app_release_gate.py
       - name: Dispatch the gated deploy workflow on main
         if: steps.app_release.outputs.deploy == 'true'

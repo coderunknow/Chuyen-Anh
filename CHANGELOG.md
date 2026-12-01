@@ -71,6 +71,12 @@ prerelease path is untouched:
   `index.html` object when `main` has advanced past the tag with non-application
   commits; the previous exact-commit rule froze Pages forever after any docs or
   workflow commit. Differences and unverifiable lookups still fail closed.
+- **Resume without Actions write**: `release-artifacts.yml` and
+  `release-published-dispatch.yml` also accept a `repository_dispatch`
+  (`release-artifacts-resume`, `stable-deploy-authorized`), which needs only
+  repository-content write. It runs the identical job, script and guards on a
+  GitHub-hosted runner — the path that can reach the release upload endpoint
+  after a tag push can no longer be retriggered.
 - **Recovery**: `release-artifacts.yml` gains an off-by-default
   `create_if_missing` dispatch input that packages an **already-pushed** tag
   whose run failed or never started. It requires `tag`, is refused with
@@ -174,7 +180,7 @@ with `PART` unset still runs the complete unsharded learning suite followed by e
 This is still PR-only work: no merge, tag, release, or deployment. Cross-engine
 measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.md`.
 
-- **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **348 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
+- **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **353 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
 - **Focused closeout checks.** Provenance test **4/4**; audit-document count tests
   **5/5**; workflow-integrity tests **26/26**; exact-once/shard/lifecycle Node tests
   **9/9**; `rc4_vocabulary_audit.py --check` reports **8,852 rows, 0 in general

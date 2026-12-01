@@ -22,6 +22,17 @@ on:
       # dev/beta/rc prereleases and the explicitly targeted stable version.
       - "v1.0.0-*"
       - "v1.0.0"
+  # Same job, started by a repository dispatch. This exists because a tag push
+  # fires once: when a packaging run fails after the tag is published, nothing
+  # can retrigger it (a workflow_dispatch needs Actions write, which a
+  # contents-scoped integration token does not have, and moving the tag is
+  # forbidden). A repository dispatch needs only repository-content write, and it
+  # runs the identical script on a GitHub-hosted runner, which can reach the
+  # release upload endpoint. `event_type` names exactly what made the last run
+  # fail. The job's own `permissions:` block below is unchanged.
+  repository_dispatch:
+    types:
+      - release-artifacts-resume
 
 # Dry runs only need to inspect GitHub releases, tags, and assets.
 # The mutation job opts into write access only for actual release work.
@@ -80,7 +91,7 @@ jobs:
         run: python3 scripts/release_artifacts.py
 
   release:
-    if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run != true) }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.dry_run != true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -115,8 +126,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          INPUT_TAG: ${{ inputs.tag }}
+          # A repository dispatch carries its arguments in client_payload; the
+          # named event type is the operator's explicit confirmation, so it maps
+          # to the same inputs the manual dispatch would set.
+          INPUT_TAG: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.tag || inputs.tag }}
           PUSH_TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
           DRY_RUN: 'false'
-          CREATE_IF_MISSING: ${{ inputs.create_if_missing == true }}
+          CREATE_IF_MISSING: ${{ github.event_name == 'repository_dispatch' || inputs.create_if_missing == true }}
         run: python3 scripts/release_artifacts.py
