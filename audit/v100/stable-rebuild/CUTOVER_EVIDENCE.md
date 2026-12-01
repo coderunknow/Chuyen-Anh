@@ -120,12 +120,21 @@ worked around:
 
 ## 6. Known follow-ups (not blockers, not silent)
 
-- `DEPLOY_HOLD` still names `v1.0.0-rc11`. The deploy gate only lets a
-  *published prerelease* open a hold, so a marker naming a published stable
-  release can never open; the marker is stale but harmless (an authorized
-  stable deploy does not consult it). Changing it was out of scope for this
-  cutover and it is left as another procedure's state, deliberately untouched.
+- **`DEPLOY_HOLD` — corrected, not a follow-up.** An earlier version of this
+  section said the marker "still names `v1.0.0-rc11`… stale but harmless". That
+  was wrong on both counts and is kept here only as a correction. The marker was
+  **load-bearing precisely because it was stale**: `release_status()` reported
+  every stable release as `not-prerelease` and `decide_deploy()` opens only on
+  `published`, so a marker naming `v1.0.0` was closed permanently and every
+  later deploy would have needed `force_deploy`. The gate is now channel-aware
+  (`v1.0.0-rc11` is satisfied only by a published prerelease, `v1.0.0` only by a
+  published stable), and the marker names `v1.0.0` (PR #100, merge `4007d08`).
+  Verified on `main` after the merge: gate one `deploy=true`, gate two held
+  without an authorization dispatch, and deploy run `46587399970` skipped every
+  publish step — so the change is behaviour-neutral for a plain push.
 - `pages-smoke.yml` still lists `DEPLOY_HOLD` under `pull_request.paths`; the
   probe no longer reads that file on PRs, so the trigger is slightly wider than
-  necessary. Harmless, and nothing depends on it.
+  necessary. Genuinely harmless: it only causes an extra probe run, and nothing
+  depends on it. Left alone deliberately — narrowing it would change which PRs
+  are probed, which is a separate decision.
 - The strict "deployment SHA == `RELEASE_SHA`" reading is discussed in §3.

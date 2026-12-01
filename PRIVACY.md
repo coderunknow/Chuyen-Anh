@@ -1,6 +1,6 @@
 # Privacy — Chuyên Anh
 
-_Áp dụng cho `v1.0.0` (ứng viên stable trên nhánh làm việc, chưa publish) và mọi bản dựng từ mã nguồn này._
+_Áp dụng cho `v1.0.0` (bản stable đã publish ngày 2026-12-01) và mọi bản dựng từ mã nguồn này._
 
 ## Tóm tắt
 
