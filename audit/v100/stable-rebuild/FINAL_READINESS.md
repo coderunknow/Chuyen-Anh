@@ -87,7 +87,7 @@ workflow alone.
 
 ### Verification status of this change (local, in-sandbox, before CI)
 
-- Python `unittest` **353/353 collected, all pass with the declared
+- Python `unittest` **354/354 collected, all pass with the declared
   `tests/requirements.txt` installed** (9 telemetry-smoke gate tests skip on a
   fresh checkout without PyYAML; CI installs it, so CI runs 333).
 - The three guard suites — `tests/test_release_artifacts.py`,

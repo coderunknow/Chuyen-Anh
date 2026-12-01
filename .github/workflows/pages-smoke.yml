@@ -25,6 +25,13 @@ on:
   # the served page should change.
   release:
     types: [published]
+  # Same probe, started by a repository dispatch (needs repository-content
+  # write, not Actions write), so the live verification can be run after a
+  # stable cutover without a manual UI step. The tag comes from the payload and
+  # is validated by the regex inside the step.
+  repository_dispatch:
+    types:
+      - pages-smoke
 
 permissions:
   contents: read
@@ -45,7 +52,7 @@ jobs:
           persist-credentials: false
 
       - name: Give a released Pages deployment a moment to propagate
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        if: github.event_name == 'release' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         run: sleep 30
 
       # A release event is emitted before the dispatched Pages deployment has
@@ -54,10 +61,12 @@ jobs:
       # Wait for a successful deployment status carrying the Pages environment
       # URL for the released commit; a failed deployment fails this job.
       - name: Wait for the Pages deployment of a released commit
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        if: github.event_name == 'release' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name
+            || (github.event_name == 'repository_dispatch' && github.event.client_payload.release_tag)
+            || inputs.release_tag }}
         run: |
           tag="$RELEASE_TAG"
           if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+[0-9]+)?$ ]]; then
@@ -97,7 +106,7 @@ jobs:
         # override; on a pull_request the output stays empty and the probe
         # falls back to the DEPLOY_HOLD tag — the build the live page is
         # expected to carry while the hold is in force.
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        if: github.event_name == 'release' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         run: |
           # The served page is the build main declares. The newest published
           # release is not a reliable reference: a stable v1.0.0 published after

@@ -193,8 +193,12 @@ class ExpectedVersionTests(unittest.TestCase):
         # leaves it empty and the probe falls back to the DEPLOY_HOLD tag.
         step_region = workflow.split("Determine the version that should be served", 1)[1]
         step_region = step_region.split("Probe the published application", 1)[0]
+        # The probe may be started by a release, a resolved dispatch of a
+        # released tag, or a repository dispatch carrying one; a pull_request
+        # must still never pin an override.
         self.assertIn(
-            "if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')",
+            "github.event_name == 'release' || github.event_name == 'repository_dispatch' || "
+            "(github.event_name == 'workflow_dispatch' && inputs.release_tag != '')",
             step_region,
             "the branch APP_VERSION must not be demanded against the pre-merge Pages build")
         self.assertIn("inputs.release_tag != ''", workflow,
@@ -202,9 +206,11 @@ class ExpectedVersionTests(unittest.TestCase):
         # Every release event waits for its deployment: the stable release is
         # published before the authorized dispatch deploys it, so its probe must
         # wait exactly like a prerelease probe does (CodeRabbit, PR #86).
-        self.assertIn(
-            "github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')",
-            workflow)
+        released_tag_wait = (
+            "github.event_name == 'release' || github.event_name == 'repository_dispatch' || "
+            "(github.event_name == 'workflow_dispatch' && inputs.release_tag != '')")
+        self.assertEqual(workflow.count(released_tag_wait), 3,
+                         "each released-tag event must wait for its deployment")
         self.assertIn("Timed out waiting for the Pages deployment", workflow)
 
     def test_v100_stable_page_passes_with_expected_version_override(self):

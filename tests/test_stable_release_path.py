@@ -206,6 +206,17 @@ class RepositoryDispatchTriggerTests(unittest.TestCase):
         self.assertNotIn('repository_dispatch', prerelease_job,
                          'a repository dispatch must never take the prerelease shortcut')
 
+    def test_pages_smoke_can_be_run_by_a_repository_dispatch(self):
+        text = (ROOT / '.github/workflows/pages-smoke.yml').read_text(encoding='utf-8')
+        self.assertIn('repository_dispatch:', text)
+        self.assertIn('- pages-smoke', text)
+        self.assertIn('github.event.client_payload.release_tag', text)
+        # The tag still has to pass the in-step regex, so a dispatch cannot probe
+        # an arbitrary ref, and the version assertion is unchanged.
+        self.assertIn('Refusing to wait for an invalid release tag', text)
+        self.assertIn('EXPECTED_VERSION: ${{ steps.expected.outputs.expected }}', text)
+        self.assertIn('python tests/pages_smoke.py', text)
+
     def test_dispatch_trigger_does_not_weaken_the_stable_sha_guard(self):
         source = (ROOT / 'scripts/release_artifacts.py').read_text(encoding='utf-8')
         # No environment variable introduced by the dispatch may skip the guard.
