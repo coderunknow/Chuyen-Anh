@@ -2,11 +2,21 @@
 """Decide whether the GitHub Pages deploy may run while a deploy hold is active.
 
 A release procedure can require that a merge to `main` does not publish
-GitHub Pages before the tagged prerelease assets have been built and verified.
+GitHub Pages before the tagged release assets have been built and verified.
 The `DEPLOY_HOLD` marker names the release that must be published first; once
 that release is published the gate opens for this and every later push, so the
 marker does not need to be deleted for normal deployments to resume. A manual
 dispatch can force a deploy for maintainers who deliberately override the hold.
+
+The marker is interpreted in its own channel. A prerelease tag (`dev`/`beta`/
+`rc`) is satisfied only by a *published prerelease* — that is the ordering the
+marker was created to enforce. A stable tag (`vMAJOR.MINOR.PATCH`) is satisfied
+by a *published stable* release. Before channel awareness a stable hold was
+permanently closed (`not-prerelease`), so after v1.0.0 shipped the marker could
+not be advanced to name it without freezing Pages forever, and it kept naming a
+superseded prerelease. Widening this does not loosen the ordering gate: it
+still refuses a draft, a missing release, a prerelease named by a stable marker,
+a stable release named by a prerelease marker, and any unreadable state.
 """
 from __future__ import annotations
 
@@ -20,6 +30,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HOLD_FILE = 'DEPLOY_HOLD'
 TAG_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
+# A stable tag has no prerelease suffix; its hold is satisfied only by a
+# published stable release. Mirrors app_release_gate.VERSION's stable arm.
+STABLE_TAG_RE = re.compile(r'^v\d+\.\d+\.\d+$')
 # The gate asks GitHub about one release tag; a hung or misbehaving `gh` must
 # not hang the deploy job until the runner's outer timeout. Bounded, and a
 # timeout counts as 'missing' so the deploy stays held.
@@ -53,7 +66,14 @@ def read_hold(root: pathlib.Path = ROOT) -> tuple[bool, str | None]:
 
 
 def release_status(tag: str, repo: str) -> str:
-    """Return 'published', 'draft', or 'missing' for the named GitHub release.
+    """Return 'published', 'draft', 'prerelease' or 'missing' for the named release.
+
+    'published' means the release is published in the channel the tag names: a
+    prerelease version requires `prerelease: true`, a stable version requires
+    `prerelease: false`. A release published in the *other* channel is
+    'prerelease' or 'not-prerelease' and does not open the hold, so a stable
+    marker cannot be opened by a prerelease of the same number and an rc marker
+    cannot be opened by a stable release.
 
     Every failure mode — a non-zero exit, unparseable output, a missing field,
     an unreachable GitHub, or a `gh` call that exceeds
@@ -82,9 +102,14 @@ def release_status(tag: str, repo: str) -> str:
         return 'missing'
     if draft:
         return 'draft'
-    if not prerelease:
-        return 'not-prerelease'
-    return 'published'
+    # A stable marker (v1.2.3) is satisfied by a published stable release; a
+    # prerelease marker (v1.0.0-rc11) only by a published prerelease.
+    expects_prerelease = STABLE_TAG_RE.fullmatch(tag) is None
+    if prerelease and expects_prerelease:
+        return 'published'
+    if not prerelease and not expects_prerelease:
+        return 'published'
+    return 'prerelease' if prerelease else 'not-prerelease'
 
 
 def decide_deploy(*, has_hold: bool, hold_tag: str | None, status: str, force: bool,
