@@ -25,6 +25,13 @@ on:
   # the served page should change.
   release:
     types: [published]
+  # Same probe, started by a repository dispatch (needs repository-content
+  # write, not Actions write), so the live verification can be run after a
+  # stable cutover without a manual UI step. The tag comes from the payload and
+  # is validated by the regex inside the step.
+  repository_dispatch:
+    types:
+      - pages-smoke
 
 permissions:
   contents: read
@@ -45,7 +52,7 @@ jobs:
           persist-credentials: false
 
       - name: Give a released Pages deployment a moment to propagate
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        if: github.event_name == 'release' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         run: sleep 30
 
       # A release event is emitted before the dispatched Pages deployment has
@@ -54,10 +61,12 @@ jobs:
       # Wait for a successful deployment status carrying the Pages environment
       # URL for the released commit; a failed deployment fails this job.
       - name: Wait for the Pages deployment of a released commit
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        if: github.event_name == 'release' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name
+            || (github.event_name == 'repository_dispatch' && github.event.client_payload.release_tag)
+            || inputs.release_tag }}
         run: |
           tag="$RELEASE_TAG"
           if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+[0-9]+)?$ ]]; then
@@ -94,10 +103,9 @@ jobs:
         # demanding the branch version here failed every pre-merge run of a
         # version-bumping PR. Only the events that wait for a deployment
         # (release, dispatched verification of a released tag) pin the
-        # override; on a pull_request the output stays empty and the probe
-        # falls back to the DEPLOY_HOLD tag — the build the live page is
-        # expected to carry while the hold is in force.
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        # override; a pull_request leaves this empty and takes the version from
+        # the build Pages actually deployed (see the step below).
+        if: github.event_name == 'release' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         run: |
           # The served page is the build main declares. The newest published
           # release is not a reliable reference: a stable v1.0.0 published after
@@ -110,7 +118,49 @@ jobs:
           echo "expected=$expected" >> "$GITHUB_OUTPUT"
           echo "Probing $expected (APP_VERSION declared in index.html)" >> "$GITHUB_STEP_SUMMARY"
 
+      # A pull_request cannot use the steps above (they would race the deploy),
+      # so it used to fall back to the DEPLOY_HOLD tag. That fallback is only
+      # correct while the hold names the newest intended build, and it went
+      # stale: the hold still said v1.0.0-rc11 after v1.0.0 was released and
+      # deployed, so every PR touching this workflow failed against a page that
+      # was simply newer than the marker (run 46571058733). The expectation
+      # here is the build Pages actually deployed, not a marker that another
+      # procedure owns.
+      - name: Derive the version from the deployed commit (pull_request only)
+        id: deployed
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          sha="$(gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=github-pages&per_page=1" \
+            --jq '.[0].sha // empty' 2>/dev/null || true)"
+          if [ -z "$sha" ]; then
+            echo "::error::No Pages deployment found; cannot tell which build is served"
+            exit 1
+          fi
+          # The file is 28 MB; the JSON contents API omits `content` above 1 MB,
+          # so ask for the raw bytes. app_version() is the same validator the
+          # deploy gate uses: it returns None unless there is exactly one valid
+          # declaration, so an ambiguous or missing version fails closed.
+          raw="$(mktemp)"
+          version="$(gh api -H "Accept: application/vnd.github.raw" \
+            "repos/${GITHUB_REPOSITORY}/contents/index.html?ref=${sha}" > "$raw" \
+            && python3 -c "import sys; from pathlib import Path; from scripts.app_release_gate import app_version; print(app_version(Path(sys.argv[1])) or '')" "$raw")"
+          rm -f "$raw"
+          if [ -z "$version" ]; then
+            echo "::error::index.html at deployed commit ${sha} does not declare exactly one valid APP_VERSION"
+            exit 1
+          fi
+          echo "deployed=$sha declared=$version" >> "$GITHUB_STEP_SUMMARY"
+          # Only a PR that changes this workflow can be expected to watch the
+          # other assertions; the version itself must match what is served.
+          echo "expected=$version" >> "$GITHUB_OUTPUT"
+          if [ "$sha" = "$BASE_SHA" ]; then
+            echo "deployment is the pull request base commit" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Probe the published application
         env:
-          EXPECTED_VERSION: ${{ steps.expected.outputs.expected }}
+          EXPECTED_VERSION: ${{ steps.expected.outputs.expected || steps.deployed.outputs.expected }}
         run: python tests/pages_smoke.py

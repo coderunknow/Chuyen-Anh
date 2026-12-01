@@ -183,18 +183,22 @@ class ExpectedVersionTests(unittest.TestCase):
         self.assertNotIn("gh release list", workflow)
         self.assertIn("timeout-minutes: 20", workflow)
         self.assertNotIn("\n  push:", workflow.split("jobs:")[0], "a push starts the probe before the deploy and races it")
-        self.assertIn("EXPECTED_VERSION: ${{ steps.expected.outputs.expected }}", workflow)
+        self.assertIn("EXPECTED_VERSION: ${{ steps.expected.outputs.expected || steps.deployed.outputs.expected }}", workflow)
         self.assertIn("Wait for the Pages deployment of a released commit", workflow)
         # N-11: a pull_request checkout names the branch's own APP_VERSION, but
         # Pages still serves main's build until the PR merges and deploys — so
         # demanding the branch version on a pull_request is a guaranteed failure
         # for every version-bumping PR (PR #88 exactly). The strict override is
         # computed only for the events that wait for a deployment; a pull_request
-        # leaves it empty and the probe falls back to the DEPLOY_HOLD tag.
+        # leaves it empty and takes the version from the deployed commit.
         step_region = workflow.split("Determine the version that should be served", 1)[1]
         step_region = step_region.split("Probe the published application", 1)[0]
+        # The probe may be started by a release, a resolved dispatch of a
+        # released tag, or a repository dispatch carrying one; a pull_request
+        # must still never pin an override.
         self.assertIn(
-            "if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')",
+            "github.event_name == 'release' || github.event_name == 'repository_dispatch' || "
+            "(github.event_name == 'workflow_dispatch' && inputs.release_tag != '')",
             step_region,
             "the branch APP_VERSION must not be demanded against the pre-merge Pages build")
         self.assertIn("inputs.release_tag != ''", workflow,
@@ -202,10 +206,38 @@ class ExpectedVersionTests(unittest.TestCase):
         # Every release event waits for its deployment: the stable release is
         # published before the authorized dispatch deploys it, so its probe must
         # wait exactly like a prerelease probe does (CodeRabbit, PR #86).
-        self.assertIn(
-            "github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')",
-            workflow)
+        released_tag_wait = (
+            "github.event_name == 'release' || github.event_name == 'repository_dispatch' || "
+            "(github.event_name == 'workflow_dispatch' && inputs.release_tag != '')")
+        self.assertEqual(workflow.count(released_tag_wait), 3,
+                         "each released-tag event must wait for its deployment")
         self.assertIn("Timed out waiting for the Pages deployment", workflow)
+
+    def test_a_pull_request_takes_the_version_from_the_deployed_build(self):
+        # The DEPLOY_HOLD fallback went stale the moment v1.0.0 was released and
+        # deployed: the marker still said v1.0.0-rc11, so every PR touching this
+        # workflow failed against a page that was simply newer (run 46571058733).
+        # The expectation must come from the build Pages deployed.
+        workflow = (ROOT / '.github' / 'workflows' / 'pages-smoke.yml').read_text(encoding='utf-8')
+        step = workflow.split('Derive the version from the deployed commit', 1)[1]
+        step = step.split('Probe the published application', 1)[0]
+        self.assertIn("if: github.event_name == 'pull_request'", step)
+        self.assertIn('deployments?environment=github-pages', step)
+        self.assertIn('contents/index.html?ref=${sha}', step)
+        self.assertIn('Accept: application/vnd.github.raw', step,
+                      'the 28 MB index.html has no `content` field in the JSON payload')
+        self.assertIn('does not declare exactly one valid APP_VERSION', step)
+        self.assertIn('from scripts.app_release_gate import app_version', step,
+                      'reuse the deploy gate validator instead of a second regex')
+        self.assertIn('echo "expected=$version" >> "$GITHUB_OUTPUT"', step)
+        # The probe must prefer the released-tag override and fall back to it.
+        self.assertIn(
+            'EXPECTED_VERSION: ${{ steps.expected.outputs.expected || steps.deployed.outputs.expected }}',
+            workflow)
+        # And the version must never be read out of the DEPLOY_HOLD marker: that
+        # is a release procedure's state, not a statement about what Pages serves.
+        derive = workflow.split('Derive the version from the deployed commit', 1)[1]
+        self.assertNotIn('DEPLOY_HOLD', derive.split('Probe the published application', 1)[0])
 
     def test_v100_stable_page_passes_with_expected_version_override(self):
         previous = os.environ.get("EXPECTED_VERSION")
