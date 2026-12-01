@@ -2106,3 +2106,23 @@ Final state, stated precisely to avoid a self-referential chase:
   quota fail-soft, HTML-echo audit, structural exclusions end-to-end).
 - No merge, no tag, no release, no Vercel/Supabase change, no production
   telemetry POST, no protected-file edits; logs append-only.
+
+## 2026-12-01 — firefox shard 3 failed on an unchanged tree (recorded, unproven cause)
+
+1. **What failed:** PR #100, run `46583868042`, job `browser (firefox shard 3)` red. The failing assertion is not
+   in the annotation stream (GitHub caps `check-runs/annotations` at 10 and the step's `::error::` tail did not
+   surface it), and the log/artifact bodies are unreachable from this environment
+   (`results-receiver.actions.githubusercontent.com` and the artifact zip both `EOF`). So the cause is **not**
+   identified, only bounded.
+2. **What it cannot be.** Shard 3 is lines 1554–2347 of `tests/browser-learning.cjs` — spelling blank-submission,
+   self-assessment double-activation, skip-past-reveal, beta4/5/6/7 phases, RC2 matching board. That range
+   contains no `APP_VERSION`, no `DEPLOY_HOLD` and no gate reference. Between the **all-green** run on `dda72d6`
+   and the red run on `1aae8e8` the only file that changed was `tests/static-app.test.js`, which no browser suite
+   executes; `index.html`, `browser-*.cjs` and `run-browser-suites.sh` were byte-identical. The green run
+   immediately before it also passed firefox shard 3 on the same app bytes.
+3. **Precedent:** this family of timing-sensitive phases has flaked before — `browser-learning.cjs:761`
+   ("a revealed spelling card cannot be typed into") was a `setTimeout(…, 0)` focus race, fixed by
+   `pressSpaceShortcut()` waiting for focus. Shard 3 contains the sibling reveal/self-assessment phases.
+4. **Deliberately not done:** no `rerun-failed-jobs` (403 here), no assertion loosened, no test removed, no
+   `continue-on-error`. The honest next step is a third run on a head that cannot affect the suite, and a fix in
+   the harness only if the failure reproduces.
