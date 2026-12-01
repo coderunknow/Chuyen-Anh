@@ -72,6 +72,13 @@ workflow alone.
   full SHA-256 of each asset to the **stable** release notes via
   `gh release edit --notes` (idempotent, never touches draft/prerelease state,
   tag or assets); prerelease notes are untouched.
+- **Resume triggers (D-CUT-3)**: both release workflows also accept a
+  `repository_dispatch` (`release-artifacts-resume`, `stable-deploy-authorized`)
+  so packaging/authorization can be started by a contents-scoped token after a
+  tag push has already fired. The event type *is* the explicit confirmation; the
+  jobs, scripts and gates are byte-identical to the manual path, the prerelease
+  shortcut is explicitly excluded, and the stable SHA guard cannot be skipped
+  from either trigger.
 - **Recovery without moving the tag**: if packaging a pushed stable tag fails,
   `release-artifacts.yml` can be re-run by dispatch with `tag=v1.0.0` and
   `create_if_missing=true`; that path still runs the SHA guard, and it is the
@@ -80,7 +87,7 @@ workflow alone.
 
 ### Verification status of this change (local, in-sandbox, before CI)
 
-- Python `unittest` **348/348 collected, all pass with the declared
+- Python `unittest` **353/353 collected, all pass with the declared
   `tests/requirements.txt` installed** (9 telemetry-smoke gate tests skip on a
   fresh checkout without PyYAML; CI installs it, so CI runs 333).
 - The three guard suites — `tests/test_release_artifacts.py`,
