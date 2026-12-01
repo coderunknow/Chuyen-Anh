@@ -73,27 +73,46 @@ jobs:
             echo "::error::Refusing to wait for an invalid release tag: $tag"
             exit 1
           fi
-          sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${tag}" --jq .sha)"
-          echo "released commit: $sha" >> "$GITHUB_STEP_SUMMARY"
-          for attempt in $(seq 1 60); do
-            deployment="$(gh api "repos/${GITHUB_REPOSITORY}/deployments?sha=${sha}&per_page=1" --jq '.[0].id // empty' 2>/dev/null || true)"
-            if [ -n "$deployment" ]; then
-              record="$(gh api "repos/${GITHUB_REPOSITORY}/deployments/${deployment}/statuses" --jq '.[0] | [(.state // ""), (.environment_url // "")] | @tsv' 2>/dev/null || true)"
-              state="${record%%$'\t'*}"
-              url="${record#*$'\t'}"
-              if [ "$state" = "success" ] && [ -n "$url" ]; then
-                echo "deployed: $url" >> "$GITHUB_STEP_SUMMARY"
-                exit 0
-              fi
-              if [ "$state" = "failure" ] || [ "$state" = "error" ]; then
-                echo "::error::Pages deployment ${deployment} failed"
-                exit 1
-              fi
+          tag_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${tag}" --jq .sha)"
+          echo "released commit: $tag_sha" >> "$GITHUB_STEP_SUMMARY"
+          # `main` legitimately advances past a release tag with commits that do
+          # not touch the application, and scripts/app_release_gate.py already
+          # treats "different commit, identical index.html" as the same
+          # deployment. Without the same rule here the probe can never pass for
+          # v1.0.0: the tag is d9731a2 and Pages deployed d319062. The commit
+          # asked about first is the exact one; the fallback only covers the
+          # newest deployment of the same application bytes.
+          tag_app="$(gh api "repos/${GITHUB_REPOSITORY}/contents/index.html?ref=${tag}" --jq .sha 2>/dev/null || true)"
+          candidates=("${tag_sha}")
+          newest="$(gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=github-pages&per_page=1" --jq '.[0].sha // empty' 2>/dev/null || true)"
+          if [ -n "$newest" ] && [ "$newest" != "$tag_sha" ] && [ -n "$tag_app" ]; then
+            newest_app="$(gh api "repos/${GITHUB_REPOSITORY}/contents/index.html?ref=${newest}" --jq .sha 2>/dev/null || true)"
+            if [ "$newest_app" = "$tag_app" ]; then
+              echo "newest deployment ${newest} carries the same index.html (${tag_app})" >> "$GITHUB_STEP_SUMMARY"
+              candidates+=("$newest")
             fi
-            echo "waiting for Pages deployment of ${sha} (attempt ${attempt}/60)"
+          fi
+          for attempt in $(seq 1 60); do
+            for sha in "${candidates[@]}"; do
+              deployment="$(gh api "repos/${GITHUB_REPOSITORY}/deployments?sha=${sha}&per_page=1" --jq '.[0].id // empty' 2>/dev/null || true)"
+              if [ -n "$deployment" ]; then
+                record="$(gh api "repos/${GITHUB_REPOSITORY}/deployments/${deployment}/statuses" --jq '.[0] | [(.state // ""), (.environment_url // "")] | @tsv' 2>/dev/null || true)"
+                state="${record%%$'\t'*}"
+                url="${record#*$'\t'}"
+                if [ "$state" = "success" ] && [ -n "$url" ]; then
+                  echo "deployed: $url (${sha})" >> "$GITHUB_STEP_SUMMARY"
+                  exit 0
+                fi
+                if [ "$state" = "failure" ] || [ "$state" = "error" ]; then
+                  echo "::error::Pages deployment ${deployment} of ${sha} failed"
+                  exit 1
+                fi
+              fi
+            done
+            echo "waiting for Pages deployment of ${candidates[*]} (attempt ${attempt}/60)"
             sleep 10
           done
-          echo "::error::Timed out waiting for the Pages deployment of ${sha}"
+          echo "::error::Timed out waiting for the Pages deployment of ${candidates[*]}"
           exit 1
 
       - name: Determine the version that should be served

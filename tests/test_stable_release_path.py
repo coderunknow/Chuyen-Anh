@@ -206,6 +206,27 @@ class RepositoryDispatchTriggerTests(unittest.TestCase):
         self.assertNotIn('repository_dispatch', prerelease_job,
                          'a repository dispatch must never take the prerelease shortcut')
 
+    def test_smoke_wait_accepts_the_deploy_gate_identity_rule(self):
+        # The tag is d9731a2 and Pages deployed d319062, because `main` advanced
+        # only with non-application commits. app_release_gate accepts that when
+        # the index.html object is identical; the probe has to use the same rule
+        # or it can never pass for a legitimately deployed stable release.
+        text = (ROOT / '.github/workflows/pages-smoke.yml').read_text(encoding='utf-8')
+        wait = text.split('Wait for the Pages deployment of a released commit', 1)[1]
+        wait = wait.split('Determine the version that should be served', 1)[0]
+        self.assertIn('tag_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${tag}" --jq .sha)"', wait)
+        self.assertIn('contents/index.html?ref=${tag}', wait)
+        self.assertIn('deployments?environment=github-pages&per_page=1', wait)
+        self.assertIn('if [ "$newest_app" = "$tag_app" ]', wait,
+                      'the fallback must require identical application bytes, not just a newer commit')
+        self.assertIn('candidates+=("$newest")', wait)
+        self.assertIn('for sha in "${candidates[@]}"', wait)
+        # Still fail closed on anything it cannot prove.
+        self.assertIn('Timed out waiting for the Pages deployment', wait)
+        self.assertIn('Refusing to wait for an invalid release tag', wait)
+        # The exact-commit candidate always comes first.
+        self.assertIn('candidates=("${tag_sha}")', wait)
+
     def test_pages_smoke_can_be_run_by_a_repository_dispatch(self):
         text = (ROOT / '.github/workflows/pages-smoke.yml').read_text(encoding='utf-8')
         self.assertIn('repository_dispatch:', text)
