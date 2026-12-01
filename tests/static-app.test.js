@@ -4394,21 +4394,25 @@ test('every shipped version literal agrees with APP_VERSION', async () => {
     ...(await place('tests/browser-learning.cjs', /#app-version|aboutText, \/|report\.appVersion/)),
     ...(await place('tests/browser-exams.cjs', /#app-version|aboutText, \/|report\.appVersion/, false)),
     ...(await place('tests/test_sprint_exam_features.py', /APP_VERSION = '/)),
-    // tests/test_deploy_gate.py is exempt per the comment above: its tag fixture
-    // feeds DEPLOY_HOLD, which stays at the last published prerelease
-    // (v1.0.0-rc10); that file's own tests pin the hold explicitly.
+    // tests/test_deploy_gate.py is exempt per the comment above: its tag
+    // fixtures feed DEPLOY_HOLD and name other releases on purpose; that file
+    // pins the hold and its channel explicitly.
   ];
   const stale = pins.filter(entry => !entry.endsWith(shipped));
   assert.deepEqual(stale, [], 'no shipped file still names an older version');
-  // The shipped build carries the stable identity v1.0.0 behind the dual gate,
-  // while DEPLOY_HOLD names the published prerelease v1.0.0-rc11: deploy_gate.py
-  // reads that hold as published and opens, and app_release_gate.py holds Pages
-  // until `v1.0.0` is published in its channel AND a separate dispatch confirms
-  // `stable_deploy_authorized=true` (a force override is not sufficient).
+  // v1.0.0 is released, so the hold names it. deploy_gate.py is channel-aware:
+  // a stable hold opens when the stable release is published. Before that change
+  // every stable release read as 'not-prerelease', so a stable hold was closed
+  // forever and the marker had to keep naming the superseded v1.0.0-rc11.
+  // app_release_gate.py still holds Pages until `v1.0.0` is published in its
+  // channel AND a separate dispatch confirms `stable_deploy_authorized=true`.
   const hold = (await readFile(new URL('DEPLOY_HOLD', root), 'utf8')).trim();
-  assert.equal(hold, 'v1.0.0-rc11', 'the hold names the published prerelease');
-  assert.equal(shipped, 'v1.0.0', 'this build ships the stable candidate identity');
-  assert.notEqual(hold, shipped, 'the stable identity must not ship behind a prerelease hold that names it');
+  assert.equal(hold, 'v1.0.0', 'the hold names the current release');
+  assert.equal(shipped, 'v1.0.0', 'this build ships the released identity');
+  // A hold must name a release tag, never a branch or a range: the gate matches
+  // the exact tag and reads the channel from the prerelease suffix.
+  assert.match(hold, /^v\d+\.\d+\.\d+(?:-(?:dev|beta|rc)\d+)?$/,
+    'the hold names a release tag the gate can resolve');
 });
 
 /* ------------------------------ CEFR filter ------------------------------- */
