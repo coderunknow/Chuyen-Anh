@@ -1,5 +1,36 @@
 # Changelog
 
+## v1.0.0 stable — PUBLISHED and DEPLOYED (2026-12-01)
+
+`v1.0.0` is released and live. Full evidence: [`audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md`](audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md).
+The entry below documents the cutover procedure as it stood before it ran, and
+its "not published / not cut over" statements were true when written.
+
+- **Tag** `v1.0.0` — annotated object `ed50574` → commit `d9731a2`, never moved.
+  `RELEASE_SHA = d9731a26839bfa5ec19af5e3eda90d885645c172`.
+- **Release** `463461055` — stable (`draft=false`, `prerelease=false`), three
+  verified assets: HTML `0fc13854…` (28,279,108 B), ZIP `af953ac5…`
+  (3,122,575 B), checksums `cd02fc9f…` (177 B). Independently rebuilt from the
+  tag and matched byte for byte; GitHub's server digests agree.
+- **Pages** — deployment `8185529764`, `success`,
+  `https://coderunknow.github.io/Chuyen-Anh/`. It carries `d319062` rather than
+  the tag commit because `main` advanced with non-application commits; the
+  `index.html` blob is identical on both (`8e0b2a9…`), which is the equivalence
+  `app_release_gate.py` already accepted before authorizing the deploy.
+- **Live verification** — `pages-smoke.yml` run `46574879335`
+  (`release_tag=v1.0.0`) passed on a GitHub runner: `200` HTML,
+  `APP_VERSION = v1.0.0`, embedded payload intact, rc5 markers present.
+- **Dispatch paths** — PRs #95/#96/#97/#98 added `repository_dispatch`
+  triggers for artifact resume, stable-deploy authorization and the smoke
+  probe, because this environment has repository-content write but no Actions
+  write.
+- **Two probe bugs fixed, not worked around** — the PR-time expectation came
+  from the stale `DEPLOY_HOLD` marker (now derived from the deployed build), and
+  the tagged wait required the exact tag commit (now applies the same
+  object-identity rule as the deploy gate, still failing closed).
+- `DEPLOY_HOLD` is deliberately unchanged at `v1.0.0-rc11`; see §6 of the
+  evidence file.
+
 ## v1.0.0 stable candidate — PR #88 MERGED into `main`; stable release NOT published, Pages NOT cut over (2026-11-30)
 
 PR #88 (`build/v100-stable-rebuild`) was merged into `main` as merge commit

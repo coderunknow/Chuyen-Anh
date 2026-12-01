@@ -1,6 +1,15 @@
 # FINAL READINESS — `v1.0.0` stable candidate (supersedes the 2026-11-17 pre-merge report)
 
-**Verdict: MERGED STABLE CANDIDATE — NOT A PUBLISHED STABLE RELEASE, NOT DEPLOYED.**
+> **Superseded by [`CUTOVER_EVIDENCE.md`](CUTOVER_EVIDENCE.md) (2026-12-01).**
+> The cutover described below as pending has since completed: `v1.0.0` is
+> published (release `463461055`, stable, three verified assets), Pages has
+> deployed it (deployment `8185529764`, `success`,
+> `https://coderunknow.github.io/Chuyen-Anh/`), and the live page was verified
+> against `release_tag=v1.0.0` (run `46574879335`). This readiness report is kept
+> as the historical pre-cutover record; it is **not** the current statement of
+> release state. Read `CUTOVER_EVIDENCE.md` for that.
+
+**Verdict at the time of writing: MERGED STABLE CANDIDATE — NOT A PUBLISHED STABLE RELEASE, NOT DEPLOYED.**
 
 PR #88 (`build/v100-stable-rebuild`) was merged into `main` as merge commit
 `38c167bba7e2e81ca751085759e6c372d988e662` (2026-11-30). That SHA is evidence of
