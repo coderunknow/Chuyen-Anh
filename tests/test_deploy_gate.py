@@ -60,7 +60,12 @@ class ReleaseStatusTests(unittest.TestCase):
     def setUp(self):
         self.mod = load_module()
 
-    def test_only_a_published_prerelease_opens_the_status_gate(self):
+    def status(self, payload, tag):
+        result = type('Result', (), {'returncode': 0, 'stdout': json.dumps(payload)})()
+        with patch.object(self.mod.subprocess, 'run', return_value=result):
+            return self.mod.release_status(tag, 'owner/repo')
+
+    def test_only_a_published_prerelease_opens_a_prerelease_hold(self):
         payloads = [
             ({'draft': True, 'prerelease': True}, 'draft'),
             ({'draft': False, 'prerelease': False}, 'not-prerelease'),
@@ -68,12 +73,26 @@ class ReleaseStatusTests(unittest.TestCase):
         ]
         payloads.extend([({}, 'missing'), ({'draft': False, 'prerelease': 1}, 'missing')])
         for payload, expected in payloads:
-            result = type('Result', (), {
-                'returncode': 0,
-                'stdout': json.dumps(payload),
-            })()
-            with patch.object(self.mod.subprocess, 'run', return_value=result):
-                self.assertEqual(self.mod.release_status('v1.0.0-dev5', 'owner/repo'), expected)
+            self.assertEqual(self.status(payload, 'v1.0.0-dev5'), expected, payload)
+
+    def test_a_published_stable_opens_a_stable_hold(self):
+        # Before channel awareness this was 'not-prerelease' -> held forever, so
+        # a marker naming the shipped stable release froze every later deploy
+        # and had to keep naming a superseded prerelease instead.
+        self.assertEqual(self.status({'draft': False, 'prerelease': False}, 'v1.0.0'), 'published')
+
+    def test_a_stable_hold_is_not_opened_by_a_draft_or_a_prerelease(self):
+        self.assertEqual(self.status({'draft': True, 'prerelease': False}, 'v1.0.0'), 'draft')
+        self.assertEqual(self.status({'draft': False, 'prerelease': True}, 'v1.0.0'), 'prerelease')
+        self.assertEqual(self.status({}, 'v1.0.0'), 'missing')
+        self.assertEqual(self.status({'draft': False, 'prerelease': 1}, 'v1.0.0'), 'missing')
+
+    def test_a_prerelease_hold_is_not_opened_by_a_stable_release(self):
+        # 'release v1.0.0' must not satisfy a hold naming 'v1.0.0-rc11': the
+        # numeric prefix is not the release.
+        self.assertEqual(self.status({'draft': False, 'prerelease': False}, 'v1.0.0-rc11'), 'not-prerelease')
+        self.assertEqual(self.status({'draft': True, 'prerelease': True}, 'v1.0.0-rc11'), 'draft')
+        self.assertEqual(self.status({'draft': False, 'prerelease': True}, 'v1.0.0-rc11'), 'published')
 
 
 class DecideDeployTests(unittest.TestCase):
@@ -91,6 +110,16 @@ class DecideDeployTests(unittest.TestCase):
             self.assertFalse(deploy, status)
             self.assertIn('v1.0.0-dev5', reason)
             self.assertIn('held', reason)
+
+    def test_a_stable_hold_waits_for_its_own_channel(self):
+        deploy, reason = self.mod.decide_deploy(has_hold=True, hold_tag='v1.0.0',
+                                                status='prerelease', force=False)
+        self.assertFalse(deploy)
+        self.assertIn('v1.0.0', reason)
+        deploy, reason = self.mod.decide_deploy(has_hold=True, hold_tag='v1.0.0',
+                                                status='published', force=False)
+        self.assertTrue(deploy)
+        self.assertIn('published', reason)
 
     def test_published_release_opens_the_gate_for_all_later_pushes(self):
         deploy, reason = self.mod.decide_deploy(has_hold=True, hold_tag='v1.0.0-dev5', status='published', force=False)
@@ -127,37 +156,43 @@ class DecideDeployTests(unittest.TestCase):
 
 
 class HoldMarkerLifecycleTests(unittest.TestCase):
-    def test_hold_names_the_published_prerelease_behind_the_stable_candidate(self):
-        # The shipped file carries the stable identity v1.0.0 behind the dual
-        # gate, while DEPLOY_HOLD names the published prerelease v1.0.0-rc11:
-        # deploy_gate.py reads that hold as published and opens, and
-        # app_release_gate.py holds Pages until `v1.0.0` is published in its
-        # channel AND a separate dispatch confirms `stable_deploy_authorized=true`
-        # (its own decision matrix lives in test_app_release_gate.py, and a force
-        # override alone is not sufficient for a stable tag).
+    def test_hold_names_a_release_the_gate_can_actually_open_on(self):
+        # History: while v1.0.0 was an unpublished candidate, the marker named
+        # the published prerelease v1.0.0-rc11 so deploy_gate stayed open while
+        # app_release_gate held Pages. After v1.0.0 shipped the marker went stale
+        # but could not be advanced, because release_status() reported every
+        # stable release as 'not-prerelease' — a stable hold was closed forever.
+        # The gate is now channel-aware, so the marker can name the release that
+        # is actually current, and this test pins the pairing rather than a
+        # literal: whatever the marker names must be openable in its own
+        # channel, and must still be refused in the other channel.
         path = ROOT / 'DEPLOY_HOLD'
         self.assertTrue(path.exists(), 'DEPLOY_HOLD must protect the release sequence')
         text = path.read_text(encoding='utf-8')
         tags = [line.strip() for line in text.splitlines()
                 if line.strip() and not line.strip().startswith('#')]
-        self.assertRegex(tags[0], r'^v\d+\.\d+\.\d+-(?:dev|beta|rc)\d+$',
-                         'the hold names a published prerelease tag, never the stable identity')
+        self.assertTrue(tags, 'the marker names a release tag')
+        hold = tags[0]
+        self.assertRegex(hold, r'^v\d+\.\d+\.\d+(?:-(?:dev|beta|rc)\d+)?$',
+                         'the marker names a release tag, not a branch or a range')
         html = (ROOT / 'index.html').read_text(encoding='utf-8')
         live = re.search(r"APP_VERSION = '([^']+)'", html)
         self.assertIsNotNone(live, 'the shipped file declares its version')
         version = live.group(1)
         self.assertEqual(version, 'v1.0.0',
-                         'the shipped build carries the stable candidate identity v1.0.0')
-        self.assertEqual(tags[0], 'v1.0.0-rc11',
-                         'the hold names the published prerelease the stable candidate replaces')
-        self.assertNotEqual(tags[0], version,
-                            'the stable identity must not ship behind a hold that names it')
-        # The first gate is open for a published hold; the second gate holds the
-        # stable identity until its own authorization (tested in test_app_release_gate.py).
+                         'the shipped build carries the released identity v1.0.0')
+        self.assertEqual(hold, version,
+                         'once the stable release is published the marker names it')
+        # The hold must be openable exactly in the channel its tag names, and
+        # must not be openable in the other one.
         mod = load_module()
-        deploy, reason = mod.decide_deploy(has_hold=True, hold_tag=tags[0],
+        deploy, reason = mod.decide_deploy(has_hold=True, hold_tag=hold,
                                            status='published', force=False, repo='owner/repo')
-        self.assertTrue(deploy, f'a published prerelease hold opens deploy_gate: {reason}')
+        self.assertTrue(deploy, f'a published release opens its own hold: {reason}')
+        other = 'prerelease' if '-' not in hold else 'not-prerelease'
+        deploy, reason = mod.decide_deploy(has_hold=True, hold_tag=hold,
+                                           status=other, force=False, repo='owner/repo')
+        self.assertFalse(deploy, f'a release published only in the other channel must hold: {reason}')
 
 
 class ReleasePublishedDispatchWorkflowContractTests(unittest.TestCase):
