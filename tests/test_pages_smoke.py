@@ -226,7 +226,9 @@ class ExpectedVersionTests(unittest.TestCase):
         self.assertIn('contents/index.html?ref=${sha}', step)
         self.assertIn('Accept: application/vnd.github.raw', step,
                       'the 28 MB index.html has no `content` field in the JSON payload')
-        self.assertIn('does not declare exactly one APP_VERSION', step)
+        self.assertIn('does not declare exactly one valid APP_VERSION', step)
+        self.assertIn('from scripts.app_release_gate import app_version', step,
+                      'reuse the deploy gate validator instead of a second regex')
         self.assertIn('echo "expected=$version" >> "$GITHUB_OUTPUT"', step)
         # The probe must prefer the released-tag override and fall back to it.
         self.assertIn(

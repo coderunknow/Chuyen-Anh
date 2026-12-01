@@ -140,12 +140,16 @@ jobs:
             exit 1
           fi
           # The file is 28 MB; the JSON contents API omits `content` above 1 MB,
-          # so ask for the raw bytes.
+          # so ask for the raw bytes. app_version() is the same validator the
+          # deploy gate uses: it returns None unless there is exactly one valid
+          # declaration, so an ambiguous or missing version fails closed.
+          raw="$(mktemp)"
           version="$(gh api -H "Accept: application/vnd.github.raw" \
-            "repos/${GITHUB_REPOSITORY}/contents/index.html?ref=${sha}" \
-            | python3 -c "import re,sys; print('\n'.join(re.findall(r"APP_VERSION = '(v[0-9][^']*)'", sys.stdin.read())))")"
-          if [ "$(printf '%s\n' "$version" | wc -l)" -ne 1 ] || [ -z "$version" ]; then
-            echo "::error::index.html at deployed commit ${sha} does not declare exactly one APP_VERSION"
+            "repos/${GITHUB_REPOSITORY}/contents/index.html?ref=${sha}" > "$raw" \
+            && python3 -c "import sys; from pathlib import Path; from scripts.app_release_gate import app_version; print(app_version(Path(sys.argv[1])) or '')" "$raw")"
+          rm -f "$raw"
+          if [ -z "$version" ]; then
+            echo "::error::index.html at deployed commit ${sha} does not declare exactly one valid APP_VERSION"
             exit 1
           fi
           echo "deployed=$sha declared=$version" >> "$GITHUB_STEP_SUMMARY"
