@@ -214,7 +214,7 @@ class RepositoryDispatchTriggerTests(unittest.TestCase):
         # The tag still has to pass the in-step regex, so a dispatch cannot probe
         # an arbitrary ref, and the version assertion is unchanged.
         self.assertIn('Refusing to wait for an invalid release tag', text)
-        self.assertIn('EXPECTED_VERSION: ${{ steps.expected.outputs.expected }}', text)
+        self.assertIn('EXPECTED_VERSION: ${{ steps.expected.outputs.expected || steps.deployed.outputs.expected }}', text)
         self.assertIn('python tests/pages_smoke.py', text)
 
     def test_dispatch_trigger_does_not_weaken_the_stable_sha_guard(self):

@@ -103,9 +103,8 @@ jobs:
         # demanding the branch version here failed every pre-merge run of a
         # version-bumping PR. Only the events that wait for a deployment
         # (release, dispatched verification of a released tag) pin the
-        # override; on a pull_request the output stays empty and the probe
-        # falls back to the DEPLOY_HOLD tag — the build the live page is
-        # expected to carry while the hold is in force.
+        # override; a pull_request leaves this empty and takes the version from
+        # the build Pages actually deployed (see the step below).
         if: github.event_name == 'release' || github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
         run: |
           # The served page is the build main declares. The newest published
@@ -119,7 +118,45 @@ jobs:
           echo "expected=$expected" >> "$GITHUB_OUTPUT"
           echo "Probing $expected (APP_VERSION declared in index.html)" >> "$GITHUB_STEP_SUMMARY"
 
+      # A pull_request cannot use the steps above (they would race the deploy),
+      # so it used to fall back to the DEPLOY_HOLD tag. That fallback is only
+      # correct while the hold names the newest intended build, and it went
+      # stale: the hold still said v1.0.0-rc11 after v1.0.0 was released and
+      # deployed, so every PR touching this workflow failed against a page that
+      # was simply newer than the marker (run 46571058733). The expectation
+      # here is the build Pages actually deployed, not a marker that another
+      # procedure owns.
+      - name: Derive the version from the deployed commit (pull_request only)
+        id: deployed
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          sha="$(gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=github-pages&per_page=1" \
+            --jq '.[0].sha // empty' 2>/dev/null || true)"
+          if [ -z "$sha" ]; then
+            echo "::error::No Pages deployment found; cannot tell which build is served"
+            exit 1
+          fi
+          # The file is 28 MB; the JSON contents API omits `content` above 1 MB,
+          # so ask for the raw bytes.
+          version="$(gh api -H "Accept: application/vnd.github.raw" \
+            "repos/${GITHUB_REPOSITORY}/contents/index.html?ref=${sha}" \
+            | python3 -c "import re,sys; print('\n'.join(re.findall(r"APP_VERSION = '(v[0-9][^']*)'", sys.stdin.read())))")"
+          if [ "$(printf '%s\n' "$version" | wc -l)" -ne 1 ] || [ -z "$version" ]; then
+            echo "::error::index.html at deployed commit ${sha} does not declare exactly one APP_VERSION"
+            exit 1
+          fi
+          echo "deployed=$sha declared=$version" >> "$GITHUB_STEP_SUMMARY"
+          # Only a PR that changes this workflow can be expected to watch the
+          # other assertions; the version itself must match what is served.
+          echo "expected=$version" >> "$GITHUB_OUTPUT"
+          if [ "$sha" = "$BASE_SHA" ]; then
+            echo "deployment is the pull request base commit" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Probe the published application
         env:
-          EXPECTED_VERSION: ${{ steps.expected.outputs.expected }}
+          EXPECTED_VERSION: ${{ steps.expected.outputs.expected || steps.deployed.outputs.expected }}
         run: python tests/pages_smoke.py
