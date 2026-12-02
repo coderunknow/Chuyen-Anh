@@ -222,7 +222,7 @@ Workstreams:
 - **C6. Mock-exam composition.** Precise rules: source question IDs, duplicate prevention, section composition, timer behavior, scoring denominator, exemption handling, authenticity labeling ("assembled practice material, not an official paper"), provenance display.
 - **C7. External examinations (research only).** IELTS/TOEFL/VSTEP feasibility documented; IELTS Writing excluded unless reliable assessment can be justified. **Deferred beyond v1.1.0** (no implementation commitment).
 
-Entry criteria: Phase B exit criteria met; content schema stable (do not re-schema exam data mid-phase).
+Entry criteria: Phase A exit criteria met; content schema stable (do not re-schema exam data mid-phase); independent content work may proceed in parallel with Phase B — Phase C does not require the full Phase B exit to begin.
 Exit criteria for Phase C:
 - Every exam item carries provenance fields; zero items labeled official without evidence.
 - Copyright/redistribution status established before any item is embedded into downloadable artifacts (Windows/Android packages) — clearance gate.
@@ -308,10 +308,10 @@ Exit criteria for Phase E:
 | M2 | Phase B complete; UX redesign + PWA offline; static-app contract preserved | Phase B exit criteria |
 | M3 | Phase C complete; content provenance + clearance gate; listening; vocab/phrase audit; mock rules | Phase C exit criteria |
 | M4 | Phase D complete; Android TWA + Windows Tauri `.exe`; round-trip migration; update mechanisms | Phase D exit criteria |
-| M5 | Phase E complete; personalization + gamification toggles | Phase E exit criteria |
-| Release | v1.1.0 release candidate assembled (documented lifecycle) | Release-readiness criteria (§10.3); user approval |
+| M5 | Phase E complete; personalization + gamification toggles | Phase E exit criteria (optional; may ship with or after the core release) |
+| Release | v1.1.0 core release candidate assembled (documented lifecycle) | Core release-readiness criteria (§10.3, Phases A–D); Phase E optional and non-blocking; user approval |
 
-**Development/release lifecycle:** v1.1.0 is developed as a documented candidate on `main` via approved PRs. **No `v1.1.0` tag, no GitHub Release, and no production deployment are created in Phase 1.** The `v1.1.0-dev1` label from the previous report is replaced by this explicit lifecycle: a release candidate is assembled only after Phases A–E pass their exit criteria and the user authorizes release.
+**Development/release lifecycle:** v1.1.0 is developed as a documented candidate on `main` via approved PRs. **No `v1.1.0` tag, no GitHub Release, and no production deployment are created in Phase 1.** The `v1.1.0-dev1` label from the previous report is replaced by this explicit lifecycle: a core release candidate is assembled only after Phases A–D (core) pass their exit criteria and the user authorizes release; Phase E may ship with the core release or in a later update without blocking it.
 
 **Dependencies/critical path (justified graph, not a rigid sequence):**
 ```
@@ -348,7 +348,7 @@ Phase A (reliability foundation)
 
 ## 13. Evidence references
 
-- Repository checkout: `2035df8` (`main`/`origin`/HEAD), clean working tree; PR #102 head `341310a`.
+- Repository checkout: `2035df8` (`main`/`origin`/HEAD), clean working tree; PR #102 head `46d3d06`.
 - Counts recomputed from `data/vocabulary.json` (8,852 entries; 8,112 heads / 740 merged; 8,928 senses; evidence 3,174/1,670/2,238/1,846; 75 multi-sense), `data/phrases.json` (1,094), `data/exam-answer-keys.json` (106 records; 6,708 / 5,155 / 1,553; confidence 0/4,281/1,031/1,396; listening 868; writing 157 → 158 exempt), `data/exam-curated-keys.json` (2,146 entries), `docs/exam-anomaly-classification.json` (937 unique questions; 1,133 summed category occurrences).
 - `index.html` size: 28,279,108 bytes; `APP_VERSION = 'v1.0.0'` at line 547074.
 - `DEPLOY_HOLD` = `v1.0.0`.

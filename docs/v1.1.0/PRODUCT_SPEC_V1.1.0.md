@@ -187,7 +187,7 @@ Cloud sync is **deferred beyond v1.1.0** (`DECISIONS_PENDING.md` DP-05); core le
 
 - FR-7.1 Accounts optional; core learning fully functional signed out.
 - FR-7.2 Sync opt-in; user selects data scope; conflict resolution documented (applies only if sync is reintroduced in a later roadmap).
-- FR-7.3 Sign-out, data export, account deletion, session management available.
+- FR-7.3 Sign-out, data export, account deletion, session management available **if accounts are introduced in a later roadmap**; while cloud sync remains deferred (DP-05), these controls are not v1.1.0 requirements and no account-deletion decision is needed for this release.
 - FR-7.4 No real name/DOB required; telemetry opt-in; local/sync/diagnostics distinguished.
 - FR-7.5 Existing Supabase/Vercel telemetry stack audited with rollback strategy; no silent scope expansion.
 
