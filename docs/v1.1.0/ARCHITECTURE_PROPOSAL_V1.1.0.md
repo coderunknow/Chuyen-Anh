@@ -3,11 +3,12 @@
 **Product:** Chuyên Anh — offline flashcard & grade-10 specialized English entrance-exam practice
 **Repository:** `https://github.com/coderunknow/Chuyen-Anh`
 **Baseline commit:** `main` = `2035df8` (`APP_VERSION = 'v1.0.0'`)
+**Branch:** `arena/f399620a-chuyen-anh` (PR #102 open, unmerged)
 **Status:** Phase 1 planning only. No production code changes in this phase.
 
-This document describes the current architecture, evaluates alternatives, and recommends a target architecture for v1.1.0. It is implementation-ready: module boundaries, data flow, offline model, cloud-sync design, and migration considerations are specified.
+This document describes the current architecture, evaluates alternatives, and recommends a target architecture for v1.1.0. It is implementation-ready: module boundaries, data flow, offline model, PWA design, cloud-sync design, and migration considerations are specified.
 
-Related: `ROADMAP_V1.1.0.md` (phases/priorities), `PRODUCT_SPEC_V1.1.0.md` (requirements), `TECHNICAL_DEBT_AUDIT.md` (what to fix), `PERFORMANCE_AUDIT.md` (measured constraints), `CONTENT_QUALITY_PLAN.md` (data/content).
+Related: `ROADMAP_V1.1.0.md` (phases/priorities/readiness levels), `PRODUCT_SPEC_V1.1.0.md` (requirements), `TECHNICAL_DEBT_AUDIT.md` (what to fix), `PERFORMANCE_AUDIT.md` (measured constraints), `CONTENT_QUALITY_PLAN.md` (data/content).
 
 ---
 
@@ -25,6 +26,8 @@ The entire application is a **single self-contained HTML file**, `index.html` (2
   - `<script id="exam-data">` — 106 exams / 6,708 questions with answer keys.
 
 No bundler, no npm build step, no external runtime fetch. The app opens directly in a browser or served statically (e.g. GitHub Pages).
+
+**Important constraint:** the project's `static-app` validation prohibits certain HTML constructs (notably `<link>` tags for external assets, per `branding/README.md`). Any PWA supporting assets must be introduced without violating the single-file application-logic contract; see §4.3.
 
 ### 1.2 Data model (runtime)
 
@@ -78,11 +81,11 @@ No bundler, no npm build step, no external runtime fetch. The app opens directly
 | Accessibility | focus-visible, reduced motion, Classic/Modern | WCAG 2.2 AA not verified; no automated a11y in release gate | Partially |
 | PWA / offline install | None (no manifest, no service worker) | Not installable; no service worker | No |
 | Platform packages | None | No APK, no .exe | No |
-| Accounts / sync | None (localStorage only) | Not implemented | N/A |
+| Accounts / sync | None (localStorage only) | Not implemented; deferred beyond v1.1.0 | N/A |
 
 **Implemented but undocumented:** the exact field-level synchronization rules between `Learned_Vocabulary_List.md` → `data/vocabulary.json` → embedded HTML are documented in AGENT.md/README, but the exam archive embed pipeline (`scripts/exams/embed_archive.py`) and answer-key build pipeline are only partially summarized.
 
-**Documented but not fully implemented:** listening module as a complete experience (transcript fallback is a documented fallback, not a substitute); IELTS four-skills support (Writing feasibility open); cloud sync/accounts (not implemented).
+**Documented but not fully implemented:** listening module as a complete experience (transcript fallback is a documented fallback, not a substitute); IELTS four-skills support (Writing feasibility open); cloud sync/accounts (not implemented; deferred).
 
 ---
 
@@ -112,7 +115,7 @@ No bundler, no npm build step, no external runtime fetch. The app opens directly
 | Security / updates | GitHub Pages HTTPS | Play signing + asset links | Code signing / SmartScreen | Code signing / SmartScreen |
 | DX / testability | No build; existing tests | Build tooling (Bubblewrap) | Rust toolchain | Node ecosystem |
 | Maintenance burden | Low | Low (reuses web) | Medium (Rust + webview drift) | Medium (Chromium updates) |
-| Distribution cost | Free (Pages) | $25 one-time Play fee | Free (direct download) | Free (direct) |
+| Distribution cost | Free (Pages) | $25 one-time Play fee (eligibility gated) | Free (direct download) | Free (direct) |
 | Code signing | N/A | Play signing managed | Required for clean Windows | Required for clean Windows |
 
 Sources (accessed 2026-12-02): progressivewebapps.com (TWA/Bubblewrap/PWABuilder, Play $25 one-time, Android 16 API 36 from 2026-08-31), buildnatively.com, licenseseat.com (Tauri vs Electron sizes/RAM), forasoft.com, newstack.dev, dev.to + sslinsights.com + daqifi/app#342 (code signing: Trusted Signing ~$10/mo US/CA, OV ~$200–400/yr, EV no instant SmartScreen since 2024, certs capped at 459 days since 2026-02-27, MSIX Store re-signing free individual).
@@ -121,13 +124,13 @@ Sources (accessed 2026-12-02): progressivewebapps.com (TWA/Bubblewrap/PWABuilder
 
 **Web core (kept):** single-file `index.html` + PWA manifest + service worker. Rationale: zero build, single deployable unit, works offline, already deployed; the cost is the 28.3 MB parse which is a performance workstream (`PERFORMANCE_AUDIT.md`), not a reason to rebuild.
 
-**Android (priority):** PWA → TWA via Bubblewrap/PWABuilder, publish to Google Play. Rationale: reuses the web app unchanged (no new UI code), smallest APK, Chrome keeps the engine updated, Play Store distribution, $25 one-time fee. Requires HTTPS (Pages, satisfied) and `/.well-known/assetlinks.json`.
+**Android (priority):** PWA → TWA via Bubblewrap/PWABuilder, publish to Google Play (eligibility gated — see DP-04). Rationale: reuses the web app unchanged, smallest APK, Chrome keeps the engine updated, Play Store distribution, $25 one-time fee. Requires HTTPS (Pages, satisfied) and `/.well-known/assetlinks.json`. **A website content update does not require a new APK/AAB; only wrapper changes require a new package.**
 
-**Windows:** Tauri v2 wrapper loading the local `index.html`, WebView2 runtime, NSIS/MSI installer producing `.exe` (+ portable option). Rationale: 3–10 MB vs Electron's 80–150 MB and 150–400 MB RAM, which matters for the product's memory-efficiency priority and lower-end devices; auto-update plugin supports notify-then-install. Trade-off: introduces a Rust build chain and three-webview testing (WebView2/WKWebView/WebKitGTK) — acceptable because Windows is the only desktop target initially. If the Rust toolchain is unacceptable, fall back to a WebView2-native wrapper or Electron with size/RAM accepted.
+**Windows:** Tauri v2 wrapper loading the local `index.html`, WebView2 runtime, NSIS/MSI installer producing `.exe` (+ portable option). Rationale: 3–10 MB vs Electron's 80–150 MB and 150–400 MB RAM, which matters for the memory-efficiency priority. Trade-off: introduces a Rust build chain. Conditional on an actual Windows prototype and storage-migration verification (see §5). If Rust is unacceptable, fall back to WebView2-native.
 
 **Shared codebase:** the single `index.html` is the shared UI/logic; platform wrappers are thin (TWA launcher, Tauri webview loader). No separate platform UIs.
 
-**Language:** stay with vanilla JavaScript. Do not add TypeScript/build unless modularization work (Section 6) demonstrates a real benefit; adding a build step contradicts the "single deployable file" contract and the no-production-dependency rule for Phase 1.
+**Language:** stay with vanilla JavaScript. Do not add TypeScript/build unless modularization work justifies it; adding a build step contradicts the "single deployable file" contract.
 
 ---
 
@@ -136,7 +139,7 @@ Sources (accessed 2026-12-02): progressivewebapps.com (TWA/Bubblewrap/PWABuilder
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │ Platform shells (thin, no UI logic)                          │
-│  Web:       index.html @ GitHub Pages (+ PWA)               │
+│  Web:       index.html @ GitHub Pages (+ PWA assets)        │
 │  Android:   TWA wrapper → index.html URL (Bubblewrap/PWA)   │
 │  Windows:   Tauri v2 WebView2 → local index.html (.exe)     │
 └─────────────────────────────────────────────────────────────┘
@@ -150,10 +153,10 @@ Sources (accessed 2026-12-02): progressivewebapps.com (TWA/Bubblewrap/PWABuilder
 │  ├─ PWA: manifest + service worker (offline, installable)   │
 │  └─ Telemetry: opt-in, local-only unless consent            │
 └─────────────────────────────────────────────────────────────┘
-                              │ optional sync (opt-in)
+                              │ optional sync (deferred beyond v1.1.0)
 ┌─────────────────────────────────────────────────────────────┐
-│ Cloud (Supabase) — accounts + sync, opt-in                  │
-│  └─ Vercel function /api/telemetry → telemetry schema       │
+│ Cloud (Supabase) — accounts + sync, opt-in, NOT a v1.1.0    │
+│         implementation commitment (DP-05, deferred)         │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -177,8 +180,60 @@ Sources (accessed 2026-12-02): progressivewebapps.com (TWA/Bubblewrap/PWABuilder
 - **Read:** embedded JSON blocks → in-memory indexes → UI. No network for content.
 - **Write (learning):** mutations staged via `createWriteStaging`/`commitStagedWrites` → `localStorage` single-key writes; write result checked (report failure, never claim success on failed write).
 - **Write (exam):** results appended to `chuyen-anh.exam-results.v1`; history trimmed to 50; merge trims + prunes; import validated before write, never overwrites good backup.
-- **Sync (future, opt-in):** local-first; on consent, deltas pushed to Supabase; conflicts resolved by last-write-wins with user-visible resolution for divergent progress; user can pause/disable/export/delete.
+- **Sync (future, opt-in, deferred):** local-first; on consent, deltas pushed to Supabase; conflicts resolved by last-write-wins with user-visible resolution; user can pause/disable/export/delete.
 - **Telemetry:** opt-in toggle; max 200 entries; filtered payload; POST to `/api/telemetry`; fail-soft (keep locally on failure).
+
+---
+
+## 4.3 PWA design (technically valid within static-app constraints)
+
+The application logic remains in `index.html`. A PWA requires three supporting static assets served alongside `index.html`:
+
+- `manifest.webmanifest` — web app manifest (name, icons, start_url, display).
+- `service-worker.js` — service worker for caching and offline recovery.
+- Icon files (PNG/SVG) referenced by the manifest.
+
+**Static-app constraint:** the existing `static-app` tests prohibit certain HTML constructs (notably `<link>` tags for external assets, per `branding/README.md`). Therefore:
+
+- The PWA manifest and service worker must be wired without adding forbidden `<link>`/`<script>` external references to `index.html` unless the static-app validation rules are explicitly updated to permit them.
+- **Recommended approach:** update the static-app validation rules to allow the specific, necessary PWA supporting assets (manifest, service worker, icons) as an explicit exception to the single-file rule, while keeping all application logic in `index.html`. Do **not** use an unverified data-URI workaround and do **not** silently weaken existing tests.
+- Document that a PWA deployment requires supporting static assets even though the application logic remains single-file.
+
+**Service worker requirements:**
+- **Cache installation:** cache `index.html` and PWA assets on install; version the cache (e.g. `chuyen-anh-v1`) so old caches are cleared on activate.
+- **Activation:** activate the new worker and claim clients; delete obsolete caches.
+- **Versioning:** cache key tied to `APP_VERSION`/cache version; bump on each deploy so users get the updated shell.
+- **Quota handling:** respect storage quota; cache only the shell (small), not the full 28.3 MB payload if quota is tight; degrade gracefully if caching fails.
+- **Recovery:** if the service worker fails to register or a cached asset is stale/missing, fall back to network fetch of `index.html`; never leave the user with an unusable application.
+- **First-install network:** the first PWA install requires network to fetch `index.html` and assets; subsequent launches can be offline from cache.
+- **Offline launch test:** verify the app launches and core flows (flashcard review, exam reading) work offline after successful caching.
+- **Failed-update recovery:** if a service-worker update fails, the previous cached version remains usable; the update is retried on next load.
+
+---
+
+## 4.4 Platform updates
+
+Distinct update behavior per platform; **every platform notifies before installing updates; no silent installation**; integrity verification and recovery from interrupted/failed updates:
+
+| Platform | Update mechanism | Wrapper vs. content |
+|---|---|---|
+| **Web (GitHub Pages)** | Service-worker update lifecycle: new `index.html` detected on load, cached, activated on next visit | Content updates are immediate (same URL); no wrapper |
+| **Android TWA** | Website content updates via the cached PWA (no new APK required); native wrapper updates via a new APK/AAB through Play Store | A website change does **not** require a new APK/AAB |
+| **Windows Tauri** | Signed application-package update (new `.exe`/MSI), user-notified before install | Wrapper + content update together |
+
+**Integrity & recovery:** each platform verifies the package/hash before installing; if an update is interrupted or fails, the previous installed version remains usable and the update is retried; the user is notified of success or failure.
+
+---
+
+## 4.5 Module boundaries (within index.html)
+
+[Content consolidated into §4.1 above.]
+
+---
+
+## 4.6 Data flow
+
+[Content consolidated into §4.2 above.]
 
 ---
 
@@ -191,7 +246,45 @@ Sources (accessed 2026-12-02): progressivewebapps.com (TWA/Bubblewrap/PWABuilder
 
 ---
 
-## 6. Modularization considerations (refactoring principles)
+## 6. Tauri + data migration (storage-origin risk)
+
+This is a **critical risk**: GitHub Pages serves `index.html` from `https://coderunknow.github.io/Chuyen-Anh/` (an `https://` web origin), while Tauri on Windows loads `index.html` from a local application origin (typically `file://` or a Tauri custom scheme). Browsers scope `localStorage` by origin, so **progress stored on the web is not automatically accessible to Tauri**, and vice versa. Never assume Windows Tauri can automatically access browser progress.
+
+### Migration design
+
+- **Versioned export/import format:** export bundle carries a format version, source origin, timestamp, and all `localStorage` stores (progress, phrases, exam-results, flags, prefs, CEFR, theme, language, presentation).
+- **Integrity validation:** validate the import bundle schema and checksums before applying; reject corrupt or tampered bundles.
+- **Backup before import:** automatically back up the current `localStorage` state before overwriting; restore on failure.
+- **Conflict handling:** if the same store exists in both source and target, prompt the user with explicit conflict options (keep local, keep imported, merge where safe) rather than silently overwriting.
+- **Duplicate detection:** detect duplicate progress records (e.g. same headword ID from different origins) and present them for user resolution.
+- **Explicit user confirmation:** import/migration only proceeds after explicit user confirmation; never automatic.
+- **Recovery & rollback:** keep the pre-import backup available for restore; document rollback steps.
+- **Tests:** cover every important existing `localStorage` store (`progress`, `phrases`, `exam-results`, `flags`, `prefs`, `cefr`, `theme`, `language`, `presentation`, `telemetry-consent`).
+- **Exam results preserved separately:** exam results (`chuyen-anh.exam-results.v1`) remain distinct from flashcard/phrase progress throughout migration.
+- **Windows release acceptance:** a successful round-trip migration test between the web application and the desktop application is required before Windows release acceptance.
+
+---
+
+## 7. Cloud-sync design (optional, opt-in, deferred beyond v1.1.0)
+
+Cloud synchronization is **deferred beyond v1.1.0** (DP-05) and is not an implementation commitment. The design below is documented for a subsequent roadmap.
+
+### 7.1 Scope (recommended, if ever implemented)
+
+Synced data (user-selectable): vocabulary progress, phrase progress, favorites, flags, study config, CEFR selection, theme/language/presentation preferences.
+Not synced: exam content (read-only, embedded), telemetry (local-only), raw exam results.
+
+### 7.2 Architecture
+
+- Local-first: all writes hit `localStorage` immediately; app works offline.
+- On sign-in + opt-in sync: deltas pushed to Supabase (existing stack, audited).
+- Schema: new learning-sync tables with RLS, row-level ownership (`auth.uid()`), and no `anon`/`authenticated` schema exposure (following the telemetry pattern).
+- Conflict resolution: last-write-wins by `updatedAt`; divergent progress flagged for user choice.
+- Rollback strategy: sync is opt-in and disable-able at any time; disabling stops new pushes and leaves local data intact; local `localStorage` remains authoritative; export/import provides an independent escape hatch.
+
+---
+
+## 8. Modularization considerations (refactoring principles)
 
 The mandate forbids refactoring for aesthetics. A future modular split (extracting the ES module from `index.html` into separate `.js`/`.css` files + a build step) is **only** justified if:
 
@@ -200,52 +293,18 @@ The mandate forbids refactoring for aesthetics. A future modular split (extracti
 3. Regression tests prove identical behavior, and
 4. Rollback is trivial (redeploy the previous `index.html`).
 
-Current recommendation: **do not modularize in v1.1.0.** Keep the single file; optimize within it (code splitting at load time, lazy indexes) if performance data demands it. This preserves the existing stable deployment and avoids introducing a build toolchain (no new production dependency, per Phase 1 rules).
-
----
-
-## 7. Cloud-sync design (optional, opt-in)
-
-### 7.1 Scope (recommended)
-
-Synced data (user-selectable): vocabulary progress, phrase progress, favorites, flags, study config, CEFR selection, theme/language/presentation preferences.
-Not synced: exam content (read-only, embedded), telemetry (local-only), raw exam results (recommend syncing only if user opts in; store separately).
-
-### 7.2 Architecture
-
-- Local-first: all writes hit `localStorage` immediately; app works offline.
-- On sign-in + opt-in sync: deltas pushed to Supabase (existing stack, audited).
-- Schema: existing Supabase telemetry migrations are for telemetry only; new learning-sync tables would need new migrations with RLS, row-level ownership (`auth.uid()`), and no `anon`/`authenticated` schema exposure (following the telemetry pattern: schema not exposed, single security-definer function).
-- Conflict resolution: last-write-wins by `updatedAt`; divergent progress (same item updated on two devices offline) flagged for user choice.
-- Rate limits, backups, and 90-day-style retention policy to be defined (roll-back strategy: disable sync, keep local data as source of truth).
-
-### 7.3 Rollback strategy
-
-- Sync is opt-in and disable-able at any time; disabling stops new pushes and leaves local data intact.
-- Local `localStorage` remains the authoritative source until the user explicitly trusts sync.
-- Export/import (JSON v1) provides an independent escape hatch outside Supabase.
-- Existing telemetry stack is not expanded to learning data without a separate privacy review.
-
----
-
-## 8. Migration considerations
-
-v1.0.0 → v1.1.0:
-
-- **Storage format:** v1 keys unchanged; v1.1.0 may add optional keys (e.g. sync consent, CEFR version). Old clients ignore unknown keys; new clients sanitize missing/corrupt keys to defaults (existing `sanitizeCefrSelection`, `sanitizeStudyConfig` pattern).
-- **Data migration:** not a hard merge gate (per mandate). Provide export/import; one-time optional migration only where a concrete material risk is identified. No automatic migration of every v1.0.0 record required.
-- **Exam data:** schema unchanged; curated keys stay SHA-256 bound; no re-scoring without evidence + regression tests.
-- **Deploy:** `DEPLOY_HOLD` and release gates unchanged unless the user approves (PR #90/#91 context documented).
+Current recommendation: **do not modularize in v1.1.0.** Keep the single file; optimize within it if performance data demands it. This preserves the existing stable deployment and avoids introducing a build toolchain (no new production dependency, per Phase 1 rules).
 
 ---
 
 ## 9. Risks (summary; full detail in RISK_REGISTER.md)
 
 - Introducing a build toolchain (TypeScript/bundler) breaks the single-file contract and adds maintenance — mitigated by not modularizing in v1.1.0.
-- Tauri Rust toolchain adds a new skill/dependency — mitigated by evaluating WebView2-native fallback.
+- Tauri Rust toolchain adds a new skill/dependency — mitigated by evaluating WebView2-native fallback and requiring a prototype before Windows commitment.
 - Unsigned Windows `.exe` triggers SmartScreen — mitigated by code-signing evaluation + user disclosure.
-- Android TWA requires domain verification (assetlinks.json) and Play account — mitigated by early setup.
-- Cloud sync scope creep / privacy risk — mitigated by opt-in scope + audit + rollback.
+- Android TWA requires domain verification (assetlinks.json) and Play account — mitigated by early setup; eligibility gated (DP-04).
+- `localStorage` origin mismatch between GitHub Pages and Tauri — mitigated by explicit migration design (§5) and round-trip test.
+- Cloud sync scope creep / privacy risk — mitigated by deferring sync beyond v1.1.0 (DP-05).
 
 ---
 

@@ -101,9 +101,11 @@ Constraints from the mandate:
 4. On submit: score shown as `earned / scorable-denominator`, exemption breakdown, per-item review with key status and confidence.
 5. Result saved to `chuyen-anh.exam-results.v1` (separate from flashcard progress); user can view/delete/export.
 
-### J4. Optional cloud sync
+### J4. Cloud sync (deferred beyond v1.1.0)
 
-1. User opts in to account (email or provider sign-in — method TBD, `DECISIONS_PENDING.md`).
+Cloud synchronization is **deferred beyond v1.1.0** (`DECISIONS_PENDING.md` DP-05) and is not an implementation commitment for this release. Core learning remains fully functional signed out with data in `localStorage`. If revisited in a later roadmap:
+
+1. User opts in to account (email or provider sign-in — method TBD).
 2. User selects which data to sync (progress, flags, prefs — not exam content; not telemetry).
 3. Sync is opt-in and can be paused/disabled; user can export or delete account data.
 
@@ -173,8 +175,10 @@ Constraints from the mandate:
 
 ### FR-7. Accounts, sync, privacy
 
+Cloud sync is **deferred beyond v1.1.0** (`DECISIONS_PENDING.md` DP-05); core learning remains fully functional signed out.
+
 - FR-7.1 Accounts optional; core learning fully functional signed out.
-- FR-7.2 Sync opt-in; user selects data scope; conflict resolution documented.
+- FR-7.2 Sync opt-in; user selects data scope; conflict resolution documented (applies only if sync is reintroduced in a later roadmap).
 - FR-7.3 Sign-out, data export, account deletion, session management available.
 - FR-7.4 No real name/DOB required; telemetry opt-in; local/sync/diagnostics distinguished.
 - FR-7.5 Existing Supabase/Vercel telemetry stack audited with rollback strategy; no silent scope expansion.

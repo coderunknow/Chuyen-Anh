@@ -3,6 +3,7 @@
 **Product:** Chuyên Anh — offline flashcard & grade-10 specialized English entrance-exam practice
 **Repository:** `https://github.com/coderunknow/Chuyen-Anh`
 **Baseline commit:** `main` = `2035df8` (`APP_VERSION = 'v1.0.0'`, `index.html` 28,279,108 bytes)
+**Branch:** `arena/f399620a-chuyen-anh` (PR #102 open, unmerged)
 **Status:** Phase 1 planning only. No production code changes in this phase.
 
 This is a prioritized, evidence-based inventory of verified technical debt, defects, architectural limitations, and obsolete/contradictory items. Each entry states: evidence (repository path / test / commit), impact, recommended remediation, implementation cost, regression risk, and rollback strategy.
@@ -14,7 +15,7 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 ## 0. How to read
 
 - **Priority buckets:** `Release-critical` (must be fixed before v1.1.0 ships), `High` (Phase A/B), `Deferrable` (Phase C or post-v1.1.0), `Out of scope` (explicitly excluded).
-- **Verification status:** `verified` (checked against the current checkout/tests/GitHub), `partially verified`, or `unverified` (marked explicitly; to be confirmed in implementation).
+- **Verification status:** `verified` (checked against the current checkout/tests/GitHub), `partially verified`, or `unverified` (marked explicitly).
 - No entry here authorizes a production change. Remediation is gated on the roadmap approval and on regression tests.
 
 ---
@@ -27,7 +28,16 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 **Impact:** Silent regressions in scheduler, scoring, NFC folding, essay bands, history limit, import cap — exactly the areas v1.1.0 must not change without evidence.
 
-**Remediation:** Extend the mutation-killing approach to the remaining suites (`exam-persistence`, `telemetry-api`, `exam-anomalies`, `audit-scripts`); replace weak bounds (`<=`) with exact-value assertions; add a CI mutation-smoke or at minimum a "test collectability" meta-test (already in `test_ci_gate_coverage.py`).
+**Remediation:** Extend meaningful mutation testing to critical paths:
+- Scheduler transitions (`updateProgress`, `isDue`, state/ease/interval/nextReview).
+- Exam scoring and exemptions (`gradeExamQuestion`, scorable denominator, `exempt_open_ended`, transcript-fallback LOW-confidence semantics).
+- Persistence (`readJson`/`writeJson`/`memorySafeStorage`, staged writes, write-failure reporting).
+- Import/export (validate-before-write, backup protection, history trim to 50).
+- Data validation (exam result history, correction candidates, paper snapshots).
+- Answer-key integrity (SHA-256 bound curated keys, `verify_curated_keys.mjs`).
+- Telemetry contracts (filtered payload, rate limits, fail-closed).
+
+Use exact behavioral assertions (not loose bounds like `<=`) and ensure test collectability (no test definitions hidden inside `__main__` guards). **Do not impose an arbitrary 100% mutation score** and **do not introduce expensive mutation campaigns into every CI run without justification**. **Do not weaken existing tests to obtain green CI.** Separate fast correctness checks from slow browser benchmarks; no flaky tests in the release gate.
 
 **Cost:** Medium (test authorship, one-time).
 **Regression risk:** Low (tests only).
@@ -35,11 +45,11 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 ### TD-02 — No automated accessibility testing in the release gate
 
-**Evidence:** `.github/workflows/ci.yml` browser job runs Playwright + axe-core, but axe is invoked in `browser-exams.cjs`/`browser-learning.cjs` as part of browser suites, not as a dedicated release-gate a11y step; WCAG 2.2 AA not claimed or verified in CI (see `UX_ACCESSIBILITY_AUDIT.md`). Historical defect D14 (fixed) had added `wcag21a,wcag21aa` to the exam suite, but there is no gate that blocks a release on a11y regressions.
+**Evidence:** `.github/workflows/ci.yml` browser job runs Playwright + axe-core, but axe is invoked in `browser-exams.cjs`/`browser-learning.cjs` as part of browser suites, not as a dedicated release-gate a11y step; WCAG 2.2 AA not claimed or verified in CI (see `UX_ACCESSIBILITY_AUDIT.md`). Historical defect D14 (fixed) added `wcag21a,wcag21aa` to the exam suite, but there is no gate that blocks a release on a11y regressions.
 
 **Impact:** Accessibility regressions can ship undetected; WCAG 2.2 AA target unverified.
 
-**Remediation:** Add a dedicated CI step that runs axe-core on core flows (learn, exam, settings) and fails on `wcag2aa` violations; supplement with keyboard-only and screen-reader spot checks (manual, documented).
+**Remediation:** Add a dedicated CI step that runs axe-core with the WCAG 2.2 AA ruleset on core flows (learn, exam, settings) and fails on `wcag22aa` violations; supplement with keyboard-only and screen-reader spot checks (manual, documented). Never claim full conformance from automated scanning alone.
 
 **Cost:** Medium.
 **Regression risk:** Low.
@@ -51,7 +61,7 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 **Impact:** If merged, PR #90 would regress main's release gate and delete audit evidence. Leaving it open is process clutter but not a production risk.
 
-**Remediation:** Document the disposition (do not close as "superseded" because unique changes remain). Either leave open with a comment that PR #91 covers the intent, or close as abandoned by user decision. No code change required for v1.1.0.
+**Remediation:** Document the disposition (recommend closing as abandoned — see `DECISIONS_PENDING.md` DP-01). **This audit does not close PR #90** (closing is a user action outside this planning PR's scope).
 
 **Cost:** Low.
 **Regression risk:** None if left unmerged.
@@ -59,11 +69,11 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 ### TD-04 — HANDOFF_NEXT_AGENT.md is stale relative to current `main`
 
-**Evidence:** HANDOFF_NEXT_AGENT.md (prepared 2026-11-08) describes `main` at `f12b4bc5` shipping `APP_VERSION = 'v1.0.0-rc10'` and `DEPLOY_HOLD = v1.0.0-rc10`. Current `main` (`2035df8`) ships `APP_VERSION = 'v1.0.0'`, `DEPLOY_HOLD = v1.0.0`, and `v1.0.0` is published and deployed. The handoff's "nothing merged to main / not deployed" claims are no longer true.
+**Evidence:** HANDOFF_NEXT_AGENT.md (prepared 2026-11-08) describes `main` at `f12b4bc5` shipping `APP_VERSION = 'v1.0.0-rc10'` and `DEPLOY_HOLD = v1.0.0-rc10`. Current `main` (`2035df8`) ships `APP_VERSION = 'v1.0.0'`, `DEPLOY_HOLD = v1.0.0`, and `v1.0.0` is published and deployed.
 
-**Impact:** A new agent or the user acting on the handoff would form an incorrect baseline (wrong version, wrong release state).
+**Impact:** A new agent acting on the handoff would form an incorrect baseline (wrong version, wrong release state).
 
-**Remediation:** Replace or annotate HANDOFF_NEXT_AGENT.md with a current baseline note; preserve historical content but mark it superseded. Add a short "current state as of 2026-12-02" section. Do not rewrite or delete historical entries (append-only log convention).
+**Remediation:** Replace or annotate HANDOFF_NEXT_AGENT.md with a current baseline note; preserve historical content but mark it superseded. Do not rewrite or delete historical entries (append-only log convention).
 
 **Cost:** Low.
 **Regression risk:** None (documentation only).
@@ -75,23 +85,23 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 ### TD-05 — Single-file `index.html` (28.3 MB): parse/render & memory cost unmeasured on low-end devices
 
-**Evidence:** `index.html` = 28,279,108 bytes; all vocabulary (8,852 entries), phrases (1,094), exams (106/6,708) embedded. README and DESIGN_LOG describe the single-file contract; no performance baseline exists for low-end Android (see `PERFORMANCE_AUDIT.md`). This is the app's defining constraint: it works offline and deploys as one file, but the 28.3 MB payload must be parsed on every load.
+**Evidence:** `index.html` = 28,279,108 bytes; all vocabulary (8,852 entries), phrases (1,094), exams (106/6,708) embedded. No performance baseline exists for low-end Android (see `PERFORMANCE_AUDIT.md`).
 
 **Impact:** Startup and memory usage on low-end RAM devices are unknown; risk of RAM exhaustion is the product's stated #3 engineering priority but is unmeasured.
 
 **Remediation:** Measure baseline (startup, JSON parse, peak RSS/heap, time-to-interactive) on a reference low-end device; if needed, add lazy loading of data blocks or code splitting while preserving the single-file deployable contract (re-bundle to one `index.html` for deploy). Do not introduce a build step unless data justifies it.
 
-**Cost:** Medium–High (measurement, possibly refactor).
+**Cost:** Medium–High.
 **Regression risk:** Medium (any change to data embedding must keep the three `script id=` blocks and validation passing).
 **Rollback:** Restore the previous `index.html` blob (byte-identical redeploy).
 
 ### TD-06 — No PWA manifest / service worker: app is not installable, no offline launch cache
 
-**Evidence:** `index.html` contains no `service-worker` registration and no `manifest.webmanifest` link; README states "Không có API, backend hay tài nguyên tự tải" and "Chỉ cần giữ index.html khi sao chép/triển khai". branding/README notes deferred favicon/og wiring because the static-app test forbids `<link>`.
+**Evidence:** `index.html` contains no `service-worker` registration and no `manifest.webmanifest` link; branding/README notes deferred favicon/og wiring because the static-app test forbids `<link>`.
 
 **Impact:** Users cannot install the app; offline launch relies on browser cache only; no add-to-home-screen. Blocks Android TWA packaging (a PWA is a prerequisite).
 
-**Remediation:** Add a web app manifest and a service worker that caches `index.html`; keep the single-file contract (inline manifest as data-URI or keep the no-`<link>` test invariant and add the manifest via a deploy step). Verify the static-app single-file test still passes.
+**Remediation:** Add a web app manifest and a service worker that caches `index.html`; update the static-app validation rules to permit the necessary PWA supporting assets (manifest, service worker, icons) as an explicit exception; keep application logic in `index.html`. Define cache installation/activation/versioning/quota/recovery; first-install network requirements; offline launch test; failed-update recovery. Verify the static-app single-file test still passes with the updated rules.
 
 **Cost:** Medium.
 **Regression risk:** Low (additive; test-locked).
@@ -99,7 +109,7 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 ### TD-07 — Listening is transcript fallback, not a complete listening experience
 
-**Evidence:** `index.html` exam data: listening items flagged `listening-audio-unavailable`; README: "File nghe: không nhúng vào Markdown... Audio nghe không được nhúng"; "câu nghe dùng transcript fallback khi bản chép có". 868 listening items missing audio; 325 have transcript fallback; 543 missing both audio and transcript (exempt `missing_stimulus`).
+**Evidence:** `index.html` exam data: listening items flagged `listening-audio-unavailable`; README: "File nghe: không nhúng vào Markdown... Audio nghe không được nhúng"; 868 listening items, 325 transcript fallback, 543 missing both audio and transcript (exempt `missing_stimulus`).
 
 **Impact:** Listening practice is incomplete; users cannot actually listen. The mandate lists a dedicated listening module as a priority.
 
@@ -111,11 +121,11 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 ### TD-08 — Zero official answer keys cross-checked (exam authenticity limit)
 
-**Evidence:** `docs/exam-provenance-audit.md`: `0/106` papers cross-checked against an official primary source; `official_verified = 0`; all keys are reposted-transcription (`source_transcription_unverified`) or curated-domain-verified. One source domain only (`tailieudieuky.com`, a repost); 0 Sở/trường official sources.
+**Evidence:** `docs/exam-provenance-audit.md`: `0/106` papers cross-checked against an official primary source; `official_verified = 0`; all keys are reposted-transcription or curated-domain-verified. One source domain only (`tailieudieuky.com`, a repost); 0 Sở/trường official sources.
 
-**Impact:** No item can be labeled official; users must not be misled into thinking scores are official. This is a content honesty requirement, not a code defect, but it constrains what the product can claim.
+**Impact:** No item can be labeled official; users must not be misled into thinking scores are official. This is a content honesty requirement, not a code defect.
 
-**Remediation:** Keep provenance fields on every item; never set `official_verified = true` without a primary source; label all scores "application-calculated, not official". Pursue official sources as a content workstream (not a v1.1.0 release blocker).
+**Remediation:** Keep provenance fields on every item; never set `official_verified = true` without a primary source; label all scores "application-calculated, not official". Pursue official sources as a content workstream (not a v1.1.0 release blocker). Separate provenance, answer-key verification, and copyright as distinct properties.
 
 **Cost:** High (content acquisition, outside code scope).
 **Regression risk:** None.
@@ -123,7 +133,7 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 ### TD-09 — 22 HTML/OCR exam papers need format/content review
 
-**Evidence:** README: "22 bản HTML/OCR còn cần rà soát định dạng/nội dung"; `docs/exam-anomaly-classification.md` lists 937 sentences in 92 papers with anomaly statuses (`truncated_prompt` 520, `shared_prompt` 400, `instruction_only` 198, `option_overflow` 15).
+**Evidence:** README: "22 bản HTML/OCR còn cần rà soát định dạng/nội dung"; `docs/exam-anomaly-classification.md` lists 937 unique questions with anomalies in 92 papers; summed anomaly-category occurrences are 1,133 (categories overlap — one question can have multiple anomaly types).
 
 **Impact:** Rendering and scoring may be wrong on OCR papers; items carry `ocr-structural-defect` / `stimulus-incomplete` exemptions but are not individually reviewed.
 
@@ -135,13 +145,13 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 ### TD-10 — Telemetry scope audit pending; no documented rollback for expanded sync
 
-**Evidence:** `api/telemetry.js` + Supabase migrations are opt-in, rate-limited, 90-day retention, RLS with no policies, security-definer function. README documents the current opt-in telemetry. There is no documented design or rollback for extending this to learning-record cloud sync (accounts not yet implemented).
+**Evidence:** `api/telemetry.js` + Supabase migrations are opt-in, rate-limited, 90-day retention, RLS with no policies, security-definer function. README documents the current opt-in telemetry. Cloud sync is **deferred beyond v1.1.0** (DP-05); there is no documented design or rollback for extending this to learning-record cloud sync.
 
 **Impact:** If cloud sync is added without an audit, learner data could be over-collected or mishandled (privacy risk, minors in audience).
 
 **Remediation:** Complete the Supabase/Vercel audit (auth, RLS, API security, backups, rate limits, vendor lock-in); define opt-in sync scope and rollback (local-first, export/import escape hatch) before any sync code is written. Do not expand telemetry silently.
 
-**Cost:** Medium–High (audit + design).
+**Cost:** Medium–High.
 **Regression risk:** None if no sync code is added in Phase 1.
 **Rollback:** N/A (no sync implemented yet).
 
@@ -155,7 +165,7 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 **Impact:** None today; adding a build step would add complexity and a new dependency without a measured benefit.
 
-**Remediation:** Defer. Reconsider only if performance or team-velocity data justifies it (see ARCHITECTURE_PROPOSAL §6).
+**Remediation:** Defer. Reconsider only if performance or team-velocity data justifies it (see `ARCHITECTURE_PROPOSAL_V1.1.0.md` §8).
 
 **Cost:** Deferred.
 **Regression risk:** N/A.
@@ -180,6 +190,7 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 - Mandatory accounts / forced cloud sync / forced telemetry.
 - IELTS Writing as required (feasibility study only; may be excluded).
 - Copying protected designs/assets from another product.
+- Cloud synchronization, IELTS, TOEFL, VSTEP (deferred beyond v1.1.0; DP-05, DP-09).
 
 ---
 
@@ -187,8 +198,9 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 These were resolved during v1.0.0 and are listed so they are not mistaken for open debt:
 
-- D1–D14: CEFR sense parsing, seed levels, POS aliases, self-masking glosses, count pins, Chromium outline pin, skip-rotation pin, exam provenance, Oxford POS levels, seed POS/gloss mismatches, reference pinning, axe rule coverage (fixed in PR #82 review round and subsequent commits).
-- D15–D39: stable-release SHA guard (PR #91), sense-gloss mappings, inference-lexicon removal, paper-level cross-check removal, history merge/snapshot/canonical-JSON fixes (D48–D51), XSS hardening (D37–D38), test collectability (D39), readiness-checklist count consistency (D44–D46), `core-invariants.test.js` (D40).
+- D1–D14: CEFR sense parsing, seed levels, POS aliases, self-masking glosses, count pins, Chromium outline pin, skip-rotation pin, exam provenance, Oxford POS levels, seed POS/gloss mismatches, reference pinning, axe rule coverage.
+- D15–D39: stable-release SHA guard (PR #91), sense-gloss mappings, inference-lexicon removal, paper-level cross-check removal, history merge/snapshot/canonical-JSON fixes (D48–D51), XSS hardening (D37–D38), test collectability (D39).
+- D40–D46: test effectiveness (D40), readiness-checklist count consistency (D44–D46), `core-invariants.test.js` (D40).
 - See `audit/v100/DEFECTS.md` for full disposition; all entries marked FIXED/VVERIFIED/MITIGATED with commit references.
 
 ---
@@ -197,12 +209,12 @@ These were resolved during v1.0.0 and are listed so they are not mistaken for op
 
 | Rank | ID | Bucket | Item | Cost | Risk | Phase |
 |---|---|---|---|---|---|---|
-| 1 | TD-01 | Release-critical | Strengthen tests / kill surviving mutants | Medium | Low | A |
-| 2 | TD-02 | Release-critical | Add a11y CI gate | Medium | Low | A |
-| 3 | TD-03 | Release-critical | Disposition PR #90 (do not merge as-is) | Low | None | A |
+| 1 | TD-01 | Release-critical | Strengthen tests; extend mutation testing on critical paths | Medium | Low | A |
+| 2 | TD-02 | Release-critical | Add a11y CI gate (WCAG 2.2 AA ruleset) | Medium | Low | A |
+| 3 | TD-03 | Release-critical | Disposition PR #90 (recommend close as abandoned; do not merge) | Low | None | A |
 | 4 | TD-04 | Release-critical | Refresh HANDOFF_NEXT_AGENT.md baseline | Low | None | A |
 | 5 | TD-05 | High | Measure + optimize single-file load/memory | Medium–High | Medium | A |
-| 6 | TD-06 | High | Add PWA manifest + service worker | Medium | Low | A/B |
+| 6 | TD-06 | High | Add PWA manifest + service worker (static-app rules updated) | Medium | Low | A/B |
 | 7 | TD-07 | High | Listening module feasibility + audio licensing | High | Low | C |
 | 8 | TD-08 | High | Exam provenance; never label unofficial as official | High | None | C |
 | 9 | TD-09 | High | Review 22 OCR papers | Medium | Low | C |
@@ -240,7 +252,7 @@ These produce the baseline against which any future remediation is compared. No 
 - `data/exam-answer-keys.json` — 106 records; 6,708 / 5,155 / 1,553; `official_verified = 0`.
 - `data/exam-curated-keys.json` — 2,146 entries; SHA-256 bound.
 - `docs/exam-provenance-audit.md` — 0/106 official cross-checks; one repost source domain.
-- `docs/exam-anomaly-classification.md` — 937 sentences in 92 papers.
+- `docs/exam-anomaly-classification.md` — 937 unique questions with anomalies; 1,133 summed category occurrences (overlap).
 - `.github/workflows/ci.yml` — browser matrix, axe-core, no dedicated a11y release gate.
 - `api/telemetry.js`, `app.js`, `vercel.json`, `supabase/migrations/*.sql` — telemetry stack.
 - `HANDOFF_NEXT_AGENT.md` — stale baseline (rc10 vs current v1.0.0).

@@ -3,11 +3,14 @@
 **Product:** Chuyên Anh — offline flashcard & grade-10 specialized English entrance-exam practice
 **Repository:** `https://github.com/coderunknow/Chuyen-Anh`
 **Baseline commit:** `main` = `2035df8` (`APP_VERSION = 'v1.0.0'`, `index.html` 28,279,108 bytes)
+**Branch:** `arena/f399620a-chuyen-anh` (PR #102 open, unmerged)
 **Status:** Phase 1 planning only. No production code changes in this phase.
 
 Target: **WCAG 2.2 AA** for core flows (learn, exam practice, settings). This audit reports current findings, the Classic/Studio redesign direction, responsive behavior, interaction design, visual direction, animation principles, and a WCAG 2.2 AA gap analysis.
 
-Related: `ROADMAP_V1.1.0.md` (Phase A a11y workstream TD-02), `PERFORMANCE_AUDIT.md` (motion/animation cost), `ARCHITECTURE_PROPOSAL_V1.1.0.md` (UI shell module), `PRODUCT_SPEC_V1.1.0.md` (FR-3 accessibility requirements).
+**Do not claim WCAG compliance based solely on an automated scanner.** Automated checks are a necessary but insufficient condition; keyboard, focus, contrast, reflow, screen-reader, and reduced-motion verification are also required.
+
+Related: `ROADMAP_V1.1.0.md` (Phase A a11y workstream), `PERFORMANCE_AUDIT.md` (motion/animation cost), `ARCHITECTURE_PROPOSAL_V1.1.0.md` (UI shell module), `PRODUCT_SPEC_V1.1.0.md` (FR-3 accessibility requirements).
 
 ---
 
@@ -29,7 +32,7 @@ Related: `ROADMAP_V1.1.0.md` (Phase A a11y workstream TD-02), `PERFORMANCE_AUDIT
 
 ### 1.2 What is unsatisfactory (the user's stated position)
 
-The user considers the existing UI unsatisfactory, **particularly examination practice**. The redesign must address the application as a whole, not just change colors. Specific known pain points (from the product mandate and README):
+The user considers the existing UI unsatisfactory, **particularly examination practice**. The redesign must address the application as a whole, not just change colors. Specific known pain points:
 
 - Excessive scrolling; screen separation and task-focused workflows need improvement.
 - Dashboard/learning overview, exam setup and execution, vocabulary/phrase learning, listening, statistics, and progress screens need redesign.
@@ -47,7 +50,7 @@ The user considers the existing UI unsatisfactory, **particularly examination pr
 | UX-02 | Excessive scrolling / poor screen separation | Mandate: "Excessive scrolling", "Screen separation and task-focused workflows" | Fatigue on mobile; context lost between sections |
 | UX-03 | No dedicated, polished listening experience | `listening-audio-unavailable` flag; no embedded audio; transcript fallback only | Listening module incomplete (mandate priority) |
 | UX-04 | Favicon / `og:`/`twitter:` metadata not wired | branding/README: "NO favicon or meta wiring exists in index.html yet"; static-app test forbids `<link>` | Poor tab/bookmark/social identity; deferred, owner decision needed |
-| UX-05 | Animation/reduced-motion regressions possible | Historical: "global nonzero reduced-motion transition duration introduced transitions even on normally nonanimated elements" (fixed); "unreadable inherited text on a dark-mode toggle with reduced motion" (reproduced) | Motion-sensitivity a11y risk |
+| UX-05 | Animation/reduced-motion regressions possible | Historical: reduced-motion regressions reproduced and fixed | Motion-sensitivity a11y risk |
 | UX-06 | WCAG 2.2 AA not verified | No automated a11y release gate; axe used in browser suites but not as a gate | Compliance unknown |
 
 ---
@@ -58,30 +61,33 @@ Method: document review of `index.html` markup/ARIA patterns plus the browser su
 
 ### 3.1 WCAG 2.2 AA success criteria — status (assessed by inspection)
 
-| WCAG 2.2 AA criterion | Assessment | Basis |
-|---|---|---|
-| 1.4.1 Use of Color | Partial | Color used with custom-property themes; need to verify color is never the only conveyor of state |
-| 1.4.3 Contrast (Minimum) 4.5:1 / 3:1 large | Partial | Theme token palette defined; light/dark ratios not measured |
-| 1.4.10 Reflow (320 px equiv.) | Partial | Responsive grid exists; not verified at 320 px / 400% zoom |
-| 1.4.11 Non-text Contrast 3:1 | Partial | UI component tokens defined; unmeasured |
-| 2.1.1 Keyboard | Partial | Keyboard shortcuts exist; full keyboard-only traversal of exam flow unverified |
-| 2.1.2 No Keyboard Trap | Unknown | Not tested |
-| 2.4.3 Focus Order | Partial | Logical layout asserted; unverified |
-| 2.4.7 Focus Visible | Yes | `:focus-visible` 3px outline defined |
-| 2.4.11 Focus Appearance (AA) | Partial | 3px outline exists; contrast/size against theme not measured |
-| 2.5.7 Dragging / 2.5.8 Target Size 24×44 CSS px | Unknown | Touch targets not measured |
-| 3.2.1 On Focus / 3.2.2 On Input | Partial | Controls asserted not to change state on focus alone |
-| 3.3.1 Error Identification / 3.3.3 Error Suggestion | Partial | Import errors reported in Vietnamese; exam errors labeled; comprehensiveness unverified |
-| 4.1.2 Name, Role, Value | Partial | Answer groups have `role="group"`+`aria-label`; not all controls audited |
-| 4.1.3 Status Messages | Partial | `aria-live="polite"` handoff strip used; coverage unverified |
-| 2.2.2 Pause, Stop, Hide / reduced motion | Partial | `prefers-reduced-motion` honored; confetti only at milestones |
-| 2.5.5 Target Size (AAA) / 2.5.6 Concurrent Input | Out of AA scope | Not required for AA |
+| WCAG 2.2 AA criterion | AA requirement | Assessment | Basis |
+|---|---|---|---|
+| 1.4.1 Use of Color | Color not the only conveyor of state | Partial | Theme tokens defined; need to verify color is never the only state conveyor |
+| 1.4.3 Contrast (Minimum) | ≥ 4.5:1 normal text / ≥ 3:1 large text | Partial | Theme token palette defined; ratios not measured |
+| 1.4.10 Reflow | 320 CSS px equivalent width at 400% zoom | Partial | Responsive grid exists; not verified at 320 px / 400% zoom |
+| 1.4.11 Non-text Contrast | ≥ 3:1 for UI components/graphics | Partial | UI component tokens defined; unmeasured |
+| 2.1.1 Keyboard | All functionality operable via keyboard | Partial | Keyboard shortcuts exist; full keyboard-only traversal of exam flow unverified |
+| 2.1.2 No Keyboard Trap | No keyboard trap | Unknown | Not tested |
+| 2.4.3 Focus Order | Logical focus order | Partial | Logical layout asserted; unverified |
+| 2.4.7 Focus Visible | Focus indicator visible | Yes | `:focus-visible` 3px outline defined |
+| 2.4.11 Focus Appearance (AA) | Focus indicator meets AA contrast/size | Partial | 3px outline exists; contrast/size against theme not measured |
+| 2.5.7 Dragging Movements / 2.5.8 Target Size (Minimum) | **Target Size Minimum: 24×24 CSS px** (with spacing exceptions) | Unknown | Touch targets not measured. **44×44 CSS px is a preferred mobile usability target, NOT the AA requirement.** |
+| 3.2.1 On Focus / 3.2.2 On Input | No unintended context change | Partial | Controls asserted not to change state on focus alone |
+| 3.3.1 Error Identification / 3.3.3 Error Suggestion | Errors identified + suggestions | Partial | Import errors reported in Vietnamese; exam errors labeled; comprehensiveness unverified |
+| 4.1.2 Name, Role, Value | Accessible name/role/value | Partial | Answer groups have `role="group"`+`aria-label`; not all controls audited |
+| 4.1.3 Status Messages | Status messages announced | Partial | `aria-live="polite"` handoff strip used; coverage unverified |
+| 2.2.2 Pause, Stop, Hide / reduced motion | Motion can be paused/stopped/honored | Partial | `prefers-reduced-motion` honored; confetti only at milestones |
 
 **Key gap:** none of the above has been verified by an actual automated scan or keyboard/screen-reader session on the current build. The audit must treat WCAG 2.2 AA as a **target to verify**, not a status already held.
 
-### 3.2 What "not automated-only" means here
+### 3.2 Correct axe-core ruleset
 
-Per the mandate: "Do not claim WCAG compliance based solely on an automated scanner." The browser suites already use axe-core (`wcag2a,wcag2aa,wcag21a,wcag21aa`) but only within `browser-exams.cjs`/`browser-learning.cjs`, not as a release gate, and not runnable in this sandbox. Phase A must add a dedicated a11y CI gate plus documented manual keyboard/screen-reader checks (TD-02).
+The browser suites already use axe-core, but historically selected `wcag2a,wcag2aa` without `wcag21a,wcag21aa` (defect D14, since fixed in the exam suite). For WCAG 2.2 AA the applicable ruleset must include the WCAG 2.2 checks (e.g. `wcag2a,wcag2aa,wcag21a,wcag21aa,wcag22a,wcag22aa` where supported by the axe version) and be applied as a **release gate**, not only within browser suites. Automated scanning alone is not sufficient for conformance.
+
+### 3.3 What "not automated-only" means here
+
+Per the mandate: "Do not claim WCAG compliance based solely on an automated scanner." The browser suites use axe-core but only within `browser-exams.cjs`/`browser-learning.cjs`, not as a release gate, and not runnable in this sandbox. Phase A must add a dedicated a11y CI gate plus documented manual keyboard/screen-reader checks.
 
 ---
 
@@ -127,8 +133,8 @@ Both modes are retained as distinct experiences unless evidence shows a compelli
 
 - Grid layout (sidebar 232 px + main) on ≥ breakpoint; stacked on narrow screens.
 - Must support 320/375/768/1024/1440 px widths (browser suites already test these sizes).
-- Text scaling and reflow without loss of content (WCAG 1.4.10).
-- Touch targets ≥ 44×44 CSS px (to verify, 2.5.8 AA).
+- Text scaling and reflow without loss of content (WCAG 1.4.10, 320 CSS px equivalent).
+- Touch targets: **24×24 CSS px minimum for WCAG 2.2 AA** (with spacing exceptions); **44×44 CSS px is a preferred mobile usability target**, not the AA requirement — do not misrepresent 44×44 as the AA threshold.
 
 ---
 
@@ -136,25 +142,25 @@ Both modes are retained as distinct experiences unless evidence shows a compelli
 
 | Step | Action | Exit criterion |
 |---|---|---|
-| A1 | Add axe-core `wcag2aa` to CI as a release gate on core flows | CI fails on `wcag2aa` violations |
+| A1 | Add axe-core WCAG 2.2 AA ruleset to CI as a release gate on core flows | CI fails on `wcag22aa` violations |
 | A2 | Keyboard-only pass over learn + exam + settings | All functions reachable via Tab/Space/Enter/1–4 |
 | A3 | Focus-order + focus-visible verification on all themes | Focus visible, logical order, no traps |
 | A4 | Contrast audit of light/dark token pairs | ≥ 4.5:1 normal / 3:1 large / 3:1 non-text |
 | A5 | Reduced-motion + text-scale spot checks | Motion zero-duration when enabled; reflow OK at 320 px |
 | A6 | Screen-reader spot check (NVDA/VoiceOver) on one learn + one exam flow | State, errors, progress announced |
 
-Unverified items are marked; none are claimed as passing until the above is executed.
+Unverified items are marked; none are claimed as passing until the above is executed. Automated scanning alone does not establish conformance.
 
 ---
 
 ## 7. Evidence references
 
-- `index.html` — theme tokens (`--bg`, `--primary`, etc.), `:focus-visible`, `[data-theme="dark"]`, `.brand-mark`, `.topbar`, `.layout`, `.sidebar` (lines 1–~400); `aria-live="polite"` handoff strip (~line 548900 region); answer groups `role="group"`+`aria-label`.
+- `index.html` — theme tokens (`--bg`, `--primary`, etc.), `:focus-visible`, `[data-theme="dark"]`, `.brand-mark`, `.topbar`, `.layout`, `.sidebar` (lines 1–~400); `aria-live="polite"` handoff strip; answer groups `role="group"`+`aria-label`.
 - README.md — "Giao diện 'Premium Academic' và chuyển động", "Hai giao diện Classic và Modern", meaning show/hide, reduced motion, gamification/XP/badges, responsive layout, keyboard shortcuts.
 - branding/README.md — logo-lockup.png identity; favicon/og wiring deferred; `<link>` forbidden by static-app test.
 - `audit/v100/DEFECTS.md` — D7/D8 (Chromium focus-outline and skip-rotation pins), D14 (axe wcag21 rules added).
 - `.github/workflows/ci.yml` — browser matrix with axe-core (not a release gate).
-- WCAG 2.2 AA — W3C recommendation; criteria referenced by number (assessment by inspection, not a scan).
+- WCAG 2.2 AA — W3C recommendation; criteria referenced by number (assessment by inspection, not a scan). Target Size Minimum 24×24 CSS px (AA); 44×44 CSS px is a preferred mobile usability target.
 
 ---
 

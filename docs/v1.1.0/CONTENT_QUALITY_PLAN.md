@@ -3,11 +3,12 @@
 **Product:** Chuyên Anh — offline flashcard & grade-10 specialized English entrance-exam practice
 **Repository:** `https://github.com/coderunknow/Chuyen-Anh`
 **Baseline commit:** `main` = `2035df8` (`APP_VERSION = 'v1.0.0'`)
+**Branch:** `arena/f399620a-chuyen-anh` (PR #102 open, unmerged)
 **Status:** Phase 1 planning only. No vocabulary, phrase, exam, or answer-key data is modified by this document.
 
 This plan covers exam-content provenance/coverage, assessment reliability, listening, answer explanations, vocabulary quality, translation audit, CEFR, phrase-bank improvements, copyright, and the content-validation workflow.
 
-Related: `ROADMAP_V1.1.0.md` (Phase C), `PRODUCT_SPEC_V1.1.0.md` (FR-4/FR-5), `ARCHITECTURE_PROPOSAL_V1.1.0.md` (exam engine), `TECHNICAL_DEBT_AUDIT.md` (TD-07/TD-08/TD-09), `RISK_REGISTER.md` (copyright risk).
+Related: `ROADMAP_V1.1.0.md` (Phase C), `PRODUCT_SPEC_V1.1.0.md` (FR-4/FR-5), `ARCHITECTURE_PROPOSAL_V1.1.0.md` (exam engine, PWA), `TECHNICAL_DEBT_AUDIT.md` (TD-07/TD-08/TD-09), `RISK_REGISTER.md` (copyright risk).
 
 ---
 
@@ -20,16 +21,23 @@ The following were independently re-verified against `data/exam-answer-keys.json
 | Exam records | 106 | `data/exam-answer-keys.json` |
 | Exam questions | 6,708 total; 5,155 scored; 1,553 exempt (5,155+1,553 = 6,708) | `data/exam-answer-keys.json` |
 | Official answer keys cross-checked | 0 (`official_verified = 0`, `HIGH = 0`) | `data/exam-answer-keys.json`; `docs/exam-provenance-audit.md` |
-| Confidence distribution | MEDIUM 4,281; LOW 1,031; VERY_LOW 1,396; HIGH 0 | `data/exam-answer-keys.json` |
+| Confidence distribution | MEDIUM 4,281 · LOW 1,031 · VERY_LOW 1,396 · HIGH 0 | `data/exam-answer-keys.json` |
 | Listening items | 868 (audio missing; transcript fallback where available) | `data/exam-answer-keys.json` |
-| Writing/open-ended items | 157 `essay` + 1 `text` typed as text by the protected parser = 158 exempt (`exempt_open_ended`) | `data/exam-answer-keys.json`; DEFECTS.md D28 reconciliation |
+| Writing/open-ended items | 157 `essay` + 1 `text` typed as text by the protected parser = 158 exempt (`exempt_open_ended`) | `data/exam-answer-keys.json` |
 | Curated answer-key entries | 2,146 (1,407 curated_verified scorable + 739 formal exemptions) | `data/exam-curated-keys.json` |
 | Source domain | 1 domain only (`tailieudieuky.com`, a repost); 0 Sở/trường official sources | `docs/exam-provenance-audit.md` |
 | Papers cross-checked vs official original | 0/106 | `docs/exam-provenance-audit.md` |
 | OCR/HTML papers needing format review | 22 | README.md; `docs/exam-anomaly-classification.md` |
-| Sentences with anomalies | 937 in 92 papers (`truncated_prompt` 520, `shared_prompt` 400, `instruction_only` 198, `option_overflow` 15) | `docs/exam-anomaly-classification.md` |
+| Anomalous questions (unique) | 937 questions in 92 papers | `docs/exam-anomaly-classification.json` `totals.questionsWithAnomalies` |
+| Anomaly-category occurrences (summed) | 1,133 (truncated_prompt 520 + instruction_only 198 + shared_prompt 400 + option_overflow 15 + incomplete_option 0) | `docs/exam-anomaly-classification.json` `totals` |
 | Vocabulary entries | 8,852 (8,112 headwords + 740 merged word-family rows); 8,928 senses; 75 multi-sense | `data/vocabulary.json` |
+| Vocabulary evidence | `source_supported` 3,174 · `cross_validated` 1,670 · `disputed` 2,238 · `editorial_estimate` 1,846 | `data/vocabulary.json` (recomputed) |
 | Phrase entries | 1,094 | `data/phrases.json` |
+
+### Content-statistic inconsistencies resolved
+
+- **`editorial_estimate` = 1,846**, not 1,945. Direct aggregation of current `data/vocabulary.json` yields 1,846 `editorial_estimate` senses, and the four evidence classes sum exactly to 8,928 senses (3,174 + 1,670 + 2,238 + 1,846 = 8,928). The 1,945 figure appeared in an older audit snapshot and is stale. This plan uses 1,846 as authoritative.
+- **937 unique questions with anomalies vs. 1,133 summed anomaly-category occurrences.** A single question can carry more than one anomaly type (e.g. `truncated_prompt` + `shared_prompt`), so 1,133 is the total category assignments and 937 is the count of distinct affected questions. Both figures are correct; they measure different things. Categories overlap.
 
 ### Content honesty baseline (important)
 
@@ -48,8 +56,8 @@ Per the mandate:
 3. **Priority 2:** credible reposts when official sources cannot be accessed (current state).
 4. **Every item retains traceable provenance** (source/page, publisher, year, region, retrieval date, reliability, verification status, copyright/redistribution status, modifications).
 5. **Do not expand vocabulary headwords.** Phrase-bank additions permitted.
-6. **No new exercise types** (improve the existing eight).
-7. **IELTS Writing may be excluded** if reliable assessment cannot be justified (feasibility study).
+6. **No new exercise types** (improve the existing eight first).
+7. **IELTS Writing may be excluded** if reliable assessment cannot be justified (feasibility study; exclusion allowed with documented reasons).
 8. **Listening audio offline only where redistribution is legally permitted.**
 
 ### Scope recommendation for v1.1.0
@@ -57,8 +65,8 @@ Per the mandate:
 | Content | v1.1.0 treatment | Rationale |
 |---|---|---|
 | Grade-10 specialized entrance exams (2020+) | Core focus; reorganize existing 106 papers where they add value | Directly serves the primary audience |
-| IELTS Academic / General Training | Feasibility study only | Audience-relevant, but content rights & quality are open |
-| TOEFL / VSTEP | Investigate; likely deferrable | Lower audience fit, higher rights risk |
+| IELTS Academic / General Training | Feasibility study only; **deferred beyond v1.1.0** | Audience-relevant, but content rights & quality are open |
+| TOEFL / VSTEP | Investigate; **deferred beyond v1.1.0** | Lower audience fit, higher rights risk |
 | Listening module | Build; audio only where licensed | Mandate priority; transcript fallback is not a complete experience |
 | IELTS Writing | Feasibility study; exclude if unreliable | Mandate explicitly permits exclusion |
 | Vocabulary headwords | No additions | Mandate: no new headwords |
@@ -67,9 +75,13 @@ Per the mandate:
 
 ---
 
-## 3. Exam-content provenance standard
+## 3. Exam-content provenance standard (three separate properties)
 
-Every exam item must carry these fields (already partially present; make them mandatory and complete):
+For examination content, **source provenance, answer-key verification, and copyright/redistribution permission are separate properties**. None implies the others.
+
+### 3.1 Provenance (where the item came from)
+
+Every exam item must carry these fields (make them mandatory and complete):
 
 | Field | Meaning | Example |
 |---|---|---|
@@ -79,8 +91,7 @@ Every exam item must carry these fields (already partially present; make them ma
 | `region` | Province/region | An Giang |
 | `retrievalDate` | When captured | 2026-11-08 |
 | `sourceReliability` | `official` / `repost` / `unknown` | `repost` |
-| `verificationStatus` | `source_transcription_unverified` / `curated_verified` / `curated_domain_verified` / … | per item |
-| `copyrightStatus` | Redistribution status | `reposted` / `pending` |
+| `copyrightStatus` | Redistribution status | `reposted` / `pending` / `not-cleared` |
 | `modifications` | Transcription/normalization/editorial changes | "none" / "whitespace normalized" |
 
 **Rules:**
@@ -90,9 +101,22 @@ Every exam item must carry these fields (already partially present; make them ma
 - Curated keys remain SHA-256 bound to `promptSha256`/`optionsSha256` (fail-closed, verified by `scripts/exams/verify_curated_keys.mjs`).
 - The 22 OCR/HTML papers continue to carry low-confidence warnings; they are reviewed but not rewritten (rewriting = fabrication).
 
-### Mock-exam labeling
+### 3.2 Answer-key verification (whether the key is trustworthy)
 
-Generated mocks assembled from multiple papers are **not** authentic official papers. Label them "tự tổng hợp từ các bản chép" / "assembled from practice papers". Never imply authenticity.
+Separate from provenance. `verificationStatus` values: `source_transcription_unverified`, `curated_verified`, `curated_domain_verified`, `ambiguous_review`, `incomplete_stimulus`, `invalid_key`, `exempt_open_ended`. Verification status does **not** confer official status.
+
+### 3.3 Copyright & redistribution (whether it may be distributed)
+
+Separate from both provenance and verification. `copyrightStatus` records redistribution status. **Do not distribute materials whose redistribution rights have not been established.**
+
+### Clearance gate before packaging
+
+Before any exam content is embedded into downloadable artifacts (Windows `.exe`, Android APK/AAB), a copyright/redistribution clearance gate must pass:
+- `copyrightStatus` established for every item included;
+- items with `copyrightStatus = not-cleared` excluded from distributable packages;
+- clearance documented in-repo.
+
+This is a genuine distribution gate: public distribution (Android/Windows packages) depends on Phase C's applicable content-rights clearance.
 
 ---
 
@@ -100,7 +124,7 @@ Generated mocks assembled from multiple papers are **not** authentic official pa
 
 ### Current state (verified)
 - 868 listening items across the archive; audio is **not embedded** in any paper.
-- 325 items have transcript fallback; 543 lack both audio and transcript (exempt `missing_stimulus` / `listening_audio_and_transcript_missing`).
+- 325 items have transcript fallback; 543 lack both audio and transcript (exempt `missing_stimulus`).
 - Items missing audio carry `listening-audio-unavailable` flag and confidence lowered to LOW/VERY_LOW.
 - README: "Audio nghe không được nhúng. Câu trả lời chỉ được giữ trong bộ nhớ của trang đang mở và mất khi tải lại."
 
@@ -147,14 +171,14 @@ Per the mandate: **do not add new vocabulary headwords.** Prioritize quality:
 
 ### 6.1 CEFR classification
 - Audit CEFR per sense (8,928 senses across 8,852 entries; 75 multi-sense; UNCLASSIFIED = 0, unresolved = 0).
-- Evidence levels: `source_supported` 3,174 · `cross_validated` 1,670 · `disputed` 2,238 · `editorial_estimate` 1,846 (all 1,945 editorial estimates flagged `needsIndependentValidation: true`).
+- Evidence levels: `source_supported` 3,174 · `cross_validated` 1,670 · `disputed` 2,238 · `editorial_estimate` 1,846 (all 1,846 editorial estimates flagged `needsIndependentValidation: true`).
 - 4,844/4,844 source-backed senses verified against pinned reference snapshots (CEFR-J 1.5, Octanove, Oxford 3000/5000, Cambridge EVP).
-- **Recommendation:** default learning levels B2 + C1 (the specialized-entrance-exam band), C2 optional, "Chưa phân loại" never auto-on. This is the agent's evidence-based recommendation (user-delegated). Confirm via `CONTENT_QUALITY_PLAN` review.
+- **Recommendation:** default learning levels B2 + C1 (the specialized-entrance-exam band), C2 optional, "Chưa phân loại" never auto-on. This is the agent's evidence-based recommendation (user-delegated). Confirm via this plan review.
 
 ### 6.2 English-definition style
 - Comprehensible to the intended learner (grade-10 specialized-entrance audience, Vietnamese L1).
 - Precise, consistent, useful for distinguishing senses.
-- One style for all new/edited definitions; legacy definitions audited for consistency.
+- Adopt a **learner's-dictionary style**: concise, precise, level-appropriate English definitions that distinguish senses; one consistent style applied to new/edited definitions; legacy definitions audited for consistency without deleting valid headwords over a single defective gloss.
 
 ### 6.3 Vietnamese translation audit (mandatory policy)
 For every suspicious translation:
@@ -193,7 +217,28 @@ Example (template — no entries fabricated):
 
 ---
 
-## 9. Copyright and redistribution
+## 9. Mock-examination composition rules
+
+Mock exams are assembled from existing practice papers. They are **not** authentic official papers and must be labeled accordingly.
+
+Required rules (defined before implementation):
+
+| Rule | Specification |
+|---|---|
+| Source question IDs | Every mock question references its source paper ID and question ID for traceability |
+| Duplicate prevention | No duplicate question IDs within a mock; cross-paper duplicates detected by question ID |
+| Section composition | Configurable sections drawn from source papers (reading, grammar, listening, writing) |
+| Timer behavior | Configurable per-section timing; authentic exam timing / custom duration / disabled; pause/resume |
+| Scoring denominator | Earned / scorable-denominator; exempt items never in the objective denominator |
+| Exemption handling | Exempt items reported with reason; never graded on a guess |
+| Authenticity labeling | Labeled "tự tổng hợp từ các bản chép" / "assembled from practice papers — not an official paper" |
+| Provenance display | Provenance fields shown for each source item |
+
+All mock examinations must be labeled as assembled practice material, never official papers.
+
+---
+
+## 10. Copyright and redistribution
 
 - Exam materials: 106 papers from a single repost domain (`tailieudieuky.com`); 0 official sources. Redistribution status must be recorded per paper; none assumed cleared.
 - Vocabulary sources: registry `docs/vocabulary-sources.json`; each `ref` must exist in the registry; `supports` must state what the source proves.
@@ -201,37 +246,39 @@ Example (template — no entries fabricated):
 - Branding: existing logo `branding/logo-lockup.png` is the application identity; no replacement logo commissioned. Favicon/og assets exist in `branding/` but wiring is deferred (owner decision).
 - Third-party notices: `THIRD_PARTY_NOTICES.md` documents reference-content copyright scope.
 - **Do not distribute content without adequate permission.** When in doubt, treat as not-cleared and label provenance.
+- **Clearance gate:** public distribution (Android/Windows packages) depends on Phase C's applicable content-rights clearance (§3.3).
 
 ---
 
-## 10. Content-validation workflow
+## 11. Content-validation workflow
 
 1. **Ingest:** new/existing papers get front matter + SHA-256 content hash; provenance fields mandatory.
-2. **Parse:** `parseExamQuestions` / `extractExamAnswerKeys` (protected) extract items; boundaries automatic and marked unverified.
+2. **Parse:** `parseExamQuestions` / `extractExamAnswerKeys` (protected) extract items; boundaries automatic and marked unverified. **These protected functions are not modified unless an objectively demonstrated defect justifies a separately approved change.**
 3. **Key assignment:** curated keys SHA-256 bound; fail-closed verification via `verify_curated_keys.mjs`.
-4. **Provenance review:** each item's source/reliability/verification/copyright recorded.
+4. **Provenance review:** each item's source/reliability/verification/copyright recorded (three separate properties).
 5. **Explanation review:** editorial/source-backed only; AI drafts human-reviewed and labeled.
 6. **Vocabulary/phrase review:** CEFR + translation audit logged; no invented glosses; no headword additions.
 7. **Publish gate:** no item labeled official without primary source; mocks labeled assembled; scores labeled application-calculated.
+8. **Clearance gate:** copyright/redistribution status established before any item is embedded into downloadable artifacts.
 
 ---
 
-## 11. IELTS scope decision (feasibility)
+## 12. IELTS scope decision (feasibility)
 
 Investigate IELTS Academic, IELTS General Training, TOEFL, VSTEP. Recommend realistic scope based on audience relevance, content availability, legal redistribution rights, assessment quality, implementation complexity, maintenance cost.
 
 **IELTS Writing:** feasibility study. If reliable scoring/feedback cannot be justified (assessment validity, copyright, implementation cost), exclude and document the exact reason. Do not present automated writing scores as authoritative.
 
-This decision is recorded in `DECISIONS_PENDING.md`.
+**IELTS, TOEFL, VSTEP are deferred beyond v1.1.0** (not implementation commitments). This decision is recorded in `DECISIONS_PENDING.md` (DP-09).
 
 ---
 
-## 12. Evidence references
+## 13. Evidence references
 
 - `data/exam-answer-keys.json` — 106 records; 6,708 / 5,155 / 1,553; confidence HIGH 0 / MEDIUM 4,281 / LOW 1,031 / VERY_LOW 1,396; listeningItems 868; writingItems 157.
 - `data/exam-curated-keys.json` — 2,146 entries (1,407 scorable + 739 exempt).
 - `docs/exam-provenance-audit.md` — 0/106 official cross-checks; one repost domain; 0 Sở/trường sources.
-- `docs/exam-anomaly-classification.md` — 937 sentences in 92 papers.
+- `docs/exam-anomaly-classification.md` — 937 unique questions with anomalies; 1,133 summed category occurrences.
 - `data/vocabulary.json` — 8,852 / 8,112 heads / 740 merged; 8,928 senses; 75 multi-sense; CEFR & evidence distributions.
 - `data/phrases.json` — 1,094 entries.
 - `docs/vocabulary-sources.json`, `docs/vocabulary-curation.json` — source registry & curation rules.
