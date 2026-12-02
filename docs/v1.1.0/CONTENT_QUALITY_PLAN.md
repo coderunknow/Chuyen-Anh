@@ -91,7 +91,7 @@ Every exam item must carry these fields (make them mandatory and complete):
 | `region` | Province/region | An Giang |
 | `retrievalDate` | When captured | 2026-11-08 |
 | `sourceReliability` | `official` / `repost` / `unknown` | `repost` |
-| `copyrightStatus` | Redistribution status | `reposted` / `pending` / `not-cleared` |
+| `copyrightStatus` | Redistribution status | `cleared` / `not-cleared` / `unknown`/`pending` (`reposted` describes source provenance, not redistribution permission) |
 | `modifications` | Transcription/normalization/editorial changes | "none" / "whitespace normalized" |
 
 **Rules:**
@@ -109,14 +109,18 @@ Separate from provenance. `verificationStatus` values: `source_transcription_unv
 
 Separate from both provenance and verification. `copyrightStatus` records redistribution status. **Do not distribute materials whose redistribution rights have not been established.**
 
-### Clearance gate before packaging
+### Clearance gate before public distribution
 
-Before any exam content is embedded into downloadable artifacts (Windows `.exe`, Android APK/AAB), a copyright/redistribution clearance gate must pass:
-- `copyrightStatus` established for every item included;
+The copyright/redistribution clearance gate applies to **all public distribution**, including the web application (GitHub Pages) and platform packages (Windows `.exe`, Android APK/AAB) — not only APK/EXE files. Before any exam content is embedded into a distributable artifact:
+
+- `copyrightStatus` established for every item included (explicit rights states `cleared` / `not-cleared` / `unknown`/`pending`, backed by evidence — `reposted` describes provenance, not permission);
 - items with `copyrightStatus = not-cleared` excluded from distributable packages;
-- clearance documented in-repo.
+- `unknown`/`pending` values remain unknown; never fill missing publisher, year, source, license, or rights information by inference;
+- clearance documented in-repo;
+- do not claim an artifact is rights-cleared without inspecting the actual payload;
+- either demonstrate with tests that uncleared material is excluded from the final distributable artifact, or block public distribution until clearance is established.
 
-This is a genuine distribution gate: public distribution (Android/Windows packages) depends on Phase C's applicable content-rights clearance.
+This is a genuine distribution gate: all public distribution depends on Phase C's applicable content-rights clearance.
 
 ---
 
@@ -246,7 +250,7 @@ All mock examinations must be labeled as assembled practice material, never offi
 - Branding: existing logo `branding/logo-lockup.png` is the application identity; no replacement logo commissioned. Favicon/og assets exist in `branding/` but wiring is deferred (owner decision).
 - Third-party notices: `THIRD_PARTY_NOTICES.md` documents reference-content copyright scope.
 - **Do not distribute content without adequate permission.** When in doubt, treat as not-cleared and label provenance.
-- **Clearance gate:** public distribution (Android/Windows packages) depends on Phase C's applicable content-rights clearance (§3.3).
+- **Clearance gate:** all public distribution (web application and platform packages) depends on Phase C's applicable content-rights clearance (§3.3).
 
 ---
 

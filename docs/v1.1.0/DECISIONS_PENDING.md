@@ -24,7 +24,7 @@ Related: `ROADMAP_V1.1.0.md` (phase placement), `ARCHITECTURE_PROPOSAL_V1.1.0.md
 
 ## DP-01 — PR #90: recommend closing as abandoned (do not close it here)
 
-**Context:** PR #90 ("Fail-closed stable release SHA guard") is OPEN, head `arena/fc6ec3be-chuyen-anh` (`b609997`), base `main`, `mergeStateStatus: DIRTY`. Its **intent** (fail-closed stable-release SHA guard) is already implemented more rigorously by merged PR #91 (`d9731a2`, ancestor of current `main`). PR #90's **diff is not redundant** vs `main`: 24 files, 186 insertions / 1,667 deletions; it removes `deployed_commit()`/`deployed_application()`/`release_application_sha()`/`stable_tag_matches_deployment()` from `scripts/app_release_gate.py`, hardcodes `version == 'v1.0.0'`, uses a weaker SHA regex, and deletes `audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md`, `.../CUTOVER_STATUS.md`, and `tests/test_stable_release_path.py` (all present in `main`). Merging it as-is would regress `main`'s release gate and remove audit evidence.
+**Context:** PR #90 ("Fail-closed stable release SHA guard") is OPEN, head `arena/fc6ec3be-chuyen-anh` (`b609997`), base `main`, `mergeStateStatus: DIRTY`. Its **intent** (fail-closed stable-release SHA guard) is already implemented more rigorously by merged PR #91 (`d9731a2`, ancestor of current `main`). PR #90's **diff is not redundant** vs `main`: 24 files, 186 insertions / 1,667 deletions; it removes `deployed_commit()`/`deployed_application()`/`release_application_sha()`/`stable_tag_matches_deployment()` from `scripts/app_release_gate.py`, hardcodes `version == 'v1.0.0'`, uses a weaker SHA regex, and deletes `audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md`, `audit/v100/stable-rebuild/evidence/cutover-2026-11-30/CUTOVER_STATUS.md`, and `tests/test_stable_release_path.py` (all present in `main`). Merging it as-is would regress `main`'s release gate and remove audit evidence.
 
 **Agent recommendation:** **Close PR #90 as abandoned**, documenting that (a) its intent is covered by merged PR #91, and (b) its remaining implementation should not be merged because it would regress `main`. **This planning PR does not close PR #90 itself** — closing is a user action and is outside the scope of this planning PR (mandate §8 forbids it).
 
@@ -65,11 +65,13 @@ Certificates are capped at 459 days (renew ≥ every 15 months) since 2026-02-27
 
 ---
 
-## DP-03 — Windows desktop framework: Tauri v2 conditional approval
+## DP-03 — Windows desktop framework: Tauri v2 conditional approval (SETTLED — conditional engineering recommendation)
+
+**Status:** Settled conditional engineering recommendation (not an unanswered user question). Final platform acceptance requires a working prototype and migration evidence.
 
 **Context:** Windows `.exe` wrapper. Electron bundles Chromium (80–150 MB, 150–400 MB RAM); Tauri uses system WebView2 (3–10 MB, 30–100 MB RAM) but needs a Rust toolchain; WebView2-native is Windows-only and smallest.
 
-**Agent recommendation:** **Tauri v2 (WebView2) conditionally approved**, subject to (a) an actual Windows prototype and (b) storage-migration verification (round-trip test web ↔ desktop). Accept the trade-off: Rust build chain + testing on WebView2 (Windows is the only desktop target initially; do not test WKWebView/WebKitGTK). If the Rust toolchain is unacceptable, fall back to WebView2-native.
+**Decision:** **Tauri v2 (WebView2) conditionally approved**, subject to (a) an actual Windows prototype and (b) storage-migration verification (round-trip test web ↔ desktop). Accept the trade-off: Rust build chain + testing on WebView2 (Windows is the only desktop target initially; do not test WKWebView/WebKitGTK). If the Rust toolchain is unacceptable, fall back to WebView2-native.
 
 **Consequences:**
 - Tauri: small, low-RAM, auto-update plugin; Rust skill/CI burden.
@@ -110,11 +112,13 @@ Certificates are capped at 459 days (renew ≥ every 15 months) since 2026-02-27
 
 ---
 
-## DP-07 — CEFR default learning levels
+## DP-07 — CEFR default learning levels (SETTLED — agent recommendation, not pending user input)
 
-**Context:** The user delegated the final default-level selection to the agent's evidence-based recommendation. Current default is B2 + C1 (specialized-entrance-exam band), C2 optional, "Chưa phân loại" never auto-on.
+**Status:** Settled agent recommendation (approved planning decision). The user delegated this to the agent; no fresh user decision is required.
 
-**Agent recommendation:** Retain **B2 + C1 as the default** for new learners (matches the specialized entrance-exam audience), with C2 as an optional one-tap addition and "Chưa phân loại" never auto-enabled. This is already the shipped behavior; document it as the recommended default rather than change it.
+**Context:** Current default is B2 + C1 (specialized-entrance-exam band), C2 optional, "Chưa phân loại" never auto-on.
+
+**Decision:** Retain **B2 + C1 as the default** for new learners (matches the specialized entrance-exam audience), with C2 as an optional one-tap addition and "Chưa phân loại" never auto-enabled. This is already the shipped behavior; document it as the recommended default rather than change it.
 
 **Consequences:** Changing defaults would alter the out-of-the-box deck for all new learners; needs CEFR-quality evidence first (4,844/4,844 source-backed senses verified; 1,846 editorial estimates flagged).
 
@@ -124,11 +128,13 @@ Certificates are capped at 459 days (renew ≥ every 15 months) since 2026-02-27
 
 ---
 
-## DP-08 — English-definition style
+## DP-08 — English-definition style (SETTLED — agent recommendation, not pending user input)
 
-**Context:** The user delegated the definition-style recommendation to the agent. Current definitions are Vietnamese glosses; English definitions (where present) need a consistent, learner-appropriate style.
+**Status:** Settled agent recommendation (approved planning decision). The user delegated this to the agent; no fresh user decision is required.
 
-**Agent recommendation:** Adopt a **learner's-dictionary style**: concise, precise, level-appropriate English definitions that distinguish senses; one consistent style applied to new/edited definitions; legacy definitions audited for consistency **without destroying valid Vietnamese glosses** and without deleting valid headwords over a single defective gloss.
+**Context:** Current definitions are Vietnamese glosses; English definitions (where present) need a consistent, learner-appropriate style.
+
+**Decision:** Adopt a **learner's-dictionary style**: concise, precise, level-appropriate English definitions that distinguish senses; one consistent style applied to new/edited definitions; legacy definitions audited for consistency **without destroying valid Vietnamese glosses** and without deleting valid headwords over a single defective gloss.
 
 **Consequences:** Style change is editorial (no code); requires editor time; does not affect headword count.
 
@@ -138,11 +144,13 @@ Certificates are capped at 459 days (renew ≥ every 15 months) since 2026-02-27
 
 ---
 
-## DP-09 — External examination systems & IELTS Writing
+## DP-09 — External examination systems & IELTS Writing (SETTLED — agent recommendation, not pending user input)
+
+**Status:** Settled agent recommendation (approved planning decision). The user delegated this to the agent; no fresh user decision is required.
 
 **Context:** Investigate IELTS Academic, IELTS General Training, TOEFL, VSTEP. The user explicitly allows IELTS Writing to be excluded if it cannot be implemented reliably.
 
-**Agent recommendation:** **Defer IELTS, TOEFL, VSTEP beyond v1.1.0** (feasibility study only, documented for a subsequent roadmap). **Exclude IELTS Writing** unless reliable scoring/feedback can be justified — document exact reasons (assessment validity, scoring reliability, feedback quality, copyright, implementation cost). Never present automated writing scores as authoritative.
+**Decision:** **Defer IELTS, TOEFL, VSTEP beyond v1.1.0** (feasibility study only, documented for a subsequent roadmap). **Exclude IELTS Writing** unless reliable scoring/feedback can be justified — document exact reasons (assessment validity, scoring reliability, feedback quality, copyright, implementation cost). Never present automated writing scores as authoritative.
 
 **Consequences:** Broader IELTS/TOEFL scope increases content-rights and assessment-quality risk; Writing exclusion is the safe default.
 
@@ -152,11 +160,13 @@ Certificates are capped at 459 days (renew ≥ every 15 months) since 2026-02-27
 
 ---
 
-## DP-10 — Mock-exam composition rules
+## DP-10 — Mock-exam composition rules (SETTLED — agent recommendation, not pending user input)
 
-**Context:** The user delegated detailed combination rules to the agent. Rules needed: source question IDs, duplicate prevention, section composition, timer behavior, scoring denominator, exemption handling, authenticity labeling, provenance display.
+**Status:** Settled agent recommendation (approved planning decision). The user delegated this to the agent; no fresh user decision is required.
 
-**Agent recommendation:** Establish precise mock-exam rules before implementation (specified in `CONTENT_QUALITY_PLAN.md` §9): mocks assembled from existing papers (not official); configurable section composition and time; per-section timers; duplicate prevention by question ID; scored as earned/scorable-denominator; exempt items never in the denominator; always labeled "tự tổng hợp / assembled from practice papers — not an official paper"; provenance displayed per source item.
+**Context:** Detailed combination rules needed: source question IDs, duplicate prevention, section composition, timer behavior, scoring denominator, exemption handling, authenticity labeling, provenance display.
+
+**Decision:** Establish precise mock-exam rules before implementation (specified in `CONTENT_QUALITY_PLAN.md` §9): mocks assembled from existing papers (not official); configurable section composition and time; per-section timers; duplicate prevention by question ID; scored as earned/scorable-denominator; exempt items never in the denominator; always labeled "tự tổng hợp / assembled from practice papers — not an official paper"; provenance displayed per source item.
 
 **Consequences:** Rules define assessment fairness; mislabeling a mock as official would break the honesty rule.
 
@@ -166,11 +176,13 @@ Certificates are capped at 459 days (renew ≥ every 15 months) since 2026-02-27
 
 ---
 
-## DP-11 — Performance budget values (measurement-first)
+## DP-11 — Performance budget values (SETTLED — agent recommendation, not pending user input)
 
-**Context:** The user did not specify numeric budgets. This document proposes provisional budgets in `PERFORMANCE_AUDIT.md` (§3) that must be validated by measurement.
+**Status:** Settled agent recommendation (approved planning decision). The user delegated this to the agent; no fresh user decision is required.
 
-**Agent recommendation:** Adopt the measurement-first approach: establish baseline on reference devices (desktop + low-end Android), then set budgets from measured values rather than arbitrary thresholds. The provisional budgets are placeholders, not commitments. Do not claim Node RSS proves browser RSS; do not optimize based solely on file size or arbitrary RAM limits.
+**Context:** The user did not specify numeric budgets.
+
+**Decision:** Adopt the measurement-first approach: establish baseline on reference devices (desktop + low-end Android), then set budgets from measured values rather than arbitrary thresholds. The provisional budgets in `PERFORMANCE_AUDIT.md` (§3) are placeholders, not commitments. Do not claim Node RSS proves browser RSS; do not optimize based solely on file size or arbitrary RAM limits.
 
 **Consequences:** Arbitrary budgets risk over/under-engineering; measurement-first is evidence-based but requires device access (DP-04 for Android).
 
@@ -180,20 +192,20 @@ Certificates are capped at 459 days (renew ≥ every 15 months) since 2026-02-27
 
 ---
 
-## Decision log (dates to be filled by the user)
+## Decision log (status and decision need)
 
-| ID | Decision | Decision needed by | User decision | Rationale recorded |
+| ID | Decision | Status | Decision needed by (if owner action) | Rationale recorded |
 |---|---|---|---|---|
-| DP-01 | PR #90 close-as-abandoned recommendation | Before docs PR merge | — | — |
-| DP-02 | Windows distribution & signing route | Phase D, before `.exe` build | — | — |
-| DP-03 | Windows framework (Tauri conditional) | Phase D, before Windows pipeline | — | — |
-| DP-04 | Android device model/version/RAM | Phase A baseline & Phase D Android | — | — |
-| DP-05 | Cloud sync deferred beyond v1.1.0 | Subsequent roadmap | — | — |
-| DP-07 | CEFR default levels | Phase C vocabulary | — | — |
-| DP-08 | English-definition style | Phase C vocabulary | — | — |
-| DP-09 | External exams deferred; IELTS Writing excluded | Phase C content | — | — |
-| DP-10 | Mock-exam rules | Phase C mock exams | — | — |
-| DP-11 | Performance budgets | Phase A after baseline | — | — |
+| DP-01 | PR #90 close-as-abandoned recommendation | Owner recommendation only (not closed by this PR) | Before docs PR merge | — |
+| DP-02 | Windows distribution & signing route | Pending owner input (spending/credentials) | Phase D, before `.exe` build | — |
+| DP-03 | Windows framework (Tauri conditional) | Settled conditional engineering recommendation | Phase D, before Windows pipeline | Prototype + storage-migration verification required |
+| DP-04 | Android device model/version/RAM | Pending owner input (info) | Phase A baseline & Phase D Android | — |
+| DP-05 | Cloud sync deferred beyond v1.1.0 | Settled; deferred, not pending for this release | Subsequent roadmap | — |
+| DP-07 | CEFR default levels | Settled agent recommendation (B2 + C1 default) | Phase C vocabulary | Evidence-based; no fresh user decision |
+| DP-08 | English-definition style | Settled agent recommendation (learner's-dictionary style) | Phase C vocabulary | — |
+| DP-09 | External exams deferred; IELTS Writing excluded | Settled agent recommendation | Phase C content | Deferred beyond v1.1.0 |
+| DP-10 | Mock-exam rules | Settled agent recommendation | Phase C mock exams | — |
+| DP-11 | Performance budgets | Settled agent recommendation (measurement-first) | Phase A after baseline | Provisional budgets, not commitments |
 
 ---
 

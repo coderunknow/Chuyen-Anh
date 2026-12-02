@@ -94,7 +94,7 @@ The `HANDOFF_NEXT_AGENT.md` (prepared 2026-11-08) described `main` at `f12b4bc5`
 PR #90 ("Fail-closed stable release SHA guard") is **open**, head `arena/fc6ec3be-chuyen-anh` (`b609997`), base `main`, `mergeStateStatus: DIRTY`.
 
 - Its **intent** (a fail-closed SHA guard for the stable release path) is already implemented more rigorously by merged **PR #91** (`d9731a2`), an ancestor of current `main`.
-- PR #90's **diff is not redundant**: it removes `deployed_commit()`, `deployed_application()`, `release_application_sha()`, and `stable_tag_matches_deployment()` from `scripts/app_release_gate.py`; it hardcodes `version == 'v1.0.0'`; it uses a weaker SHA regex; and it deletes `audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md`, `.../CUTOVER_STATUS.md`, and `tests/test_stable_release_path.py` (all present in `main`). Merging it as-is would regress `main`'s release gate and remove audit evidence.
+- PR #90's **diff is not redundant**: it removes `deployed_commit()`, `deployed_application()`, `release_application_sha()`, and `stable_tag_matches_deployment()` from `scripts/app_release_gate.py`; it hardcodes `version == 'v1.0.0'`; it uses a weaker SHA regex; and it deletes `audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md`, `audit/v100/stable-rebuild/evidence/cutover-2026-11-30/CUTOVER_STATUS.md`, and `tests/test_stable_release_path.py` (all present in `main`). Merging it as-is would regress `main`'s release gate and remove audit evidence.
 - **Recommendation (DP-01):** close PR #90 as **abandoned**, documenting that its intent is covered by PR #91 and that its remaining implementation should not be merged. **This PR (#102) must not close PR #90 itself** — closing is a user action and is outside the scope of this planning PR.
 
 See `DECISIONS_PENDING.md` (DP-01).
@@ -287,11 +287,16 @@ Exit criteria for Phase E:
 - Phase E: gamification toggles; personalization disable-able.
 
 ### 10.3 Release readiness (complete v1.1.0 product)
-All of the above plus:
+
+**Core release readiness (Phases A–D; Phase E is optional and non-blocking):** its absence must not block the core v1.1.0 release.
+
+- All Phase A–D exit criteria met.
 - Full WCAG 2.2 AA verification on core flows (keyboard, focus, contrast ≥4.5:1 normal / ≥3:1 large text, reflow, target size minimum 24×24 CSS px, screen-reader, reduced motion) — automated scanning alone is not sufficient.
 - Performance budgets confirmed on reference devices (not Node RSS alone).
 - Content-rights clearance for all distributed artifacts.
 - No `v1.1.0` tag, GitHub Release, or production deployment in Phase 1.
+
+**Phase E (optional personalization):** may ship in v1.1.0 or a later update. If included, its Phase E exit criteria must be met; if omitted, the core release is unaffected.
 
 ---
 
@@ -308,19 +313,25 @@ All of the above plus:
 
 **Development/release lifecycle:** v1.1.0 is developed as a documented candidate on `main` via approved PRs. **No `v1.1.0` tag, no GitHub Release, and no production deployment are created in Phase 1.** The `v1.1.0-dev1` label from the previous report is replaced by this explicit lifecycle: a release candidate is assembled only after Phases A–E pass their exit criteria and the user authorizes release.
 
-**Dependencies/critical path:**
+**Dependencies/critical path (justified graph, not a rigid sequence):**
 ```
-Phase A (reliability foundation)  -->  Phase B (web UX + PWA)
-                                              -->  Phase C (content/assessment)
-                                                         -->  Phase D (platform expansion)
-                                                                    -->  Phase E (personalization)
+Phase A (reliability foundation)
+      |
+      +---> Phase B (web UX + PWA)  ----\
+      |                                  \
+      +---> Phase C (content/assessment) --> Phase D (platform expansion) --> Phase E (optional, non-blocking)
+                                          (needs stable schema + clearance gate)
+                                                |
+                                                +-- needs storage-migration verification + code-signing decision (Windows)
+                                                +-- needs live HTTPS PWA (Android TWA, satisfied by GitHub Pages)
 ```
+
 - Cloud sync, IELTS, TOEFL, VSTEP are **deferred** and not on the critical path.
 - Phase B depends on Phase A being green.
-- Phase C depends on a stable content provenance schema.
-- Android TWA depends on a live HTTPS PWA (satisfied by GitHub Pages).
-- Windows `.exe` depends on the code-signing/update decision and storage-migration verification.
+- Phase C depends on a stable content provenance schema; content work may proceed in parallel with Phase B where independent (it does not depend on the UX redesign).
+- Phase D (platform expansion, incl. Android TWA + Windows `.exe`) depends on Phase C exit criteria (clearance gate passed) plus platform-specific gates: storage-migration verification and code-signing/update decision for Windows; a live HTTPS PWA for Android TWA.
 - Device-specific Android acceptance is gated on DP-04 device information; unrelated web work is not blocked.
+- Phase E is optional and non-blocking; it may follow Phase D or ship later without blocking the core release.
 
 ---
 
@@ -337,7 +348,7 @@ Phase A (reliability foundation)  -->  Phase B (web UX + PWA)
 
 ## 13. Evidence references
 
-- Repository checkout: `2035df8` (`main`/`origin`/HEAD), clean working tree; PR #102 head `8cf2357`.
+- Repository checkout: `2035df8` (`main`/`origin`/HEAD), clean working tree; PR #102 head `341310a`.
 - Counts recomputed from `data/vocabulary.json` (8,852 entries; 8,112 heads / 740 merged; 8,928 senses; evidence 3,174/1,670/2,238/1,846; 75 multi-sense), `data/phrases.json` (1,094), `data/exam-answer-keys.json` (106 records; 6,708 / 5,155 / 1,553; confidence 0/4,281/1,031/1,396; listening 868; writing 157 → 158 exempt), `data/exam-curated-keys.json` (2,146 entries), `docs/exam-anomaly-classification.json` (937 unique questions; 1,133 summed category occurrences).
 - `index.html` size: 28,279,108 bytes; `APP_VERSION = 'v1.0.0'` at line 547074.
 - `DEPLOY_HOLD` = `v1.0.0`.

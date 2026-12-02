@@ -57,7 +57,7 @@ Use exact behavioral assertions (not loose bounds like `<=`) and ensure test col
 
 ### TD-03 — PR #90 open with a divergent, weaker release gate (process debt)
 
-**Evidence:** PR #90 is OPEN (`arena/fc6ec3be-chuyen-anh`, head `b609997`, base `main`, `mergeStateStatus: DIRTY`). Its intent (fail-closed stable-release SHA guard) is already implemented more rigorously by merged PR #91 (`d9731a2`). PR #90's diff vs `main`: 24 files, 186 insertions / 1,667 deletions; it removes `deployed_commit()`, `deployed_application()`, `release_application_sha()`, `stable_tag_matches_deployment()` from `scripts/app_release_gate.py`, hardcodes `version == 'v1.0.0'`, uses a weaker SHA regex, and deletes `audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md`, `.../CUTOVER_STATUS.md`, `tests/test_stable_release_path.py` (all present in `main`).
+**Evidence:** PR #90 is OPEN (`arena/fc6ec3be-chuyen-anh`, head `b609997`, base `main`, `mergeStateStatus: DIRTY`). Its intent (fail-closed stable-release SHA guard) is already implemented more rigorously by merged PR #91 (`d9731a2`). PR #90's diff vs `main`: 24 files, 186 insertions / 1,667 deletions; it removes `deployed_commit()`, `deployed_application()`, `release_application_sha()`, `stable_tag_matches_deployment()` from `scripts/app_release_gate.py`, hardcodes `version == 'v1.0.0'`, uses a weaker SHA regex, and deletes `audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md`, `audit/v100/stable-rebuild/evidence/cutover-2026-11-30/CUTOVER_STATUS.md`, `tests/test_stable_release_path.py` (all present in `main`).
 
 **Impact:** If merged, PR #90 would regress main's release gate and delete audit evidence. Leaving it open is process clutter but not a production risk.
 

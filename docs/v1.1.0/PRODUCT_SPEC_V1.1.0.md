@@ -77,13 +77,21 @@ Constraints from the mandate:
 
 ## 4. User journeys
 
-### J1. First launch (no account, offline)
+### J1. First launch (no account)
 
-1. User opens `index.html` (web) or installs the Android `.apk` / Windows `.exe`.
-2. App loads entirely from local storage/embedded data; no network request.
-3. User is shown language choice (Vietnamese/English) and theme (system/light/dark); no sign-in wall.
-4. User starts a flashcard session (due / weak / new / sprint / favorites / 10/20/30/50).
-5. Progress is saved to `localStorage` only (`chuyen-anh.progress.v1`, etc.).
+The first-launch behavior depends on how the app is delivered:
+
+- **Normal browser / GitHub Pages:** The user opens `index.html`. The app loads entirely from local storage/embedded data; no network request is required for core learning. This path works offline on the very first launch because the HTML is already loaded.
+- **First PWA installation (web):** Installing the PWA requires network to fetch `index.html` and the PWA assets (manifest, service worker, icons) once. The app is **not** offline-ready until that fetch and full cache warm-up succeed. After warm-up, subsequent launches work offline (airplane mode) from the cache.
+- **First TWA launch (Android `.apk`/`.aab`):** The TWA opens the hosted `index.html` URL. The service-worker cache cannot help before that URL has been fetched once, so the first TWA launch **requires Internet connectivity** for bootstrap and complete cache warm-up. A learner who opens a freshly installed TWA offline cannot satisfy this journey.
+
+Observable offline-ready state: the app is offline-ready only after all required resources (`index.html` plus PWA assets) have been fetched and cached successfully. Until then, the app must show an online-required/recovery state (not a silent failure or a half-empty shell).
+
+Recovery when the initial download or cache operation fails: show a clear, user-facing "online required / cache warm-up failed" message with a retry option; never claim the installation is offline-ready; never leave the user with an unusable application. If the product requires offline operation on the very first launch (airplane mode out of the box), a hosted TWA is insufficient and a locally bundled Android alternative must be evaluated.
+
+1. User is shown language choice (Vietnamese/English) and theme (system/light/dark); no sign-in wall.
+2. User starts a flashcard session (due / weak / new / sprint / favorites / 10/20/30/50).
+3. Progress is saved to `localStorage` only (`chuyen-anh.progress.v1`, etc.).
 
 ### J2. Returning learner, scheduled review
 
@@ -145,7 +153,7 @@ Cloud synchronization is **deferred beyond v1.1.0** (`DECISIONS_PENDING.md` DP-0
 - FR-3.2 Color contrast ≥ 4.5:1 normal text / 3:1 large text (AA); non-text contrast 3:1.
 - FR-3.3 All interactive controls have accessible names; semantic structure; ARIA where native HTML is insufficient.
 - FR-3.4 `prefers-reduced-motion` honored; motion zero-duration when enabled.
-- FR-3.5 Text scaling and 320px-wide equivalent reflow; touch targets ≥ 44×44 CSS px.
+- FR-3.5 Text scaling and 320px-wide equivalent reflow; touch targets ≥ 24×24 CSS px (WCAG 2.2 AA Target Size Minimum, with the spec's spacing exceptions); 44×44 CSS px is a recommended mobile-usability target, not the AA minimum.
 - FR-3.6 Error identification + suggestions in the user's language.
 
 ### FR-4. Vocabulary & phrases
@@ -210,16 +218,28 @@ Cloud sync is **deferred beyond v1.1.0** (`DECISIONS_PENDING.md` DP-05); core le
 
 ---
 
-## 8. Open product decisions (delegated to the agent; recorded in DECISIONS_PENDING.md)
+## 8. Open product decisions and settled recommendations
 
-- Sign-in methods and auth provider (existing Supabase, subject to audit).
-- Cloud-sync data scope and conflict-resolution policy.
-- Windows packaging: Tauri vs Electron vs WebView2-native.
-- Code-signing route: Trusted Signing / OV / Microsoft Store / unsigned-with-disclosure.
-- Android test device model/version/RAM.
-- CEFR default levels and English-definition style (recommendations in `CONTENT_QUALITY_PLAN.md`).
-- IELTS scope (Writing exclusion feasibility).
-- Mock-exam composition rules.
+### Decisions awaiting owner input (not implemented in this PR; no spending or credentials created here)
+
+- **DP-02 — Windows code-signing / distribution route.** Spending, registration, and signing credentials remain owner-controlled. Options: Microsoft Store MSIX (free, Store re-signs), Azure Artifact Signing (~$10/mo, US/Canada eligibility), OV (~$200–400/yr), or unsigned-with-disclosure. Decision needed in Phase D, before any `.exe` is built.
+- **DP-04 — Android test device model/version/RAM.** Required to validate the low-end performance baseline and sign off the Android package. Blocks only device-specific Android acceptance; unrelated web work is not blocked.
+- **DP-03 awareness — Windows framework (Tauri v2 conditional).** Agent-recommended (Tauri v2 WebView2, subject to a working Windows prototype and storage-migration verification; WebView2-native fallback). Not a blocker for Phase A/B web work.
+
+### Settled agent recommendations (approved planning decisions, not pending user input)
+
+Recorded in `DECISIONS_PENDING.md`; implemented only after roadmap approval, not awaiting a fresh user decision:
+
+- **DP-05 — Cloud sync deferred beyond v1.1.0.** Not an implementation commitment; not pending for this release. No auth provider, sync scope, conflict-resolution, or account-deletion decision is needed for v1.1.0.
+- **DP-07 — CEFR default levels:** B2 + C1 default, C2 optional, "Chưa phân loại" never auto-on.
+- **DP-08 — English-definition style:** learner's-dictionary style, concise and level-appropriate.
+- **DP-09 — External examinations:** IELTS/TOEFL/VSTEP deferred beyond v1.1.0; IELTS Writing excluded unless defensible scoring validity is established.
+- **DP-10 — Mock-exam composition rules:** source IDs, duplicate prevention, per-section timing, earned/scorable denominator, exemptions never in denominator, "assembled practice material — not official" labeling, provenance display.
+- **DP-11 — Performance budgets:** measurement-first; provisional budgets confirmed or adjusted in Phase A after baseline measurement.
+
+### Documented disposition (no action by this PR)
+
+- **DP-01 — PR #90:** recommend closing as abandoned (intent covered by merged PR #91; its diff regresses the release gate). Closing is a user action; PR #90 is not closed by PR #102.
 
 ---
 
@@ -227,7 +247,7 @@ Cloud sync is **deferred beyond v1.1.0** (`DECISIONS_PENDING.md` DP-05); core le
 
 - Baseline counts: `data/vocabulary.json`, `data/phrases.json`, `data/exam-answer-keys.json` (verified by direct aggregation).
 - `index.html` single-file contract and embedded data blocks (`vocabulary-data`, `phrase-data`, `exam-data` at lines 1736 / 516609 / 547044).
-- Storage keys (`chuyen-anh.progress.v1`, `.phrases.v1`, `.exam-results.v1`, `.cefr.v1`, `.study.v1`, etc.) — `index.html` lines 547190–547055 region.
+- Storage keys (`chuyen-anh.progress.v1`, `chuyen-anh.phrases.v1`, `chuyen-anh.exam-results.v1`, `chuyen-anh.exam-history.v1`, `chuyen-anh.cefr.v1`, `chuyen-anh.study.v1`, etc.) — `index.html` STORAGE_KEYS (~547190), STUDY_STORAGE_KEYS (~549047), PRESENTATION_STORAGE_KEY (~549470), EXAM_HISTORY_KEY (~551805).
 - Exercise types and scheduler constants (`RETRIEVAL_LADDER`, `SPRINT_CONSOLIDATION_GAP`, `STATES`, `MODES`) — `index.html` lines 547045–548981.
 - Existing gamification/XP/badge contract — README.md "XP, cấp độ và huy hiệu" section.
 - Privacy principles — `PRIVACY.md`; telemetry opt-in — README.md "Quyền riêng tư và nhật ký chẩn đoán".

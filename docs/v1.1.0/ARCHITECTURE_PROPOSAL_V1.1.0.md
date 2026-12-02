@@ -35,7 +35,8 @@ No bundler, no npm build step, no external runtime fetch. The app opens directly
 - Progress record (per headword): `correctCount`, `wrongCount`, `streak`, `nextReview`, `interval`, `ease`, `difficulty`; states `new`/`learning`/`weak`/`review`/`mastered`.
 - Phrase progress: separate key `chuyen-anh.phrases.v1` (does not touch progress).
 - Exam results: `chuyen-anh.exam-results.v1` (separate from flashcard/phrase progress).
-- Storage keys: `chuyen-anh.progress.v1`, `.prefs.v1`, `.favorites.v1`, `.history.v1`, `.streak.v1`, `.study.v1`, `.flagged.v1`, `.theme.v1`, `.badges.v1`, `.cefr.v1`, `.language.v1`, `.presentation.v1`, `.telemetry`, `.telemetry-consent`.
+- User-owned learning/preference stores (in scope for export/import and migration): `chuyen-anh.progress.v1`, `chuyen-anh.phrases.v1`, `chuyen-anh.exam-results.v1`, `chuyen-anh.exam-history.v1`, `chuyen-anh.favorites.v1`, `chuyen-anh.history.v1`, `chuyen-anh.streak.v1`, `chuyen-anh.study.v1`, `chuyen-anh.flagged.v1`, `chuyen-anh.badges.v1`, `chuyen-anh.cefr.v1`, `chuyen-anh.theme.v1`, `chuyen-anh.language.v1`, `chuyen-anh.presentation.v1`.
+- Diagnostic / consent / transient (excluded from learning-record migration; consent never changed silently): `chuyen-anh.telemetry.v1`, `chuyen-anh.telemetry-consent.v1`, and the transient probe `__chuyen-anh.import.probe`.
 
 ### 1.3 Scheduler & learning
 
@@ -126,6 +127,8 @@ Sources (accessed 2026-12-02): progressivewebapps.com (TWA/Bubblewrap/PWABuilder
 
 **Android (priority):** PWA → TWA via Bubblewrap/PWABuilder, publish to Google Play (eligibility gated — see DP-04). Rationale: reuses the web app unchanged, smallest APK, Chrome keeps the engine updated, Play Store distribution, $25 one-time fee. Requires HTTPS (Pages, satisfied) and `/.well-known/assetlinks.json`. **A website content update does not require a new APK/AAB; only wrapper changes require a new package.**
 
+**First-launch connectivity (Finding A):** the TWA opens the hosted `index.html` URL, so the service-worker cache cannot help before that URL has been fetched once. The first TWA launch (and first PWA install) requires Internet connectivity for bootstrap and complete cache warm-up; the app is offline-ready only after all required resources are cached successfully. A hosted TWA is insufficient if the product requires offline operation on the very first launch — in that case evaluate a locally bundled Android alternative. Subsequent launches work offline (airplane mode) from the verified cache.
+
 **Windows:** Tauri v2 wrapper loading the local `index.html`, WebView2 runtime, NSIS/MSI installer producing `.exe` (+ portable option). Rationale: 3–10 MB vs Electron's 80–150 MB and 150–400 MB RAM, which matters for the memory-efficiency priority. Trade-off: introduces a Rust build chain. Conditional on an actual Windows prototype and storage-migration verification (see §5). If Rust is unacceptable, fall back to WebView2-native.
 
 **Shared codebase:** the single `index.html` is the shared UI/logic; platform wrappers are thin (TWA launcher, Tauri webview loader). No separate platform UIs.
@@ -199,15 +202,26 @@ The application logic remains in `index.html`. A PWA requires three supporting s
 - **Recommended approach:** update the static-app validation rules to allow the specific, necessary PWA supporting assets (manifest, service worker, icons) as an explicit exception to the single-file rule, while keeping all application logic in `index.html`. Do **not** use an unverified data-URI workaround and do **not** silently weaken existing tests.
 - Document that a PWA deployment requires supporting static assets even though the application logic remains single-file.
 
-**Service worker requirements:**
-- **Cache installation:** cache `index.html` and PWA assets on install; version the cache (e.g. `chuyen-anh-v1`) so old caches are cleared on activate.
-- **Activation:** activate the new worker and claim clients; delete obsolete caches.
+**Service worker requirements (cache the complete application, not a shell):**
+
+- **Complete-cache installation:** cache the entire `index.html` plus every PWA asset required to launch and run the app offline (manifest, service worker, icons) as one coherent offline application on install. There are no separate runtime payloads to fetch — `index.html` embeds all vocabulary, phrases, and exam data.
+- **All-or-nothing installation:** treat cache installation as successful only when every required resource has been fetched and verified. Do not activate a new cache version until its required resources are available and verified.
+- **Preserve the working cache:** do not activate a new cache version until its resources are verified; if an update fails, preserve the previous working cache so the user keeps a usable application.
+- **Quota and failure handling:** explicitly handle storage-quota errors, browser cache eviction, missing cache entries, and interrupted downloads. If the complete document cannot be cached, show an honest recovery/online-required state — never label the installation offline-ready, and never leave the user with a half-empty shell.
+- **No guaranteed persistence:** do not claim guaranteed offline persistence beyond what browser storage actually provides; document that cached data may be evicted under storage pressure.
+- **Activation:** activate the new worker and claim clients only after verification; delete obsolete caches.
 - **Versioning:** cache key tied to `APP_VERSION`/cache version; bump on each deploy so users get the updated shell.
-- **Quota handling:** respect storage quota; cache only the shell (small), not the full 28.3 MB payload if quota is tight; degrade gracefully if caching fails.
-- **Recovery:** if the service worker fails to register or a cached asset is stale/missing, fall back to network fetch of `index.html`; never leave the user with an unusable application.
-- **First-install network:** the first PWA install requires network to fetch `index.html` and assets; subsequent launches can be offline from cache.
+- **First-install network:** the first PWA install (and the first TWA launch) requires network to fetch `index.html` and assets; subsequent launches can be offline from cache after successful warm-up.
 - **Offline launch test:** verify the app launches and core flows (flashcard review, exam reading) work offline after successful caching.
 - **Failed-update recovery:** if a service-worker update fails, the previous cached version remains usable; the update is retried on next load.
+- **Single-file contract preserved:** do not silently introduce data splitting, external runtime fetches, a bundler, or a new deployment architecture. Any such change requires measured justification and explicit documentation of the single-file trade-off.
+
+**Objective acceptance criteria (PWA/offline):**
+- **Successful full-cache installation:** installing the PWA/TWA caches `index.html` and all required PWA assets; installation is reported successful only when every required resource is present and verified.
+- **Offline launch:** after warm-up, the app launches in airplane mode and core flows (flashcard review, exam reading) work from cache.
+- **Cache failure:** if the initial download or cache warm-up fails, the app shows an online-required/recovery state with retry; it never claims offline-ready and never shows a half-empty shell.
+- **Update failure:** if a service-worker update fails, the previous cached version remains usable and the update is retried on next load.
+- **Recovery:** a failed or interrupted update never leaves the user without a usable application; the last verified cache is preserved.
 
 ---
 
@@ -239,8 +253,8 @@ Distinct update behavior per platform; **every platform notifies before installi
 
 ## 5. Offline model
 
-- All content (vocabulary, phrases, exams) is embedded in `index.html`; fully offline by design.
-- PWA service worker caches `index.html` so an installed PWA launches offline.
+- All content (vocabulary, phrases, exams) is embedded in `index.html`; fully offline by design once cached.
+- PWA service worker caches the complete `index.html` plus required PWA assets so an installed PWA launches offline **after successful warm-up**. The app is offline-ready only when every required resource has been fetched and verified; the first install/launch requires network for bootstrap (see Finding A). Until warm-up succeeds, the app shows an online-required/recovery state, never an offline-ready claim.
 - Listening audio: not currently embedded. Offline audio supported **only** where redistribution/licensing permits; otherwise audio is streamed from the source URL when online, and transcript fallback is used offline with a clear "audio unavailable" label.
 - Exam data is read-only in the app; no exam content is sent to telemetry or sync.
 
@@ -252,15 +266,51 @@ This is a **critical risk**: GitHub Pages serves `index.html` from `https://code
 
 ### Migration design
 
-- **Versioned export/import format:** export bundle carries a format version, source origin, timestamp, and all `localStorage` stores (progress, phrases, exam-results, flags, prefs, CEFR, theme, language, presentation).
+**Authoritative storage-key inventory (from current `index.html`).**
+
+User-owned learning/preference stores — included in the versioned export/import allowlist:
+- `chuyen-anh.progress.v1` (flashcard progress)
+- `chuyen-anh.phrases.v1` (phrase progress)
+- `chuyen-anh.exam-results.v1` (exam results — kept separate from flashcard/phrase progress)
+- `chuyen-anh.exam-history.v1` (exam attempt history — separate from the v1 flashcard backup contract)
+- `chuyen-anh.favorites.v1`
+- `chuyen-anh.history.v1` (session history)
+- `chuyen-anh.streak.v1`
+- `chuyen-anh.study.v1` (study configuration)
+- `chuyen-anh.flagged.v1` (flagged items)
+- `chuyen-anh.badges.v1`
+- `chuyen-anh.cefr.v1`
+- `chuyen-anh.theme.v1`
+- `chuyen-anh.language.v1`
+- `chuyen-anh.presentation.v1`
+
+Excluded from learning-record migration (diagnostic / consent / transient — never silently migrated, consent never changed):
+- `chuyen-anh.telemetry.v1` (telemetry — diagnostic, local-only)
+- `chuyen-anh.telemetry-consent.v1` (consent state — respected, not overwritten by migration)
+- `__chuyen-anh.import.probe` (transient probe — not user-owned state)
+
+**Allowlist rule:** exactly the user-owned stores above are exported/imported. Every other key is excluded by design; migration must not silently discard or adopt an unknown key.
+
+- **Versioned export/import format:** export bundle carries a format version, source origin, timestamp, and the allowlisted user-owned stores only.
 - **Integrity validation:** validate the import bundle schema and checksums before applying; reject corrupt or tampered bundles.
-- **Backup before import:** automatically back up the current `localStorage` state before overwriting; restore on failure.
+- **Backup before import:** automatically back up the current `localStorage` state (all stores) before overwriting; restore the backup on failure.
 - **Conflict handling:** if the same store exists in both source and target, prompt the user with explicit conflict options (keep local, keep imported, merge where safe) rather than silently overwriting.
 - **Duplicate detection:** detect duplicate progress records (e.g. same headword ID from different origins) and present them for user resolution.
-- **Explicit user confirmation:** import/migration only proceeds after explicit user confirmation; never automatic.
+- **Explicit user confirmation:** import/migration only proceeds after explicit user confirmation; never automatic; never overwrite local progress silently.
 - **Recovery & rollback:** keep the pre-import backup available for restore; document rollback steps.
-- **Tests:** cover every important existing `localStorage` store (`progress`, `phrases`, `exam-results`, `flags`, `prefs`, `cefr`, `theme`, `language`, `presentation`, `telemetry-consent`).
-- **Exam results preserved separately:** exam results (`chuyen-anh.exam-results.v1`) remain distinct from flashcard/phrase progress throughout migration.
+- **Exam results preserved separately:** exam results (`chuyen-anh.exam-results.v1`) and exam history (`chuyen-anh.exam-history.v1`) remain distinct from flashcard/phrase progress throughout migration; they are never merged into the flashcard progress store.
+- **Tests to be written (gate for migration acceptance):**
+  - Prove every user-owned key in the allowlist is preserved (values round-trip intact).
+  - Prove no excluded key (telemetry, consent, probe) is migrated or adopted.
+  - Prove no unknown key is silently discarded or written.
+  - Test both directions: web → Tauri and Tauri → web.
+  - Corruption: malformed or tampered import bundle is rejected.
+  - Partial import: a bundle missing some allowlisted stores is handled without clobbering existing local data for the missing stores.
+  - Backup restoration: pre-import backup restores the previous state on failure.
+  - Conflicts: duplicate/same-store records prompt explicit user resolution.
+  - Duplicates: same headword from different origins detected and presented.
+  - Schema upgrades: older bundle versions handled with a defined upgrade path or rejection.
+  - Rollback: failed migration leaves the target in its pre-import state.
 - **Windows release acceptance:** a successful round-trip migration test between the web application and the desktop application is required before Windows release acceptance.
 
 ---
