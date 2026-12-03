@@ -2960,3 +2960,12 @@ and all work landed on top of it.
 - **Verified:** gate PASS on Chromium 158.0.8127.0 — 27 states, 0 violations, 31 incomplete (recorded), 44 non-text measurements with minimum 4.59:1, positive control 4/4 including focus-indicator. Node `critical-path-invariants` 19/19; `static-app` 151/151; CI-gate coverage 39 OK. Perf regenerated (10 runs): node 43.4 ms median; cold ready 1121.5 ms; warm 1044.5 ms; search warm 63.1 ms; heap 92.9 MB; all budgets within.
 - **Not changed:** the mutation matrix (29/29) is unaffected by these edits. The gibberish heuristic, the scheduled-purge decision, and the Firefox shard 3 cause remain open.
 - **Not tested here:** Firefox and WebKit locally (CI is the only source for them).
+
+## 2026-12-03 — PR #103 CI: Firefox shard 4 failed on an unchanged browser suite (recorded, cause unproven)
+
+- **What failed:** run `47028583473` on head `d564141`: `browser (firefox shard 4)` (job `143987549496`). All other checks passed, including `accessibility`, `checks`, the Chromium and WebKit shards, and the other Firefox shards.
+- **What it was not:** not a timeout (the step ran about 6.5 minutes against a 9-minute job limit), and not a change in the browser code. `index.html`, `tests/browser-learning.cjs`, `tests/browser-exams.cjs` and `tests/run-browser-suites.sh` are byte-identical between the passing head `4af22ea` (run `47026823560`, shard 4 green) and `d564141`.
+- **Cause:** not identified. The job log and artifact blob hosts were unreachable from this sandbox (`EOF`), and the annotations contain only shard-map messages.
+- **Pattern recorded:** Firefox browser shards have failed twice on this branch's observed runs, each on unchanged browser code (shard 3 on `46583868042`, shard 4 on `47028583473`). This is consistent with a timing-sensitive or runner-dependent flake. It is a hypothesis.
+- **Deliberately not done:** no rerun as a fix, no assertion loosened, no test removed, no `continue-on-error`, no browser coverage reduced. The honest next step is to read the failing step on GitHub and identify the assertion before changing anything.
+- **Effect on the verdict:** `PHASE A IMPLEMENTED — NOT MERGE-READY` remains. Hosted CI is not green on the current head.

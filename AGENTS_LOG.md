@@ -2150,3 +2150,11 @@ Final state, stated precisely to avoid a self-referential chase:
 5. **Metric correction:** the search settle clock excluded the 50 ms quiet period. The corrected baseline is `docs/perf/PERF_BASELINE_PHASE_A.json` (search warm median 63.1 ms, not 3.3 ms). Entries above that quote 3.3 ms are superseded by this one; they are not edited.
 6. **Re-verified locally:** gate PASS (27 states, 0 violations, 31 incomplete, minimum non-text 4.59:1, positive control 4/4); `critical-path-invariants` 19/19; `static-app` 151/151; CI-gate coverage 39 OK; perf regenerated (rc 0, all budgets within).
 7. **Not done:** no rerun-as-fix; Firefox shard 3 cause still unproven (it passed on `4af22ea`); no manual checks; no scheduled purge; no change to `APP_VERSION`, `DEPLOY_HOLD`, `AGENT.md`, `CHANGELOG.md`, PR #90 or PR #102.
+
+## 2026-12-03 — PR #103 CI check: Firefox shard 4 red on `d564141` (not fixed)
+
+1. Checks on `d564141` (run `47028583473`): all green except `browser (firefox shard 4)` (job `143987549496`, step "Run browser shard (firefox part 4)" failed after about 6.5 minutes; job limit 9 minutes).
+2. Tried the sources in order: failed-step log (`gh run view --log-failed`) → `EOF` from the results receiver; check-run annotations → only the workflow's shard-map messages (capped at 10); artifact `browser-log-firefox-part-4` (705 bytes) → `EOF` from the blob host. None contains the assertion. Not retried.
+3. Verified the change set does not touch the shard's code: `git diff --quiet 4af22ea d564141 -- index.html tests/browser-learning.cjs tests/browser-exams.cjs tests/run-browser-suites.sh` passes.
+4. Recorded in `DESIGN_LOG.md` (same date, separate entry) and in `docs/phase-a/PHASE_A_REPORT.md` §10 with the job URL. No rerun, no loosened assertion, no `continue-on-error`.
+5. Next step for a maintainer: open the job link on GitHub, read the failing assertion, and decide whether the fix belongs in the harness (only if reproducible) or is an environment issue.
