@@ -548205,6 +548205,7 @@ const EN_UI_PATTERNS = [
   [/^(\d+) lượt$/, (_match, count) => pluralCount(count, 'turn', 'turns')],
   [/^(\d+) lượt còn lại$/, (_match, count) => `${pluralCount(count, 'turn', 'turns')} left`],
   [/^(\d{2}\/\d{2}\/\d{4}) · (\d+) thẻ$/, (_match, date, count) => `${date} · ${pluralCount(count, 'card', 'cards')}`],
+  [/^Bỏ qua (\d+) mục không còn trong bộ từ hiện tại\.$/, (_match, count) => `Skipped ${count} ${Number(count) === 1 ? 'item' : 'items'} no longer in the current word set.`],
   [/^(\d+) từ · (.+) · (.+)$/, (_match, count, dur, mode) => `${pluralCount(count, 'word', 'words')} · ${translateUiText(dur, 'en')} · ${EN_UI_TRANSLATIONS[mode] || mode}`],
   [// Session header: "<mode> · N từ đã xếp · M lượt còn lại".
    /^(.+) · (\d+) từ đã xếp · (\d+) lượt còn lại$/, (_match, mode, queued, remaining) =>
@@ -549249,7 +549250,11 @@ export function senseViewEntry(entry, selection) {
 // touches `progress`, and never changes a learning state.
 export function filterVocabularyByCefr(vocabulary, selection) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
-  return entries.filter(entry => entryMatchesCefr(entry, selection));
+  // PERF: normalise the selection once for the whole pass. The result is the same
+  // as normalising per sense because sanitizeCefrSelection is idempotent (tested),
+  // and per-sense normalisation was the largest JS cost in the cold-start profile.
+  const normalized = sanitizeCefrSelection(selection);
+  return entries.filter(entry => entryMatchesCefr(entry, normalized));
 }
 
 // The sense-filtered view every learning consumer draws from: an in-scope
@@ -551323,12 +551328,17 @@ export function validateImportPayload(payload, validIds = null) {
   }
   if (payload.app !== 'chuyen-anh-flashcard' || payload.version !== 1) throw new Error('Tệp sao lưu không đúng phiên bản của Chuyên Anh.');
   if (!payload.progress || typeof payload.progress !== 'object' || Array.isArray(payload.progress)) throw new Error('Bản sao lưu thiếu tiến độ học hợp lệ.');
+  // DEF-01: an entry for a word that is no longer in the deck is not part of
+  // what will be restored, so it is skipped and counted before it is validated.
+  // Entries for current words keep the full fail-closed check below.
   const progress = {};
+  let skippedUnknownIds = 0;
   for (const [id, value] of Object.entries(payload.progress)) {
+    if (validIds && !validIds.has(id)) { skippedUnknownIds += 1; continue; }
     if (!value || typeof value !== 'object' || !VALID_STATES.has(value.state)) throw new Error(`Tiến độ của từ ${id} không hợp lệ.`);
     const sanitized = sanitizeProgress(value, id);
     if (!sanitized) throw new Error(`Tiến độ của từ ${id} không hợp lệ.`);
-    if (!validIds || validIds.has(id)) progress[id] = sanitized;
+    progress[id] = sanitized;
   }
   if (!Array.isArray(payload.favorites) || payload.favorites.some(id => typeof id !== 'string')) throw new Error('Danh sách yêu thích phải là một mảng chuỗi.');
   if (!Array.isArray(payload.history)) throw new Error('Lịch sử phiên học không hợp lệ.');
@@ -551364,6 +551374,7 @@ export function validateImportPayload(payload, validIds = null) {
   // configuration and unlocked badges instead of silently wiping them.
   return {
     progress,
+    skippedUnknownIds,
     prefs: { ...importedPrefs, sessionSize: Number(importedPrefs.sessionSize) },
     favorites: new Set(validIds ? payload.favorites.filter(id => validIds.has(id)) : payload.favorites),
     history: history.slice(-HISTORY_LIMIT),
@@ -558389,9 +558400,12 @@ export async function createApp(root) {
         renderShell();
         return;
       }
-      toast(keptBlocks
+      const skippedNote = imported.skippedUnknownIds
+        ? ` Bỏ qua ${imported.skippedUnknownIds} mục không còn trong bộ từ hiện tại.`
+        : '';
+      toast((keptBlocks
         ? 'Đã khôi phục tiến độ từ bản sao lưu cũ; cấu hình phiên học và danh sách từ khó trên thiết bị được giữ nguyên.'
-        : 'Đã khôi phục tiến độ từ bản sao lưu.', 'success');
+        : 'Đã khôi phục tiến độ từ bản sao lưu.') + skippedNote, 'success');
       recordTelemetry('backup', 'import-ok', { progressRows: Object.keys(imported.progress || {}).length });
       renderShell();
     } catch (error) {

@@ -254,6 +254,23 @@ test('import: a progress entry with an unknown state is refused and names the it
   assert.throws(() => app.validateImportPayload(payload), /Tiến độ của từ syn-word-1 không hợp lệ/);
 });
 
+test('DEF-01: a malformed progress entry for a word outside the current deck is skipped and counted, not fatal', () => {
+  const ids = new Set(['w1', 'w2']);
+  const payload = { app: 'chuyen-anh-flashcard', version: 1, favorites: [], history: [], streak: { current: 0, longest: 0, lastDate: null },
+    progress: { w1: { id: 'w1', state: 'review', interval: 3, ease: 2.5, correctCount: 1, wrongCount: 0, streak: 1, nextReview: T0 },
+                 'removed-word-999': { state: 'bogus' } } };
+  const r = app.validateImportPayload(payload, ids);
+  assert.deepEqual(Object.keys(r.progress), ['w1'], 'the current word is restored');
+  assert.equal(r.skippedUnknownIds, 1, 'the skipped entry is reported, not silently dropped');
+});
+
+test('DEF-01: a malformed progress entry for a CURRENT word is still refused (fail-closed kept)', () => {
+  const ids = new Set(['w1']);
+  const payload = { app: 'chuyen-anh-flashcard', version: 1, favorites: [], history: [], streak: { current: 0, longest: 0, lastDate: null },
+    progress: { w1: { state: 'bogus' } } };
+  assert.throws(() => app.validateImportPayload(payload, ids), /Tiến độ của từ w1 không hợp lệ/);
+});
+
 test('import: a payload over the 4 MiB bound is refused before per-word work', () => {
   const big = { app: 'chuyen-anh-flashcard', version: 1, progress: {}, pad: 'x'.repeat(4 * 1024 * 1024 + 10) };
   assert.throws(() => app.validateImportPayload(big), /quá lớn \(giới hạn 4 MiB\)/);

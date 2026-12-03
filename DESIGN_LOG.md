@@ -3046,3 +3046,29 @@ and all work landed on top of it.
 - **Decision (engineering, within the mandate):** the source is modular ES modules; the production artifact remains one self-contained offline `index.html`, produced by a deterministic build. This keeps the deployment contract (`deploy.yml` publishes only `index.html`, gated by `DEPLOY_HOLD`), offline behaviour and the no-network/no-dependency runtime rule. Multi-file runtime delivery is not adopted unless a measured benefit justifies it and the offline workflows are tested.
 - **Process note:** `DESIGN_LOG.md` is 514 KB. This session read the design-intent section, the Phase A entries of 2026-12-03, and every entry that states a single-file, deploy-gate or offline constraint, found by search. The full file was not read line by line; that limit is stated here and in the final report.
 - **Starting state:** PR #103 head `6274632` (CI run `47106638992`, 17/17 success). Local checkout re-aligned to that head after the environment was re-provisioned on `main` `2035df8`; working tree clean.
+
+## 2026-12-03 — Phase A mandate work: DEF-01, DEF-05, SEC-01 closed in source; one measured optimisation; DEF-04 not closed
+
+- **Type: IMPLEMENTATION + MEASUREMENT.** Scope per the owner's Phase A mandate. No merge, tag, release, deploy, `APP_VERSION` or `DEPLOY_HOLD` change. `index.html` remains the single deploy artifact. Source modularisation has **not** been done yet (see "Not done").
+- **DEF-01 (import rejected valid backups): fixed.** Reproduced first: a backup with a valid current entry and one malformed entry for a word outside the deck was refused whole. `validateImportPayload` now skips entries whose IDs are not in the current deck **before** validating them, counts them (`skippedUnknownIds`), and reports the count in the success toast (EN pattern added). Entries for current IDs keep the full fail-closed check; a test pins that a malformed current entry is still refused. Tests: `tests/critical-path-invariants.test.js` 22→24.
+- **DEF-05 (readiness counts hand-maintained): fixed.** New `scripts/readiness_counts.py` runs the real suites and rewrites the checklist's Node row from measured totals; `--check` fails on a stale value (negative control verified: a wrong number returns rc=1). Current measured total: **348/348** (the Node suites, including the new SEC-01 suite).
+- **SEC-01 (31 `innerHTML` sites): classified and gated, not fully proven.** Added `tests/sec01-html-escaping.test.js` (8 tests): hostile payloads through the exported escaper, highlighter and CEFR badge renderers, and a static check that every data field in the two unexported renderers reaches output only through `escapeHtml`. Negative control verified (removing one `escapeHtml` fails the suite). The **internal** templates are checked statically, not behaviourally, because they are not exported; that limit is stated rather than exported around.
+- **DEF-04 (CI root cause): NOT closed.** Hosted history on this branch: 16 of 17 jobs have passed on every recent head; the one cancelled run (`662362c`, webkit shard 3) ran 5m56s against a 9-minute limit. Current head `0764e9d` ran all 17 jobs green, each browser shard about 2m58s. The job log was not retrieved, so the cause of the cancellation is **unproven**. No timeout was raised and no test was weakened.
+- **Measured optimisation (one bottleneck):** `filterVocabularyByCefr` re-normalised the CEFR selection once per sense. Profiling (Chromium 158, 2-CPU sandbox) showed `sanitizeCefrSelection` / `senseMatchesCefr` among the top JS costs. The selection is now normalised once per pass; `sanitizeCefrSelection` is idempotent (checked on 11 inputs), so output is unchanged. `static-app` 151/151.
+- **Before / after (same environment, 10 runs each, `scripts/perf_protocol.mjs`, Chromium 158.0.8127.0, Linux x64 2 vCPU, 3.9 GB):**
+
+| Series | Before median / p95 (ms) | After median / p95 (ms) |
+|---|---|---|
+| Cold ready | 1120 / 1255 | 1110 / 1169 |
+| Warm ready | 1017.5 / 1176 | 1021 / 1070 |
+| Search cold | 72 / 83.6 | 72.7 / 81.4 |
+| Search warm | 63.3 / 70.8 | 63 / 71.8 |
+| Learn step | 18 / 33.4 | 16.7 / 33.3 |
+| Learn session open | 40.1 / 134.6 | 42.7 / 75.9 |
+| Heap (MB) | 85.3 / 92.9 | 77.6 / 98.2 |
+| Node parse | 45.8 / 61.2 | 43.1 / 51.7 |
+
+- **Honest reading.** The cold-start change is **within noise** (−0.9% median). The clearest gain is heap median (−9%). The **20% target was not reached**. Cold start is dominated by native HTML parsing of the 28 MB file (profile: `(program)` ~496 ms of ~1,130 ms sampled), so reducing the JS filter cost cannot deliver 20% alone.
+- **Payload.** Embedded data is 28,166,224 of 28,280,948 bytes (~99.6%): vocabulary 15.76 MB, exam archive 10.85 MB, phrases 0.83 MB, module 0.73 MB. Pure `JSON.parse` of the three data blocks costs about 113 ms in Node, so parse of the data itself is not the whole story.
+- **Environment note.** The earlier `/tmp` harness was gone. Chromium 158 was restored from `@sparticuz/chromium@158.0.0` (npm) with its bundled `al2023` libraries, because the Playwright CDN is blocked. The figures are from this sandbox only and are not device claims.
+- **Not done (stated, not claimed):** source modularisation of `index.html` into ES-module source files with a deterministic build; the larger reduction of the parse cost on the critical path; Exam per-turn latency; 30-minute memory growth; Firefox/WebKit local runs; any low-end device measurement.
