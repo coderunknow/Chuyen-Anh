@@ -3080,3 +3080,16 @@ and all work landed on top of it.
 - **`scripts/build_app.py`:** writes `index.html` deterministically. `--check` fails when the output does not match the sources. Verified: a write reproduces the committed file byte-for-byte; two consecutive builds give identical SHA-256; a source edit makes `--check` return 1 and restoring it returns 0. `ci.yml` runs `build_app.py --check` in the vocabulary sync step.
 - **Not done:** `src/app/main.js` is still one 12,000-line module. Splitting it into ES modules with explicit imports and exports is the next step. It is not claimed here. The data-generator scripts still write `index.html` directly; they are consistent with the build only because they write the same data the build reads.
 - **Behaviour:** `index.html` is byte-identical to the previous head, so no runtime behaviour changed in this step.
+
+## 2026-12-03 — Source modularisation: `src/app` split into 27 ES modules; build concatenates them into the single offline script
+
+- **Type: IMPLEMENTATION (architecture).** Owner's Phase A mandate authorizes real source modularisation. This entry completes the module split that the previous entry had left open.
+- **What changed:** the 11,452-line application module is now 27 ES modules under `src/app/` (`core`, `ui`, `i18n`, `domain`, `storage`, `services`, `exam`, `app`), listed in order in `src/app/modules.json`. Each module has real `import`/`export` statements. The cut points are top-level statement boundaries, and the modules keep the original order. Imports were generated from which top-level names each module references, so the graph is explicit in source.
+- **Why the shipped output is still one script:** the deliverable is one self-contained offline `index.html` (`deploy.yml` publishes only that file, and the offline/no-network rule still applies). `scripts/build_app.py` concatenates the modules in manifest order and drops the import lines, so every module shares one scope in the output, as the original file did.
+- **Verification (all on this change):**
+  - Normalized content check: removing the generated imports and the added `export` keywords gives back the original non-blank lines exactly (10,949 = 10,949).
+  - `scripts/check_app_modules.mjs`: every module links and evaluates as a real ES module in Node (27/27). A missing export or init-order error fails with the module name.
+  - `build_app.py --check`: `index.html` matches the sources. Added to `ci.yml` and `deploy.yml`, with the module check.
+  - Node suites: 348/348. Python unit suite: 360 run, OK, 9 skipped (same environment skips). Gate tests: 131/131.
+  - Browser suites on Chromium 158: learning and exams, PASS, with WCAG axe and offline `file://`.
+- **Not done / limits:** `createApp` (about 3,450 lines, one closure over the UI state) is still one module. Splitting it needs state moved into explicit stores, and that is the next step. The inlined shipped script is about 1 KB larger because of the new module comments and the `export` keywords. Its performance was not re-measured in this entry; no performance claim is made for the split.

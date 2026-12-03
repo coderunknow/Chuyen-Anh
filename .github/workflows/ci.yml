@@ -148,6 +148,7 @@ jobs:
           python scripts/rc4_vocabulary_audit.py --check
           python scripts/audit_exam_provenance.py --check
           python scripts/build_app.py --check
+          node scripts/check_app_modules.mjs
 
       - name: Run Python unit tests
         # The suite's own dependencies are declared in tests/requirements.txt

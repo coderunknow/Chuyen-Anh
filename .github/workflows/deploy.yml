@@ -127,6 +127,8 @@ jobs:
           python scripts/vocabulary_evidence_review.py --check
           python scripts/rc4_vocabulary_audit.py --check
           python scripts/audit_exam_provenance.py --check
+          python scripts/build_app.py --check
+          node scripts/check_app_modules.mjs
 
       - name: Run Python unit tests
         # Same declared dependency as ci.yml (tests/requirements.txt).
