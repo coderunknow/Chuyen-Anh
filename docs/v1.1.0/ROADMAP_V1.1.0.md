@@ -1,0 +1,415 @@
+# Chuyên Anh — v1.1.0 Implementation Roadmap (revision 2)
+
+**Product:** Chuyên Anh — offline flashcard and grade-10 specialised English entrance-exam practice
+**Repository:** `https://github.com/coderunknow/Chuyen-Anh`
+**Planning PR:** #103 (`arena/fd7bda2b-chuyen-anh`, open, unmerged). Source package: PR #102 (`arena/f399620a-chuyen-anh`, head `c8f19fec`, not modified).
+**Baseline:** `main` = `2035df820004fa3532a3c1092c790b99435be903`; current stable release `v1.0.0` (tag `ed505747…` → commit `d9731a2`, GitHub Release #463461055, Pages deployment `8185529764`).
+**Current Phase A head on PR #103:** `7af810b` (Phase A code, unchanged by this document).
+**Status:** planning only. This revision changes no production code, data, tag, release, or deployment.
+
+---
+
+## 1. What this package is, and how to read it
+
+Nine planning documents live in `docs/v1.1.0/`. Supporting evidence lives in `docs/v1.1.0/evidence/`: a requirements traceability matrix, a cross-document consistency checker, reproducible benchmarks, and UX prototypes. The evidence folder is not a planning document; the nine-document structure is approved (answer 78).
+
+| Document | Purpose |
+|---|---|
+| `ROADMAP_V1.1.0.md` (this file) | Phases, workstreams, dependencies, critical path, release classification, gates |
+| `PRODUCT_SPEC_V1.1.0.md` | Audiences, journeys, functional and non-functional requirements |
+| `ARCHITECTURE_PROPOSAL_V1.1.0.md` | Architecture options, benchmark-gated decisions, platform packaging, sync design |
+| `TECHNICAL_DEBT_AUDIT.md` | Verified defects, strategic evaluations, optional improvements (classified separately) |
+| `PERFORMANCE_AUDIT.md` | Measured baseline, payload analysis, budgets, measurement protocol |
+| `UX_ACCESSIBILITY_AUDIT.md` | UX findings, Classic and Studio redesign, prototype comparison, WCAG 2.2 AA verification |
+| `CONTENT_QUALITY_PLAN.md` | Provenance, copyright, exam engine profiles, mock composition, vocabulary, external exams |
+| `RISK_REGISTER.md` | Risks with owners, phases, and contingencies |
+| `DECISIONS_PENDING.md` | Owner decisions, delegated engineering decisions, and their gates; full history preserved |
+| `evidence/REQUIREMENTS_TRACEABILITY.md` | Every recorded answer and requirement mapped to document, phase, acceptance criterion, and status |
+| `evidence/check_planning_package.py` | Automated cross-document checks (run it before each commit) |
+
+**Evidence convention:** every factual claim cites a repository path, a measured result, a GitHub record, or an external source with an access date. Unverified statements are marked `(unverified)`. Recorded owner answers are cited by number. Answers 2–38 and 80 are not present in the source available to this package; nothing is attributed to them (DP-20).
+
+---
+
+## 2. Readiness levels
+
+| Level | Meaning | Status of this PR |
+|---|---|---|
+| Planning readiness | Documents are consistent, requirements traced, decisions and gates explicit | Addressed by this revision; checked by `check_planning_package.py` and the traceability matrix |
+| Implementation readiness | A phase's entry criteria are met and its exit criteria verified | Not claimed for any phase except Phase A's in-progress work on PR #103 |
+| Release readiness | The release-blocking set in §7 passes §10.3 | Not claimed |
+
+A documentation PR is not held to implementation standards, and the planning set is not described as release-ready.
+
+---
+
+## 3. Baseline: verified repository state
+
+| Item | Verified value | Source / method |
+|---|---|---|
+| `index.html` | 28,280,948 bytes (28.3 MB); 97.0% embedded data, 2.6% application script | `evidence/benchmarks/results/payload_breakdown.json` (static byte count) |
+| `APP_VERSION` | `'v1.0.0'`; `DEPLOY_HOLD` = `v1.0.0` | `index.html`; `DEPLOY_HOLD` |
+| Vocabulary | 8,852 entries (8,112 headwords + 740 merged rows); 8,928 senses: `source_supported` 3,174 · `cross_validated` 1,670 · `disputed` 2,238 · `editorial_estimate` 1,846 | `data/vocabulary.json` aggregation |
+| Phrases | 1,094 | `data/phrases.json` |
+| Exam records | 106; questions 6,708 (5,155 scored, 1,553 exempt); listening 868; writing/open-ended 158 exempt | `data/exam-answer-keys.json` aggregation |
+| Confidence | HIGH 0 · MEDIUM 4,281 · LOW 1,031 · VERY_LOW 1,396 | `data/exam-answer-keys.json` |
+| Official answer keys cross-checked | 0 | `docs/exam-provenance-audit.md` |
+| Anomalous questions | 937 unique questions; 1,133 summed category occurrences (a question can have several categories) | `docs/exam-anomaly-classification.json` |
+| Tests on `main` | Python 360 OK, 9 skipped; Node `static-app` 151 pass | `python -m unittest discover -s tests -p 'test_*.py'`; `node --test tests/static-app.test.js` |
+| Phase A evidence on PR #103 | Mutation matrix 29/29 killed (curated critical paths); WCAG 2.2 AA axe gate, 0 violations on 27 states; perf protocol runs (see `PERFORMANCE_AUDIT.md`) | PR #103 body and `docs/phase-a/PHASE_A_REPORT.md` |
+| Hosted CI on PR #103 | Head `33bd7ba`: 17/17 checks passed. Head `d564141`: Firefox shard 4 failed (cause not proven). Heads `1fd1cc6` and `7af810b`: not verified in this revision | `gh run` records; see Phase A exit gate |
+| PR #90 | OPEN, head `b609997`, base `main`, `mergeStateStatus: DIRTY` | `gh pr view 90` (checked 2026-12-03) |
+
+**Content-statistic consistency:** 1,846 `editorial_estimate` senses is authoritative (the older 1,945 figure is stale). The four evidence classes sum to 8,928. The 937 vs 1,133 figures measure different things and are both correct.
+
+**Stale baseline statements corrected in this revision:** the earlier roadmap named PR #102 as the session branch and described PR #102 as merge-ready. PR #102 is the source package; PR #103 is the working PR.
+
+---
+
+## 4. PR #90 (owner decision DP-01)
+
+PR #90 stays **open, unmerged, and unchanged**. The owner answered "Keep it as it". This roadmap does not close, merge, or edit it. Its intent is covered by merged PR #91 (`d9731a2`). Its diff is not redundant: it would remove release-gate functions from `scripts/app_release_gate.py`, hardcode `version == 'v1.0.0'`, and delete `audit/v100/stable-rebuild/` evidence. Any future merge requires separate review (risk R-01).
+
+---
+
+## 5. Requirements reconciled with the original answers
+
+The full mapping (answer → requirement → document → phase → acceptance → status) is in `evidence/REQUIREMENTS_TRACEABILITY.md`. The summary below is the planning basis.
+
+**Accounts, privacy, sync (answers 48–54).** Accounts are optional. Learning works fully signed out. Sign-in exists only to enable synchronisation. Supabase and Vercel are reused only after an infrastructure and security audit with a documented rollback (answer 50). Synchronisation covers all meaningful user-owned data (answer 51): learning progress, phrase progress, favourites, flags, settings, exam results, and exam history. Account controls: export all data, delete account and cloud data, sign out of all devices, sync status and history (answer 53). Privacy principles (answer 54) apply.
+
+**Sync is not last-write-wins across the board.** Each data class uses its own rule (§9.F and `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7):
+- Review and learning events are append-only, with client-generated IDs and idempotent upload.
+- Exam attempts are write-once after submission; they are immutable records with an attempt ID.
+- Favourites and flags are sets with add/remove tombstones.
+- Preferences and settings are per-field, using last-write-wins only with a hybrid logical clock for those fields.
+- Any record that can diverge in meaning (for example, a scheduler state edited on two devices) is resolved by replaying events, not by overwriting the record.
+
+**Exam Engine and external exams (answers 55–60).** One engine supports separate profiles for grade-10 Chuyên Anh, IELTS Academic, IELTS General Training, TOEFL, and VSTEP. Each profile separates question types, section structure, timer, scoring, and grading policy. IELTS covers all four skills and a simulation mode. IELTS Writing is excluded unless reliable assessment can be justified, and the reason is recorded. Legal content only; otherwise metadata and source links (answer 57). Other exam systems only when technically and legally feasible.
+
+**Mock exams (answer 60).** Three composition modes, all required: random across papers; by skill and difficulty; authentic structure and ratios.
+
+**Timer (answer 61).** Authentic duration by default; custom duration; timer can be disabled; per-section remaining time; pause and resume; automatic submission on expiry.
+
+**Scoring (answer 62).** Scoring semantics change only with demonstrable accuracy gains plus regression and migration tests.
+
+**Content (answers 64, 65, 67; session requirements).** Vietnamese glosses are natural and real. Invented phonetic substitutes are removed or flagged, never replaced by invention. Each sense has a simple English definition and an advanced usage note. CEFR changes need content evidence (answer 67 delegates the analysis). No new headwords. Phrase-bank priority: idioms and phrasal verbs. Exam material prioritises 2020 onwards (session requirement; the owner answer that set this is not traced in the source available here — see DP-20). Provenance and copyright/redistribution status are separate properties. Existing logo is reused.
+
+**Design and personalisation (answers 68, 69, 71–73).** Classic and Studio are both retained and comprehensively redesigned. The redesign is chosen from 2–3 prototypes compared on the same tasks (§9.B). Gamification rewards genuine recall, not answer volume; purposeful animation only; no daily-streak pressure; XP never shown as a skill level; every component individually toggleable. Personalisation may go deep, but changes need evidence that the new algorithm beats the current one, and the learner keeps control.
+
+**Platforms and updates (answers 40–47, 74).** Windows: `.exe` and `.msi` in the GitHub Release, plus a portable build; the agent chooses the framework. Native packages across platforms where feasible (answer 41). Android: the agent chooses the product with the lowest RAM use and highest stability (answer 45); a low-end device is available (answer 74) but its model, Android version, and RAM are not supplied (DP-04). Updates notify, the user downloads, and installation happens only after permission (answer 44). Code signing is researched, and spending needs owner approval (answer 43). TypeScript only if benefit and migration cost are shown (answer 46).
+
+**Accessibility (answer 75).** WCAG 2.2 AA target. Three verification layers, all required: automated scan; manual keyboard and accessibility testing; manual screen-reader testing. A passing axe scan is not conformance.
+
+**Declined (answers 76, 77).** The owner declined the extra stress-test scenarios; they are not requirements. The owner declined making v1.0.0 data migration a merge precondition; it is not a gate. Functional correctness, backup, validation, user confirmation, and rollback remain required wherever stored data changes (§8.3).
+
+**Delegated and authorised work (answers 67, 79).** The agent may choose technology and build prototypes and benchmarks, provided production is untouched.
+
+---
+
+## 6. Scope exclusions (explicit)
+
+Unless a documented dependency arises:
+- No new vocabulary headwords. Phrase-bank additions are allowed.
+- No new exercise types beyond the existing eight, except the exam formats in §9.C.
+- No teacher or classroom management.
+- No forced accounts, forced sync, forced gamification, or forced animation.
+- No silent collection of learner data. Telemetry remains opt-in and separate.
+- No content distribution without permission. No official labels without primary-source evidence.
+- No copying another product's protected design or assets.
+- No scoring change without evidence and regression tests.
+- No statistics without actionable educational value.
+
+These are constraints, not deferrals. Cloud sync, the external exams, the redesign, and the native packages are in v1.1.0 scope (§7 classifies their release status).
+
+---
+
+## 7. Release classification and the DP-19 recommendation
+
+Every approved feature has one release class:
+- **Release-blocking:** must pass before v1.1.0 is released.
+- **Release-optional:** in v1.1.0 scope; ships in v1.1.0 only if its gate passes; otherwise it moves to the first v1.1.x update with its acceptance criteria unchanged and the change recorded.
+- **Post-release:** research or evidence-dependent work that cannot be justified for v1.1.0; not a v1.1.0 deliverable unless evidence arrives.
+
+DP-19 asks the owner whether Phases E and F block release. The agent's recommendation, with justification, follows. If the owner does not decide, this recommendation applies; no feature is removed from scope.
+
+| Work | Class | Justification (value · dependencies · complexity · maintenance · regression risk) |
+|---|---|---|
+| A (foundation: tests, a11y gate, perf protocol, debt fixes, privacy audit) | Release-blocking | Trust base for every change; low dependency count; low regression risk when tests are narrow |
+| B1–B4 (redesign, PWA + offline, accessibility verification) | Release-blocking | Highest user value; the PWA is the prerequisite for Android and offline use; large regression surface, so covered by the three-layer verification |
+| B5 (performance budgets set from measurement) | Release-blocking | Budgets must be measured before they are enforced |
+| C1–C6 (provenance; vocabulary and phrase quality; listening and explanations; Exam Engine core with the Chuyên Anh profile; three mock modes; filters and timer) | Release-blocking | The core exam-practice product; mock modes, timer, and filters are explicitly required (answers 60–61); content rights are an existing obligation |
+| C7–C8 (external-exam feasibility, IELTS/TOEFL/VSTEP profiles) | Release-optional | In scope (answers 55–57, 59), but depends on source rights (DP-09a) and a Writing decision; ships only for sources and skills that pass C7 |
+| D1 (export/import, versioned format, validation) | Release-blocking | Data safety for any stored-data change and for the desktop packages; not a legacy-data guarantee (answer 77) |
+| D2 (Android TWA) | Release-blocking | Priority platform (answer 45); depends on B3 and HTTPS |
+| D3 (Windows `.exe`, `.msi`, portable) | Release-blocking | Explicit objective (answers 40–41); depends on D1 and the signing decision (DP-02) for public release |
+| D4 (update notify-then-install) | Release-blocking | Required by answer 44 for every shipped platform |
+| D5 (macOS, Linux, iOS packages) | Release-optional | Each target needs its own build host, install test, and (for macOS/iOS) paid enrolment; ship only the targets that pass |
+| E1–E2 (per-component toggles; gamification with default off) | Release-optional | Low complexity; default-off reduces regression risk; can ship without the other E items |
+| E3 (personalisation signals with visible evidence) | Release-optional | Depends on review-history quality; shipped only as dismissible, evidence-labelled signals |
+| E4 (scheduler change) | Post-release | No learner-usage data exists in the repository, so an improvement over the current scheduler cannot be shown (DP-24); an unproven change would breach answer 73 |
+| F1–F5 (optional accounts, opt-in sync, controls, privacy, infrastructure audit) | Release-optional | In scope (answers 48–54). Highest privacy and infrastructure risk. Ships in v1.1.0 only if the two-device tests, deletion test, and infrastructure audit pass; otherwise it is the first v1.1.x item. The core app works fully offline without it |
+
+**Why not everything blocks:** making sync, the scheduler, and the macOS/iOS targets release-blocking would couple the core learning release to infrastructure, paid enrolment, and unproven algorithms. None of that is needed for the offline learning product that answers 1 and 48 describe. The recommendation keeps every feature in scope and makes each one's gate explicit.
+
+---
+
+## 8. Architecture and platform strategy (summary)
+
+Full detail: `ARCHITECTURE_PROPOSAL_V1.1.0.md`.
+
+### 8.1 Web core
+- Keep `index.html` as the deployable unit. Add a PWA manifest and service worker as static assets next to it. Update the static-app rules explicitly to permit those assets (B3).
+- Measured finding (`evidence/benchmarks/results/payload_breakdown.json`): the file is 97.0% embedded data (vocabulary 55.7%, exam 38.3%, phrases 2.9%) and 2.6% application script. Parsing the embedded JSON takes a median of about 51 ms in desktop Chromium (sum of per-block medians). The application script parse is about 40 ms in Node (`PERFORMANCE_AUDIT.md`). Cold ready is about 820–1,120 ms. Parse time is therefore a small part of startup, and the unexplained remainder needs a trace-level profile (B5).
+- Consequence for DP-12: the modularisation question concerns data delivery more than code layout. Splitting code into modules does not address the measured payload. Data-delivery options (lazy-loaded data, service-worker caching of data chunks) change the offline and single-file contract and are evaluated in B6 before any change.
+
+### 8.2 Android
+- Primary: Trusted Web Activity (TWA) built with Bubblewrap or PWABuilder. The web app is reused. A website content update needs no new package; a wrapper update does. Requires HTTPS (GitHub Pages) and `/.well-known/assetlinks.json`.
+- Alternative: Tauri 2 Android, evaluated only if the TWA route is blocked (D6 spike).
+- Google Play distribution is a $25 one-time fee plus eligibility checks (`(unverified)` for current terms; re-verify before spending; DP-02-style owner approval applies).
+
+### 8.3 Windows, macOS, Linux, iOS
+- Windows: Tauri 2 with WebView2. Outputs: NSIS `-setup.exe` (cross-buildable), WiX `.msi` (Windows host only), portable build. Minimum OS: Windows 10 (Tauri 2 platform table; verified on a tested Windows version before the floor is claimed). Electron is the fallback only if measured WebView2 limitations block the app.
+- macOS: Tauri 2 `.app` and `.dmg`. Notarisation is required for distribution outside the App Store (Apple Developer Program listed at USD 99/year; `(unverified)` current price; re-verify before spending).
+- Linux: AppImage, `.deb`, `.rpm` (Tauri 2; webkit2gtk-4.1).
+- iOS: Tauri 2 iOS needs a macOS build machine and Apple developer membership; highest maintenance cost.
+- Research, feasibility, and prototype builds for every platform are allowed now. Public distribution and paid enrolment need owner approval (DP-14a).
+
+### 8.4 Data migration and rollback (answer 77)
+- Not a merge precondition. A user's existing web-origin data is not guaranteed to move automatically to a desktop app (separate storage origins).
+- Required and gating: (a) the desktop app must start correctly with empty storage; (b) a user-initiated versioned export and validated import (D1); (c) every schema change this release introduces has a migration with tests and a documented rollback; (d) no change may silently delete user data.
+- Optional, not gating: an automatic one-time import from the web app into a desktop app.
+
+---
+
+## 9. Phases, workstreams, dependencies
+
+Phase letters are kept for traceability. The structure changed: workstreams that are independent now run in parallel, and each approved feature sits in exactly one workstream.
+
+### Critical path
+
+```
+A1–A3 (test/CI, a11y gate, perf protocol)
+  └─► B1 (prototype decision: DP-17) ─► B2 (redesign) ─► B3 (PWA + offline) ─► D2 (Android TWA)
+                                              │                  └────────► D3 (Windows packages, with D1 and D4)
+                                              └─► C4–C6 UI integration (exam setup/execution/review screens)
+Release candidate = all release-blocking workstreams verified in §10.3.
+```
+
+The longest chain is A → B2 → B3 → D2/D3. Everything else either runs in parallel or joins at the integration points.
+
+### Parallel tracks (start without waiting for each other)
+- **Track 1 (foundation):** A1–A5. Starts now.
+- **Track 2 (content):** C1 schema, C2 vocabulary and phrase audits, C3 listening and explanations, C7 external-exam research. None of these depend on the redesign; they depend only on the schema.
+- **Track 3 (engine):** C4 Exam Engine core for the Chuyên Anh profile. Depends on the C1 schema; its screens wait for B2.
+- **Track 4 (platform spikes):** D0 spikes (Tauri Windows prototype, TWA manifest build, Tauri macOS/Linux/iOS feasibility notes). Non-distributable; no spend.
+- **Track 5 (sync design):** F0 data-model and conflict prototype in a test harness. Starts once the exam-result schema from C4 is frozen; it does not wait for the redesign.
+- **Track 6 (personalisation design):** E0 evidence protocol and simulation harness on existing review data. No UI until B2.
+
+### Phase A — Reliability and engineering foundation (P0, release-blocking)
+
+Goal: a trustworthy base for every later change. Protects learning, grading, scheduler, and exam correctness.
+
+- **A1 Test effectiveness and CI reliability.** Curated critical-path mutation testing (done on PR #103: 29/29 killed, curated matrix, not whole-program). Separate fast correctness checks from browser benchmarks. No flaky tests in the release gate. Intermittent Firefox shard 4 failure (`d564141`) is unresolved and must be explained, not hidden by reruns.
+- **A2 Accessibility gate (automated layer).** axe-core WCAG 2.2 AA ruleset on core states; blocking in CI (done on PR #103 for 27 states). Automated results are one of three layers (§10.3), not a conformance claim.
+- **A3 Performance measurement protocol.** Reproducible browser protocol (median and p95 over repeated runs) plus the payload experiment (done in `evidence/benchmarks/`). Open item: decompose the cold-ready time (832 ms median in the committed baseline; 1121.5 ms in an earlier run) with a trace (Chromium tracing) so the remaining ~95% of startup is attributed. Budgets stay provisional until measured on at least one desktop and one low-end device.
+- **A4 Technical-debt remediation.** Only verified defects (`TECHNICAL_DEBT_AUDIT.md` §1), each with a regression test and no behaviour change without evidence.
+- **A5 Privacy, telemetry, storage integrity, and rollback audit.** Telemetry scope and retention wording (done on PR #103; no scheduled purge, per the owner's instruction). Storage-integrity and rollback design documented for D1 and F.
+- **A6 Documentation refresh.** `HANDOFF_NEXT_AGENT.md` marked superseded with a current pointer (done on PR #103).
+
+Entry: roadmap approved (planning). Exit criteria:
+- All Python and Node suites green; no new flaky tests; the Firefox shard failure is root-caused or the gate is documented as blocked.
+- Axe gate present and blocking; the three-layer WCAG verification plan is written and its manual layers are scheduled.
+- Performance protocol reproducible; budgets marked provisional; the cold-ready decomposition is recorded.
+- Verified P0 defects closed or explicitly accepted with evidence.
+- Privacy wording matches code behaviour, pinned by a test.
+
+### Phase B — Web experience, PWA, offline (P0, release-blocking)
+
+Goal: redesign the whole application, prioritising examination workflows and reduced scrolling. Keep Classic and Studio, both redesigned (answer 68).
+
+- **B1 UX prototypes and direction (DP-17).** Three interactive prototypes of the exam setup screen were built and measured with the same tasks (`evidence/prototypes/`, `evidence/benchmarks/results/prototype_tasks.json`). Results: all three pass the axe WCAG 2.2 AA scan with 0 violations; all tasks can be completed by keyboard alone; the control-first layouts need no scrolling at 390×844 or 1280×800 when explanatory content sits below the controls. Interaction count differs: stacked and two-column 3 interactions per task; stepper 6. Placement of explanatory content drives scroll (an exploratory run, not saved as a results file, with content above the controls required 396–1,060 px across the three layouts). The owner chooses the direction (DP-17); the agent recommends the control-first stacked layout (prototype A) for the exam setup, with the stepper retained as a mobile option if the owner wants step-by-step guidance.
+- **B2 Redesign implementation.** Navigation, dashboard, learn session, exam setup/execution/review screens, vocabulary and phrase learning, listening, statistics, progress, settings. Exam setup, execution, and review are separate screens. Depends on B1 (DP-17) and on A2.
+- **B3 PWA and offline.** Web manifest, service worker, caching, versioned cache, quota handling, and recovery. The service worker must not leave a user with an unusable app after a failed update. Offline launch verified after warm-up. Depends on the static-app rule update.
+- **B4 Accessibility verification (three layers).** Automated layer: extend the A2 gate to the redesigned screens. Manual keyboard and accessibility layer: full keyboard path, focus visibility, focus order, reflow at 320 CSS px, text scaling, target size (24×24 CSS px minimum). Manual screen-reader layer: at least one desktop and one mobile screen reader on core flows, recording announcements of state, errors, and session progress. No conformance claim until all three layers are recorded.
+- **B5 Performance budgets from measurement.** Trace-level startup decomposition (from A3); budgets set from desktop and low-end device measurements. Node and browser measurements reported separately.
+- **B6 Architecture benchmark (DP-12, DP-13).** Candidates: current single file (baseline); modular source built back into one self-contained HTML; modular source with a bundler emitting one HTML plus PWA assets; and, for DP-13, TypeScript on suitable modules. Measure with identical workloads, report median and p95, and record the decision. Production stays unchanged until the decision is recorded. The payload finding (§8.1) means the benchmark must also test data-delivery options.
+
+Entry: Phase A exit criteria met. Exit criteria:
+- Redesign implemented for learn, exam (setup/execution/review), and settings; both Classic and Studio pass the three WCAG layers on core flows.
+- DP-17 direction recorded.
+- PWA installable; offline launch verified after caching; failed-update recovery tested.
+- Static-app tests pass with the updated rules; the single-file application contract is preserved or the exception is documented.
+- Budgets re-checked against the B5 measurements.
+
+### Phase C — Content, assessment, and the Exam Engine (P1)
+
+Goal: reliable exam practice across the approved exam systems, with honest provenance, without new headwords.
+
+- **C1 Provenance and copyright schema.** Separate properties: provenance (source URL, publisher, year, region, retrieval date, reliability `official` / `repost` / `unknown`), verification status, and copyright/redistribution status (`cleared` / `not-cleared` / `pending` / `unknown`). `reposted` describes provenance only, never permission. `school` is an optional proposal (DP-23), not a required field. Curated answer keys stay SHA-256 bound.
+- **C2 Vocabulary and phrase quality.** CEFR audit of the 1,846 `editorial_estimate` senses (evidence-based changes only, DP-07). Each sense gets a simple English definition and an advanced usage note (answer 65). Vietnamese glosses audited for natural terminology; invented phonetic substitutes removed or flagged (answer 64). No new headwords. Phrase bank: idioms and phrasal verbs first.
+- **C3 Listening and explanations.** Play audio only where redistribution is permitted; transcript fallback labelled as a substitute. Explanations are either source-backed or editorial; the two are labelled, and unverified AI text is never presented as an official answer.
+- **C4 Exam Engine core.** One engine; declarative profiles (sections, question types, timer policy, scoring policy, exemption rules, provenance requirements). The existing `gradeExamQuestion` path for Chuyên Anh is protected and not rewritten; new profiles sit beside it (answer 59; DP-16). Depends on C1.
+- **C5 Mock composition (three modes).** Random across papers; by skill and difficulty; authentic structure and ratios (answer 60; DP-10). Each mock records its source question IDs, composition parameters, and provenance labels; it is labelled as assembled practice material, never as an official paper. Depends on C4.
+- **C6 Filters and timer.** Filters: year (2020+ first), location (province or region, from the existing `region` field), skill, question type. Missing metadata shows `unknown`, never a guess. Timer: authentic (default for mocks), custom, or disabled; per-section countdown; pause and resume; automatic submission at expiry, which the learner can turn off (answer 61). Depends on C4 and, for screens, on B2.
+- **C7 External-exam feasibility (IELTS Academic and General Training, TOEFL, VSTEP).** Research-only at first; no content is added before the feasibility report. Sources and rights are in `CONTENT_QUALITY_PLAN.md` §12 and DP-09a. Covers content availability, redistribution rights, assessment validity, scoring reliability, feedback quality, cost, and maintenance. IELTS Writing exclusion or inclusion is decided here.
+- **C8 External-exam profiles.** Built only for sources that pass C7; links and metadata otherwise. IELTS covers four skills and a simulation mode (answer 56). Each profile is separate (answer 59).
+
+Entry: Phase A exit criteria met; C1 schema frozen (no re-schema mid-phase). C2, C3, and C7 do not depend on Phase B. C4 and C5 need the C1 schema. C6 screens need B2.
+Exit criteria:
+- Every item has provenance fields; zero items labelled official without primary-source evidence.
+- Copyright status established before any item is embedded in a downloadable package (clearance gate, §10.2).
+- Vocabulary and phrase audit reports committed to the repository, with change logs.
+- Chuyên Anh profile unchanged in scoring semantics; any change has regression and migration tests (answer 62).
+- Three mock modes, timer, and filters tested on real papers.
+- C7 feasibility report published; C8 contains only passed sources.
+
+### Phase D — Packaging, data safety, updates (P1)
+
+Goal: native installable packages that are safe to update.
+
+- **D0 Platform spikes (Track 4).** Non-distributable prototypes: Tauri 2 Windows build (NSIS and MSI on Windows; NSIS cross-build verified); TWA package built locally; macOS, Linux, iOS feasibility notes. No spending, no paid accounts, no signing credentials created.
+- **D1 Data export/import and schema versioning.** Versioned export format; validated import; backup before import; duplicate detection; user confirmation; migration tests for every store that this release changes; documented rollback. Not an automatic legacy-data migration guarantee (§8.4).
+- **D2 Android TWA (release-blocking).** Bubblewrap or PWABuilder package; install and offline test on the actual device once DP-04 details are supplied. Build success is not publishing eligibility; play-console steps are a separate owner-approved action.
+- **D3 Windows packages (release-blocking).** Tauri 2: NSIS `-setup.exe`, WiX `.msi`, and portable build. Install, launch, and uninstall tests on the tested Windows version(s). SmartScreen behaviour disclosed if the release is unsigned (DP-02).
+- **D4 Update mechanism (release-blocking).** Web: service-worker lifecycle. Android: wrapper update vs website update. Windows: signed update artifacts when signing is in place; until then, notify-only with a download link. In every case: notify, user downloads, install only after permission, SHA-256 verification, rollback path (answer 44; DP-15).
+- **D5 Other native platforms (release-optional).** macOS `.dmg` (notarised), Linux AppImage/`.deb`/`.rpm`, iOS. Each needs a prototype, an install test, an update path, and a signing decision before it is listed as shipped. macOS and iOS enrolment needs owner approval (DP-14a).
+- **D6 Android alternative (spike only).** Tauri 2 Android, evaluated only if the TWA route is blocked.
+
+Entry: Phase C clearance gate passed for packaged content; B3 complete (for D2); D1 format frozen (for D3).
+Exit criteria:
+- Android package installs and runs on the test device; core flows work offline (device acceptance needs DP-04 details).
+- Windows `.exe`, `.msi`, and portable install, run, and uninstall on the tested Windows version(s).
+- Export and import round-trip works on each packaged platform; import validation rejects tampered or malformed bundles.
+- Update path verified: notify, user-initiated download, install only after permission, SHA-256 check, rollback on failure.
+- Each release-optional target is either built, install-tested and listed, or recorded as not shipped with its reason.
+
+### Phase E — Personalisation and gamification (P2, release-optional per §7)
+
+Goal: deeper learning support that the learner controls.
+
+- **E0 Evidence protocol (Track 6).** Offline simulation on existing review data; a labelled study design for any scheduler change. Repository holds no real learner-usage data (DP-24).
+- **E1 Component toggles.** Each gamification and personalisation component individually toggleable. Defaults off unless evidence supports on.
+- **E2 Gamification.** XP, levels, badges, streaks, leagues, and animations, each optional. Rewards follow genuine recall, not answer volume (answer 71). No reward for spamming practice; no daily-streak pressure; XP never shown as a skill level (answer 72). Animation is purposeful and respects reduced motion.
+- **E3 Personalisation signals.** Forgotten words, recurring mistakes, false mastery. Each signal shows its evidence, can be dismissed, and can be disabled (answer 73).
+- **E4 Scheduler change (post-release).** Only with offline evidence and a labelled prototype study that show the new scheduler beats the current one. Not a v1.1.0 deliverable unless that evidence exists (DP-24).
+
+Entry: B2 complete (toggle UI); A exit criteria met.
+Exit criteria: each component has an on/off toggle; defaults off; every signal shows its evidence and can be dismissed; no scheduler change ships without the E4 evidence.
+
+### Phase F — Optional accounts and opt-in sync (P1, release-optional per §7)
+
+Goal: optional accounts and synchronisation across devices, without making sign-in mandatory (answers 48–54).
+
+- **F0 Data model and conflict prototype (Track 5).** In a test harness, not production. Compare event-level merge (review events, exam attempts) with last-write-wins for preference fields only, under two-device offline scenarios. Output: the per-class rule table in `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7, confirmed or revised by test results.
+- **F1 Optional accounts.** Email and password plus optional OAuth providers (answer 49), validated against current Supabase Auth documentation (`(unverified)` until checked). Learning works signed out.
+- **F2 Sync engine.** Per-class rules from F0. Idempotent upload keyed by client-generated IDs; server-side deduplication; a sync queue that survives restarts; conflict UI only where data cannot merge automatically. Covers all meaningful user data (answer 51).
+- **F3 Account controls.** Export all data; delete account and cloud data; sign out of all devices; sync status and history (answer 53).
+- **F4 Privacy and consent.** Answer 54 principles. Per-category sync toggles. Exam results (scores, dates, section scores, profile): synced under sync opt-in with clear disclosure (DP-05a agent resolution). Per-item answers and written responses: a separate explicit toggle, off by default (answer 54 consent for answer content). No real name or date of birth unless needed. Telemetry stays opt-in and separate.
+- **F5 Infrastructure audit and rollback.** Audit the Supabase and Vercel stack: row-level security, function exposure, access control, retention, and backups. Disabling sync leaves local data authoritative and intact. A documented rollback removes or disables the sync schema without touching local data (answer 50).
+
+Entry: A5 complete; D1 format frozen (sync uses the same data model); C4 exam-result schema frozen; the F0 prototype passes.
+Exit criteria:
+- Sync off by default; the app works offline with sync disabled.
+- Two-device offline tests pass for each data class; no review event or exam attempt is silently lost or overwritten.
+- Every F3 control works end to end; deletion removes cloud data (verified in the database, not only the UI).
+- Disabling sync and the rollback leave local data intact.
+- F5 audit findings resolved or accepted with evidence.
+
+---
+
+## 10. Acceptance criteria and gates
+
+### 10.1 Planning readiness (this PR)
+1. The nine documents exist, agree with each other, and cross-link without duplicating large content (checked by `check_planning_package.py`).
+2. Every approved requirement maps to a phase, workstream, acceptance criterion, and release class (`evidence/REQUIREMENTS_TRACEABILITY.md`).
+3. Every phase has measurable entry and exit criteria, and each criterion names a verification method.
+4. Dependencies are ordered; high-risk work has a rollback procedure.
+5. Privacy and copyright rules are consistent across documents.
+6. Decision IDs and risk IDs have no duplicates, and every reference resolves.
+7. Owner-required decisions are separated from delegated engineering decisions; each lists what it blocks.
+8. Benchmark and prototype claims cite a reproducible script and a result file.
+9. `git diff main` for this PR touches only `docs/v1.1.0/` (no production file).
+10. PR #102 remains open and unmodified; PR #90 remains open and unmodified; PR #103 remains unmerged.
+
+### 10.2 Implementation readiness (per phase)
+- **Phase A:** tests green; firefox shard failure resolved or documented; axe gate blocking; perf protocol reproducible.
+- **Phase B:** redesign implemented; three WCAG layers recorded for core flows; PWA offline verified; static-app rules updated explicitly.
+- **Phase C:** provenance complete; clearance gate passed before packaging; listening labelled; mock modes, timer, and filters tested on real papers; C7 report published.
+- **Phase D:** Android and Windows packages install and run; export/import round-trip passes; update path verified; other targets built or recorded as not shipped.
+- **Phase E:** toggles present; defaults off; signals show evidence and can be dismissed.
+- **Phase F:** two-device tests pass per data class; controls and deletion verified in the database; rollback verified.
+
+### 10.3 Release readiness (complete v1.1.0 product)
+Release-blocking set (§7): A, B, C1–C6, D1–D4.
+
+- All release-blocking exit criteria met.
+- WCAG 2.2 AA verified on core flows across all three layers: automated scan; manual keyboard and accessibility testing (including contrast of 4.5:1 for normal text, 3:1 for large text, reflow, and target size); manual screen-reader testing. Automated scanning alone is not sufficient.
+- Performance budgets confirmed on reference devices, not Node RSS alone.
+- Clearance gate passed for every distributed artifact.
+- Release-optional items either pass their exit criteria and are included, or are recorded as moved to a named v1.1.x update.
+- No `v1.1.0` tag, GitHub Release, or production deployment is created by planning work. Those require explicit owner authorisation.
+
+No extra stress-test campaign is required (answer 76). Existing correctness tests and narrowly scoped tests for each approved feature are required. v1.0.0 data migration is not a merge precondition (answer 77); the export, validation, and rollback requirements in §8.4 are.
+
+---
+
+## 11. Milestones and lifecycle
+
+| Milestone | Content | Gate |
+|---|---|---|
+| M1 | Phase A complete | §9 Phase A exit |
+| M2 | Phase B complete (redesign, PWA offline, three-layer WCAG on core flows) | §9 Phase B exit |
+| M3 | Phase C complete (content, Exam Engine, mock modes, timer, filters; C7 report) | §9 Phase C exit |
+| M4 | Phase D release-blocking packages: Android TWA, Windows `.exe`/`.msi`/portable, D1 and D4 | §9 Phase D exit |
+| M5 | Phase E (release-optional) | §9 Phase E exit |
+| M6 | Phase F (release-optional) | §9 Phase F exit |
+| Release candidate | Assembled only after §10.3 passes and the owner authorises it | §10.3 |
+
+**Development lifecycle:** v1.1.0 is developed through approved PRs on `main`. `v1.1.0-dev1` is the first development milestone label (owner answer in the original table, row "Phiên bản đầu"). It labels development work only; it is not a tag, release, or deployment. No tag, release, or deployment is made by this planning PR.
+
+---
+
+## 12. Rollback and recovery per workstream
+
+| Workstream | Failure | Rollback or recovery |
+|---|---|---|
+| A1–A2 | Gate flakes or false positives | Fix the test; never loosen an assertion or add `continue-on-error`; re-run only after root cause |
+| B2–B3 | Redesign regression; bad service-worker cache | Redeploy the previous `index.html`; service-worker version bump with cache clearing; user can clear site data |
+| C4–C6 | Scoring change or mock error | Protected Chuyên Anh path unchanged; new profiles can be disabled by flag; regression tests before enabling |
+| C7–C8 | Rights problem with a source | Remove the source's content; keep metadata and links only |
+| D1 | Import corrupts data | Backup before import; user confirmation; import is reversible from the backup |
+| D2–D3 | Bad package | Withdraw the package asset; publish the previous version; never overwrite a published asset |
+| D4 | Failed or interrupted update | Keep the installed version; verify SHA-256 before install; rollback path documented per platform |
+| F2 | Sync corrupts or duplicates data | Disable sync; local data stays authoritative; restore from the export made before first sync |
+| F5 | Infrastructure exposure | Disable the sync endpoints; revoke tokens; documented schema rollback that leaves local data intact |
+
+---
+
+## 13. What this revision does NOT do
+
+- No changes to `index.html`, `data/`, `scripts/`, tests, workflows, or release scripts on this PR (Phase A code on PR #103 is preserved as it was).
+- No tag, GitHub Release, Pages deployment, APK/AAB, or `.exe` produced or published.
+- No paid account, signing credential, or Apple enrolment created. No spend.
+- No cloud sync, Exam Engine, or external-exam content implemented here. Only planning, research, prototypes, and benchmarks are in scope for this revision.
+- PR #102 is not merged or modified. PR #90 is not closed or modified. PR #103 is not merged.
+
+---
+
+## 14. Evidence references
+
+- Repository baseline: `main` at `2035df8`. Phase A head on PR #103: `7af810b`.
+- Payload: `docs/v1.1.0/evidence/benchmarks/results/payload_breakdown.json` (10 fresh-page runs, desktop Chromium; byte counts from `index.html`).
+- UX prototypes: `docs/v1.1.0/evidence/prototypes/` (three layouts, same controls); results `docs/v1.1.0/evidence/benchmarks/results/prototype_tasks.json` (axe-core 4.14.0; Chromium 158).
+- Traceability: `docs/v1.1.0/evidence/REQUIREMENTS_TRACEABILITY.md`.
+- Tauri 2 platform and bundle formats (Windows: NSIS `-setup.exe` cross-buildable, WiX `.msi` Windows-only, Windows 10+; macOS `.app`/`.dmg`; Linux AppImage/deb/rpm; Android; iOS): v2.tauri.app and tauri-apps/tauri README (accessed 2026-12-03).
+- Apple Developer Program listed at USD 99/year (developer.apple.com/programs, accessed 2026-12-03; re-verify before any spend).
+- IELTS official sample questions: ielts.org sample test pages (accessed 2026-12-03, search results). Free practice from the British Council and IDP described in third-party summaries (`(unverified)` against official pages).
+- TOEFL iBT free practice tests and practice sets: ETS official pages (ets.org TOEFL practice tests, accessed 2026-12-03, search results).
+- VSTEP sample tests: university-published samples (for example Cần Thơ University, Hà Nội University of Languages and International Studies, Đồng Tháp University) listed on third-party sites (accessed 2026-12-03). No official Ministry sample set was located (`(unverified)`).
+- Platform research (accessed 2026-12-02): Bubblewrap and PWABuilder, Google Play $25 one-time fee, Digital Asset Links (progressivewebapps.com, buildnatively.com); code-signing cost and SmartScreen notes (dev.to, sslinsights.com); Electron versus Tauri footprint (licenseseat.com, forasoft.com).
+- WCAG 2.2 AA: target size minimum 24×24 CSS px; 44×44 CSS px is a preferred mobile target, not the AA requirement (W3C WCAG 2.2).
+
+---
+
+**End of roadmap.** Related: `ARCHITECTURE_PROPOSAL_V1.1.0.md`, `DECISIONS_PENDING.md`, `RISK_REGISTER.md`, `evidence/REQUIREMENTS_TRACEABILITY.md`.

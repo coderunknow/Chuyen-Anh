@@ -2181,3 +2181,12 @@ Final state, stated precisely to avoid a self-referential chase:
 4. **Tests:** `critical-path-invariants` 22/22 (M23b–d added). `exam-scoring` 63/63, `core-invariants` 11/11, `static-app` 151/151.
 5. **Known impact:** list-like English answers with no function word now score `incorrect` (`not-prose`). This is a grading change. It is recorded in PHASE_A_REPORT §8.
 6. **Not done:** no rerun of the mutation matrix or the browser suites for this change; no change to `APP_VERSION` or `CHANGELOG.md`.
+
+## 2026-12-03 — Planning package rev 2: documents, evidence, and checks
+
+1. **Documents revised:** ROADMAP (rewritten), PRODUCT_SPEC (§8 decisions summary; FR-3.7/3.8, FR-4.7, FR-5.13, FR-7.2, new FR-8 data safety), CONTENT_QUALITY_PLAN (§12 external exams with candidate-source table; `school` as proposal), ARCHITECTURE (planned-file labelling, answer 77 scope), RISK_REGISTER (rows revised; R-23–R-29 added), UX §6.5 (prototype results), PERFORMANCE §1.3 (committed Phase A baseline cited), DECISIONS_PENDING (rev 2 entries).
+2. **Evidence:** `evidence/REQUIREMENTS_TRACEABILITY.md` (80 answer rows; 2–38 and 80 marked unavailable, DP-20). `evidence/check_planning_package.py` (read-only cross-document checks).
+3. **Corrections found during checks:** stale "Phase 1 planning only" status lines; bare file names; `test_ci_workflow_integrity` extension; a service worker described as present (it is planned for B1); a cold-ready figure that differed from the committed baseline (832 ms median in `docs/perf/PERF_BASELINE_PHASE_A.json`; 1121.5 ms in an earlier run, now both cited).
+4. **Checker result:** 0 errors; 1 warning (planned `service-worker.js`). Fault-injection on a copy confirmed the checker catches a missing DP ID, missing R ID, dropped traceability row, and broken link.
+5. **Not done:** no usability study, no screen-reader run, no low-end device measurement (DP-04), no hosted CI check of the new documents. TECHNICAL_DEBT_AUDIT and ARCHITECTURE received only targeted edits in this pass, not a full line-by-line rewrite.
+6. **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.

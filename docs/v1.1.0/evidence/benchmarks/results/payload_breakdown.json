@@ -1,0 +1,84 @@
+{
+  "protocolVersion": 1,
+  "generatedAt": "2026-12-03T06:09:49.351Z",
+  "runs": 10,
+  "environment": {
+    "browser": "158.0.8127.0",
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cpuCount": 2,
+    "totalMemMb": 3940,
+    "deviceProfile": "desktop Linux sandbox; NOT a low-end Android device (DP-04 unknown)"
+  },
+  "appBytes": 28280948,
+  "staticBreakdown": {
+    "blocks": [
+      {
+        "tag": "style",
+        "id": "style",
+        "bytes": 113660,
+        "sharePct": 0.4
+      },
+      {
+        "tag": "script",
+        "id": "vocabulary-data",
+        "bytes": 15759349,
+        "sharePct": 55.7
+      },
+      {
+        "tag": "script",
+        "id": "phrase-data",
+        "bytes": 829282,
+        "sharePct": 2.9
+      },
+      {
+        "tag": "script",
+        "id": "exam-data",
+        "bytes": 10845383,
+        "sharePct": 38.3
+      },
+      {
+        "tag": "script",
+        "id": "app-script",
+        "bytes": 732210,
+        "sharePct": 2.6
+      }
+    ],
+    "codeBytes": 732210,
+    "dataBytes": 27434014,
+    "dataSharePct": 97,
+    "codeSharePct": 2.6
+  },
+  "browserParseMs": {
+    "vocabularyExtractMs": {
+      "n": 10,
+      "median": 0,
+      "p95": 0
+    },
+    "vocabularyParseMs": {
+      "n": 10,
+      "median": 28.5,
+      "p95": 49.3
+    },
+    "examExtractMs": {
+      "n": 10,
+      "median": 3.3,
+      "p95": 8.8
+    },
+    "examParseMs": {
+      "n": 10,
+      "median": 17.8,
+      "p95": 22.9
+    },
+    "phraseParseMs": {
+      "n": 10,
+      "median": 1.3,
+      "p95": 1.4
+    }
+  },
+  "limitations": [
+    "Measures only extraction and JSON.parse of each embedded block, not full startup, layout or rendering.",
+    "Desktop Chromium in a Linux sandbox; low-end Android not measured.",
+    "Each run is a fresh context and page load; the first parse in each page is recorded.",
+    "Does not measure a modularized candidate: no candidate was built here, so no modular timing is claimed."
+  ]
+}

@@ -2989,3 +2989,15 @@ and all work landed on top of it.
 - **Essay gibberish gate:** the user chose to tighten it. Added two not-prose rules: ASCII 12+ word responses with no English function word, and 100+ word responses with unique ratio ≥ 0.95. Thresholds were calibrated on random vocabulary lists and real English text (see AGENTS_LOG for numbers). The change is intentional and alters grades for list-like answers with no function word.
 - **Rejected candidate:** a 30-word sliding-window unique-ratio rule was rejected because markdown tables produced false positives.
 - **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`. The Firefox shard flake is still unexplained.
+
+## 2026-12-03 — User decisions: v1.1.0 planning corrections (rev 2)
+
+- **Q77 (migration):** v1.0.0 data migration is not a merge precondition. Backup, validation, confirmation, and rollback are kept (`PRODUCT_SPEC_V1.1.0.md` FR-8).
+- **Q76 (stress tests):** the extra stress-test campaign is declined and is not a mandatory gate.
+- **`school` field:** not a requirement. It is an optional proposal (DP-26) unless traced to an owner decision.
+- **Sync:** accounts are optional; sign-in is only for sync; all meaningful user data is in scope with per-category controls; last-write-wins is not used as a universal rule (DP-23).
+- **External exams (DP-09a):** approved scope is separate from source and rights. The agent researches candidate sources first; default is link-only.
+- **DP-14a and DP-02:** research and non-distributable prototypes are allowed now; paid enrolment, spend, and public distribution need owner approval.
+- **Windows:** `.exe` objective; `.msi` evaluated; no single-framework assumption (DP-03 conditional).
+- **Owner input:** DP-19 release status of Phases E and F is a recommendation (E and F release-optional; E4 post-release) pending owner decision.
+- **Unchanged:** PR #90 stays open and unmodified; PR #102 unmodified; no production behavior, data, scoring, or deployment change.
