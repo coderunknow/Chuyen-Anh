@@ -3093,3 +3093,10 @@ and all work landed on top of it.
   - Node suites: 348/348. Python unit suite: 360 run, OK, 9 skipped (same environment skips). Gate tests: 131/131.
   - Browser suites on Chromium 158: learning and exams, PASS, with WCAG axe and offline `file://`.
 - **Not done / limits:** `createApp` (about 3,450 lines, one closure over the UI state) is still one module. Splitting it needs state moved into explicit stores, and that is the next step. The inlined shipped script is about 1 KB larger because of the new module comments and the `export` keywords. Its performance was not re-measured in this entry; no performance claim is made for the split.
+
+## 2026-12-03 — Module split performance check (same environment, 10 runs each)
+
+- **Type: MEASUREMENT.** Pre-split tree (`6274632`, re-run now) vs split build (`33f51b7`), Chromium 158.0.8127.0, 2 vCPU sandbox, `scripts/perf_protocol.mjs --runs 10`.
+- Cold ready median/p95: before 1193 / 1295 ms; split 1167.5 / 1226 ms. Warm ready: 1126 / 1184; 1106 / 1172. Search warm: 63.4 / 66.2; 63.3 / 70.3. Heap median: 87.6; 85.3 MB. Node parse median: 45.3; 48.8 ms.
+- **Reading:** no series regressed beyond the spread of this sandbox, and none improved beyond it. The split is behaviour-neutral for performance. The earlier "after" figures (1110 ms) were from a different run and are not used for comparison.
+- The earlier entry's statement that the split's performance was "not re-measured" is now resolved by this measurement.
