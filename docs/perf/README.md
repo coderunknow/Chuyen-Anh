@@ -25,14 +25,17 @@ platform, CPU model and count, memory, browser version, and the app byte size.
 | `warmReady` | Reload in the same context | Same proxy. |
 | `searchCold` | First query after each fresh load: input event to DOM settled | DOM-settled = no mutation for 50 ms; elapsed time runs to the moment that quiet period is met. A run that reaches the 5 s cap is counted in `searchIncomplete` and excluded from the statistics. Not a rendered-frame time. |
 | `searchWarm` | Three follow-up queries on the same page | |
+| `learnSessionOpen` | Click starting a new Learn session to the first actionable control, timed in-page | DOM-state proxy. |
+| `learnStep` | Each Learn interaction click (intro, answer, flip, next) to the next valid control, timed in-page; 10 per run | DOM-state proxy; excludes Playwright round-trips. |
 | `heapMb` | `performance.memory.usedJSHeapSize` after warm load | Chromium only. |
 
 ## Not measured (recorded as limitations, not estimated)
 
 - **Android and low-end devices.** DP-04 (device details) is unknown. No
   Android conformance is claimed and no device figures are invented.
-- **Per-turn latency and session open** for Learn and Exam flows. These need a
-  scripted session and are not part of this run.
+- **Exam per-turn latency** is not measured. Learn per-interaction latency and
+  session open are measured (see `learnSession` in the script), but only for
+  new-card sessions and only as in-page DOM-state proxies.
 - **30-minute memory growth.** Not run.
 - **Browser process cold start** (launching the browser binary). Only the
   per-context cold load is measured.
@@ -61,14 +64,18 @@ Environment: Node v22.22.3, Linux 6.1 x64, Intel Xeon @ 2.60 GHz, 2 vCPU,
 
 | Series | n | median | p95 |
 | --- | ---: | ---: | ---: |
-| Node parse + evaluate (ms) | 10 | 43.4 | 45.6 |
-| Browser cold ready (ms) | 10 | 1121.5 | 1262 |
-| Browser warm ready (ms) | 10 | 1044.5 | 1176 |
-| Search, first query after load (ms) | 10 | 71.8 | 77.4 |
-| Search, warm (ms) | 30 | 63.1 | 70.5 |
-| Browser JS heap (MB) | 10 | 92.9 | 92.9 |
+| Node parse + evaluate (ms) | 10 | 32.7 | 35.7 |
+| Browser cold ready (ms) | 10 | 832 | 945 |
+| Browser warm ready (ms) | 10 | 784.5 | 844 |
+| Search, first query after load (ms) | 10 | 68.9 | 69.6 |
+| Search, warm (ms) | 30 | 62.3 | 63.2 |
+| Learn session open (ms) | 10 | 22.4 | 45.4 |
+| Learn per interaction (ms) | 100 | 10.9 | 25.9 |
+| Browser JS heap (MB) | 10 | 85.3 | 98.2 |
 
-All six provisional budgets are within their limits on this machine. Search times include the 50 ms quiet period (the settle clock stops only after it). An earlier draft stopped the clock at the last mutation and reported about 3 ms; that figure is superseded and not comparable. No search run timed out (`searchIncomplete` = 0). The Node
+All nine provisional budgets are within their limits on this machine. The Learn
+series runs 10 interactions per run on new-card sessions. It does not cover Exam
+turns or memory growth over 30 minutes. Search times include the 50 ms quiet period (the settle clock stops only after it). An earlier draft stopped the clock at the last mutation and reported about 3 ms; that figure is superseded and not comparable. No search run timed out (`searchIncomplete` = 0). The Node
 parse figure is lower than the historical 224 ms in `PERFORMANCE_AUDIT.md`
 (PR #102), which measured a different scope (JSON data loads on an earlier
 build). The two numbers are not comparable and this document does not claim a

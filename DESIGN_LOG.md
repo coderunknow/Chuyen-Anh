@@ -2975,3 +2975,10 @@ and all work landed on top of it.
 - Run `47029545011` on head `59e711b` (documentation and logs only on top of `d564141`): all 17 checks passed, including `browser (firefox shard 4)`.
 - The browser code is still byte-identical to the failing head `d564141`, which failed the same shard (run `47028583473`). The failure is therefore intermittent in the observed runs.
 - This is recorded as an unresolved flake. It is not a fix: no code changed in the shard's path, and a single green run does not establish the cause. The verdict remains `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — A3: Learn per-interaction latency measured; Exam and memory growth still open
+
+- **Decision:** add an in-page Learn session measurement to the perf protocol (open time and per-interaction time, 10 per run) rather than a Playwright-timed loop, so round-trips are excluded.
+- **Why:** TD-05 required per-turn evidence. Learn is the highest-traffic loop. The earlier report listed it as unmeasured.
+- **Result (10 runs, Chromium 158):** open median 22.4 ms; interaction median 10.9 ms, p95 25.9 ms; all budgets within. The numbers are DOM-state proxies, not frame timings, and are not a device claim.
+- **Not decided:** Exam per-turn latency and 30-minute memory growth remain unmeasured and are listed as limitations. The verdict is unchanged: `PHASE A IMPLEMENTED — NOT MERGE-READY`.

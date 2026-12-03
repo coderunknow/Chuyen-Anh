@@ -10,8 +10,9 @@
 //
 // Not measured (recorded as limitations in the JSON, never invented):
 //   - Android / low-end device behaviour (DP-04: device details unknown).
-//   - Per-turn Learn/Exam latency and 30-minute memory growth (needs a
-//     scripted session; out of scope for this run, see docs/perf/README).
+//   - Exam per-turn latency and 30-minute memory growth (not scripted yet).
+//   - Learn per-interaction latency and session open are measured in-page (see
+//     learnSession); they are DOM-state proxies, not rendered-frame timings.
 //   - Frame-accurate TTI: "ready" is the search field being enabled.
 //
 // Usage: node scripts/perf_protocol.mjs [--runs 10] [--json out.json]
@@ -29,6 +30,7 @@ const args = process.argv.slice(2);
 const flag = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const RUNS = Number(flag('--runs') || 10);
 const JSON_OUT = flag('--json');
+const LEARN_TURNS = 10;
 if (!Number.isInteger(RUNS) || RUNS < 3) { console.error('--runs must be an integer >= 3'); process.exit(2); }
 
 // Provisional budgets (ms unless stated). Reported as pass/over; not enforced.
@@ -38,7 +40,10 @@ const BUDGETS = Object.freeze({
   browserWarmReadyMedianMs: 2000,
   searchMedianMs: 300,
   searchP95Ms: 800,
-  browserHeapMedianMb: 250
+  browserHeapMedianMb: 250,
+  learnStepMedianMs: 300,
+  learnStepP95Ms: 800,
+  learnSessionOpenMedianMs: 1000
 });
 
 function summarize(values) {
@@ -86,7 +91,7 @@ async function browserSuite(html) {
   const executablePath = process.env.BROWSER_EXECUTABLE || undefined;
   const browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), args: ['--no-sandbox'] });
   const version = browser.version();
-  const cold = [], warm = [], heaps = [], search = [];
+  const cold = [], warm = [], heaps = [], search = [], opens = [], turnTimes = [], learnErrors = [];
   try {
     for (let i = 0; i < RUNS; i++) {
       // Cold: a brand-new context (empty storage, empty HTTP cache).
@@ -112,6 +117,12 @@ async function browserSuite(html) {
       warm.push(Date.now() - w0);
       const heap = await page.evaluate(() => (performance.memory ? performance.memory.usedJSHeapSize : null));
       if (Number.isFinite(heap)) heaps.push(heap / 1048576);
+      // Learn session on the same page, after the heap sample so it does not inflate it.
+      await page.goto(url, { waitUntil: 'load' });
+      await page.waitForSelector('[data-view="search"]:visible', { timeout: 60000 });
+      const session = await learnSession(page, LEARN_TURNS);
+      if (session.error) learnErrors.push(session.error);
+      else { opens.push(session.openMs); turnTimes.push(...session.stepMs); }
       await ctx.close();
     }
   } finally {
@@ -129,8 +140,62 @@ async function browserSuite(html) {
     searchCold: { ...summarize(coldSearch), unit: 'ms', scope: 'first query after load, input event to DOM settled' },
     searchWarm: { ...summarize(warmSearch), unit: 'ms', scope: 'subsequent queries on the same page, input event to DOM settled' },
     searchIncomplete,
+    learnSessionOpen: { ...summarize(opens), unit: 'ms', scope: 'click starting a new Learn session to the first actionable control, in-page' },
+    learnStep: { ...summarize(turnTimes), unit: 'ms', scope: `per interaction (${LEARN_TURNS} clicks per run: intro, answer, flip, next): click to the next valid control, in-page` },
+    learnErrors,
     heapMb: { ...summarize(heaps), unit: 'MB', scope: 'performance.memory.usedJSHeapSize after warm load (Chromium only)' }
   };
+}
+
+// Scripted Learn session, timed inside the page. Opens a new session, then performs
+// up to `turns` interaction clicks. Each step is timed from the click to the moment a
+// valid successor control is visible. "Open" is timed from the click that
+// starts a new session to the first actionable control. Playwright round-trips are
+// excluded. These are DOM-state proxies, not rendered-frame timings.
+async function learnSession(page, turns) {
+  return page.evaluate(async ({ turns, maxMs }) => {
+    const vis = el => { if (!el || el.disabled) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const pick = () => {
+      const opt = [...document.querySelectorAll('[data-option]')].find(e => !e.disabled && vis(e));
+      if (opt) return { kind: 'option', el: opt };
+      const flip = document.querySelector('#flip-card'); if (vis(flip)) return { kind: 'flip', el: flip };
+      const next = document.querySelector('#next-card'); if (vis(next)) return { kind: 'next', el: next };
+      const start = document.querySelector('#start-quiz'); if (vis(start)) return { kind: 'intro', el: start };
+      const first = document.querySelector('.first-look button'); if (vis(first)) return { kind: 'intro', el: first };
+      return null;
+    };
+    const waitUntil = async (test) => {
+      const t0 = performance.now();
+      while (performance.now() - t0 < maxMs) { const c = test(); if (c) return c; await new Promise(r => setTimeout(r, 5)); }
+      return null;
+    };
+    // Valid successors of each control. A new card cycles intro -> option|flip -> next -> intro.
+    const successors = {
+      intro: ['option', 'flip', 'next'],
+      option: ['next'],
+      flip: ['next'],
+      next: ['intro', 'option', 'flip']
+    };
+    const newBtn = [...document.querySelectorAll('[data-session="new"]')].find(vis);
+    if (!newBtn) return { error: 'no new-session control visible' };
+    const openT0 = performance.now();
+    newBtn.click();
+    let cur = await waitUntil(pick);
+    if (!cur) return { error: 'session did not open' };
+    const openMs = performance.now() - openT0;
+    const stepMs = [];
+    let guard = 0;
+    while (stepMs.length < turns && guard++ < turns * 4) {
+      const t0 = performance.now();
+      cur.el.click();
+      const expected = successors[cur.kind];
+      const after = await waitUntil(() => { const c = pick(); return c && expected.includes(c.kind) ? c : null; });
+      if (!after) return { openMs, stepMs, error: `no advance after ${cur.kind}` };
+      stepMs.push(performance.now() - t0);
+      cur = after;
+    }
+    return { openMs, stepMs, completedSteps: stepMs.length };
+  }, { turns, maxMs: 10000 });
 }
 
 // Time from an input event to the DOM going quiet. "Settled" means no mutation
@@ -189,13 +254,16 @@ const report = {
       browserWarmReadyMedian: budgetStatus(browser.warmReady.median, BUDGETS.browserWarmReadyMedianMs),
       searchWarmMedian: budgetStatus(browser.searchWarm.median, BUDGETS.searchMedianMs),
       searchWarmP95: budgetStatus(browser.searchWarm.p95, BUDGETS.searchP95Ms),
+      learnStepMedian: budgetStatus(browser.learnStep.median, BUDGETS.learnStepMedianMs),
+      learnStepP95: budgetStatus(browser.learnStep.p95, BUDGETS.learnStepP95Ms),
+      learnSessionOpenMedian: budgetStatus(browser.learnSessionOpen.median, BUDGETS.learnSessionOpenMedianMs),
       heapMedian: budgetStatus(browser.heapMb.median, BUDGETS.browserHeapMedianMb)
     })
   },
   limitations: [
     'Provisional budgets: reported, not enforced.',
     'Desktop Chromium in a Linux sandbox only; no Android conformance is claimed.',
-    'Per-turn latency, session open and 30-minute memory growth are not measured by this run.',
+    'Learn per-interaction latency and session open are in-page DOM-state proxies over new-card sessions only; Exam turns and 30-minute memory growth are not measured.',
     'Search and ready times are DOM-settled proxies, not rendered-frame timings.'
   ]
 };

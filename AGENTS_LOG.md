@@ -2164,3 +2164,11 @@ Final state, stated precisely to avoid a self-referential chase:
 1. Run `47029545011` on `59e711b`: all 17 checks passed, including `browser (firefox shard 4)`. No rerun was used; this run followed a documentation-only push.
 2. The shard's code is unchanged between `d564141` (failed, run `47028583473`) and `59e711b` (passed), so the failure is intermittent in observed runs. The cause is still unidentified, and the PR body and report say so.
 3. Verdict unchanged: `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — A3 per-interaction Learn latency added to the perf protocol
+
+1. `scripts/perf_protocol.mjs` now times a scripted Learn session in-page: session open (click to first actionable control) and each interaction click (intro, answer, flip, next) to the next valid control. 10 interactions per run.
+2. Selectors came from live exploration (`#start-quiz` / `.first-look button`, `[data-option]`, `#flip-card`, `#next-card`). A first version assumed an intro is followed by an answer on every card. The trace showed intro recurs before each card, so the successor map was corrected before the baseline run.
+3. Baseline regenerated (10 runs, Chromium 158): session open median 22.4 ms (p95 45.4); Learn step median 10.9 ms (p95 25.9, n=100); no errors. All nine budgets within. Node and browser series also re-measured; the README table and report §4 were updated to match.
+4. Scope limits recorded: DOM-state proxies only, new-card sessions only, Exam turns and 30-minute memory growth still not measured.
+5. Local check used a temporary symlink of `playwright-core` into the gitignored `node_modules`; removed afterwards.

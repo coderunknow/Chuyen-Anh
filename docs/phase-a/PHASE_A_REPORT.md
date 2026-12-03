@@ -76,7 +76,7 @@ Two assertions were corrected after the first run, both about my own assumptions
 
 ## 4. A3 — Performance protocol
 
-`scripts/perf_protocol.mjs` and `docs/perf/README.md` define the protocol. Baseline: `docs/perf/PERF_BASELINE_PHASE_A.json` (10 runs). Environment: Node v22.22.3, Linux 6.1 x64, Intel Xeon @ 2.60 GHz, 2 vCPU, 3.9 GB RAM, Chromium 158.0.8127.0, app 28,279,665 bytes.
+`scripts/perf_protocol.mjs` and `docs/perf/README.md` define the protocol. Baseline: `docs/perf/PERF_BASELINE_PHASE_A.json` (10 runs; Learn: 10 interactions per run). Environment: Node v22.22.3, Linux 6.1 x64, Intel Xeon @ 2.60 GHz, 2 vCPU, 3.9 GB RAM, Chromium 158.0.8127.0, app 28,279,665 bytes.
 
 | Series | n | median | p95 |
 | --- | ---: | ---: | ---: |
@@ -91,7 +91,7 @@ Budgets are **provisional** and reported, not enforced; all six are within their
 
 **Limitations (recorded, not invented):**
 - **Android and low-end devices: not measured.** DP-04 (device details) is unknown. No Android conformance is claimed.
-- **Per-turn latency and session open: not measured.** They need a scripted session.
+- **Exam per-turn latency: not measured.** Learn per-interaction latency and session open are measured in-page (new-card sessions only, DOM-state proxies). Learn figures are in `docs/perf/PERF_BASELINE_PHASE_A.json`.
 - **30-minute memory growth: not measured.**
 - **Browser process cold start:** not measured; only the per-context cold load is.
 - **Firefox and WebKit: not measured.**
