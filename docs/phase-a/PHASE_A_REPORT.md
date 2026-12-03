@@ -19,7 +19,7 @@ A targeted, curated matrix of 29 real edits (M01–M46 ids) across the scheduler
 | Run | Killed | Survived | Inconclusive |
 | --- | ---: | ---: | ---: |
 | Pre-existing suites only (`--exclude tests/critical-path-invariants.test.js`) | 16 / 29 | 13 | 0 |
-| With `tests/critical-path-invariants.test.js` (19 tests) | **29 / 29** | 0 | 0 |
+| With `tests/critical-path-invariants.test.js` (22 tests) | **29 / 29** | 0 | 0 |
 
 Evidence: `docs/phase-a/evidence/mutation-critical-paths-before.json` and `…-after.json`.
 
@@ -32,7 +32,7 @@ The 13 survivors before the new suite were: M05 learning→review graduation, M0
 - Load-failure rule: a suite that exits non-zero *without* a failing test (a syntax break in the mutated file) is now **INCONCLUSIVE**, not a kill, and the run exits 2. Verified with a negative control (a syntax-breaking mutant reported `INCONCLUSIVE`, then removed). This is the same defect class as CR-SR5-3 in `DESIGN_LOG.md`.
 - Wrong anchors and no-op mutants fixed: M01 (ease anchor), M10 (a mutant that did not change the semantics), M33 (disabled the write loop instead of the rollback).
 
-### New suite `tests/critical-path-invariants.test.js` (19 tests)
+### New suite `tests/critical-path-invariants.test.js` (22 tests)
 
 Exact-value and exact-transition assertions for the survivors above, plus invalid-import refusal (non-object, wrong app/version, unknown state, >4 MiB), a corrupt-counter load test, the staged-write rollback and preflight, the telemetry redaction and body-size invariants, client/server allowlist equality, and a privacy-text check (see A5).
 

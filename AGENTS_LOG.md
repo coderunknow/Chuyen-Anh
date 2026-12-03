@@ -2190,3 +2190,12 @@ Final state, stated precisely to avoid a self-referential chase:
 4. **Checker result:** 0 errors; 1 warning (planned `service-worker.js`). Fault-injection on a copy confirmed the checker catches a missing DP ID, missing R ID, dropped traceability row, and broken link.
 5. **Not done:** no usability study, no screen-reader run, no low-end device measurement (DP-04), no hosted CI check of the new documents. TECHNICAL_DEBT_AUDIT and ARCHITECTURE received only targeted edits in this pass, not a full line-by-line rewrite.
 6. **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — Hosted `checks` failure on 7af810b: stale test count
+
+1. **Hosted result:** run `47038950723` (head `7af810b`): `checks` failed. All 16 browser shards and `accessibility` passed, including firefox shard 4 that failed on `d564141`. The job log is not reachable from the sandbox.
+2. **Local reproduction (07208d0, same code):** static-app suite 261/261; mutation matrix 29/29; data `--check` scripts all pass; shard and telemetry suites pass; Python discovery 359 OK plus 1 failure.
+3. **Cause:** `tests/test_ci_gate_coverage.py::test_the_readiness_checklist_and_the_workflows_describe_the_same_suites` — `critical-path-invariants` declares 22 tests (M23b–d added in `7af810b`); the readiness checklist still said 19 and the Node total 335.
+4. **Fix:** checklist count corrected to 22 and total to 338/338 (`audit/v100/FINAL_READINESS_CHECKLIST.md`); `docs/phase-a/PHASE_A_REPORT.md` suite count corrected to 22. No test loosened.
+5. **Result after fix:** `test_ci_gate_coverage` 9/9 OK; Python discovery 360 OK, 9 skipped.
+6. **Not verified:** hosted CI on the new head (queued at time of writing); the full Node `tests/*.test.js` run was not repeated after this fix.
