@@ -173,7 +173,13 @@ jobs:
       # (exam hash completeness + vocabulary structured pairs) whose regression
       # controls fail when the audited checks are removed.
       - name: Run static app logic, scoring and single-file tests
-        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs
+        run: node --trace-deprecation --test tests/static-app.test.js tests/critical-path-invariants.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs
+
+      # Targeted mutation matrix (scripts/mutation_critical_paths.mjs): each mutant is
+      # a real, uniquely-anchored edit to a critical path and must be killed by a
+      # named test. This is a curated matrix, not a whole-program mutation score.
+      - name: Mutation matrix on critical paths (scheduler, scoring, persistence, telemetry)
+        run: node scripts/mutation_critical_paths.mjs --json "${RUNNER_TEMP}/mutation-report.json"
 
       - name: Verify browser shard partition, failure capture and workflow-injection scanning
         run: |
@@ -192,6 +198,53 @@ jobs:
       # is pinned by its own suite rather than by a live request.
       - name: Run telemetry endpoint contract tests
         run: node --trace-deprecation --test tests/telemetry-api.test.js tests/telemetry-entrypoint.test.js
+
+  # Blocking WCAG 2.2 AA gate for the core flows (learning, exam setup/execution,
+  # settings) in Classic and Modern, light and dark, plus 320 CSS px reflow,
+  # keyboard traversal, reduced motion and the 1.4.11 control-boundary contrast
+  # probe. The gate has no continue-on-error: any axe violation fails the job.
+  # It runs on chromium only: axe-core's results come from the DOM, not the
+  # engine, and the three-engine matrix already executes the functional suites.
+  # The positive control inside the gate makes a silent axe failure fail too.
+  accessibility:
+    name: accessibility (WCAG 2.2 AA gate)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node for the accessibility gate
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install the browser test harness (no production dependency)
+        run: npm install --no-save --package-lock=false playwright-core@1.55.1 axe-core@4.14.0
+
+      - name: Install Chromium for Playwright
+        run: npx --yes playwright@1.55.1 install --with-deps chromium
+
+      - name: Run the WCAG 2.2 AA gate
+        env:
+          A11Y_REPORT_DIR: ${{ runner.temp }}/a11y-report
+        run: |
+          set -o pipefail
+          node -e "process.stdout.write(require('playwright-core').chromium.executablePath())" > /tmp/chromium-path
+          export BROWSER_ENGINE=chromium
+          export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
+          node tests/a11y-wcag22-gate.cjs 2>&1 | tee /tmp/a11y.log
+
+      - name: Upload the accessibility report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: a11y-wcag22-report
+          path: ${{ runner.temp }}/a11y-report
+          if-no-files-found: warn
+          retention-days: 14
 
   # Run five disjoint learning-suite regions on each engine. The generator's
   # exact-once partition check runs in `checks`; each matrix job regenerates the

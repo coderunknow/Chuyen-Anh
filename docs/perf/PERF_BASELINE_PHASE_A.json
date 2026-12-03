@@ -1,0 +1,97 @@
+{
+  "protocolVersion": 1,
+  "generatedAt": "2026-12-03T03:01:22.476Z",
+  "runs": 10,
+  "environment": {
+    "node": "v22.22.3",
+    "platform": "linux",
+    "release": "6.1.158+",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cpuCount": 2,
+    "totalMemMb": 3940,
+    "browser": "158.0.8127.0",
+    "deviceProfile": "desktop Linux sandbox; Android/low-end device NOT measured (DP-04 unknown)",
+    "appBytes": 28279665
+  },
+  "series": {
+    "node": {
+      "n": 10,
+      "median": 46.8,
+      "p95": 71,
+      "min": 42.9,
+      "max": 71,
+      "heapUsedMb": 137,
+      "unit": "ms",
+      "scope": "Node parse + evaluate of the app module; no browser"
+    },
+    "engineVersion": "158.0.8127.0",
+    "coldReady": {
+      "n": 10,
+      "median": 1230.5,
+      "p95": 1392,
+      "min": 1125,
+      "max": 1392,
+      "unit": "ms",
+      "scope": "navigation start to the app shell nav button ([data-view=\"search\"]) visible, new context"
+    },
+    "warmReady": {
+      "n": 10,
+      "median": 1148.5,
+      "p95": 1269,
+      "min": 1061,
+      "max": 1269,
+      "unit": "ms",
+      "scope": "reload in the same context"
+    },
+    "searchCold": {
+      "n": 10,
+      "median": 14.1,
+      "p95": 24.9,
+      "min": 9.9,
+      "max": 24.9,
+      "unit": "ms",
+      "scope": "first query after load, input event to DOM settled"
+    },
+    "searchWarm": {
+      "n": 30,
+      "median": 3.3,
+      "p95": 14.1,
+      "min": 2.4,
+      "max": 14.5,
+      "unit": "ms",
+      "scope": "subsequent queries on the same page, input event to DOM settled"
+    },
+    "heapMb": {
+      "n": 10,
+      "median": 92.9,
+      "p95": 92.9,
+      "min": 73.1,
+      "max": 92.9,
+      "unit": "MB",
+      "scope": "performance.memory.usedJSHeapSize after warm load (Chromium only)"
+    }
+  },
+  "budgets": {
+    "nodeParseMedianMs": 400,
+    "browserColdReadyMedianMs": 4000,
+    "browserWarmReadyMedianMs": 2000,
+    "searchMedianMs": 300,
+    "searchP95Ms": 800,
+    "browserHeapMedianMb": 250
+  },
+  "budgetStatus": {
+    "nodeParseMedian": "within",
+    "browserColdReadyMedian": "within",
+    "browserWarmReadyMedian": "within",
+    "searchWarmMedian": "within",
+    "searchWarmP95": "within",
+    "heapMedian": "within"
+  },
+  "limitations": [
+    "Provisional budgets: reported, not enforced.",
+    "Desktop Chromium in a Linux sandbox only; no Android conformance is claimed.",
+    "Per-turn latency, session open and 30-minute memory growth are not measured by this run.",
+    "Search and ready times are DOM-settled proxies, not rendered-frame timings."
+  ]
+}

@@ -138,7 +138,7 @@ jobs:
       # audit-scripts.test.mjs is the round-10 audit-script regression suite; running
       # it here too keeps main-branch pushes on parity with the PR checks job.
       - name: Run static app logic, scoring and single-file tests
-        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/telemetry-api.test.js tests/telemetry-entrypoint.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs
+        run: node --trace-deprecation --test tests/static-app.test.js tests/critical-path-invariants.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/telemetry-api.test.js tests/telemetry-entrypoint.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs
 
       # Publish only the fully self-contained application file.
       - name: Stage standalone HTML

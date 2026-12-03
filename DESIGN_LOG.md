@@ -2914,3 +2914,33 @@ and all work landed on top of it.
   globally installed `yaml` (`$HOME/.node_modules` walk).
 - Data unchanged: APP_VERSION `v1.0.0`, DEPLOY_HOLD `v1.0.0-rc11`, no schema,
   scoring, grading or data-format changes in this round.
+
+## 2026-12-03 — Chuyên Anh v1.1.0 Phase A implementation (test effectiveness, WCAG 2.2 AA gate, perf protocol, privacy audit)
+
+- **Decided (user request):** implement Phase A only, on branch `arena/fd7bda2b-chuyen-anh` from `main` `2035df8`, with PR #102 head `c8f19fec` docs as the specification. Out of scope and not done: PWA, UX redesign, new exercise types or headwords, exam content, listening, packaging formats, accounts, sync, new telemetry or external services, bundler/TypeScript. `APP_VERSION` `'v1.0.0'` and `DEPLOY_HOLD` `v1.0.0` unchanged; no tag, release, artifact or deploy; PR #90 and PR #102 not touched.
+- **Decision — telemetry retention (A5):** the privacy text said expired records are deleted automatically. The code deletes them only inside an accepted report, at most once an hour, with no scheduler (`supabase/migrations/20261029_telemetry_ingest.sql`, `20261031_telemetry_hardening.sql`; `vercel.json` has no `crons`). `PRIVACY.md` (vi + en) now states that. Adding a scheduled purge needs new infrastructure (`pg_cron` or a Vercel cron), which Phase A excludes, so the scheduler choice is left to the user.
+- **Decision — mutation scope (A1):** the matrix is curated and targeted at named critical paths. It is not presented as a whole-program mutation score, and no 100% target was set.
+- **Decision — gibberish heuristic:** `gradeExamEssayRubric` does not flag 12+ unique random words as gibberish (gate: `wordCount < 12 || uniqueRatio < 0.2`). Left unchanged because changing it changes grades. Recorded for a user decision.
+- **Changed:**
+  - `tests/critical-path-invariants.test.js` (new, 19 tests): exact-transition and exact-value assertions for scheduler, scoring, persistence/rollback, import refusal, telemetry redaction/body cap/allowlist equality, and the privacy-text pin.
+  - `scripts/mutation_critical_paths.mjs` (new): 29 mutants. The copied workspace symlinks non-mutable files. A suite that fails to load is INCONCLUSIVE, not a kill (negative control verified; same defect class as CR-SR5-3 above).
+  - `tests/a11y-wcag22-gate.cjs` (new) and a blocking `accessibility` job in `ci.yml` (axe-core 4.14.0, WCAG 2.2 A/AA tags, no `continue-on-error`).
+  - `index.html`: `--control-border` token for non-text contrast (1.4.11) on controls; Modern dark primary text fixed to `#10231b` (2.24:1 → 7.35:1); `.card-cefr` `role="group"`; favourite glyph `aria-hidden`. No logic, data, or parser change.
+  - `scripts/perf_protocol.mjs` and `docs/perf/README.md` (new): Node parse separate from browser series; median/p95; environment recorded; budgets provisional and not enforced.
+  - `ci.yml`, `deploy.yml`, `scripts/release_artifacts.py`, `audit/v100/FINAL_READINESS_CHECKLIST.md`: new suite wired in; the Node row now names it (`19`) and totals `335/335` (was `316/316`). This is the readiness checklist, not a log, and the change is recorded here.
+  - `HANDOFF_NEXT_AGENT.md`: 2026-11-08 snapshot marked superseded, current-state pointer added, history kept.
+- **Verified (local):**
+  - Mutation matrix: pre-existing suites kill 16/29 (13 survive); with the new suite 29/29, 0 inconclusive.
+  - A11y gate (Chromium 158.0.8127.0): PASS; 27 states; 0 axe violations; 31 incomplete (27 `color-contrast` on gradients, 4 `label-content-name-mismatch` on `#favorite-card`), recorded not hidden; minimum non-text contrast 4.59:1.
+  - Chromium browser suites (learning and exams): `DONE rc=0`.
+  - Node: main group 338/338; shard/workflow group 31/31; telemetry 23/23.
+  - Python `discover -s tests -p 'test_*.py'`: 360 run, OK, 9 skipped. Exam archive `test_archive.py` in venv with `scripts/exams/requirements.txt`: 5 OK. CI-gate coverage: 39 OK.
+  - Perf baseline (10 runs, Chromium 158): Node parse median 46.8 ms / p95 71.0 ms (Node only); cold ready 1230.5 / 1392 ms; warm 1148.5 / 1269 ms; search warm median 3.3 ms; heap median 92.9 MB. All six provisional budgets within limits on this machine.
+- **Not tested / not claimed:**
+  - Firefox and WebKit browser suites and axe gate: not run here. Firefox shard 3 failure (`46583868042`) is **unexplained**. The shard holds 19 fixed `waitForTimeout` sleeps, which is a hypothesis only; no rerun was used as a fix.
+  - Manual screen-reader, device touch-target, and reduced-motion human checks: not performed.
+  - Android and low-end devices: not measured (DP-04 unknown); no conformance claimed.
+  - Per-turn latency, session open, 30-minute memory growth: not measured.
+  - Axe results are not a claim of full WCAG conformance.
+- **Process gap (recorded honestly):** `AGENT.md` asks for a full read of this file before acting. In this session it was read only for the decisions relevant to mutation, a11y, privacy, telemetry, and CI. A full read was not completed.
+- No merge, tag, release, deploy, or `APP_VERSION`/`DEPLOY_HOLD` change. Logs append-only; `AGENT.md` and `CHANGELOG.md` not modified.

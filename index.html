@@ -18,6 +18,7 @@
   --faint: #5f756b;
   --border: #d9e5dd;
   --border-strong: #b8cbbf;
+  --control-border: #66796f;
   --primary: #08796c;
   --primary-strong: #075f54;
   --primary-soft: #dff3eb;
@@ -58,6 +59,7 @@
   --faint: #91a69c;
   --border: #2e453d;
   --border-strong: #49645a;
+  --control-border: #8fa89e;
   --primary: #83d8b7;
   --primary-strong: #a1ebce;
   --primary-soft: #19392f;
@@ -234,7 +236,7 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .option.locked:hover { border-color: var(--border); background: var(--surface); }
 .option-index { width: 27px; height: 27px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 7px; background: var(--surface-soft); color: var(--muted); font-weight: 800; font-size: .78rem; }
 .spelling { display: flex; gap: 8px; max-width: 510px; margin: 25px auto 0; }
-.spelling input, .search-input, .select, .setting-select { min-height: 42px; width: 100%; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface); color: var(--text); }
+.spelling input, .search-input, .select, .setting-select { min-height: 42px; width: 100%; padding: 9px 12px; border: 1px solid var(--control-border); border-radius: 9px; background: var(--surface); color: var(--text); }
 .reveal { margin: 22px auto 0; padding: 13px; border: 1px dashed var(--primary); border-radius: 10px; background: var(--primary-soft); color: var(--text); }
 .reveal strong { display: block; font-size: 1.1rem; }
 .first-look { display: grid; gap: 12px; max-width: 560px; margin: 22px auto 0; padding: 16px; border: 1px dashed var(--primary); border-radius: 12px; background: var(--primary-soft); color: var(--text); text-align: left; }
@@ -316,7 +318,7 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .data-info b { color: var(--text); }
 .switch { width: 42px; height: 24px; position: relative; flex: 0 0 auto; }
 .switch input { opacity: 0; width: 0; height: 0; }
-.switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--border-strong); transition: background .15s ease; }
+.switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--control-border); transition: background .15s ease; }
 .switch span::after { content: ""; position: absolute; width: 18px; height: 18px; top: 3px; left: 3px; border-radius: 50%; background: #fff; transition: transform .15s ease; }
 .switch input:checked + span { background: var(--primary); }
 .switch input:focus-visible + span { outline: 3px solid color-mix(in srgb, var(--primary) 58%, transparent); outline-offset: 3px; }
@@ -536,7 +538,7 @@ html[data-ui="modern"] .vocab-row--no-gloss { grid-template-columns: minmax(140p
 .exam-practice-option[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
 .exam-practice-option:disabled { cursor: default; }
 .exam-practice-option-label { flex: 0 0 auto; min-width: 22px; font-weight: 850; }
-.exam-practice-response { width: 100%; min-height: 88px; resize: vertical; padding: 10px 11px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface); color: var(--text); line-height: 1.5; }
+.exam-practice-response { width: 100%; min-height: 88px; resize: vertical; padding: 10px 11px; border: 1px solid var(--control-border); border-radius: 9px; background: var(--surface); color: var(--text); line-height: 1.5; }
 .exam-practice-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .exam-practice-actions > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .exam-practice-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; }
@@ -633,6 +635,7 @@ html[data-ui="modern"] .vocab-row--no-gloss { grid-template-columns: minmax(140p
   --faint: #5d6b85;
   --border: #dce4f0;
   --border-strong: #b7c5da;
+  --control-border: #6a7593;
   --primary: #2447c8;
   --primary-strong: #1a359e;
   --primary-soft: #e7edff;
@@ -689,6 +692,7 @@ html[data-ui="modern"] .vocab-row--no-gloss { grid-template-columns: minmax(140p
   --faint: #93a2bc;
   --border: #26334c;
   --border-strong: #3d4d6c;
+  --control-border: #7f8fb0;
   --primary: #8fa7ff;
   --primary-strong: #b3c4ff;
   --primary-soft: #1d2a4a;
@@ -1276,6 +1280,7 @@ html[data-ui="modern"] {
   --faint: #6b6250;
   --border: #ded3c0;
   --border-strong: #b3a68c;
+  --control-border: #7a6d55;
   --primary: #bd3a20;
   --primary-strong: #8d2715;
   --primary-soft: #fbe5dc;
@@ -1324,6 +1329,7 @@ html[data-ui="modern"][data-theme="dark"] {
   --faint: #a99d86;
   --border: #3a3427;
   --border-strong: #574d3a;
+  --control-border: #948766;
   --primary: #ff8f6a;
   --primary-strong: #ffb59a;
   --primary-soft: #3a2117;
@@ -1462,11 +1468,14 @@ html[data-ui="modern"] .btn:hover:not(:disabled) { background: var(--surface-sof
 html[data-ui="modern"] .btn:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: 1px 1px 0 color-mix(in srgb, var(--text) 26%, transparent); }
 html[data-ui="modern"] .btn.primary { background: var(--primary); border-color: var(--primary-strong); color: #fff; box-shadow: 2px 2px 0 color-mix(in srgb, var(--primary-strong) 60%, transparent); }
 html[data-ui="modern"] .btn.primary:hover:not(:disabled) { background: var(--primary-strong); }
+/* WCAG 1.4.3: the Modern dark primary is a light coral (#ff8f6a). The Modern rule above sets white
+   text with higher specificity than the dark-theme rule, which gave 2.24:1; dark text gives 7.35:1. */
+html[data-ui="modern"][data-theme="dark"] .btn.primary, html[data-ui="modern"][data-theme="dark"] .brand-mark { color: #10231b; }
 html[data-ui="modern"] .btn.subtle { border-color: var(--border-strong); background: var(--surface-soft); }
 html[data-ui="modern"] .btn.danger { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
 html[data-ui="modern"] .select, html[data-ui="modern"] .search-input, html[data-ui="modern"] .setting-select,
 html[data-ui="modern"] .spelling input, html[data-ui="modern"] .exam-practice-response {
-  border-radius: 4px; border-color: var(--border-strong); background: var(--surface);
+  border-radius: 4px; border-color: var(--control-border); background: var(--surface);
 }
 html[data-ui="modern"] .segmented { border-radius: 5px; border-color: var(--border-strong); background: var(--surface-soft); }
 html[data-ui="modern"] .seg { border-radius: 3px; font-family: var(--font-mono); font-size: .7rem; }
@@ -556735,9 +556744,9 @@ export async function createApp(root) {
           <div class="flashcard-head">
             <span class="card-counter"><b>${Math.min(done + 1, totalAttempts)}</b> / ${totalAttempts} lượt · ${session.length} còn lại</span>
             <div class="flashcard-head-actions">
-              <span class="card-cefr" aria-label="${language === 'en' ? 'CEFR level of the sense being studied' : 'Mức CEFR của nghĩa đang học'}">${entryCefrBadgesHtml(deck.find(entry => entry.id === item.vocab.id) || item.vocab, cefrSelection)}</span>
+              <span class="card-cefr" role="group" aria-label="${language === 'en' ? 'CEFR level of the sense being studied' : 'Mức CEFR của nghĩa đang học'}">${entryCefrBadgesHtml(deck.find(entry => entry.id === item.vocab.id) || item.vocab, cefrSelection)}</span>
               <span class="state-pill state-${escapeHtml(item.progress.state)}">${escapeHtml(stateLabel(item.progress.state))}</span>
-              <button class="fav ${flaggedHere ? 'active' : ''}" id="favorite-card" aria-label="${flaggedHere ? 'Bỏ yêu thích' : 'Thêm yêu thích'}" aria-pressed="${flaggedHere}">${flaggedHere ? '★' : '☆'}</button>
+              <button class="fav ${flaggedHere ? 'active' : ''}" id="favorite-card" aria-label="${flaggedHere ? 'Bỏ yêu thích' : 'Thêm yêu thích'}" aria-pressed="${flaggedHere}"><span aria-hidden="true">${flaggedHere ? '★' : '☆'}</span></button>
               <button class="flag ${flagged.has(item.vocab.id) ? 'active' : ''}" id="flag-card" aria-label="${flagged.has(item.vocab.id) ? 'Bỏ đánh dấu từ khó' : 'Đánh dấu từ khó'}" aria-pressed="${flagged.has(item.vocab.id)}">${iconMarkup('flag')}</button>
               <button class="btn small meaning-toggle ${meaningsHidden() ? 'is-hiding' : ''}" id="meaning-toggle" aria-pressed="${meaningsHidden()}" title="${meaningsHidden() ? 'Đang ẩn nghĩa trước khi trả lời · bấm để hiện' : 'Đang hiện nghĩa trước khi trả lời · bấm để ẩn'}">${iconMarkup(meaningsHidden() ? 'eyeOff' : 'eye')}${meaningsHidden() ? 'Nghĩa: ẩn' : 'Nghĩa: hiện'}</button>
               <button class="btn small" id="skip-card" ${canSkip ? '' : 'disabled'}>Bỏ qua</button>

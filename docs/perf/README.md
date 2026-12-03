@@ -1,0 +1,75 @@
+# Performance protocol (Phase A, TD-05)
+
+This is the reproducible measurement protocol for the single-file app. It is
+measurement only: it sets **provisional** budgets and reports against them. It
+does not optimise anything and it is not a CI gate.
+
+## Run it
+
+```bash
+# Node parse is always measured. Browser series need playwright-core and a Chromium:
+npm install --no-save --package-lock=false playwright-core@1.55.1
+BROWSER_EXECUTABLE=/path/to/chromium node scripts/perf_protocol.mjs --runs 10 --json docs/perf/PERF_BASELINE_PHASE_A.json
+```
+
+`--runs` must be at least 3. Every series reports `n`, `median`, `p95`
+(nearest-rank), `min` and `max`, and the JSON records the environment: Node,
+platform, CPU model and count, memory, browser version, and the app byte size.
+
+## What is measured, and what is kept separate
+
+| Series | Scope | Notes |
+| --- | --- | --- |
+| `node` | Parse + evaluate of the app module in Node | No browser, no layout. **Never** compare it with a browser number. |
+| `coldReady` | Navigation start to the app shell's `[data-view="search"]` nav button visible, in a new browser context | "Ready" is a DOM-visible proxy, not a frame-accurate TTI. |
+| `warmReady` | Reload in the same context | Same proxy. |
+| `searchCold` | First query after each fresh load: input event to DOM settled | DOM-settled = no mutation for 50 ms (capped at 5 s). Not a rendered-frame time. |
+| `searchWarm` | Three follow-up queries on the same page | |
+| `heapMb` | `performance.memory.usedJSHeapSize` after warm load | Chromium only. |
+
+## Not measured (recorded as limitations, not estimated)
+
+- **Android and low-end devices.** DP-04 (device details) is unknown. No
+  Android conformance is claimed and no device figures are invented.
+- **Per-turn latency and session open** for Learn and Exam flows. These need a
+  scripted session and are not part of this run.
+- **30-minute memory growth.** Not run.
+- **Browser process cold start** (launching the browser binary). Only the
+  per-context cold load is measured.
+- **Firefox and WebKit.** The baseline was run on Chromium only; the sandbox
+  cannot download the other engines.
+
+## Budgets (provisional, reported not enforced)
+
+| Budget | Limit |
+| --- | --- |
+| Node parse, median | 400 ms |
+| Browser cold ready, median | 4000 ms |
+| Browser warm ready, median | 2000 ms |
+| Search warm, median | 300 ms |
+| Search warm, p95 | 800 ms |
+| Browser JS heap, median | 250 MB |
+
+The budgets are a starting point for discussion. They are not derived from a
+low-end reference device and should be revisited once one is available.
+
+## Baseline (this run)
+
+Source: `docs/perf/PERF_BASELINE_PHASE_A.json` (generated 2026-12-03, 10 runs).
+Environment: Node v22.22.3, Linux 6.1 x64, Intel Xeon @ 2.60 GHz, 2 vCPU,
+3.9 GB RAM, Chromium 158.0.8127.0. App is 28,279,665 bytes.
+
+| Series | n | median | p95 |
+| --- | ---: | ---: | ---: |
+| Node parse + evaluate (ms) | 10 | 46.8 | 71.0 |
+| Browser cold ready (ms) | 10 | 1230.5 | 1392 |
+| Browser warm ready (ms) | 10 | 1148.5 | 1269 |
+| Search, first query after load (ms) | 10 | 14.1 | 24.9 |
+| Search, warm (ms) | 30 | 3.3 | 14.1 |
+| Browser JS heap (MB) | 10 | 92.9 | 92.9 |
+
+All six provisional budgets are within their limits on this machine. The Node
+parse figure is lower than the historical 224 ms in `PERFORMANCE_AUDIT.md`
+(PR #102), which measured a different scope (JSON data loads on an earlier
+build). The two numbers are not comparable and this document does not claim a
+trend.

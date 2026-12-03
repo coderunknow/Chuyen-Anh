@@ -2126,3 +2126,17 @@ Final state, stated precisely to avoid a self-referential chase:
 4. **Deliberately not done:** no `rerun-failed-jobs` (403 here), no assertion loosened, no test removed, no
    `continue-on-error`. The honest next step is a third run on a head that cannot affect the suite, and a fix in
    the harness only if the failure reproduces.
+
+## 2026-12-03 — Phase A implementation session (v1.1.0, branch `arena/fd7bda2b-chuyen-anh`)
+
+1. **Baseline and branch:** branch from `main` `2035df8`; read PR #102 planning docs (`c8f19fec`) under `/tmp/pr102/`; did not modify PR #102 or PR #90.
+2. **A2 a11y gate:** added `tests/a11y-wcag22-gate.cjs` and the blocking `accessibility` job. Contrast fixes (`--control-border`, Modern dark primary text) and ARIA fixes (`.card-cefr` role, favourite glyph `aria-hidden`) made in `index.html`. Re-run on Chromium 158.0.8127.0: PASS, 27 states, 0 violations, 31 incomplete recorded. Evidence: `docs/phase-a/evidence/a11y-wcag22-chromium.json`.
+3. **A1 mutation matrix:** `scripts/mutation_critical_paths.mjs` written. Harness defects fixed while validating it: copy missed root sources (now symlinked); M01 anchor; M10 no-op mutant; M33 disabled the write loop instead of the rollback; load-failure runs were counted as kills (now INCONCLUSIVE, verified with a removed negative control). Before (existing suites only): 16/29 killed. After (`tests/critical-path-invariants.test.js`, 19 tests): 29/29, 0 inconclusive. Evidence: `docs/phase-a/evidence/mutation-critical-paths-{before,after}.json`.
+4. **Wiring:** new suite added to `ci.yml`, `deploy.yml`, `scripts/release_artifacts.py`; readiness-checklist row updated (`19`, total `335/335`). `test_ci*.py` failed on the first attempt (three coverage checks); fixed by wiring, not by changing the checks. Re-run: 39 OK.
+5. **A5 privacy:** `PRIVACY.md` (vi + en) corrected to the actual telemetry purge behaviour (triggered only by accepted reports, at most hourly, no scheduler). Pinned by a test. Scheduler decision left to the user.
+6. **A3 perf:** `scripts/perf_protocol.mjs` (Node parse separate; median/p95; environment recorded; provisional budgets) and `docs/perf/PERF_BASELINE_PHASE_A.json` (10 runs). First two smoke attempts failed on wrong readiness selectors (`#search-field` is inside the Search view; readiness now uses `[data-view="search"]`) and on a missing output directory. Final run `rc=0`.
+7. **Chromium browser suites:** `tests/run-browser-suites.sh` after the a11y changes — `DONE rc=0` (learning, exams).
+8. **Node and Python:** Node main group 338/338, shard/workflow group 31/31 (with `yaml` on `NODE_PATH`), telemetry 23/23. Python `discover -s tests -p 'test_*.py'` 360 OK, 9 skipped. Exam archive 5 OK (venv with `scripts/exams/requirements.txt`; the first run failed on a missing PyMuPDF, now installed).
+9. **Firefox shard 3 (`46583868042`):** still unexplained. Code inspection: 19 fixed `waitForTimeout` sleeps in lines 1554–2347 and no engine branch. Logs and artifacts unreachable from this sandbox. Not rerun as a fix; not loosened.
+10. **A6:** `HANDOFF_NEXT_AGENT.md` marked superseded with a current pointer; `DESIGN_LOG.md` and this log appended. `AGENT.md` and `CHANGELOG.md` not modified. Full read of `DESIGN_LOG.md` was not completed (recorded in its entry).
+11. **Not done:** manual screen-reader and device checks; Firefox and WebKit locally; Android; per-turn and 30-minute measurements; scheduled telemetry purge; any PR-level CI result (pending at the time of writing).
