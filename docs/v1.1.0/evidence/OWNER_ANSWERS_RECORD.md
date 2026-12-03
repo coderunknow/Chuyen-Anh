@@ -147,3 +147,9 @@ Status: QUESTION SUPPLIED; NO ANSWER GIVEN. Question text asks whether one accou
 
 ## Clarification 3 — Meaning of `v1.1.0-dev1`
 Status: QUESTION SUPPLIED; NO ANSWER GIVEN. Question text proposes that `v1.1.0-dev1` is a candidate and documentation version, with no tag, release or deployment. Standing instructions already forbid tags, releases and deployments; `APP_VERSION` stays `v1.0.0`.
+
+## Confirmations supplied after revision 4 (2026-12-03)
+
+- **DP-31 (answer 66 interpretation):** confirmed. Phrase entries may be added; vocabulary headwords may not; idioms and phrasal verbs first.
+- **DP-32 (answer 64 interpretation):** confirmed. Keep Vietnamese terms that are natural and real. Delete phonetic or invented glosses where no natural Vietnamese term corresponds. Do not apply option D unless the owner selects it.
+- **Answer 80 and clarifications 1–3:** remain unanswered. Nothing is inferred from them.

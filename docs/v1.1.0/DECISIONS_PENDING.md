@@ -15,6 +15,8 @@ Entry types, each labelled:
 
 ---
 
+> **Labels used in this package.** *Owner decided*: the owner answered (see `evidence/OWNER_ANSWERS_RECORD.md`). *Owner requirement*: a recorded owner answer or standing instruction. *Delegated*: the owner asked the agent to research and decide; the result is still a proposal until its evidence is recorded. *Proposal*: an agent recommendation that the owner has not approved; it is not a product commitment. *Unanswered / unresolved*: a question with no answer; nothing is inferred.
+
 ## Summary table
 
 | ID | Decision | Type | Status (rev 2) | Blocks | Default if unanswered |
@@ -53,8 +55,8 @@ Entry types, each labelled:
 | DP-28 | Requirement vs proposal classification | AGENT; OWNER approval for optional items | Classified (see section) | Proposal features | Not built unless approved |
 | DP-29 | Desktop and cloud as one product (clarification 2) | OWNER | UNANSWERED | — | Assumption not approved |
 | DP-30 | Meaning of v1.1.0-dev1 (clarification 3) | OWNER | UNANSWERED | — | No version change |
-| DP-31 | Phrase bank vs no-new-headwords (answer 66) | OWNER | Interpretation pending | CQ-03 | Phrases only |
-| DP-32 | Phonetic-gloss deletion rule (answer 64) | OWNER | Interpretation pending | CQ-02 | Deletions logged |
+| DP-31 | Phrase bank vs no-new-headwords (answer 66) | OWNER | CONFIRMED (2026-12-03) within stated limits | CQ-03 | Phrase entries only; no headwords |
+| DP-32 | Phonetic-gloss deletion rule (answer 64) | OWNER | CONFIRMED (2026-12-03) within stated limits; option D not applied | CQ-02 | Deletions logged |
 
 ---
 
@@ -71,11 +73,11 @@ Entry types, each labelled:
 **USER INPUT:** answer 40D (agent proposes the executable type after comparison); answer 41 (native packages across platforms where feasible; `.msi` sub-question not explicitly answered; `.msi` evaluated under standing correction F); 42 (agent determines OS compatibility after checking the framework); 43 (research code signing first; costs documented before spending).
 
 **AGENT RESEARCH (rev 2):**
-- Build outputs with Tauri 2: NSIS `-setup.exe` (cross-buildable from Linux or macOS) and WiX `.msi` (Windows host only), plus a portable build.
+- Build outputs with Tauri 2: NSIS `-setup.exe` (objective; cross-buildable from Linux or macOS). WiX `.msi` is evaluated (PL-06; Windows host only). A portable build is an agent proposal only.
 - Minimum OS: Windows 10 (Tauri 2 platform table). WebView2 is preinstalled on Windows 11; older systems install it through the installer (bootstrapper needs internet; an offline installer is much larger). Windows 10 install testing is needed before the floor is claimed.
 - Signing options (costs as previously cited; re-verify before purchase): Microsoft Store MSIX (free individual registration; Store re-signs); Azure Artifact Signing (about USD 10/month, eligibility restricted); OV certificate (about USD 200–400/year); EV certificate (about USD 300–600/year; no instant SmartScreen bypass since 2024); unsigned (USD 0; SmartScreen warning, must be disclosed). Certificates are limited to 459 days since 2026-02-27.
 
-**What is allowed now (no owner approval needed):** a Windows prototype, NSIS and portable builds from a local build, unsigned internal test builds with SmartScreen disclosure.
+**What is allowed now (no owner approval needed):** a Windows prototype, NSIS and portable builds from a local build (prototype only; no release), unsigned internal test builds with SmartScreen disclosure.
 **What needs owner approval:** any purchase, any signing credential, any public signed release.
 
 **OWNER INPUT NEEDED (blocks public signed release only):** choose the signing route when the release is near. Default: unsigned release with disclosure, or Store distribution if the owner chooses it.
@@ -111,7 +113,7 @@ Entry types, each labelled:
 - Answer 54 (privacy principles): no real name or date of birth unless needed; no answer content or looked-up words sent without a published purpose and appropriate consent; users can view, export, delete; diagnostics opt-in and default off; strict access control on account data.
 
 **AGENT DECISIONS:**
-- Sign-in: email and password plus optional OAuth providers (answer 49). Validate against the current Supabase Auth documentation before building (`(unverified)`).
+- Sign-in: methods chosen by agent research (answer 49E; ACC-02). Email, Google and passkey are candidates, not decisions. Validate against the current Supabase Auth documentation before building (`(unverified)`).
 - Conflict handling: per data class (DP-23). Last-write-wins is **not** the universal strategy. Corrects the earlier rule that LWW by `updatedAt` was the candidate.
 - Local-first: local storage is authoritative when sync is off, paused, or failing.
 
@@ -239,7 +241,7 @@ Entry types, each labelled:
 |---|---|---|---|---|
 | Android | TWA APK/AAB (Bubblewrap or PWABuilder), recommended | Any | Reuses the web app; Chrome updates the engine | USD 25 one-time Play fee; eligibility; HTTPS and assetlinks; owner approval to publish |
 | Android (alt.) | Tauri 2 Android | Any with SDK and NDK | Native wrapper; heavier | Only if TWA is blocked (D6) |
-| Windows | NSIS `.exe`, WiX `.msi`, portable | `.msi` on Windows; `.exe` cross-buildable | Tauri 2; WebView2 | DP-02 |
+| Windows | NSIS `.exe` (objective); WiX `.msi` (evaluated); portable (proposal) | `.msi` on Windows; `.exe` cross-buildable | Tauri 2; WebView2 | DP-02 |
 | macOS | `.app` / `.dmg` | macOS with Xcode | Notarisation needed outside the App Store | DP-14a |
 | Linux | AppImage, `.deb`, `.rpm` | Linux | webkit2gtk-4.1; unsigned by default | No cost |
 | iOS | IPA | macOS with Xcode | Developer membership; provisioning; highest maintenance | DP-14a |
@@ -424,19 +426,21 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 - **Standing instruction:** no tags, releases or deployments; `APP_VERSION` stays `v1.0.0`.
 - **Blocks:** nothing. Any version string change needs an owner decision.
 
-## DP-31 — Phrase bank expansion versus the no-new-headwords rule (INTERPRETATION; PENDING OWNER)
+## DP-31 — Phrase bank expansion versus the no-new-headwords rule (CONFIRMED BY OWNER, 2026-12-03)
 
-- **Owner answer 66A:** phrase-bank expansion is allowed; idioms and phrasal verbs first.
-- **Standing instruction:** no new headwords.
-- **Agent interpretation:** phrase entries may be added; vocabulary headwords may not. This is not confirmed by the owner.
-- **Blocks:** CQ-03 scope. Until confirmed, CQ-03 adds phrase entries only.
+- **Owner confirmation, within these limits:** phrase entries may be added; vocabulary headwords may not be added; idioms and phrasal verbs take priority.
+- **Owner answer basis:** answer 66A and the standing no-new-headwords rule.
+- **Blocks:** nothing. CQ-03 implements this confirmed scope.
 
-## DP-32 — Phonetic-style glosses: deletion rule (INTERPRETATION; PENDING OWNER)
+## DP-32 — Phonetic-style glosses and option D (CONFIRMED BY OWNER, 2026-12-03)
 
-- **Owner answer 64:** delete an entry if it cannot be given a natural, real Vietnamese term; do not invent or transliterate.
-- **Question's suggested option D** (keep standardised scientific terms and add explanations) was not the owner's selection.
-- **Agent interpretation:** deletions are logged with source and can be reverted. Standardised terms are kept only where a natural term exists.
-- **Blocks:** CQ-02 deletions. Deletions are applied only after the audit log is reviewed.
+- **Owner confirmation, within these limits:**
+  1. Keep Vietnamese terms that are natural and real.
+  2. Delete a phonetic gloss or an invented gloss when no natural Vietnamese term corresponds to it.
+  3. Do not apply the question's option D (keep standardised terms and add explanations) unless the owner selects it. It was not selected.
+- **Owner answer basis:** answer 64 (the owner's own deletion rule).
+- **Implementation:** CQ-02 logs every deletion with its source and can revert it. No deletion is made without the log.
+- **Blocks:** nothing beyond CQ-02 execution.
 
 ---
 

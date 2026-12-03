@@ -3024,3 +3024,16 @@ and all work landed on top of it.
 - **New owner questions:** DP-29 (desktop and cloud as one product, unanswered); DP-30 (meaning of v1.1.0-dev1, unanswered); DP-31 (phrase bank versus no-new-headwords, interpretation); DP-32 (gloss deletion rule, interpretation).
 - **Not tested or performed:** no new prototypes, benchmarks or device tests in this revision. The matrix is a mapping, not verification of the features.
 - **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — Owner confirms DP-31 and DP-32 within stated limits; revision 5 consistency pass
+
+- **DP-31 confirmed (answer 66 interpretation):** phrase entries may be added; vocabulary headwords may not; idioms and phrasal verbs first.
+- **DP-32 confirmed (answer 64 interpretation):** keep natural, real Vietnamese terms; delete phonetic or invented glosses where no natural Vietnamese term corresponds; do not apply option D unless the owner selects it.
+- **Still unanswered (not inferred):** answer 80; clarifications 1–3 (D > C > A meaning, desktop and cloud as one product, meaning of v1.1.0-dev1).
+- **Changed:** `.msi` and the portable build are no longer stated as requirements in any document. `.exe` (NSIS) is the objective; `.msi` is evaluated (PL-06); the portable build is an agent proposal only (answer 40D delegated).
+- **Changed:** "mandatory-gated" now cites the owner instruction, not the DP-19 recommendation. The DP-19 recommendation keeps sync and external exams in scope; E1–E3 and D5 remain optional pending the owner's decision.
+- **Added:** a label legend (owner decided, owner requirement, delegated, proposal, unanswered) in the roadmap, product spec, architecture proposal and decisions documents. Architecture "recommended" wording is marked as an agent proposal pending ARCH-01.
+- **Added:** a release-gate table per technical-debt finding (defect, strategic evaluation, or optional improvement), with measurable acceptance and the phase exit that must be met.
+- **Matrix:** answer 41 no longer maps to PL-05; answers 54, 64, 66 statuses updated. Checker: 0 errors, 1 warning (planned service-worker file).
+- **Not done:** no product code, data, scoring or workflow change; no new prototypes, benchmarks or device tests; the 2–3 other documents were not fully rewritten.
+- **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.

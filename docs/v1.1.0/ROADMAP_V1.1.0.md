@@ -12,6 +12,8 @@
 ---
 
 ## 1. What this package is, and how to read it
+> **Labels used in this package.** *Owner decided*: the owner answered (see `evidence/OWNER_ANSWERS_RECORD.md`). *Owner requirement*: a recorded owner answer or standing instruction. *Delegated*: the owner asked the agent to research and decide; the result is still a proposal until its evidence is recorded. *Proposal*: an agent recommendation that the owner has not approved; it is not a product commitment. *Unanswered / unresolved*: a question with no answer; nothing is inferred.
+
 
 Nine planning documents live in `docs/v1.1.0/`. Supporting evidence lives in `docs/v1.1.0/evidence/`: a requirements traceability matrix, a cross-document consistency checker, reproducible benchmarks, and UX prototypes. The evidence folder is not a planning document; the nine-document structure is approved (answer 78).
 
@@ -172,7 +174,7 @@ Full detail: `ARCHITECTURE_PROPOSAL_V1.1.0.md`.
 - Google Play distribution is a $25 one-time fee plus eligibility checks (`(unverified)` for current terms; re-verify before spending; DP-02-style owner approval applies).
 
 ### 8.3 Windows, macOS, Linux, iOS
-- Windows: Tauri 2 with WebView2. Outputs: NSIS `-setup.exe` (cross-buildable), WiX `.msi` (Windows host only), portable build. Minimum OS: Windows 10 (Tauri 2 platform table; verified on a tested Windows version before the floor is claimed). Electron is the fallback only if measured WebView2 limitations block the app.
+- Windows: Tauri 2 with WebView2. Outputs: NSIS `-setup.exe` (objective; cross-buildable). WiX `.msi` is evaluated (PL-06; Windows host only). A portable build is an agent proposal only. Minimum OS: Windows 10 (Tauri 2 platform table; verified on a tested Windows version before the floor is claimed). Electron is the fallback only if measured WebView2 limitations block the app.
 - macOS: Tauri 2 `.app` and `.dmg`. Notarisation is required for distribution outside the App Store (Apple Developer Program listed at USD 99/year; `(unverified)` current price; re-verify before spending).
 - Linux: AppImage, `.deb`, `.rpm` (Tauri 2; webkit2gtk-4.1).
 - iOS: Tauri 2 iOS needs a macOS build machine and Apple developer membership; highest maintenance cost.
@@ -276,7 +278,7 @@ Goal: native installable packages that are safe to update.
 - **D0 Platform spikes (Track 4).** Non-distributable prototypes: Tauri 2 Windows build (NSIS and MSI on Windows; NSIS cross-build verified); TWA package built locally; macOS, Linux, iOS feasibility notes. No spending, no paid accounts, no signing credentials created.
 - **D1 Data export/import and schema versioning.** Versioned export format; validated import; backup before import; duplicate detection; user confirmation; migration tests for every store that this release changes; documented rollback. Not an automatic legacy-data migration guarantee (§8.4).
 - **D2 Android TWA (release-blocking).** Bubblewrap or PWABuilder package; install and offline test on the actual device once DP-04 details are supplied. Build success is not publishing eligibility; play-console steps are a separate owner-approved action.
-- **D3 Windows packages (release-blocking).** Tauri 2: NSIS `-setup.exe`, WiX `.msi`, and portable build. Install, launch, and uninstall tests on the tested Windows version(s). SmartScreen behaviour disclosed if the release is unsigned (DP-02).
+- **D3 Windows packages (release-blocking).** Tauri 2: NSIS `-setup.exe` (objective). WiX `.msi` only if PL-06 supports it; portable build only if approved. Install, launch, and uninstall tests on the tested Windows version(s). SmartScreen behaviour disclosed if the release is unsigned (DP-02).
 - **D4 Update mechanism (release-blocking).** Web: service-worker lifecycle. Android: wrapper update vs website update. Windows: signed update artifacts when signing is in place; until then, notify-only with a download link. In every case: notify, user downloads, install only after permission, SHA-256 verification, rollback path (answer 44; DP-15).
 - **D5 Other native platforms (optional).** macOS `.dmg` (notarised), Linux AppImage/`.deb`/`.rpm`, iOS. Each needs a prototype, an install test, an update path, and a signing decision before it is listed as shipped. macOS and iOS enrolment needs owner approval (DP-14a).
 - **D6 Android alternative (spike only).** Tauri 2 Android, evaluated only if the TWA route is blocked.
@@ -284,7 +286,7 @@ Goal: native installable packages that are safe to update.
 Entry: Phase C clearance gate passed for packaged content; B3 complete (for D2); D1 format frozen (for D3).
 Exit criteria:
 - Android package installs and runs on the test device; core flows work offline (device acceptance needs DP-04 details).
-- Windows `.exe`, `.msi`, and portable install, run, and uninstall on the tested Windows version(s).
+- Windows `.exe` install, run, and uninstall on the tested Windows version(s); `.msi` only if PL-06 includes it.
 - Export and import round-trip works on each packaged platform; import validation rejects tampered or malformed bundles.
 - Update path verified: notify, user-initiated download, install only after permission, SHA-256 check, rollback on failure.
 - Each optional target is either built, install-tested and listed, or recorded as not shipped with its reason.
@@ -366,7 +368,7 @@ No extra stress-test campaign is required (answer 76). Existing correctness test
 | M1 | Phase A complete | §9 Phase A exit |
 | M2 | Phase B complete (redesign, PWA offline, three-layer WCAG on core flows) | §9 Phase B exit |
 | M3 | Phase C complete (content, Exam Engine, mock modes, timer, filters; C7 report) | §9 Phase C exit |
-| M4 | Phase D release-blocking packages: Android TWA, Windows `.exe`/`.msi`/portable, D1 and D4 | §9 Phase D exit |
+| M4 | Phase D release-blocking packages: Android TWA, Windows `.exe` (plus `.msi` if PL-06 includes it), D1 and D4 | §9 Phase D exit |
 | M5 | Phase E (optional) | §9 Phase E exit |
 | M6 | Phase F (mandatory-gated) | §9 Phase F exit |
 | Release candidate | Assembled only after §10.3 passes and the owner authorises it | §10.3 |
@@ -468,9 +470,9 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
 | **EX-02** | Explanation status not shown. | Answer 63C: pre-verified content combined with compiled explanations, each labelled with status. | Attach a status label to every explanation (verified source; compiled and reviewed; editorial). | P1 | Mandatory | C (C3) / C1 schema | Every explanation carries a status; a test checks the label. | Node tests. | Label-only change. | Q63 |
 | **EX-03** | Archive coverage gap. Corpus has 106 papers from 2022 to 2026; none from 2020 or 2021 (`evidence/audit/audit_probe_results.json`). | Answer 58: 2020 onwards. | Source 2020–2021 only from verifiable material with provenance; otherwise record unavailable. Do not claim nationwide completeness (agent proposal in Q58; no owner answer). | P1 | Mandatory | C (C1) / DP-09a | Each year 2020 and 2021 is sourced or recorded as unavailable. | Provenance script. | Never fabricate. | Q58 |
 | **CQ-01** | CEFR evidence weak in places. 8,928 senses: 2,238 disputed; 1,846 editorial estimates; 1,945 need independent validation (probe). | Answer 67: agent analyses and proposes; no default change before data. | Stratified review by CEFR level and evidence class; agreement rate; recommendation to owner. | P1 | Mandatory (analysis) | C (C2) / none | Report with sample sizes and agreement; no default change without it. | Script in `evidence/audit/`. | Keep current data. | Q67 |
-| **CQ-02** | Vietnamese glosses include phonetic-style substitutes (example: `carbon → các-bon`). | Answer 64: delete an entry if it cannot be given a natural, real Vietnamese term; never invent or transliterate. | Audit every gloss; replace with a real natural term where one exists; delete the rest, logging each deletion with its source. Standardised scientific terms are kept only where a natural term exists (owner's rule; see DP-32). | P1 | Mandatory | C (C2) / none | Deletion log per entry; zero transliterated glosses left; every replacement sourced. | Audit script; review. | Log lets any deletion be reverted. | Q64 |
+| **CQ-02** | Vietnamese glosses include phonetic-style substitutes (example: `carbon → các-bon`). | Answer 64: delete an entry if it cannot be given a natural, real Vietnamese term; never invent or transliterate. | Confirmed scope (DP-32): audit every gloss; keep natural, real Vietnamese terms; delete a phonetic or invented gloss where no natural Vietnamese term corresponds, logging each deletion with its source. Do not apply option D (keep standardised terms and add explanations) unless the owner selects it. | P1 | Mandatory | C (C2) / none | Deletion log per entry; zero transliterated glosses left; every replacement sourced. | Audit script; review. | Log lets any deletion be reverted. | Q64 |
 | **CQ-06** | English definitions: simple definition plus advanced usage note required. | Answer 65C. | Two fields per sense; advanced note only where evidence supports it. | P1 | Mandatory | C (C2) / DP-08 | Every sense has a simple definition; advanced notes sourced. | Data validation. | Keep existing field. | Q65 |
-| **CQ-03** | Phrase bank: expand with idioms and phrasal verbs first. Standing rule: no new headwords. | Answer 66A. Interpretation: phrase entries may be added; vocabulary headwords may not (DP-31). | Add sourced phrase entries; headword count unchanged. | P2 | Mandatory | C (C2) / DP-31 | Headword count unchanged; every new phrase sourced; idioms and phrasal verbs prioritised. | `scripts/validate_phrases.py`. | Revert additions. | Q66 |
+| **CQ-03** | Phrase bank: expand with idioms and phrasal verbs first. Standing rule: no new headwords. | Answer 66A. Interpretation: phrase entries may be added; vocabulary headwords may not (DP-31). | Add sourced phrase entries; headword count unchanged (confirmed scope, DP-31). | P2 | Mandatory | C (C2) / DP-31 | Headword count unchanged; every new phrase sourced; idioms and phrasal verbs prioritised. | `scripts/validate_phrases.py`. | Revert additions. | Q66 |
 | **CQ-04** | Listening is a transcript fallback (TD-07). | Rights for audio not established. | Full listening only where audio rights allow; otherwise metadata and links. | P1 | Mandatory-gated | C (C3) / EX-07 | No audio without a rights record. | Rights audit. | Keep fallback. | Q57 |
 | **CQ-05** | 22 HTML/OCR papers with low-confidence transcription (TD-09). | Quality of exam content. | Label source confidence per paper; do not reconstruct missing content. | P2 | Mandatory | C (C1) / none | Each paper labelled. | Existing exam audits. | Label only. | Owner priority 1 |
 | **CQ-07** | Standing content rules: natural Vietnamese only; no invented headwords; logo reused. | Standing instructions; answer 70. | Enforce in the content validator; logo: reuse `branding/logo-lockup.png`. | P1 | Mandatory | C (C2) / none | Validator checks; no logo redesign task opened. | Validator. | — | Q70; standing rules |

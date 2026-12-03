@@ -2219,3 +2219,13 @@ Final state, stated precisely to avoid a self-referential chase:
 5. **Checker:** answer 80 now checked for UNANSWERED. Result: 0 errors, 1 warning (planned service-worker file).
 6. **Not done:** no product code, data, scoring or workflow change; no prototypes, benchmarks or device tests in this revision; DP-29 to DP-32 unanswered or interpretations pending owner confirmation; the other documents received citation and class fixes only, not full rewrites.
 7. **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — Revision 5: DP-31/DP-32 confirmed; consistency pass; local branch realigned
+
+1. **Owner confirmations recorded** in `evidence/OWNER_ANSWERS_RECORD.md` and `DECISIONS_PENDING.md` (DP-31, DP-32, with the stated limits). Answer 80 and clarifications 1–3 remain unanswered.
+2. **Consistency fixes:** `.msi` and portable removed as stated requirements from ARCHITECTURE, PRODUCT_SPEC, ROADMAP (D3, M4, acceptance), DECISIONS_PENDING; "under DP-19" wording replaced with the owner instruction; a label legend added to four documents; TD audit §9.3 gives each finding a kind, acceptance and release gate.
+3. **Matrix:** rows 41, 54, 64, 66 corrected by direct edit. The generator script used for revision 4 was no longer present in this sandbox, so the committed matrix was edited rather than regenerated.
+4. **Local repository state:** the local branch had been recreated from `main` (`2035df8`), so the PR's commits were absent locally while the working tree held the planning files. Verified that all 43 PR-branch files exist locally, identical except the five files edited in this revision. Ran `git reset --mixed FETCH_HEAD` to `38edfbc`; the working tree was not discarded. Phase A files were not modified.
+5. **Checker:** 0 errors, 1 warning (planned service-worker file).
+6. **Not verified in this revision:** no new prototypes, benchmarks or device tests; criterion 2 (labelling) is applied to the four main documents and the matrix, not every sentence of the other documents.
+7. **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.

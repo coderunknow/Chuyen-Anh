@@ -305,3 +305,28 @@ Method: read the application script (`index.html` lines 547056–558493) and the
 
 - **Examined and recorded:** import validation (DEF-01, reproduced); exam timer wiring (DEF-02, call-site search); PWA files (DEF-03); CI job results for `662362c`, `7af810b`, `d564141` (DEF-04); `innerHTML` count and interpolation sources (SEC-01, partial); storage-key count (AR-02); test entry points (AR-01); corpus years and CEFR evidence counts (EX-03, CQ-01).
 - **Not yet examined in revision 3:** scheduler correctness (SM-2 variant and its tests); answer parser and exam-data parsing edge cases; scoring implementation beyond the existing tests; persistence and migration paths in full; export/import beyond the validation function; telemetry ingest and the Supabase schema, RLS and secrets (SY-02 covers the planned audit); Vercel configuration; the Firefox shard-3 failure on `46583868042`. Each unexamined area is an open audit task, not a finding of "no defect".
+
+### 9.3 Release gate per finding (revision 4)
+
+Every finding is one of three kinds: **Defect** (reproduced or confirmed in code; fix required), **Strategic evaluation** (a decision that needs a benchmark, prototype or research record), or **Optional improvement** (valuable, not required for the release). The gate names the phase exit that the finding must satisfy.
+
+| ID | Kind | Acceptance criterion (measurable) | Release gate |
+|---|---|---|---|
+| DEF-01 | Defect | Repro prints accepted for stale-invalid entry; in-deck malformed entries still rejected; regression test passes | A exit (or explicit owner acceptance) |
+| DEF-02 | Defect (unwired feature) | Expiry submits and marks the attempt; pause excludes elapsed time; timer-off records elapsed time; browser test passes | C exit before any Exam Engine release claim |
+| DEF-03 | Defect (missing capability) | Offline cold-cache launch passes in a browser; failed update leaves app usable | B exit |
+| DEF-04 | Defect (CI gate reliability) | Root cause recorded, or gate recorded as blocked; hosted run completes all 17 jobs with test steps | A exit |
+| DEF-05 | Defect (process) | Totals generated from source; test compares them | A exit |
+| SEC-01 | Defect candidate (unverified) | All 31 innerHTML sites classified; hostile-string tests pass; any confirmed issue becomes a separate defect | A exit |
+| PERF-01 | Strategic evaluation | Per-phase median and p95 over ≥10 runs in one environment; largest phase identified | A exit (measurement); no restructuring before it |
+| PERF-02 | Strategic evaluation (device) | Device record with RAM, startup, size | D2 device acceptance; blocked by DP-04 only for that acceptance |
+| ARCH-01 | Strategic evaluation | Decision record with seven criteria measured on identical workloads | B6 |
+| TS-01 | Strategic evaluation | Decision with migration cost in hours and test changes | B6 |
+| AR-01 | Strategic evaluation | Entry-point change count per candidate | B6 |
+| AR-02 | Defect-prevention (schema registry) | Registry generated or checked; validator test per key | D1 (before export format change) and F2 |
+| AR-03 | Strategic evaluation | Engine boundaries documented; scoring tests unchanged | C4 |
+| CQ-01 | Strategic evaluation (content evidence) | Report with sample sizes and agreement; no default change without it | C2 |
+| CQ-02 | Defect (content) | Deletion log per entry; zero transliterated glosses remain | C2 |
+| EX-03 | Defect (coverage gap) | Each of 2020 and 2021 sourced or recorded unavailable | C1 |
+| CQ-05 | Optional improvement | Source-confidence label per paper | C1 (optional) |
+| UX-02 | Optional improvement | Protocol and results, or none claimed | Optional |

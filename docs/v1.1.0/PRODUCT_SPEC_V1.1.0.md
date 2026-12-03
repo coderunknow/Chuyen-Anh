@@ -9,6 +9,8 @@ This specification describes the user-facing product for v1.1.0. It is grounded 
 
 ---
 
+> **Labels used in this package.** *Owner decided*: the owner answered (see `evidence/OWNER_ANSWERS_RECORD.md`). *Owner requirement*: a recorded owner answer or standing instruction. *Delegated*: the owner asked the agent to research and decide; the result is still a proposal until its evidence is recorded. *Proposal*: an agent recommendation that the owner has not approved; it is not a product commitment. *Unanswered / unresolved*: a question with no answer; nothing is inferred.
+
 ## 1. Target audience
 
 Primary:
@@ -46,7 +48,7 @@ Constraints from the mandate:
 
 - **Web core:** single-file `index.html` remains the deployable unit; add PWA manifest + service worker for installability and offline use.
 - **Android:** PWA → Trusted Web Activity (TWA) APK/AAB via Bubblewrap/PWABuilder; Google Play distribution ($25 one-time fee).
-- **Windows:** NSIS `-setup.exe` and WiX `.msi` installers plus a portable build (Tauri v2 WebView2 wrapper recommended; Electron alternative only if measured size/RAM tolerance changes; DP-02, DP-03). `.exe` and `.msi` assets in the eventual v1.1.0 GitHub Release (owner answers 40–41).
+- **Windows:** NSIS `-setup.exe` is the objective. WiX `.msi` is evaluated (PL-06) and included only if the evaluation supports it. A portable build is an agent proposal only (DP-28). (Tauri v2 WebView2 wrapper recommended; Electron alternative only if measured size/RAM tolerance changes; DP-02, DP-03). `.exe` and `.msi` assets in the eventual v1.1.0 GitHub Release (owner answers 40–41).
 - **Other native platforms (feasibility-gated):** macOS `.dmg` (notarized), Linux AppImage/`.deb`/`.rpm`, and iOS, each only after a prototype and an owner decision on spend (DP-14). Owner answer 41: native packages across platforms where feasible.
 - **Update policy:** notify the user of an available update; install only after explicit user permission; integrity verification + rollback.
 - **Accessibility:** WCAG 2.2 AA on core flows (learn, exam practice, settings); keyboard-only navigation; focus visibility; reduced motion.
@@ -117,7 +119,7 @@ Recovery when the initial download or cache operation fails: show a clear, user-
 4. On submit: score shown as `earned / scorable-denominator`, exemption breakdown, per-item review with key status and confidence.
 5. Result saved to `chuyen-anh.exam-results.v1` (separate from flashcard progress); user can view/delete/export.
 
-### J4. Optional accounts and opt-in sync (in v1.1.0 scope; mandatory-gated under DP-19; gated by DP-05 and Phase F)
+### J4. Optional accounts and opt-in sync (in v1.1.0 scope; mandatory-gated by owner instruction, see DP-19; gated by DP-05 and Phase F)
 
 Core learning remains fully functional signed out, with data in `localStorage`. Accounts and sync are optional (answer 48).
 
@@ -152,7 +154,7 @@ Core learning remains fully functional signed out, with data in `localStorage`. 
 
 - FR-2.1 Web: PWA manifest + service worker; installable; works offline after warm-up.
 - FR-2.2 Android: installable APK/AAB (TWA) from Google Play; core flows work offline after warm-up.
-- FR-2.3 Windows: NSIS `-setup.exe`, WiX `.msi`, and portable build. Release assets in the GitHub Release. OS floor and WebView2 install mode verified on the tested Windows version(s) (DP-02, DP-03).
+- FR-2.3 Windows: NSIS `-setup.exe` (objective). `.msi` only if PL-06 includes it; a portable build only if proposed and approved (DP-28). Release assets in the GitHub Release. OS floor and WebView2 install mode verified on the tested Windows version(s) (DP-02, DP-03).
 - FR-2.4 Updates: the app notifies the user; the user downloads; install happens only after explicit user permission (answer 44). SHA-256 integrity check before install; rollback on failure; no silent installation.
 - FR-2.5 Code-signing decision documented per DP-02; unsigned `.exe` SmartScreen behaviour disclosed if unsigned.
 - FR-2.6 macOS `.dmg` (notarized) and Linux AppImage/`.deb`/`.rpm`: built and install-tested only after the D5 prototype and owner spend decision (DP-14, DP-14a).
@@ -204,7 +206,7 @@ Core learning remains fully functional signed out, with data in `localStorage`. 
 - FR-6.6 Animations are purposeful and individually toggleable (answer 71); reduced motion always respected.
 - FR-6.4 Statistics limited to actionable metrics (weak skills, due count, accuracy trend, next session plan).
 
-### FR-7. Accounts, sync, privacy (in v1.1.0 scope; mandatory-gated under DP-19; gated by DP-05 and Phase F)
+### FR-7. Accounts, sync, privacy (in v1.1.0 scope; mandatory-gated by owner instruction, see DP-19; gated by DP-05 and Phase F)
 
 - FR-7.1 Accounts are optional; core learning is fully functional signed out (answer 48).
 - FR-7.2 Sync is opt-in; the user chooses the data categories. Conflict rules are per data class (DP-23): review events append-only and deduplicated by ID; exam attempts write-once; favourites and flags as sets with tombstones; scheduler state derived by replaying events; preferences per-field with a hybrid logical clock; unclassified data not synced. Last-write-wins is not used as a universal rule (answers 51–52; DP-05, DP-23).
@@ -239,7 +241,7 @@ Core learning remains fully functional signed out, with data in `localStorage`. 
 - All Python + Node test suites green; zero release-critical defects.
 - WCAG 2.2 AA automated + keyboard + screen-reader checks pass on core flows.
 - Measured performance within budgets on reference devices.
-- PWA installs and works offline; Android `.apk`/`.aab` and Windows `.exe`/`.msi`/portable build and install; other native targets built and tested, or recorded as not shipped with reasons.
+- PWA installs and works offline; Android `.apk`/`.aab` and Windows `.exe` build and install (and `.msi` only if PL-06 includes it); other native targets built and tested, or recorded as not shipped with reasons.
 - Every exam item carries provenance; zero false "official" claims.
 - Each gamification component togglable and defaults off unless evidence supports on.
 - No new headwords; phrase additions pass quality review.

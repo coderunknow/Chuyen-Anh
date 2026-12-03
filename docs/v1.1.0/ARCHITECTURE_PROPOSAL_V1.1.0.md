@@ -12,6 +12,8 @@ Related: `ROADMAP_V1.1.0.md` (phases/priorities/readiness levels), `PRODUCT_SPEC
 
 ---
 
+> **Labels used in this package.** *Owner decided*: the owner answered (see `evidence/OWNER_ANSWERS_RECORD.md`). *Owner requirement*: a recorded owner answer or standing instruction. *Delegated*: the owner asked the agent to research and decide; the result is still a proposal until its evidence is recorded. *Proposal*: an agent recommendation that the owner has not approved; it is not a product commitment. *Unanswered / unresolved*: a question with no answer; nothing is inferred.
+
 ## 1. Current architecture (audited, v1.0.0)
 
 ### 1.1 Deployment unit
@@ -98,7 +100,7 @@ No bundler, no npm build step, no external runtime fetch. The app opens directly
 |---|---|---|---|
 | **Web (core)** | Single-file `index.html` on GitHub Pages + PWA manifest/service worker (baseline) | Modular ES-module source built back into one self-contained offline HTML (candidate; DP-12 benchmark) | Modular source plus a bundler emitting one HTML plus PWA assets (candidate; DP-12) |
 | **Android** | PWA → Trusted Web Activity (TWA) APK/AAB via Bubblewrap/PWABuilder; Google Play | Capacitor/Cordova WebView wrapper | Android Studio native WebView |
-| **Windows** | Tauri v2 WebView2 wrapper → NSIS `-setup.exe` + WiX `.msi` + portable (DP-02, DP-03) | Electron `.exe` | WebView2-native (C#/Win32) |
+| **Windows** | Tauri v2 WebView2 wrapper → NSIS `-setup.exe` (objective); WiX `.msi` evaluated (PL-06); portable only if proposed and approved (DP-02, DP-03) | Electron `.exe` | WebView2-native (C#/Win32) |
 | **macOS / Linux / iOS** | Tauri 2 native packages (`.dmg`; AppImage/`.deb`/`.rpm`; IPA), feasibility-gated (DP-14) | Capacitor/Cordova wrappers | Per-platform native projects |
 | **Shared code** | Single `index.html` shared by web/Android TWA/Windows Tauri | Separate platform UIs + shared JS core | Separate codebases per platform |
 | **Language** | Vanilla JavaScript, single file (baseline) | TypeScript for suitable modules, compiled to the same deployable artifact (candidate; DP-13) | — |
@@ -130,7 +132,7 @@ Sources (accessed 2026-12-02): progressivewebapps.com (TWA/Bubblewrap/PWABuilder
 
 **First-launch connectivity (Finding A):** the TWA opens the hosted `index.html` URL, so the service-worker cache cannot help before that URL has been fetched once. The first TWA launch (and first PWA install) requires Internet connectivity for bootstrap and complete cache warm-up; the app is offline-ready only after all required resources are cached successfully. A hosted TWA is insufficient if the product requires offline operation on the very first launch — in that case evaluate a locally bundled Android alternative. Subsequent launches work offline (airplane mode) from the verified cache.
 
-**Windows:** Tauri v2 wrapper loading the local `index.html`, WebView2 runtime, NSIS/MSI installer producing `.exe` (+ portable option). Rationale: 3–10 MB vs Electron's 80–150 MB and 150–400 MB RAM, which matters for the memory-efficiency priority. Trade-off: introduces a Rust build chain. Conditional on an actual Windows prototype and storage-migration verification (see §5). If Rust is unacceptable, fall back to WebView2-native.
+**Windows:** Tauri v2 wrapper loading the local `index.html`, WebView2 runtime, NSIS installer producing `.exe`; MSI evaluated (PL-06); portable build not required. Rationale: 3–10 MB vs Electron's 80–150 MB and 150–400 MB RAM, which matters for the memory-efficiency priority. Trade-off: introduces a Rust build chain. Conditional on an actual Windows prototype and storage-migration verification (see §5). If Rust is unacceptable, fall back to WebView2-native.
 
 **Shared codebase:** the single `index.html` is the shared UI/logic; platform wrappers are thin (TWA launcher, Tauri webview loader). No separate platform UIs.
 
@@ -146,7 +148,7 @@ Sources (accessed 2026-12-03): Tauri 2 documentation and tauri-apps/tauri README
 |---|---|---|---|---|
 | Android | TWA APK/AAB (recommended) | Any (Bubblewrap / PWABuilder) | Google Play $25 one-time; Digital Asset Links | Phase D2 (release-blocking); device acceptance pending (DP-04) |
 | Android (alt.) | Tauri 2 Android APK/AAB | Any with Android SDK/NDK | Keystore | Evaluated only if TWA blocked (D6) |
-| Windows | NSIS `-setup.exe`; WiX `.msi`; portable | `.msi`: Windows only; `.exe`: cross-buildable (NSIS) | Signing route per DP-02 | Phase D3 (release-blocking); spike in D0 |
+| Windows | NSIS `-setup.exe` (objective); WiX `.msi` (evaluated, PL-06); portable (agent proposal only) | `.msi`: Windows only; `.exe`: cross-buildable (NSIS) | Signing route per DP-02 | Phase D3 (release-blocking); spike in D0 |
 | macOS | `.app` / `.dmg` | macOS with Xcode | Developer ID signing and notarization; Apple Developer Program (owner spend) | Phase D5 (optional); research allowed now; enrolment needs approval (DP-14a) |
 | Linux | AppImage, `.deb`, `.rpm` | Linux | Unsigned by default; webkit2gtk-4.1 | Phase D5 |
 | iOS | IPA | macOS with Xcode | Apple Developer Program; provisioning; highest maintenance | Phase D5 (optional); feasibility only until DP-14a |
@@ -156,6 +158,8 @@ Tauri 2 applies code signing as mandatory on macOS, iOS and Android, and effecti
 ---
 
 ## 4. Recommended target architecture
+
+*Label: "recommended" in this document is an agent proposal. The architecture decision is ARCH-01 and is not made until its benchmark is recorded.*
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -251,7 +255,7 @@ Distinct update behavior per platform; **every platform notifies before installi
 |---|---|---|
 | **Web (GitHub Pages)** | Service-worker update lifecycle: new `index.html` detected on load, cached, activated on next visit | Content updates are immediate (same URL); no wrapper |
 | **Android TWA** | Website content updates via the cached PWA (no new APK required); native wrapper updates via a new APK/AAB through Play Store | A website change does **not** require a new APK/AAB |
-| **Windows Tauri** | Signed application-package update (new `.exe`/MSI), user-notified before install | Wrapper + content update together |
+| **Windows Tauri** | Signed application-package update (new `.exe`; `.msi` only if PL-06 includes it), user-notified before install | Wrapper + content update together |
 
 **Integrity & recovery:** each platform verifies the package/hash before installing; if an update is interrupted or fails, the previous installed version remains usable and the update is retried; the user is notified of success or failure.
 
