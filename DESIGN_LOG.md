@@ -2969,3 +2969,9 @@ and all work landed on top of it.
 - **Pattern recorded:** Firefox browser shards have failed twice on this branch's observed runs, each on unchanged browser code (shard 3 on `46583868042`, shard 4 on `47028583473`). This is consistent with a timing-sensitive or runner-dependent flake. It is a hypothesis.
 - **Deliberately not done:** no rerun as a fix, no assertion loosened, no test removed, no `continue-on-error`, no browser coverage reduced. The honest next step is to read the failing step on GitHub and identify the assertion before changing anything.
 - **Effect on the verdict:** `PHASE A IMPLEMENTED — NOT MERGE-READY` remains. Hosted CI is not green on the current head.
+
+## 2026-12-03 — PR #103 CI: Firefox shard 4 passed on the next head with unchanged browser code (intermittent, not fixed)
+
+- Run `47029545011` on head `59e711b` (documentation and logs only on top of `d564141`): all 17 checks passed, including `browser (firefox shard 4)`.
+- The browser code is still byte-identical to the failing head `d564141`, which failed the same shard (run `47028583473`). The failure is therefore intermittent in the observed runs.
+- This is recorded as an unresolved flake. It is not a fix: no code changed in the shard's path, and a single green run does not establish the cause. The verdict remains `PHASE A IMPLEMENTED — NOT MERGE-READY`.

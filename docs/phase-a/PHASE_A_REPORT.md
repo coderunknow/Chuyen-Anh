@@ -150,11 +150,11 @@ Regressions found by verification rather than assumed: the retention overclaim (
 | A11y gate (Chromium) | PASS; 0 violations; 31 incomplete (recorded); min non-text 4.59:1 |
 | Chromium browser suites | `DONE rc=0` (learning, exams), run before the review-round gate changes; the hosted CI re-ran them on the PR head |
 | Firefox / WebKit browser suites | **not run locally**; CI decides |
-| Hosted CI on the PR head | **red on `d564141`**: `browser (firefox shard 4)` failed; all other 17 checks passed (§10) |
+| Hosted CI on the PR head | `59e711b`: all 17 checks green; `d564141` had one intermittent Firefox shard 4 failure, unexplained (§10) |
 
 **Verdict: `PHASE A IMPLEMENTED — NOT MERGE-READY`.** Blockers (all still open):
 1. Firefox shard 3 failure (`46583868042`) is unexplained; Firefox and WebKit are unverified locally.
-2. Hosted CI is **red** on head `d564141`: `browser (firefox shard 4)` failed for a cause not identified here (§10). Firefox has failed twice on this branch with unchanged browser code, so the flake is unresolved.
+2. An **intermittent Firefox shard failure** is unresolved: `browser (firefox shard 4)` failed on `d564141` and passed on `59e711b`, and Firefox shard 3 failed once earlier, all on unchanged browser code. The cause is not identified, and a green run does not prove a fix.
 3. Manual screen-reader, device touch-target and Android checks are not performed (DP-04 unknown).
 4. The telemetry purge decision (scheduled job vs corrected docs) needs the user.
 5. Favourite-button label and gradient contrast items remain incomplete in axe.
@@ -169,6 +169,7 @@ Regressions found by verification rather than assumed: the retention overclaim (
   - **Browser code is unchanged** between the passing head `4af22ea` and the failing head `d564141`: `index.html`, `tests/browser-learning.cjs`, `tests/browser-exams.cjs` and `tests/run-browser-suites.sh` are byte-identical. The change set touches only the a11y gate, the perf script, the privacy text, the critical-path test, docs and logs. The failure therefore came from variation between runs, not from a code change in this PR.
   - **Pattern:** Firefox browser shards have now failed in two of the runs observed on this branch (Firefox shard 3 on the earlier run `46583868042`, Firefox shard 4 on `47028583473`), each on unchanged browser code. This is consistent with a timing-sensitive or runner-dependent flake, but it is **a hypothesis, not a proven cause**.
   - **Not done:** no rerun was used as a fix, no assertion was loosened, no test was removed, and no `continue-on-error` was added. Reading the failing step's log on GitHub (the job link above) is the next step; it is reachable from a browser even though it was not reachable from this sandbox.
+- **Hosted CI on head `59e711b`** (run `47029545011`, a documentation-and-log push on top of `d564141`): **all 17 checks pass**, including `browser (firefox shard 4)`. The browser code is still identical to the failing head, so this shows the failure is **intermittent**, not that it is fixed. The verdict below does not rest on this green run.
 - **CodeRabbit:** review requested with `@coderabbitai review`; its check passed on `4af22ea`. Its seven inline findings were verified and fixed in a follow-up commit: the settle clock now includes the quiet period and timeouts are counted as incomplete; the heap budget reports `unavailable` instead of `within` when no samples exist; the a11y gate composites translucent colours; the browser launch is inside the protected scope; the UI/theme label is re-applied before every audit; the focus check rejects transparent outlines and unchanged shadows (with a known-bad control); and the telemetry retention wording describes the hourly bucket.
 - **Other automated reviewers:** Codex reported "Failed" (usage limit reached); Copilot could not review (quota exhausted); Qodo is paused (trial ended). These are recorded as limitations and produced no findings.
 - The final head SHA and run IDs are listed in the PR description.

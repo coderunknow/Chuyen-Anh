@@ -2158,3 +2158,9 @@ Final state, stated precisely to avoid a self-referential chase:
 3. Verified the change set does not touch the shard's code: `git diff --quiet 4af22ea d564141 -- index.html tests/browser-learning.cjs tests/browser-exams.cjs tests/run-browser-suites.sh` passes.
 4. Recorded in `DESIGN_LOG.md` (same date, separate entry) and in `docs/phase-a/PHASE_A_REPORT.md` §10 with the job URL. No rerun, no loosened assertion, no `continue-on-error`.
 5. Next step for a maintainer: open the job link on GitHub, read the failing assertion, and decide whether the fix belongs in the harness (only if reproducible) or is an environment issue.
+
+## 2026-12-03 — PR #103 CI: Firefox shard 4 green on `59e711b` (intermittent, not fixed)
+
+1. Run `47029545011` on `59e711b`: all 17 checks passed, including `browser (firefox shard 4)`. No rerun was used; this run followed a documentation-only push.
+2. The shard's code is unchanged between `d564141` (failed, run `47028583473`) and `59e711b` (passed), so the failure is intermittent in observed runs. The cause is still unidentified, and the PR body and report say so.
+3. Verdict unchanged: `PHASE A IMPLEMENTED — NOT MERGE-READY`.
