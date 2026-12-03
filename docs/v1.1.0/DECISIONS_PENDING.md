@@ -11,7 +11,7 @@ Entry types, each labelled:
 - **OWNER INPUT NEEDED** — the owner must decide, and the entry says what it blocks. Only items that block work are owner-input entries. Anything that does not block work has a default that applies if the owner does not answer.
 - **RESOLVED BY EVIDENCE** — a former owner question answered by research or measurement.
 
-**Source-coverage note (rev 3):** owner answers 2–38 and 80 are not in the supplied record and nothing is attributed to them. Answers 58, 63, 66 and 70 ARE recorded and mapped in the traceability matrix. The D > C > A selection is recorded without descriptions (DP-27).
+**Source-coverage note (rev 4):** owner answers 2–38 are not in the supplied record. Answer 80 was supplied as a question with no answer. Nothing is attributed to either. Answers 39–79 are recorded verbatim in `evidence/OWNER_ANSWERS_RECORD.md`. Answers 58, 63, 66 and 70 ARE recorded and mapped in the traceability matrix. The D > C > A selection is recorded without descriptions (DP-27).
 
 ---
 
@@ -23,7 +23,7 @@ Entry types, each labelled:
 | DP-02 | Windows signing route and spend | OWNER spend | Research done; spend needs approval | Public signed Windows release only | Unsigned internal builds with SmartScreen disclosure; no spend |
 | DP-03 | Windows framework (Tauri 2) | AGENT | Conditional on Windows prototype (D0) | Windows pipeline (D3) | Tauri 2; Electron only if WebView2 limits are measured |
 | DP-04 | Android device model, OS, RAM | OWNER info | Open | Device-specific acceptance only | Acceptance on the best available device, recorded as such |
-| DP-05 | Accounts and opt-in sync in scope | USER scope; AGENT design | In scope; release-optional (DP-19) | F gates | Per-class sync rules (DP-23) |
+| DP-05 | Accounts and opt-in sync in scope | USER scope; AGENT design | In scope; mandatory-gated (DP-19) | F gates | Per-class sync rules (DP-23) |
 | DP-05a | Exam-result sync | RESOLVED BY EVIDENCE + AGENT | Resolved (rev 2): see entry | nothing | Scores and history synced under sync opt-in; item answers under a separate toggle, off by default |
 | DP-06 | (consolidated into DP-02) | — | — | — | — |
 | DP-07 | CEFR default learning levels (answer 67, delegated) | AGENT analysis | Open: B2 + C1 is the shipped baseline, not an approved final decision; recommendation after CQ-01 evidence | C2 default change only | Current shipped default (B2 + C1) |
@@ -41,7 +41,7 @@ Entry types, each labelled:
 | DP-17 | UX prototype direction (answer 69) | USER requirement; OWNER choice | Exam-setup prototypes built and measured; other flows not yet built; NOT selected by owner | B2 | Owner decides; if unanswered, B2 starts with the Classic/Studio redesign tokens only, not a layout |
 | DP-18 | Gamification and personalisation controls | USER (answers 71–73); AGENT defaults | In scope; defaults off | E1 | Defaults off |
 | DP-19 | Release-blocking status of E and F | OWNER (no recorded answer) | AGENT RECOMMENDATION — OWNER APPROVAL PENDING; not a settled decision | Release gate only | Until approved: the recommended split (roadmap §7) is applied as a proposal; approved scope is not removed |
-| DP-20 | Answers 2–38 and 80 (not in supplied record) | OWNER | Unavailable; answers 58, 63, 66, 70 are recorded | Rows marked UNAVAILABLE in the traceability matrix | Not inferred |
+| DP-20 | Answers 2–38 (not supplied) and answer 80 (question supplied, no answer) | OWNER | 2–38 unavailable; 80 unanswered; answers 58, 63, 66, 70 are recorded | Rows marked UNAVAILABLE in the traceability matrix | Not inferred |
 | DP-27 | Meaning of the D > C > A selection | OWNER clarification | UNRESOLVED; descriptions of A, C, D not supplied | Nothing blocked; priority statement applied as recorded | Engineering priority statement applies; no mapping invented |
 | DP-28 | Owner requirement vs agent proposal | AGENT classification; OWNER approval for optional proposals | Classification in PRODUCT_SPEC §9; optional proposals await approval | Proposal-only features | Not built unless approved |
 | DP-21 | Stress tests (76); migration precondition (77) | USER (declined) | Decided; rev 2 clarifies gates | — | — |
@@ -51,6 +51,10 @@ Entry types, each labelled:
 | DP-25 | Telemetry retention wording | USER instruction | Decided: keep corrected text; no scheduled purge | — | — |
 | DP-26 | School field and school filter | AGENT proposal (rev 2) | Proposal only; not a requirement | C1 schema, C6 filter | Optional field; no school filter unless the metadata exists |
 | DP-28 | Requirement vs proposal classification | AGENT; OWNER approval for optional items | Classified (see section) | Proposal features | Not built unless approved |
+| DP-29 | Desktop and cloud as one product (clarification 2) | OWNER | UNANSWERED | — | Assumption not approved |
+| DP-30 | Meaning of v1.1.0-dev1 (clarification 3) | OWNER | UNANSWERED | — | No version change |
+| DP-31 | Phrase bank vs no-new-headwords (answer 66) | OWNER | Interpretation pending | CQ-03 | Phrases only |
+| DP-32 | Phonetic-gloss deletion rule (answer 64) | OWNER | Interpretation pending | CQ-02 | Deletions logged |
 
 ---
 
@@ -64,7 +68,7 @@ Entry types, each labelled:
 
 ## DP-02 — Windows distribution and code-signing route
 
-**USER INPUT:** answers 40–41 (`.exe` in the GitHub Release, plus `.msi`; native packages across platforms where feasible); 42 (agent determines OS compatibility after checking the framework); 43 (research code signing first; costs documented before spending).
+**USER INPUT:** answer 40D (agent proposes the executable type after comparison); answer 41 (native packages across platforms where feasible; `.msi` sub-question not explicitly answered; `.msi` evaluated under standing correction F); 42 (agent determines OS compatibility after checking the framework); 43 (research code signing first; costs documented before spending).
 
 **AGENT RESEARCH (rev 2):**
 - Build outputs with Tauri 2: NSIS `-setup.exe` (cross-buildable from Linux or macOS) and WiX `.msi` (Windows host only), plus a portable build.
@@ -97,7 +101,7 @@ Entry types, each labelled:
 
 ## DP-05 — Accounts and cloud sync: IN v1.1.0 SCOPE (optional, opt-in)
 
-**Status:** In scope. Release class: release-optional (DP-19 recommendation; roadmap §7).
+**Status:** In scope. Release class: mandatory-gated (DP-19 recommendation; roadmap §7). Gating is allowed; deferral is not.
 
 **USER DECISIONS:**
 - Answer 48: accounts are not mandatory; sign-in exists only for sync.
@@ -308,10 +312,13 @@ Entry types, each labelled:
 
 **Context:** answers 1 and 73 list personalisation and gamification improvements as goals. The release status of E and F was never confirmed.
 
-**Recommendation (roadmap §7):**
+**Recommendation (roadmap §7; revised in revision 4):**
 - Release-blocking: A, B, C1–C6, D1–D4.
-- Release-optional (in v1.1.0 scope; ships if its gate passes, otherwise the first v1.1.x update): C7–C8, D5, E1–E3, F1–F5.
+- Mandatory-gated (in scope; deferral not allowed by owner instruction): C7–C8 (IELTS, TOEFL, VSTEP), F1–F5 (accounts and sync).
+- Optional (owner may approve shipping v1.1.0 without them): D5, E1–E3.
 - Post-release: E4 (scheduler change).
+
+**Conflict found in revision 4:** the rev-2 recommendation placed C7–C8 and F1–F5 in a class that could move to v1.1.x. That contradicts the owner instruction that sync, IELTS, TOEFL and VSTEP are in v1.1.0 scope (gating allowed; deferral not). The recommendation above removes that deferral. The owner still decides whether E1–E3 and D5 are release-blocking.
 
 **Justification:** the core learning product is offline and needs neither accounts nor sync. F carries the highest privacy and infrastructure risk; E4 cannot be justified without learner data (DP-24). Marking every feature as blocking would couple the core release to unproven or infrastructure-dependent work. No feature is removed from scope.
 
@@ -321,7 +328,8 @@ Entry types, each labelled:
 
 ## DP-20 — Answers not in the supplied record (OWNER INPUT NEEDED; does not block planning)
 
-- **Answers 2–38 and 80:** not in the supplied record. Nothing is attributed to them and no value is inferred.
+- **Answers 2–38:** not in the supplied record. Nothing is attributed to them and no value is inferred.
+- **Answer 80:** the question was supplied; no answer was given. Nothing is inferred.
 - **Answers 58, 63, 66, 70:** RECORDED. They are no longer part of this item.
 - **Action:** the owner supplies answers 2–38 and 80 if they exist. Rows marked UNAVAILABLE in the traceability matrix stay so until then.
 
@@ -396,11 +404,39 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 |---|---|---|
 | `school` metadata and school filter | Optional proposal | Not traced to a recorded answer; DP-26 |
 | Separate control to disable automatic submission on timer expiry | Optional proposal | Answer 61 requires auto-submit; a separate off switch is not in the record |
-| Portable Windows package as an extra format | Agent recommendation | Answer 40 asks for research into the most appropriate executable and installer; the `.exe` objective and `.msi` evaluation come from the standing correction (F); portable is not stated in either |
+| Portable Windows package as an extra format | Agent recommendation (answer 40D) | The owner delegated the executable type to the agent; the portable build is an agent proposal pending comparison |
 | Default states of gamification components | Agent recommendation (defaults off) | Answer 72 requires independent toggles; the default is a recommendation |
 | "No new exercise types" restriction | UNSOURCED — not adopted | No recorded answer found in the supplied record; not treated as owner-approved |
 | Filter combinations (year, location, skill, question type) | Agent recommendation | Not traced to a recorded answer |
 | 2020-onward archive coverage | Owner requirement | Answer 58 |
+
+---
+
+## DP-29 — Desktop and cloud as parts of one product (CLARIFICATION 2; UNANSWERED)
+
+- **Question supplied:** must one account share progress across Web, Android and Windows while still working offline?
+- **Current planning assumption (not an owner decision):** accounts are optional and sync is in v1.1.0 scope (answers 48, 51). Offline study is the baseline for every platform.
+- **Blocks:** nothing now; it affects F2 design and the D-phase packaging order. Do not treat the assumption as approved.
+
+## DP-30 — Meaning of `v1.1.0-dev1` (CLARIFICATION 3; UNANSWERED)
+
+- **Question supplied:** `v1.1.0-dev1` as the first candidate version, with no tag, release or deployment.
+- **Standing instruction:** no tags, releases or deployments; `APP_VERSION` stays `v1.0.0`.
+- **Blocks:** nothing. Any version string change needs an owner decision.
+
+## DP-31 — Phrase bank expansion versus the no-new-headwords rule (INTERPRETATION; PENDING OWNER)
+
+- **Owner answer 66A:** phrase-bank expansion is allowed; idioms and phrasal verbs first.
+- **Standing instruction:** no new headwords.
+- **Agent interpretation:** phrase entries may be added; vocabulary headwords may not. This is not confirmed by the owner.
+- **Blocks:** CQ-03 scope. Until confirmed, CQ-03 adds phrase entries only.
+
+## DP-32 — Phonetic-style glosses: deletion rule (INTERPRETATION; PENDING OWNER)
+
+- **Owner answer 64:** delete an entry if it cannot be given a natural, real Vietnamese term; do not invent or transliterate.
+- **Question's suggested option D** (keep standardised scientific terms and add explanations) was not the owner's selection.
+- **Agent interpretation:** deletions are logged with source and can be reverted. Standardised terms are kept only where a natural term exists.
+- **Blocks:** CQ-02 deletions. Deletions are applied only after the audit log is reviewed.
 
 ---
 

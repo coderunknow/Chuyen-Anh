@@ -126,7 +126,7 @@ Sources (accessed 2026-12-02): progressivewebapps.com (TWA/Bubblewrap/PWABuilder
 
 **Web core (kept):** single-file `index.html` + PWA manifest + service worker. Rationale: zero build, single deployable unit, works offline, already deployed; the payload is 97.0% embedded data (`evidence/benchmarks/results/payload_breakdown.json`). Measured JSON parse of the embedded data is a median of about 51 ms in desktop Chromium, so parse time alone does not justify a rebuild. Startup is a performance workstream (B5); data delivery is evaluated in B6 (DP-12).
 
-**Android (priority):** PWA → TWA via Bubblewrap/PWABuilder, publish to Google Play (eligibility gated — see DP-04). Rationale: reuses the web app unchanged, smallest APK, Chrome keeps the engine updated, Play Store distribution, $25 one-time fee. Requires HTTPS (Pages, satisfied) and `/.well-known/assetlinks.json`. **A website content update does not require a new APK/AAB; only wrapper changes require a new package.**
+**Android (proposed; owner delegated the choice under answer 45D, pending D2 measurement):** PWA → TWA via Bubblewrap/PWABuilder, publish to Google Play (eligibility gated — see DP-04). Rationale: reuses the web app unchanged, smallest APK, Chrome keeps the engine updated, Play Store distribution, $25 one-time fee. Requires HTTPS (Pages, satisfied) and `/.well-known/assetlinks.json`. **A website content update does not require a new APK/AAB; only wrapper changes require a new package.**
 
 **First-launch connectivity (Finding A):** the TWA opens the hosted `index.html` URL, so the service-worker cache cannot help before that URL has been fetched once. The first TWA launch (and first PWA install) requires Internet connectivity for bootstrap and complete cache warm-up; the app is offline-ready only after all required resources are cached successfully. A hosted TWA is insufficient if the product requires offline operation on the very first launch — in that case evaluate a locally bundled Android alternative. Subsequent launches work offline (airplane mode) from the verified cache.
 
@@ -147,9 +147,9 @@ Sources (accessed 2026-12-03): Tauri 2 documentation and tauri-apps/tauri README
 | Android | TWA APK/AAB (recommended) | Any (Bubblewrap / PWABuilder) | Google Play $25 one-time; Digital Asset Links | Phase D2 (release-blocking); device acceptance pending (DP-04) |
 | Android (alt.) | Tauri 2 Android APK/AAB | Any with Android SDK/NDK | Keystore | Evaluated only if TWA blocked (D6) |
 | Windows | NSIS `-setup.exe`; WiX `.msi`; portable | `.msi`: Windows only; `.exe`: cross-buildable (NSIS) | Signing route per DP-02 | Phase D3 (release-blocking); spike in D0 |
-| macOS | `.app` / `.dmg` | macOS with Xcode | Developer ID signing and notarization; Apple Developer Program (owner spend) | Phase D5 (release-optional); research allowed now; enrolment needs approval (DP-14a) |
+| macOS | `.app` / `.dmg` | macOS with Xcode | Developer ID signing and notarization; Apple Developer Program (owner spend) | Phase D5 (optional); research allowed now; enrolment needs approval (DP-14a) |
 | Linux | AppImage, `.deb`, `.rpm` | Linux | Unsigned by default; webkit2gtk-4.1 | Phase D5 |
-| iOS | IPA | macOS with Xcode | Apple Developer Program; provisioning; highest maintenance | Phase D5 (release-optional); feasibility only until DP-14a |
+| iOS | IPA | macOS with Xcode | Apple Developer Program; provisioning; highest maintenance | Phase D5 (optional); feasibility only until DP-14a |
 
 Tauri 2 applies code signing as mandatory on macOS, iOS and Android, and effectively mandatory for clean Windows installs. The Tauri desktop updater is available and requires signed update artifacts; it is subject to the notify-then-install rule (DP-15).
 
@@ -201,7 +201,7 @@ Tauri 2 applies code signing as mandatory on macOS, iOS and Android, and effecti
 - **Read:** embedded JSON blocks → in-memory indexes → UI. No network for content.
 - **Write (learning):** mutations staged via `createWriteStaging`/`commitStagedWrites` → `localStorage` single-key writes; write result checked (report failure, never claim success on failed write).
 - **Write (exam):** results appended to `chuyen-anh.exam-results.v1`; history trimmed to 50; merge trims + prunes; import validated before write, never overwrites good backup.
-- **Sync (Phase F, opt-in, release-optional):** local-first; on consent, changes pushed to Supabase; conflict rules are per data class (§7.2, DP-23); user can pause, disable, export, or delete.
+- **Sync (Phase F, opt-in, mandatory-gated):** local-first; on consent, changes pushed to Supabase; conflict rules are per data class (§7.2, DP-23); user can pause, disable, export, or delete.
 - **Telemetry:** opt-in toggle; max 200 entries; filtered payload; POST to `/api/telemetry`; fail-soft (keep locally on failure).
 
 ---
@@ -325,7 +325,7 @@ Excluded from learning-record migration (diagnostic / consent / transient — ne
 
 ## 7. Cloud-sync design (optional, opt-in; Phase F, in v1.1.0 scope)
 
-Cloud synchronization is **in v1.1.0 scope** (DP-05, owner answers 48–54) and **release-optional** under the DP-19 recommendation (roadmap §7). The design below is the starting point for the F0 prototype. The conflict rules are not final until F0 two-device tests pass.
+Cloud synchronization is **in v1.1.0 scope** (DP-05, owner answers 48–54) and **mandatory-gated** under the DP-19 recommendation (roadmap §7). The design below is the starting point for the F0 prototype. The conflict rules are not final until F0 two-device tests pass.
 
 ### 7.1 Scope (recommended, if ever implemented)
 

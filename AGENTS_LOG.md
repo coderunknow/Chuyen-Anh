@@ -2209,3 +2209,13 @@ Final state, stated precisely to avoid a self-referential chase:
 5. **CI check:** run `47049796648` on `662362c`: 16 of 17 jobs succeeded; webkit shard 3 cancelled at "Install webkit for Playwright" (job `144058549489`). Cause not established.
 6. **Not done in this revision:** the audit is partial (see TECHNICAL_DEBT_AUDIT §9.2); the other eight documents received targeted edits only; no prototype for flows other than exam setup (UX-01); no hosted run of the new head beyond the one listed above.
 7. **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — Revision 4: owner answers 39–79 applied; citation and class corrections
+
+1. **Source:** `docs/v1.1.0/evidence/OWNER_ANSWERS_RECORD.md` (verbatim answers). Traceability regenerated from it: 87 rows (answers 1, 2–38 unavailable, 39–80; clarifications; extras). Answer 80 is UNANSWERED, not unavailable.
+2. **Roadmap:** §15 rewritten with the Why, Class and Answers fields; IDs kept; new tasks ACC-01/02, SY-05/06/07, EX-04–09, CQ-06/07, UI-01, GM-04, PERS-01, PL-06, ARCH-01, TS-01, AR-03, DOC-01/02. Critical path and parallel work stated.
+3. **Class definitions:** §7 now has Mandatory-gated (sync, IELTS, TOEFL, VSTEP), Optional, Post-release. The old "release-optional, moves to v1.1.x" rule was removed for in-scope work, because it conflicts with the standing instruction. DP-19 recommendation changed accordingly; the owner still decides E1–E3 and D5.
+4. **Citations corrected:** answer 41 (native multi-platform), 45 (delegated), 49 (delegated), 40D, 44, 52, 58 (now traced), 64 (deletion rule). Overclaims removed: `.msi` in the Release by default; portable build as an owner requirement; Android as the owner's priority.
+5. **Checker:** answer 80 now checked for UNANSWERED. Result: 0 errors, 1 warning (planned service-worker file).
+6. **Not done:** no product code, data, scoring or workflow change; no prototypes, benchmarks or device tests in this revision; DP-29 to DP-32 unanswered or interpretations pending owner confirmation; the other documents received citation and class fixes only, not full rewrites.
+7. **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.

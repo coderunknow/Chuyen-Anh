@@ -117,7 +117,7 @@ Recovery when the initial download or cache operation fails: show a clear, user-
 4. On submit: score shown as `earned / scorable-denominator`, exemption breakdown, per-item review with key status and confidence.
 5. Result saved to `chuyen-anh.exam-results.v1` (separate from flashcard progress); user can view/delete/export.
 
-### J4. Optional accounts and opt-in sync (in v1.1.0 scope; release-optional under DP-19; gated by DP-05 and Phase F)
+### J4. Optional accounts and opt-in sync (in v1.1.0 scope; mandatory-gated under DP-19; gated by DP-05 and Phase F)
 
 Core learning remains fully functional signed out, with data in `localStorage`. Accounts and sync are optional (answer 48).
 
@@ -204,7 +204,7 @@ Core learning remains fully functional signed out, with data in `localStorage`. 
 - FR-6.6 Animations are purposeful and individually toggleable (answer 71); reduced motion always respected.
 - FR-6.4 Statistics limited to actionable metrics (weak skills, due count, accuracy trend, next session plan).
 
-### FR-7. Accounts, sync, privacy (in v1.1.0 scope; release-optional under DP-19; gated by DP-05 and Phase F)
+### FR-7. Accounts, sync, privacy (in v1.1.0 scope; mandatory-gated under DP-19; gated by DP-05 and Phase F)
 
 - FR-7.1 Accounts are optional; core learning is fully functional signed out (answer 48).
 - FR-7.2 Sync is opt-in; the user chooses the data categories. Conflict rules are per data class (DP-23): review events append-only and deduplicated by ID; exam attempts write-once; favourites and flags as sets with tombstones; scheduler state derived by replaying events; preferences per-field with a hybrid logical clock; unclassified data not synced. Last-write-wins is not used as a universal rule (answers 51–52; DP-05, DP-23).
@@ -257,7 +257,7 @@ Core learning remains fully functional signed out, with data in `localStorage`. 
 
 ### Owner decisions (none blocks planning; each lists what it blocks)
 - **DP-17:** exam setup layout (prototype A recommended; B and C built and measured). Blocks B2 for the exam setup screen only.
-- **DP-19:** release status of E and F (recommendation: E and F release-optional; E4 post-release). Blocks the release-readiness gate only.
+- **DP-19:** release status of E and F (revision 4 recommendation: F mandatory-gated, because sync is in v1.1.0 scope and deferral is not allowed; E1–E3 optional; E4 post-release). Blocks the release-readiness gate only for the E items the owner decides.
 - **DP-02 / DP-14a:** spending on signing or Apple enrolment. Blocks only the public signed release or macOS/iOS public distribution.
 - **DP-04:** Android device model, OS, RAM. Blocks device-specific acceptance only.
 - **DP-09a:** confirm rights for any external-exam source the owner holds. Default: link-only.

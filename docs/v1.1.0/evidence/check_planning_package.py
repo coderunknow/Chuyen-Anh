@@ -86,8 +86,8 @@ for n in tr_rows:
 for n in range(2, 39):
     if not re.search(rf"^\| {n} \|.*Unavailable \(DP-20\)\s*\|$", tr, re.M | re.I):
         err(f"traceability: answer {n} must be marked unavailable")
-if not re.search(r"^\| 80 \|.*Unavailable \(DP-20\)\s*\|$", tr, re.M | re.I):
-    err("traceability: answer 80 must be marked unavailable")
+if not re.search(r"^\| 80 \|.*UNANSWERED", tr, re.M | re.I):
+    err("traceability: answer 80 must be marked UNANSWERED")
 # every answer number cited in docs must be in the matrix
 cited = set()
 for t in texts.values():

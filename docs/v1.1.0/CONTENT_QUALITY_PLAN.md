@@ -307,7 +307,7 @@ Only sources the owner holds or is permitted to use may be embedded in a package
 - **IELTS Writing** is excluded unless reliable scoring or feedback can be justified. The C7 report records the reason in these terms: validity, reliability, feedback quality, copyright, cost. An alternative learning experience is offered: official sample responses and examiner comments as labelled reference, and guided self-review against published criteria, labelled as self-assessment. Automated writing scores are never presented as authoritative.
 - Items from an external source carry the same provenance fields as Chuyên Anh items (§3).
 
-**Decision point:** C7 report, before any external-exam content is added. Release class: release-optional (roadmap §7).
+**Decision point:** C7 report, before any external-exam content is added. Release class: mandatory-gated (roadmap §7).
 
 ---
 
