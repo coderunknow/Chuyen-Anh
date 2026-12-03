@@ -11,9 +11,7 @@ Entry types, each labelled:
 - **OWNER INPUT NEEDED** — the owner must decide, and the entry says what it blocks. Only items that block work are owner-input entries. Anything that does not block work has a default that applies if the owner does not answer.
 - **RESOLVED BY EVIDENCE** — a former owner question answered by research or measurement.
 
-**Source-coverage note:** the owner's answers 2–38 and 80 are not present in the source available to this package. Nothing is attributed to them. Items that depend on them are listed under DP-20. Answers 58, 63, 66 and 70 are also not recorded in the source; they are listed under DP-20 and not inferred.
-
-**Change policy:** entries are never renumbered or deleted. A superseded decision keeps its entry and gains a "Superseded by" line. Revision 2 changes are marked **(rev 2)**.
+**Source-coverage note (rev 3):** owner answers 2–38 and 80 are not in the supplied record and nothing is attributed to them. Answers 58, 63, 66 and 70 ARE recorded and mapped in the traceability matrix. The D > C > A selection is recorded without descriptions (DP-27).
 
 ---
 
@@ -28,7 +26,7 @@ Entry types, each labelled:
 | DP-05 | Accounts and opt-in sync in scope | USER scope; AGENT design | In scope; release-optional (DP-19) | F gates | Per-class sync rules (DP-23) |
 | DP-05a | Exam-result sync | RESOLVED BY EVIDENCE + AGENT | Resolved (rev 2): see entry | nothing | Scores and history synced under sync opt-in; item answers under a separate toggle, off by default |
 | DP-06 | (consolidated into DP-02) | — | — | — | — |
-| DP-07 | CEFR default learning levels | AGENT | Settled (B2 + C1 default; C2 optional) | C2 default change only | Current shipped default |
+| DP-07 | CEFR default learning levels (answer 67, delegated) | AGENT analysis | Open: B2 + C1 is the shipped baseline, not an approved final decision; recommendation after CQ-01 evidence | C2 default change only | Current shipped default (B2 + C1) |
 | DP-08 | Simple definition + advanced usage note | USER (answer 65) | In scope | C2 | — |
 | DP-09 | IELTS, TOEFL, VSTEP in scope | USER scope; AGENT feasibility | In scope; gated by C7 | C7/C8 content | Metadata and links only |
 | DP-09a | External-exam sources and rights | RESOLVED (research) + OWNER confirmation | Candidate sources recommended; owner confirms only rights they hold | C8 content for a given source | Link-only for every source |
@@ -40,16 +38,19 @@ Entry types, each labelled:
 | DP-14a | Apple Developer enrolment | OWNER spend | Research and non-distributable prototypes allowed; enrolment needs approval (rev 2) | D5 macOS/iOS public distribution | No enrolment; macOS/iOS not shipped |
 | DP-15 | Auto-update: notify, user installs | USER (answer 44) | Decided | — | — |
 | DP-16 | Exam Engine profiles | USER (answer 59); AGENT design | In scope | C4 | — |
-| DP-17 | UX prototype direction | USER requirement; OWNER choice | Prototypes built and measured (rev 2); recommendation given | B2 | Recommended control-first layout (prototype A) |
+| DP-17 | UX prototype direction (answer 69) | USER requirement; OWNER choice | Exam-setup prototypes built and measured; other flows not yet built; NOT selected by owner | B2 | Owner decides; if unanswered, B2 starts with the Classic/Studio redesign tokens only, not a layout |
 | DP-18 | Gamification and personalisation controls | USER (answers 71–73); AGENT defaults | In scope; defaults off | E1 | Defaults off |
-| DP-19 | Release-blocking status of E and F | OWNER | Recommendation given (rev 2) | Release gate only | Recommended split in roadmap §7 applies |
-| DP-20 | Answers 2–38, 80 (and 58, 63, 66, 70) | OWNER | Not in source | Items listed in the traceability matrix | Not inferred |
+| DP-19 | Release-blocking status of E and F | OWNER (no recorded answer) | AGENT RECOMMENDATION — OWNER APPROVAL PENDING; not a settled decision | Release gate only | Until approved: the recommended split (roadmap §7) is applied as a proposal; approved scope is not removed |
+| DP-20 | Answers 2–38 and 80 (not in supplied record) | OWNER | Unavailable; answers 58, 63, 66, 70 are recorded | Rows marked UNAVAILABLE in the traceability matrix | Not inferred |
+| DP-27 | Meaning of the D > C > A selection | OWNER clarification | UNRESOLVED; descriptions of A, C, D not supplied | Nothing blocked; priority statement applied as recorded | Engineering priority statement applies; no mapping invented |
+| DP-28 | Owner requirement vs agent proposal | AGENT classification; OWNER approval for optional proposals | Classification in PRODUCT_SPEC §9; optional proposals await approval | Proposal-only features | Not built unless approved |
 | DP-21 | Stress tests (76); migration precondition (77) | USER (declined) | Decided; rev 2 clarifies gates | — | — |
 | DP-22 | Structure (78); agent prototyping (79) | USER | Decided | — | — |
 | DP-23 | Sync conflict rules per data class | AGENT (rev 2) | Recommendation; gate F0 prototype | F2 | Per-class rules below |
 | DP-24 | Scheduler replacement | AGENT (rev 2) | Post-release unless evidence exists | E4 | No scheduler change |
 | DP-25 | Telemetry retention wording | USER instruction | Decided: keep corrected text; no scheduled purge | — | — |
 | DP-26 | School field and school filter | AGENT proposal (rev 2) | Proposal only; not a requirement | C1 schema, C6 filter | Optional field; no school filter unless the metadata exists |
+| DP-28 | Requirement vs proposal classification | AGENT; OWNER approval for optional items | Classified (see section) | Proposal features | Not built unless approved |
 
 ---
 
@@ -136,11 +137,12 @@ Entry types, each labelled:
 
 ---
 
-## DP-07 — CEFR default learning levels (AGENT DECISION, evidence-based)
+## DP-07 — CEFR default learning levels (answer 67, delegated; OPEN)
 
-**Decision:** keep B2 + C1 as the default for new learners, with C2 as an optional addition; "Chưa phân loại" is never auto-enabled. This is the shipped behaviour.
-**Evidence:** 4,844 of 4,844 source-backed senses verified; 1,846 `editorial_estimate` senses flagged for review.
-**Gate:** Phase C2 before any default change, and only with content evidence (answer 67).
+**Status:** open. B2 + C1 is the shipped baseline. It is not an owner-approved final decision.
+**Evidence (probe `evidence/audit/audit_probe_results.json`):** 8,928 senses; evidence classes source_supported 3,174, disputed 2,238, editorial_estimate 1,846, cross_validated 1,670; 1,945 need independent validation.
+**Agent recommendation (pending evidence):** keep the baseline; review the 2,238 disputed and 1,846 editorial senses before any change (TASK CQ-01). A C2 default change requires the same evidence.
+**Gate:** Phase C2 before any default change (answer 67).
 
 ---
 
@@ -317,14 +319,11 @@ Entry types, each labelled:
 
 ---
 
-## DP-20 — Answers not present in the source (OWNER INPUT NEEDED; does not block planning)
+## DP-20 — Answers not in the supplied record (OWNER INPUT NEEDED; does not block planning)
 
-- **Answers 2–38:** not in the source used for this package. Nothing here is attributed to them.
-- **Answers 58, 63, 66, 70:** not recorded in the source; not inferred.
-- **Answer 80** (absolute prohibitions beyond those listed): left blank by the owner; not assumed to be "none".
-- **Requirements whose origin is not traced to a recorded answer** (rev 2): the "2020+ priority" for exam material, and the filter list (year, location, skill, question type). They are kept as planning requirements, marked as such in the traceability matrix, and need owner confirmation.
-
-**Action:** the owner provides answers 2–38, 58, 63, 66, 70, and 80 when available. Each traceability row that depends on them stays `UNRESOLVED` until then.
+- **Answers 2–38 and 80:** not in the supplied record. Nothing is attributed to them and no value is inferred.
+- **Answers 58, 63, 66, 70:** RECORDED. They are no longer part of this item.
+- **Action:** the owner supplies answers 2–38 and 80 if they exist. Rows marked UNAVAILABLE in the traceability matrix stay so until then.
 
 ---
 
@@ -379,6 +378,29 @@ Entry types, each labelled:
 **Status:** proposal only. No owner answer was found that requires a school field. Earlier revisions listed `school` as a required metadata field and the school filter as an owner requirement; that origin could not be traced and is withdrawn as a requirement.
 **Proposal:** an optional `school` field in the C1 schema, filled only where the source states it. The school filter appears only when that metadata exists for at least one paper; otherwise it is not shown. Missing values show `unknown`.
 **Gate:** owner confirmation that the field and filter should exist. Until then the field is optional and the filter is not a release requirement.
+
+---
+
+## DP-27 — Meaning of the D > C > A selection (OWNER CLARIFICATION; UNRESOLVED)
+
+- **Recorded:** the owner selected `D > C > A`.
+- **Not in the supplied record:** the descriptions of options A, C and D, and the answer to the later clarification about whether this ordered major product reform, content expansion and quality gates.
+- **Treatment:** preserved in the ledger. No mapping is applied. The engineering priority statement (stability and correctness; technical-debt reduction; architecture and modularity; performance; UX and accessibility) is applied to every workstream instead.
+- **Blocks:** nothing. Do not treat the clarification as approved.
+
+## DP-28 — Owner requirements versus agent proposals (CLASSIFICATION)
+
+Each item is one of: **Owner requirement** (traceable to a recorded answer), **Agent recommendation** (engineering judgement, not an owner requirement), or **Optional proposal** (needs owner approval before build).
+
+| Item | Class | Source |
+|---|---|---|
+| `school` metadata and school filter | Optional proposal | Not traced to a recorded answer; DP-26 |
+| Separate control to disable automatic submission on timer expiry | Optional proposal | Answer 61 requires auto-submit; a separate off switch is not in the record |
+| Portable Windows package as an extra format | Agent recommendation | Answer 40 asks for research into the most appropriate executable and installer; the `.exe` objective and `.msi` evaluation come from the standing correction (F); portable is not stated in either |
+| Default states of gamification components | Agent recommendation (defaults off) | Answer 72 requires independent toggles; the default is a recommendation |
+| "No new exercise types" restriction | UNSOURCED — not adopted | No recorded answer found in the supplied record; not treated as owner-approved |
+| Filter combinations (year, location, skill, question type) | Agent recommendation | Not traced to a recorded answer |
+| 2020-onward archive coverage | Owner requirement | Answer 58 |
 
 ---
 

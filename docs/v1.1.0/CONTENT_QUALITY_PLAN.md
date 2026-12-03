@@ -178,7 +178,9 @@ Per the mandate: **do not add new vocabulary headwords.** Prioritize quality:
 - Audit CEFR per sense (8,928 senses across 8,852 entries; 75 multi-sense; UNCLASSIFIED = 0, unresolved = 0).
 - Evidence levels: `source_supported` 3,174 · `cross_validated` 1,670 · `disputed` 2,238 · `editorial_estimate` 1,846 (all 1,846 editorial estimates flagged `needsIndependentValidation: true`).
 - 4,844/4,844 source-backed senses verified against pinned reference snapshots (CEFR-J 1.5, Octanove, Oxford 3000/5000, Cambridge EVP).
-- **Recommendation:** default learning levels B2 + C1 (the specialized-entrance-exam band), C2 optional, "Chưa phân loại" never auto-on. This is the agent's evidence-based recommendation (user-delegated). Confirm via this plan review.
+- **Status:** B2 + C1 is the current shipped default. It is NOT an owner-approved final decision. Answer 67 delegates CEFR analysis to the agent.
+- **Corpus evidence (probe `evidence/audit/audit_probe_results.json`, 8,928 senses):** source_supported 3,174; disputed 2,238; editorial_estimate 1,846; cross_validated 1,670. 1,945 senses need independent validation. CEFR counts: B2 2,230; B1 1,930; C1 1,478; C2 1,188; A2 1,160; A1 942.
+- **Recommendation (pending evidence):** keep B2 + C1 for the baseline only until the 2,238 disputed and 1,846 editorial senses are reviewed (TASK CQ-01). Any default change needs a written evidence report first.
 
 ### 6.2 English-definition style
 - Comprehensible to the intended learner (grade-10 specialized-entrance audience, Vietnamese L1).

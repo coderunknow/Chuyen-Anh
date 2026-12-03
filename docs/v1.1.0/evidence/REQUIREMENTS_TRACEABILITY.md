@@ -1,90 +1,94 @@
-# Requirements traceability matrix — v1.1.0 planning (rev 2)
+# Requirements traceability matrix — v1.1.0 (rev 3)
 
-Maps every owner answer number to its source, the requirement it produced, the destination document section, phase, acceptance criterion, and status.
+Maps owner decisions to requirements, roadmap destinations, phases, acceptance criteria and status. Owner wording is the rev-3 record supplied with the correction brief; rows summarise it closely and quote key constraints.
 
-**Scope of source:** answers are cited by number as they appear in the planning documents. The original answer wording is not in this workspace for every number; rows state the topic as used by the citing documents. Answers 2–38 and 80 are not present in the source available to this package and are listed as unavailable. Nothing is inferred for them (DP-20).
+**Unavailable (not in the supplied record):** answers 2–38 and 80 only (one row each). Answers 58, 63, 66 and 70 ARE present and are mapped below.
 
-**Status key:** Mapped · Partly mapped · Gated (in scope, release or feature gated) · Declined · Delegated (agent decision) · Unavailable (DP-20).
+**Status vocabulary:** Decided (owner) · Mapped · Partly mapped · Gated · Declined · Delegated · UNAVAILABLE · UNRESOLVED (clarification not answered).
 
-| Answer | Topic | Requirement / destination | Phase | Acceptance criterion | Status |
-|---|---|---|---|---|---|
-| 1 | Personalisation and gamification as goals | FR-6; DP-18 | Phase E (E1–E3) | Each component toggleable; defaults off | Mapped (release status open: DP-19) |
-| 2 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 3 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 4 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 5 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 6 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 7 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 8 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 9 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 10 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 11 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 12 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 13 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 14 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 15 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 16 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 17 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 18 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 19 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 20 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 21 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 22 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 23 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 24 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 25 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 26 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 27 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 28 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 29 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 30 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 31 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 32 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 33 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 34 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 35 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 36 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 37 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 38 | Not in source (unavailable) | — | — | Not inferred | Unavailable (DP-20) |
-| 39 | Architecture: agent researches and proposes modules | ARCHITECTURE §8; DP-12 | Phase B6 | Benchmark on identical workloads, median and p95 | Mapped (delegated) |
-| 40 | Windows: `.exe` in release plus `.msi` | ARCHITECTURE §3.4; ROADMAP §8.3; DP-02 | Phase D3 | `.exe` produced and installed on Windows; `.msi` only if built on Windows host | Mapped (signing spend: DP-02) |
-| 41 | Native packages across platforms where feasible | ARCHITECTURE §3.4; ROADMAP §9 D0–D5 | Phases D0–D5 | Per-platform feasibility report; packages only when tested | Mapped |
-| 42 | Agent determines OS compatibility after framework check | ARCHITECTURE §3.4; DP-03 | Phase D0 | Compatibility matrix from official docs | Mapped (delegated) |
-| 43 | Research code signing before spend | ARCHITECTURE §3.4; DP-02; DP-14a | Phase D0 | Cost table with sources; no spend without approval | Mapped (spend: owner) |
-| 44 | Auto-update: notify; user downloads and installs after permission | PRODUCT_SPEC FR-2; DP-15 | Phase D4 | No silent install in tests | Mapped (decided) |
-| 45 | Agent chooses Android product with lowest RAM and highest stability | ARCHITECTURE §3.4; DP-04 | Phase D2 | Product choice recorded with evidence; device-specific acceptance blocked until DP-04 | Mapped (device: DP-04) |
-| 46 | TypeScript for suitable modules if benefit and migration cost shown | ARCHITECTURE §8; DP-13 | Phase B6 | Benefit and cost measured; no migration without evidence | Mapped (delegated) |
-| 47 | Agent decides module structure on performance, offline, and deployability | ARCHITECTURE §8; DP-12 | Phase B6 | Decision record with benchmark data | Mapped (delegated) |
-| 48 | Accounts optional; sign-in only for sync | PRODUCT_SPEC J4, FR-7; ROADMAP §5 | Phase F1 | Learning works signed out | Mapped |
-| 49 | Email and password plus optional OAuth | PRODUCT_SPEC FR-7; ROADMAP §8 | Phase F1 | Provider list checked against current Supabase Auth docs | Mapped (OAuth check pending) |
-| 50 | Audit existing Supabase/Vercel stack with rollback before reuse | PRODUCT_SPEC FR-7.5; ROADMAP F5 | Phase F5 | Audit document and rollback plan approved before any write path | Mapped |
-| 51 | Sync all meaningful user data | PRODUCT_SPEC FR-7.2; DP-05; DP-05a | Phase F2 | Each data category listed in sync settings | Mapped |
-| 52 | Conflict handling by data class, not universal last-write-wins | PRODUCT_SPEC FR-7.2; DP-23; RISK_REGISTER R-16 | Phase F0, F2 | Two-device offline tests per class | Mapped (recommendation; gate F0) |
-| 53 | Account controls: export, delete, sign out all devices, sync status | PRODUCT_SPEC FR-7; ROADMAP F3 | Phase F3 | Each control tested end to end | Mapped |
-| 54 | Written responses and item answers behind separate toggle | DP-05a; PRODUCT_SPEC J4 | Phase F3 | Toggle off by default; disclosure shown | Mapped |
-| 55 | TOEFL and VSTEP in scope, gated | CONTENT_QUALITY_PLAN §2, §12; DP-09 | Phase C7, C8 | Feasibility report before any external content | Mapped (gated) |
-| 56 | IELTS four skills plus simulation; Writing excludable only with stated reason | CONTENT_QUALITY_PLAN §12; DP-09 | Phase C7 | Reason recorded; alternative offered | Mapped (gated) |
-| 57 | Licensed content only; otherwise metadata and links | CONTENT_QUALITY_PLAN §10, §12; DP-09a | Phase C7, C8 | No embedded item without rights record | Mapped |
-| 58 | Not recorded in source | DECISIONS_PENDING DP-20 | — | Not inferred | Unavailable (DP-20) |
-| 59 | Separate exam profiles in the Exam Engine | CONTENT_QUALITY_PLAN §12; DP-16 | Phase C4, C8 | Each profile tested separately | Mapped |
-| 60 | Three mock modes | CONTENT_QUALITY_PLAN §9; DP-10 | Phase C5 | Each mode's composition rules tested | Mapped |
-| 61 | Timer: authentic default, custom, disabled, per-section, pause, auto-submit | PRODUCT_SPEC FR-5; ROADMAP C5 | Phase C5 | Timer behaviour tested per mode | Mapped |
-| 62 | Scoring changes only with accuracy gain plus regression and migration tests | PRODUCT_SPEC FR-5.11; ROADMAP §5 | Phase C4 | No scoring change without evidence | Mapped (constraint) |
-| 63 | Not recorded in source | DECISIONS_PENDING DP-20 | — | Not inferred | Unavailable (DP-20) |
-| 64 | Natural Vietnamese terms; no invented phonetic substitutes | PRODUCT_SPEC FR-4.7; CONTENT_QUALITY_PLAN §6 | Phase C2 | Flagged items reviewed | Mapped |
-| 65 | English definitions: simple definition plus advanced usage note | DECISIONS_PENDING DP-08; CONTENT_QUALITY_PLAN §5 | Phase C2 | Both parts present for each entry in scope | Mapped |
-| 66 | Not recorded in source | DECISIONS_PENDING DP-20 | — | Not inferred | Unavailable (DP-20) |
-| 67 | Agent decides delegated technical items with evidence | DECISIONS_PENDING (AGENT entries) | All phases | Evidence and gate named per decision | Mapped (delegated) |
-| 68 | Keep Classic and Studio, comprehensively redesigned | PRODUCT_SPEC FR-3.8; UX_ACCESSIBILITY_AUDIT §6.5 | Phase B1, B2 | Both pass FR-3 three-layer verification | Mapped |
-| 69 | Two to three prototypes before redesign is committed | UX_ACCESSIBILITY_AUDIT §6.5; DP-17; evidence/prototypes | Phase B2 | Prototypes built and measured on same tasks; owner choice pending | Partly mapped (built and structurally measured; no usability study; DP-17 open) |
-| 70 | Not recorded in source | DECISIONS_PENDING DP-20 | — | Not inferred | Unavailable (DP-20) |
-| 71 | Gamification rewards genuine retrieval, no spam or artificial streaks | PRODUCT_SPEC FR-6; ROADMAP E2 | Phase E2 | No reward for volume; no artificial streak mechanism | Mapped |
-| 72 | Gamification and personalisation as optional components | PRODUCT_SPEC FR-6; DP-18 | Phase E1 | Individual toggles tested | Mapped |
-| 73 | Personalisation requires evidence over existing scheduler, with user control | PRODUCT_SPEC FR-6; ROADMAP E0, E3, E4; DP-24 | Phase E0, E3, E4 | Signals show evidence; dismissible; scheduler unchanged without E4 evidence | Mapped |
-| 74 | Low-end Android device available; details not supplied | DP-04; ROADMAP D2 | Phase D2 | Device acceptance blocked until details supplied; no invented model | Mapped (owner input: DP-04) |
-| 75 | WCAG 2.2 AA with three verification layers | PRODUCT_SPEC FR-3.7; UX_ACCESSIBILITY_AUDIT; ROADMAP §10 | Phases A2, B4 | Automated, manual keyboard, and screen-reader records | Mapped |
-| 76 | Extra stress-test campaign | DP-21 | — | Not a mandatory gate | Declined (owner) |
-| 77 | Migration not a merge precondition; keep backup, validation, confirmation, rollback | PRODUCT_SPEC FR-8.6; DP-21; ROADMAP §12 | Phase D1 | Backup, validation, confirmation, and rollback tested | Mapped (corrected) |
-| 78 | Nine-document planning structure | DP-22 | — | Document set complete | Mapped (decided) |
-| 79 | Agent may prototype and benchmark | DP-22; evidence/ | Phase B5, B6 | Results labelled by what was run | Mapped (delegated) |
-| 80 | Not recorded in source | DECISIONS_PENDING DP-20 | — | Not inferred | Unavailable (DP-20) |
+| Answer | Owner wording (summary) | Requirement | Destination | Phase | Acceptance criterion | Status |
+|---|---|---|---|---|---|---|
+| 1 | Product goals include personalisation and gamification improvements. Exact wording not in the supplied rev-3 record; the goal was cited in revs 1–2. | FR-6 personalisation/gamification goals (controlled, evidence-based) | PRODUCT_SPEC FR-6; ROADMAP §15 (E-tasks) | E | E1–E4 acceptance in §15 | Partly traced; wording to be verified against the original record |
+| 2 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 3 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 4 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 5 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 6 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 7 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 8 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 9 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 10 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 11 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 12 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 13 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 14 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 15 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 16 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 17 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 18 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 19 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 20 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 21 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 22 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 23 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 24 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 25 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 26 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 27 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 28 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 29 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 30 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 31 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 32 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 33 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 34 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 35 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 36 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 37 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 38 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| 39 | Agent researches the repository and recommends the architecture; moving from single-file HTML to multiple modules and files is permitted. Single file is not assumed best. | Architecture benchmark: single file vs modular JS vs TypeScript; data delivery measured | ARCHITECTURE §8; ROADMAP §15 AR-tasks; DP-12 | B6 | Benchmark on identical workloads; median and p95; decision record | Mapped; decision pending benchmark (agent-delegated) |
+| 40 | Windows: research the most appropriate executable and installer approach; do not predetermine Tauri or another framework. | Windows packaging evaluation (framework alternatives, .exe, .msi, portable) | ARCHITECTURE §3.4; ROADMAP D0/D3; DP-03 | D0, D3 | Alternatives compared with evidence; per-format test install | Mapped; candidate only |
+| 41 | Native packages for all platforms where technically feasible; separate native apps from WebView wrappers and PWAs. | Platform matrix: native vs wrapper vs PWA per platform | ARCHITECTURE §3.4; ROADMAP D0–D5 | D0–D5 | Feasibility notes; tested packages only when built and installed | Mapped; feasibility only |
+| 42 | Determine supported Windows versions after checking the chosen framework/runtime; compatibility matrix and actual installation tests before claiming compatibility. | Windows compatibility matrix from runtime docs and install tests | ROADMAP D3; DP-03 | D3 | Matrix row only after install test on that Windows version | Mapped; no version verified yet |
+| 43 | Research signing cost, eligibility, security, SmartScreen behaviour, distribution alternatives before asking for spending approval. No autonomous purchases or credential creation. | Signing research; spending approval gate | DP-02; ARCHITECTURE §3.4; RISK R-05 | D0 | Cost and eligibility sourced and dated; no purchase | Mapped; spend requires owner approval |
+| 44 | Notify users of updates; users initiate downloads; installation automatic only after explicit permission. Never silently download and install. Integrity checking and recovery are engineering safeguards. | Update notification, user-initiated download, permission-gated install, checksum and rollback | PRODUCT_SPEC FR-2; ROADMAP D4; DP-15 | D4 | No install without permission in tests; checksum verified before install | Mapped (decided) |
+| 45 | Agent chooses the most stable, resource-efficient Android approach (RAM). Do not assume TWA is optimal; compare alternatives; prototype and measure. | Android alternatives compared and measured (TWA, Capacitor/native WebView, native, PWA-only) | ARCHITECTURE §3.4; ROADMAP D2; DP-04 | D2 | Measured RAM/startup/size on the supplied device; choice recorded | Mapped; device details pending (DP-04) |
+| 46 | Evaluate TypeScript for suitable modules; compare benefits with migration cost, build complexity, maintainability and runtime; no mandatory project-wide migration. | TypeScript evaluation per module; no mandatory migration | ARCHITECTURE §8; DP-13; ROADMAP B6 | B6 | Benefit and cost recorded per module | Mapped; delegated decision pending benchmark |
+| 47 | Agent determines single-file or multi-file web distribution on performance, offline, deployment and maintainability. The single-file contract is not an immutable owner requirement. | Data-delivery and file-structure decision | ARCHITECTURE §8; DP-12; ROADMAP B6 | B6 | Decision record with payload, cold/warm and offline evidence | Mapped; delegated decision pending benchmark |
+| 48 | Accounts are optional. Users can study fully without signing in. Sign-in exists to enable synchronisation. | Optional accounts; learning works signed out | PRODUCT_SPEC J4, FR-7; ROADMAP F1 | F1 | Full learning verified with no account, offline | Mapped |
+| 49 | Agent researches and recommends authentication methods. | Auth method research (email/password, OAuth options) validated against current Supabase Auth docs | ROADMAP F1; ARCHITECTURE §4 | F1 | Method list dated and sourced; no credentials created | Mapped; research pending |
+| 50 | Reuse Supabase and Vercel where suitable, after a real infrastructure and security audit with documented rollback. | Infrastructure audit before reuse; rollback plan | PRODUCT_SPEC FR-7.5; ROADMAP F5; TD-10 | F5 | Audit document; RLS tests; rollback rehearsed | Mapped |
+| 51 | Synchronise all meaningful user-owned data: vocabulary progress, phrase progress, favourites and flags, learning settings and meaningful preferences, exam results, exam history, other meaningful records found in implementation. Exam results and history must not be excluded merely because inconvenient. | Sync scope covering all data classes | PRODUCT_SPEC FR-7.2; DP-05, DP-05a; ROADMAP F2 | F2 | Each store listed in the sync scope with a test | Mapped |
+| 52 | Agent researches a reliable algorithm for concurrent offline modifications. Do not apply last-write-wins universally. Evaluate event preservation, idempotency, deduplication, versioning, mutable records, concurrency, conflict handling, recovery, consistency. | Per-class conflict rules (events, write-once attempts, sets with tombstones, derived state, per-field preferences) | DP-23; PRODUCT_SPEC FR-7.2; RISK R-16; ROADMAP F0 | F0, F2 | Two-device offline tests per class; idempotency tests | Mapped; recommendation pending prototype (F0) |
+| 53 | Required when accounts and sync exist: export all meaningful data; delete accounts and cloud data; sign out from all devices; view sync status; view sync history. | Account data controls | PRODUCT_SPEC FR-7; ROADMAP F3 | F3 | Each control tested end to end | Mapped |
+| 54 | Privacy: no real names or birth dates without necessity; no answers or searched vocabulary sent to a server without disclosed purpose and consent; inspect/export/delete; diagnostics opt-in and off by default; strict access controls for account data; offline learning regardless of sign-in or network. | Privacy and consent requirements | PRODUCT_SPEC §6, FR-7; ROADMAP F4; TD-10 | F4, A5 | Consent test; default-off diagnostics test; RLS tests | Mapped |
+| 55 | Support IELTS Academic and IELTS General Training. Research TOEFL, VSTEP and other suitable systems. | External exam profiles (IELTS in scope; TOEFL/VSTEP research) | CONTENT_QUALITY_PLAN §12; DP-09, DP-09a; ROADMAP C7–C8 | C7, C8 | C7 feasibility report before content | Mapped; gated |
+| 56 | IELTS: evaluate all four skills; provide simulated examination. Writing may be excluded only if reliable assessment cannot be justified, with documented limits and an alternative learning experience. | Four skills and simulation mode; Writing excluded only with documented reason | CONTENT_QUALITY_PLAN §12; ROADMAP C7–C8 | C7, C8 | Exclusion memo if applicable; alternative described | Mapped; Writing decision depends on C7 |
+| 57 | Where content cannot be legally redistributed, metadata and external links to original sources are acceptable. Do not distribute materials without adequate rights. | Rights-gated content: metadata and links where redistribution is not allowed | CONTENT_QUALITY_PLAN §3, §10, §12; DP-09a | C1, C7 | No item embedded without a rights record | Mapped |
+| 58 | Specialized-English examination archive coverage from 2020 onwards. Use available, verifiable materials; never fabricate missing papers. | Archive coverage floor 2020; current corpus 106 papers, years 2022–2026 (none from 2020 or 2021; probe in evidence/audit) | CONTENT_QUALITY_PLAN §2; ROADMAP C1; TD-09 | C1 | Each year 2020–2021 either sourced with provenance or recorded as unavailable | Mapped; 2020–2021 sourcing open (not fabricated) |
+| 59 | Reusable Exam Engine for multiple systems. Separate per profile: question types, sections and structure, timer, scoring semantics, grading policy. Do not force one generic scoring system. | Exam Engine with separate profiles | DP-16; CONTENT_QUALITY_PLAN §12; ROADMAP C4, C8 | C4, C8 | Per-profile tests; Chuyên Anh scoring unchanged | Mapped |
+| 60 | Three mock modes: (1) random across multiple papers; (2) by skill and difficulty; (3) reproduce real structure and proportions. Define duplicate prevention, provenance, source question IDs, section composition and scoring denominators. | Three mock modes with composition rules | DP-10; CONTENT_QUALITY_PLAN §9; ROADMAP C5 | C5 | Duplicate-prevention and denominator tests per mode | Mapped |
+| 61 | Timer: default to authentic duration; custom duration; timer may be disabled; remaining time per section; pause and resume; automatic submit on expiry. Do not convert the timer-disable choice into an independent option to disable auto-submit. Other timer behaviour is an engineering proposal. | Timer behaviours listed; auto-submit on expiry is required | PRODUCT_SPEC FR-5; ROADMAP C5; DP-28 | C5 | Expiry auto-submits in tests; pause and resume tested; disable-timer path tested | Mapped; implementation not present (see TASK DEF-02) |
+| 62 | Scoring may change only for an objectively demonstrated defect or for evidence that a change improves accuracy. Changes need regression and migration tests. Never alter scoring for architectural convenience. | Scoring change gate | PRODUCT_SPEC FR-5.11; ROADMAP §5, C4 | C4 | Regression and migration tests; evidence file | Mapped (constraint) |
+| 63 | Combine verified content with editorially authored explanations; clearly identify status and reliability of each explanation. | Explanation provenance labels: source-backed vs editorial, with reliability | PRODUCT_SPEC FR-5.13; CONTENT_QUALITY_PLAN §5; ROADMAP C3 | C3 | Every explanation carries a status label; test for label presence | Mapped; implementation pending |
+| 64 | Remove fabricated meanings, unnatural phonetic substitutes and incorrect Vietnamese translations. Use genuine, natural Vietnamese terminology. Do not replace one invented gloss with another. | Translation audit and correction with evidence | PRODUCT_SPEC FR-4.7; CONTENT_QUALITY_PLAN §6, §8; ROADMAP C2 | C2 | Audit log per entry; no new invented glosses | Mapped; audit pending |
+| 65 | Provide a simple English definition and an advanced usage note; prefer sense-level precision; notes may cover register, collocations, usage and distinctions. | Bilingual sense-level definition with advanced usage note | DP-08; CONTENT_QUALITY_PLAN §5; ROADMAP C2 | C2 | Both parts present for each in-scope sense | Mapped |
+| 66 | Additional phrase entries are permitted, prioritising idioms and phrasal verbs. Do not expand headwords in this cycle. | Phrase bank expansion (idioms, phrasal verbs first); no new headwords | CONTENT_QUALITY_PLAN §7; ROADMAP C2 | C2 | Headword count unchanged; phrase additions sourced | Mapped |
+| 67 | Agent analyses the actual examination corpus and specialised-English requirements, then recommends CEFR defaults. B2+C1 is not a permanently owner-approved choice; any final change must be justified and presented accurately. | Delegated CEFR analysis: corpus evidence (see DP-07), 1,846 editorial_estimate and 2,238 disputed senses, recommendation before any default change | DP-07; CONTENT_QUALITY_PLAN §8; ROADMAP C2 and TASK CQ-01 | C2 | Evidence report; recommendation; no default change without it | Mapped; delegated; recommendation pending evidence |
+| 68 | Retain Classic and Studio; redesign both comprehensively; not only colour or cosmetic changes. | Classic and Studio redesign | UX_ACCESSIBILITY_AUDIT §4; ROADMAP B2 | B2 | Both modes redesigned; flows measured | Mapped |
+| 69 | Research UX; provide 2–3 comparable prototypes to reduce unnecessary scrolling; evaluate representative flows (dashboard and navigation, vocabulary and phrase learning, exam setup, exam execution and review, mobile navigation). | Prototype comparison across representative flows | UX_ACCESSIBILITY_AUDIT §6.5; DP-17; ROADMAP B1 | B1 | Same tasks and viewports across prototypes; structural results labelled | Partly mapped: exam setup built and measured; other flows NOT yet built |
+| 70 | Use the existing logo in the repository as the application identity. Do not create a replacement. | Existing logo retained | PRODUCT_SPEC §2; ROADMAP (branding) | B2 | No new logo asset added | Mapped (decided) |
+| 71 | Rewards reflect genuine memory and retrieval, not number of answers. Visual design and animation should be engaging and polished with intentional motion. No meaningless animations, counters or badges. | Retrieval-based rewards; intentional motion | PRODUCT_SPEC FR-6; ROADMAP E2 | E2 | Reward rule tests; motion reviewed | Mapped |
+| 72 | Individual gamification components can be disabled separately; no global toggle that collapses them. Avoid spam rewards, daily-streak pressure and presenting XP as proficiency. | Independent toggles per component | DP-18; ROADMAP E1 | E1 | Each toggle tested independently | Mapped |
+| 73 | Personalisation may be deep but must be evidence-based. Any replacement scheduler must outperform the current one; users keep control. Do not abandon the personalisation objective. | Evidence-gated personalisation; scheduler replacement only with evidence | DP-24; ROADMAP E0, E3, E4 | E0, E3, E4 | Simulation evidence before any scheduler change | Mapped |
+| 74 | A low-end Android device is available; model, Android version and RAM not yet known; do not invent them or claim no device exists. | Device-specific acceptance blocked until details supplied | DP-04; ROADMAP D2 | D2 | Device details recorded; measurements labelled with device | Mapped; owner input needed for details |
+| 75 | WCAG 2.2 AA with three layers: automated; manual keyboard and accessibility; screen-reader. Axe alone does not establish conformance. | Three-layer WCAG verification | PRODUCT_SPEC FR-3.7; UX §6.5; ROADMAP A2, B4 | A2, B4 | Three layer records per core flow | Partly mapped: automated layer in place; manual layers not run |
+| 76 | NO to extended stress scenarios (RAM nearly full, storage nearly full, network loss during sync, two tabs, very large backups, hundreds of questions, multi-hour sessions, abrupt closure during save). Not a mandatory campaign; narrowly scoped functional and regression tests remain appropriate. | Declined; only feature-specific tests | DP-21; ROADMAP §10 | — | — | Declined (owner) |
+| 77 | NO to making preservation of all old progress, history, favourites and backups a mandatory precondition before merging. No universal v1.0.0 migration gate. Sensible safeguards for new functionality remain: validation, backup before import, explicit confirmation, rollback. | Declined as merge gate; safeguards for new import/export | DP-21; PRODUCT_SPEC FR-8; TASK DEF-01 | A7, D1 | Import safeguards tested | Declined as gate; safeguards mapped |
+| 78 | Exactly nine planning documents approved; additional evidence/prototype directory acceptable. | Nine-document structure | DP-22; README of package | — | Nine documents exist; checker enforces | Mapped (decided) |
+| 79 | Agent authorised to research technologies, choose approaches, create isolated prototypes and benchmark before changing production. Production unchanged during planning/prototyping. | Delegated research and prototyping; production unchanged | DP-22; evidence/ | — | No production change in planning PR | Mapped (decided) |
+| 80 | NOT IN SUPPLIED RECORD. Not inferred. | — | — | — | — | UNAVAILABLE (DP-20) |
+| ENG-PRIORITY | Engineering priorities, in order: 1 stability and correctness; 2 technical-debt reduction; 3 architecture and modularity; 4 performance and resource efficiency; 5 UX and accessibility. Foundational, not optional polish. | Priority ordering applied to every workstream | ROADMAP §1, §15 | All | Each phase lists which priority it serves | Recorded (owner) |
+| D>C>A | Recorded selection D > C > A. Descriptions of A, C, D are NOT in the supplied record and are not invented. | Preserved in ledger only; no mapping applied | DP-27 | — | — | Recorded; meaning UNRESOLVED (DP-27) |
+| PR90 | Owner decision: keep PR #90 open, as it is. | No close, merge or edit | DP-01; ROADMAP §4 | — | PR #90 open and unmodified | Decided (owner) |
+| VERSION | Standing boundary: APP_VERSION 'v1.0.0'; no tag, release, deployment or artifact in this planning PR. | Version and release boundary | ROADMAP §6; AGENT.md | — | No change to APP_VERSION, DEPLOY_HOLD | Standing instruction |

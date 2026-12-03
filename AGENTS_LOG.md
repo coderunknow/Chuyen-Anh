@@ -2199,3 +2199,13 @@ Final state, stated precisely to avoid a self-referential chase:
 4. **Fix:** checklist count corrected to 22 and total to 338/338 (`audit/v100/FINAL_READINESS_CHECKLIST.md`); `docs/phase-a/PHASE_A_REPORT.md` suite count corrected to 22. No test loosened.
 5. **Result after fix:** `test_ci_gate_coverage` 9/9 OK; Python discovery 360 OK, 9 skipped.
 6. **Not verified:** hosted CI on the new head (queued at time of writing); the full Node `tests/*.test.js` run was not repeated after this fix.
+
+## 2026-12-03 — Planning revision 3: audit, roadmap task register, checker
+
+1. **Scope:** planning documents only (`docs/v1.1.0/`). No production file, exam data, scoring, workflow, tag, release or deployment changed. PR #90 and PR #102 untouched.
+2. **Audit probes:** `docs/v1.1.0/evidence/audit/audit_probe.py` (read-only). `repro_import_validation.mjs` reproduces DEF-01 (one malformed entry for an unknown word rejects a backup; a valid-state unknown entry is accepted). The exam timer model has no UI call site (DEF-02).
+3. **Traceability:** `docs/v1.1.0/evidence/REQUIREMENTS_TRACEABILITY.md` has one row per answer 1–80 plus four extra entries (ENG-PRIORITY, D>C>A, PR90, VERSION). Answers 2–38 and 80 are UNAVAILABLE; 58, 63, 66, 70 are mapped.
+4. **Checker:** `check_planning_package.py` — status comparison made case-insensitive; bare filenames replaced with full paths. Result: 0 errors, 1 warning.
+5. **CI check:** run `47049796648` on `662362c`: 16 of 17 jobs succeeded; webkit shard 3 cancelled at "Install webkit for Playwright" (job `144058549489`). Cause not established.
+6. **Not done in this revision:** the audit is partial (see TECHNICAL_DEBT_AUDIT §9.2); the other eight documents received targeted edits only; no prototype for flows other than exam setup (UX-01); no hosted run of the new head beyond the one listed above.
+7. **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.

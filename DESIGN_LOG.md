@@ -3001,3 +3001,16 @@ and all work landed on top of it.
 - **Windows:** `.exe` objective; `.msi` evaluated; no single-framework assumption (DP-03 conditional).
 - **Owner input:** DP-19 release status of Phases E and F is a recommendation (E and F release-optional; E4 post-release) pending owner decision.
 - **Unchanged:** PR #90 stays open and unmodified; PR #102 unmodified; no production behavior, data, scoring, or deployment change.
+
+## 2026-12-03 — Planning revision 3: owner-decision record and task register
+
+- **Decision recorded (user):** the roadmap is the central deliverable and must contain an explicit task for each accepted finding; the traceability matrix maps every original answer 1–80 to one row.
+- **Decision recorded (user):** Q58, Q63, Q66 and Q70 are recorded answers, not unavailable. Only answers 2–38 and 80 are unavailable (DP-20).
+- **Decision recorded (user):** the D > C > A selection is preserved as recorded. Its meaning is unresolved (DP-27) and is not mapped to any workstream.
+- **Agent proposal (DP-19, DP-28):** release status of Phases E and F and the classification of non-owner items are proposals awaiting owner approval. They are not settled.
+- **Changed:** auto-submit on timer expiry is a required behaviour (answer 61); a separate off switch is an optional proposal (DP-28).
+- **Changed:** CEFR default B2 + C1 is the shipped baseline and not an approved decision (answer 67 delegated; DP-07).
+- **Changed:** PRODUCT_SPEC, DECISIONS_PENDING, CONTENT_QUALITY_PLAN and ROADMAP updated; ROADMAP §15 adds the task register (DEF, SEC, AR, PERF, EX, CQ, UX, A11Y, PL, SY, GM IDs).
+- **Verified:** checker 0 errors, 1 warning (planned service-worker file). Hosted CI on `662362c`: 16 of 17 jobs succeeded; `browser (webkit shard 3)` cancelled at "Install webkit for Playwright" (run `47049796648`); cause not established.
+- **Not tested or not performed:** no usability study; no screen-reader run; no manual keyboard run for the new prototypes; no low-end device measurement (DP-04); the prototype results are structural only; no benchmark was added in this revision.
+- **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.

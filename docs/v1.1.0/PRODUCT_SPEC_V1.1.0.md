@@ -60,7 +60,7 @@ Constraints from the mandate:
 - **Personalization:** spaced-repetition-style queue extending the existing scheduler; detection of forgotten words, recurring mistakes and false mastery; user can disable/adjust every signal (answer 73; DP-18).
 - **Exam Engine:** independent profiles per exam system, separating scoring, timer, question types and grading policy (answer 59; DP-16).
 - **Mock exams:** three composition modes — random across papers; by skill and difficulty; preserving authentic structure and ratios (answer 60; DP-10).
-- **Exam filters and timer:** filter by year, location, skill and question type; school only where the metadata exists (proposal, DP-26); timer authentic/custom/disabled, per-section, pause/resume, optional auto-submit (answer 61).
+- **Exam filters and timer:** filter by year, location, skill and question type; school only where the metadata exists (proposal, DP-26); timer authentic by default, custom, or disabled; per-section remaining time; pause and resume; automatic submission when time expires (answer 61; the timer-disable choice does not turn off automatic submission). A separate control to turn off auto-submit is an engineering proposal requiring owner approval (DP-28).
 - **Definitions:** each sense has a simple English definition and an advanced usage note (answer 65; DP-08).
 - **Accounts and opt-in sync:** optional accounts; sync optional and opt-in; account data controls (answers 48–54; DP-05).
 - **External exams:** IELTS Academic and General Training, TOEFL, VSTEP — feasibility then content where rights allow; IELTS Writing excluded unless reliable (answers 55–57; DP-09).
@@ -261,12 +261,14 @@ Core learning remains fully functional signed out, with data in `localStorage`. 
 - **DP-02 / DP-14a:** spending on signing or Apple enrolment. Blocks only the public signed release or macOS/iOS public distribution.
 - **DP-04:** Android device model, OS, RAM. Blocks device-specific acceptance only.
 - **DP-09a:** confirm rights for any external-exam source the owner holds. Default: link-only.
-- **DP-20:** answers 2–38, 58, 63, 66, 70, 80 (not in source).
+- **DP-20:** answers 2–38 and 80 only (not in the supplied record). Answers 58, 63, 66 and 70 are recorded and mapped.
+- **DP-27:** meaning of the D/C/A selection (unresolved; descriptions not supplied).
+- **DP-28:** classification of proposals that are not owner requirements (e.g. school field, auto-submit toggle, portable Windows package, gamification defaults).
 
 ### Agent decisions (evidence-based, gated)
 - **DP-03:** Tauri 2, conditional on the Windows prototype (D0).
 - **DP-05a:** resolved by evidence: exam results and history synced under sync opt-in with disclosure; item answers under a separate toggle, off by default.
-- **DP-07:** CEFR defaults B2 + C1 (keep); change only with content evidence.
+- **DP-07:** CEFR defaults: delegated analysis (answer 67). B2 + C1 is the current shipped baseline, not an owner-approved final decision; no default change without evidence.
 - **DP-08:** learner's-dictionary style plus advanced usage notes.
 - **DP-09:** IELTS, TOEFL, VSTEP in scope, gated by C7; IELTS Writing excluded unless reliable.
 - **DP-10:** three mock modes with shared composition rules.

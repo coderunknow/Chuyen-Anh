@@ -263,3 +263,45 @@ These produce the baseline against which any future remediation is compared. No 
 ---
 
 **End of technical debt audit.** Related: `PERFORMANCE_AUDIT.md` (measurement plan for TD-05), `UX_ACCESSIBILITY_AUDIT.md` (TD-02), `ROADMAP_V1.1.0.md` (phase placement).
+
+---
+
+## 9. Independent audit findings (revision 3)
+
+Method: read the application script (`index.html` lines 547056–558493) and the test entry points; ran `evidence/audit/audit_probe.py` (CEFR corpus statistics, call-site counts, storage keys, line numbers) and `evidence/audit/repro_import_validation.mjs`. Classifications: **Confirmed defect** (reproduced), **Confirmed gap** (feature missing or unwired, verified by call-site search), **Verified debt** (verified by measurement or inspection), **Unverified risk** (needs investigation; not claimed as a bug), **Architecture improvement**, **Optional**. Each finding has a task in `ROADMAP_V1.1.0.md` §15.
+
+| ID | Location | Evidence | Class | Severity and impact | Existing test coverage | Fix, cost, regression risk | Task, phase |
+|---|---|---|---|---|---|---|---|
+| DEF-01 | `index.html` line 551316 (`validateImportPayload`) | Repro: one malformed entry for an unknown word makes the whole backup fail (`docs/v1.1.0/evidence/audit/repro_import_validation.mjs`, output in `docs/v1.1.0/evidence/audit/audit_probe_results.json`) | Confirmed defect | Medium: a valid backup cannot be restored after the deck changes | Import error messages tested; this case not tested | Filter before validating; low cost; low risk with regression test | DEF-01, A7 |
+| DEF-02 | Exam UI: `createExamAttempt` line 555007, `examClockState` line 555036 | No call site in the application script (probe); unit test line `static-app.test.js:623` only | Confirmed gap (unwired model; unit tests pass on code the UI never reaches) | High: answer 61 unmet (no countdown, pause, auto-submit in exam practice) | Unit tests only | Wire model into exam UI; medium cost; medium regression risk in exam flow | DEF-02, C5 |
+| DEF-03 | App script: 0 `serviceWorker` references; no manifest link | Probe | Verified debt (TD-06 confirmed) | High for offline and install | None | Service worker and manifest; medium cost | DEF-03, B3 |
+| DEF-04 | Hosted CI (`662362c` run `47049796648`, job `144058549489`; `7af810b` run `47038950723`; `d564141` run `47028583473`) | `webkit shard 3` cancelled at "Install webkit for Playwright" (16 of 17 jobs succeeded); `firefox shard 4` failed on `d564141`; cause not established | Unverified risk | Medium: merge confidence | Shards themselves tested | Read logs or reproduce; no rerun as fix | DEF-04, A10 |
+| DEF-05 | `audit/v100/FINAL_READINESS_CHECKLIST.md` | `7af810b` `checks` failure (run `47038950723`) caused by a stale readiness count; `662362c` `checks` succeeded | Verified debt (process) | Low–medium (red CI) | `test_ci_gate_coverage` now detects it | Generate totals from source | DEF-05 / A9 |
+| SEC-01 | App script: 31 `innerHTML` assignments | Probe count; some interpolate data without `escapeHtml` on the same line; not traced to sources | Unverified risk (XSS not confirmed) | Potentially high if user-controlled text reaches markup | Escape helper tested; sites not individually tested | Audit each site; tests with hostile strings | SEC-01, A11 |
+| AR-01 | `tests/static-app.test.js` line 12; `tests/critical-path-invariants.test.js` lines 9–10 | Tests extract the inline script and import it as a data URL | Architecture improvement (coupling evidence) | Medium for B6 | n/a | Benchmark counts entry points; module build must keep them | AR-01, B6 |
+| AR-02 | 17 keys matching `chuyen-anh.*.v1` in app script (probe) | Each key has its own sanitiser; no registry | Verified debt | Medium for sync and export | Per-key tests vary | Schema registry and migration tests | AR-02, D1 |
+| PERF-01 | Startup; cold ready 832 ms median (committed, n=10) and 1121.5 ms (earlier run) | Two environments; breakdown absent | Unverified risk (bottleneck unknown) | Medium on low-end devices (unmeasured) | Protocol exists; no trace | CDP trace before any change | PERF-01, A3 |
+| CQ-01 | `data/vocabulary.json` (probe) | 2,238 disputed, 1,846 editorial, 1,945 needing validation (8,928 senses) | Verified debt (content evidence) | Medium: CEFR accuracy | Source-locator checks exist | Stratified review; no default change without report | CQ-01, C2 |
+| EX-03 | `data/exam-data` (probe: 106 papers, 2022–2026) | None from 2020 or 2021 | Verified gap | Low–medium vs answer 58 | n/a | Source verifiable papers only | EX-03, C1 |
+
+### 9.1 Reconciliation of TD-01 to TD-12 (revision 3)
+
+| Item | Status on `662362c` | Note |
+|---|---|---|
+| TD-01 test effectiveness | Partly addressed | Mutation score 29/29 on the curated matrix (PR #103 body). Not a whole-program score. |
+| TD-02 a11y gate | Automated layer in place | Manual keyboard and screen-reader layers not run (A11Y-01). |
+| TD-03 PR #90 | Open, unmodified | Owner decision DP-01. |
+| TD-04 handoff | Not re-audited in revision 3 | Handoff document still needs a current-state check. |
+| TD-05 performance | Protocol and baseline exist | Startup trace not done (PERF-01). |
+| TD-06 PWA | Confirmed open | DEF-03. |
+| TD-07 listening | Open | CQ-04. |
+| TD-08 answer keys | Open | Verification continues; no official key claim. |
+| TD-09 HTML/OCR papers | Open | CQ-05. |
+| TD-10 telemetry and sync audit | Telemetry text corrected (PR #103); sync audit not started | SY-02. |
+| TD-11 modular and TypeScript | Not benchmarked | AR-01, B6. |
+| TD-12 native access | Not evaluated | PL-01 to PL-03. |
+
+### 9.2 Audit coverage (revision 3): what was and was not examined
+
+- **Examined and recorded:** import validation (DEF-01, reproduced); exam timer wiring (DEF-02, call-site search); PWA files (DEF-03); CI job results for `662362c`, `7af810b`, `d564141` (DEF-04); `innerHTML` count and interpolation sources (SEC-01, partial); storage-key count (AR-02); test entry points (AR-01); corpus years and CEFR evidence counts (EX-03, CQ-01).
+- **Not yet examined in revision 3:** scheduler correctness (SM-2 variant and its tests); answer parser and exam-data parsing edge cases; scoring implementation beyond the existing tests; persistence and migration paths in full; export/import beyond the validation function; telemetry ingest and the Supabase schema, RLS and secrets (SY-02 covers the planned audit); Vercel configuration; the Firefox shard-3 failure on `46583868042`. Each unexamined area is an open audit task, not a finding of "no defect".

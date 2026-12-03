@@ -84,9 +84,9 @@ for n in tr_rows:
     if not (1 <= int(n) <= 80):
         err(f"traceability: unexpected answer number {n}")
 for n in range(2, 39):
-    if not re.search(rf"^\| {n} \|.*Unavailable \(DP-20\)\s*\|$", tr, re.M):
+    if not re.search(rf"^\| {n} \|.*Unavailable \(DP-20\)\s*\|$", tr, re.M | re.I):
         err(f"traceability: answer {n} must be marked unavailable")
-if not re.search(r"^\| 80 \|.*Unavailable \(DP-20\)\s*\|$", tr, re.M):
+if not re.search(r"^\| 80 \|.*Unavailable \(DP-20\)\s*\|$", tr, re.M | re.I):
     err("traceability: answer 80 must be marked unavailable")
 # every answer number cited in docs must be in the matrix
 cited = set()
