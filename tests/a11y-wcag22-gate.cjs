@@ -103,6 +103,8 @@ async function auditNonTextContrast(page, label, { expectControls = true } = {})
       return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
     };
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    // Translucent colours are what the user sees only after compositing over the surface.
+    const over = (fg, bg) => ({ r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1 });
     const surfaceOf = el => {
       for (let node = el.parentElement; node; node = node.parentElement) {
         const c = parse(getComputedStyle(node).backgroundColor);
@@ -120,7 +122,7 @@ async function auditNonTextContrast(page, label, { expectControls = true } = {})
       const border = parse(cs.borderTopColor);
       if (!border || border.a === 0) continue;
       const s = surfaceOf(el);
-      out.push({ kind: 'control-border', target: el.id ? `#${el.id}` : el.tagName.toLowerCase(), ratio: ratio(border, s) });
+      out.push({ kind: 'control-border', target: el.id ? `#${el.id}` : el.tagName.toLowerCase(), ratio: ratio(over(border, s), s) });
     }
     for (const track of document.querySelectorAll('.switch span')) {
       const host = track.closest('.switch');
@@ -128,7 +130,8 @@ async function auditNonTextContrast(page, label, { expectControls = true } = {})
       const cs = getComputedStyle(track);
       const fill = parse(cs.backgroundColor);
       if (!fill) continue;
-      out.push({ kind: 'toggle-track', target: host.querySelector('input')?.id ? `#${host.querySelector('input').id}` : 'switch', ratio: ratio(fill, surfaceOf(track)) });
+      const trackSurface = surfaceOf(track);
+      out.push({ kind: 'toggle-track', target: host.querySelector('input')?.id ? `#${host.querySelector('input').id}` : 'switch', ratio: ratio(over(fill, trackSurface), trackSurface) });
     }
     return out;
   });
@@ -141,13 +144,49 @@ async function auditNonTextContrast(page, label, { expectControls = true } = {})
   if (expectControls) assert.ok(rows.length > 0, `WCAG 1.4.11 probe found no visible form controls in "${label}" - the probe is vacuous`);
 }
 
+// Visible focus = a solid (non-transparent) outline of at least 2 px, OR a box-shadow that
+// differs from the control's unfocused styling. A transparent outline and an unchanged
+// decorative shadow are not focus indicators.
+function focusProbe() {
+  const el = document.activeElement;
+  if (!el || el === document.body) return null;
+  const cs = getComputedStyle(el);
+  // Chromium reports modern colours as color(srgb r g b / a) or with a slash alpha; a
+  // solid outline needs alpha > 0 in whichever notation the browser returns.
+  const alphaOf = c => {
+    const t = String(c).trim();
+    if (t === 'transparent') return 0;
+    const slash = t.match(/\/\s*([\d.]+%?)\s*\)$/);
+    if (slash) return slash[1].endsWith('%') ? parseFloat(slash[1]) / 100 : parseFloat(slash[1]);
+    const legacy = t.match(/^rgba?\(([^)]+)\)$/);
+    if (legacy) { const p = legacy[1].split(',').map(parseFloat); return p.length > 3 ? p[3] : 1; }
+    return 1;
+  };
+  const solid = c => alphaOf(c) > 0;
+  const outlineOk = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2 && solid(cs.outlineColor);
+  let shadowOk = false;
+  if (cs.boxShadow !== 'none') {
+    const focusedShadow = cs.boxShadow;
+    el.blur();
+    const idleShadow = getComputedStyle(el).boxShadow;
+    el.focus({ preventScroll: true });
+    shadowOk = focusedShadow !== idleShadow;
+  }
+  const key = `${el.tagName}#${el.id}.${String(el.className).split(' ')[0]}|${(el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 30)}`;
+  return { key, visibleFocus: outlineOk || shadowOk };
+}
+
 async function main() {
   const server = http.createServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(INDEX_HTML); });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const { browser, engine, version } = await launch();
-  console.log(`a11y gate on ${engine} ${version}`);
+  let browser = null;
+  let engine = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
   try {
+    const launched = await launch();
+    browser = launched.browser;
+    engine = launched.engine;
+    console.log(`a11y gate on ${engine} ${launched.version}`);
     // Positive control: known-bad markup must be reported by the same runner.
     {
       // One isolated defect per page: axe's target-size rule depends on the
@@ -168,6 +207,19 @@ async function main() {
         found[rule] = ids.includes(rule);
         await page.close();
       }
+      {
+        const page = await browser.newPage({ viewport: { width: 600, height: 300 } });
+        await page.setContent('<html lang="en"><head><title>focus control</title></head><body><main>'
+          + '<button id="bad" style="outline:2px solid transparent;outline-offset:2px;border:0;padding:8px">Go</button>'
+          + '<button id="good" style="outline:2px solid #000;outline-offset:2px;border:0;padding:8px">Go</button>'
+          + '</main></body></html>');
+        await page.focus('#bad');
+        const bad = await page.evaluate(focusProbe);
+        await page.focus('#good');
+        const good = await page.evaluate(focusProbe);
+        await page.close();
+        found['focus-indicator'] = bad.visibleFocus === false && good.visibleFocus === true;
+      }
       report.positiveControl = found;
       const missed = Object.keys(found).filter(rule => !found[rule]);
       assert.deepEqual(missed, [], `positive control: axe did not report known-bad markup for ${missed.join(', ')}; the gate would be vacuous`);
@@ -182,33 +234,42 @@ async function main() {
         page.on('pageerror', error => pageErrors.push(error.message));
         await page.clock.setFixedTime(new Date('2026-10-29T12:00:00Z'));
         await page.goto(origin);
-        await page.evaluate(({ ui, theme }) => { document.documentElement.dataset.ui = ui; document.documentElement.dataset.theme = theme; }, { ui, theme });
+        // renderShell() rewrites data-ui/data-theme from stored state on every view change,
+        // so the requested label is re-applied before each audit, not only once.
+        const applyLabel = () => page.evaluate(({ ui, theme }) => { document.documentElement.dataset.ui = ui; document.documentElement.dataset.theme = theme; }, { ui, theme });
+        await applyLabel();
         await page.waitForTimeout(150);
         const tag = `${ui}/${theme}`;
+        await applyLabel();
         await auditState(page, `learn home ${tag}`);
         await auditNonTextContrast(page, `learn home ${tag}`);
 
         await page.locator('[data-session="new"]').first().click();
         await page.waitForTimeout(200);
+        await applyLabel();
         await auditState(page, `learn session ${tag}`);
         await auditNonTextContrast(page, `learn session ${tag}`, { expectControls: false });
         await page.locator('[data-view="learn"]').first().click().catch(() => {});
 
         await page.locator('[data-view="exams"]').click();
         await page.locator('#exam-results-count').filter({ hasText: '106 bản chép' }).waitFor();
+        await applyLabel();
         await auditState(page, `exam catalogue ${tag}`);
         await page.locator('#exam-search').fill('thai nguyen');
         await page.locator('[data-exam-open="2025/thai-nguyen/so"]').click();
         await page.locator('#exam-practice-start').waitFor();
+        await applyLabel();
         await auditState(page, `exam setup ${tag}`);
         await auditNonTextContrast(page, `exam setup ${tag}`, { expectControls: false });
         await page.locator('#exam-practice-start').click();
         await page.locator('#exam-current-question-heading').waitFor();
+        await applyLabel();
         await auditState(page, `exam execution ${tag}`);
         await auditNonTextContrast(page, `exam execution ${tag}`, { expectControls: false });
 
         await page.locator('[data-view="settings"]').click();
         await page.waitForTimeout(150);
+        await applyLabel();
         await auditState(page, `settings ${tag}`);
         await auditNonTextContrast(page, `settings ${tag}`);
         assert.deepEqual(pageErrors, [], `uncaught page errors during the ${tag} audit`);
@@ -229,14 +290,7 @@ async function main() {
       const unfocusable = [];
       for (let i = 0; i < 150; i += 1) {
         await page.keyboard.press('Tab');
-        const stop = await page.evaluate(() => {
-          const el = document.activeElement;
-          if (!el || el === document.body) return null;
-          const cs = getComputedStyle(el);
-          const outlineOk = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2;
-          const shadowOk = cs.boxShadow !== 'none';
-          return { key: `${el.tagName}#${el.id}.${String(el.className).split(' ')[0]}|${(el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 30)}`, visibleFocus: outlineOk || shadowOk };
-        });
+        const stop = await page.evaluate(focusProbe);
         if (!stop) { seen.push('body'); run = 0; continue; }
         if (seen.length && seen[seen.length - 1] === stop.key) run += 1; else run = 0;
         maxRun = Math.max(maxRun, run);
@@ -275,7 +329,7 @@ async function main() {
       await page.close();
     }
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
     server.close();
     if (REPORT_DIR) {
       fs.mkdirSync(REPORT_DIR, { recursive: true });

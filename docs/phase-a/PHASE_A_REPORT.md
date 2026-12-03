@@ -61,10 +61,12 @@ Two assertions were corrected after the first run, both about my own assumptions
 - **Non-text contrast (1.4.11):** 44 measurements, minimum **4.59:1**. Failing control borders were replaced by `--control-border` (Classic light `#66796f`, Classic dark `#8fa89e`, Modern light `#6a7593`, Modern dark `#7f8fb0`, with Modern overrides). Before: `--border-strong` on `--surface` was 1.69:1 (light) and 2.48:1 (dark).
 - **Text contrast fix:** Modern dark primary (`.btn.primary`, `.brand-mark`) used white text on coral (2.24:1). Changed to dark text (7.35:1).
 - **ARIA:** `.card-cefr` given `role="group"` (fixes `aria-prohibited-attr`); favourite glyph wrapped in `aria-hidden`. The gate also asserts there is no `span|div|p[aria-label]` without a role.
-- **Keyboard:** 150 presses over 27 stops, no visible-focus failures, no repeated stop.
+- **Keyboard:** 150 presses over 27 stops, no visible-focus failures, no repeated stop. The focus check now requires a solid outline of at least 2 px (alpha > 0 in any notation Chromium returns) or a box-shadow that differs from the unfocused control. A known-bad control (transparent outline, no shadow) must fail, and a known-good control must pass.
 - **Reflow at 320 px:** no horizontal overflow across the checked views.
 - **Reduced motion:** checked.
-- **Positive control:** target-size, colour-contrast and button-name all detected by their own isolated page, so the gate is not vacuous.
+- **Positive control:** target-size, colour-contrast, button-name and focus-indicator are each detected (or, for focus, the known-bad control fails and the known-good one passes) on their own isolated page, so the gate is not vacuous.
+- **Translucent colours:** control borders and toggle fills are composited over their rendered surface before the 3:1 check, so a near-transparent colour can no longer pass as a high-contrast measurement.
+- **Label per audit:** `renderShell()` rewrites `data-ui`/`data-theme` on every view change, so the requested label is re-applied before each audit, not only once.
 
 **Not done / limitations:**
 - **Manual screen-reader testing:** not performed (no assistive technology in the sandbox). The gate checks structure, names and roles, not announcements.
@@ -78,11 +80,11 @@ Two assertions were corrected after the first run, both about my own assumptions
 
 | Series | n | median | p95 |
 | --- | ---: | ---: | ---: |
-| Node parse + evaluate (ms, **Node only**) | 10 | 46.8 | 71.0 |
-| Browser cold ready (ms) | 10 | 1230.5 | 1392 |
-| Browser warm ready (ms) | 10 | 1148.5 | 1269 |
-| Search, first query after load (ms) | 10 | 14.1 | 24.9 |
-| Search, warm (ms) | 30 | 3.3 | 14.1 |
+| Node parse + evaluate (ms, **Node only**) | 10 | 43.4 | 45.6 |
+| Browser cold ready (ms) | 10 | 1121.5 | 1262 |
+| Browser warm ready (ms) | 10 | 1044.5 | 1176 |
+| Search, first query after load (ms) | 10 | 71.8 | 77.4 |
+| Search, warm (ms) | 30 | 63.1 | 70.5 |
 | Browser JS heap (MB) | 10 | 92.9 | 92.9 |
 
 Budgets are **provisional** and reported, not enforced; all six are within their limits on this machine.
@@ -93,7 +95,7 @@ Budgets are **provisional** and reported, not enforced; all six are within their
 - **30-minute memory growth: not measured.**
 - **Browser process cold start:** not measured; only the per-context cold load is.
 - **Firefox and WebKit: not measured.**
-- Ready and search times are DOM-settled proxies, not rendered-frame TTI.
+- Ready and search times are DOM-settled proxies, not rendered-frame TTI. Search times include the 50 ms quiet period, so they are not comparable with the earlier 3 ms draft.
 - The Node parse figure (46.8 ms) is not comparable with the historical 224 ms in PR #102's `PERFORMANCE_AUDIT.md` (a different scope on an earlier build).
 - The protocol is not run in CI (it would add cost to every run).
 
@@ -146,7 +148,7 @@ Regressions found by verification rather than assumed: the retention overclaim (
 | CI-gate coverage (`test_ci*.py`) | 39 OK (after wiring the new suite into `deploy.yml`, `release_artifacts.py` and the checklist) |
 | Mutation matrix | 29/29 killed; 0 survived; 0 inconclusive |
 | A11y gate (Chromium) | PASS; 0 violations; 31 incomplete (recorded); min non-text 4.59:1 |
-| Chromium browser suites | `DONE rc=0` (learning, exams) |
+| Chromium browser suites | `DONE rc=0` (learning, exams), run before the review-round gate changes; the hosted CI re-ran them on the PR head |
 | Firefox / WebKit browser suites | **not run locally**; CI decides |
 | Hosted CI on the PR head | **pending**; see §10 |
 
@@ -156,10 +158,16 @@ Regressions found by verification rather than assumed: the retention overclaim (
 3. Manual screen-reader, device touch-target and Android checks are not performed (DP-04 unknown).
 4. The telemetry purge decision (scheduled job vs corrected docs) needs the user.
 5. Favourite-button label and gradient contrast items remain incomplete in axe.
+6. Human review of the telemetry-purge decision and the gibberish heuristic (§8).
 
 ## 10. PR and CI status
 
-To be filled in after the PR is opened and CI reports; see the PR description for the final head SHA and run IDs. CodeRabbit: to be requested on the PR; if the app is not installed for the repository, that is recorded as a limitation.
+- **PR:** #103 (`arena/fd7bda2b-chuyen-anh` → `main`), OPEN, not merged.
+- **Hosted CI on head `4af22ea`:** `checks` pass, `accessibility (WCAG 2.2 AA gate)` pass, all 15 browser shards pass (Chromium 1–5, Firefox 1–5, WebKit 1–5), **including Firefox shard 3**. Run `47026823560`.
+  - Firefox shard 3 passed on this head, so the earlier failure (`46583868042`) **did not reproduce**. The cause is still unproven: no test or harness change addressed it, and the earlier run was on a different head.
+- **CodeRabbit:** review requested with `@coderabbitai review`; its check passed on `4af22ea`. Its seven inline findings were verified and fixed in a follow-up commit: the settle clock now includes the quiet period and timeouts are counted as incomplete; the heap budget reports `unavailable` instead of `within` when no samples exist; the a11y gate composites translucent colours; the browser launch is inside the protected scope; the UI/theme label is re-applied before every audit; the focus check rejects transparent outlines and unchanged shadows (with a known-bad control); and the telemetry retention wording describes the hourly bucket.
+- **Other automated reviewers:** Codex reported "Failed" (usage limit reached); Copilot could not review (quota exhausted); Qodo is paused (trial ended). These are recorded as limitations and produced no findings.
+- The final head SHA and run IDs are listed in the PR description.
 
 ## 11. Non-goals
 

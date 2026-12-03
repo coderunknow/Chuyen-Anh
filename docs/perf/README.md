@@ -23,7 +23,7 @@ platform, CPU model and count, memory, browser version, and the app byte size.
 | `node` | Parse + evaluate of the app module in Node | No browser, no layout. **Never** compare it with a browser number. |
 | `coldReady` | Navigation start to the app shell's `[data-view="search"]` nav button visible, in a new browser context | "Ready" is a DOM-visible proxy, not a frame-accurate TTI. |
 | `warmReady` | Reload in the same context | Same proxy. |
-| `searchCold` | First query after each fresh load: input event to DOM settled | DOM-settled = no mutation for 50 ms (capped at 5 s). Not a rendered-frame time. |
+| `searchCold` | First query after each fresh load: input event to DOM settled | DOM-settled = no mutation for 50 ms; elapsed time runs to the moment that quiet period is met. A run that reaches the 5 s cap is counted in `searchIncomplete` and excluded from the statistics. Not a rendered-frame time. |
 | `searchWarm` | Three follow-up queries on the same page | |
 | `heapMb` | `performance.memory.usedJSHeapSize` after warm load | Chromium only. |
 
@@ -61,14 +61,14 @@ Environment: Node v22.22.3, Linux 6.1 x64, Intel Xeon @ 2.60 GHz, 2 vCPU,
 
 | Series | n | median | p95 |
 | --- | ---: | ---: | ---: |
-| Node parse + evaluate (ms) | 10 | 46.8 | 71.0 |
-| Browser cold ready (ms) | 10 | 1230.5 | 1392 |
-| Browser warm ready (ms) | 10 | 1148.5 | 1269 |
-| Search, first query after load (ms) | 10 | 14.1 | 24.9 |
-| Search, warm (ms) | 30 | 3.3 | 14.1 |
+| Node parse + evaluate (ms) | 10 | 43.4 | 45.6 |
+| Browser cold ready (ms) | 10 | 1121.5 | 1262 |
+| Browser warm ready (ms) | 10 | 1044.5 | 1176 |
+| Search, first query after load (ms) | 10 | 71.8 | 77.4 |
+| Search, warm (ms) | 30 | 63.1 | 70.5 |
 | Browser JS heap (MB) | 10 | 92.9 | 92.9 |
 
-All six provisional budgets are within their limits on this machine. The Node
+All six provisional budgets are within their limits on this machine. Search times include the 50 ms quiet period (the settle clock stops only after it). An earlier draft stopped the clock at the last mutation and reported about 3 ms; that figure is superseded and not comparable. No search run timed out (`searchIncomplete` = 0). The Node
 parse figure is lower than the historical 224 ms in `PERFORMANCE_AUDIT.md`
 (PR #102), which measured a different scope (JSON data loads on an earlier
 build). The two numbers are not comparable and this document does not claim a

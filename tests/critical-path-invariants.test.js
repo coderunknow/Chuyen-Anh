@@ -202,8 +202,10 @@ test('privacy: the retention text matches the code, which has no scheduled purge
   assert.equal(vercel.crons, undefined, 'vercel.json must not schedule the purge');
   // The privacy text must say so, and must not promise automatic deletion.
   assert.match(privacy, /There is no scheduled job/);
-  assert.match(privacy, /during the next accepted report/);
-  assert.doesNotMatch(privacy, /bị xóa tự động|Records expire after \*\*90 days\*\*\.\s/);
+  assert.match(privacy, /first accepted report in each hour/);
+  assert.match(privacy, /stays until a later accepted report/);
+  // The false claim was the Vietnamese "deleted automatically" wording; it must not return.
+  assert.doesNotMatch(privacy, /bị xóa tự động/);
 });
 
 // ---- Import validation: invalid backups are refused before any write --------

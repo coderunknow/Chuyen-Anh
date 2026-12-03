@@ -1,6 +1,6 @@
 {
   "protocolVersion": 1,
-  "generatedAt": "2026-12-03T03:01:22.476Z",
+  "generatedAt": "2026-12-03T03:31:52.085Z",
   "runs": 10,
   "environment": {
     "node": "v22.22.3",
@@ -17,56 +17,57 @@
   "series": {
     "node": {
       "n": 10,
-      "median": 46.8,
-      "p95": 71,
-      "min": 42.9,
-      "max": 71,
-      "heapUsedMb": 137,
+      "median": 43.4,
+      "p95": 45.6,
+      "min": 38.9,
+      "max": 45.6,
+      "heapUsedMb": 136,
       "unit": "ms",
       "scope": "Node parse + evaluate of the app module; no browser"
     },
     "engineVersion": "158.0.8127.0",
     "coldReady": {
       "n": 10,
-      "median": 1230.5,
-      "p95": 1392,
-      "min": 1125,
-      "max": 1392,
+      "median": 1121.5,
+      "p95": 1262,
+      "min": 1047,
+      "max": 1262,
       "unit": "ms",
       "scope": "navigation start to the app shell nav button ([data-view=\"search\"]) visible, new context"
     },
     "warmReady": {
       "n": 10,
-      "median": 1148.5,
-      "p95": 1269,
-      "min": 1061,
-      "max": 1269,
+      "median": 1044.5,
+      "p95": 1176,
+      "min": 950,
+      "max": 1176,
       "unit": "ms",
       "scope": "reload in the same context"
     },
     "searchCold": {
       "n": 10,
-      "median": 14.1,
-      "p95": 24.9,
-      "min": 9.9,
-      "max": 24.9,
+      "median": 71.8,
+      "p95": 77.4,
+      "min": 69.2,
+      "max": 77.4,
       "unit": "ms",
       "scope": "first query after load, input event to DOM settled"
     },
     "searchWarm": {
       "n": 30,
-      "median": 3.3,
-      "p95": 14.1,
-      "min": 2.4,
-      "max": 14.5,
+      "median": 63.1,
+      "p95": 70.5,
+      "min": 61.6,
+      "max": 71.6,
       "unit": "ms",
       "scope": "subsequent queries on the same page, input event to DOM settled"
     },
+    "searchIncomplete": 0,
     "heapMb": {
       "n": 10,
       "median": 92.9,
       "p95": 92.9,
-      "min": 73.1,
+      "min": 64.8,
       "max": 92.9,
       "unit": "MB",
       "scope": "performance.memory.usedJSHeapSize after warm load (Chromium only)"

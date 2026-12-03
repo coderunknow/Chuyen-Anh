@@ -51,6 +51,10 @@ function summarize(values) {
 }
 const round = v => Math.round(v * 10) / 10;
 
+// A budget is only compared when the series has a finite median. A null or missing
+// median (for example, no performance.memory) is reported as unavailable, not as within.
+const budgetStatus = (median, limit) => (Number.isFinite(median) ? (median <= limit ? 'within' : 'over') : 'unavailable');
+
 async function nodeParse(html) {
   const script = html.match(/<script type="module" id="app-script">([\s\S]*?)<\/script>/)[1];
   const times = [];
@@ -98,7 +102,8 @@ async function browserSuite(html) {
       await page.waitForSelector('#search-field:visible', { timeout: 60000 });
       const queries = ['go', 'house', 'học', 'Hà Nội'];
       for (let q = 0; q < queries.length; q++) {
-        search.push({ kind: q === 0 ? 'cold' : 'warm', ms: await settleSearch(page, queries[q]) });
+        const outcome = await settleSearch(page, queries[q]);
+        search.push({ kind: q === 0 ? 'cold' : 'warm', ms: outcome.ms, complete: outcome.complete });
       }
       // Warm: reload in the same context, so HTTP cache and a warm JIT are in play.
       const w0 = Date.now();
@@ -113,14 +118,17 @@ async function browserSuite(html) {
     await browser.close();
     server.close();
   }
-  const coldSearch = search.filter(s => s.kind === 'cold').map(s => s.ms);
-  const warmSearch = search.filter(s => s.kind === 'warm').map(s => s.ms);
+  // Only settled searches enter the statistics; timeouts are counted, never averaged in.
+  const coldSearch = search.filter(s => s.kind === 'cold' && s.complete).map(s => s.ms);
+  const warmSearch = search.filter(s => s.kind === 'warm' && s.complete).map(s => s.ms);
+  const searchIncomplete = search.filter(s => !s.complete).length;
   return {
     engineVersion: version,
     coldReady: { ...summarize(cold), unit: 'ms', scope: 'navigation start to the app shell nav button ([data-view="search"]) visible, new context' },
     warmReady: { ...summarize(warm), unit: 'ms', scope: 'reload in the same context' },
     searchCold: { ...summarize(coldSearch), unit: 'ms', scope: 'first query after load, input event to DOM settled' },
     searchWarm: { ...summarize(warmSearch), unit: 'ms', scope: 'subsequent queries on the same page, input event to DOM settled' },
+    searchIncomplete,
     heapMb: { ...summarize(heaps), unit: 'MB', scope: 'performance.memory.usedJSHeapSize after warm load (Chromium only)' }
   };
 }
@@ -138,10 +146,13 @@ async function settleSearch(page, query) {
     observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
     field.value = q;
     field.dispatchEvent(new Event('input', { bubbles: true }));
-    await new Promise(resolve => {
+    const outcome = await new Promise(resolve => {
       const check = () => {
         const now = performance.now();
-        if ((last !== null && now - last >= 50) || now - start >= 5000) resolve();
+        // Settled: 50 ms with no mutation after at least one mutation. The elapsed time
+        // is measured to this moment, so it includes the quiet period.
+        if (last !== null && now - last >= 50) resolve({ ms: now - start, complete: true });
+        else if (now - start >= 5000) resolve({ ms: now - start, complete: false });
         else setTimeout(check, 10);
       };
       setTimeout(check, 60);
@@ -149,7 +160,7 @@ async function settleSearch(page, query) {
     observer.disconnect();
     field.value = '';
     field.dispatchEvent(new Event('input', { bubbles: true }));
-    return (last ?? start) - start;
+    return outcome;
   }, query);
 }
 
@@ -172,13 +183,13 @@ const report = {
   series: { node, ...(browser.skipped ? { browserSkipped: browser.skipped } : browser) },
   budgets: BUDGETS,
   budgetStatus: {
-    nodeParseMedian: node.median <= BUDGETS.nodeParseMedianMs ? 'within' : 'over',
+    nodeParseMedian: budgetStatus(node.median, BUDGETS.nodeParseMedianMs),
     ...(browser.skipped ? {} : {
-      browserColdReadyMedian: browser.coldReady.median <= BUDGETS.browserColdReadyMedianMs ? 'within' : 'over',
-      browserWarmReadyMedian: browser.warmReady.median <= BUDGETS.browserWarmReadyMedianMs ? 'within' : 'over',
-      searchWarmMedian: browser.searchWarm.median <= BUDGETS.searchMedianMs ? 'within' : 'over',
-      searchWarmP95: browser.searchWarm.p95 <= BUDGETS.searchP95Ms ? 'within' : 'over',
-      heapMedian: browser.heapMb.median <= BUDGETS.browserHeapMedianMb ? 'within' : 'over'
+      browserColdReadyMedian: budgetStatus(browser.coldReady.median, BUDGETS.browserColdReadyMedianMs),
+      browserWarmReadyMedian: budgetStatus(browser.warmReady.median, BUDGETS.browserWarmReadyMedianMs),
+      searchWarmMedian: budgetStatus(browser.searchWarm.median, BUDGETS.searchMedianMs),
+      searchWarmP95: budgetStatus(browser.searchWarm.p95, BUDGETS.searchP95Ms),
+      heapMedian: budgetStatus(browser.heapMb.median, BUDGETS.browserHeapMedianMb)
     })
   },
   limitations: [

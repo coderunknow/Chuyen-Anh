@@ -319,49 +319,49 @@
       "label": "settings classic/dark",
       "kind": "control-border",
       "target": "#language-setting",
-      "ratio": 4.59
+      "ratio": 5.24
     },
     {
       "label": "settings classic/dark",
       "kind": "control-border",
       "target": "#theme-setting",
-      "ratio": 4.59
+      "ratio": 5.24
     },
     {
       "label": "settings classic/dark",
       "kind": "control-border",
       "target": "#size-setting",
-      "ratio": 4.59
+      "ratio": 5.24
     },
     {
       "label": "settings classic/dark",
       "kind": "control-border",
       "target": "#settings-size",
-      "ratio": 4.59
+      "ratio": 5.24
     },
     {
       "label": "settings classic/dark",
       "kind": "control-border",
       "target": "#settings-minutes",
-      "ratio": 4.59
+      "ratio": 5.24
     },
     {
       "label": "settings classic/dark",
       "kind": "toggle-track",
       "target": "#keys-setting",
-      "ratio": 7.47
+      "ratio": 7.41
     },
     {
       "label": "settings classic/dark",
       "kind": "toggle-track",
       "target": "#settings-timed",
-      "ratio": 4.59
+      "ratio": 5.24
     },
     {
       "label": "settings classic/dark",
       "kind": "toggle-track",
       "target": "#telemetry-setting",
-      "ratio": 4.59
+      "ratio": 5.24
     },
     {
       "label": "learn home modern/light",
@@ -385,49 +385,49 @@
       "label": "settings modern/light",
       "kind": "control-border",
       "target": "#language-setting",
-      "ratio": 4.59
+      "ratio": 4.98
     },
     {
       "label": "settings modern/light",
       "kind": "control-border",
       "target": "#theme-setting",
-      "ratio": 4.59
+      "ratio": 4.98
     },
     {
       "label": "settings modern/light",
       "kind": "control-border",
       "target": "#size-setting",
-      "ratio": 4.59
+      "ratio": 4.98
     },
     {
       "label": "settings modern/light",
       "kind": "control-border",
       "target": "#settings-size",
-      "ratio": 4.59
+      "ratio": 4.98
     },
     {
       "label": "settings modern/light",
       "kind": "control-border",
       "target": "#settings-minutes",
-      "ratio": 4.59
+      "ratio": 4.98
     },
     {
       "label": "settings modern/light",
       "kind": "toggle-track",
       "target": "#keys-setting",
-      "ratio": 7.47
+      "ratio": 5.45
     },
     {
       "label": "settings modern/light",
       "kind": "toggle-track",
       "target": "#settings-timed",
-      "ratio": 4.59
+      "ratio": 4.98
     },
     {
       "label": "settings modern/light",
       "kind": "toggle-track",
       "target": "#telemetry-setting",
-      "ratio": 4.59
+      "ratio": 4.98
     },
     {
       "label": "learn home modern/dark",
@@ -451,49 +451,49 @@
       "label": "settings modern/dark",
       "kind": "control-border",
       "target": "#language-setting",
-      "ratio": 4.59
+      "ratio": 4.94
     },
     {
       "label": "settings modern/dark",
       "kind": "control-border",
       "target": "#theme-setting",
-      "ratio": 4.59
+      "ratio": 4.94
     },
     {
       "label": "settings modern/dark",
       "kind": "control-border",
       "target": "#size-setting",
-      "ratio": 4.59
+      "ratio": 4.94
     },
     {
       "label": "settings modern/dark",
       "kind": "control-border",
       "target": "#settings-size",
-      "ratio": 4.59
+      "ratio": 4.94
     },
     {
       "label": "settings modern/dark",
       "kind": "control-border",
       "target": "#settings-minutes",
-      "ratio": 4.59
+      "ratio": 4.94
     },
     {
       "label": "settings modern/dark",
       "kind": "toggle-track",
       "target": "#keys-setting",
-      "ratio": 7.47
+      "ratio": 7.84
     },
     {
       "label": "settings modern/dark",
       "kind": "toggle-track",
       "target": "#settings-timed",
-      "ratio": 4.59
+      "ratio": 4.94
     },
     {
       "label": "settings modern/dark",
       "kind": "toggle-track",
       "target": "#telemetry-setting",
-      "ratio": 4.59
+      "ratio": 4.94
     }
   ],
   "keyboard": [
@@ -533,7 +533,8 @@
   "positiveControl": {
     "target-size": true,
     "color-contrast": true,
-    "button-name": true
+    "button-name": true,
+    "focus-indicator": true
   },
   "incompleteTotal": 31
 }

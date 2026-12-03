@@ -2944,3 +2944,19 @@ and all work landed on top of it.
   - Axe results are not a claim of full WCAG conformance.
 - **Process gap (recorded honestly):** `AGENT.md` asks for a full read of this file before acting. In this session it was read only for the decisions relevant to mutation, a11y, privacy, telemetry, and CI. A full read was not completed.
 - No merge, tag, release, deploy, or `APP_VERSION`/`DEPLOY_HOLD` change. Logs append-only; `AGENT.md` and `CHANGELOG.md` not modified.
+
+## 2026-12-03 — Phase A review round (PR #103): corrections to the gate and perf protocol
+
+- **Trigger:** CodeRabbit review on head `4af22ea` (seven inline findings; check passed). Codex (usage limit), Copilot (quota) and Qodo (trial ended) produced no findings.
+- **Corrected (still valid findings, verified against the code):**
+  - `scripts/perf_protocol.mjs`: the search settle clock stopped at the last mutation, so it excluded the 50 ms quiet period. It now runs to the moment the quiet period is met. A run that reaches the 5 s cap is counted in `searchIncomplete` and excluded from statistics. Consequence: search times rise from about 3 ms to about 63–72 ms. The earlier 3.3 ms figure in the entries above is **superseded**; the regenerated `docs/perf/PERF_BASELINE_PHASE_A.json` is the reference.
+  - `scripts/perf_protocol.mjs`: a budget with no finite median (for example, no `performance.memory`) reports `unavailable`. Previously `null <= limit` was reported as `within`.
+  - `tests/a11y-wcag22-gate.cjs`: translucent control borders and toggle fills are composited over their rendered surface before the 3:1 check (a `0.01`-alpha black border had measured as 21:1).
+  - `tests/a11y-wcag22-gate.cjs`: browser launch moved inside the protected scope, so a missing `BROWSER_EXECUTABLE` no longer leaves the server open.
+  - `tests/a11y-wcag22-gate.cjs`: `renderShell()` rewrites `data-ui`/`data-theme` on every view change, so the requested label is re-applied before each audit. Before this, later audits could measure stored presentation.
+  - `tests/a11y-wcag22-gate.cjs`: the focus check now rejects a transparent outline and an unchanged box-shadow. A known-bad control must fail and a known-good control must pass.
+  - `PRIVACY.md` (vi + en) and the pinned test: cleanup runs on the first accepted report in each hour, so a row that expires after that hour's cleanup stays until a later eligible report or a manual call.
+- **Found while fixing (my own probe bug, not an app defect):** the first focus check parsed only `rgb()`/`rgba()`. Chromium 158 reports the app's focus ring as `color(srgb … / 0.62)`, so every control failed. The fixed parser reads alpha in any notation. The app's focus ring is a 3 px solid outline in the current build.
+- **Verified:** gate PASS on Chromium 158.0.8127.0 — 27 states, 0 violations, 31 incomplete (recorded), 44 non-text measurements with minimum 4.59:1, positive control 4/4 including focus-indicator. Node `critical-path-invariants` 19/19; `static-app` 151/151; CI-gate coverage 39 OK. Perf regenerated (10 runs): node 43.4 ms median; cold ready 1121.5 ms; warm 1044.5 ms; search warm 63.1 ms; heap 92.9 MB; all budgets within.
+- **Not changed:** the mutation matrix (29/29) is unaffected by these edits. The gibberish heuristic, the scheduled-purge decision, and the Firefox shard 3 cause remain open.
+- **Not tested here:** Firefox and WebKit locally (CI is the only source for them).
