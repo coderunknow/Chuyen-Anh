@@ -553102,6 +553102,12 @@ function examEssayRubricSpec(question) {
 // The rubric reports three separate things — a provisional score, how much the
 // app trusts it, and whether a human should review it — because a surface-feature
 // heuristic cannot certify an essay as "correct" (issue #78).
+// Common English function words. Used only by the essay gibberish gate (see
+// gradeExamEssayRubric). Any one of them in a 12+ word ASCII response means prose.
+export const EXAM_PROSE_FUNCTION_WORDS = new Set(('a an the and or but if of to in on at by for with from as is are was were be been being '
+  + 'it its this that these those i you he she we they me him her us them my your our their not no so do does did have has had '
+  + 'will would can could should may might must there here what which who whom when where why how all any some each more most '
+  + 'other than then also just about into over after before up down out very').split(' '));
 export const EXAM_ESSAY_RUBRIC_THRESHOLDS = Object.freeze({
   correct: 0.6,
   partial: 0.25,
@@ -553137,6 +553143,14 @@ export function gradeExamEssayRubric(question, responseText, keyRecord = null) {
   const lowerTokens = tokens.map(t => t.toLowerCase());
   const uniqueRatio = new Set(lowerTokens).size / Math.max(1, wordCount);
   if (wordCount < 12 || uniqueRatio < 0.2) return zero('gibberish', 'not-prose');
+  // Tightened (2026-12-03): real English prose almost always contains function words.
+  // A 12+ word ASCII response with none of them is a word list, not prose. Long
+  // responses whose words are almost all distinct are also not prose. Non-ASCII
+  // responses (for example Vietnamese with diacritics) skip the function-word test.
+  const proseFunctionWords = EXAM_PROSE_FUNCTION_WORDS;
+  const asciiOnly = !/[^\x00-\x7F]/.test(raw);
+  if (asciiOnly && !lowerTokens.some(t => proseFunctionWords.has(t))) return zero('gibberish', 'not-prose');
+  if (wordCount >= 100 && uniqueRatio >= 0.95) return zero('gibberish', 'not-prose');
 
   const sentences = raw.split(/[.!?]+/).map(s => s.trim()).filter(Boolean);
   const repeatRatio = examRepeatedNgramRatio(lowerTokens, 6);

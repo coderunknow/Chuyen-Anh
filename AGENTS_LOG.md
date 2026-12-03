@@ -2172,3 +2172,12 @@ Final state, stated precisely to avoid a self-referential chase:
 3. Baseline regenerated (10 runs, Chromium 158): session open median 22.4 ms (p95 45.4); Learn step median 10.9 ms (p95 25.9, n=100); no errors. All nine budgets within. Node and browser series also re-measured; the README table and report §4 were updated to match.
 4. Scope limits recorded: DOM-state proxies only, new-card sessions only, Exam turns and 30-minute memory growth still not measured.
 5. Local check used a temporary symlink of `playwright-core` into the gitignored `node_modules`; removed afterwards.
+
+## 2026-12-03 — User decisions: keep corrected privacy text; tighten the gibberish gate
+
+1. **Telemetry retention:** user chose to keep the corrected privacy text. No scheduled purge is added.
+2. **Gibberish gate:** user chose to tighten it. `gradeExamEssayRubric` now flags (a) ASCII-only 12+ word responses with no common English function word, and (b) 100+ word responses with unique-word ratio ≥ 0.95. Non-ASCII responses skip (a).
+3. **Calibration (not from the test fixtures):** random 12-word vocabulary lists lack a function word 90% of the time. Real ASCII English sentences of 12+ words lack one 23 of 975 times, mostly list-like technical lines. Real 100-word windows reach at most 0.98 unique, p99 0.88. The first candidate used sliding 30-word windows; it was dropped because markdown tables produced false high-diversity windows.
+4. **Tests:** `critical-path-invariants` 22/22 (M23b–d added). `exam-scoring` 63/63, `core-invariants` 11/11, `static-app` 151/151.
+5. **Known impact:** list-like English answers with no function word now score `incorrect` (`not-prose`). This is a grading change. It is recorded in PHASE_A_REPORT §8.
+6. **Not done:** no rerun of the mutation matrix or the browser suites for this change; no change to `APP_VERSION` or `CHANGELOG.md`.

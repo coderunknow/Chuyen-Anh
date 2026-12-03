@@ -132,7 +132,7 @@ Regressions found by verification rather than assumed: the retention overclaim (
 
 ## 8. Known gaps found during verification
 
-- **Gibberish heuristic:** `gradeExamEssayRubric` returns `gibberish` only when `wordCount < 12 || uniqueRatio < 0.2`. Twelve or more unique random words are therefore **not** flagged and score `partial` (`provisional-essay-rubric`). This is a scoring-semantics question, changing it would change grades, and it is not a Phase A defect fix. It is recorded for a user decision.
+- **Gibberish heuristic (decided and tightened, 2026-12-03):** the user chose to tighten it. `gradeExamEssayRubric` now also returns `gibberish` (`not-prose`) for (a) an ASCII-only response of 12+ words with no common English function word, and (b) any response of 100+ words whose unique-word ratio is at least 0.95. Calibration: 90% of random 12-word vocabulary lists have no function word, while 23 of 975 real ASCII English sentences (12+ words, mostly list-like technical lines) do. Real 100-word windows reach at most 0.98 unique, with p99 at 0.88. Non-ASCII responses (Vietnamese diacritics) skip rule (a). Tests: `critical-path-invariants` M23b–M23d. **Impact:** a small set of list-like English answers that have no function word will now score `incorrect`. This changes grades and is recorded as a deliberate scoring change.
 - **Favourite button:** `label-content-name-mismatch` on `#favorite-card` remains incomplete (not a violation) after the glyph was hidden from the accessible name. Not proven fixed.
 - **`parseExamQuestions` / `extractExamAnswerKeys`:** untouched.
 
@@ -158,7 +158,7 @@ Regressions found by verification rather than assumed: the retention overclaim (
 3. Manual screen-reader, device touch-target and Android checks are not performed (DP-04 unknown).
 4. The telemetry purge decision (scheduled job vs corrected docs) needs the user.
 5. Favourite-button label and gradient contrast items remain incomplete in axe.
-6. Human review of the telemetry-purge decision and the gibberish heuristic (§8).
+6. Telemetry purge: user chose to keep the corrected privacy text (no scheduled purge). Gibberish heuristic: tightened as described in §8.
 
 ## 10. PR and CI status
 

@@ -102,6 +102,37 @@ test('scoring M23: a gibberish essay is graded incorrect with the rubric reason,
   assert.equal(graded.reason, 'not-prose');
 });
 
+// Tightened gibberish gate (2026-12-03). Twelve or more unique random words used to
+// be scored as a provisional essay. They are now not-prose. Real English still passes.
+test('scoring M23b: twelve unique random words (no function word) are graded not-prose', () => {
+  const essay = question({ id: 'e', number: 5, responseType: 'essay', options: [], prompt: 'Write an essay of about 150-200 words.' });
+  const essayKey = keyFor({ questionId: 'e', verificationStatus: 'inferred_unverified', sourceStatus: 'reasoned_inference', confidence: 'LOW', candidates: ['[150-200 words rubric]'], normalization: 'essay-rubric' });
+  const words = 'lantern orbit velvet quarry signal basket harbor violin meadow pistol cobalt tunnel';
+  assert.equal(words.split(' ').length, 12);
+  const graded = app.gradeExamQuestion(essay, words, essayKey);
+  assert.equal(graded.result, 'incorrect');
+  assert.equal(graded.reason, 'not-prose');
+});
+
+test('scoring M23c: a hundred distinct tokens are not-prose even with one function word', () => {
+  const essay = question({ id: 'e', number: 5, responseType: 'essay', options: [], prompt: 'Write an essay of about 150-200 words.' });
+  const essayKey = keyFor({ questionId: 'e', verificationStatus: 'inferred_unverified', sourceStatus: 'reasoned_inference', confidence: 'LOW', candidates: ['[150-200 words rubric]'], normalization: 'essay-rubric' });
+  const distinct = Array.from({ length: 99 }, (_, i) => 'bz' + String.fromCharCode(97 + (i % 26)) + String.fromCharCode(97 + Math.floor(i / 26)) + 'x');
+  const text = ['the', ...distinct].join(' ');
+  const graded = app.gradeExamQuestion(essay, text, essayKey);
+  assert.equal(graded.result, 'incorrect');
+  assert.equal(graded.reason, 'not-prose');
+});
+
+test('scoring M23d: ordinary English prose and a non-ASCII answer are not flagged by the tightened gate', () => {
+  const essay = question({ id: 'e', number: 5, responseType: 'essay', options: [], prompt: 'Write an essay about public transport.' });
+  const essayKey = keyFor({ questionId: 'e', verificationStatus: 'inferred_unverified', sourceStatus: 'reasoned_inference', confidence: 'LOW', candidates: ['[20-40 words rubric]'], normalization: 'essay-rubric' });
+  const english = 'Cities should invest in public transport because it reduces traffic and pollution. In my view, buses and trains give everyone a fair way to reach work.';
+  const vietnamese = 'Học tiếng Anh mỗi ngày giúp tôi tự tin hơn khi nói chuyện với bạn bè và giáo viên.';
+  assert.notEqual(app.gradeExamQuestion(essay, english, essayKey).reason, 'not-prose');
+  assert.notEqual(app.gradeExamQuestion(essay, vietnamese, essayKey).reason, 'not-prose');
+});
+
 // ---- Persistence, storage failure and staged writes -------------------------
 
 // An in-memory store with a byte quota and an optional key whose write fails.

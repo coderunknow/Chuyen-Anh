@@ -2982,3 +2982,10 @@ and all work landed on top of it.
 - **Why:** TD-05 required per-turn evidence. Learn is the highest-traffic loop. The earlier report listed it as unmeasured.
 - **Result (10 runs, Chromium 158):** open median 22.4 ms; interaction median 10.9 ms, p95 25.9 ms; all budgets within. The numbers are DOM-state proxies, not frame timings, and are not a device claim.
 - **Not decided:** Exam per-turn latency and 30-minute memory growth remain unmeasured and are listed as limitations. The verdict is unchanged: `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — Decisions: telemetry text kept; essay gibberish gate tightened
+
+- **Telemetry retention:** the user chose the corrected privacy text. A scheduled purge is not added. The purge still runs only during ingest, and the privacy wording describes that.
+- **Essay gibberish gate:** the user chose to tighten it. Added two not-prose rules: ASCII 12+ word responses with no English function word, and 100+ word responses with unique ratio ≥ 0.95. Thresholds were calibrated on random vocabulary lists and real English text (see AGENTS_LOG for numbers). The change is intentional and alters grades for list-like answers with no function word.
+- **Rejected candidate:** a 30-word sliding-window unique-ratio rule was rejected because markdown tables produced false positives.
+- **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`. The Firefox shard flake is still unexplained.
