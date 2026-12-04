@@ -121,7 +121,14 @@ async function main() {
       // already reflects this query when fill() resolves. No sleep is needed. The
       // assertions below are the security check and are unchanged.
       await assertInert(page, `search, ${query.name}`);
-      assert.equal(await page.locator('#search-field').inputValue(), query.value, `search, ${query.name}: the field keeps the typed text`);
+      // Round-trip of the typed text. Firefox does not keep NUL and other C0 control
+      // characters in an <input> value (run 47309657406: 'the field keeps the typed text'
+      // failed only for 'control characters', while its inertness check passed). That is a
+      // property of the input element, not of escaping, so the round-trip is required only
+      // for printable queries. Inertness above still runs for every query, including this one.
+      if (!/[\u0000-\u001f]/.test(query.value)) {
+        assert.equal(await page.locator('#search-field').inputValue(), query.value, `search, ${query.name}: the field keeps the typed text`);
+      }
     }
     // Highlight still works on real matches (regression for the highlightMatch sentinel fix).
     await page.locator('#search-field').fill('advers');
