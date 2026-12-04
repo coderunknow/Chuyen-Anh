@@ -1,231 +1,233 @@
 {
- "schema": "sec01-innerhtml-register/2",
- "count": 31,
- "sites": [
-  {
-   "id": 1,
-   "file": "src/app/app/main.js",
-   "anchor": "root.innerHTML = `<main class=\"layout\" style=\"display:block\"><div class=\"error\"><strong>Kh",
-   "classification": "escaped",
-   "sources": "error.message (escaped)"
-  },
-  {
-   "id": 2,
-   "file": "src/app/app/main.js",
-   "anchor": "root.innerHTML = `",
-   "classification": "constant",
-   "sources": "shell markup: icon/nav constants, counts (numbers), booleans"
-  },
-  {
-   "id": 3,
-   "file": "src/app/app/main.js",
-   "anchor": "if (configHost) configHost.innerHTML = studyConfigMarkup({ prefix });",
-   "classification": "escaped",
-   "sources": "studyConfigMarkup: group labels (escaped), counts, fixed prefix"
-  },
-  {
-   "id": 4,
-   "file": "src/app/app/main.js",
-   "anchor": "if (effectiveHost) effectiveHost.innerHTML = configEffectiveMarkup();",
-   "classification": "escaped",
-   "sources": "configEffectiveMarkup: labels escaped, counts, formatted clock"
-  },
-  {
-   "id": 5,
-   "file": "src/app/app/main.js",
-   "anchor": "summaryHost.innerHTML = summary.html;",
-   "classification": "escaped",
-   "sources": "prioritySummaryMarkup.html: cefrEmptyMessage escaped; other fields numeric or constant"
-  },
-  {
-   "id": 6,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `",
-   "classification": "escaped",
-   "sources": "learn home: sessionCard and scopeChipsMarkup escape; suggestion text constant; counts numeric"
-  },
-  {
-   "id": 7,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `",
-   "classification": "escaped",
-   "sources": "learn question view: word/meaning/state labels escaped; timer and counts numeric"
-  },
-  {
-   "id": 8,
-   "file": "src/app/app/main.js",
-   "anchor": "questionArea.innerHTML = `<div class=\"spelling\"><input id=\"spelling-input\" data-input=\"${v",
-   "classification": "constant",
-   "sources": "spelling input: label and placeholder are fixed strings chosen by mode"
-  },
-  {
-   "id": 9,
-   "file": "src/app/app/main.js",
-   "anchor": "questionArea.innerHTML = '';",
-   "classification": "constant",
-   "sources": "empty string"
-  },
-  {
-   "id": 10,
-   "file": "src/app/app/main.js",
-   "anchor": "questionArea.innerHTML = `<div class=\"options\" role=\"group\" aria-label=\"${optionsLabel}\">$",
-   "classification": "escaped",
-   "sources": "answer options: option.id and option.text escaped"
-  },
-  {
-   "id": 11,
-   "file": "src/app/app/main.js",
-   "anchor": "area.innerHTML = ambiguousPanelMarkup(answerResult.given);",
-   "classification": "escaped",
-   "sources": "ambiguousPanelMarkup: learner text escaped"
-  },
-  {
-   "id": 12,
-   "file": "src/app/app/main.js",
-   "anchor": "container.querySelector('#feedback-area').innerHTML = `<div class=\"feedback ${correct ? 'c",
-   "classification": "escaped",
-   "sources": "feedback: word, meaning, answer, examples via exampleHtml and metadata (escaped)"
-  },
-  {
-   "id": 13,
-   "file": "src/app/app/main.js",
-   "anchor": "container.querySelector('#feedback-area').innerHTML = `<div class=\"feedback ${result.corre",
-   "classification": "escaped",
-   "sources": "matching result rows: word and meaning escaped"
-  },
-  {
-   "id": 14,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `<div class=\"summary\">",
-   "classification": "escaped",
-   "sources": "session summary: mode label escaped; badges escaped; counts numeric"
-  },
-  {
-   "id": 15,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tổng quan</h1><p>Tiến độ học trên",
-   "classification": "escaped",
-   "sources": "dashboard: badge descriptions, history rows, labels escaped; metrics numeric"
-  },
-  {
-   "id": 16,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tra cứu từ vựng</h1><p>Tìm theo t",
-   "classification": "escaped",
-   "sources": "lookup page: fixed copy, counts, CEFR labels, positions escaped"
-  },
-  {
-   "id": 17,
-   "file": "src/app/app/main.js",
-   "anchor": "results.innerHTML = matches.length ? `<p class=\"results-meta\" role=\"status\" aria-live=\"pol",
-   "classification": "escaped",
-   "sources": "lookup results: highlightMatch escapes each segment; gloss via cefrBadgeHtml escaped"
-  },
-  {
-   "id": 18,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Kho cụm từ nằm tron",
-   "classification": "escaped",
-   "sources": "phrase bank error text escaped"
-  },
-  {
-   "id": 19,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Phrasal verbs, thàn",
-   "classification": "escaped",
-   "sources": "phrase page: type and level labels escaped; mini-stats numeric"
-  },
-  {
-   "id": 20,
-   "file": "src/app/app/main.js",
-   "anchor": "results.innerHTML = found.length",
-   "classification": "escaped",
-   "sources": "phrase results: phrase, type, meaning, state escaped"
-  },
-  {
-   "id": 21,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Kết thúc luyện cụm từ</h1><p>Chỉ ",
-   "classification": "numeric",
-   "sources": "phrase practice summary: counts and percentages only"
-  },
-  {
-   "id": 22,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Luyện cụm từ</h1><p><span class=\"",
-   "classification": "escaped",
-   "sources": "phrase learn view: type, tag, phrase, meaning, usage, pattern escaped"
-  },
-  {
-   "id": 23,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Luyện cụm từ</h1><p><span class=\"",
-   "classification": "escaped",
-   "sources": "phrase recall: prompt, options, answer, metadata escaped"
-  },
-  {
-   "id": 24,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = '<div class=\"loading\" role=\"status\" aria-live=\"polite\"><p>Đang mở kh",
-   "classification": "constant",
-   "sources": "loading message"
-  },
-  {
-   "id": 25,
-   "file": "src/app/app/main.js",
-   "anchor": "if (container.isConnected && view === 'exams') container.innerHTML = `<section class=\"exam",
-   "classification": "escaped",
-   "sources": "exam load error: error.message escaped"
-  },
-  {
-   "id": 26,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `",
-   "classification": "escaped",
-   "sources": "exam archive shell: province escaped; years numeric; fixed copy"
-  },
-  {
-   "id": 27,
-   "file": "src/app/app/main.js",
-   "anchor": "list.innerHTML = visible.length ? visible.map(record => {",
-   "classification": "escaped",
-   "sources": "exam card list: province, unit, answer label, quality, id escaped"
-  },
-  {
-   "id": 28,
-   "file": "src/app/app/main.js",
-   "anchor": "pagination.innerHTML = pages > 1 ? `<button class=\"btn small\" data-exam-page=\"${page - 1}\"",
-   "classification": "numeric",
-   "sources": "pagination: page numbers and fixed labels"
-  },
-  {
-   "id": 29,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `<div class=\"empty\"><strong>${language === 'en' ? 'Exam not found' :",
-   "classification": "constant",
-   "sources": "not-found message (fixed copy)"
-  },
-  {
-   "id": 30,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `",
-   "classification": "escaped",
-   "sources": "exam detail: record metadata escaped; Markdown via renderExamMarkdown (escapes text, code, inline); practice panel numeric/constant"
-  },
-  {
-   "id": 31,
-   "file": "src/app/app/main.js",
-   "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ ",
-   "classification": "escaped",
-   "sources": "settings: entry word/pos/meaning/id escaped; theme and session options constant"
-  }
- ],
- "otherSinks": [
-  {
-   "file": "src/app/app/main.js",
-   "anchor": "current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview);",
-   "classification": "escaped",
-   "sources": "renderExamPractice: learner responses via escapeHtml; question.number is Number() or null; question.section, options, prompt escaped; labels and notes are constant strings or escaped"
-  }
- ]
+  "schema": "sec01-innerhtml-register/2",
+  "count": 31,
+  "sites": [
+    {
+      "id": 1,
+      "file": "src/app/app/main.js",
+      "anchor": "root.innerHTML = `<main class=\"layout\" style=\"display:block\"><div class=\"error\"><strong>Kh",
+      "classification": "escaped",
+      "sources": "error.message (escaped)"
+    },
+    {
+      "id": 2,
+      "file": "src/app/app/main.js",
+      "anchor": "root.innerHTML = `",
+      "classification": "constant",
+      "sources": "shell markup: icon/nav constants, counts (numbers), booleans"
+    },
+    {
+      "id": 3,
+      "file": "src/app/app/main.js",
+      "anchor": "if (configHost) configHost.innerHTML = studyConfigMarkup({ prefix });",
+      "classification": "escaped",
+      "sources": "studyConfigMarkup: group labels (escaped), counts, fixed prefix"
+    },
+    {
+      "id": 4,
+      "file": "src/app/app/main.js",
+      "anchor": "if (effectiveHost) effectiveHost.innerHTML = configEffectiveMarkup();",
+      "classification": "escaped",
+      "sources": "configEffectiveMarkup: labels escaped, counts, formatted clock"
+    },
+    {
+      "id": 5,
+      "file": "src/app/app/main.js",
+      "anchor": "summaryHost.innerHTML = summary.html;",
+      "classification": "escaped",
+      "sources": "prioritySummaryMarkup.html: cefrEmptyMessage escaped; other fields numeric or constant"
+    },
+    {
+      "id": 6,
+      "file": "src/app/app/main.js",
+      "anchor": "container.innerHTML = `",
+      "classification": "escaped",
+      "sources": "learn home: sessionCard and scopeChipsMarkup escape; suggestion text constant; counts numeric"
+    },
+    {
+      "id": 7,
+      "file": "src/app/app/main.js",
+      "anchor": "container.innerHTML = `",
+      "classification": "escaped",
+      "sources": "learn question view: word/meaning/state labels escaped; timer and counts numeric"
+    },
+    {
+      "id": 8,
+      "file": "src/app/app/main.js",
+      "anchor": "questionArea.innerHTML = `<div class=\"spelling\"><input id=\"spelling-input\" data-input=\"${v",
+      "classification": "constant",
+      "sources": "spelling input: label and placeholder are fixed strings chosen by mode"
+    },
+    {
+      "id": 9,
+      "file": "src/app/app/main.js",
+      "anchor": "questionArea.innerHTML = '';",
+      "classification": "constant",
+      "sources": "empty string"
+    },
+    {
+      "id": 10,
+      "file": "src/app/app/main.js",
+      "anchor": "questionArea.innerHTML = `<div class=\"options\" role=\"group\" aria-label=\"${optionsLabel}\">$",
+      "classification": "escaped",
+      "sources": "answer options: option.id and option.text escaped"
+    },
+    {
+      "id": 11,
+      "file": "src/app/app/main.js",
+      "anchor": "area.innerHTML = ambiguousPanelMarkup(answerResult.given);",
+      "classification": "escaped",
+      "sources": "ambiguousPanelMarkup: learner text escaped"
+    },
+    {
+      "id": 12,
+      "file": "src/app/app/main.js",
+      "anchor": "container.querySelector('#feedback-area').innerHTML = `<div class=\"feedback ${correct ? 'c",
+      "classification": "escaped",
+      "sources": "feedback: word, meaning, answer, examples via exampleHtml and metadata (escaped)"
+    },
+    {
+      "id": 13,
+      "file": "src/app/app/main.js",
+      "anchor": "container.querySelector('#feedback-area').innerHTML = `<div class=\"feedback ${result.corre",
+      "classification": "escaped",
+      "sources": "matching result rows: word and meaning escaped"
+    },
+    {
+      "id": 14,
+      "file": "src/app/app/main.js",
+      "anchor": "container.innerHTML = `<div class=\"summary\">",
+      "classification": "escaped",
+      "sources": "session summary: mode label escaped; badges escaped; counts numeric"
+    },
+    {
+      "id": 15,
+      "file": "src/app/app/main.js",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tổng quan</h1><p>Tiến độ học trên",
+      "classification": "escaped",
+      "sources": "dashboard: badge descriptions, history rows, labels escaped; metrics numeric"
+    },
+    {
+      "id": 16,
+      "file": "src/app/app/main.js",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tra cứu từ vựng</h1><p>Tìm theo t",
+      "classification": "escaped",
+      "sources": "lookup page: fixed copy, counts, CEFR labels, positions escaped"
+    },
+    {
+      "id": 17,
+      "file": "src/app/app/main.js",
+      "anchor": "results.innerHTML = matches.length ? `<p class=\"results-meta\" role=\"status\" aria-live=\"pol",
+      "classification": "escaped",
+      "sources": "lookup results: highlightMatch escapes each segment; gloss via cefrBadgeHtml escaped"
+    },
+    {
+      "id": 18,
+      "file": "src/app/app/main.js",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Kho cụm từ nằm tron",
+      "classification": "escaped",
+      "sources": "phrase bank error text escaped"
+    },
+    {
+      "id": 19,
+      "file": "src/app/app/main.js",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Phrasal verbs, thàn",
+      "classification": "escaped",
+      "sources": "phrase page: type and level labels escaped; mini-stats numeric"
+    },
+    {
+      "id": 20,
+      "file": "src/app/app/main.js",
+      "anchor": "results.innerHTML = found.length",
+      "classification": "escaped",
+      "sources": "phrase results: phrase, type, meaning, state escaped"
+    },
+    {
+      "id": 21,
+      "file": "src/app/app/main.js",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Kết thúc luyện cụm từ</h1><p>Chỉ ",
+      "classification": "numeric",
+      "sources": "phrase practice summary: counts and percentages only"
+    },
+    {
+      "id": 22,
+      "file": "src/app/app/main.js",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Luyện cụm từ</h1><p><span class=\"",
+      "classification": "escaped",
+      "sources": "phrase learn view: type, tag, phrase, meaning, usage, pattern escaped"
+    },
+    {
+      "id": 23,
+      "file": "src/app/app/main.js",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Luyện cụm từ</h1><p><span class=\"",
+      "classification": "escaped",
+      "sources": "phrase recall: prompt, options, answer, metadata escaped"
+    },
+    {
+      "id": 24,
+      "file": "src/app/app/main.js",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ ",
+      "classification": "escaped",
+      "sources": "settings: entry word/pos/meaning/id escaped; theme and session options constant"
+    },
+    {
+      "id": 25,
+      "file": "src/app/exam/exam-view.js",
+      "anchor": "container.innerHTML = '<div class=\"loading\" role=\"status\" aria-live=\"polite\"><p>Đang mở kh",
+      "classification": "constant",
+      "sources": "loading message"
+    },
+    {
+      "id": 26,
+      "file": "src/app/exam/exam-view.js",
+      "anchor": "if (container.isConnected && isView('exams')) container.innerHTML = `<section class=\"exam-",
+      "classification": "escaped",
+      "sources": "exam load error: error.message escaped",
+      "note": "anchor rewritten by the exam-view extraction (view/language guard now isView()/isEnglish()); classification re-read 2026-12-04, unchanged"
+    },
+    {
+      "id": 27,
+      "file": "src/app/exam/exam-view.js",
+      "anchor": "container.innerHTML = `",
+      "classification": "escaped",
+      "sources": "exam archive shell: province escaped; years numeric; fixed copy"
+    },
+    {
+      "id": 28,
+      "file": "src/app/exam/exam-view.js",
+      "anchor": "list.innerHTML = visible.length ? visible.map(record => {",
+      "classification": "escaped",
+      "sources": "exam card list: province, unit, answer label, quality, id escaped"
+    },
+    {
+      "id": 29,
+      "file": "src/app/exam/exam-view.js",
+      "anchor": "pagination.innerHTML = pages > 1 ? `<button class=\"btn small\" data-exam-page=\"${page - 1}\"",
+      "classification": "numeric",
+      "sources": "pagination: page numbers and fixed labels"
+    },
+    {
+      "id": 30,
+      "file": "src/app/exam/exam-view.js",
+      "anchor": "container.innerHTML = `<div class=\"empty\"><strong>${isEnglish() ? 'Exam not found' : 'Khôn",
+      "classification": "constant",
+      "sources": "not-found message (fixed copy)",
+      "note": "anchor rewritten by the exam-view extraction (view/language guard now isView()/isEnglish()); classification re-read 2026-12-04, unchanged"
+    },
+    {
+      "id": 31,
+      "file": "src/app/exam/exam-view.js",
+      "anchor": "container.innerHTML = `",
+      "classification": "escaped",
+      "sources": "exam detail: record metadata escaped; Markdown via renderExamMarkdown (escapes text, code, inline); practice panel numeric/constant"
+    }
+  ],
+  "otherSinks": [
+    {
+      "file": "src/app/exam/exam-view.js",
+      "anchor": "current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview);",
+      "classification": "escaped",
+      "sources": "renderExamPractice: learner responses via escapeHtml; question.number is Number() or null; question.section, options, prompt escaped; labels and notes are constant strings or escaped"
+    }
+  ]
 }

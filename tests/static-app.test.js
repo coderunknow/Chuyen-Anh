@@ -499,7 +499,7 @@ test('unreviewed corpus uses conservative transcript-only parsing and unlocks OC
   assert.match(appScript[1], /unverified.{0,20}may be incomplete/i);
   assert.match(appScript[1], /không có đồng hồ, kiểm tra đúng\/sai, điểm số hoặc xếp hạng/);
   const examUiStart = appScript[1].indexOf('async function renderExams(container)');
-  const examUiEnd = appScript[1].indexOf('function renderSettings(container)');
+  const examUiEnd = appScript[1].indexOf('    ensureArchive: ensureExamArchive,');
   assert.ok(examUiStart >= 0 && examUiEnd > examUiStart, 'the exam reader must be locatable');
   assert.doesNotMatch(appScript[1].slice(examUiStart, examUiEnd), /name="exam-timer-mode"|id="exam-start"|id="exam-duration"|role="timer"|class="exam-outline"/,
     'transcript practice is ungraded and untimed; the study-session timer is a separate view');
@@ -791,7 +791,7 @@ test('answer choices are a named button group rather than a radio group', () => 
   assert.doesNotMatch(appScript[1].slice(optionRendererStart, optionRendererEnd), /type="radio"/);
   // Transcript-derived practice is ungraded and untimed; OCR-only records retain a read-only fallback.
   const examViewStart = appScript[1].indexOf('async function renderExams(container)');
-  const examViewEnd = appScript[1].indexOf('function renderSettings(container)');
+  const examViewEnd = appScript[1].indexOf('    ensureArchive: ensureExamArchive,');
   assert.doesNotMatch(appScript[1].slice(examViewStart, examViewEnd), /name="exam-timer-mode"|id="exam-start"|id="exam-duration"|role="timer"|class="exam-outline"/);
   assert.match(appScript[1], /id="exam-submit"/);
   assert.match(appScript[1], /function parseExamQuestions\(markdown, examId/);
@@ -4090,7 +4090,7 @@ test('rc5: every passive surface omits the gloss rather than masking it', () => 
   }
 
   // Dashboard spotlight, Settings hard-word list and the phrase bank list.
-  const dashboard = html.slice(html.indexOf('function renderDashboard('), html.indexOf('function statCard('));
+  const dashboard = html.slice(html.indexOf('function renderDashboard('), html.indexOf('let searchIndexCache = null;'));
   assert.equal((dashboard.match(/passiveGlossSegment\(/g) || []).length, 1,
     'the weak-word spotlight has exactly one way to print a gloss');
   assert.equal((dashboard.match(/escapeHtml\(item\.entry\.meaning\)/g) || []).length, 1,
@@ -4108,7 +4108,7 @@ test('rc5: every passive surface omits the gloss rather than masking it', () => 
 
   // The phrase-practice introduction exists only to print the gloss, so it is
   // skipped outright when the gloss is hidden; the phrase is then introduced.
-  const phrasePractice = html.slice(html.indexOf('function renderPhrasePractice('), html.indexOf('function examAnswerLabel('));
+  const phrasePractice = html.slice(html.indexOf('function renderPhrasePractice('), html.indexOf('function renderSettings('));
   assert.match(phrasePractice, /!phraseSession\.answered && meaningPreviewEnabled\(presentation\)/,
     'the phrase introduction is gated on the preference');
   assert.match(phrasePractice, /phraseSession\.taught\.add\(entry\.id\);/, 'a skipped phrase introduction is recorded');
@@ -4691,7 +4691,7 @@ test('the exam copy never promises 100% scoring and always shows the real covera
   assert.doesNotMatch(source, /enabled for 100% full-denominator scoring/, 'the practice intro must not claim 100%');
   assert.match(source, /\$\{scorableTotal\}\/\$\{questionTotal\} câu chấm được/, 'the catalogue counts the scorable items from the records');
   assert.match(source, /only the items whose stored key can actually answer them are graded/, 'the English catalogue explains the same rule');
-  assert.match(source, /language === 'en' \? 'Reference transcription/, 'the catalogue warning itself is bilingual, not dictionary-dependent');
+  assert.match(source, /(?:language === 'en'|isEnglish\(\)) \? 'Reference transcription/, 'the catalogue warning itself is bilingual, not dictionary-dependent');
   assert.match(source, /Mẫu số \(câu chấm được\)/, 'the summary labels the denominator as the scorable count');
   assert.match(source, /Không chấm được/, 'the summary reports how many items cannot be scored');
   assert.match(source, /coveragePercentage/, 'the summary surfaces the coverage percentage');
