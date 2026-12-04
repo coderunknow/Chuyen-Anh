@@ -1,5 +1,5 @@
 import { APP_VERSION, LICENSE_COPYRIGHT, LICENSE_NAME, LICENSE_TEXT, MODES, STATES, sessionModeLabel, shouldHandOffImmediately, stateLabel } from '../core/constants.js';
-import { DEFAULT_PREFS, HISTORY_LIMIT, createWriteStaging, escapeHtml, highlightMatch, loadLanguage, memorySafeStorage, readJson, saveLanguage } from '../core/state-and-storage.js';
+import { DEFAULT_PREFS, HISTORY_LIMIT, escapeHtml, highlightMatch, loadLanguage, memorySafeStorage, readJson, saveLanguage } from '../core/state-and-storage.js';
 import { generateQuestion, gradeAnswer, handOffForDisplay, isArchivedEntry, maskAnswerInPrompt } from '../domain/answer-guards.js';
 import { CEFR_LABELS, CEFR_LABELS_EN, CEFR_SELECTOR_OPTIONS, CEFR_UNCLASSIFIED, cefrBadgeHtml, countSensesByCefr, countVocabularyByCefr, entryCefrBadgesHtml, entryMatchesCefr, entrySenses, filterPhrasesByCefr, filterVocabularyByCefr, filterVocabularySensesByCefr, loadCefrSelection, saveCefrSelection, selectedCefrLevels, toggleCefrLevel } from '../domain/cefr.js';
 import { applyMatchSelection, streakCountsAnswer } from '../domain/grading.js';
@@ -12,6 +12,7 @@ import { EXERCISE_LABELS, EXERCISE_ORDER, EXERCISE_SHORT_LABELS, EXERCISE_TYPES,
 import { buildExercisePlan, countStudyGroups, exercisePoolAvailability, meaningConcealed, meaningPreviewEnabled, previewStageVisible, selectPrioritySession, studyGroupCandidates } from '../domain/study-plan.js';
 import { BADGE_DEFINITIONS, XP_RULES, calculateXp, evaluateBadges, formatClock, remainingSeconds, sessionTimeLimit, unseenBadges, xpLevel } from '../domain/timer-and-progress.js';
 import { createExamController, downloadExamJson } from '../exam/exam-view.js';
+import { commitLearnerImport, importSucceeded } from '../storage/learner-import.js';
 import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/english-ui.js';
 import { TELEMETRY_CONTACT_URL, TELEMETRY_MAX_EVENTS, TELEMETRY_MAX_SEND_EVENTS, TELEMETRY_RETENTION_DAYS, appendTelemetryEvent, buildTelemetryReport, buildTelemetryRequest, canSendTelemetry, clearTelemetryLog, loadTelemetryConsent, loadTelemetryLog, saveTelemetryConsent, saveTelemetryLog, sendTelemetryReport, telemetryConsentDecision, telemetryReportFilename, telemetrySendMessage } from '../services/telemetry.js';
 import { DEVICE_SETTINGS_MAX_BYTES, PROGRESS_BACKUP_MAX_BYTES, applyDeviceSettings, exportDeviceSettings, validateDeviceSettingsPayload } from '../storage/device-settings.js';
@@ -2815,20 +2816,20 @@ export async function createApp(root) {
       // (RT-07): a near-quota restore frees the big stores before the phrase
       // block is written, and a genuinely short store fails before any key
       // changes — no success toast with a block missing, no half-written state.
-      const staged = createWriteStaging(storage);
-      if (imported.phrases) savePhraseProgress(phraseProgress, staged.storage);
-      saveStudyConfig(studyConfig, staged.storage);
-      saveFlagged(flagged, staged.storage);
-      saveSeenBadges(seenBadges, staged.storage);
-      const persisted = persist(staged.storage);
-      const commitResult = persisted ? staged.commit() : false;
-      if (!persisted || commitResult !== true) {
+      const outcome = commitLearnerImport(storage, {
+        writePhrases: Boolean(imported.phrases), phraseProgress, studyConfig, flagged, seenBadges,
+        progress, prefs, favorites, history, streak,
+      });
+      if (!importSucceeded(outcome)) {
         // Bring memory back to whatever storage really holds, and report the
         // failure honestly: the "reloading restores the old data" reassurance
         // is only true when the rollback completed ('rollback-failed' means
         // the store may be half written).
+        // The first toast is the one the persist step has always shown; the second
+        // explains the outcome. Both are kept as before the extraction.
+        if (!outcome.persisted) toast('Không thể lưu dữ liệu trên thiết bị này.', 'error');
         reloadLearnerStores();
-        toast(commitResult === 'rollback-failed'
+        toast(outcome.committed === 'rollback-failed'
           ? 'Không thể lưu dữ liệu vừa nhập và việc khôi phục có thể chưa hoàn tất; dữ liệu trên máy có thể chưa nhất quán.'
           : 'Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.', 'error');
         renderShell();

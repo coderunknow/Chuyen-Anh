@@ -842,15 +842,15 @@ test('a failed write is reported instead of being followed by a success message'
   // The import tells a v1 restore apart from a full restore, so only the shared
   // prefix of the success message is pinned; both variants come after the guard.
   for (const [name, body, successToast, guardNeedle] of [
-    ['import', importBody, 'Đã khôi phục tiến độ', 'if (!persisted || commitResult !== true)'],
+    ['import', importBody, 'Đã khôi phục tiến độ', 'if (!importSucceeded(outcome))'],
     ['reset', resetBody, "toast('Đã xóa dữ liệu học.', 'success')", 'if (!persist())']
   ]) {
     const guard = body.indexOf(guardNeedle);
     assert.ok(guard >= 0, `${name} must check the persistence result`);
     if (name === 'import') {
-      assert.ok(body.indexOf('const persisted = persist(staged.storage);') >= 0
-        && body.indexOf('const commitResult = persisted ? staged.commit() : false;') >= 0,
-        'import must consult both the persist result and the commit result');
+      assert.ok(body.indexOf('commitLearnerImport(storage, {') >= 0
+        && body.indexOf('importSucceeded(outcome)') >= 0,
+        'import must consult the commit outcome (persisted and committed) before reporting');
     }
     assert.ok(body.indexOf(successToast) > guard, `${name} must not toast success before the write is confirmed`);
   }
@@ -3646,15 +3646,19 @@ test('remediation: every learner store is synced across tabs and the listener is
   assert.match(appScript[1], /reloadLearnerStores\(\);/, 'a synced event reloads the in-memory snapshots');
 });
 
-test('remediation: the importer commits staged writes as one all-or-nothing step', () => {
-  assert.match(appScript[1], /function persist\(target = storage\)/,
-    'persist() can stage its five writes inside the import transaction');
-  assert.match(appScript[1], /createWriteStaging\(storage\)/, 'importFile stages every write before touching storage');
-  assert.match(appScript[1], /staged\.commit\(\)/, 'importFile commits the staged set explicitly');
+test('remediation: the importer commits staged writes as one all-or-nothing step', async () => {
+  // The commit lives in src/app/storage/learner-import.js; its behaviour is tested in
+  // tests/learner-import.test.mjs. These checks pin the wiring: the closure calls the commit,
+  // reloads memory on failure, and the module stages every write before committing.
+  const learnerImport = await readFile(new URL('src/app/storage/learner-import.js', root), 'utf8');
+  assert.match(appScript[1], /commitLearnerImport\(storage, \{/, 'importFile commits through the single transaction');
   assert.match(appScript[1], /async function importFile([\s\S]{0,6000})reloadLearnerStores\(\);/,
     'a failed import brings memory back to the untouched store before reporting');
-  assert.match(appScript[1], /if \(imported\.phrases\) savePhraseProgress\(phraseProgress, staged\.storage\);/,
+  assert.match(learnerImport, /const staged = createWriteStaging\(realStorage\);/,
+    'the commit stages every write before touching storage');
+  assert.match(learnerImport, /if \(state\.writePhrases\) savePhraseProgress\(state\.phraseProgress, staged\.storage\);/,
     'the phrase block flows through the same transaction');
+  assert.match(learnerImport, /const committed = staged\.commit\(\);/, 'the staged set is committed explicitly');
 });
 
 test('remediation: staged writes are all-or-nothing (shrink first, preflight, rollback)', () => {
@@ -3836,7 +3840,7 @@ test('remediation: a failed commit rolls back in reverse order and reports a fai
 
   // The import toast only claims "reloading restores the old data" when the
   // rollback completed; a failed rollback takes the honest inconsistent-data path.
-  assert.match(appScript[1], /commitResult === 'rollback-failed'/);
+  assert.match(appScript[1], /outcome\.committed === 'rollback-failed'/);
   assert.match(appScript[1], /dữ liệu trên máy có thể chưa nhất quán\./);
   assert.match(appScript[1], /'Could not save the imported data and the rollback may be incomplete; data on this device may be inconsistent\.'/);
 });

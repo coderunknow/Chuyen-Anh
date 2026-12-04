@@ -6172,6 +6172,46 @@ export async function loadVocabulary(rawText) {
   };
 }
 
+// Commits a validated learner-data import as one all-or-nothing storage step.
+//
+// The importer validates the file and updates memory first (validateImportPayload, then the
+// in-memory state). This module owns the one part that can lose data: writing every changed
+// key to storage. Writes are staged, then committed together; a failed write or commit leaves
+// the stored values as they were, and the caller reloads memory from storage.
+//
+// Extracted from the createApp closure so the commit and its rollback can be tested in Node
+// with a fake storage (tests/learner-import.test.mjs). The write order and the staging are the
+// same as before the extraction.
+
+// `state` holds the values to write. `writePhrases` is false when the file had no phrase
+// block, so the stored phrase progress is left alone.
+//
+// Returns { persisted, committed }:
+//   persisted  - every key was accepted by the staging layer (false: nothing was committed)
+//   committed  - the staged set was written to storage (true), or the commit reported
+//                'rollback-failed' / false. Only `persisted && committed === true` is success.
+export function commitLearnerImport(realStorage, state) {
+  const staged = createWriteStaging(realStorage);
+  if (state.writePhrases) savePhraseProgress(state.phraseProgress, staged.storage);
+  saveStudyConfig(state.studyConfig, staged.storage);
+  saveFlagged(state.flagged, staged.storage);
+  saveSeenBadges(state.seenBadges, staged.storage);
+  const persisted = [
+    saveProgress(state.progress, staged.storage),
+    savePrefs(state.prefs, staged.storage),
+    saveFavorites(state.favorites, staged.storage),
+    saveHistory(state.history, staged.storage),
+    saveStreak(state.streak, staged.storage),
+  ].every(Boolean);
+  if (!persisted) return { persisted: false, committed: false };
+  const committed = staged.commit();
+  return { persisted: true, committed };
+}
+
+export function importSucceeded(outcome) {
+  return outcome.persisted === true && outcome.committed === true;
+}
+
 /* ---------------------------------------------------------------------
  * Phrase bank
  * A separate data source with its own `P0xx` ids, its own storage key and its
@@ -13114,20 +13154,20 @@ export async function createApp(root) {
       // (RT-07): a near-quota restore frees the big stores before the phrase
       // block is written, and a genuinely short store fails before any key
       // changes — no success toast with a block missing, no half-written state.
-      const staged = createWriteStaging(storage);
-      if (imported.phrases) savePhraseProgress(phraseProgress, staged.storage);
-      saveStudyConfig(studyConfig, staged.storage);
-      saveFlagged(flagged, staged.storage);
-      saveSeenBadges(seenBadges, staged.storage);
-      const persisted = persist(staged.storage);
-      const commitResult = persisted ? staged.commit() : false;
-      if (!persisted || commitResult !== true) {
+      const outcome = commitLearnerImport(storage, {
+        writePhrases: Boolean(imported.phrases), phraseProgress, studyConfig, flagged, seenBadges,
+        progress, prefs, favorites, history, streak,
+      });
+      if (!importSucceeded(outcome)) {
         // Bring memory back to whatever storage really holds, and report the
         // failure honestly: the "reloading restores the old data" reassurance
         // is only true when the rollback completed ('rollback-failed' means
         // the store may be half written).
+        // The first toast is the one the persist step has always shown; the second
+        // explains the outcome. Both are kept as before the extraction.
+        if (!outcome.persisted) toast('Không thể lưu dữ liệu trên thiết bị này.', 'error');
         reloadLearnerStores();
-        toast(commitResult === 'rollback-failed'
+        toast(outcome.committed === 'rollback-failed'
           ? 'Không thể lưu dữ liệu vừa nhập và việc khôi phục có thể chưa hoàn tất; dữ liệu trên máy có thể chưa nhất quán.'
           : 'Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.', 'error');
         renderShell();

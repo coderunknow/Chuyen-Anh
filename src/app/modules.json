@@ -17,6 +17,7 @@
   "domain/answer-guards.js",
   "domain/search.js",
   "storage/learner-data.js",
+  "storage/learner-import.js",
   "domain/phrases.js",
   "ui/format.js",
   "exam/archive.js",
