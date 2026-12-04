@@ -178,6 +178,12 @@ jobs:
       - name: Run static app logic, scoring and single-file tests
         run: node --trace-deprecation --test tests/static-app.test.js tests/exam-view-controller.test.mjs tests/learner-import.test.mjs tests/critical-path-invariants.test.js tests/sec01-html-escaping.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs
 
+      # The readiness check runs the archive conversion suite with this same interpreter
+      # (`sys.executable`), so the exam pipeline's dependencies must be installed into it.
+      # Without them the archive suite fails and the count gate reports a false stale row.
+      - name: Install exam archive dependencies for the readiness check
+        run: python3 -m pip install --disable-pip-version-check --quiet -r scripts/exams/requirements.txt
+
       # DEF-05: the readiness checklist quotes measured test counts. This fails the job when
       # the checklist disagrees with a fresh run. It reruns the Node groups (about 90 s); the
       # duplication is deliberate, so the count gate does not depend on another job's output.
