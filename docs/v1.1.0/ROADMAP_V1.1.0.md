@@ -231,6 +231,13 @@ Entry: roadmap approved (planning). Exit criteria:
 - Verified P0 defects closed or explicitly accepted with evidence.
 - Privacy wording matches code behaviour, pinned by a test.
 
+**Phase A status (2026-12-04): PARTIAL — not complete.** Evidence and details: `docs/phase-a/PHASE_A_REPORT.md` §12.
+- DONE: A7 / DEF-01 (revalidated, regression-tested); A9 / DEF-05 (readiness counts generated, enforced by test).
+- PARTIAL: A1 (Firefox and WebKit not run locally); A2 (automated layer only; screen-reader and touch-target layers not run); A3 and PERF-01 (startup decomposed and one bottleneck reduced, about 18% on `ParseHTML` self-time, 5.6% on the ready window median; exam per-turn latency and 30-minute memory not measured); A4 (`createApp` decomposition not started); A5 (covered by existing suites, not re-audited end to end); A6; A11 / SEC-01 (31 sites classified and enforced by a register test; browser-level hostile tests for closure-internal sites not done); build pipeline (dependency validation beyond link and evaluate not done).
+- BLOCKED: A10 / DEF-04 (root cause not established; the sandbox cannot read the GitHub job logs; an install-log evidence path was added to CI for the next occurrence). DP-04 blocks device-specific acceptance only.
+- NOT DONE: `createApp` decomposition (ARCH, A4); exam interaction latency and long-session memory (A3).
+- Phase A exit is not claimed. Phase B does not start until the NOT DONE items are closed or formally accepted by the owner.
+
 ### Phase B — Web experience, PWA, offline (P0, release-blocking)
 
 Goal: redesign the whole application, prioritising examination workflows and reduced scrolling. Keep Classic and Studio, both redesigned (answer 68).

@@ -177,3 +177,65 @@ Regressions found by verification rather than assumed: the retention overclaim (
 ## 11. Non-goals
 
 No PWA, no UX redesign, no new exercise types, no exam content or listening work, no packaging formats, no accounts, sync, new telemetry or external services, no bundler/TypeScript, no version or hold change, no deploy, no tag, no release, no change to PR #90 or PR #102.
+
+## 12. Current state (2026-12-04): supersedes the §9 verdict
+
+§9 and §10 describe the state at `59e711b`/`d564141` and are kept as history. The verdict below is the current one.
+
+**Verdict: `PHASE A NOT COMPLETE — PARTIAL`.** Several engineering items are closed and verified. Phase A is not finished, and no exit gate is claimed as passed where evidence is missing. The remaining work is listed in the table, with its blocker type.
+
+### 12.1 Task status
+
+| Task | Status | Evidence and what remains |
+| --- | --- | --- |
+| **A1** test effectiveness, CI reliability | PARTIAL | Node 362/362, Python 364 (9 skipped in the sandbox only when PyYAML is missing), mutation 29/29 killed, browser learning and exams PASS on Chromium 158. Firefox and WebKit not run locally (no engine reachable from the sandbox). DEF-04 open (below). |
+| **A2** WCAG axe gate (automated layer) | PARTIAL | Blocking gate PASS on Chromium: 27 states, 44 contrast measurements, keyboard, reflow and reduced-motion checks. Screen-reader and touch-target layers are not run (see 12.3). |
+| **A3** performance protocol | PARTIAL | Protocol reproducible (`scripts/perf_protocol.mjs`). Startup decomposed (PERF-01 below). Exam per-turn latency and 30-minute memory growth are **NOT DONE**. |
+| **A4** technical-debt remediation | PARTIAL | Verified TD items fixed earlier. `highlightMatch` sentinel defect fixed in this pass (12.2). `createApp` decomposition **NOT DONE** (12.4). |
+| **A5** privacy, storage, rollback | PARTIAL | Covered by existing suites (`telemetry-api`, `telemetry-entrypoint`, `exam-persistence`, `critical-path-invariants`); not re-audited end to end in this pass. |
+| **A6** documentation refresh | PARTIAL | This section, the roadmap status block and the logs. Other documents still describe earlier states where noted. |
+| **A7 / DEF-01** import rejects valid backups | DONE | Revalidated: stale ID with an invalid state is accepted and counted (`skippedUnknownIds`); a malformed entry inside the current deck is still rejected (fail-closed). Pinned in `tests/critical-path-invariants.test.js`. |
+| **A9 / DEF-05** readiness counts generated | DONE | `scripts/readiness_counts.py --write` regenerated the Node block; the suite-total test (`tests/test_ci_gate_coverage.py`) enforces the Python total. Limit: the Python total is a typed number checked by the test, not generated. |
+| **A10 / DEF-04** CI browser cancel and Firefox shard 4 | **BLOCKED** | Root cause **not established**. Evidence in 12.2. An evidence path has been added to CI (install log, uploaded on every outcome). Action required: a future occurrence must be read from the new artifact. |
+| **A11 / SEC-01** innerHTML audit | PARTIAL | All 31 sites classified in `docs/phase-a/sec01-innerhtml-register.json`; the register is enforced by a test that fails on any added, removed or changed site. One further HTML sink (`outerHTML`) found by a static check and classified. Helper and renderer hostile tests added. Browser-level hostile tests for the closure-internal sites are **NOT DONE**. |
+| **PERF-01** startup decomposition and optimisation | PARTIAL | Trace-level decomposition done; one confirmed bottleneck reduced (12.2). Exam latency and long-session memory **NOT DONE**. |
+| **ARCH / modularisation** | PARTIAL | 27 ES modules and deterministic build (earlier). `createApp` still one closure of about 3,470 lines (`src/app/app/main.js`). **NOT DONE**. |
+| **Build pipeline** | PARTIAL | Canonical compact data embedding in `scripts/build_app.py`; `--check` and module checks pass. Dependency validation between modules beyond link and evaluate is **NOT DONE**. |
+
+### 12.2 What changed in this pass, with evidence
+
+- **MC4 leakage (v1.1.0-dev1, RC7).** Detector mismatch fixed (see `DESIGN_LOG.md` and `AGENTS_LOG.md`, 2026-12-03). Hosted CI on `80685f4` green.
+- **SEC-01.** `highlightMatch` used NUL and SOH as sentinel characters, so stored text containing them produced a stray `<mark>` or `</mark>`. It now escapes each segment and adds the markers between segments. Probe before and after: `"a\u0000b"` previously gave `a<mark>b`; it now gives `a\u0000b`. Regex metacharacters remain literal. Exam Markdown was probed with 10 hostile payloads in every block form; no live tag, handler or link was produced.
+- **DEF-04 (CI reliability).** Read from hosted run data:
+  - `47049796648` (head `662362c`): `browser (webkit shard 3)` was cancelled during step *Install webkit for Playwright*, after 5 min 56 s. The job's other 16 jobs recorded success. No newer run on the ref existed at the cancel time, and no other job failed. The cause of the cancel is not in the data.
+  - The browser-log artifact for that job is absent. The test-log upload step ran and reported success, but the file it uploads is written only by the test step, which never started; `if-no-files-found: warn` then uploads nothing. This is the diagnostic gap.
+  - `47028583473` (head `d564141`): `browser (firefox shard 4)` failed in its test step. Its log artifacts exist but the blob host that serves them is not reachable from the sandbox (`curl` exit 35), so the assertion text could not be read.
+  - Action taken: the install step writes its own log from its first line; the log is uploaded with `if: always()`. `tests/test_def04_install_log.py` pins this, with negative controls. No retry, timeout or `continue-on-error` was added.
+- **PERF-01 (trace-level).** `scripts/perf_trace_startup.mjs` records a Chromium trace of each cold load and attributes main-thread time between navigation start and the harness mark `perf-trace-ready` (search view visible). The embedded data was 97% of the file. The vocabulary and phrase blocks were pretty-printed (indent 2), so the parser scanned about 4 MB of indentation. The build now embeds the same parsed data compactly (`embedded_json` in `scripts/build_app.py`). Parsed values are verified equal to the source files. Result, 50 interleaved cold loads per variant, same host (`docs/perf/PERF_TRACE_STARTUP_PHASE_A.json`):
+
+  | Series | Before median / p95 (ms) | After median / p95 (ms) | Median change |
+  | --- | --- | --- | --- |
+  | Ready window (navigation start → search visible) | 1129.3 / 1272.9 | 1065.7 / 1207.8 | −5.6% |
+  | Main-thread busy time in the window | 1029.3 / 1180.6 | 991.5 / 1080.4 | −3.7% |
+  | `ParseHTML` self time (the bottleneck) | 354.0 / 381.8 | 289.6 / 319.8 | **−18.2%** |
+  | Payload (`index.html`, bytes) | 28,283,062 | 23,824,607 | −15.8% |
+
+  Every one of the five rounds improved on the window median. This does not reach the 20% aim on the window; it is 18% on the bottleneck. Environment: 2-vCPU sandbox, Chromium 158.0.8127.0 headless (a `@sparticuz/chromium` build, because the Playwright CDN is unreachable). Not a device measurement (DP-04).
+- **Build and data.** Only serialization changed, not content. `embed_vocabulary.py`, `embed_phrases.py` and `build_app.py --check` agree. The vocabulary audit JSON was regenerated from the live build (`audit_vocabulary_quality.py`).
+
+### 12.3 Blockers and what is needed
+
+1. **DEF-04 root cause (BLOCKED).** Needs either one occurrence read from the new install-log artifact, or read access to the job logs from a host that can reach the GitHub results blob store. The sandbox cannot.
+2. **Manual WCAG layers (external).** Screen-reader pass and touch-target checks have not been run. Schedule: owner or tester assigns a session before the Phase B redesign gate. No automated result substitutes for them (answer 75).
+3. **Low-end Android and device acceptance (DP-04).** Device model, OS and RAM not supplied. Blocks device-specific acceptance only, not the remaining Phase A work.
+
+### 12.4 Remaining engineering work (not done in this pass)
+
+- Decompose `createApp` (about 3,470 lines) into explicit state, store, UI and application components. This is the largest open architecture item and was not started in this pass, so the claim "architecture mandate satisfied" is **false** today.
+- Measure exam per-turn latency and a 30-minute session's memory growth, and record them with the protocol. Not measured.
+- Browser-level hostile-string tests for closure-internal `innerHTML` sites (the register classifies them; the runtime check is still open).
+- Firefox and WebKit browser suites are green only in the hosted CI history for earlier heads; they must be rerun on the new head (see 12.5).
+
+### 12.5 Hosted CI
+
+Recorded in the PR description and in the commit log after the final push. The browser suites and the WCAG gate were run locally on Chromium 158 for this head; Firefox and WebKit were not run locally.
