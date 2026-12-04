@@ -180,7 +180,9 @@ class CiGateCoverageTests(unittest.TestCase):
         # suite can gain a test while the row (and its total) stays stale.
         for suite, count in pairs:
             source = (ROOT / "tests" / suite).read_text(encoding="utf-8")
-            declared = len(re.findall(r"^test\(", source, flags=re.MULTILINE))
+            # Conditional declarations such as `(yamlParse ? test : test.skip)(...)` run in CI and
+            # are counted; the parser-less run only skips them.
+            declared = len(re.findall(r"^(?:test|\(\w+ \? test : test\.skip\))\(", source, flags=re.MULTILINE))
             self.assertEqual(int(count.replace(",", "")), declared,
                              f"the checklist says {suite} has {count} tests; the file declares {declared}")
         # A hand-installed `.venv` is not a reproducible instruction.
