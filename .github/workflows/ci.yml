@@ -333,6 +333,16 @@ jobs:
           bash tests/run-browser-suites.sh 2>&1 | tee /tmp/browser.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
+            # Name the suite that was running when the shard failed. The tail alone can
+            # miss the suite header on an early failure, and the raw log artifact is not
+            # always reachable, so the job summary carries the name too.
+            failed_suite=$(grep '^---- ' /tmp/browser.log | tail -n 1)
+            echo "::error::browser shard ${{ matrix.browser }} part ${{ matrix.part }} failed in: ${failed_suite:-unknown suite}"
+            {
+              echo "### Browser shard failed: ${{ matrix.browser }} part ${{ matrix.part }}"
+              echo ""
+              echo "Failing suite (last started): \`${failed_suite:-unknown}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
             tail -n 60 /tmp/browser.log | sed 's/^/::error::/'
             exit "$status"
           fi
