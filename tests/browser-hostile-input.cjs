@@ -117,7 +117,10 @@ async function main() {
     assert.ok(rendered.includes('<img src=x'), `the hostile text is shown as text, not hidden: ${rendered.slice(0, 60)}`);
     for (const query of HOSTILE_QUERIES) {
       await page.locator('#search-field').fill(query.value);
-      await page.waitForTimeout(150);
+      // The search handler re-renders synchronously on input, so the DOM already reflects
+      // this query when fill() resolves. Waiting for the field to hold the query, not a fixed
+      // delay, keeps the check on the state of this query and not a stale render.
+      await page.waitForFunction(v => document.querySelector('#search-field')?.value === v, query.value);
       await assertInert(page, `search, ${query.name}`);
       assert.equal(await page.locator('#search-field').inputValue(), query.value, `search, ${query.name}: the field keeps the typed text`);
     }
@@ -134,7 +137,7 @@ async function main() {
     await page.waitForSelector('#phrase-field');
     for (const query of HOSTILE_QUERIES) {
       await page.locator('#phrase-field').fill(query.value);
-      await page.waitForTimeout(150);
+      await page.waitForFunction(v => document.querySelector('#phrase-field')?.value === v, query.value);
       await assertInert(page, `phrases, ${query.name}`);
     }
 
