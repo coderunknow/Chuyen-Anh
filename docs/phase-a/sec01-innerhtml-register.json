@@ -63,7 +63,7 @@
       "classification": "escaped",
       "sources": "learn question view: word/meaning/state labels escaped; timer and counts numeric",
       "trust": "shipped-data",
-      "verification": "static NOT RUNTIME: word and meaning from shipped vocabulary escaped by helper; not driven with a hostile record in a session (the learn flow picks modes at random, so a deterministic driver is not yet written)"
+      "verification": "runtime: browser-sec01-learn-hostile.cjs (new-word introduction card: hostile shipped meaning asserted as text and inert before the quiz starts; negative control fails)"
     },
     {
       "id": 8,
@@ -90,7 +90,7 @@
       "classification": "escaped",
       "sources": "answer options: option.id and option.text escaped",
       "trust": "shipped-data",
-      "verification": "static NOT RUNTIME: option.text escaped; options come from shipped meanings"
+      "verification": "runtime: browser-sec01-learn-hostile.cjs (multiple-choice option labels carry a hostile shipped meaning as text; no element, handler or dialog; negative control fails)"
     },
     {
       "id": 11,
@@ -99,7 +99,7 @@
       "classification": "escaped",
       "sources": "ambiguousPanelMarkup: learner text escaped",
       "trust": "learner-typed",
-      "verification": "static NOT RUNTIME: ambiguousPanelMarkup escapes the typed text (read in this pass); the only learner-typed text in the learn flow reaching markup"
+      "verification": "runtime: browser-sec01-ambiguous-hostile.cjs (learner-typed hostile text reaches the ambiguity panel through the typed-answer path and is shown as text; negative control fails)"
     },
     {
       "id": 12,
@@ -108,7 +108,7 @@
       "classification": "escaped",
       "sources": "feedback: word, meaning, answer, examples via exampleHtml and metadata (escaped)",
       "trust": "shipped-data",
-      "verification": "static NOT RUNTIME: question.answer and examples escaped; no learner text"
+      "verification": "runtime: browser-sec01-learn-hostile.cjs (feedback quotes a hostile shipped answer as text; negative control fails)"
     },
     {
       "id": 13,
@@ -216,7 +216,7 @@
       "classification": "escaped",
       "sources": "settings: entry word/pos/meaning/id escaped; theme and session options constant",
       "trust": "shipped-data",
-      "verification": "static NOT RUNTIME: settings entry word, pos, meaning and id escaped; theme and session options constant"
+      "verification": "runtime: browser-sec01-learn-hostile.cjs (settings flagged-word list carries a hostile shipped meaning as text; negative control fails)"
     },
     {
       "id": 25,
@@ -297,9 +297,9 @@
   "verificationSummary": {
     "innerHtmlSites": 31,
     "otherSinks": 1,
-    "runtimeVerified": 6,
-    "staticNotRuntime": 10,
+    "runtimeVerified": 11,
+    "staticNotRuntime": 5,
     "staticReasoned": 16,
-    "note": "runtimeVerified: a browser test drives the sink with a hostile payload and checks inertness and text. staticNotRuntime: classified by reading; no test drives it; these are NOT claimed as runtime-covered. staticReasoned: constant, numeric, or fixed-copy markup with no learner or stored text in it. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
+    "note": "runtimeVerified (sites and the one other sink): a browser test drives the sink with a hostile payload and checks inertness and text. staticNotRuntime: classified by reading; no test drives it; these are NOT claimed as runtime-covered. staticReasoned: constant, numeric, or fixed-copy markup with no learner or stored text in it. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
   }
 }

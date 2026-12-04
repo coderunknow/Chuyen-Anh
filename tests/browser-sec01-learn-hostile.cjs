@@ -1,4 +1,4 @@
-// Real-browser hostile-input suite for the learn flow (SEC-01, register sinks 10, 12 and 24).
+// Real-browser hostile-input suite for the learn flow (SEC-01, register sinks 7, 10, 12 and 24).
 //
 // The learn flow chooses its question mode from the enabled exercises and from data, and new
 // words are only ever shown as multiple choice. To make the run deterministic this suite:
@@ -103,7 +103,13 @@ async function main() {
     await page.locator('[data-session="quick10"]').first().click();
     // New words open on an introduction screen; its start button is optional.
     await page.waitForSelector('#start-quiz, [data-option]', { timeout: 15_000 });
-    if (await page.locator('#start-quiz').count()) await page.locator('#start-quiz').click();
+    // Register site 7: the introduction card quotes the shipped meaning. Check it before starting.
+    if (await page.locator('#start-quiz').count()) {
+      await assertInert(page, 'learn introduction, hostile shipped meaning');
+      const intro = await page.locator('#content').innerText();
+      assert.ok(intro.includes('<img src=x'), `the introduction shows the hostile meaning as text: ${intro.slice(0, 120)}`);
+      await page.locator('#start-quiz').click();
+    }
     await page.waitForSelector('[data-option]', { timeout: 15_000 });
 
     // Sink 10: the multiple-choice option labels come from shipped meanings.
