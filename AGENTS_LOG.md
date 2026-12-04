@@ -2279,3 +2279,16 @@ Final state, stated precisely to avoid a self-referential chase:
 - **Head `1ce61f8`** (run `47342462759`): **17/17 success**, including all `checks` steps and all 15 browser shards on Chromium, Firefox and WebKit. A fresh clone at `1ce61f8` with `CI=true` passed `readiness_counts.py --check` (exit 0).
 - **Local, not claimed as CI:** `discover` 360 OK with 9 parser-dependent tests skipped in this shell (no `yaml` on the system interpreter); the CI run has the parser and passes them.
 - **Docs.** `docs/phase-a/PHASE_A_REPORT.md` §12 and §12.5, and `docs/v1.1.0/ROADMAP_V1.1.0.md` (current head and Phase A status line), updated to `1ce61f8`. Verdict unchanged: `PHASE A NOT COMPLETE — PARTIAL`.
+
+### Phase C mandate: sink 11, exam latency, 30-minute soak (2026-12-04)
+
+Commits on `arena/fd7bda2b-chuyen-anh`: `bdf2cef` (sink 11 suite, register, learn assertion, wiring), `cc57b8c` (soak script and results). Verdict unchanged: **PARTIAL**.
+
+1. **SEC-01 sink 11 driven.** `tests/browser-sec01-ambiguous-hostile.cjs` seeds a due review card and a mastered card, archives every other word in the served copy, and runs the `priority` session with `fill_vi` only. A learner-typed hostile answer reaches `ambiguousPanelMarkup` and is shown as text. Positive run exit 0; negative control (`SEC01_AMBIG_NEGATIVE_CONTROL=1`) exit 1, `a payload executed`.
+2. **Learn suite extended.** `tests/browser-sec01-learn-hostile.cjs` now asserts the new-word introduction card (sink 7). Positive exit 0; negative control exit 1.
+3. **Register.** Sinks 7, 10, 11, 12 and 24 changed from `static NOT RUNTIME` to `runtime`, each naming its suite and negative control. Summary recomputed: 11 runtime-verified, 16 static-reasoned, 5 static-not-runtime (of 32). `tests/sec01-html-escaping.test.js` 14/14.
+4. **Wiring.** Suite added to `tests/run-browser-suites.sh` (Part 5, and the full run), `tests/test_ci_workflow_integrity.py` and the `ci.yml` comment. Gate-coverage and workflow-integrity tests: 39 OK.
+5. **Exam soak (`scripts/perf_exam_soak.mjs`).** Measures exam answer latency in-page (synchronous handler and next two frames) and runs a mixed loop for a set time, sampling JS heap after forced GC. Two harness bugs were found and fixed before the measured run: a disabled Next button caused 30-second waits, and learn sessions were never exited, so the learn cycle did nothing. A smoke run with 0 failures came before the measured run.
+6. **Measured run** (`docs/perf/PERF_EXAM_SOAK_PHASE_A.json`, sandbox Chromium 158, 2 vCPU, not a device): 40 answers, synchronous median 4.8 ms, next frame median 10.4 ms (p95 11.6 ms). 30-minute soak: 1,858 cycles, 0 action failures, 0 page errors. Heap after GC 39.2 MB (minute 1) to 48.1 MB (minute 30), +0.29 MB/min, no plateau. Cause not established. Exam next-question latency not measured (0 turns).
+7. **DEF-04 re-check (`api.github.com` metadata only).** Run `47028583473` firefox shard 4 failed in its test step; run `47049796648` webkit shard 3 cancelled at `Install webkit for Playwright`. Logs unavailable; cause not established.
+8. **Not done in this turn:** `createApp` decomposition; A5 storage, rollback and multi-tab audit; PERF-01 trace decomposition for the new head; 5 static-not-runtime sinks (13, 15, 22, 23, 26).
