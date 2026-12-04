@@ -81,7 +81,7 @@ async function openPracticeAt(page) {
 async function timedClick(page, selector) {
   return page.evaluate(sel => new Promise(resolve => {
     const el = document.querySelector(sel);
-    if (!el) { resolve(null); return; }
+    if (!el || el.disabled) { resolve(null); return; }
     const t0 = performance.now();
     el.click();
     const sync = performance.now() - t0;
@@ -106,7 +106,8 @@ async function measureExamLatency(page) {
       await page.waitForTimeout(20);
     } else {
       const t = await timedClick(page, '#exam-question-next');
-      if (t) { next.sync.push(t.sync); next.frame.push(t.frame); }
+      if (!t) break; // last question reached: Next is disabled
+      next.sync.push(t.sync); next.frame.push(t.frame);
       await page.waitForTimeout(20);
     }
   }
@@ -129,7 +130,7 @@ async function soak(page, cdp) {
   let nextSample = started;
   let cycle = 0;
   let actions = 0;
-  const clicks = { search: 0, examNext: 0, learnSession: 0, learnOption: 0 };
+  const clicks = { search: 0, examNavigate: 0, examAnswer: 0, learnSession: 0, learnOption: 0, learnExit: 0, learnListMissing: 0 };
   let failures = 0;
   const failureMessages = [];
   while (Date.now() < deadline) {
@@ -147,13 +148,23 @@ async function soak(page, cdp) {
         clicks.search += 1;
       } else if (kind === 1) {
         await openPracticeAt(page);
-        for (let i = 0; i < 3; i += 1) { await page.locator('#exam-question-next').click(); clicks.examNext += 1; }
+        // Navigate by question buttons (not Next, which is disabled at the end) and answer the first visible choice.
+        const total = await page.locator('[data-question-index]').count();
+        for (let i = 0; i < 3 && total > 0; i += 1) {
+          const index = (cycle * 7 + i * 5) % total;
+          await page.locator(`[data-question-index="${index}"]`).click();
+          clicks.examNavigate += 1;
+          const choice = page.locator('[data-practice-choice]:not([disabled])').first();
+          if (await choice.count()) { await choice.click(); clicks.examAnswer += 1; }
+        }
       } else {
         await page.locator('[data-view="learn"]').click();
-        const session = page.locator('[data-session="quick10"]').first();
-        if (await session.count()) { await session.click(); clicks.learnSession += 1; }
+        // An unfinished session shows its exit control; end it so a new session can start.
+        if (await page.locator('#exit-session:visible').count()) { await page.locator('#exit-session').click(); clicks.learnExit += 1; }
+        const session = page.locator('[data-session="quick10"]:visible').first();
+        if (await session.count()) { await session.click(); clicks.learnSession += 1; } else clicks.learnListMissing += 1;
         // Same step order as scripts/perf_protocol.mjs: introduction, option, flip, next.
-        for (let i = 0; i < 6; i += 1) {
+        for (let i = 0; i < 12; i += 1) {
           const step = await page.evaluate(() => {
             const vis = el => !!el && el.offsetParent !== null;
             const option = [...document.querySelectorAll('[data-option]')].find(e => !e.disabled && vis(e));
@@ -222,7 +233,11 @@ async function main() {
     await page.goto(url);
     await page.waitForSelector('[data-view="exams"]', { timeout: 60000 });
     report.examLatency = await measureExamLatency(page);
-    report.soak = await soak(page, cdp);
+    try {
+      report.soak = await soak(page, cdp);
+    } catch (error) {
+      report.soakError = String(error.message).split('\n')[0].slice(0, 300);
+    }
   } finally {
     report.pageErrors = pageErrors;
     await browser.close();

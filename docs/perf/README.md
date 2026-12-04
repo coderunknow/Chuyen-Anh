@@ -33,10 +33,12 @@ platform, CPU model and count, memory, browser version, and the app byte size.
 
 - **Android and low-end devices.** DP-04 (device details) is unknown. No
   Android conformance is claimed and no device figures are invented.
-- **Exam per-turn latency** is not measured. Learn per-interaction latency and
-  session open are measured (see `learnSession` in the script), but only for
-  new-card sessions and only as in-page DOM-state proxies.
-- **30-minute memory growth.** Not run.
+- **Exam next-question latency** is not measured in the soak run (0 turns; see
+  `PERF_EXAM_SOAK_PHASE_A.json`). Exam answer latency is measured (below). Learn
+  per-interaction latency and session open are measured in `perf_protocol.mjs`,
+  but only for new-card sessions and only as in-page DOM-state proxies.
+- **Long-session memory** is measured once (30 min, sandbox Chromium). The
+  result shows an upward trend that is not explained; see the soak section.
 - **Browser process cold start** (launching the browser binary). Only the
   per-context cold load is measured.
 - **Firefox and WebKit.** The baseline was run on Chromium only; the sandbox
@@ -80,3 +82,27 @@ parse figure is lower than the historical 224 ms in `PERFORMANCE_AUDIT.md`
 (PR #102), which measured a different scope (JSON data loads on an earlier
 build). The two numbers are not comparable and this document does not claim a
 trend.
+
+## Exam latency and 30-minute soak (`scripts/perf_exam_soak.mjs`)
+
+```bash
+BROWSER_EXECUTABLE=/path/to/chromium node scripts/perf_exam_soak.mjs --turns 40 --soak-minutes 30 --sample-seconds 60 --json docs/perf/PERF_EXAM_SOAK_PHASE_A.json
+```
+
+Run (this record): Chromium 158.0.8127.0, Node v22.22.3, 2 vCPU, 3,940 MB RAM,
+sandbox (not a device; DP-04). Single run.
+
+- **Exam answer latency** (40 answers, paper `2025/thai-nguyen/so`): synchronous
+  handler median 4.8 ms, p95 5.4 ms, max 6.2 ms; to the next two animation
+  frames median 10.4 ms, p95 11.6 ms, max 39.6 ms (one outlier).
+- **Exam next-question latency**: not measured in this run (0 turns recorded).
+- **Soak** (30.0 min, 1,858 cycles of search, exam navigation and answers, and
+  learn sessions; 0 action failures; 0 page errors): JS heap after forced GC,
+  sampled each minute, first 41.9 MB, minimum 39.2 MB (minute 1), last 48.1 MB,
+  least-squares slope +0.29 MB/min. The series rises almost every minute.
+  This run does not show whether the growth levels off, and its cause is not
+  established. Treat it as an open finding, not as a confirmed leak and not as
+  a pass.
+- Latency is measured in-page with `performance.now()` around a real `click()`;
+  it is a proxy for interaction cost, not a rendered-frame trace on a device.
+

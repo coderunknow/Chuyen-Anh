@@ -1,0 +1,206 @@
+{
+  "environment": {
+    "browser": "Chromium 158.0.8127.0",
+    "node": "v22.22.3",
+    "platform": "linux",
+    "release": "6.1.158+",
+    "arch": "x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cpus": 2,
+    "totalMemoryMb": 3940,
+    "executable": "/tmp/chromium",
+    "note": "sandbox, not a device (DP-04)"
+  },
+  "parameters": {
+    "turns": 40,
+    "soakMinutes": 30,
+    "sampleSeconds": 60,
+    "paper": "2025/thai-nguyen/so"
+  },
+  "examLatency": {
+    "answer": {
+      "turns": 40,
+      "sync": {
+        "n": 40,
+        "median": 4.8,
+        "p95": 5.4,
+        "min": 4.4,
+        "max": 6.2
+      },
+      "frame": {
+        "n": 40,
+        "median": 10.4,
+        "p95": 11.6,
+        "min": 6.7,
+        "max": 39.6
+      }
+    },
+    "nextQuestion": {
+      "turns": 0,
+      "sync": {
+        "n": 0,
+        "median": null,
+        "p95": null,
+        "min": null,
+        "max": null
+      },
+      "frame": {
+        "n": 0,
+        "median": null,
+        "p95": null,
+        "min": null,
+        "max": null
+      }
+    }
+  },
+  "soak": {
+    "minutes": 30.02,
+    "cycles": 1858,
+    "actions": 1858,
+    "clicks": {
+      "search": 620,
+      "examNavigate": 1857,
+      "examAnswer": 1857,
+      "learnSession": 619,
+      "learnOption": 9,
+      "learnExit": 618,
+      "learnListMissing": 0
+    },
+    "actionFailures": 0,
+    "actionFailureSamples": [],
+    "heapMb": {
+      "first": 41.88,
+      "last": 48.13,
+      "min": 39.15,
+      "max": 48.13
+    },
+    "slopeMbPerMinute": 0.29,
+    "samples": [
+      {
+        "minute": 0,
+        "heapMb": 41.88
+      },
+      {
+        "minute": 1,
+        "heapMb": 39.15
+      },
+      {
+        "minute": 2.02,
+        "heapMb": 39.54
+      },
+      {
+        "minute": 3.01,
+        "heapMb": 39.89
+      },
+      {
+        "minute": 4.01,
+        "heapMb": 40.24
+      },
+      {
+        "minute": 5.01,
+        "heapMb": 40.54
+      },
+      {
+        "minute": 6,
+        "heapMb": 40.83
+      },
+      {
+        "minute": 7.01,
+        "heapMb": 41.15
+      },
+      {
+        "minute": 8.01,
+        "heapMb": 41.44
+      },
+      {
+        "minute": 9.01,
+        "heapMb": 41.81
+      },
+      {
+        "minute": 10.02,
+        "heapMb": 42.11
+      },
+      {
+        "minute": 11.01,
+        "heapMb": 42.4
+      },
+      {
+        "minute": 12.01,
+        "heapMb": 42.74
+      },
+      {
+        "minute": 13.01,
+        "heapMb": 43.02
+      },
+      {
+        "minute": 14,
+        "heapMb": 43.33
+      },
+      {
+        "minute": 15,
+        "heapMb": 43.61
+      },
+      {
+        "minute": 16,
+        "heapMb": 43.89
+      },
+      {
+        "minute": 17.01,
+        "heapMb": 44.16
+      },
+      {
+        "minute": 18.01,
+        "heapMb": 44.49
+      },
+      {
+        "minute": 19.01,
+        "heapMb": 44.73
+      },
+      {
+        "minute": 20.01,
+        "heapMb": 45.12
+      },
+      {
+        "minute": 21.01,
+        "heapMb": 45.41
+      },
+      {
+        "minute": 22.01,
+        "heapMb": 45.63
+      },
+      {
+        "minute": 23,
+        "heapMb": 45.91
+      },
+      {
+        "minute": 24.01,
+        "heapMb": 46.19
+      },
+      {
+        "minute": 25,
+        "heapMb": 46.64
+      },
+      {
+        "minute": 26,
+        "heapMb": 46.94
+      },
+      {
+        "minute": 27.02,
+        "heapMb": 47.28
+      },
+      {
+        "minute": 28.01,
+        "heapMb": 47.55
+      },
+      {
+        "minute": 29.02,
+        "heapMb": 47.85
+      },
+      {
+        "minute": 30,
+        "heapMb": 48.13
+      }
+    ]
+  },
+  "pageErrors": []
+}
