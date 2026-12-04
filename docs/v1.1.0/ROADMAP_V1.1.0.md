@@ -4,7 +4,7 @@
 **Repository:** `https://github.com/coderunknow/Chuyen-Anh`
 **Planning PR:** #103 (`arena/fd7bda2b-chuyen-anh`, open, unmerged). Source package: PR #102 (`arena/f399620a-chuyen-anh`, head `c8f19fec`, not modified).
 **Baseline:** `main` = `2035df820004fa3532a3c1092c790b99435be903`; current stable release `v1.0.0` (tag `ed505747…` → commit `d9731a2`, GitHub Release #463461055, Pages deployment `8185529764`).
-**Current PR #103 head:** `662362c` (Phase A code plus planning package; this revision changes no production file). Hosted CI on `662362c` (run `47049796648`): 16 of 17 jobs succeeded; `browser (webkit shard 3)` (job `144058549489`) was cancelled at the step "Install webkit for Playwright"; cause not established (DEF-04).
+**Current PR #103 head:** `df82e6d` (Phase A code, planning package, and the Phase A report). Hosted CI on `df82e6d` (run `47312091518`): 17 of 17 jobs succeeded. The historical DEF-04 failures (`662362c` WebKit cancel, run `47049796648`; `d564141` Firefox shard 4, run `47028583473`) remain without an established root cause (DEF-04).
 **Status:** planning only. Revision 3 adds §15 (the task register built from an independent repository audit), corrects the owner-decision record, and changes no production code, data, tag, release, or deployment.
 
 **Engineering priorities (owner record, applied to every phase):** 1 stability and correctness; 2 technical-debt reduction; 3 architecture and modularity; 4 performance and resource efficiency; 5 UX and accessibility. The recorded selection `D > C > A` is preserved, but its option descriptions were not supplied, so it is not mapped to any workstream (DP-27).
@@ -233,9 +233,9 @@ Entry: roadmap approved (planning). Exit criteria:
 
 **Phase A status (2026-12-04): PARTIAL — not complete.** Evidence and details: `docs/phase-a/PHASE_A_REPORT.md` §12.
 - DONE: A7 / DEF-01 (revalidated, regression-tested); A9 / DEF-05 (readiness counts generated, enforced by test).
-- PARTIAL: A1 (Firefox and WebKit not run locally); A2 (automated layer only; screen-reader and touch-target layers not run); A3 and PERF-01 (startup decomposed and one bottleneck reduced, about 18% on `ParseHTML` self-time, 5.6% on the ready window median; exam per-turn latency and 30-minute memory not measured); A4 (`createApp` decomposition not started); A5 (covered by existing suites, not re-audited end to end); A6; A11 / SEC-01 (31 sites classified and enforced by a register test; browser-level hostile tests for closure-internal sites not done); build pipeline (dependency validation beyond link and evaluate not done).
+- PARTIAL: A1 (Firefox and WebKit run in hosted CI only; green on `df82e6d`); A2 (automated layer only; screen-reader and touch-target layers not run); A3 and PERF-01 (startup decomposed and one bottleneck reduced, about 18% on `ParseHTML` self-time, 5.6% on the ready window median; exam per-turn latency and 30-minute memory not measured); A4 (exam controller extracted; `createApp` closure reduced to 2,940 lines; state, store and UI components not done); A5 (covered by existing suites, not re-audited end to end); A6; A11 / SEC-01 (31 sites classified and enforced by a register test; browser-level hostile tests for closure-internal sites not done); build pipeline (dependency validation beyond link and evaluate not done).
 - BLOCKED: A10 / DEF-04 (root cause not established; the sandbox cannot read the GitHub job logs; an install-log evidence path was added to CI for the next occurrence). DP-04 blocks device-specific acceptance only.
-- NOT DONE: `createApp` decomposition (ARCH, A4); exam interaction latency and long-session memory (A3).
+- NOT DONE: remaining `createApp` decomposition into state, store, UI and application components (ARCH, A4); exam interaction latency and long-session memory (A3); runtime hostile coverage for closure-internal `innerHTML` sites (A11).
 - Phase A exit is not claimed. Phase B does not start until the NOT DONE items are closed or formally accepted by the owner.
 
 ### Phase B — Web experience, PWA, offline (P0, release-blocking)
