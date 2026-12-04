@@ -99,9 +99,12 @@ class CiGateCoverageTests(unittest.TestCase):
         Round 5 shipped two new suites and added them to `ci.yml` only, so the
         deploy workflow would have passed while skipping them.
         """
-        files = sorted(path.name for path in (ROOT / "tests").glob("*.test.js"))
-        self.assertGreater(len(files), 5)
-        for name in ("ci.yml", "deploy.yml"):
+        js_files = sorted(path.name for path in (ROOT / "tests").glob("*.test.js"))
+        mjs_files = sorted(path.name for path in (ROOT / "tests").glob("*.test.mjs"))
+        self.assertGreater(len(js_files), 5)
+        # ci.yml must run every Node suite, .js and .mjs alike. deploy.yml keeps its
+        # established .js scope; .mjs suites are gated by ci.yml.
+        for name, files in (("ci.yml", js_files + mjs_files), ("deploy.yml", js_files)):
             path = ROOT / ".github" / "workflows" / name
             self.assertTrue(path.exists(), f"{name} must exist")
             commands = node_test_commands(path.read_text(encoding="utf-8"))
@@ -161,8 +164,10 @@ class CiGateCoverageTests(unittest.TestCase):
                     if "Node test suites" in line), None)
         self.assertIsNotNone(row, "the checklist must keep a Node test-suite row")
         pairs = re.findall(r"`([\w.-]+)` \(`([\d,]+)`\)", row.split("|")[2])
-        named = {f"{name}.test.js" for name, _ in pairs}
+        # The generator names each suite by its full file name (.test.js or .test.mjs).
+        named = {name for name, _ in pairs}
         files = {path.name for path in (ROOT / "tests").glob("*.test.js")}
+        files |= {path.name for path in (ROOT / "tests").glob("*.test.mjs")}
         self.assertEqual(sorted(files - named), [],
                          "these Node suites exist but the checklist row does not name them: "
                          + ", ".join(sorted(files - named)))
@@ -174,7 +179,7 @@ class CiGateCoverageTests(unittest.TestCase):
         # The per-suite numbers must match the tests the files actually declare, or a
         # suite can gain a test while the row (and its total) stays stale.
         for suite, count in pairs:
-            source = (ROOT / "tests" / f"{suite}.test.js").read_text(encoding="utf-8")
+            source = (ROOT / "tests" / suite).read_text(encoding="utf-8")
             declared = len(re.findall(r"^test\(", source, flags=re.MULTILINE))
             self.assertEqual(int(count.replace(",", "")), declared,
                              f"the checklist says {suite} has {count} tests; the file declares {declared}")

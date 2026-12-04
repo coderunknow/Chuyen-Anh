@@ -275,7 +275,7 @@ export function examCorrectionPaperKeys(papers, correction) {
  *
  * Returned object shape (see `persistExamHistory`): `{ ok, history, mode, reason }`.
  */
-export async function persistExamResultHistory(next, base, storage = memorySafeStorage(), options = {}) {
+export async function persistExamResultHistory(next, base, storage = memorySafeStorage()) {
   // `next` is this tab's intent and may be momentarily inconsistent with the
   // store in ways the merge resolves (a deleted attempt takes its paper with it).
   // Validating it standalone would refuse exactly the case the merge exists to
