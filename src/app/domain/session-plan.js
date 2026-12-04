@@ -1,6 +1,6 @@
 import { MODES, STATES } from '../core/constants.js';
 import { DEFAULT_PREFS } from '../core/state-and-storage.js';
-import { isDue, shuffle, updateProgress } from './scheduler.js';
+import { isDue, shuffle } from './scheduler.js';
 
 export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due', favorites = new Set(), now = Date.now() } = {}) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];

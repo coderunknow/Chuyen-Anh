@@ -1,5 +1,5 @@
 import { STATES } from '../core/constants.js';
-import { STORAGE_KEYS, VALID_STATES, memorySafeStorage, normalize, readJson, writeJson } from '../core/state-and-storage.js';
+import { STORAGE_KEYS, VALID_STATES, memorySafeStorage, readJson, writeJson } from '../core/state-and-storage.js';
 
 export function createInitialProgress(id, now = Date.now()) {
   return {

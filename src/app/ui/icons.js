@@ -1,4 +1,3 @@
-import { shuffle } from '../domain/scheduler.js';
 
 // One inline icon set keeps the standalone file sharp and consistent without
 // relying on platform emoji fonts, remote assets, or a runtime dependency.

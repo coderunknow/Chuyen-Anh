@@ -129,6 +129,7 @@ jobs:
           python scripts/audit_exam_provenance.py --check
           python scripts/build_app.py --check
           node scripts/check_app_modules.mjs
+          python3 scripts/graph_checks/module_graph_negative_controls.py
 
       - name: Run Python unit tests
         # Same declared dependency as ci.yml (tests/requirements.txt).

@@ -1,4 +1,3 @@
-import { updateProgress } from './scheduler.js';
 
 /* -------------------------------- timer ---------------------------------- */
 

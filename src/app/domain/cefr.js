@@ -1,5 +1,4 @@
 import { escapeHtml, memorySafeStorage, readJson, writeJson } from '../core/state-and-storage.js';
-import { distractors } from './question-builder.js';
 import { STUDY_STORAGE_KEYS } from './study-config.js';
 
 /* ------------------------------ CEFR filter ------------------------------- */

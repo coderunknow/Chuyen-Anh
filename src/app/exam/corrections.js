@@ -1,7 +1,6 @@
 import { memorySafeStorage, writeJson } from '../core/state-and-storage.js';
 import { examIsEssayItem } from './answer-keys.js';
 import { EXAM_ANSWER_STATUSES, EXAM_CONFIDENCE_LEVELS, EXAM_HISTORY_SCHEMA_VERSION, EXAM_PAPER_QUESTION_LIMIT, EXAM_RESULTS_KEY, EXAM_RESULT_HISTORY_LIMIT, EXAM_SCORING_RULE_VERSION, EXAM_SOURCE_STATUSES, examStableHash } from './archive.js';
-import { persistExamResultHistory } from './history.js';
 import { EXAM_CORRECTION_CANDIDATE_LIMIT, EXAM_PAPER_KEY_RE, EXAM_TOMBSTONE_LIMIT, emptyExamResultHistory, examAbsorbTombstones, examAddTombstones, examApplyTombstones, examAttemptIdentity, examCanonicalJson, examClone, examCorrectionExceedsLimit, examCorrectionLength, examCorrectionOverLimitPart, examOrderAttempts, examPruneCorrections, examPruneRetention, examRecomputeResultHistory, examTombstoneIds } from './rubric-grading.js';
 
 export function examCorrectionCandidates(question, input, keyRecord = null) {

@@ -269,7 +269,7 @@ export function buildExercisePlan(items, {
     lastType = type;
     singleTurns.push({ type, item });
   }
-  for (const board of boards) counts[EXERCISE_TYPES.MATCH] += 1;
+  counts[EXERCISE_TYPES.MATCH] += boards.length;
 
   // Spread the boards through the single-card turns, never two boards in a row.
   const turns = [];

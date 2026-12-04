@@ -1,4 +1,3 @@
-import { updateProgress } from './scheduler.js';
 
 /* =====================================================================
  * Study priority, exercise planning, typed grading, session timer and

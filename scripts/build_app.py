@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -121,6 +122,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="fail if index.html is stale")
     args = parser.parse_args(argv)
+
+    # The graph gate runs first: the concatenation below would otherwise produce a
+    # valid-looking index.html from a graph with a missing import or a name collision.
+    graph = subprocess.run([sys.executable, str(ROOT / "scripts" / "validate_module_graph.py")], cwd=ROOT)
+    if graph.returncode != 0:
+        print("build refused: the application module graph failed validation", file=sys.stderr)
+        return 1
 
     built = build()
     if args.check:
