@@ -178,6 +178,12 @@ jobs:
       - name: Run static app logic, scoring and single-file tests
         run: node --trace-deprecation --test tests/static-app.test.js tests/exam-view-controller.test.mjs tests/critical-path-invariants.test.js tests/sec01-html-escaping.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs
 
+      # DEF-05: the readiness checklist quotes measured test counts. This fails the job when
+      # the checklist disagrees with a fresh run. It reruns the Node groups (about 90 s); the
+      # duplication is deliberate, so the count gate does not depend on another job's output.
+      - name: Check readiness checklist counts (DEF-05)
+        run: python3 scripts/readiness_counts.py --check
+
       # Targeted mutation matrix (scripts/mutation_critical_paths.mjs): each mutant is
       # a real, uniquely-anchored edit to a critical path and must be killed by a
       # named test. This is a curated matrix, not a whole-program mutation score.
