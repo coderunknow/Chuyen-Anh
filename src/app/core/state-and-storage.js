@@ -58,19 +58,29 @@ export function highlightMatch(text, query) {
   const source = String(text ?? '');
   const needle = String(query ?? '').trim();
   if (!needle) return escapeHtml(source);
-  let marked;
+  // Each segment is escaped on its own and the markers are added between the
+  // escaped segments. No sentinel character is used, so stored text containing
+  // control characters cannot create a stray <mark> or </mark>.
   try {
     const pattern = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    let out = '';
+    let last = 0;
+    let found = false;
     // V8 compiles a RegExp body lazily, so the constructor can succeed and the
     // first use still throw: a query with tens of thousands of atoms (the search
-    // field has no length cap) overflows the engine's own matcher. The fallback
-    // is exactly the constructor-failure contract — plain escaped text, no <mark>.
-    marked = source.replace(pattern, match => `\u0000${match}\u0001`);
+    // field has no length cap) overflows the engine's own matcher. The catch
+    // below is the constructor-failure contract: plain escaped text, no <mark>.
+    for (const match of source.matchAll(pattern)) {
+      if (!match[0]) continue;
+      found = true;
+      out += escapeHtml(source.slice(last, match.index)) + '<mark>' + escapeHtml(match[0]) + '</mark>';
+      last = match.index + match[0].length;
+    }
+    if (!found) return escapeHtml(source);
+    return out + escapeHtml(source.slice(last));
   } catch {
     return escapeHtml(source);
   }
-  if (!marked.includes('\u0000')) return escapeHtml(source);
-  return escapeHtml(marked).replace(/\u0000/g, '<mark>').replace(/\u0001/g, '</mark>');
 }
 
 export function memorySafeStorage() {

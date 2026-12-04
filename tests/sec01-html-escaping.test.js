@@ -118,3 +118,118 @@ test('SEC-01 static: internal renderers escape every data-bearing field they int
     }
   }
 });
+
+// ---------------------------------------------------------------------------
+// SEC-01 register: every innerHTML assignment in the shipped source is listed in
+// docs/phase-a/sec01-innerhtml-register.json with a classification. The check
+// compares the ordered list of sites with the register, so a new raw assignment
+// (or a removed one) fails the suite until it is classified.
+// ---------------------------------------------------------------------------
+const { readFileSync, readdirSync, statSync } = await import('node:fs');
+const { join, relative } = await import('node:path');
+const ROOT = new URL('..', import.meta.url).pathname;
+
+function listSources(dir) {
+  return readdirSync(dir).flatMap(name => {
+    const full = join(dir, name);
+    return statSync(full).isDirectory() ? listSources(full) : (name.endsWith('.js') ? [full] : []);
+  }).sort();
+}
+
+function extractInnerHtmlSites(files) {
+  const sites = [];
+  for (const file of files) {
+    const lines = readFileSync(file, 'utf8').split('\n');
+    lines.forEach((line, index) => {
+      if (/\.innerHTML\s*=/.test(line)) sites.push({ file: relative(ROOT, file).split('\\').join('/'), line: index + 1, anchor: line.trim().slice(0, 90) });
+    });
+  }
+  return sites;
+}
+
+const REGISTER_PATH = join(ROOT, 'docs/phase-a/sec01-innerhtml-register.json');
+const register = JSON.parse(readFileSync(REGISTER_PATH, 'utf8'));
+const ALLOWED = new Set(['escaped', 'constant', 'numeric']);
+
+// Returns the first disagreement between the source sites and the register, or null.
+function registerMismatch(sites) {
+  if (register.count !== register.sites.length) return 'register count does not match its list';
+  if (sites.length !== register.sites.length) return `innerHTML sites: found ${sites.length}, classified ${register.sites.length}`;
+  for (let index = 0; index < sites.length; index += 1) {
+    const site = sites[index];
+    const entry = register.sites[index];
+    if (entry.file !== site.file) return `site ${index + 1} file: ${site.file}`;
+    if (entry.anchor !== site.anchor) return `site ${index + 1} anchor changed (re-classify): ${site.anchor}`;
+    if (!ALLOWED.has(entry.classification)) return `site ${index + 1} classification ${entry.classification}`;
+  }
+  return null;
+}
+
+test('SEC-01 register: every innerHTML site in the shipped source is classified, in order', () => {
+  const sites = extractInnerHtmlSites(listSources(join(ROOT, 'src/app')));
+  assert.equal(registerMismatch(sites), null);
+});
+
+test('SEC-01 register: negative control, an unclassified or changed site breaks the same comparison', () => {
+  // The gate is only evidence if it can fail. Each mutation below must be caught.
+  const sites = extractInnerHtmlSites(listSources(join(ROOT, 'src/app')));
+  assert.equal(registerMismatch(sites), null, 'baseline is clean');
+  assert.notEqual(registerMismatch([...sites, { file: 'src/app/app/main.js', line: 1, anchor: 'x.innerHTML = y' }]), null, 'added site');
+  assert.notEqual(registerMismatch(sites.slice(1)), null, 'removed site');
+  const changed = sites.map((site, index) => (index === 4 ? { ...site, anchor: site.anchor + ' ' } : site));
+  assert.notEqual(registerMismatch(changed), null, 'changed anchor');
+});
+
+test('SEC-01 static: every other HTML-injecting API is listed and classified in the register', () => {
+  const SINK = /insertAdjacentHTML|outerHTML\s*=|document\.write|createContextualFragment/;
+  const found = [];
+  for (const file of listSources(join(ROOT, 'src/app'))) {
+    readFileSync(file, 'utf8').split('\n').forEach(line => {
+      if (SINK.test(line)) found.push({ file: relative(ROOT, file).split('\\').join('/'), anchor: line.trim() });
+    });
+  }
+  const listed = register.otherSinks.map(sink => ({ file: sink.file, anchor: sink.anchor }));
+  assert.deepEqual(found.map(({ file, anchor }) => ({ file, anchor })), listed);
+  for (const sink of register.otherSinks) assert.ok(ALLOWED.has(sink.classification), sink.anchor);
+});
+
+test('SEC-01 highlightMatch: control characters in stored text stay text and create no stray marker', () => {
+  // Regression: the earlier implementation used NUL and SOH as sentinels, so a
+  // stored string containing them produced an unbalanced <mark> or </mark>.
+  assert.equal(app.highlightMatch('a\u0000b', 'zz'), 'a\u0000b');
+  assert.equal(app.highlightMatch('x\u0001y ok', 'ok'), 'x\u0001y <mark>ok</mark>');
+  assert.equal(app.highlightMatch('plain word', 'word'), 'plain <mark>word</mark>');
+  assert.equal(app.highlightMatch('aaa', 'a'), '<mark>a</mark><mark>a</mark><mark>a</mark>');
+});
+
+test('SEC-01 highlightMatch: regex metacharacters in the query are literal and stay escaped', () => {
+  assert.equal(app.highlightMatch('a.b a.b', '.'), 'a<mark>.</mark>b a<mark>.</mark>b');
+  assert.equal(app.highlightMatch('[brackets] x', '[br'), '<mark>[br</mark>ackets] x');
+  assert.equal(app.highlightMatch('Hello', '('), 'Hello');
+  const out = app.highlightMatch('x<img onerror=1>', 'img');
+  assert.equal(out, 'x&lt;<mark>img</mark> onerror=1&gt;');
+});
+
+test('SEC-01 renderExamMarkdown: hostile exam text is rendered as escaped text in every block form', () => {
+  // The exam Markdown renderer is the largest free-text HTML path. Every block
+  // form (paragraph, heading, table cell, list item, quote, code, inline) must
+  // come out with no live tag and no event-handler attribute.
+  const payloads = [
+    '<img src=x onerror=alert(1)>',
+    '"><script>alert(1)</script>',
+    '**<svg/onload=alert(1)>**',
+    '# <img src=x onerror=alert(1)>',
+    '| <img src=x onerror=alert(1)> | b |\n|---|---|\n| <script>1</script> | c |',
+    '- <img src=x onerror=alert(1)>',
+    '> <svg onload=x>',
+    '1. <b onclick=x>y</b>',
+    '`<img src=x onerror=1>`',
+    'A. <img src=x onerror=alert(1)>',
+  ];
+  const EVENT_OR_TAG = /<(img|script|svg|b|x)\b[^>]*\bon[a-z]+\s*=|<script\b|<svg\b/i;
+  for (const payload of payloads) {
+    const out = app.renderExamMarkdown(payload, 'probe').html;
+    assert.equal(EVENT_OR_TAG.test(out), false, `live markup from ${JSON.stringify(payload)}: ${out.slice(0, 160)}`);
+    assert.doesNotMatch(out, /<a\s/i, 'no link element is created from exam text');
+  }
+});

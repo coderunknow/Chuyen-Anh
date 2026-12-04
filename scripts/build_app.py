@@ -82,13 +82,26 @@ def exam_block() -> str:
     return embed_archive.serialize_payload(embed_archive.build_payload())
 
 
+def embedded_json(path: Path) -> str:
+    """Canonical compact serialization of a data file, as the app reads it.
+
+    The source files are pretty-printed for review (indent 2). Shipping that text
+    made the cold parse scan about 4 MB of indentation (vocabulary 15.76 MB vs 11.51 MB
+    compact; PERF-01). The parsed value is unchanged: `JSON.parse` ignores whitespace,
+    and `tests/static-app.test.js` pins that the embedded block parses to the source.
+    `<` is escaped so the payload can never close its own <script> element.
+    """
+    data = json.loads(read(path))
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+
+
 def build() -> str:
     # Inner text of each data script is "\n" + payload + "\n", matching the
     # convention embed_archive.update_html uses, so the output stays byte-stable.
     fills = {
         "CSS": read(CSS),
-        "VOCAB": "\n" + read(VOCAB),
-        "PHRASES": "\n" + read(PHRASES),
+        "VOCAB": "\n" + embedded_json(VOCAB) + "\n",
+        "PHRASES": "\n" + embedded_json(PHRASES) + "\n",
         "EXAMS": "\n" + exam_block() + "\n",
         "APP": app_source(),
     }

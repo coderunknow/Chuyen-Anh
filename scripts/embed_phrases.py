@@ -27,7 +27,7 @@ ANCHOR = re.compile(
 
 
 def replace_embedded_data(html: str, data: object) -> str:
-    payload = json.dumps(data, ensure_ascii=False, indent=2).replace("<", "\\u003c")
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     matches = list(BLOCK.finditer(html))
     if len(matches) > 1:
         raise ValueError(f"Expected at most one #phrase-data block; found {len(matches)}")

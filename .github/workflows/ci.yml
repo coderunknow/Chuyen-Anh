@@ -193,7 +193,7 @@ jobs:
           npm install --no-save --prefix "$RUNNER_TEMP/scanner-yaml" yaml@2.9.1
           export NODE_PATH="$RUNNER_TEMP/scanner-yaml/node_modules"
           node scripts/shard_browser_suite.mjs --check
-          node --test tests/shard-browser-suite.test.mjs tests/fresh-world-failure.test.cjs tests/workflow-injection-scan.test.mjs
+          node --test tests/shard-browser-suite.test.mjs tests/fresh-world-failure.test.cjs tests/workflow-injection-scan.test.mjs tests/def04-install-log.test.mjs
 
       # rc5/rc8: the ingestion endpoint is the only server-side code in the project,
       # so its contract (origins, size limits, stored fields, status codes, fail-closed salt)
@@ -281,8 +281,29 @@ jobs:
       - name: Install the browser test harness (no production dependency)
         run: npm install --no-save --package-lock=false playwright-core@1.55.1 axe-core@4.14.0
 
+      # DEF-04: the install step had no log of its own. A run cancelled during
+      # this step left no browser log (the test step never started), so the
+      # cause could not be read afterwards. The install output is now kept in a
+      # file created before the install starts and uploaded on every outcome.
+      # This adds evidence only: no retry, no timeout change, no continue-on-error.
       - name: Install ${{ matrix.browser }} for Playwright
-        run: npx --yes playwright@1.55.1 install --with-deps ${{ matrix.browser }}
+        env:
+          INSTALL_LOG: ${{ runner.temp }}/install-${{ matrix.browser }}.log
+        run: |
+          set -o pipefail
+          : > "$INSTALL_LOG"
+          echo "install started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=${{ matrix.browser }} part=${{ matrix.part }}" | tee -a "$INSTALL_LOG"
+          npx --yes playwright@1.55.1 install --with-deps ${{ matrix.browser }} 2>&1 | tee -a "$INSTALL_LOG"
+          echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$INSTALL_LOG"
+
+      - name: Upload install log (${{ matrix.browser }} part ${{ matrix.part }})
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-install-log-${{ matrix.browser }}-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/install-${{ matrix.browser }}.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Point the suites at Playwright's ${{ matrix.browser }}
         run: |
