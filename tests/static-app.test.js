@@ -4270,25 +4270,45 @@ test('rc8: proton/gluten/cholesterol glosses are fixed in data while a synthetic
   }
 });
 
+// Independent leakage detector for the rc7 check. It mirrors the documented
+// masking rule (DESIGN_LOG rc7), so it must not be stricter than production:
+//  - a multi-token headword is masked only at constituents of four or more
+//    letters, so a three-letter constituent is not an answer leak;
+//  - a single-token headword is checked in its regular inflections (3+ letters);
+//  - a headword printed as a contiguous phrase is always a leak;
+//  - only plain-ASCII surface tokens can be English answer forms; a folded
+//    Vietnamese syllable ("non" in "non trẻ", "ray" in "đường ray") is a
+//    look-alike, not a leak.
+const leakTokens = text => new Set([...String(text ?? '').matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)]
+  .map(match => match[0]).filter(token => /^[\x00-\x7F]+$/.test(token))
+  .map(token => token.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+const leakForms = token => {
+  const forms = new Set([token, `${token}s`, `${token}es`, `${token}ed`, `${token}ing`, `${token}ly`, `${token}er`, `${token}est`]);
+  if (token.endsWith('e')) { forms.add(`${token.slice(0, -1)}ing`); forms.add(`${token}d`); }
+  if (token.endsWith('us')) forms.add(`${token.slice(0, -2)}i`);
+  return forms;
+};
+function leaksEnglishAnswer(surface, word) {
+  const headTokens = [...leakTokens(word)];
+  if (!headTokens.length) return false;
+  const shownList = [...String(surface ?? '').matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)]
+    .map(match => match[0].toLowerCase()).filter(token => /^[\x00-\x7F]+$/.test(token))
+    .map(token => token.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  const shown = new Set(shownList);
+  const headWords = [...String(word ?? '').toLowerCase().matchAll(/[a-z0-9]+(?:['’][a-z0-9]+)*/g)].map(match => match[0]);
+  const isPhrase = headWords.length > 1;
+  // The headword printed as a contiguous phrase (or a whole single word) is a leak.
+  for (let i = 0; i + headWords.length <= shownList.length; i++) {
+    if (headWords.every((token, j) => shownList[i + j] === token)) return true;
+  }
+  const minimum = isPhrase ? 4 : 3;
+  return headTokens.filter(token => token.length >= minimum)
+    .some(token => [...leakForms(token)].some(form => shown.has(form)));
+}
+
 test('rc7: no generated question over the real dataset prints its answer early', () => {
-  // Independent token check (not the masking code): a prompt surface leaks
-  // when one of its whole tokens is the answer token or a regular form of it.
-  // Only plain-ASCII surface tokens can be English answer forms; a folded
-  // Vietnamese token ("thế" → "the") is a look-alike, not a leak.
-  const tokenSet = text => new Set([...String(text ?? '').matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)]
-    .map(match => match[0]).filter(token => /^[\x00-\x7F]+$/.test(token))
-    .map(token => token.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
-  const formsOf = token => {
-    const forms = new Set([token, `${token}s`, `${token}es`, `${token}ed`, `${token}ing`, `${token}ly`, `${token}er`, `${token}est`]);
-    if (token.endsWith('e')) { forms.add(`${token.slice(0, -1)}ing`); forms.add(`${token}d`); }
-    if (token.endsWith('us')) forms.add(`${token.slice(0, -2)}i`);
-    return forms;
-  };
-  const leaksAnswer = (surface, word) => {
-    const shown = tokenSet(surface);
-    return [...tokenSet(word)].filter(token => token.length >= 3)
-      .some(token => [...formsOf(token)].some(form => shown.has(form)));
-  };
+  // Independent token check (not the masking code). See leaksEnglishAnswer.
+  const leaksAnswer = leaksEnglishAnswer;
   let checked = 0;
   let clozeChecked = 0;
   for (const entry of embeddedVocabulary) {
@@ -4331,6 +4351,80 @@ test('rc7: no generated question over the real dataset prints its answer early',
   }
   assert.ok(checked > 30000, `exhaustive surface check ran (${checked})`);
   assert.equal(clozeChecked, 1, 'the one record with a usable example is cloze-checked');
+});
+
+test('rc7 detector: v1.1.0-dev1 MC4 false positive for vocabulary 6616 is cleared by the documented masking rule', () => {
+  // Reproduced in v1.1.0-dev1 RC7: "non" (Vietnamese, "young") in a
+  // distractor gloss matched the English headword "non-profit" under the old
+  // three-letter rule. The masking rule (four letters for a multi-token
+  // headword) is the responsible layer; no exception is keyed to the id.
+  const headword = embeddedVocabulary.find(entry => entry.id === '6616');
+  assert.equal(headword.word, 'non-profit');
+  const surfaces = ['3343', '4071', '4417'].map(id => {
+    const distractor = embeddedVocabulary.find(entry => entry.id === id);
+    assert.ok(distractor, `distractor ${id} exists`);
+    return maskAnswerInPrompt(distractor.meaning, headword.word);
+  });
+  assert.deepEqual(surfaces, ['mới hình thành, non trẻ', 'cây non', 'thịt cừu non']);
+  for (const surface of surfaces) assert.equal(leaksEnglishAnswer(surface, headword.word), false, surface);
+  // The correct option still names the answer in Vietnamese only.
+  assert.equal(leaksEnglishAnswer('phi lợi nhuận', headword.word), false);
+});
+
+test('rc7 detector: every genuinely leaking English surface is still caught', () => {
+  const leaks = [
+    ['Bacon is cured meat', 'streaky bacon'],
+    ['thịt bacon', 'streaky bacon'],
+    ['bắt nguồn từ (derive from); …', 'derive'],
+    ['bắt nguồn từ (derived from)', 'derive'],
+    ['tiền stimuli', 'stimulus'],
+    ['phi lợi nhuận (non-profit)', 'non-profit'],
+    ['phi lợi nhuận, non profit', 'non-profit'],
+    ['phi lợi nhuận, profit', 'non-profit'],
+    ['gia nhập, joining', 'join'],
+    ['in', 'in'],
+    ['Word for word means exactly', 'Word for word'],
+  ];
+  for (const [surface, word] of leaks) assert.equal(leaksEnglishAnswer(surface, word), true, `${surface} / ${word}`);
+});
+
+test('rc7 detector: Vietnamese syllables, substrings, and glosses without the answer are not leaks', () => {
+  const clear = [
+    ['phi lợi nhuận', 'non-profit'],
+    ['mới hình thành, non trẻ', 'non-profit'],
+    ['cây non', 'non-profit'],
+    ['đường ray, lan can', 'x-ray'],
+    ['trò vui, (for a lark); chim sơn ca', 'Word for word'],
+    ['bắt nguồn từ', 'derive'],
+    ['art gallery', 'article'],
+    ['tự do, không gò bó', 'free'],
+    ['không có sẵn', 'available'],
+    ['trăng sao', 'star'],
+  ];
+  for (const [surface, word] of clear) assert.equal(leaksEnglishAnswer(surface, word), false, `${surface} / ${word}`);
+});
+
+test('rc7 detector: regular English inflections of a single-token headword are caught', () => {
+  assert.equal(leaksEnglishAnswer('derived from the root', 'derive'), true);
+  assert.equal(leaksEnglishAnswer('he is joining us', 'join'), true);
+  assert.equal(leaksEnglishAnswer('two stimuli', 'stimulus'), true);
+});
+
+test('rc7: MC4 correct option is unique and no distractor prints the answer for the exact v1.1.0-dev1 pairs', () => {
+  // Deterministic reproduction of the failing condition: the masked option
+  // text for each flagged pair is checked directly, and the correct option
+  // stays the single correct, unique text.
+  const headword = embeddedVocabulary.find(entry => entry.id === '6616');
+  const item = { vocab: headword, progress: createInitialProgress('6616', 0) };
+  const question = generateQuestion(item, embeddedVocabulary, EXERCISE_TYPES.MC4);
+  assert.ok(!question.unavailable, '6616 MC4 is available');
+  assert.equal(question.options.filter(option => option.correct).length, 1, 'one correct option');
+  assert.equal(question.options.find(option => option.correct).text, 'phi lợi nhuận');
+  const texts = question.options.map(option => normalize(option.text));
+  assert.equal(new Set(texts).size, texts.length, 'no duplicate option text');
+  for (const option of question.options) {
+    if (!option.correct) assert.equal(leaksEnglishAnswer(option.text, headword.word), false, option.text);
+  }
 });
 
 test('rc7: typed spelling still detects a shared-gloss ambiguity behind a masked prompt', () => {

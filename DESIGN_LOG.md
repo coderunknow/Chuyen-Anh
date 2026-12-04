@@ -3100,3 +3100,13 @@ and all work landed on top of it.
 - Cold ready median/p95: before 1193 / 1295 ms; split 1167.5 / 1226 ms. Warm ready: 1126 / 1184; 1106 / 1172. Search warm: 63.4 / 66.2; 63.3 / 70.3. Heap median: 87.6; 85.3 MB. Node parse median: 45.3; 48.8 ms.
 - **Reading:** no series regressed beyond the spread of this sandbox, and none improved beyond it. The split is behaviour-neutral for performance. The earlier "after" figures (1110 ms) were from a different run and are not used for comparison.
 - The earlier entry's statement that the split's performance was "not re-measured" is now resolved by this measurement.
+
+## 2026-12-03 — MC4 leakage check: the test detector diverged from the documented masking rule (v1.1.0-dev1)
+
+- **Type: DEFECT FIX (test oracle).** Responsible layer: the independent leakage detector in `tests/static-app.test.js`, not the production masking.
+- **Symptom:** hosted `checks` failure on `6135852` (run `47138745471`). Vocabulary 6616 (`non-profit`), MC4 distractor `mới hình thành, non trẻ`.
+- **Cause:** the detector flagged any ASCII token of three or more letters. The Vietnamese syllable `non` matched the English constituent `non`. The documented rc7 rule (DESIGN_LOG, rc7 masking) masks only constituents of four or more letters for multi-token headwords, so production never prints that constituent as an answer.
+- **Decision:** keep production masking as designed. Align the detector with the rule: four-letter constituents for multi-token headwords; three letters or more for single-token headwords in regular inflections; contiguous headword phrase always a leak; diacritic-bearing Vietnamese tokens are not English answer forms. No hardcoded exception for id 6616. The masked option text for every candidate pair is still checked.
+- **Evidence:** exhaustive candidate enumeration (664 pairs) found five flags, all short constituents. Real-surface comparison (9,516 surfaces): old 5 flags, new 0 flags, no surface lost. Negative control with the old rule fails the new 6616 and Vietnamese-control tests.
+- **Limits:** random-draw sweeps cannot find this class (about 0.1 percent of draws, distractor-dependent); the exhaustive enumeration is the evidence. Stem relatives (`photocopy`/`photocopier`) are not detected, as before.
+- **Not changed:** production code, vocabulary data, answer keys, scoring semantics, `APP_VERSION`, release configuration.

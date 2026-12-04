@@ -2229,3 +2229,14 @@ Final state, stated precisely to avoid a self-referential chase:
 5. **Checker:** 0 errors, 1 warning (planned service-worker file).
 6. **Not verified in this revision:** no new prototypes, benchmarks or device tests; criterion 2 (labelling) is applied to the four main documents and the matrix, not every sentence of the other documents.
 7. **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — v1.1.0-dev1 MC4 leakage failure on 6135852: detector mismatch, root cause and fix
+
+1. **Failure:** hosted run `47138745471` on `6135852` failed in `checks` at the rc7 leakage assertion. Vocabulary 6616 (`non-profit`), MC4 distractor `mới hình thành, non trẻ`.
+2. **Root cause (test detector, not production):** the test's `leaksAnswer` matched any ASCII token of three letters or more. The Vietnamese syllable `non` ("young") therefore matched the English headword. Production masking (`maskAnswerInPrompt`, rc7 rule, DESIGN_LOG) masks only constituents of four letters or more for multi-token headwords, and that rule never prints the distractor's `non` as an answer. Production did not leak the answer.
+3. **Evidence:** reproduction (3 of 3000 draws). Random sweeps (265,390 and 3,184,680 calls) found no flags, so they cannot measure this class. Exhaustive enumeration over 664 real candidate pairs found five flags, all short constituents: 554→578, 6616→3343, 6616→4071, 6616→4417, 6947→5008. Comparison over 9,516 real surfaces: old rule 5 flags, new rule 0 flags, and no surface lost.
+4. **Fix:** the test detector is now the top-level `leaksEnglishAnswer`, aligned with the documented masking rule: a multi-token headword is checked at four-letter constituents; a single-token headword in regular inflections at three letters or more; the headword as a contiguous phrase is always a leak; folded Vietnamese syllables are excluded. No exception keyed to id 6616. Production code and data unchanged.
+5. **Tests added (8):** id 6616 exact condition; 11 positive controls; 10 Vietnamese negative controls; inflections; MC4 correct-option uniqueness and duplicate prevention for 6616. Negative control: with the old three-letter rule restored in a temporary copy, the 6616 and Vietnamese-control tests fail (2 failures); the copy was deleted.
+6. **Readiness count:** the new tests moved `static-app` from 151 to 156. `scripts/readiness_counts.py --write` regenerated the checklist; only that count changed. The Python `test_ci_gate_coverage` check then passed.
+7. **Local results:** Node 356/356 (was 348); mutation matrix 29/29 killed; `build_app.py --check` OK; module check 27/27; Python 360 run, OK, 9 skipped.
+8. **Limits:** the detector does not cover stem relatives (`photocopy` for `photocopier`); the old rule did not either, so this is not a regression. DEF-05 CI wiring of `readiness_counts.py --check` is still pending.
