@@ -184,7 +184,7 @@ No PWA, no UX redesign, no new exercise types, no exam content or listening work
 
 **Verdict: PARTIAL** (Phase A `PARTIAL`; the Phase A exit gate is not met). Several engineering items are closed and verified, and the hosted CI on `1ce61f8` is green (17/17). Open: the `createApp` decomposition is partial (2,941 lines); exam next-question latency is unmeasured and the 30-minute memory trend is unexplained; the storage, rollback and multi-tab audit (A5) is not done; the manual WCAG layers have not been run; and the DEF-04 root cause is not established. No exit gate is claimed as passed where evidence is missing.
 
-Head at the time of this section: `1ce61f8` (hosted run `47342462759`, 17/17 success; §12.5). Earlier green head: `25a7041` (run `47310622290`). Earlier heads in this pass: `346ea5c`, `e6b6de4`, `3f527ac`, `5716f0e`, `8d89c78` (each recorded in §12.5).
+Code head at the time of this section: `87dfc4f` (hosted run `47362778306`, 17/17 success; §12.5). Previous green head: `1ce61f8` (run `47342462759`). Earlier green head: `25a7041` (run `47310622290`). Earlier heads in this pass: `346ea5c`, `e6b6de4`, `3f527ac`, `5716f0e`, `8d89c78` (each recorded in §12.5).
 
 ### 12.1 Task status
 
@@ -254,4 +254,5 @@ Status values: DONE (implemented and verified), PARTIAL (some verified, some not
 - **Head `4b0fa19`** (run `47338212253`): 16/17. All browser and accessibility jobs passed; `checks` failed at `Check readiness checklist counts (DEF-05)`. Cause (reproduced locally with the system interpreter): the archive suite needed PyMuPDF, which the checks job did not install.
 - **Head `0f5e8d6`** (run `47339789452`): 16/17. Same step. Cause (reproduced with `CI=true`): the injection-scan test needs the pinned `yaml` parser under `CI=true`, which the readiness step did not expose.
 - **Head `1ce61f8`** (run `47342462759`): **17/17 success**, including `checks` (all steps, including readiness, mutation, injection and telemetry), `accessibility (WCAG 2.2 AA gate)`, and all 15 browser shards on Chromium, Firefox and WebKit.
+- **Head `87dfc4f`** (run `47362778306`): **17/17 success**, all jobs including `checks`, the accessibility gate and the 15 browser shards. This run includes the sink 11 suite (Part 5) and the soak-script commit. Code diff from `1ce61f8`: `bdf2cef` (sink 11 suite, register rows, learn introduction assertion, wiring) and `cc57b8c` (`scripts/perf_exam_soak.mjs`, `docs/perf/`).
 - One green run confirms the head passes once. It does not establish that the intermittent historical Firefox failures (`d564141`) or the WebKit cancel (`662362c`) are fixed (see DEF-04, BLOCKED).
