@@ -343,6 +343,10 @@ jobs:
               echo ""
               echo "Failing suite (last started): \`${failed_suite:-unknown}\`"
             } >> "$GITHUB_STEP_SUMMARY"
+            # The first failing assertion or thrown error, so the annotation carries the cause
+            # and not only the suite name. The raw log artifact is not always reachable.
+            cause=$(grep -m1 -E 'AssertionError|Error:|Error \[|expect|Timeout ' /tmp/browser.log | cut -c1-300)
+            echo "::error::browser shard ${{ matrix.browser }} part ${{ matrix.part }} cause: ${cause:-not captured; see the browser log artifact}"
             tail -n 60 /tmp/browser.log | sed 's/^/::error::/'
             exit "$status"
           fi
