@@ -238,4 +238,6 @@ No PWA, no UX redesign, no new exercise types, no exam content or listening work
 
 ### 12.5 Hosted CI
 
-Recorded in the PR description and in the commit log after the final push. The browser suites and the WCAG gate were run locally on Chromium 158 for this head; Firefox and WebKit were not run locally.
+- **Head `b600372`** (run `47281254806`): **all 17 checks success**: `checks`, `accessibility (WCAG 2.2 AA gate)`, and all 15 browser shards (Chromium, Firefox and WebKit, shards 1–5).
+- Locally on Chromium 158 for the same tree: browser learning and exams PASS; WCAG 2.2 AA gate PASS (27 states); Python `discover` 360 OK; archive tests 5 OK (pinned `PyMuPDF`); the CI Node group 362/362; mutation 29/29. Firefox and WebKit ran only in CI.
+- One green run confirms the head passes once; it does not establish that the intermittent Firefox failures on `d564141` and the WebKit cancel on `662362c` are fixed (see DEF-04, BLOCKED).
