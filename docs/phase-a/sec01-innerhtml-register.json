@@ -7,175 +7,225 @@
       "file": "src/app/app/main.js",
       "anchor": "root.innerHTML = `<main class=\"layout\" style=\"display:block\"><div class=\"error\"><strong>Kh",
       "classification": "escaped",
-      "sources": "error.message (escaped)"
+      "sources": "error.message (escaped)",
+      "trust": "constant",
+      "verification": "static: shell constants, icons and counts; no data string interpolated"
     },
     {
       "id": 2,
       "file": "src/app/app/main.js",
       "anchor": "root.innerHTML = `",
       "classification": "constant",
-      "sources": "shell markup: icon/nav constants, counts (numbers), booleans"
+      "sources": "shell markup: icon/nav constants, counts (numbers), booleans",
+      "trust": "constant",
+      "verification": "static: shell constants, icons and counts; no data string interpolated"
     },
     {
       "id": 3,
       "file": "src/app/app/main.js",
       "anchor": "if (configHost) configHost.innerHTML = studyConfigMarkup({ prefix });",
       "classification": "escaped",
-      "sources": "studyConfigMarkup: group labels (escaped), counts, fixed prefix"
+      "sources": "studyConfigMarkup: group labels (escaped), counts, fixed prefix",
+      "trust": "constant",
+      "verification": "static: group labels and fixed prefix; counts numeric"
     },
     {
       "id": 4,
       "file": "src/app/app/main.js",
       "anchor": "if (effectiveHost) effectiveHost.innerHTML = configEffectiveMarkup();",
       "classification": "escaped",
-      "sources": "configEffectiveMarkup: labels escaped, counts, formatted clock"
+      "sources": "configEffectiveMarkup: labels escaped, counts, formatted clock",
+      "trust": "constant",
+      "verification": "static: labels escaped by helper; clock formatted"
     },
     {
       "id": 5,
       "file": "src/app/app/main.js",
       "anchor": "summaryHost.innerHTML = summary.html;",
       "classification": "escaped",
-      "sources": "prioritySummaryMarkup.html: cefrEmptyMessage escaped; other fields numeric or constant"
+      "sources": "prioritySummaryMarkup.html: cefrEmptyMessage escaped; other fields numeric or constant",
+      "trust": "numeric",
+      "verification": "static: counts and CEFR empty message escaped"
     },
     {
       "id": 6,
       "file": "src/app/app/main.js",
       "anchor": "container.innerHTML = `",
       "classification": "escaped",
-      "sources": "learn home: sessionCard and scopeChipsMarkup escape; suggestion text constant; counts numeric"
+      "sources": "learn home: sessionCard and scopeChipsMarkup escape; suggestion text constant; counts numeric",
+      "trust": "shipped-data",
+      "verification": "static: sessionCard and scope chips escape their text; word data not interpolated here"
     },
     {
       "id": 7,
       "file": "src/app/app/main.js",
       "anchor": "container.innerHTML = `",
       "classification": "escaped",
-      "sources": "learn question view: word/meaning/state labels escaped; timer and counts numeric"
+      "sources": "learn question view: word/meaning/state labels escaped; timer and counts numeric",
+      "trust": "shipped-data",
+      "verification": "static NOT RUNTIME: word and meaning from shipped vocabulary escaped by helper; not driven with a hostile record in a session (the learn flow picks modes at random, so a deterministic driver is not yet written)"
     },
     {
       "id": 8,
       "file": "src/app/app/main.js",
       "anchor": "questionArea.innerHTML = `<div class=\"spelling\"><input id=\"spelling-input\" data-input=\"${v",
       "classification": "constant",
-      "sources": "spelling input: label and placeholder are fixed strings chosen by mode"
+      "sources": "spelling input: label and placeholder are fixed strings chosen by mode",
+      "trust": "constant",
+      "verification": "static: label and placeholder are fixed strings chosen by mode"
     },
     {
       "id": 9,
       "file": "src/app/app/main.js",
       "anchor": "questionArea.innerHTML = '';",
       "classification": "constant",
-      "sources": "empty string"
+      "sources": "empty string",
+      "trust": "constant",
+      "verification": "static: empty string"
     },
     {
       "id": 10,
       "file": "src/app/app/main.js",
       "anchor": "questionArea.innerHTML = `<div class=\"options\" role=\"group\" aria-label=\"${optionsLabel}\">$",
       "classification": "escaped",
-      "sources": "answer options: option.id and option.text escaped"
+      "sources": "answer options: option.id and option.text escaped",
+      "trust": "shipped-data",
+      "verification": "static NOT RUNTIME: option.text escaped; options come from shipped meanings"
     },
     {
       "id": 11,
       "file": "src/app/app/main.js",
       "anchor": "area.innerHTML = ambiguousPanelMarkup(answerResult.given);",
       "classification": "escaped",
-      "sources": "ambiguousPanelMarkup: learner text escaped"
+      "sources": "ambiguousPanelMarkup: learner text escaped",
+      "trust": "learner-typed",
+      "verification": "static NOT RUNTIME: ambiguousPanelMarkup escapes the typed text (read in this pass); the only learner-typed text in the learn flow reaching markup"
     },
     {
       "id": 12,
       "file": "src/app/app/main.js",
       "anchor": "container.querySelector('#feedback-area').innerHTML = `<div class=\"feedback ${correct ? 'c",
       "classification": "escaped",
-      "sources": "feedback: word, meaning, answer, examples via exampleHtml and metadata (escaped)"
+      "sources": "feedback: word, meaning, answer, examples via exampleHtml and metadata (escaped)",
+      "trust": "shipped-data",
+      "verification": "static NOT RUNTIME: question.answer and examples escaped; no learner text"
     },
     {
       "id": 13,
       "file": "src/app/app/main.js",
       "anchor": "container.querySelector('#feedback-area').innerHTML = `<div class=\"feedback ${result.corre",
       "classification": "escaped",
-      "sources": "matching result rows: word and meaning escaped"
+      "sources": "matching result rows: word and meaning escaped",
+      "trust": "shipped-data",
+      "verification": "static NOT RUNTIME: as site 12"
     },
     {
       "id": 14,
       "file": "src/app/app/main.js",
       "anchor": "container.innerHTML = `<div class=\"summary\">",
       "classification": "escaped",
-      "sources": "session summary: mode label escaped; badges escaped; counts numeric"
+      "sources": "session summary: mode label escaped; badges escaped; counts numeric",
+      "trust": "constant",
+      "verification": "static: mode label and badges escaped; counts numeric"
     },
     {
       "id": 15,
       "file": "src/app/app/main.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tổng quan</h1><p>Tiến độ học trên",
       "classification": "escaped",
-      "sources": "dashboard: badge descriptions, history rows, labels escaped; metrics numeric"
+      "sources": "dashboard: badge descriptions, history rows, labels escaped; metrics numeric",
+      "trust": "learner-storage",
+      "verification": "static NOT RUNTIME: history rows built from stored learner data, escaped; not driven with hostile stored text"
     },
     {
       "id": 16,
       "file": "src/app/app/main.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tra cứu từ vựng</h1><p>Tìm theo t",
       "classification": "escaped",
-      "sources": "lookup page: fixed copy, counts, CEFR labels, positions escaped"
+      "sources": "lookup page: fixed copy, counts, CEFR labels, positions escaped",
+      "trust": "constant",
+      "verification": "static: fixed copy, counts and CEFR labels; positions numeric"
     },
     {
       "id": 17,
       "file": "src/app/app/main.js",
       "anchor": "results.innerHTML = matches.length ? `<p class=\"results-meta\" role=\"status\" aria-live=\"pol",
       "classification": "escaped",
-      "sources": "lookup results: highlightMatch escapes each segment; gloss via cefrBadgeHtml escaped"
+      "sources": "lookup results: highlightMatch escapes each segment; gloss via cefrBadgeHtml escaped",
+      "trust": "shipped-data",
+      "verification": "runtime: browser-hostile-input.cjs (vocabulary search, hostile shipped meaning and seven hostile queries; negative control fails)"
     },
     {
       "id": 18,
       "file": "src/app/app/main.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Kho cụm từ nằm tron",
       "classification": "escaped",
-      "sources": "phrase bank error text escaped"
+      "sources": "phrase bank error text escaped",
+      "trust": "constant",
+      "verification": "static: fixed copy; counts numeric"
     },
     {
       "id": 19,
       "file": "src/app/app/main.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Phrasal verbs, thàn",
       "classification": "escaped",
-      "sources": "phrase page: type and level labels escaped; mini-stats numeric"
+      "sources": "phrase page: type and level labels escaped; mini-stats numeric",
+      "trust": "constant",
+      "verification": "static: fixed copy; counts numeric"
     },
     {
       "id": 20,
       "file": "src/app/app/main.js",
       "anchor": "results.innerHTML = found.length",
       "classification": "escaped",
-      "sources": "phrase results: phrase, type, meaning, state escaped"
+      "sources": "phrase results: phrase, type, meaning, state escaped",
+      "trust": "shipped-data",
+      "verification": "runtime (query path only): browser-hostile-input.cjs drives hostile phrase queries; phrase text itself is not substituted"
     },
     {
       "id": 21,
       "file": "src/app/app/main.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Kết thúc luyện cụm từ</h1><p>Chỉ ",
       "classification": "numeric",
-      "sources": "phrase practice summary: counts and percentages only"
+      "sources": "phrase practice summary: counts and percentages only",
+      "trust": "numeric",
+      "verification": "static: counts and percentages only"
     },
     {
       "id": 22,
       "file": "src/app/app/main.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Luyện cụm từ</h1><p><span class=\"",
       "classification": "escaped",
-      "sources": "phrase learn view: type, tag, phrase, meaning, usage, pattern escaped"
+      "sources": "phrase learn view: type, tag, phrase, meaning, usage, pattern escaped",
+      "trust": "shipped-data",
+      "verification": "static NOT RUNTIME: phrase text, type and usage escaped; not driven with hostile phrase data"
     },
     {
       "id": 23,
       "file": "src/app/app/main.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Luyện cụm từ</h1><p><span class=\"",
       "classification": "escaped",
-      "sources": "phrase recall: prompt, options, answer, metadata escaped"
+      "sources": "phrase recall: prompt, options, answer, metadata escaped",
+      "trust": "shipped-data",
+      "verification": "static NOT RUNTIME: prompt, options, answer escaped; not driven with hostile phrase data"
     },
     {
       "id": 24,
       "file": "src/app/app/main.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ ",
       "classification": "escaped",
-      "sources": "settings: entry word/pos/meaning/id escaped; theme and session options constant"
+      "sources": "settings: entry word/pos/meaning/id escaped; theme and session options constant",
+      "trust": "shipped-data",
+      "verification": "static NOT RUNTIME: settings entry word, pos, meaning and id escaped; theme and session options constant"
     },
     {
       "id": 25,
       "file": "src/app/exam/exam-view.js",
       "anchor": "container.innerHTML = '<div class=\"loading\" role=\"status\" aria-live=\"polite\"><p>Đang mở kh",
       "classification": "constant",
-      "sources": "loading message"
+      "sources": "loading message",
+      "trust": "constant",
+      "verification": "static: loading message"
     },
     {
       "id": 26,
@@ -183,28 +233,36 @@
       "anchor": "if (container.isConnected && isView('exams')) container.innerHTML = `<section class=\"exam-",
       "classification": "escaped",
       "sources": "exam load error: error.message escaped",
-      "note": "anchor rewritten by the exam-view extraction (view/language guard now isView()/isEnglish()); classification re-read 2026-12-04, unchanged"
+      "note": "anchor rewritten by the exam-view extraction (view/language guard now isView()/isEnglish()); classification re-read 2026-12-04, unchanged",
+      "trust": "error-message",
+      "verification": "static NOT RUNTIME: error.message escaped; error path not driven"
     },
     {
       "id": 27,
       "file": "src/app/exam/exam-view.js",
       "anchor": "container.innerHTML = `",
       "classification": "escaped",
-      "sources": "exam archive shell: province escaped; years numeric; fixed copy"
+      "sources": "exam archive shell: province escaped; years numeric; fixed copy",
+      "trust": "shipped-data",
+      "verification": "runtime: browser-exam-hostile.cjs (province select option carries an attribute-breakout payload; negative control fails)"
     },
     {
       "id": 28,
       "file": "src/app/exam/exam-view.js",
       "anchor": "list.innerHTML = visible.length ? visible.map(record => {",
       "classification": "escaped",
-      "sources": "exam card list: province, unit, answer label, quality, id escaped"
+      "sources": "exam card list: province, unit, answer label, quality, id escaped",
+      "trust": "shipped-data",
+      "verification": "runtime: browser-exam-hostile.cjs (card list: unit label, note and answer text carry payloads; negative control fails)"
     },
     {
       "id": 29,
       "file": "src/app/exam/exam-view.js",
       "anchor": "pagination.innerHTML = pages > 1 ? `<button class=\"btn small\" data-exam-page=\"${page - 1}\"",
       "classification": "numeric",
-      "sources": "pagination: page numbers and fixed labels"
+      "sources": "pagination: page numbers and fixed labels",
+      "trust": "numeric",
+      "verification": "static: page numbers and fixed labels"
     },
     {
       "id": 30,
@@ -212,14 +270,18 @@
       "anchor": "container.innerHTML = `<div class=\"empty\"><strong>${isEnglish() ? 'Exam not found' : 'Khôn",
       "classification": "constant",
       "sources": "not-found message (fixed copy)",
-      "note": "anchor rewritten by the exam-view extraction (view/language guard now isView()/isEnglish()); classification re-read 2026-12-04, unchanged"
+      "note": "anchor rewritten by the exam-view extraction (view/language guard now isView()/isEnglish()); classification re-read 2026-12-04, unchanged",
+      "trust": "constant",
+      "verification": "static: fixed copy"
     },
     {
       "id": 31,
       "file": "src/app/exam/exam-view.js",
       "anchor": "container.innerHTML = `",
       "classification": "escaped",
-      "sources": "exam detail: record metadata escaped; Markdown via renderExamMarkdown (escapes text, code, inline); practice panel numeric/constant"
+      "sources": "exam detail: record metadata escaped; Markdown via renderExamMarkdown (escapes text, code, inline); practice panel numeric/constant",
+      "trust": "shipped-data",
+      "verification": "runtime: browser-exam-hostile.cjs (detail Markdown carries HTML, image, and javascript: link payloads; negative control fails)"
     }
   ],
   "otherSinks": [
@@ -227,7 +289,17 @@
       "file": "src/app/exam/exam-view.js",
       "anchor": "current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview);",
       "classification": "escaped",
-      "sources": "renderExamPractice: learner responses via escapeHtml; question.number is Number() or null; question.section, options, prompt escaped; labels and notes are constant strings or escaped"
+      "sources": "renderExamPractice: learner responses via escapeHtml; question.number is Number() or null; question.section, options, prompt escaped; labels and notes are constant strings or escaped",
+      "trust": "learner-typed",
+      "verification": "runtime: browser-exam-hostile.cjs (typed practice response into #exam-practice-response, attribute and tag payloads; the textarea keeps the text and the page stays inert)"
     }
-  ]
+  ],
+  "verificationSummary": {
+    "innerHtmlSites": 31,
+    "otherSinks": 1,
+    "runtimeVerified": 6,
+    "staticNotRuntime": 10,
+    "staticReasoned": 16,
+    "note": "runtimeVerified: a browser test drives the sink with a hostile payload and checks inertness and text. staticNotRuntime: classified by reading; no test drives it; these are NOT claimed as runtime-covered. staticReasoned: constant, numeric, or fixed-copy markup with no learner or stored text in it. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
+  }
 }

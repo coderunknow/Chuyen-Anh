@@ -8,7 +8,8 @@
 // Sinks covered at runtime:
 //   * vocabulary search query -> highlightMatch() -> #results innerHTML
 //   * phrase search query     -> the phrase list innerHTML
-// Exam content, exam history and the telemetry screen are covered by browser-exams.cjs.
+// Exam sinks are covered by tests/browser-exam-hostile.cjs. Neither browser-exams.cjs nor
+// browser-learning.cjs asserts inertness for hostile data (checked by grep, not assumed).
 // Run after browser-learning.cjs and browser-exams.cjs; uses the same launch rules.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
