@@ -198,7 +198,7 @@
       "classification": "escaped",
       "sources": "phrase learn view: type, tag, phrase, meaning, usage, pattern escaped",
       "trust": "shipped-data",
-      "verification": "static NOT RUNTIME: phrase text, type and usage escaped; not driven with hostile phrase data"
+      "verification": "runtime: tests/browser-sec01-phrase-hostile.cjs serves a copy with a hostile B2 phrase (P004) and drives the phrase search results. Negative control: escapeHtml disabled in the served copy; the suite fails with 'a payload executed'."
     },
     {
       "id": 23,
@@ -207,7 +207,7 @@
       "classification": "escaped",
       "sources": "phrase recall: prompt, options, answer, metadata escaped",
       "trust": "shipped-data",
-      "verification": "static NOT RUNTIME: prompt, options, answer escaped; not driven with hostile phrase data"
+      "verification": "runtime: tests/browser-sec01-phrase-hostile.cjs drives the phrase practice start (first look and recall) with the same hostile phrase; every other phrase is seeded as practised so the session is deterministic. Covered by the same negative control."
     },
     {
       "id": 24,
@@ -297,8 +297,8 @@
   "verificationSummary": {
     "innerHtmlSites": 31,
     "otherSinks": 1,
-    "runtimeVerified": 12,
-    "staticNotRuntime": 4,
+    "runtimeVerified": 14,
+    "staticNotRuntime": 2,
     "staticReasoned": 16,
     "note": "runtimeVerified (sites and the one other sink): a browser test drives the sink with a hostile payload and checks inertness and text. staticNotRuntime: classified by reading; no test drives it; these are NOT claimed as runtime-covered. staticReasoned: constant, numeric, or fixed-copy markup with no learner or stored text in it. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
   }
