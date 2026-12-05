@@ -353,3 +353,56 @@ The local branch ref had again reset to the base commit `2035df8` with the PR tr
 ### 14.7 Verdict
 
 **BLOCKED — NOT COMPLETE.** The completion gate requires items 1–8 above; none of them is closed by this pass, except the gradient-contrast part of A2 (decided by measurement, §14.4).
+
+## 15. Pass of 2026-12-05 (third): memory root cause, hosted checklist fix, accessibility plan
+
+### 15.1 Commits on PR #103 (this pass)
+
+| Commit | Content |
+|---|---|
+| `e78cb79` | Memory: harness-induced growth identified; corrected 30-minute soak; `docs/perf/MEMORY_ANALYSIS.md` |
+| `52597ea` | DEF-05: regenerated readiness Node row (hosted run `47529452925` failed on a stale order) |
+| (this commit) | A2: `docs/phase-a/ACCESSIBILITY_VERIFICATION_PLAN.md` (plan and template; no manual result) |
+
+### 15.2 Memory (workstream 5): what is established
+
+- **Fact:** Playwright `waitForSelector` on a re-rendered search field retains about 1,500 DOM nodes per cycle
+  (probe: 1,818 → 88,938 nodes in 60 cycles). The same navigation with in-page waits is flat (1,818 → 1,818).
+- **Fact:** The 12-minute soak with the old waits grew (DOM to 392,627 nodes; post-GC slope +0.29 MB/min). With
+  polled waits, the 12-minute soak is flat (slope −0.02 MB/min) and the 30-minute soak is flat (2,058 cycles,
+  0 action failures, 0 page errors, post-GC heap 39.22 → 39.79 MB, fitted slope +0.018 MB/min).
+- **Fact:** The minute-1 → minute-11 snapshot diff shows detached DOM 5,053 → 56,295 with the old waits and
+  64 → 65 with polled waits; the old run's retainer path begins at a harness-held Global handle.
+- **Hypothesis (not proven):** the retention is Playwright's wait mechanism. The controls support it but Playwright
+  source was not inspected.
+- **Not claimed:** an application-side memory fix. The app was not changed for memory; the earlier "app leak" reading
+  is withdrawn.
+- **Open:** the PERF-01 `performance.memory` increase (+6.2%, 77.6 → 82.4 MB) is a separate measurement and remains
+  unexplained.
+
+### 15.3 Hosted CI and the checklist (workstreams 8 and 9)
+
+- Hosted run `47529452925` on `53af31a` failed only on `Check readiness checklist counts`. Cause: the Node row listed
+  the same 21 files in an unsorted order that the generator does not produce. Fixed in `52597ea`; the measured Node
+  total is 453/453 (unchanged).
+- Discovery: with `tests/requirements.txt` installed (as CI does), `python -m unittest discover` gives 360 OK with
+  0 skipped. Without PyYAML, the 9 `telemetry_smoke` tests skip; the sandbox's default `python3` lacks PyYAML, so
+  that is a local environment fact, not a CI result.
+- Archive tests: 5/5 with `scripts/exams/requirements.txt` installed in a venv (the earlier failure was the missing
+  dependency in the sandbox).
+
+### 15.4 Still open after this pass (not done)
+
+- A4 `createApp` decomposition: no further change in this pass (partial, as §12.1).
+- SEC-01: no stem-specific leakage check added in this pass.
+- DEF-04 Firefox root cause: unproven; no new evidence source (§13 and `docs/phase-a/DEF04_INSTALL_TIMINGS.md`).
+- Five evidence artifacts remain unbound (`docs/perf/PERF_BASELINE_PHASE_A.json`,
+  `docs/perf/PERF_TRACE_STARTUP_PHASE_A.json`, `docs/phase-a/evidence/a11y-wcag22-chromium.json`,
+  `docs/phase-a/evidence/mutation-critical-paths-{before,after}.json`). `PERF_EXAM_SOAK_PHASE_A.json` is now bound.
+- Manual screen-reader and touch sessions: OWNER-BLOCKED; not performed and not recorded.
+- Hosted CI on the final HEAD: pending at the time of writing; see the PR body for the run ID and outcome.
+
+### 15.5 Verdict
+
+**BLOCKED — NOT COMPLETE.** The Phase A exit criteria in §12.1 are not all met. The blockers are the open items in
+§15.4 and the owner-blocked manual sessions in `ACCESSIBILITY_VERIFICATION_PLAN.md`.
