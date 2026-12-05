@@ -83,26 +83,20 @@ parse figure is lower than the historical 224 ms in `PERFORMANCE_AUDIT.md`
 build). The two numbers are not comparable and this document does not claim a
 trend.
 
-## Exam latency and 30-minute soak (`scripts/perf_exam_soak.mjs`)
+## Exam latency and memory soak (`scripts/perf_exam_soak.mjs`)
 
 ```bash
-BROWSER_EXECUTABLE=/path/to/chromium node scripts/perf_exam_soak.mjs --turns 40 --soak-minutes 30 --sample-seconds 60 --json docs/perf/PERF_EXAM_SOAK_PHASE_A.json
+BROWSER_EXECUTABLE=/path/to/chromium node scripts/perf_exam_soak.mjs --soak-minutes 12 --sample-seconds 30 --snapshot-minutes 1,11 --snapshot-dir /tmp/snap --json docs/perf/PERF_EXAM_SOAK_PHASE_A.json
+node scripts/heap_snapshot_diff.mjs /tmp/snap/minute-1.heapsnapshot /tmp/snap/minute-11.heapsnapshot --retainer-of 'nav-button'
 ```
 
 Run (this record): Chromium 158.0.8127.0, Node v22.22.3, 2 vCPU, 3,940 MB RAM,
-sandbox (not a device; DP-04). Single run.
+sandbox (not a device; DP-04). Single runs.
 
-- **Exam answer latency** (40 answers, paper `2025/thai-nguyen/so`): synchronous
-  handler median 4.8 ms, p95 5.4 ms, max 6.2 ms; to the next two animation
-  frames median 10.4 ms, p95 11.6 ms, max 39.6 ms (one outlier).
-- **Exam next-question latency**: not measured in this run (0 turns recorded).
-- **Soak** (30.0 min, 1,858 cycles of search, exam navigation and answers, and
-  learn sessions; 0 action failures; 0 page errors): JS heap after forced GC,
-  sampled each minute, first 41.9 MB, minimum 39.2 MB (minute 1), last 48.1 MB,
-  least-squares slope +0.29 MB/min. The series rises almost every minute.
-  This run does not show whether the growth levels off, and its cause is not
-  established. Treat it as an open finding, not as a confirmed leak and not as
-  a pass.
+- **Exam latency** (real mouse input, `page.mouse`; three papers, 191 next-question turns and 191 answer turns): handler dispatch median 1.1 ms (next question) and 0.6-6.5 ms (answer, by paper); first animation frame after the click median 20.6-23.1 ms. The frame figure is mostly display cadence, not handler cost. Previous record (synchronous 4.8 ms, two frames 10.4 ms) used the pre-rewrite script and is not comparable.
+- **Soak** (12.0 min, 665 cycles, 0 action failures, 0 page errors): heap slope +0.23 MB/min. DOM nodes 3,448 to 326,779 and listeners 170 to 50,837 across the run, sampled without a forced GC before each read, so these include uncollected garbage. Forced-GC probes return to baseline (1,924 nodes, 111 listeners for navigation; 1,277 nodes, 123 listeners for the exam cycle).
+- **Open memory finding:** the minute-11 snapshot still shows 46,366 detached DOM nodes (8.2 MB), about 205 copies of the search shell. One retainer chain ends at a V8 `DevTools console` global handle. Whether old search shells also chain to one another inside the page is not established. The learn-session workload has not been tested with forced GC. This is open, not a leak diagnosis and not a pass.
+- **30-minute soak from the pre-rewrite script** (1,858 cycles, +0.29 MB/min): retained under `supersedes` in the JSON for traceability only.
 - Latency is measured in-page with `performance.now()` around a real `click()`;
   it is a proxy for interaction cost, not a rendered-frame trace on a device.
 
