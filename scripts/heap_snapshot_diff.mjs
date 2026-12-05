@@ -127,7 +127,7 @@ const summary = {
   files: files.map(f => f),
   liveObjects: { before: before.total.count, after: after.total.count, delta: after.total.count - before.total.count },
   selfSizeMB: { before: round(before.total.size / 1048576), after: round(after.total.size / 1048576), delta: round((after.total.size - before.total.size) / 1048576) },
-  detachedDom: { before: { count: before.detached.count, sizeKB: round(before.detached.size / 1024) }, after: { count: after.detached.count, sizeKB: round(after.detached.size / 1024) }, topNamesAfter: [...after.detached.byName].sort((a, b) => b[1] - a[1]).slice(0, 12) },
+  detachedDom: { before: { count: before.detached.count, sizeKB: round(before.detached.size / 1024) }, after: { count: after.detached.count, sizeKB: round(after.detached.size / 1024) }, topNamesAfter: [...after.detached.byName].sort((a, b) => b[1] - a[1]).slice(0, 40) },
   retainerPathToDetached: after.path,
   listenerLikeObjects: { before: before.listeners, after: after.listeners },
   topSelfSizeGrowth: bySize.map(fmt),
