@@ -1,0 +1,426 @@
+{
+  "generatedBy": "scripts/mutation_critical_paths.mjs",
+  "total": 29,
+  "killed": 29,
+  "survived": 0,
+  "inconclusive": 0,
+  "rows": [
+    {
+      "id": "M01",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "ease ceiling 2.8 raised to 3.0",
+      "killers": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/core-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M02",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "wrong-answer ease penalty 0.2 weakened to 0.1",
+      "killers": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M03",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "wrong answer no longer resets state to weak",
+      "killers": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/core-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M04",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "wrong answer no longer immediately due",
+      "killers": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/core-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M05",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "learning->review graduation ignores the 3-correct requirement",
+      "killers": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M06",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "second consecutive learning answer schedules 4 days, not 3",
+      "killers": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M07",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "mastery gate lowered from 21-day interval to 14",
+      "killers": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M08",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "mastered interval cap 180 days raised to 365",
+      "killers": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/core-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M09",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "isDue excludes a card whose nextReview equals now (off-by-one)",
+      "killers": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M10",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "never-studied (NEW) cards become due",
+      "killers": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M11",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "fast-answer ease bonus window widened from 3000 ms to 4000 ms",
+      "killers": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M12",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "difficulty blend 0.7/0.3 changed to 0.6/0.4",
+      "killers": [
+        "tests/core-invariants.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M13",
+      "area": "scheduler",
+      "file": "index.html",
+      "attacks": "a corrupt (non-finite) stored counter is accepted instead of rejected",
+      "killers": [
+        "tests/critical-path-invariants.test.js",
+        "tests/static-app.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js",
+        "tests/static-app.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M20",
+      "area": "scoring",
+      "file": "index.html",
+      "attacks": "exempt item is scored instead of reported ungraded",
+      "killers": [
+        "tests/exam-scoring.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/exam-scoring.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M21",
+      "area": "scoring",
+      "file": "index.html",
+      "attacks": "unanswered essay counted as an incorrect answer instead of ungraded",
+      "killers": [
+        "tests/exam-scoring.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M22",
+      "area": "scoring",
+      "file": "index.html",
+      "attacks": "learner rubric override credit rounding changed from 2 to 1 decimal",
+      "killers": [
+        "tests/exam-scoring.test.js",
+        "tests/critical-path-invariants.test.js",
+        "tests/core-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/core-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M23",
+      "area": "scoring",
+      "file": "index.html",
+      "attacks": "gibberish essay no longer reported as an incorrect answer",
+      "killers": [
+        "tests/exam-scoring.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M24",
+      "area": "scoring",
+      "file": "index.html",
+      "attacks": "multi-select answer accepted when only some values are valid options",
+      "killers": [
+        "tests/exam-scoring.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M30",
+      "area": "persistence",
+      "file": "index.html",
+      "attacks": "a failed write is reported as success",
+      "killers": [
+        "tests/critical-path-invariants.test.js",
+        "tests/exam-persistence.test.js"
+      ],
+      "killedBy": [
+        "tests/exam-persistence.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M31",
+      "area": "persistence",
+      "file": "index.html",
+      "attacks": "corrupt stored JSON returned raw instead of falling back",
+      "killers": [
+        "tests/critical-path-invariants.test.js",
+        "tests/exam-persistence.test.js",
+        "tests/static-app.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js",
+        "tests/static-app.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M32",
+      "area": "persistence",
+      "file": "index.html",
+      "attacks": "staged-write preflight probe margin removed (tight quota is not detected before writing)",
+      "killers": [
+        "tests/critical-path-invariants.test.js",
+        "tests/exam-persistence.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M33",
+      "area": "persistence",
+      "file": "index.html",
+      "attacks": "a failed commit no longer rolls back the keys already written (store left half-written)",
+      "killers": [
+        "tests/critical-path-invariants.test.js",
+        "tests/exam-persistence.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M40",
+      "area": "telemetry",
+      "file": "index.html",
+      "attacks": "consent enabled without a recorded decision",
+      "killers": [
+        "tests/critical-path-invariants.test.js",
+        "tests/static-app.test.js"
+      ],
+      "killedBy": [
+        "tests/static-app.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M41",
+      "area": "telemetry",
+      "file": "index.html",
+      "attacks": "client stops redacting e-mail addresses from notes",
+      "killers": [
+        "tests/critical-path-invariants.test.js",
+        "tests/static-app.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M42",
+      "area": "telemetry",
+      "file": "index.html",
+      "attacks": "client accepts an event kind outside the documented allowlist",
+      "killers": [
+        "tests/critical-path-invariants.test.js",
+        "tests/static-app.test.js"
+      ],
+      "killedBy": [
+        "tests/static-app.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M43",
+      "area": "telemetry",
+      "file": "api/telemetry.js",
+      "attacks": "server accepts an origin outside the allowlist",
+      "killers": [
+        "tests/telemetry-api.test.js",
+        "tests/telemetry-entrypoint.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/telemetry-api.test.js",
+        "tests/telemetry-entrypoint.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M44",
+      "area": "telemetry",
+      "file": "api/telemetry.js",
+      "attacks": "server stores a bearer token it should redact from a note",
+      "killers": [
+        "tests/telemetry-api.test.js",
+        "tests/telemetry-entrypoint.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/telemetry-api.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M45",
+      "area": "telemetry",
+      "file": "api/telemetry.js",
+      "attacks": "server forwards unknown client fields instead of rebuilding the payload",
+      "killers": [
+        "tests/telemetry-api.test.js",
+        "tests/telemetry-entrypoint.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/telemetry-api.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M46",
+      "area": "telemetry",
+      "file": "api/telemetry.js",
+      "attacks": "server rejects no oversize body (size cap removed)",
+      "killers": [
+        "tests/telemetry-api.test.js",
+        "tests/telemetry-entrypoint.test.js",
+        "tests/critical-path-invariants.test.js"
+      ],
+      "killedBy": [
+        "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    }
+  ]
+}

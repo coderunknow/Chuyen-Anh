@@ -499,7 +499,7 @@ test('unreviewed corpus uses conservative transcript-only parsing and unlocks OC
   assert.match(appScript[1], /unverified.{0,20}may be incomplete/i);
   assert.match(appScript[1], /không có đồng hồ, kiểm tra đúng\/sai, điểm số hoặc xếp hạng/);
   const examUiStart = appScript[1].indexOf('async function renderExams(container)');
-  const examUiEnd = appScript[1].indexOf('function renderSettings(container)');
+  const examUiEnd = appScript[1].indexOf('    ensureArchive: ensureExamArchive,');
   assert.ok(examUiStart >= 0 && examUiEnd > examUiStart, 'the exam reader must be locatable');
   assert.doesNotMatch(appScript[1].slice(examUiStart, examUiEnd), /name="exam-timer-mode"|id="exam-start"|id="exam-duration"|role="timer"|class="exam-outline"/,
     'transcript practice is ungraded and untimed; the study-session timer is a separate view');
@@ -791,7 +791,7 @@ test('answer choices are a named button group rather than a radio group', () => 
   assert.doesNotMatch(appScript[1].slice(optionRendererStart, optionRendererEnd), /type="radio"/);
   // Transcript-derived practice is ungraded and untimed; OCR-only records retain a read-only fallback.
   const examViewStart = appScript[1].indexOf('async function renderExams(container)');
-  const examViewEnd = appScript[1].indexOf('function renderSettings(container)');
+  const examViewEnd = appScript[1].indexOf('    ensureArchive: ensureExamArchive,');
   assert.doesNotMatch(appScript[1].slice(examViewStart, examViewEnd), /name="exam-timer-mode"|id="exam-start"|id="exam-duration"|role="timer"|class="exam-outline"/);
   assert.match(appScript[1], /id="exam-submit"/);
   assert.match(appScript[1], /function parseExamQuestions\(markdown, examId/);
@@ -842,15 +842,15 @@ test('a failed write is reported instead of being followed by a success message'
   // The import tells a v1 restore apart from a full restore, so only the shared
   // prefix of the success message is pinned; both variants come after the guard.
   for (const [name, body, successToast, guardNeedle] of [
-    ['import', importBody, 'Đã khôi phục tiến độ', 'if (!persisted || commitResult !== true)'],
+    ['import', importBody, 'Đã khôi phục tiến độ', 'if (!importSucceeded(outcome))'],
     ['reset', resetBody, "toast('Đã xóa dữ liệu học.', 'success')", 'if (!persist())']
   ]) {
     const guard = body.indexOf(guardNeedle);
     assert.ok(guard >= 0, `${name} must check the persistence result`);
     if (name === 'import') {
-      assert.ok(body.indexOf('const persisted = persist(staged.storage);') >= 0
-        && body.indexOf('const commitResult = persisted ? staged.commit() : false;') >= 0,
-        'import must consult both the persist result and the commit result');
+      assert.ok(body.indexOf('commitLearnerImport(storage, {') >= 0
+        && body.indexOf('importSucceeded(outcome)') >= 0,
+        'import must consult the commit outcome (persisted and committed) before reporting');
     }
     assert.ok(body.indexOf(successToast) > guard, `${name} must not toast success before the write is confirmed`);
   }
@@ -3646,15 +3646,19 @@ test('remediation: every learner store is synced across tabs and the listener is
   assert.match(appScript[1], /reloadLearnerStores\(\);/, 'a synced event reloads the in-memory snapshots');
 });
 
-test('remediation: the importer commits staged writes as one all-or-nothing step', () => {
-  assert.match(appScript[1], /function persist\(target = storage\)/,
-    'persist() can stage its five writes inside the import transaction');
-  assert.match(appScript[1], /createWriteStaging\(storage\)/, 'importFile stages every write before touching storage');
-  assert.match(appScript[1], /staged\.commit\(\)/, 'importFile commits the staged set explicitly');
+test('remediation: the importer commits staged writes as one all-or-nothing step', async () => {
+  // The commit lives in src/app/storage/learner-import.js; its behaviour is tested in
+  // tests/learner-import.test.mjs. These checks pin the wiring: the closure calls the commit,
+  // reloads memory on failure, and the module stages every write before committing.
+  const learnerImport = await readFile(new URL('src/app/storage/learner-import.js', root), 'utf8');
+  assert.match(appScript[1], /commitLearnerImport\(storage, \{/, 'importFile commits through the single transaction');
   assert.match(appScript[1], /async function importFile([\s\S]{0,6000})reloadLearnerStores\(\);/,
     'a failed import brings memory back to the untouched store before reporting');
-  assert.match(appScript[1], /if \(imported\.phrases\) savePhraseProgress\(phraseProgress, staged\.storage\);/,
+  assert.match(learnerImport, /const staged = createWriteStaging\(realStorage\);/,
+    'the commit stages every write before touching storage');
+  assert.match(learnerImport, /if \(state\.writePhrases\) savePhraseProgress\(state\.phraseProgress, staged\.storage\);/,
     'the phrase block flows through the same transaction');
+  assert.match(learnerImport, /const committed = staged\.commit\(\);/, 'the staged set is committed explicitly');
 });
 
 test('remediation: staged writes are all-or-nothing (shrink first, preflight, rollback)', () => {
@@ -3836,7 +3840,7 @@ test('remediation: a failed commit rolls back in reverse order and reports a fai
 
   // The import toast only claims "reloading restores the old data" when the
   // rollback completed; a failed rollback takes the honest inconsistent-data path.
-  assert.match(appScript[1], /commitResult === 'rollback-failed'/);
+  assert.match(appScript[1], /outcome\.committed === 'rollback-failed'/);
   assert.match(appScript[1], /dữ liệu trên máy có thể chưa nhất quán\./);
   assert.match(appScript[1], /'Could not save the imported data and the rollback may be incomplete; data on this device may be inconsistent\.'/);
 });
@@ -3927,38 +3931,25 @@ test('remediation: the quota preflight is fail-safe when the probe-key pre-read 
     'the pre-existing probe-key value is untouched when the pre-read fails');
   assert.equal(state.get('K'), 'x'.repeat(10), 'real keys untouched too');
 
-  // AUDIT-1 (restore leg): if the store refuses even the RESTORE write after a
-  // successful probe, the probe string must never be left behind. This is the
-  // one deliberate exception to the P2 preservation contract above, and the
-  // test pins the WHOLE sequence: the original value is genuinely re-attempted
-  // first (restoreAttempts === 1); only when the store refuses THAT write is
-  // the app-owned scratch key deleted. Preservation is impossible here — the
-  // store just shrank below the value it already held — so deleting the probe
-  // residue is the fail-closed endpoint, not an accepted data loss: the value
-  // was read successfully (it is known app-scratch residue, not opaque data),
-  // and leaving the probe string would poison every future preflight.
+  // AUDIT-1 (restore leg), revised: the probe no longer writes onto a key that
+  // holds a value. A pre-existing probe-name value is preserved untouched and
+  // the probe goes to the next empty candidate name, so no restore is needed
+  // and no user-owned data can be deleted by a failed restore. Previously this
+  // test pinned deletion of the stored value; that expectation was data loss.
   const state2 = new Map([[PROBE, 'y'.repeat(9000)], ['K', 'x'.repeat(10)]]);
-  let restoreAttempts = 0;
-  const flakyRestore = {
+  const written = [];
+  const store2 = {
     state: state2,
     getItem: key => (state2.has(key) ? state2.get(key) : null),
-    setItem: (key, value) => {
-      if (key === PROBE) {
-        if (String(value) === 'y'.repeat(9000)) { restoreAttempts += 1; throw new Error('store shrank'); }
-        // the initial probe write also targets PROBE but with the probe
-        // string, not the original value — only the restore attempt throws
-      }
-      state2.set(key, String(value));
-    },
+    setItem: (key, value) => { written.push(key); state2.set(key, String(value)); },
     removeItem: key => { state2.delete(key); }
   };
-  const committed = app.commitStagedWrites(flakyRestore, new Map([['K', 'x'.repeat(200)]]));
+  const committed = app.commitStagedWrites(store2, new Map([['K', 'x'.repeat(200)]]));
   assert.equal(committed, true, 'the probe proved the growth fits, so the commit proceeds');
-  assert.equal(restoreAttempts, 1,
-    'the original value is genuinely re-attempted before any fallback');
-  assert.equal(state2.get('K'), 'x'.repeat(200), 'the real write succeeded');
-  assert.equal(state2.has(PROBE), false,
-    'the failed restore falls back to removeItem: no probe residue is left behind');
+  assert.equal(state2.get(PROBE), 'y'.repeat(9000), 'the pre-existing probe-name value is never overwritten');
+  assert.ok(!written.includes(PROBE), 'the probe must not write onto the occupied probe name');
+  assert.equal(state2.has(`${PROBE}.1`), false, 'the scratch candidate is removed after the probe');
+  assert.equal(state2.get('K'), 'x'.repeat(200));
 });
 
 test('rc4: showing or hiding meanings is a presentation preference, never a learning rule', () => {
@@ -4090,7 +4081,7 @@ test('rc5: every passive surface omits the gloss rather than masking it', () => 
   }
 
   // Dashboard spotlight, Settings hard-word list and the phrase bank list.
-  const dashboard = html.slice(html.indexOf('function renderDashboard('), html.indexOf('function statCard('));
+  const dashboard = html.slice(html.indexOf('function renderDashboard('), html.indexOf('let searchIndexCache = null;'));
   assert.equal((dashboard.match(/passiveGlossSegment\(/g) || []).length, 1,
     'the weak-word spotlight has exactly one way to print a gloss');
   assert.equal((dashboard.match(/escapeHtml\(item\.entry\.meaning\)/g) || []).length, 1,
@@ -4108,7 +4099,7 @@ test('rc5: every passive surface omits the gloss rather than masking it', () => 
 
   // The phrase-practice introduction exists only to print the gloss, so it is
   // skipped outright when the gloss is hidden; the phrase is then introduced.
-  const phrasePractice = html.slice(html.indexOf('function renderPhrasePractice('), html.indexOf('function examAnswerLabel('));
+  const phrasePractice = html.slice(html.indexOf('function renderPhrasePractice('), html.indexOf('function renderSettings('));
   assert.match(phrasePractice, /!phraseSession\.answered && meaningPreviewEnabled\(presentation\)/,
     'the phrase introduction is gated on the preference');
   assert.match(phrasePractice, /phraseSession\.taught\.add\(entry\.id\);/, 'a skipped phrase introduction is recorded');
@@ -4270,25 +4261,45 @@ test('rc8: proton/gluten/cholesterol glosses are fixed in data while a synthetic
   }
 });
 
+// Independent leakage detector for the rc7 check. It mirrors the documented
+// masking rule (DESIGN_LOG rc7), so it must not be stricter than production:
+//  - a multi-token headword is masked only at constituents of four or more
+//    letters, so a three-letter constituent is not an answer leak;
+//  - a single-token headword is checked in its regular inflections (3+ letters);
+//  - a headword printed as a contiguous phrase is always a leak;
+//  - only plain-ASCII surface tokens can be English answer forms; a folded
+//    Vietnamese syllable ("non" in "non trẻ", "ray" in "đường ray") is a
+//    look-alike, not a leak.
+const leakTokens = text => new Set([...String(text ?? '').matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)]
+  .map(match => match[0]).filter(token => /^[\x00-\x7F]+$/.test(token))
+  .map(token => token.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+const leakForms = token => {
+  const forms = new Set([token, `${token}s`, `${token}es`, `${token}ed`, `${token}ing`, `${token}ly`, `${token}er`, `${token}est`]);
+  if (token.endsWith('e')) { forms.add(`${token.slice(0, -1)}ing`); forms.add(`${token}d`); }
+  if (token.endsWith('us')) forms.add(`${token.slice(0, -2)}i`);
+  return forms;
+};
+function leaksEnglishAnswer(surface, word) {
+  const headTokens = [...leakTokens(word)];
+  if (!headTokens.length) return false;
+  const shownList = [...String(surface ?? '').matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)]
+    .map(match => match[0].toLowerCase()).filter(token => /^[\x00-\x7F]+$/.test(token))
+    .map(token => token.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  const shown = new Set(shownList);
+  const headWords = [...String(word ?? '').toLowerCase().matchAll(/[a-z0-9]+(?:['’][a-z0-9]+)*/g)].map(match => match[0]);
+  const isPhrase = headWords.length > 1;
+  // The headword printed as a contiguous phrase (or a whole single word) is a leak.
+  for (let i = 0; i + headWords.length <= shownList.length; i++) {
+    if (headWords.every((token, j) => shownList[i + j] === token)) return true;
+  }
+  const minimum = isPhrase ? 4 : 3;
+  return headTokens.filter(token => token.length >= minimum)
+    .some(token => [...leakForms(token)].some(form => shown.has(form)));
+}
+
 test('rc7: no generated question over the real dataset prints its answer early', () => {
-  // Independent token check (not the masking code): a prompt surface leaks
-  // when one of its whole tokens is the answer token or a regular form of it.
-  // Only plain-ASCII surface tokens can be English answer forms; a folded
-  // Vietnamese token ("thế" → "the") is a look-alike, not a leak.
-  const tokenSet = text => new Set([...String(text ?? '').matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)]
-    .map(match => match[0]).filter(token => /^[\x00-\x7F]+$/.test(token))
-    .map(token => token.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
-  const formsOf = token => {
-    const forms = new Set([token, `${token}s`, `${token}es`, `${token}ed`, `${token}ing`, `${token}ly`, `${token}er`, `${token}est`]);
-    if (token.endsWith('e')) { forms.add(`${token.slice(0, -1)}ing`); forms.add(`${token}d`); }
-    if (token.endsWith('us')) forms.add(`${token.slice(0, -2)}i`);
-    return forms;
-  };
-  const leaksAnswer = (surface, word) => {
-    const shown = tokenSet(surface);
-    return [...tokenSet(word)].filter(token => token.length >= 3)
-      .some(token => [...formsOf(token)].some(form => shown.has(form)));
-  };
+  // Independent token check (not the masking code). See leaksEnglishAnswer.
+  const leaksAnswer = leaksEnglishAnswer;
   let checked = 0;
   let clozeChecked = 0;
   for (const entry of embeddedVocabulary) {
@@ -4331,6 +4342,80 @@ test('rc7: no generated question over the real dataset prints its answer early',
   }
   assert.ok(checked > 30000, `exhaustive surface check ran (${checked})`);
   assert.equal(clozeChecked, 1, 'the one record with a usable example is cloze-checked');
+});
+
+test('rc7 detector: v1.1.0-dev1 MC4 false positive for vocabulary 6616 is cleared by the documented masking rule', () => {
+  // Reproduced in v1.1.0-dev1 RC7: "non" (Vietnamese, "young") in a
+  // distractor gloss matched the English headword "non-profit" under the old
+  // three-letter rule. The masking rule (four letters for a multi-token
+  // headword) is the responsible layer; no exception is keyed to the id.
+  const headword = embeddedVocabulary.find(entry => entry.id === '6616');
+  assert.equal(headword.word, 'non-profit');
+  const surfaces = ['3343', '4071', '4417'].map(id => {
+    const distractor = embeddedVocabulary.find(entry => entry.id === id);
+    assert.ok(distractor, `distractor ${id} exists`);
+    return maskAnswerInPrompt(distractor.meaning, headword.word);
+  });
+  assert.deepEqual(surfaces, ['mới hình thành, non trẻ', 'cây non', 'thịt cừu non']);
+  for (const surface of surfaces) assert.equal(leaksEnglishAnswer(surface, headword.word), false, surface);
+  // The correct option still names the answer in Vietnamese only.
+  assert.equal(leaksEnglishAnswer('phi lợi nhuận', headword.word), false);
+});
+
+test('rc7 detector: every genuinely leaking English surface is still caught', () => {
+  const leaks = [
+    ['Bacon is cured meat', 'streaky bacon'],
+    ['thịt bacon', 'streaky bacon'],
+    ['bắt nguồn từ (derive from); …', 'derive'],
+    ['bắt nguồn từ (derived from)', 'derive'],
+    ['tiền stimuli', 'stimulus'],
+    ['phi lợi nhuận (non-profit)', 'non-profit'],
+    ['phi lợi nhuận, non profit', 'non-profit'],
+    ['phi lợi nhuận, profit', 'non-profit'],
+    ['gia nhập, joining', 'join'],
+    ['in', 'in'],
+    ['Word for word means exactly', 'Word for word'],
+  ];
+  for (const [surface, word] of leaks) assert.equal(leaksEnglishAnswer(surface, word), true, `${surface} / ${word}`);
+});
+
+test('rc7 detector: Vietnamese syllables, substrings, and glosses without the answer are not leaks', () => {
+  const clear = [
+    ['phi lợi nhuận', 'non-profit'],
+    ['mới hình thành, non trẻ', 'non-profit'],
+    ['cây non', 'non-profit'],
+    ['đường ray, lan can', 'x-ray'],
+    ['trò vui, (for a lark); chim sơn ca', 'Word for word'],
+    ['bắt nguồn từ', 'derive'],
+    ['art gallery', 'article'],
+    ['tự do, không gò bó', 'free'],
+    ['không có sẵn', 'available'],
+    ['trăng sao', 'star'],
+  ];
+  for (const [surface, word] of clear) assert.equal(leaksEnglishAnswer(surface, word), false, `${surface} / ${word}`);
+});
+
+test('rc7 detector: regular English inflections of a single-token headword are caught', () => {
+  assert.equal(leaksEnglishAnswer('derived from the root', 'derive'), true);
+  assert.equal(leaksEnglishAnswer('he is joining us', 'join'), true);
+  assert.equal(leaksEnglishAnswer('two stimuli', 'stimulus'), true);
+});
+
+test('rc7: MC4 correct option is unique and no distractor prints the answer for the exact v1.1.0-dev1 pairs', () => {
+  // Deterministic reproduction of the failing condition: the masked option
+  // text for each flagged pair is checked directly, and the correct option
+  // stays the single correct, unique text.
+  const headword = embeddedVocabulary.find(entry => entry.id === '6616');
+  const item = { vocab: headword, progress: createInitialProgress('6616', 0) };
+  const question = generateQuestion(item, embeddedVocabulary, EXERCISE_TYPES.MC4);
+  assert.ok(!question.unavailable, '6616 MC4 is available');
+  assert.equal(question.options.filter(option => option.correct).length, 1, 'one correct option');
+  assert.equal(question.options.find(option => option.correct).text, 'phi lợi nhuận');
+  const texts = question.options.map(option => normalize(option.text));
+  assert.equal(new Set(texts).size, texts.length, 'no duplicate option text');
+  for (const option of question.options) {
+    if (!option.correct) assert.equal(leaksEnglishAnswer(option.text, headword.word), false, option.text);
+  }
 });
 
 test('rc7: typed spelling still detects a shared-gloss ambiguity behind a masked prompt', () => {
@@ -4597,7 +4682,7 @@ test('the exam copy never promises 100% scoring and always shows the real covera
   assert.doesNotMatch(source, /enabled for 100% full-denominator scoring/, 'the practice intro must not claim 100%');
   assert.match(source, /\$\{scorableTotal\}\/\$\{questionTotal\} câu chấm được/, 'the catalogue counts the scorable items from the records');
   assert.match(source, /only the items whose stored key can actually answer them are graded/, 'the English catalogue explains the same rule');
-  assert.match(source, /language === 'en' \? 'Reference transcription/, 'the catalogue warning itself is bilingual, not dictionary-dependent');
+  assert.match(source, /(?:language === 'en'|isEnglish\(\)) \? 'Reference transcription/, 'the catalogue warning itself is bilingual, not dictionary-dependent');
   assert.match(source, /Mẫu số \(câu chấm được\)/, 'the summary labels the denominator as the scorable count');
   assert.match(source, /Không chấm được/, 'the summary reports how many items cannot be scored');
   assert.match(source, /coveragePercentage/, 'the summary surfaces the coverage percentage');

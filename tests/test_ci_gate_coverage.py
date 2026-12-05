@@ -99,9 +99,12 @@ class CiGateCoverageTests(unittest.TestCase):
         Round 5 shipped two new suites and added them to `ci.yml` only, so the
         deploy workflow would have passed while skipping them.
         """
-        files = sorted(path.name for path in (ROOT / "tests").glob("*.test.js"))
-        self.assertGreater(len(files), 5)
-        for name in ("ci.yml", "deploy.yml"):
+        js_files = sorted(path.name for path in (ROOT / "tests").glob("*.test.js"))
+        mjs_files = sorted(path.name for path in (ROOT / "tests").glob("*.test.mjs"))
+        self.assertGreater(len(js_files), 5)
+        # ci.yml must run every Node suite, .js and .mjs alike. deploy.yml keeps its
+        # established .js scope; .mjs suites are gated by ci.yml.
+        for name, files in (("ci.yml", js_files + mjs_files), ("deploy.yml", js_files)):
             path = ROOT / ".github" / "workflows" / name
             self.assertTrue(path.exists(), f"{name} must exist")
             commands = node_test_commands(path.read_text(encoding="utf-8"))
@@ -143,7 +146,11 @@ class CiGateCoverageTests(unittest.TestCase):
         """
         anchor_start = CI.index("paths: &ci-paths")
         anchor = CI[anchor_start:CI.index("DEPLOY_HOLD", anchor_start)]
-        for required in (".github/workflows/**", "scripts/scan_workflow_injection.mjs"):
+        # Phase A: the app is built from src/ and the gates read tests/ and the mutation script;
+        # a change to any of them must start CI, on both triggers (they share this anchor).
+        for required in (".github/workflows/**", "scripts/scan_workflow_injection.mjs",
+                         "src/**", "scripts/build_app.py", "scripts/mutation_critical_paths.mjs",
+                         "scripts/validate_module_graph.py", "tests/**"):
             self.assertIn(required, anchor,
                           f"the shared ci-paths anchor must include {required} so a scanner-only or new-workflow change runs CI")
         push_start = CI.index("push:")
@@ -161,8 +168,10 @@ class CiGateCoverageTests(unittest.TestCase):
                     if "Node test suites" in line), None)
         self.assertIsNotNone(row, "the checklist must keep a Node test-suite row")
         pairs = re.findall(r"`([\w.-]+)` \(`([\d,]+)`\)", row.split("|")[2])
-        named = {f"{name}.test.js" for name, _ in pairs}
+        # The generator names each suite by its full file name (.test.js or .test.mjs).
+        named = {name for name, _ in pairs}
         files = {path.name for path in (ROOT / "tests").glob("*.test.js")}
+        files |= {path.name for path in (ROOT / "tests").glob("*.test.mjs")}
         self.assertEqual(sorted(files - named), [],
                          "these Node suites exist but the checklist row does not name them: "
                          + ", ".join(sorted(files - named)))
@@ -174,8 +183,10 @@ class CiGateCoverageTests(unittest.TestCase):
         # The per-suite numbers must match the tests the files actually declare, or a
         # suite can gain a test while the row (and its total) stays stale.
         for suite, count in pairs:
-            source = (ROOT / "tests" / f"{suite}.test.js").read_text(encoding="utf-8")
-            declared = len(re.findall(r"^test\(", source, flags=re.MULTILINE))
+            source = (ROOT / "tests" / suite).read_text(encoding="utf-8")
+            # Conditional declarations such as `(yamlParse ? test : test.skip)(...)` run in CI and
+            # are counted; the parser-less run only skips them.
+            declared = len(re.findall(r"^(?:test|\(\w+ \? test : test\.skip\))\(", source, flags=re.MULTILINE))
             self.assertEqual(int(count.replace(",", "")), declared,
                              f"the checklist says {suite} has {count} tests; the file declares {declared}")
         # A hand-installed `.venv` is not a reproducible instruction.

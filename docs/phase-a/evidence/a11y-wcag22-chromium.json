@@ -1,0 +1,540 @@
+{
+  "tool": "axe-core",
+  "axeVersion": "4.14.0",
+  "tags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa",
+    "wcag22aa"
+  ],
+  "states": [
+    {
+      "label": "learn home classic/light",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "learn session classic/light",
+      "violations": 0,
+      "incomplete": 2,
+      "incompleteRules": [
+        "color-contrast",
+        "label-content-name-mismatch"
+      ]
+    },
+    {
+      "label": "exam catalogue classic/light",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "exam setup classic/light",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "exam execution classic/light",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "settings classic/light",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "learn home classic/dark",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "learn session classic/dark",
+      "violations": 0,
+      "incomplete": 2,
+      "incompleteRules": [
+        "color-contrast",
+        "label-content-name-mismatch"
+      ]
+    },
+    {
+      "label": "exam catalogue classic/dark",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "exam setup classic/dark",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "exam execution classic/dark",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "settings classic/dark",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "learn home modern/light",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "learn session modern/light",
+      "violations": 0,
+      "incomplete": 2,
+      "incompleteRules": [
+        "color-contrast",
+        "label-content-name-mismatch"
+      ]
+    },
+    {
+      "label": "exam catalogue modern/light",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "exam setup modern/light",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "exam execution modern/light",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "settings modern/light",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "learn home modern/dark",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "learn session modern/dark",
+      "violations": 0,
+      "incomplete": 2,
+      "incompleteRules": [
+        "color-contrast",
+        "label-content-name-mismatch"
+      ]
+    },
+    {
+      "label": "exam catalogue modern/dark",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "exam setup modern/dark",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "exam execution modern/dark",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "settings modern/dark",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "reflow 320px learn",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "reflow 320px exams",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "reflow 320px settings",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    }
+  ],
+  "nonText": [
+    {
+      "label": "learn home classic/light",
+      "kind": "control-border",
+      "target": "#priority-size",
+      "ratio": 4.59
+    },
+    {
+      "label": "learn home classic/light",
+      "kind": "control-border",
+      "target": "#priority-minutes",
+      "ratio": 4.59
+    },
+    {
+      "label": "learn home classic/light",
+      "kind": "toggle-track",
+      "target": "#priority-timed",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "control-border",
+      "target": "#language-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "control-border",
+      "target": "#theme-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "control-border",
+      "target": "#size-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "control-border",
+      "target": "#settings-size",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "control-border",
+      "target": "#settings-minutes",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "toggle-track",
+      "target": "#keys-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "toggle-track",
+      "target": "#settings-timed",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "toggle-track",
+      "target": "#telemetry-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "learn home classic/dark",
+      "kind": "control-border",
+      "target": "#priority-size",
+      "ratio": 5.24
+    },
+    {
+      "label": "learn home classic/dark",
+      "kind": "control-border",
+      "target": "#priority-minutes",
+      "ratio": 5.24
+    },
+    {
+      "label": "learn home classic/dark",
+      "kind": "toggle-track",
+      "target": "#priority-timed",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "control-border",
+      "target": "#language-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "control-border",
+      "target": "#theme-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "control-border",
+      "target": "#size-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "control-border",
+      "target": "#settings-size",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "control-border",
+      "target": "#settings-minutes",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "toggle-track",
+      "target": "#keys-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "toggle-track",
+      "target": "#settings-timed",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "toggle-track",
+      "target": "#telemetry-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "learn home modern/light",
+      "kind": "control-border",
+      "target": "#priority-size",
+      "ratio": 4.98
+    },
+    {
+      "label": "learn home modern/light",
+      "kind": "control-border",
+      "target": "#priority-minutes",
+      "ratio": 4.98
+    },
+    {
+      "label": "learn home modern/light",
+      "kind": "toggle-track",
+      "target": "#priority-timed",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "control-border",
+      "target": "#language-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "control-border",
+      "target": "#theme-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "control-border",
+      "target": "#size-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "control-border",
+      "target": "#settings-size",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "control-border",
+      "target": "#settings-minutes",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "toggle-track",
+      "target": "#keys-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "toggle-track",
+      "target": "#settings-timed",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "toggle-track",
+      "target": "#telemetry-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "learn home modern/dark",
+      "kind": "control-border",
+      "target": "#priority-size",
+      "ratio": 4.94
+    },
+    {
+      "label": "learn home modern/dark",
+      "kind": "control-border",
+      "target": "#priority-minutes",
+      "ratio": 4.94
+    },
+    {
+      "label": "learn home modern/dark",
+      "kind": "toggle-track",
+      "target": "#priority-timed",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "control-border",
+      "target": "#language-setting",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "control-border",
+      "target": "#theme-setting",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "control-border",
+      "target": "#size-setting",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "control-border",
+      "target": "#settings-size",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "control-border",
+      "target": "#settings-minutes",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "toggle-track",
+      "target": "#keys-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "toggle-track",
+      "target": "#settings-timed",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "toggle-track",
+      "target": "#telemetry-setting",
+      "ratio": 4.94
+    }
+  ],
+  "keyboard": [
+    {
+      "presses": 150,
+      "distinctStops": 27,
+      "maxConsecutiveOnSameStop": 0,
+      "stopsWithoutVisibleFocus": 0
+    }
+  ],
+  "reflow": [
+    {
+      "view": "learn",
+      "viewport": 320,
+      "scroll": 320,
+      "client": 320
+    },
+    {
+      "view": "exams",
+      "viewport": 320,
+      "scroll": 320,
+      "client": 320
+    },
+    {
+      "view": "settings",
+      "viewport": 320,
+      "scroll": 320,
+      "client": 320
+    }
+  ],
+  "reducedMotion": [
+    {
+      "view": "learn",
+      "offenders": 0
+    }
+  ],
+  "positiveControl": {
+    "target-size": true,
+    "color-contrast": true,
+    "button-name": true,
+    "focus-indicator": true
+  },
+  "incompleteTotal": 31
+}

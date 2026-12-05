@@ -1,0 +1,482 @@
+# Chuyên Anh — v1.1.0 Decisions (revision 2)
+
+**Product:** Chuyên Anh — offline flashcard and grade-10 specialised English entrance-exam practice
+**Repository:** `https://github.com/coderunknow/Chuyen-Anh`
+**Source:** PR #102 planning package (`arena/f399620a-chuyen-anh`, not modified). Corrections and this revision: PR #103 (`arena/fd7bda2b-chuyen-anh`), `docs/v1.1.0/`. Status: planning only. No production change.
+
+Entry types, each labelled:
+
+- **USER DECISION** — stated by the owner (answer number cited).
+- **AGENT DECISION** — delegated to the coding agent (answers 67, 79). Evidence is cited and the gate is named.
+- **OWNER INPUT NEEDED** — the owner must decide, and the entry says what it blocks. Only items that block work are owner-input entries. Anything that does not block work has a default that applies if the owner does not answer.
+- **RESOLVED BY EVIDENCE** — a former owner question answered by research or measurement.
+
+**Source-coverage note (rev 4):** owner answers 2–38 are not in the supplied record. Answer 80 was supplied as a question with no answer. Nothing is attributed to either. Answers 39–79 are recorded verbatim in `evidence/OWNER_ANSWERS_RECORD.md`. Answers 58, 63, 66 and 70 ARE recorded and mapped in the traceability matrix. The D > C > A selection is recorded without descriptions (DP-27).
+
+---
+
+> **Labels used in this package.** *Owner decided*: the owner answered (see `evidence/OWNER_ANSWERS_RECORD.md`). *Owner requirement*: a recorded owner answer or standing instruction. *Delegated*: the owner asked the agent to research and decide; the result is still a proposal until its evidence is recorded. *Proposal*: an agent recommendation that the owner has not approved; it is not a product commitment. *Unanswered / unresolved*: a question with no answer; nothing is inferred.
+
+## Summary table
+
+| ID | Decision | Type | Status (rev 2) | Blocks | Default if unanswered |
+|---|---|---|---|---|---|
+| DP-01 | PR #90 | USER | Keep open, as it is | nothing | Remains open and unmodified |
+| DP-02 | Windows signing route and spend | OWNER spend | Research done; spend needs approval | Public signed Windows release only | Unsigned internal builds with SmartScreen disclosure; no spend |
+| DP-03 | Windows framework (Tauri 2) | AGENT | Conditional on Windows prototype (D0) | Windows pipeline (D3) | Tauri 2; Electron only if WebView2 limits are measured |
+| DP-04 | Android device model, OS, RAM | OWNER info | Open | Device-specific acceptance only | Acceptance on the best available device, recorded as such |
+| DP-05 | Accounts and opt-in sync in scope | USER scope; AGENT design | In scope; mandatory-gated (DP-19) | F gates | Per-class sync rules (DP-23) |
+| DP-05a | Exam-result sync | RESOLVED BY EVIDENCE + AGENT | Resolved (rev 2): see entry | nothing | Scores and history synced under sync opt-in; item answers under a separate toggle, off by default |
+| DP-06 | (consolidated into DP-02) | — | — | — | — |
+| DP-07 | CEFR default learning levels (answer 67, delegated) | AGENT analysis | Open: B2 + C1 is the shipped baseline, not an approved final decision; recommendation after CQ-01 evidence | C2 default change only | Current shipped default (B2 + C1) |
+| DP-08 | Simple definition + advanced usage note | USER (answer 65) | In scope | C2 | — |
+| DP-09 | IELTS, TOEFL, VSTEP in scope | USER scope; AGENT feasibility | In scope; gated by C7 | C7/C8 content | Metadata and links only |
+| DP-09a | External-exam sources and rights | RESOLVED (research) + OWNER confirmation | Candidate sources recommended; owner confirms only rights they hold | C8 content for a given source | Link-only for every source |
+| DP-10 | Mock modes (three) | USER (answer 60) | In scope | C5 | — |
+| DP-11 | Performance budgets | AGENT | Measurement-first; provisional | B5 | Provisional budgets, reported not enforced |
+| DP-12 | Single file vs modular | AGENT by benchmark | Provisional: keep single file in Phase B; benchmark B6 before any change | B6 | Single file |
+| DP-13 | JavaScript vs TypeScript | AGENT by evaluation | Provisional: no TypeScript in v1.1.0 Phase B; re-evaluate after B6 | B6 | JavaScript |
+| DP-14 | Native packages per platform | AGENT; OWNER spend | Feasibility and non-distributable prototypes allowed now | D5 | Targets recorded as not shipped |
+| DP-14a | Apple Developer enrolment | OWNER spend | Research and non-distributable prototypes allowed; enrolment needs approval (rev 2) | D5 macOS/iOS public distribution | No enrolment; macOS/iOS not shipped |
+| DP-15 | Auto-update: notify, user installs | USER (answer 44) | Decided | — | — |
+| DP-16 | Exam Engine profiles | USER (answer 59); AGENT design | In scope | C4 | — |
+| DP-17 | UX prototype direction (answer 69) | USER requirement; OWNER choice | Exam-setup prototypes built and measured; other flows not yet built; NOT selected by owner | B2 | Owner decides; if unanswered, B2 starts with the Classic/Studio redesign tokens only, not a layout |
+| DP-18 | Gamification and personalisation controls | USER (answers 71–73); AGENT defaults | In scope; defaults off | E1 | Defaults off |
+| DP-19 | Release-blocking status of E and F | OWNER (no recorded answer) | AGENT RECOMMENDATION — OWNER APPROVAL PENDING; not a settled decision | Release gate only | Until approved: the recommended split (roadmap §7) is applied as a proposal; approved scope is not removed |
+| DP-20 | Answers 2–38 (not supplied) and answer 80 (question supplied, no answer) | OWNER | 2–38 unavailable; 80 unanswered; answers 58, 63, 66, 70 are recorded | Rows marked UNAVAILABLE in the traceability matrix | Not inferred |
+| DP-27 | Meaning of the D > C > A selection | OWNER clarification | UNRESOLVED; descriptions of A, C, D not supplied | Nothing blocked; priority statement applied as recorded | Engineering priority statement applies; no mapping invented |
+| DP-28 | Owner requirement vs agent proposal | AGENT classification; OWNER approval for optional proposals | Classification in PRODUCT_SPEC §9; optional proposals await approval | Proposal-only features | Not built unless approved |
+| DP-21 | Stress tests (76); migration precondition (77) | USER (declined) | Decided; rev 2 clarifies gates | — | — |
+| DP-22 | Structure (78); agent prototyping (79) | USER | Decided | — | — |
+| DP-23 | Sync conflict rules per data class | AGENT (rev 2) | Recommendation; gate F0 prototype | F2 | Per-class rules below |
+| DP-24 | Scheduler replacement | AGENT (rev 2) | Post-release unless evidence exists | E4 | No scheduler change |
+| DP-25 | Telemetry retention wording | USER instruction | Decided: keep corrected text; no scheduled purge | — | — |
+| DP-26 | School field and school filter | AGENT proposal (rev 2) | Proposal only; not a requirement | C1 schema, C6 filter | Optional field; no school filter unless the metadata exists |
+| DP-28 | Requirement vs proposal classification | AGENT; OWNER approval for optional items | Classified (see section) | Proposal features | Not built unless approved |
+| DP-29 | Desktop and cloud as one product (clarification 2) | OWNER | UNANSWERED | — | Assumption not approved |
+| DP-30 | Meaning of v1.1.0-dev1 (clarification 3) | OWNER | UNANSWERED | — | No version change |
+| DP-31 | Phrase bank vs no-new-headwords (answer 66) | OWNER | CONFIRMED (2026-12-03) within stated limits | CQ-03 | Phrase entries only; no headwords |
+| DP-32 | Phonetic-gloss deletion rule (answer 64) | OWNER | CONFIRMED (2026-12-03) within stated limits; option D not applied | CQ-02 | Deletions logged |
+
+---
+
+## DP-01 — PR #90: keep open (USER DECISION, recorded)
+
+**Status:** Decided. Owner answer, verbatim: "Keep it as it".
+**Action:** PR #90 stays OPEN and unmodified. No close, no merge, no branch change from any planning PR.
+**Technical context (informational):** PR #90 (head `arena/fc6ec3be-chuyen-anh`, `b609997`) is OPEN, `mergeStateStatus: DIRTY`. Its intent is covered by merged PR #91 (`d9731a2`). Its diff is not redundant with `main`: 24 files, 186 insertions, 1,667 deletions. It removes release-gate functions from `scripts/app_release_gate.py`, hardcodes `version == 'v1.0.0'`, and deletes `audit/v100/stable-rebuild/` evidence. Any future merge needs a separate review (risk R-01).
+
+---
+
+## DP-02 — Windows distribution and code-signing route
+
+**USER INPUT:** answer 40D (agent proposes the executable type after comparison); answer 41 (native packages across platforms where feasible; `.msi` sub-question not explicitly answered; `.msi` evaluated under standing correction F); 42 (agent determines OS compatibility after checking the framework); 43 (research code signing first; costs documented before spending).
+
+**AGENT RESEARCH (rev 2):**
+- Build outputs with Tauri 2: NSIS `-setup.exe` (objective; cross-buildable from Linux or macOS). WiX `.msi` is evaluated (PL-06; Windows host only). A portable build is an agent proposal only.
+- Minimum OS: Windows 10 (Tauri 2 platform table). WebView2 is preinstalled on Windows 11; older systems install it through the installer (bootstrapper needs internet; an offline installer is much larger). Windows 10 install testing is needed before the floor is claimed.
+- Signing options (costs as previously cited; re-verify before purchase): Microsoft Store MSIX (free individual registration; Store re-signs); Azure Artifact Signing (about USD 10/month, eligibility restricted); OV certificate (about USD 200–400/year); EV certificate (about USD 300–600/year; no instant SmartScreen bypass since 2024); unsigned (USD 0; SmartScreen warning, must be disclosed). Certificates are limited to 459 days since 2026-02-27.
+
+**What is allowed now (no owner approval needed):** a Windows prototype, NSIS and portable builds from a local build (prototype only; no release), unsigned internal test builds with SmartScreen disclosure.
+**What needs owner approval:** any purchase, any signing credential, any public signed release.
+
+**OWNER INPUT NEEDED (blocks public signed release only):** choose the signing route when the release is near. Default: unsigned release with disclosure, or Store distribution if the owner chooses it.
+
+---
+
+## DP-03 — Windows desktop framework (AGENT DECISION, conditional)
+
+**Decision (provisional):** Tauri 2 with WebView2.
+**Gate:** D0 Windows prototype builds and runs the app offline; the D3 install, launch, and uninstall tests pass on a tested Windows version.
+**Fallback:** Electron only if a measured WebView2 limitation blocks the app; WebView2-native only if the Rust toolchain is judged unacceptable for CI.
+**Risk:** the Rust toolchain adds CI complexity (R-07).
+
+---
+
+## DP-04 — Android test device (OWNER INPUT NEEDED, non-blocking)
+
+**USER INPUT:** answer 74: a low-end Android device is available. Its model, Android version (API level), and RAM are not supplied and must not be invented.
+**Blocks:** only device-specific performance baseline and Android package acceptance. Web work, the TWA build, and the desktop work are not blocked.
+**Default:** acceptance on the closest available device, with the actual model and API level recorded in the test report.
+
+---
+
+## DP-05 — Accounts and cloud sync: IN v1.1.0 SCOPE (optional, opt-in)
+
+**Status:** In scope. Release class: mandatory-gated (DP-19 recommendation; roadmap §7). Gating is allowed; deferral is not.
+
+**USER DECISIONS:**
+- Answer 48: accounts are not mandatory; sign-in exists only for sync.
+- Answer 50: reuse the existing Supabase and Vercel infrastructure, after an audit, with a clear rollback.
+- Answer 51: sync covers all meaningful user data.
+- Answer 53: export all data; delete account and cloud data; sign out of all devices; sync status and history.
+- Answer 54 (privacy principles): no real name or date of birth unless needed; no answer content or looked-up words sent without a published purpose and appropriate consent; users can view, export, delete; diagnostics opt-in and default off; strict access control on account data.
+
+**AGENT DECISIONS:**
+- Sign-in: methods chosen by agent research (answer 49E; ACC-02). Email, Google and passkey are candidates, not decisions. Validate against the current Supabase Auth documentation before building (`(unverified)`).
+- Conflict handling: per data class (DP-23). Last-write-wins is **not** the universal strategy. Corrects the earlier rule that LWW by `updatedAt` was the candidate.
+- Local-first: local storage is authoritative when sync is off, paused, or failing.
+
+**Gate:** F0 prototype (data model and two-device tests) before F2 implementation; F5 infrastructure audit before any cloud write path ships.
+
+---
+
+## DP-05a — Exam-result sync (RESOLVED BY EVIDENCE + AGENT, rev 2)
+
+**Question (previous revision):** should exam results and history be synced at all? It was left open.
+
+**Resolution:** answer 51 already covers "all meaningful user data", and exam results and history are meaningful user data. The fundamental question is therefore answered. Answer 54 adds a limit for answer content.
+
+- **Synced under sync opt-in (with category disclosure):** attempt ID, exam profile, date and time, section scores, total score, scoring-policy version, timing used, mode and filters used. These are learning records.
+- **Synced only under a separate toggle, off by default:** per-item answers, written responses, and any free text. Answer 54 requires explicit consent for answer content.
+- **Never synced:** embedded exam content (read-only), telemetry, real name, date of birth.
+
+**Genuine limitations, documented, not owner questions:**
+- Written responses can contain personal information; the separate toggle and deletion path (answer 53) are the mitigation.
+- Scores from unofficial or unverified papers must be labelled as application-calculated when synced, so another device cannot mistake them for official results.
+
+**Owner override:** the owner may narrow this at any time; the default above applies until then. It does not block F0 or F2 work.
+
+---
+
+## DP-06 — (consolidated into DP-02)
+
+---
+
+## DP-07 — CEFR default learning levels (answer 67, delegated; OPEN)
+
+**Status:** open. B2 + C1 is the shipped baseline. It is not an owner-approved final decision.
+**Evidence (probe `evidence/audit/audit_probe_results.json`):** 8,928 senses; evidence classes source_supported 3,174, disputed 2,238, editorial_estimate 1,846, cross_validated 1,670; 1,945 need independent validation.
+**Agent recommendation (pending evidence):** keep the baseline; review the 2,238 disputed and 1,846 editorial senses before any change (TASK CQ-01). A C2 default change requires the same evidence.
+**Gate:** Phase C2 before any default change (answer 67).
+
+---
+
+## DP-08 — English definitions: simple definition AND advanced usage note
+
+**USER DECISION (answer 65):** each sense has a simple English definition and an advanced usage note.
+**AGENT STYLE:** learner's-dictionary style. The advanced note covers register, collocations, common errors, and exam relevance; sourced or labelled editorial.
+**Preserve:** valid Vietnamese glosses are not destroyed. Invented phonetic substitutes are removed or flagged, never replaced by invention (answer 64).
+**Gate:** Phase C2, before editing definitions at scale. No new headwords.
+
+---
+
+## DP-09 — IELTS, TOEFL, VSTEP: IN v1.1.0 SCOPE (gated)
+
+**USER DECISIONS:** answer 55 (IELTS Academic and General Training; research TOEFL, VSTEP and similar exams); answer 56 (four IELTS skills; simulation mode; drop Writing if it cannot be done reliably, and state why); answer 57 (for copyrighted material, metadata and source links are acceptable where redistribution is not permitted); answer 59 (a separate profile per exam system).
+
+**AGENT FEASIBILITY (C7):** content availability and redistribution rights, validity, scoring reliability, feedback quality, copyright, cost, maintenance. Sources recommended in DP-09a.
+**IELTS Writing (rev 2):** excluded unless reliable scoring or feedback can be justified. Automated writing scores are never presented as authoritative. The C7 report records the exact reason and the alternative (for example, guided self-assessment with model answers from the official samples, labelled as such).
+**Gate:** C7 report before any external content is added.
+
+---
+
+## DP-09a — External-exam sources and rights (RESOLVED BY RESEARCH; owner confirms only rights it holds)
+
+**Separation (rev 2):**
+- **Approved scope (USER):** IELTS Academic and General Training (four skills, simulation); TOEFL; VSTEP; other exams only when feasible (answers 55–59).
+- **Sources and distribution rights (RESEARCH):** the agent researched candidate sources; each is classed by its rights position.
+
+| Exam | Candidate source (research, accessed 2026-12-03) | Official? | Distribution position (agent recommendation) |
+|---|---|---|---|
+| IELTS | ielts.org "sample test questions": Academic and General Training, all four skills, answer keys, transcripts, Writing samples with examiner comments | Yes (IELTS owners) | Link and metadata only; redistribution terms not verified |
+| IELTS | British Council IELTS familiarisation test and IELTS Ready (free account) | Yes | Link only; account terms not reviewed |
+| IELTS | Cambridge IELTS sample papers | Yes (publisher) | Link only; copyright held by publisher |
+| TOEFL | ETS TOEFL iBT free practice test, practice sets (Reading, Listening, Writing, Speaking), paper-edition test zip | Yes (ETS) | Link only; ETS terms not verified for redistribution |
+| VSTEP | University-published sample tests (for example Cần Thơ University, which is local to the user; Hà Nội University of Languages and International Studies; Đồng Tháp University) | Institution-published; not the ministry | Link only until each institution's terms are confirmed |
+| VSTEP | Commercial collections (for example a 20-mock-test book) | Publisher-published | Not used: copyright and provenance unclear |
+
+**What the owner confirms (DP-09a, non-blocking):** only where the owner holds a licence or written permission for a specific source. Otherwise every source is link-only. The agent does not seek permission on the owner's behalf and does not spend money to acquire materials.
+
+**Unverified:** IELTS moved to computer delivery in 2026 according to a third-party summary; this was not checked against an official notice and does not change the scope decision.
+
+---
+
+## DP-10 — Mock-exam composition (USER requirement: three modes)
+
+**USER DECISION (answer 60):** three modes, all required: (1) random questions from multiple papers; (2) composition by skill and difficulty; (3) composition preserving the authentic structure and ratios of a real exam.
+**AGENT RULES (all three):** source question IDs; no duplicate question within a mock; per-section timing; score as earned over the scorable denominator; exempt items excluded from the denominator; labelled "tự tổng hợp / assembled from practice papers — not an official paper"; provenance per item (`CONTENT_QUALITY_PLAN.md` §9).
+**Gate:** Phase C5 before the feature ships.
+
+---
+
+## DP-11 — Performance budgets (AGENT DECISION, measurement-first)
+
+**Status:** Provisional. Budgets in `PERFORMANCE_AUDIT.md` are placeholders, reported, not enforced.
+**Evidence added (rev 2):** data payload breakdown and parse cost (`evidence/benchmarks/results/payload_breakdown.json`); cold ready median 832 ms (p95 945; committed baseline, n=10) and 1121.5 ms (p95 1262) in an earlier run; the environments differ.
+**Rules:** do not claim Node RSS proves browser memory; do not optimise on file size alone; set budgets from measured desktop and low-end device values.
+**Gate:** Phase B5.
+
+---
+
+## DP-12 — Architecture: single file vs modular source (AGENT DECISION by benchmark)
+
+**USER INPUT:** the owner's architecture answer allows multiple modules or files (product table; answer 39 asks the agent to research and propose; answer 47 asks the agent to decide on performance, offline, and deployability grounds).
+
+**EVIDENCE (rev 2):** 97.0% of `index.html` is embedded data (vocabulary 55.7%, exam 38.3%, phrases 2.9%); 2.6% is the application script. Parsing the embedded JSON takes a median of about 51 ms (sum of block medians) in desktop Chromium, against cold ready of about 820–1,120 ms. The remainder is not decomposed yet.
+
+**Consequence:** modularising code does not address the measured payload, and the code-parse cost is small. A structural change needs a measured benefit that is not yet shown.
+
+**Provisional decision:** keep the single file through Phase B. Re-open only with B6 evidence. The B6 benchmark must include data-delivery options (lazy-loaded data, service-worker-cached data chunks), because these address the payload directly. Those options change the offline and single-file contract, so they need the static-app rule update and an explicit justification.
+
+**Gate:** B6, before any production restructuring.
+
+---
+
+## DP-13 — Language: JavaScript or TypeScript (AGENT DECISION by evaluation)
+
+**USER INPUT:** answer 46: TypeScript for suitable modules if the agent shows benefit and migration cost.
+
+**Evidence (rev 2):** no build step exists; the application script is 2.6% of the payload, so type-checking would cover a small part of the bytes but the largest logic surface. TypeScript would need a build step and a runtime-neutral output. No TypeScript benefit has been measured in this revision.
+
+**Provisional decision:** no TypeScript in Phase B. Re-evaluate in B6 if a modular build is adopted. Type checking through JSDoc and `tsc --noEmit` is a lower-cost option to evaluate there.
+
+---
+
+## DP-14 — Native packaging across platforms (AGENT DECISION; OWNER approves spend)
+
+**USER INPUT:** answer 41 (native packages across platforms where feasible); answer 45 (agent chooses the Android product with lowest RAM and highest stability); answer 43 (research cost first).
+
+| Platform | Product | Build host | Notes | Cost or gate |
+|---|---|---|---|---|
+| Android | TWA APK/AAB (Bubblewrap or PWABuilder), recommended | Any | Reuses the web app; Chrome updates the engine | USD 25 one-time Play fee; eligibility; HTTPS and assetlinks; owner approval to publish |
+| Android (alt.) | Tauri 2 Android | Any with SDK and NDK | Native wrapper; heavier | Only if TWA is blocked (D6) |
+| Windows | NSIS `.exe` (objective); WiX `.msi` (evaluated); portable (proposal) | `.msi` on Windows; `.exe` cross-buildable | Tauri 2; WebView2 | DP-02 |
+| macOS | `.app` / `.dmg` | macOS with Xcode | Notarisation needed outside the App Store | DP-14a |
+| Linux | AppImage, `.deb`, `.rpm` | Linux | webkit2gtk-4.1; unsigned by default | No cost |
+| iOS | IPA | macOS with Xcode | Developer membership; provisioning; highest maintenance | DP-14a |
+
+**Decision points:** Phase D, per platform, before its pipeline is built.
+
+---
+
+## DP-14a — Apple Developer enrolment (OWNER spend; research allowed now) (rev 2)
+
+**Change from previous revision:** the previous entry blocked all Apple work. Revised.
+
+**Allowed now without approval:** research on requirements; a feasibility write-up; non-distributable prototype builds on a macOS host if one is available; an unsigned local test build.
+**Requires owner approval:** enrolling in the Apple Developer Program (listed at USD 99/year; `(unverified)` current terms, re-verify before any spend); notarised or public distribution; iOS provisioning and distribution.
+**Blocks:** D5 macOS and iOS public distribution only.
+**Default:** no enrolment; macOS and iOS recorded as not shipped with reasons.
+
+---
+
+## DP-15 — Automatic updates: notify, user downloads, install after permission
+
+**USER DECISION (answer 44):** the app notifies; the user downloads; the app may install only after the user grants permission.
+**AGENT SPEC:** SHA-256 verification before install; no silent installation; a failed or interrupted update does not leave the app unusable; per-platform rollback path. Web: service-worker lifecycle. Android: website updates need no new package; wrapper updates do. Windows: notify, download, then install on permission.
+**Gate:** Phase D4 (release-blocking).
+
+---
+
+## DP-16 — Exam Engine profiles (USER requirement, AGENT design)
+
+**USER DECISION (answer 59):** one Exam Engine serving multiple exam systems; scoring, timer, question types, and grading policy are separate per profile. Examples: Chuyên Anh grade 10 (sections per entrance exam), IELTS Academic (Listening, Reading, Writing, Speaking), IELTS General Training (its own structure), VSTEP and TOEFL (format as verified). Profiles are not one shared scoring system.
+**AGENT DESIGN:** declarative profile records (sections, question types, timer policy, scoring policy, exemption rules, provenance requirements). The existing `gradeExamQuestion` stays the protected path for Chuyên Anh; new profiles sit beside it.
+**Gate:** Phase C4 (engine core) before a second profile is added (C8).
+
+---
+
+## DP-17 — UX prototypes and redesign direction (AGENT PRODUCES; OWNER CHOOSES)
+
+**USER DECISIONS:** answer 69: the agent proposes 2–3 prototypes to reduce scrolling; answer 68: keep Classic and Studio, redesigned.
+
+**Built and measured (rev 2):** three interactive prototypes of the exam setup screen (`docs/v1.1.0/evidence/prototypes/`): stacked form (A), two-column (B), stepper (C). Identical controls and content; placement of explanatory content is the same (below the controls). Measured with the same two tasks at 390×844 and 1280×800 (`evidence/benchmarks/results/prototype_tasks.json`):
+
+| Prototype | axe WCAG 2.2 AA violations | Interactions per task | Keyboard-only completes | Scroll needed (both viewports) |
+|---|---|---|---|---|
+| A stacked form | 0 | 3 | yes (7–8 key presses) | 0 px |
+| B two-column | 0 | 3 | yes (10–11 key presses) | 0 px |
+| C stepper | 0 | 6 | yes (16–17 key presses) | 0 px |
+
+**Interpretation and limits:** these are structural measurements (n = 1 per configuration), not user studies, and not timing benchmarks. Manual keyboard and screen-reader testing is not covered and is still required (B4). Scroll depends on where explanatory content sits. An exploratory run (not saved as a results file) placed the same content above the controls: scroll needed then ranged from 396 to 1,060 px across the three layouts.
+
+**AGENT RECOMMENDATION:** prototype A for exam setup (fewest interactions, equal scroll, lowest keyboard effort). Keep the stepper as an optional mobile flow only if the owner wants guided steps.
+
+**OWNER INPUT NEEDED (blocks B2 for the exam setup screen only):** choose A, B, C, or a combination. Default: prototype A.
+
+---
+
+## DP-18 — Gamification and personalisation controls
+
+**USER DECISIONS:**
+- Answer 71: rewards follow genuine recall, not answer volume; animation is purposeful, not decoration.
+- Answer 72: no over-gamification. No rewards for spamming practice; no daily-streak pressure; XP not shown as a skill level. Each component has its own toggle.
+- Answer 73: personalisation may go deep (forgetting, recurring mistakes, false mastery, scheduler changes), but any change needs evidence that the new scheduler is better, and the learner keeps control.
+
+**AGENT DECISION:** each component is independently toggleable; defaults off unless evidence supports on.
+**Limit:** no real learner-usage data exists in the repository (DP-24).
+**Gate:** Phase E1 (toggles) and E3 (signals).
+
+---
+
+## DP-19 — Release-blocking status of Phases E and F (OWNER INPUT NEEDED, with recommendation) (rev 2)
+
+**Context:** answers 1 and 73 list personalisation and gamification improvements as goals. The release status of E and F was never confirmed.
+
+**Recommendation (roadmap §7; revised in revision 4):**
+- Release-blocking: A, B, C1–C6, D1–D4.
+- Mandatory-gated (in scope; deferral not allowed by owner instruction): C7–C8 (IELTS, TOEFL, VSTEP), F1–F5 (accounts and sync).
+- Optional (owner may approve shipping v1.1.0 without them): D5, E1–E3.
+- Post-release: E4 (scheduler change).
+
+**Conflict found in revision 4:** the rev-2 recommendation placed C7–C8 and F1–F5 in a class that could move to v1.1.x. That contradicts the owner instruction that sync, IELTS, TOEFL and VSTEP are in v1.1.0 scope (gating allowed; deferral not). The recommendation above removes that deferral. The owner still decides whether E1–E3 and D5 are release-blocking.
+
+**Justification:** the core learning product is offline and needs neither accounts nor sync. F carries the highest privacy and infrastructure risk; E4 cannot be justified without learner data (DP-24). Marking every feature as blocking would couple the core release to unproven or infrastructure-dependent work. No feature is removed from scope.
+
+**Decision needed:** confirm or change the split before the release-readiness gate (roadmap §10.3). **Default if unanswered:** the recommended split applies.
+
+---
+
+## DP-20 — Answers not in the supplied record (OWNER INPUT NEEDED; does not block planning)
+
+- **Answers 2–38:** not in the supplied record. Nothing is attributed to them and no value is inferred.
+- **Answer 80:** the question was supplied; no answer was given. Nothing is inferred.
+- **Answers 58, 63, 66, 70:** RECORDED. They are no longer part of this item.
+- **Action:** the owner supplies answers 2–38 and 80 if they exist. Rows marked UNAVAILABLE in the traceability matrix stay so until then.
+
+---
+
+## DP-21 — Items the owner declined or did not approve
+
+- **Answer 76 (extra test scenarios):** the owner declined the listed stress scenarios (RAM full, storage full, network loss mid-sync, two tabs editing, very large backup import, hundreds of questions, many-hour sessions, abrupt close during save). They are not requirements. Narrowly scoped functional tests for each approved feature are still required.
+- **Answer 77 (migration as merge precondition):** the owner declined making v1.0.0 data migration a mandatory precondition for merging unrelated work. Rev 2 applies this: no migration gate. What remains required is in roadmap §8.4 (functional correctness on an empty store, export and validated import, a tested migration for each schema change this release makes, no silent deletion, rollback).
+
+---
+
+## DP-22 — Document structure and agent autonomy (USER DECISIONS)
+
+- Answer 78: the nine-document structure is approved. The supporting evidence folder (`docs/v1.1.0/evidence/`) is not a planning document.
+- Answer 79: the agent may choose technology and build prototypes and benchmarks, provided production is untouched.
+
+---
+
+## DP-23 — Sync conflict rules per data class (AGENT DECISION, rev 2)
+
+**Replaces:** the previous candidate of last-write-wins by `updatedAt` for the whole sync scope.
+
+| Data class | Rule | Reason |
+|---|---|---|
+| Review and learning events | Append-only; client-generated event ID; idempotent upload; server deduplicates by ID | Two offline devices can each record real reviews; overwriting one loses history |
+| Exam attempts and results | Write-once after submission; immutable attempt ID; a correction is a new record that references the original | Results are historical records; overwriting changes what the learner did |
+| Favourites and flags | Set with add and remove tombstones (add-wins for concurrent add and remove, or the rule chosen in F0) | Set semantics; last-write-wins can drop an add made on the other device |
+| Scheduler state (per card) | Derived: rebuilt by replaying the review events for that card | Avoids two devices overwriting the same state |
+| Preferences and settings | Per-field last-write-wins with a hybrid logical clock | Single-value fields where the last explicit choice is the right answer |
+| Anything not classified above | Not synced until classified | Prevents silent overwrite |
+
+**Gate:** F0 two-device tests (offline edits on both devices, then reconnect). Revise the table if the tests show a loss.
+
+---
+
+## DP-24 — Scheduler replacement (AGENT DECISION, rev 2)
+
+**Decision:** no scheduler replacement in v1.1.0. E4 is post-release unless its evidence exists.
+**Reason:** the repository contains no real learner-usage data; an improvement cannot be shown offline by simulation alone. Answer 73 requires evidence.
+**Allowed in v1.1.0:** the personalisation signals in E3, which are explainable and dismissible, and a simulation harness (E0) that compares the schedulers offline and reports the result as simulation.
+
+---
+
+## DP-25 — Telemetry retention (USER instruction)
+
+**Decision:** keep the corrected privacy text; no scheduled purge. Purge happens on accepted reports, at most once an hour, as the code does. A scheduled purge is new infrastructure and is not added without a new owner decision.
+**Source:** Phase A (PR #103) and the owner's instruction recorded in the session.
+
+---
+
+## DP-26 — School field and school filter (AGENT PROPOSAL, rev 2)
+
+**Status:** proposal only. No owner answer was found that requires a school field. Earlier revisions listed `school` as a required metadata field and the school filter as an owner requirement; that origin could not be traced and is withdrawn as a requirement.
+**Proposal:** an optional `school` field in the C1 schema, filled only where the source states it. The school filter appears only when that metadata exists for at least one paper; otherwise it is not shown. Missing values show `unknown`.
+**Gate:** owner confirmation that the field and filter should exist. Until then the field is optional and the filter is not a release requirement.
+
+---
+
+## DP-27 — Meaning of the D > C > A selection (OWNER CLARIFICATION; UNRESOLVED)
+
+- **Recorded:** the owner selected `D > C > A`.
+- **Not in the supplied record:** the descriptions of options A, C and D, and the answer to the later clarification about whether this ordered major product reform, content expansion and quality gates.
+- **Treatment:** preserved in the ledger. No mapping is applied. The engineering priority statement (stability and correctness; technical-debt reduction; architecture and modularity; performance; UX and accessibility) is applied to every workstream instead.
+- **Blocks:** nothing. Do not treat the clarification as approved.
+
+## DP-28 — Owner requirements versus agent proposals (CLASSIFICATION)
+
+Each item is one of: **Owner requirement** (traceable to a recorded answer), **Agent recommendation** (engineering judgement, not an owner requirement), or **Optional proposal** (needs owner approval before build).
+
+| Item | Class | Source |
+|---|---|---|
+| `school` metadata and school filter | Optional proposal | Not traced to a recorded answer; DP-26 |
+| Separate control to disable automatic submission on timer expiry | Optional proposal | Answer 61 requires auto-submit; a separate off switch is not in the record |
+| Portable Windows package as an extra format | Agent recommendation (answer 40D) | The owner delegated the executable type to the agent; the portable build is an agent proposal pending comparison |
+| Default states of gamification components | Agent recommendation (defaults off) | Answer 72 requires independent toggles; the default is a recommendation |
+| "No new exercise types" restriction | UNSOURCED — not adopted | No recorded answer found in the supplied record; not treated as owner-approved |
+| Filter combinations (year, location, skill, question type) | Agent recommendation | Not traced to a recorded answer |
+| 2020-onward archive coverage | Owner requirement | Answer 58 |
+
+---
+
+## DP-29 — Desktop and cloud as parts of one product (CLARIFICATION 2; UNANSWERED)
+
+- **Question supplied:** must one account share progress across Web, Android and Windows while still working offline?
+- **Current planning assumption (not an owner decision):** accounts are optional and sync is in v1.1.0 scope (answers 48, 51). Offline study is the baseline for every platform.
+- **Blocks:** nothing now; it affects F2 design and the D-phase packaging order. Do not treat the assumption as approved.
+
+## DP-30 — Meaning of `v1.1.0-dev1` (CLARIFICATION 3; UNANSWERED)
+
+- **Question supplied:** `v1.1.0-dev1` as the first candidate version, with no tag, release or deployment.
+- **Standing instruction:** no tags, releases or deployments; `APP_VERSION` stays `v1.0.0`.
+- **Blocks:** nothing. Any version string change needs an owner decision.
+
+## DP-31 — Phrase bank expansion versus the no-new-headwords rule (CONFIRMED BY OWNER, 2026-12-03)
+
+- **Owner confirmation, within these limits:** phrase entries may be added; vocabulary headwords may not be added; idioms and phrasal verbs take priority.
+- **Owner answer basis:** answer 66A and the standing no-new-headwords rule.
+- **Blocks:** nothing. CQ-03 implements this confirmed scope.
+
+## DP-32 — Phonetic-style glosses and option D (CONFIRMED BY OWNER, 2026-12-03)
+
+- **Owner confirmation, within these limits:**
+  1. Keep Vietnamese terms that are natural and real.
+  2. Delete a phonetic gloss or an invented gloss when no natural Vietnamese term corresponds to it.
+  3. Do not apply the question's option D (keep standardised terms and add explanations) unless the owner selects it. It was not selected.
+- **Owner answer basis:** answer 64 (the owner's own deletion rule).
+- **Implementation:** CQ-02 logs every deletion with its source and can revert it. No deletion is made without the log.
+- **Blocks:** nothing beyond CQ-02 execution.
+
+---
+
+## Decision log (summary)
+
+| ID | Type | Status | Decision needed by | Notes |
+|---|---|---|---|---|
+| DP-01 | USER | Keep open | — | No action by planning PRs |
+| DP-02 | USER + AGENT; OWNER spend | Research done | Before a public signed release | No spend without approval |
+| DP-03 | AGENT, conditional | Provisional | D0 prototype | |
+| DP-04 | OWNER info | Open, non-blocking | D2 device acceptance | |
+| DP-05 | USER scope; AGENT design | In scope | F0 and F2 gates | |
+| DP-05a | Resolved | Resolved (rev 2) | — | Override possible |
+| DP-07 | AGENT | Settled | C2 | |
+| DP-08 | USER + AGENT | In scope | C2 | |
+| DP-09 | USER scope; AGENT | In scope, gated | C7 | |
+| DP-09a | Research + OWNER confirmation | Candidates recommended | C8, per source | Link-only default |
+| DP-10 | USER | In scope | C5 | |
+| DP-11 | AGENT | Provisional | B5 | |
+| DP-12 | AGENT by benchmark | Provisional: single file | B6 | Payload evidence |
+| DP-13 | AGENT by evaluation | Provisional: JavaScript | B6 | |
+| DP-14 | AGENT; OWNER spend | Feasibility allowed | D5 | |
+| DP-14a | OWNER spend | Research allowed; enrolment needs approval | D5 macOS/iOS | Rev 2 |
+| DP-15 | USER | Decided | D4 | |
+| DP-16 | USER + AGENT | In scope | C4 | |
+| DP-17 | USER + OWNER choice | Prototypes measured; owner chooses | B2 (exam setup) | Default A |
+| DP-18 | USER + AGENT | In scope; defaults off | E1 | |
+| DP-19 | OWNER | Recommendation given | Release-readiness gate | Default: recommended split |
+| DP-20 | OWNER | Not in source | Traceability rows | |
+| DP-21 | USER | Decided | — | Rev 2 clarifies |
+| DP-22 | USER | Decided | — | |
+| DP-23 | AGENT | Recommendation | F0 | Replaces universal LWW |
+| DP-24 | AGENT | Post-release | E4 | |
+| DP-25 | USER | Decided | — | Telemetry text |
+| DP-26 | AGENT proposal | Proposal only | C1, C6 | School field optional |
+
+---
+
+**End of decisions.** Related: `ROADMAP_V1.1.0.md`, `ARCHITECTURE_PROPOSAL_V1.1.0.md`, `PRODUCT_SPEC_V1.1.0.md`, `RISK_REGISTER.md`, `evidence/REQUIREMENTS_TRACEABILITY.md`.

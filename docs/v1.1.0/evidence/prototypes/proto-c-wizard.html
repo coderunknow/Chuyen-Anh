@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype C: stepper</title><link rel="stylesheet" href="common.css"></head>
+<body><header><h1>Chuyên Anh — Exam setup (prototype C, stepper)</h1></header>
+<main>
+<form id="setup" onsubmit="return false">
+<section class="card" data-step="1" aria-labelledby="s1"><h2 id="s1" style="font-size:1.05rem">Step 1 of 4: profile</h2>
+<label><input type="radio" name="profile" id="p-chuyen" value="chuyen-anh" checked> Chuyên Anh grade 10</label>
+<label><input type="radio" name="profile" id="p-ielts-a" value="ielts-academic"> IELTS Academic</label>
+<label><input type="radio" name="profile" id="p-ielts-g" value="ielts-gt"> IELTS General Training</label>
+<label><input type="radio" name="profile" id="p-toefl" value="toefl"> TOEFL iBT</label>
+<label><input type="radio" name="profile" id="p-vstep" value="vstep"> VSTEP</label>
+
+<p><button type="button" class="nav next" data-next>Next</button></p>
+<section class="card" aria-labelledby="intro-h"><h2 id="intro-h" style="font-size:1.05rem">About exam practice</h2>
+<p>Exam practice lets you choose a profile, a mock mode and a timer before you start. Each mock is labelled by its source and is never presented as an official paper.</p>
+<p>Papers come from the local archive. Items with unknown provenance are shown with an explicit badge.</p>
+<p>Scores are application-calculated and are not official. Read the scoring note before you start a timed mock.</p>
+<p>Your last attempts are listed below for reference. Open one to review its answers and explanations.</p></section>
+<section class="card" aria-labelledby="notes-h"><h2 id="notes-h" style="font-size:1.05rem">Notes on timing</h2>
+<p>Authentic timing follows the selected profile. A custom duration and the disabled option are available below.</p>
+<p>Pause and resume are available during a timed mock. Automatic submission at expiry can be turned off.</p></section>
+<section class="card" aria-labelledby="recent-h"><h2 id="recent-h" style="font-size:1.05rem">Recent attempts</h2><ul>
+<li>Attempt 1 — 2026-11-02 — 18/25</li><li>Attempt 2 — 2026-11-05 — 21/25</li><li>Attempt 3 — 2026-11-08 — 19/25</li><li>Attempt 4 — 2026-11-12 — 22/25</li><li>Attempt 5 — 2026-11-15 — 17/25</li><li>Attempt 6 — 2026-11-19 — 23/25</li><li>Attempt 7 — 2026-11-22 — 20/25</li><li>Attempt 8 — 2026-11-26 — 24/25</li><li>Attempt 9 — 2026-11-29 — 21/25</li><li>Attempt 10 — 2026-12-01 — 22/25</li></ul></section>
+</section>
+<section class="card" data-step="2" hidden aria-labelledby="s2"><h2 id="s2" style="font-size:1.05rem">Step 2 of 4: mock mode</h2>
+<label><input type="radio" name="mode" id="mode-random" value="random"> Random across papers</label>
+<label><input type="radio" name="mode" id="mode-skill" value="skill"> By skill and difficulty</label>
+<label><input type="radio" name="mode" id="mode-authentic" value="authentic"> Authentic structure</label>
+<p><button type="button" class="nav" data-back>Back</button> <button type="button" class="nav next" data-next>Next</button></p></section>
+<section class="card" data-step="3" hidden aria-labelledby="s3"><h2 id="s3" style="font-size:1.05rem">Step 3 of 4: timer</h2>
+<label for="timer">Timer</label><select id="timer"><option value="authentic">Authentic duration</option><option value="custom">Custom</option><option value="off">Off</option></select>
+<p><button type="button" class="nav" data-back>Back</button> <button type="button" class="nav next" data-next>Next</button></p></section>
+<section class="card" data-step="4" hidden aria-labelledby="s4"><h2 id="s4" style="font-size:1.05rem">Step 4 of 4: start</h2>
+<p>Review your choices, then start. Scores are application-calculated, not official.</p>
+<p><button type="button" class="nav" data-back>Back</button> <button type="button" class="primary" id="start">Start mock</button></p>
+<p class="status" id="status" role="status"></p></section>
+</form></main>
+<script>
+const steps=[...document.querySelectorAll('[data-step]')];let cur=0;
+const show=i=>{steps.forEach((s,j)=>s.hidden=j!==i);cur=i;};
+document.querySelectorAll('[data-next]').forEach(b=>b.addEventListener('click',()=>show(Math.min(cur+1,steps.length-1))));
+document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>show(Math.max(cur-1,0))));
+document.getElementById('start').addEventListener('click',()=>{
+  const m=document.querySelector('input[name=mode]:checked');
+  document.body.dataset.started=m?'true':'false';
+  document.getElementById('status').textContent=m?'Mock started':'Choose a mode first';
+});
+</script></body></html>
