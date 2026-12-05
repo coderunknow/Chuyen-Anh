@@ -1,22 +1,22 @@
 {
   "schema": 1,
   "build": "index.html",
-  "buildSha256": "b168ed0cf3d5f2209e6630a20ea30aebafd70a412e3c81a6d14e9e3c2ce774b0",
-  "buildBytes": 23825263,
+  "buildSha256": "56fcc8aaa63a6b6f639c5158f9bad743f5437e47ac86ad7599a430c23f38caac",
+  "buildBytes": 23825481,
   "entries": [
     {
       "path": "index.html",
-      "sha256": "b168ed0cf3d5f2209e6630a20ea30aebafd70a412e3c81a6d14e9e3c2ce774b0",
-      "bytes": 23825263,
+      "sha256": "56fcc8aaa63a6b6f639c5158f9bad743f5437e47ac86ad7599a430c23f38caac",
+      "bytes": 23825481,
       "generator": "scripts/build_app.py",
       "generatorSha256": "84e0e1e3243ff1ee6c105af710bc0728f33f864b495a6029085c0c6e9b880e4d",
       "inputs": [
         "src",
         "scripts/build_app.py"
       ],
-      "inputsSha256": "56b4822a61ab126f9ef2f4028d4ca33e661e3111cb267e3d1d96ebea08d968f3",
-      "buildSha256": "b168ed0cf3d5f2209e6630a20ea30aebafd70a412e3c81a6d14e9e3c2ce774b0",
-      "buildBytes": 23825263
+      "inputsSha256": "9b289564a57f14d04cdd22e74a0b4ec71eefe155af1013c3f80cbfe6a2211d58",
+      "buildSha256": "56fcc8aaa63a6b6f639c5158f9bad743f5437e47ac86ad7599a430c23f38caac",
+      "buildBytes": 23825481
     },
     {
       "path": "docs/perf/PERF_BASELINE_PHASE_A.json",

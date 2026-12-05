@@ -20,6 +20,7 @@
   "storage/learner-import.js",
   "domain/phrases.js",
   "ui/format.js",
+  "ui/confetti.js",
   "exam/archive.js",
   "exam/answer-keys.js",
   "exam/rubric-grading.js",
