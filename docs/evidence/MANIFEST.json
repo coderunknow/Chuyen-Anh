@@ -46,17 +46,17 @@
     },
     {
       "path": "docs/perf/PERF_EXAM_SOAK_PHASE_A.json",
-      "sha256": "113d1664e14653967699a243e9f094666e9a32d858a05a4b83025d94f8c1c855",
-      "bytes": 17484,
+      "sha256": "03823cbee0815e68446f9ce7836458929432987bfcd343bccebff2046b97bece",
+      "bytes": 9770,
       "generator": "scripts/perf_exam_soak.mjs",
-      "generatorSha256": "ebf948abcd4a705633c823fa48b0215a1e690cbbccfb7602bf7d28ebf713d007",
+      "generatorSha256": "87a632590b229e9d2f893a9a25fad2806005e95b9c4dd95fefd15ec0657d6e7f",
       "inputs": [
         "scripts/perf_exam_soak.mjs",
         "scripts/heap_snapshot_diff.mjs"
       ],
-      "inputsSha256": "17ff54f9f937b824c9e3dbdc372f5063c7e232fadc62b0fa381049c2e12bc06e",
-      "buildSha256": null,
-      "buildBytes": null
+      "inputsSha256": "80fce5627f8dd17c18c76070973c8837e985ebd9be623b28459ac4ea85b8ec48",
+      "buildSha256": "56fcc8aaa63a6b6f639c5158f9bad743f5437e47ac86ad7599a430c23f38caac",
+      "buildBytes": 23825481
     },
     {
       "path": "docs/phase-a/evidence/a11y-wcag22-chromium.json",

@@ -1,0 +1,1 @@
+{"variant":"locator_click_only","cycles":60,"baseHeapMb":27.16,"samples":[{"cycle":20,"heapAfterGcMb":27.69,"docNodes":3266,"listeners":366},{"cycle":40,"heapAfterGcMb":27.73,"docNodes":3266,"listeners":366},{"cycle":60,"heapAfterGcMb":27.76,"docNodes":3266,"listeners":366}]}

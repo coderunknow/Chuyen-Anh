@@ -78,18 +78,37 @@ async function openPaper(page, paper) {
   }
   await page.locator('[data-view="exams"]').click();
   await page.locator('#exam-search').fill(paper.search);
-  await page.locator('#exam-list').waitFor({ timeout: 30000 });
+  await waitVisible(page, '#exam-list', 30000);
   await page.locator(`[data-exam-open="${paper.id}"]`).click();
   // A practice already in progress for this paper opens on its questions; otherwise start it.
-  await page.locator('#exam-practice-start, #exam-current-question-heading').first().waitFor({ timeout: 30000 });
+  await waitVisible(page, '#exam-practice-start, #exam-current-question-heading', 30000);
   if (await page.locator('#exam-practice-start').count()) await page.locator('#exam-practice-start').click();
-  await page.locator('#exam-current-question-heading').waitFor({ timeout: 30000 });
+  await waitVisible(page, '#exam-current-question-heading', 30000);
 }
 
 // Real mouse click on a visible, enabled control. Returns two in-page timings from the trusted click event:
 //   dispatch: click event timestamp -> end of event dispatch (all listeners, bubble phase at window);
 //   frame:    click event timestamp -> the first animation frame requested after dispatch.
 // Returns null when the control is absent or disabled (nothing was measured, so nothing is counted).
+// Readiness wait for re-rendered elements, polled inside the page.
+// Playwright's waitForSelector / locator.waitFor keep matched elements referenced in
+// the utility world; with views that re-render, that kept each old search view's DOM
+// alive (docs/perf/MEMORY_ANALYSIS.md: about 1,500 DOM nodes per cycle with waitForSelector, flat without).
+// Visibility here is "has client rects", the same condition used for the clicks.
+// Timeouts are unchanged from the waits they replace.
+async function waitVisible(page, selector, timeout, { attached = false } = {}) {
+  await page.evaluate(({ selector, timeout, attached }) => new Promise((resolve, reject) => {
+    const started = performance.now();
+    const check = () => {
+      const found = [...document.querySelectorAll(selector)].some(node => attached || node.getClientRects().length > 0);
+      if (found) { resolve(true); return; }
+      if (performance.now() - started > timeout) { reject(new Error(`timeout waiting for ${selector}`)); return; }
+      setTimeout(check, 50);
+    };
+    check();
+  }), { selector, timeout, attached });
+}
+
 async function inputClick(page, locator) {
   const target = locator.first();
   if (!(await target.count())) return null;
@@ -200,7 +219,7 @@ async function soak(page, cdp) {
     try {
       if (kind === 0) {
         await page.locator('[data-view="search"]').click();
-        await page.waitForSelector('#search-field:visible', { timeout: 30000 });
+        await waitVisible(page, '#search-field', 30000);
         await page.locator('#search-field').fill('ab');
         await page.locator('#search-field').fill('');
         clicks.search += 1;
@@ -295,7 +314,7 @@ async function main() {
   };
   try {
     await page.goto(url);
-    await page.waitForSelector('[data-view="exams"]', { timeout: 60000 });
+    await waitVisible(page, '[data-view="exams"]', 60000, { attached: true });
     report.examLatency = await measureExamLatency(page);
     if (SOAK_MINUTES > 0) {
       try {

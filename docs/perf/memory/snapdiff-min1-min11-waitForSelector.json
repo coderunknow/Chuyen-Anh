@@ -1,0 +1,597 @@
+{
+  "files": [
+    "/tmp/work/snap_new/minute-1.heapsnapshot",
+    "/tmp/work/snap_new/minute-11.heapsnapshot"
+  ],
+  "liveObjects": {
+    "before": 927307,
+    "after": 2110021,
+    "delta": 1182714
+  },
+  "selfSizeMB": {
+    "before": 69.51,
+    "after": 138.17,
+    "delta": 68.66
+  },
+  "detachedDom": {
+    "before": {
+      "count": 5053,
+      "sizeKB": 897.83
+    },
+    "after": {
+      "count": 56295,
+      "sizeKB": 10006.03
+    },
+    "topNamesAfter": [
+      [
+        "<button class=\"nav-button \" data-view=\"exams\">",
+        251
+      ],
+      [
+        "<button class=\"nav-button \" data-view=\"settings\">",
+        251
+      ],
+      [
+        "<button class=\"nav-button \" data-view=\"phrases\">",
+        251
+      ],
+      [
+        "<button class=\"nav-button \" data-view=\"dashboard\">",
+        251
+      ],
+      [
+        "<main class=\"content\" id=\"content\" tabindex=\"-1\">",
+        251
+      ],
+      [
+        "<input class=\"search-input\" id=\"search-field\" placeholder=\"Tìm từ hoặc nghĩa…\" aria-label=\"Tìm kiếm từ vựng\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"80\" aria-label=\"Trang 80\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"79\" aria-label=\"Trang 79\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"78\" aria-label=\"Trang 78\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"77\" aria-label=\"Trang 77\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"76\" aria-label=\"Trang 76\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"75\" aria-label=\"Trang 75\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"74\" aria-label=\"Trang 74\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"73\" aria-label=\"Trang 73\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"72\" aria-label=\"Trang 72\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"71\" aria-label=\"Trang 71\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"70\" aria-label=\"Trang 70\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"69\" aria-label=\"Trang 69\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"50\" aria-label=\"Trang 50\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"51\" aria-label=\"Trang 51\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"52\" aria-label=\"Trang 52\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"53\" aria-label=\"Trang 53\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"54\" aria-label=\"Trang 54\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"55\" aria-label=\"Trang 55\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"56\" aria-label=\"Trang 56\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"57\" aria-label=\"Trang 57\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"58\" aria-label=\"Trang 58\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"59\" aria-label=\"Trang 59\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"60\" aria-label=\"Trang 60\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"61\" aria-label=\"Trang 61\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"62\" aria-label=\"Trang 62\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"92\" aria-label=\"Trang 92\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"91\" aria-label=\"Trang 91\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"90\" aria-label=\"Trang 90\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"89\" aria-label=\"Trang 89\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"88\" aria-label=\"Trang 88\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"87\" aria-label=\"Trang 87\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"86\" aria-label=\"Trang 86\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"85\" aria-label=\"Trang 85\">",
+        249
+      ],
+      [
+        "<button class=\"btn small \" data-page=\"84\" aria-label=\"Trang 84\">",
+        249
+      ]
+    ]
+  },
+  "retainerPathToDetached": null,
+  "listenerLikeObjects": {
+    "before": 20709,
+    "after": 227733
+  },
+  "topSelfSizeGrowth": [
+    {
+      "type": "native",
+      "name": "Text",
+      "countBefore": 14264,
+      "countAfter": 151145,
+      "countDelta": 136881,
+      "sizeDeltaKB": 9624.45
+    },
+    {
+      "type": "native",
+      "name": "blink::ShareableElementData",
+      "countBefore": 14921,
+      "countAfter": 163833,
+      "countDelta": 148912,
+      "sizeDeltaKB": 9324.73
+    },
+    {
+      "type": "native",
+      "name": "blink::UniqueElementData",
+      "countBefore": 2815,
+      "countAfter": 29374,
+      "countDelta": 26559,
+      "sizeDeltaKB": 2904.89
+    },
+    {
+      "type": "native",
+      "name": "blink::EventTargetData",
+      "countBefore": 5069,
+      "countAfter": 56144,
+      "countDelta": 51075,
+      "sizeDeltaKB": 2793.16
+    },
+    {
+      "type": "native",
+      "name": "V8EventListener",
+      "countBefore": 5169,
+      "countAfter": 56925,
+      "countDelta": 51756,
+      "sizeDeltaKB": 2021.72
+    },
+    {
+      "type": "native",
+      "name": "ShadowRoot",
+      "countBefore": 971,
+      "countAfter": 10732,
+      "countDelta": 9761,
+      "sizeDeltaKB": 1677.67
+    },
+    {
+      "type": "native",
+      "name": "blink::BasicHeapVector<blink::internal::HeapCollectionType::kGCed, cppgc::internal::BasicMember<blink::RegisteredEventLi",
+      "countBefore": 5150,
+      "countAfter": 56906,
+      "countDelta": 51756,
+      "sizeDeltaKB": 1617.38
+    },
+    {
+      "type": "native",
+      "name": "blink::NodeRareData",
+      "countBefore": 4782,
+      "countAfter": 51316,
+      "countDelta": 46534,
+      "sizeDeltaKB": 1546.41
+    },
+    {
+      "type": "native",
+      "name": "<slot pseudo=\"-internal-option-slot\">",
+      "countBefore": 876,
+      "countAfter": 9729,
+      "countDelta": 8853,
+      "sizeDeltaKB": 1521.61
+    },
+    {
+      "type": "closure",
+      "name": "",
+      "countBefore": 5295,
+      "countAfter": 57051,
+      "countDelta": 51756,
+      "sizeDeltaKB": 1415.2
+    },
+    {
+      "type": "native",
+      "name": "blink::HeapHashTableBacking<blink::HashTable<blink::AtomicString, blink::KeyValuePair<blink::AtomicString, cppgc::intern",
+      "countBefore": 978,
+      "countAfter": 10739,
+      "countDelta": 9761,
+      "sizeDeltaKB": 1300.38
+    },
+    {
+      "type": "native",
+      "name": "EventListener",
+      "countBefore": 5169,
+      "countAfter": 56925,
+      "countDelta": 51756,
+      "sizeDeltaKB": 1213.03
+    },
+    {
+      "type": "native",
+      "name": "<span class=\"vocab-pos\">",
+      "countBefore": 1100,
+      "countAfter": 12450,
+      "countDelta": 11350,
+      "sizeDeltaKB": 975.39
+    },
+    {
+      "type": "native",
+      "name": "<span class=\"state-pill state-new\">",
+      "countBefore": 1100,
+      "countAfter": 12450,
+      "countDelta": 11350,
+      "sizeDeltaKB": 975.39
+    },
+    {
+      "type": "native",
+      "name": "<span class=\"vocab-word\">",
+      "countBefore": 1100,
+      "countAfter": 12450,
+      "countDelta": 11350,
+      "sizeDeltaKB": 975.39
+    },
+    {
+      "type": "native",
+      "name": "<span class=\"card-cefr\">",
+      "countBefore": 1100,
+      "countAfter": 12450,
+      "countDelta": 11350,
+      "sizeDeltaKB": 975.39
+    },
+    {
+      "type": "native",
+      "name": "<div class=\"vocab-row\">",
+      "countBefore": 1100,
+      "countAfter": 12450,
+      "countDelta": 11350,
+      "sizeDeltaKB": 975.39
+    },
+    {
+      "type": "native",
+      "name": "blink::NodeRareData::DataFieldWrapper<gfx::Vector2dF>",
+      "countBefore": 3847,
+      "countAfter": 41302,
+      "countDelta": 37455,
+      "sizeDeltaKB": 877.85
+    },
+    {
+      "type": "native",
+      "name": "blink::RegisteredEventListener",
+      "countBefore": 5169,
+      "countAfter": 56925,
+      "countDelta": 51756,
+      "sizeDeltaKB": 808.69
+    },
+    {
+      "type": "native",
+      "name": "blink::MediaQueryFeatureExpNode",
+      "countBefore": 1025,
+      "countAfter": 11013,
+      "countDelta": 9988,
+      "sizeDeltaKB": 780.31
+    },
+    {
+      "type": "native",
+      "name": "SVGAnimatedLength",
+      "countBefore": 1561,
+      "countAfter": 13819,
+      "countDelta": 12258,
+      "sizeDeltaKB": 766.13
+    },
+    {
+      "type": "native",
+      "name": "<span pseudo=\"-internal-option-label-container\" aria-hidden=\"true\">",
+      "countBefore": 876,
+      "countAfter": 9729,
+      "countDelta": 8853,
+      "sizeDeltaKB": 760.8
+    },
+    {
+      "type": "object",
+      "name": "system / Context / scope @1057495",
+      "countBefore": 3586,
+      "countAfter": 40587,
+      "countDelta": 37001,
+      "sizeDeltaKB": 722.68
+    },
+    {
+      "type": "native",
+      "name": "blink::ElementAnimations",
+      "countBefore": 104,
+      "countAfter": 1012,
+      "countDelta": 908,
+      "sizeDeltaKB": 624.25
+    },
+    {
+      "type": "native",
+      "name": "blink::FlatTreeNodeData",
+      "countBefore": 1774,
+      "countAfter": 19480,
+      "countDelta": 17706,
+      "sizeDeltaKB": 553.31
+    }
+  ],
+  "topCountGrowth": [
+    {
+      "type": "native",
+      "name": "blink::ShareableElementData",
+      "countBefore": 14921,
+      "countAfter": 163833,
+      "countDelta": 148912,
+      "sizeDeltaKB": 9324.73
+    },
+    {
+      "type": "native",
+      "name": "Text",
+      "countBefore": 14264,
+      "countAfter": 151145,
+      "countDelta": 136881,
+      "sizeDeltaKB": 9624.45
+    },
+    {
+      "type": "closure",
+      "name": "",
+      "countBefore": 5295,
+      "countAfter": 57051,
+      "countDelta": 51756,
+      "sizeDeltaKB": 1415.2
+    },
+    {
+      "type": "native",
+      "name": "EventListener",
+      "countBefore": 5169,
+      "countAfter": 56925,
+      "countDelta": 51756,
+      "sizeDeltaKB": 1213.03
+    },
+    {
+      "type": "native",
+      "name": "V8EventListener",
+      "countBefore": 5169,
+      "countAfter": 56925,
+      "countDelta": 51756,
+      "sizeDeltaKB": 2021.72
+    },
+    {
+      "type": "native",
+      "name": "blink::RegisteredEventListener",
+      "countBefore": 5169,
+      "countAfter": 56925,
+      "countDelta": 51756,
+      "sizeDeltaKB": 808.69
+    },
+    {
+      "type": "native",
+      "name": "blink::BasicHeapVector<blink::internal::HeapCollectionType::kGCed, cppgc::internal::BasicMember<blink::RegisteredEventLi",
+      "countBefore": 5150,
+      "countAfter": 56906,
+      "countDelta": 51756,
+      "sizeDeltaKB": 1617.38
+    },
+    {
+      "type": "native",
+      "name": "blink::EventTargetData",
+      "countBefore": 5069,
+      "countAfter": 56144,
+      "countDelta": 51075,
+      "sizeDeltaKB": 2793.16
+    },
+    {
+      "type": "native",
+      "name": "blink::NodeRareData",
+      "countBefore": 4782,
+      "countAfter": 51316,
+      "countDelta": 46534,
+      "sizeDeltaKB": 1546.41
+    },
+    {
+      "type": "native",
+      "name": "blink::NodeRareData::DataFieldWrapper<gfx::Vector2dF>",
+      "countBefore": 3847,
+      "countAfter": 41302,
+      "countDelta": 37455,
+      "sizeDeltaKB": 877.85
+    },
+    {
+      "type": "object",
+      "name": "system / Context / scope @1057495",
+      "countBefore": 3586,
+      "countAfter": 40587,
+      "countDelta": 37001,
+      "sizeDeltaKB": 722.68
+    },
+    {
+      "type": "native",
+      "name": "blink::UniqueElementData",
+      "countBefore": 2815,
+      "countAfter": 29374,
+      "countDelta": 26559,
+      "sizeDeltaKB": 2904.89
+    },
+    {
+      "type": "native",
+      "name": "blink::HeapVectorBacking<cppgc::internal::BasicMember<blink::Node, cppgc::internal::StrongMemberTag, cppgc::internal::Di",
+      "countBefore": 1900,
+      "countAfter": 20968,
+      "countDelta": 19068,
+      "sizeDeltaKB": 434.49
+    },
+    {
+      "type": "native",
+      "name": "blink::FlatTreeNodeData",
+      "countBefore": 1774,
+      "countAfter": 19480,
+      "countDelta": 17706,
+      "sizeDeltaKB": 553.31
+    },
+    {
+      "type": "native",
+      "name": "blink::SVGLength",
+      "countBefore": 1561,
+      "countAfter": 13819,
+      "countDelta": 12258,
+      "sizeDeltaKB": 383.06
+    },
+    {
+      "type": "native",
+      "name": "SVGAnimatedLength",
+      "countBefore": 1561,
+      "countAfter": 13819,
+      "countDelta": 12258,
+      "sizeDeltaKB": 766.13
+    },
+    {
+      "type": "object",
+      "name": "system / Context / scope @1134771",
+      "countBefore": 1100,
+      "countAfter": 12450,
+      "countDelta": 11350,
+      "sizeDeltaKB": 221.68
+    },
+    {
+      "type": "native",
+      "name": "<span class=\"vocab-pos\">",
+      "countBefore": 1100,
+      "countAfter": 12450,
+      "countDelta": 11350,
+      "sizeDeltaKB": 975.39
+    },
+    {
+      "type": "native",
+      "name": "<span class=\"state-pill state-new\">",
+      "countBefore": 1100,
+      "countAfter": 12450,
+      "countDelta": 11350,
+      "sizeDeltaKB": 975.39
+    },
+    {
+      "type": "native",
+      "name": "<span class=\"vocab-word\">",
+      "countBefore": 1100,
+      "countAfter": 12450,
+      "countDelta": 11350,
+      "sizeDeltaKB": 975.39
+    },
+    {
+      "type": "native",
+      "name": "<span class=\"card-cefr\">",
+      "countBefore": 1100,
+      "countAfter": 12450,
+      "countDelta": 11350,
+      "sizeDeltaKB": 975.39
+    },
+    {
+      "type": "native",
+      "name": "<div class=\"vocab-row\">",
+      "countBefore": 1100,
+      "countAfter": 12450,
+      "countDelta": 11350,
+      "sizeDeltaKB": 975.39
+    },
+    {
+      "type": "native",
+      "name": "blink::CSSNumericLiteralValue",
+      "countBefore": 2241,
+      "countAfter": 13137,
+      "countDelta": 10896,
+      "sizeDeltaKB": 255.38
+    },
+    {
+      "type": "native",
+      "name": "blink::TreeOrderedMap",
+      "countBefore": 1044,
+      "countAfter": 11486,
+      "countDelta": 10442,
+      "sizeDeltaKB": 326.31
+    },
+    {
+      "type": "native",
+      "name": "blink::MediaQuerySet",
+      "countBefore": 1026,
+      "countAfter": 11014,
+      "countDelta": 9988,
+      "sizeDeltaKB": 234.09
+    }
+  ]
+}

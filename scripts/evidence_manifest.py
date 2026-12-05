@@ -42,8 +42,10 @@ ARTIFACTS = [
      "inputs": ["scripts/perf_protocol.mjs"], "bound": False},
     {"path": "docs/perf/PERF_TRACE_STARTUP_PHASE_A.json", "generator": "scripts/perf_trace_startup.mjs",
      "inputs": ["scripts/perf_trace_startup.mjs"], "bound": False},
+    # Bound: produced by the 30-minute run against index.html 23,825,481 bytes, byte-identical to
+    # the build recorded here (no src/ or index.html change between that run and this commit).
     {"path": "docs/perf/PERF_EXAM_SOAK_PHASE_A.json", "generator": "scripts/perf_exam_soak.mjs",
-     "inputs": ["scripts/perf_exam_soak.mjs", "scripts/heap_snapshot_diff.mjs"], "bound": False},
+     "inputs": ["scripts/perf_exam_soak.mjs", "scripts/heap_snapshot_diff.mjs"], "bound": True},
     {"path": "docs/phase-a/evidence/a11y-wcag22-chromium.json", "generator": "tests/a11y-wcag22-gate.cjs",
      "inputs": ["tests/a11y-wcag22-gate.cjs", "tests/a11y-rendered-contrast.cjs"], "bound": False},
     {"path": "docs/phase-a/evidence/mutation-critical-paths-after.json", "generator": "scripts/mutation_critical_paths.mjs",
