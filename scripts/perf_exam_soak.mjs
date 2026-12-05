@@ -1,23 +1,24 @@
 #!/usr/bin/env node
-// Exam interaction latency and long-session memory (Phase A, A3 / PERF-01 follow-up).
+// Exam interaction latency, end-to-end input latency, and long-session memory (Phase A, A3 / PERF-01).
 //
-// Two measurements, reported separately and never mixed:
-//   1. Exam turn latency: for each answer or next-question action in exam practice, the time of the
-//      synchronous click handler (`sync`) and the time until the next two animation frames (`frame`).
-//      Both are measured in the page with performance.now(), around a real element.click().
-//   2. Long-session soak: the same page runs a mixed loop (search, exam practice, learn options) for
-//      --soak-minutes. JS heap is sampled every --sample-seconds after a forced garbage collection
-//      (CDP HeapProfiler.collectGarbage + Runtime.getHeapUsage). The report gives the first and last
-//      samples, min, max, and the least-squares slope in MB per minute over all samples.
+// Measurements, reported separately:
+//   1. Exam next-question and answer latency across representative papers. Each interaction is a real
+//      mouse click (Playwright page.mouse, which goes through the browser's input pipeline), not a
+//      script-dispatched click. Latency = click event timestamp -> two animation frames later, in-page.
+//   2. Long-session soak: a mixed loop (search, exam navigation and answers, learn sessions) for
+//      --soak-minutes. Every --sample-seconds it records JS heap after forced GC (Runtime.getHeapUsage)
+//      and DOM counters (Memory.getDOMCounters: nodes, documents, JS event listeners).
+//      --snapshot-minutes M1,M2 writes heap snapshots at those minutes (for attribution, see
+//      scripts/heap_snapshot_diff.mjs) into --snapshot-dir.
 //
-// Not measured here: rendered frames on a device (DP-04), and anything outside this Chromium build.
-// Environment is recorded in the output. Nothing is invented: a measurement that cannot run is
-// reported as skipped with its reason.
+// Not measured here: rendered frames on a device (DP-04), other engines, and anything beyond this build.
+// A measurement that cannot run is reported as skipped with its reason; nothing is invented.
 //
-// Usage: node scripts/perf_exam_soak.mjs [--turns 40] [--soak-minutes 30] [--sample-seconds 60] [--json out.json]
+// Usage: node scripts/perf_exam_soak.mjs [--soak-minutes 30] [--sample-seconds 60] [--json out.json]
+//          [--snapshot-minutes 2,10] [--snapshot-dir dir] [--papers 3] [--max-questions 80]
 // Browser: BROWSER_EXECUTABLE (optional) or Playwright's bundled Chromium. Needs playwright-core.
 
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { cpus, platform, release, totalmem, arch } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -26,11 +27,19 @@ import path from 'node:path';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const flag = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
-const TURNS = Number(flag('--turns', 40));
 const SOAK_MINUTES = Number(flag('--soak-minutes', 30));
 const SAMPLE_SECONDS = Number(flag('--sample-seconds', 60));
 const JSON_OUT = flag('--json', null);
-const PAPER = '2025/thai-nguyen/so';
+const SNAPSHOT_MINUTES = String(flag('--snapshot-minutes', '')).split(',').filter(Boolean).map(Number);
+const SNAPSHOT_DIR = flag('--snapshot-dir', null);
+const PAPER_COUNT = Number(flag('--papers', 3));
+const MAX_QUESTIONS = Number(flag('--max-questions', 80));
+// Representative papers: a multiple-choice paper, a large paper, and an HTML/OCR record (warning path).
+const PAPERS = [
+  { id: '2025/thai-nguyen/so', search: 'thai nguyen', kind: 'MC, DOCX-derived' },
+  { id: '2026/dak-lak/so', search: 'dak lak', kind: 'MC, DOCX-derived' },
+  { id: '2022/binh-phuoc/so', search: 'binh phuoc', kind: 'HTML/OCR record' },
+].slice(0, PAPER_COUNT);
 
 const round = v => Math.round(v * 100) / 100;
 function summarize(values) {
@@ -59,8 +68,8 @@ async function serve() {
   return server;
 }
 
-async function openPracticeAt(page) {
-  // Leave any open practice or detail view first, so the list (and its search) is on screen.
+// Leave any open practice or detail view, then open the paper from the searched list.
+async function openPaper(page, paper) {
   for (let hop = 0; hop < 4; hop += 1) {
     const back = page.locator('#exam-practice-back:visible, #exam-detail-back:visible').first();
     if (!(await back.count())) break;
@@ -68,52 +77,74 @@ async function openPracticeAt(page) {
     await page.waitForTimeout(100);
   }
   await page.locator('[data-view="exams"]').click();
-  await page.locator('#exam-search').fill('thai nguyen');
+  await page.locator('#exam-search').fill(paper.search);
   await page.locator('#exam-list').waitFor({ timeout: 30000 });
-  await page.locator(`[data-exam-open="${PAPER}"]`).click();
+  await page.locator(`[data-exam-open="${paper.id}"]`).click();
   // A practice already in progress for this paper opens on its questions; otherwise start it.
   await page.locator('#exam-practice-start, #exam-current-question-heading').first().waitFor({ timeout: 30000 });
   if (await page.locator('#exam-practice-start').count()) await page.locator('#exam-practice-start').click();
   await page.locator('#exam-current-question-heading').waitFor({ timeout: 30000 });
 }
 
-// Times one action in the page: synchronous handler, then the next two animation frames.
-async function timedClick(page, selector) {
-  return page.evaluate(sel => new Promise(resolve => {
-    const el = document.querySelector(sel);
-    if (!el || el.disabled) { resolve(null); return; }
-    const t0 = performance.now();
-    el.click();
-    const sync = performance.now() - t0;
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve({ sync, frame: performance.now() - t0 })));
-  }), selector);
+// Real mouse click on a visible, enabled control. Returns two in-page timings from the trusted click event:
+//   dispatch: click event timestamp -> end of event dispatch (all listeners, bubble phase at window);
+//   frame:    click event timestamp -> the first animation frame requested after dispatch.
+// Returns null when the control is absent or disabled (nothing was measured, so nothing is counted).
+async function inputClick(page, locator) {
+  const target = locator.first();
+  if (!(await target.count())) return null;
+  const box = await target.boundingBox();
+  if (!box || box.width === 0 || box.height === 0) return null;
+  if (await target.isDisabled().catch(() => false)) return null;
+  await page.evaluate(() => {
+    window.__click = null;
+    if (!window.__clickListeners) {
+      window.__clickListeners = true;
+      window.addEventListener('click', event => { if (event.isTrusted) window.__click = { stamp: event.timeStamp, done: null }; }, true);
+      window.addEventListener('click', event => { if (event.isTrusted && window.__click) window.__click.done = performance.now(); }, false);
+    }
+  });
+  const pending = page.evaluate(() => new Promise(resolve => {
+    const wait = () => {
+      if (!window.__click || window.__click.done === null) { requestAnimationFrame(wait); return; }
+      const { stamp, done } = window.__click;
+      requestAnimationFrame(() => resolve({ dispatch: done - stamp, frame: performance.now() - stamp }));
+    };
+    wait();
+  }));
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  return pending;
 }
 
 async function measureExamLatency(page) {
-  const answer = { sync: [], frame: [] };
-  const next = { sync: [], frame: [] };
-  await openPracticeAt(page);
-  let answered = 0;
-  for (let step = 0; step < TURNS * 4 && answered < TURNS; step += 1) {
-    // Choose the first visible, enabled choice of the current question; otherwise move on.
-    const choice = await page.evaluate(() => {
-      const option = [...document.querySelectorAll('[data-practice-choice]')].find(el => !el.disabled && el.offsetParent !== null);
-      return option ? `[data-practice-choice="${option.dataset.practiceChoice}"]` : null;
-    });
-    if (choice) {
-      const t = await timedClick(page, choice);
-      if (t) { answer.sync.push(t.sync); answer.frame.push(t.frame); answered += 1; }
-      await page.waitForTimeout(20);
-    } else {
-      const t = await timedClick(page, '#exam-question-next');
-      if (!t) break; // last question reached: Next is disabled
-      next.sync.push(t.sync); next.frame.push(t.frame);
-      await page.waitForTimeout(20);
+  const papers = [];
+  const allNext = [];
+  for (const paper of PAPERS) {
+    await openPaper(page, paper);
+    const next = [], answer = [], nextFrame = [], answerFrame = [];
+    const total = await page.locator('[data-question-index]').count();
+    for (let step = 0; step < Math.min(total, MAX_QUESTIONS); step += 1) {
+      const choice = page.locator('[data-practice-choice]:visible:not([disabled])').first();
+      if (await choice.count()) {
+        const t = await inputClick(page, choice);
+        if (t !== null) { answer.push(t.dispatch); answerFrame.push(t.frame); }
+      }
+      const t = await inputClick(page, page.locator('#exam-question-next:visible'));
+      if (t === null) break; // last question: Next is disabled
+      next.push(t.dispatch);
+      nextFrame.push(t.frame);
+      allNext.push(t.dispatch);
     }
+    papers.push({
+      id: paper.id, kind: paper.kind, questionsInPaper: total,
+      nextQuestion: { turns: next.length, dispatchMs: summarize(next), frameMs: summarize(nextFrame) },
+      answer: { turns: answer.length, dispatchMs: summarize(answer), frameMs: summarize(answerFrame) },
+    });
   }
   return {
-    answer: { turns: answer.sync.length, sync: summarize(answer.sync), frame: summarize(answer.frame) },
-    nextQuestion: { turns: next.sync.length, sync: summarize(next.sync), frame: summarize(next.frame) },
+    method: 'real mouse input (page.mouse.click); in-page: dispatchMs = click event timestamp to end of dispatch; frameMs = click event timestamp to the first animation frame after dispatch',
+    papers,
+    nextQuestionAll: summarize(allNext),
   };
 }
 
@@ -123,23 +154,50 @@ async function heapMb(cdp) {
   return usedSize / 1048576;
 }
 
+async function domCounters(cdp) {
+  const c = await cdp.send('Memory.getDOMCounters');
+  return { documents: c.documents, nodes: c.nodes, jsEventListeners: c.jsEventListeners };
+}
+
+async function takeSnapshot(cdp, file) {
+  const chunks = [];
+  const onChunk = ({ chunk }) => chunks.push(chunk);
+  cdp.on('HeapProfiler.addHeapSnapshotChunk', onChunk);
+  await cdp.send('HeapProfiler.collectGarbage');
+  await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
+  cdp.off('HeapProfiler.addHeapSnapshotChunk', onChunk);
+  await writeFile(file, chunks.join(''), 'utf8');
+  return file;
+}
+
 async function soak(page, cdp) {
   const samples = [];
+  const snapshots = [];
   const started = Date.now();
   const deadline = started + SOAK_MINUTES * 60000;
   let nextSample = started;
+  const pendingSnapshots = [...SNAPSHOT_MINUTES].sort((a, b) => a - b);
   let cycle = 0;
-  let actions = 0;
-  const clicks = { search: 0, examNavigate: 0, examAnswer: 0, learnSession: 0, learnOption: 0, learnExit: 0, learnListMissing: 0 };
+  const clicks = { search: 0, examNavigate: 0, examAnswer: 0, learnSession: 0, learnOption: 0, learnExit: 0 };
   let failures = 0;
   const failureMessages = [];
   while (Date.now() < deadline) {
+    const minute = (Date.now() - started) / 60000;
     if (Date.now() >= nextSample) {
-      samples.push({ x: (Date.now() - started) / 60000, y: await heapMb(cdp) });
+      samples.push({ x: minute, y: await heapMb(cdp), dom: await domCounters(cdp) });
       nextSample += SAMPLE_SECONDS * 1000;
     }
+    while (pendingSnapshots.length && minute >= pendingSnapshots[0]) {
+      const m = pendingSnapshots.shift();
+      if (SNAPSHOT_DIR) {
+        await mkdir(SNAPSHOT_DIR, { recursive: true });
+        const file = path.join(SNAPSHOT_DIR, `minute-${m}.heapsnapshot`);
+        snapshots.push({ minute: round(minute), file: path.relative(ROOT, file) });
+        await takeSnapshot(cdp, file);
+      }
+    }
+    const kind = cycle % 3;
     try {
-      const kind = cycle % 3;
       if (kind === 0) {
         await page.locator('[data-view="search"]').click();
         await page.waitForSelector('#search-field:visible', { timeout: 30000 });
@@ -147,8 +205,7 @@ async function soak(page, cdp) {
         await page.locator('#search-field').fill('');
         clicks.search += 1;
       } else if (kind === 1) {
-        await openPracticeAt(page);
-        // Navigate by question buttons (not Next, which is disabled at the end) and answer the first visible choice.
+        await openPaper(page, PAPERS[cycle % PAPERS.length]);
         const total = await page.locator('[data-question-index]').count();
         for (let i = 0; i < 3 && total > 0; i += 1) {
           const index = (cycle * 7 + i * 5) % total;
@@ -159,49 +216,57 @@ async function soak(page, cdp) {
         }
       } else {
         await page.locator('[data-view="learn"]').click();
-        // An unfinished session shows its exit control; end it so a new session can start.
+        await page.waitForTimeout(100);
         if (await page.locator('#exit-session:visible').count()) { await page.locator('#exit-session').click(); clicks.learnExit += 1; }
+        await page.locator('[data-view="learn"]').click();
         const session = page.locator('[data-session="quick10"]:visible').first();
-        if (await session.count()) { await session.click(); clicks.learnSession += 1; } else clicks.learnListMissing += 1;
+        if (await session.count()) { await session.click(); clicks.learnSession += 1; }
         // Same step order as scripts/perf_protocol.mjs: introduction, option, flip, next.
         for (let i = 0; i < 12; i += 1) {
           const step = await page.evaluate(() => {
-            const vis = el => !!el && el.offsetParent !== null;
-            const option = [...document.querySelectorAll('[data-option]')].find(e => !e.disabled && vis(e));
-            if (option) return ['option', `[data-option]:not([disabled])`];
-            for (const [kind, sel] of [['intro', '#start-quiz'], ['flip', '#flip-card'], ['next', '#next-card']]) {
-              if (vis(document.querySelector(sel))) return [kind, sel];
-            }
+            const vis2 = el => !!el && el.offsetParent !== null;
+            const option = [...document.querySelectorAll('[data-option]')].find(e => !e.disabled && vis2(e));
+            if (option) return 'option';
+            for (const sel of ['#start-quiz', '#flip-card', '#next-card']) if (vis2(document.querySelector(sel))) return sel;
             return null;
           });
           if (!step) break;
-          const [kind, sel] = step;
-          if (kind === 'option') { await page.locator(sel).first().click(); clicks.learnOption += 1; }
-          else await page.locator(sel).first().click();
+          if (step === 'option') { await page.locator('[data-option]:not([disabled])').first().click(); clicks.learnOption += 1; }
+          else await page.locator(step).first().click();
           await page.waitForTimeout(100);
         }
       }
-      actions += 1;
     } catch (error) {
       failures += 1;
-      if (failureMessages.length < 5) failureMessages.push(`${(cycle % 3) === 0 ? 'search' : (cycle % 3) === 1 ? 'exam' : 'learn'}: ${String(error.message).split('\n')[0].slice(0, 160)}`);
+      if (failureMessages.length < 5) failureMessages.push(`${['search', 'exam', 'learn'][kind]}: ${String(error.message).split('\n')[0].slice(0, 160)}`);
       if (failures > 20) throw error;
     }
     cycle += 1;
     await page.waitForTimeout(500);
   }
-  samples.push({ x: (Date.now() - started) / 60000, y: await heapMb(cdp) });
+  const endMinute = (Date.now() - started) / 60000;
+  while (pendingSnapshots.length && endMinute >= pendingSnapshots[0]) {
+    const m = pendingSnapshots.shift();
+    if (SNAPSHOT_DIR) {
+      await mkdir(SNAPSHOT_DIR, { recursive: true });
+      const file = path.join(SNAPSHOT_DIR, `minute-${m}.heapsnapshot`);
+      snapshots.push({ minute: round(endMinute), file: path.relative(ROOT, file) });
+      await takeSnapshot(cdp, file);
+    }
+  }
+  samples.push({ x: endMinute, y: await heapMb(cdp), dom: await domCounters(cdp) });
   const ys = samples.map(s => s.y);
   return {
-    minutes: round((Date.now() - started) / 60000),
+    minutes: round(endMinute),
     cycles: cycle,
-    actions,
+    actions: cycle - failures,
     clicks,
     actionFailures: failures,
     actionFailureSamples: failureMessages,
     heapMb: { first: round(ys[0]), last: round(ys[ys.length - 1]), min: round(Math.min(...ys)), max: round(Math.max(...ys)) },
-    slopeMbPerMinute: slope(samples),
-    samples: samples.map(s => ({ minute: round(s.x), heapMb: round(s.y) })),
+    slopeMbPerMinute: slope(samples.map(s => ({ x: s.x, y: s.y }))),
+    samples: samples.map(s => ({ minute: round(s.x), heapMb: round(s.y), dom: s.dom })),
+    snapshots,
   };
 }
 
@@ -215,7 +280,6 @@ async function main() {
   const url = `http://127.0.0.1:${server.address().port}`;
   const executablePath = process.env.BROWSER_EXECUTABLE || undefined;
   const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), args: ['--no-sandbox'], headless: true });
-  const version = browser.version();
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
   const pageErrors = [];
@@ -223,20 +287,24 @@ async function main() {
   const cdp = await context.newCDPSession(page);
   const report = {
     environment: {
-      browser: `Chromium ${version}`, node: process.version, platform: platform(), release: release(), arch: arch(),
+      browser: `Chromium ${browser.version()}`, node: process.version, platform: platform(), release: release(), arch: arch(),
       cpu: cpus()[0]?.model ?? 'unknown', cpus: cpus().length, totalMemoryMb: Math.round(totalmem() / 1048576),
       executable: executablePath ?? 'playwright bundled', note: 'sandbox, not a device (DP-04)',
     },
-    parameters: { turns: TURNS, soakMinutes: SOAK_MINUTES, sampleSeconds: SAMPLE_SECONDS, paper: PAPER },
+    parameters: { soakMinutes: SOAK_MINUTES, sampleSeconds: SAMPLE_SECONDS, papers: PAPERS, maxQuestions: MAX_QUESTIONS, snapshotMinutes: SNAPSHOT_MINUTES },
   };
   try {
     await page.goto(url);
     await page.waitForSelector('[data-view="exams"]', { timeout: 60000 });
     report.examLatency = await measureExamLatency(page);
-    try {
-      report.soak = await soak(page, cdp);
-    } catch (error) {
-      report.soakError = String(error.message).split('\n')[0].slice(0, 300);
+    if (SOAK_MINUTES > 0) {
+      try {
+        report.soak = await soak(page, cdp);
+      } catch (error) {
+        report.soakError = String(error.message).split('\n')[0].slice(0, 300);
+      }
+    } else {
+      report.soak = { skipped: '--soak-minutes 0' };
     }
   } finally {
     report.pageErrors = pageErrors;
