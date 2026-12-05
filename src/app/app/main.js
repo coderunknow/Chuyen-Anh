@@ -1702,7 +1702,7 @@ export async function createApp(root) {
             <div class="flashcard-head-actions">
               <span class="card-cefr" role="group" aria-label="${language === 'en' ? 'CEFR level of the sense being studied' : 'Mức CEFR của nghĩa đang học'}">${entryCefrBadgesHtml(deck.find(entry => entry.id === item.vocab.id) || item.vocab, cefrSelection)}</span>
               <span class="state-pill state-${escapeHtml(item.progress.state)}">${escapeHtml(stateLabel(item.progress.state))}</span>
-              <button class="fav ${flaggedHere ? 'active' : ''}" id="favorite-card" aria-label="${flaggedHere ? 'Bỏ yêu thích' : 'Thêm yêu thích'}" aria-pressed="${flaggedHere}"><span aria-hidden="true">${flaggedHere ? '★' : '☆'}</span></button>
+              <button class="fav ${flaggedHere ? 'active' : ''}" id="favorite-card" aria-pressed="${flaggedHere}"><span aria-hidden="true">${flaggedHere ? '★' : '☆'}</span><span class="visually-hidden">${flaggedHere ? 'Bỏ yêu thích' : 'Thêm yêu thích'}</span></button>
               <button class="flag ${flagged.has(item.vocab.id) ? 'active' : ''}" id="flag-card" aria-label="${flagged.has(item.vocab.id) ? 'Bỏ đánh dấu từ khó' : 'Đánh dấu từ khó'}" aria-pressed="${flagged.has(item.vocab.id)}">${iconMarkup('flag')}</button>
               <button class="btn small meaning-toggle ${meaningsHidden() ? 'is-hiding' : ''}" id="meaning-toggle" aria-pressed="${meaningsHidden()}" title="${meaningsHidden() ? 'Đang ẩn nghĩa trước khi trả lời · bấm để hiện' : 'Đang hiện nghĩa trước khi trả lời · bấm để ẩn'}">${iconMarkup(meaningsHidden() ? 'eyeOff' : 'eye')}${meaningsHidden() ? 'Nghĩa: ẩn' : 'Nghĩa: hiện'}</button>
               <button class="btn small" id="skip-card" ${canSkip ? '' : 'disabled'}>Bỏ qua</button>
@@ -1989,9 +1989,18 @@ export async function createApp(root) {
     if (fav) {
       const on = favorites.has(item.vocab.id);
       fav.classList.toggle('active', on);
-      fav.textContent = on ? '★' : '☆';
+      // Same structure as the first render: a hidden glyph and a visually
+      // hidden name. A bare aria-label over visible glyph text is reported by
+      // axe as label-content-name-mismatch.
+      const glyph = document.createElement('span');
+      glyph.setAttribute('aria-hidden', 'true');
+      glyph.textContent = on ? '★' : '☆';
+      const name = document.createElement('span');
+      name.className = 'visually-hidden';
+      name.textContent = translateUiText(on ? 'Bỏ yêu thích' : 'Thêm yêu thích', language);
+      fav.replaceChildren(glyph, name);
+      fav.removeAttribute('aria-label');
       fav.setAttribute('aria-pressed', String(on));
-      fav.setAttribute('aria-label', translateUiText(on ? 'Bỏ yêu thích' : 'Thêm yêu thích', language));
     }
     const flag = document.querySelector('#flag-card');
     if (flag) {
