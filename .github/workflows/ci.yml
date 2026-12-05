@@ -257,8 +257,37 @@ jobs:
       - name: Install the browser test harness (no production dependency)
         run: npm install --no-save --package-lock=false playwright-core@1.55.1 axe-core@4.14.0
 
+      # Same install discipline as the browser matrix (DEF-04). The Chromium
+      # install failed in run 47510098403 after 37 s with no readable log, so
+      # the gate did not run. The step now restores the per-engine browser cache
+      # (same key as the browser matrix, so the Chromium binary is shared), is
+      # bounded to 5 minutes, and uploads its log on every outcome. No retry and
+      # no continue-on-error: a failed install fails this job.
+      - name: Restore Playwright browser cache (chromium)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.55.1-${{ runner.os }}-chromium
+
       - name: Install Chromium for Playwright
-        run: npx --yes playwright@1.55.1 install --with-deps chromium
+        timeout-minutes: 5
+        env:
+          INSTALL_LOG: ${{ runner.temp }}/install-a11y-chromium.log
+        run: |
+          set -o pipefail
+          : > "$INSTALL_LOG"
+          echo "install started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=chromium job=a11y" | tee -a "$INSTALL_LOG"
+          npx --yes playwright@1.55.1 install --with-deps chromium 2>&1 | tee -a "$INSTALL_LOG"
+          echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$INSTALL_LOG"
+
+      - name: Upload Chromium install log (accessibility)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-install-log-accessibility-chromium
+          path: ${{ runner.temp }}/install-a11y-chromium.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Run the WCAG 2.2 AA gate
         env:
