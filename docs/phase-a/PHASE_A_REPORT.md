@@ -305,3 +305,51 @@ Supersedes §12 where they differ. Verdict: **BLOCKED — NOT COMPLETE** (see 13
 **BLOCKED — NOT COMPLETE.** Open blockers: the DEF-04 Firefox cause (needs owner log download or a reproducing hosted failure), the WebKit cold-cache duration, the A4 decomposition, SEC-01 static invariants, the gradient contrast incompletes, the memory cause, PERF-01 post-refactor benchmarks, and the manual layers (owner-blocked).
 
 Hosted CI on the code commits of this pass: `47509397319` on `339d235` (all jobs success), `47510098403` on `02193c3` (accessibility install failure, fixed), `47511130449` on `058d6d9` (all jobs success). The final HEAD and its run are recorded in the PR body.
+
+## 14. Pass of 2026-12-05 (second): rendered contrast for the axe-undecidable nodes
+
+Supersedes §13 where they differ. Verdict: **BLOCKED — NOT COMPLETE**.
+
+### 14.1 Repository recovery (verified, not assumed)
+
+The local branch ref had again reset to the base commit `2035df8` with the PR tree in the working directory. A backup was taken first (`worktree_pre_19ecfd9_*.tgz`). All 652 tracked entries of `19ecfd9` matched the working tree byte-for-byte, then the branch was moved with a mixed reset. No file content changed.
+
+### 14.2 Commit of this pass
+
+| Commit | Change |
+| --- | --- |
+| `f4eed7f` | A2: `tests/a11y-rendered-contrast.cjs` measures every colour-contrast node axe leaves undecidable, from painted pixels. `tests/a11y-wcag22-gate.cjs` fails on any undecidable rule other than colour-contrast, on any unmeasured target and on any failing run, and runs a six-fixture control. `.about-logo` dark-theme ink fixed (a real failure found by the measurement). |
+
+### 14.3 Method
+
+- For each target: scroll it into view, record every text run's viewport rectangle and its ORIGINAL colour, font size, weight and effective opacity; hide all text; take one viewport screenshot; decode it in a blank page; blend each text colour (alpha included) over each background pixel in each run; score the worst pixel. Threshold 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold).
+- A first version used one full-page capture. It mis-placed fixed layers and reported a false failure (dark background at a favourite-star glyph). It was replaced before this commit; the replacement is what the gate runs.
+- The gate runs the six-fixture control first (bad and good gradients, translucent 25% and 90% black, 14 px grey at 3.5:1 which must fail because it is not large text). A control mismatch fails the gate.
+
+### 14.4 Measured results
+
+- **Local Chromium 158 (sandbox):** `27 states, 44 non-text contrast measurements, 484 axe-undecidable text runs measured from painted pixels (0 failing)`, gate runtime 73 s. Before the `.about-logo` fix the same method failed `.about-logo: 2.28:1 < 3:1 on "CA" (text rgb(255,255,255) over rgb(154,165,255))` in Classic dark, and the original stylesheet still fails it (re-run on `HEAD` styles). The fix is therefore needed, not cosmetic.
+- **Hosted CI `47523856164` on `f4eed7f`:** completed, success, 17/17. Accessibility step: Chromium install 14 s, gate 103 s.
+- **Not claimed:** axe itself still reports these nodes as incomplete. The pass comes from the rendered measurement, which is an additional gate, not an axe pass. It covers only the states the gate visits and device scale 1.
+
+### 14.5 Corrections
+
+- The "historical logs are unreachable" statement is still true from this sandbox: re-tested 2026-12-05, `results-receiver.actions.githubusercontent.com` and `productionresultssa3.blob.core.windows.net` return 000, and `gh api …/jobs/143987549496/logs` fails. The check-run annotations contain only the workflow's shard-map notices. DEF-04 therefore still lacks the historical failure text; this is an external access blocker, not a passing result.
+- §13.2's statement that the favourite-star contrast needed no change stands only because the viewport measurement passes; the full-page capture that suggested a dark background was an artefact, now documented in §14.3.
+
+### 14.6 Still open (not done in this pass)
+
+1. **A4 `createApp` decomposition:** not started. `src/app/app/main.js` still contains `createApp` (2,950 lines in the file).
+2. **SEC-01:** the static-reasoned invariants and the 32-sink re-audit are not done in this pass.
+3. **A5 fault-injection matrix:** only the probe-key fix (§13.1) is in place. Quota, throwing storage, partial writes, rollback failure, corrupt imports, multi-tab conflicts and interrupted restore are not all covered by a matrix.
+4. **DEF-04 Firefox root cause:** not proven; historical logs unreachable from here (§14.5). Hosted Firefox shard 4 passed in `47509397319` and `47511130449` on the instrumented code. Two passes do not prove a fix.
+5. **DEF-04 WebKit cold-cache timing:** not measured; warm installs measured at 31–34 s.
+6. **Memory:** no new long-session or heap-snapshot run in this pass; the cause is not established.
+7. **PERF-01 post-refactor benchmarks:** not run.
+8. **Build integrity:** evidence files are not yet bound to source/build SHA-256 and byte counts. Stale-output checks beyond `index.html` are not added.
+9. **Manual screen-reader and touch-target sessions:** OWNER-BLOCKED. No owner or tester is assigned in the repository records. No result is claimed.
+10. **Python direct-run count:** `tests/test_ci_gate_coverage.py` fails when run as a script (358 vs 360) at `5f15625` as well as now; under `discover` the total is 360 and passes. Known harness defect, not fixed.
+
+### 14.7 Verdict
+
+**BLOCKED — NOT COMPLETE.** The completion gate requires items 1–8 above; none of them is closed by this pass, except the gradient-contrast part of A2 (decided by measurement, §14.4).
