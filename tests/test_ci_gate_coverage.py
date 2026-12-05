@@ -12,6 +12,8 @@ cannot be added without a workflow that runs it.
 """
 
 import re
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -28,9 +30,18 @@ CHECKLIST = ROOT / "audit" / "v100" / "FINAL_READINESS_CHECKLIST.md"
 
 
 def discovered_cases() -> int:
-    """How many tests `unittest discover -s tests` collects — the number the report claims."""
-    loader = unittest.TestLoader()
-    return loader.discover(str(ROOT / "tests"), pattern="test_*.py").countTestCases()
+    """How many tests `python -m unittest discover -s tests -p 'test_*.py'` collects.
+
+    Counted in a child process started the way CI starts it: from the repository
+    root, with the working directory first on sys.path (what `-m` does). Counting
+    in this process instead depended on the caller's sys.path and cwd: a direct
+    run of this file reported 358 while CI discovery reports 360. Only collection
+    runs in the child; no test body executes, so this cannot recurse.
+    """
+    code = ("import sys, unittest\n"
+            "print(unittest.TestLoader().discover('tests', pattern='test_*.py').countTestCases())")
+    completed = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT), capture_output=True, text=True, check=True)
+    return int(completed.stdout.strip().splitlines()[-1])
 
 
 def node_test_commands(workflow: str | None = None) -> str:
