@@ -120,7 +120,9 @@ async function auditNonTextContrast(page, label, { expectControls = true } = {})
       const cs = getComputedStyle(el);
       if (parseFloat(cs.borderTopWidth) === 0 || cs.borderTopStyle === 'none') continue;
       const border = parse(cs.borderTopColor);
-      if (!border || border.a === 0) continue;
+      // A fully transparent border is composited to the surface like any other colour, so it
+      // measures 1:1 and fails, rather than being skipped as if the control had no boundary.
+      if (!border) continue;
       const s = surfaceOf(el);
       out.push({ kind: 'control-border', target: el.id ? `#${el.id}` : el.tagName.toLowerCase(), ratio: ratio(over(border, s), s) });
     }
@@ -219,6 +221,19 @@ async function main() {
         const good = await page.evaluate(focusProbe);
         await page.close();
         found['focus-indicator'] = bad.visibleFocus === false && good.visibleFocus === true;
+      }
+      // Known-bad non-text contrast: a transparent border is no boundary at all and must fail 1.4.11.
+      {
+        const page = await browser.newPage({ viewport: { width: 600, height: 300 } });
+        await page.setContent('<html lang="en"><head><title>border control</title></head><body><main>'
+          + '<label for="probe">Probe</label> <input id="probe" style="border:1px solid rgba(0,0,0,0);background:#fff">'
+          + '</main></body></html>');
+        let failed = false;
+        const before = report.nonText.length;
+        try { await auditNonTextContrast(page, 'positive control: transparent border'); } catch (error) { failed = /WCAG 1\.4\.11/.test(error.message); }
+        report.nonText.splice(before); // the control's own measurement is not a page measurement
+        await page.close();
+        found['nonText-transparent-border'] = failed;
       }
       report.positiveControl = found;
       const missed = Object.keys(found).filter(rule => !found[rule]);

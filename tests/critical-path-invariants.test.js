@@ -234,7 +234,7 @@ test('privacy: the retention text matches the code, which has no scheduled purge
   // The privacy text must say so, and must not promise automatic deletion.
   assert.match(privacy, /There is no scheduled job/);
   assert.match(privacy, /first accepted report in each hour/);
-  assert.match(privacy, /stays until a later accepted report/);
+  assert.match(privacy, /stays until an accepted report in a later hour/);
   // The false claim was the Vietnamese "deleted automatically" wording; it must not return.
   assert.doesNotMatch(privacy, /bị xóa tự động/);
 });
