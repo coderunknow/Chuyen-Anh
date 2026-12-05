@@ -25,12 +25,13 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const playwright = require('playwright-core');
+const { measureRenderedContrast } = require('./a11y-rendered-contrast.cjs');
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, '../index.html'));
 const REPORT_DIR = process.env.A11Y_REPORT_DIR || '';
-const report = { tool: 'axe-core', axeVersion: null, tags: WCAG_TAGS, states: [], nonText: [], keyboard: [], reflow: [], reducedMotion: [], positiveControl: null, incompleteTotal: 0 };
+const report = { tool: 'axe-core', axeVersion: null, tags: WCAG_TAGS, states: [], nonText: [], keyboard: [], reflow: [], reducedMotion: [], positiveControl: null, incompleteTotal: 0, renderedContrast: [] };
 
 async function launch() {
   const engine = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
@@ -40,6 +41,29 @@ async function launch() {
   const args = engine === 'chromium' ? ['--no-sandbox'] : [];
   const browser = await type.launch({ ...(executablePath ? { executablePath } : {}), ...(args.length ? { args } : {}), headless: true });
   return { browser, engine, version: browser.version() };
+}
+
+// Known-good and known-bad fixtures for the rendered measurement. The gate is
+// vacuous unless the bad fixtures fail and the good ones pass.
+async function renderedContrastControl(browser) {
+  const cases = [
+    { bg: 'linear-gradient(90deg,#fff,#f0f0f0)', color: 'color:#222', size: 24, pass: true },
+    { bg: 'linear-gradient(90deg,#fff,#f0f0f0)', color: 'color:#bbb', size: 24, pass: false },
+    { bg: '#fff', color: 'color:rgba(0,0,0,0.25)', size: 24, pass: false },
+    { bg: '#fff', color: 'color:rgba(0,0,0,0.9)', size: 24, pass: true },
+    { bg: 'linear-gradient(90deg,#000,#fff)', color: 'color:#888', size: 24, pass: false },
+    // 14 px is not large text: 3:1 is not enough, so #888 on white (3.5:1) must fail.
+    { bg: '#fff', color: 'color:#888', size: 14, pass: false },
+  ];
+  let agreed = 0;
+  for (const c of cases) {
+    const page = await browser.newPage({ viewport: { width: 600, height: 300 } });
+    await page.setContent(`<html lang="en"><head><title>rendered control</title></head><body style="margin:0;background:${c.bg};font:${c.size}px sans-serif"><main><p id="t" style="${c.color};margin:20px;width:500px">Sample text for the contrast control</p></main></body></html>`);
+    const [row] = await measureRenderedContrast(page, [{ target: 'p#t', selector: '#t' }]);
+    if (row.pass === c.pass) agreed += 1;
+    await page.close();
+  }
+  return agreed === cases.length;
 }
 
 async function runAxe(page) {
@@ -56,7 +80,12 @@ async function runAxe(page) {
         nodes: v.nodes.slice(0, 8).map(n => ({ target: n.target.join(' '), summary: (n.failureSummary || '').slice(0, 300) }))
       })),
       incomplete: result.incomplete.length,
-      incompleteRules: [...new Set(result.incomplete.map(v => v.id))]
+      incompleteRules: [...new Set(result.incomplete.map(v => v.id))],
+      // Undecidable colour-contrast nodes, with the selector axe used. They are
+      // measured from painted pixels by a11y-rendered-contrast.cjs, not passed.
+      colorContrast: result.incomplete
+        .filter(v => v.id === 'color-contrast')
+        .flatMap(v => v.nodes.map(n => ({ target: n.target.join(' '), selector: n.target.length === 1 ? String(n.target[0]) : null })))
     };
   }, WCAG_TAGS);
 }
@@ -81,10 +110,17 @@ async function auditState(page, label) {
   const result = await runAxe(page);
   report.axeVersion = result.version;
   report.incompleteTotal += result.incomplete;
-  // `incomplete` means axe could not decide (for example a contrast check over a
-  // gradient). It is recorded and listed by rule, never counted as a pass.
+  // `incomplete` means axe could not decide. Only colour-contrast has a rendered
+  // measurement below; any other undecidable rule fails the state outright.
+  const undecided = result.incompleteRules.filter(rule => rule !== 'color-contrast');
+  assert.deepEqual(undecided, [], `axe could not decide ${undecided.join(', ')} in "${label}"`);
+  const rendered = result.colorContrast.length ? await measureRenderedContrast(page, result.colorContrast) : [];
+  const failing = rendered.filter(row => !row.pass);
+  report.renderedContrast.push({ label, undecidedByAxe: result.colorContrast.length, measured: rendered.length, failing: failing.length });
   report.states.push({ label, violations: result.violations.length, incomplete: result.incomplete, incompleteRules: result.incompleteRules });
   assert.deepEqual(result.violations, [], `WCAG 2.2 AA axe violations in "${label}": ${formatViolations(result.violations)}`);
+  assert.deepEqual(failing.map(row => `${row.target}: ${row.unmeasured ? 'unmeasured (' + row.unmeasured + ')' : row.min + ':1 < ' + row.need + ':1 on \"' + row.text + '\" (text rgb(' + row.fg.join(',') + ') alpha ' + row.alpha + ' over background rgb(' + row.bg.join(',') + '))'}`), [],
+    `rendered-background contrast failed in "${label}" (axe could not decide these; the painted pixels decide them)`);
 }
 
 // WCAG 1.4.11: a form control's boundary (border colour, or the toggle track) must
@@ -235,6 +271,7 @@ async function main() {
         await page.close();
         found['nonText-transparent-border'] = failed;
       }
+      found['rendered-contrast'] = await renderedContrastControl(browser);
       report.positiveControl = found;
       const missed = Object.keys(found).filter(rule => !found[rule]);
       assert.deepEqual(missed, [], `positive control: axe did not report known-bad markup for ${missed.join(', ')}; the gate would be vacuous`);
@@ -351,7 +388,8 @@ async function main() {
       fs.writeFileSync(path.join(REPORT_DIR, `a11y-wcag22-${engine}.json`), JSON.stringify(report, null, 2));
     }
   }
-  console.log(`PASS: WCAG 2.2 AA axe gate, ${report.states.length} states, ${report.nonText.length} non-text contrast measurements, keyboard/reflow/reduced-motion checks on ${engine}`);
+  const rendered = report.renderedContrast.reduce((sum, row) => sum + row.measured, 0);
+  console.log(`PASS: WCAG 2.2 AA axe gate, ${report.states.length} states, ${report.nonText.length} non-text contrast measurements, ${rendered} axe-undecidable text runs measured from painted pixels (0 failing), keyboard/reflow/reduced-motion checks on ${engine}`);
 }
 
 main().catch(error => {
