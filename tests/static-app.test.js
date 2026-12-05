@@ -3931,38 +3931,25 @@ test('remediation: the quota preflight is fail-safe when the probe-key pre-read 
     'the pre-existing probe-key value is untouched when the pre-read fails');
   assert.equal(state.get('K'), 'x'.repeat(10), 'real keys untouched too');
 
-  // AUDIT-1 (restore leg): if the store refuses even the RESTORE write after a
-  // successful probe, the probe string must never be left behind. This is the
-  // one deliberate exception to the P2 preservation contract above, and the
-  // test pins the WHOLE sequence: the original value is genuinely re-attempted
-  // first (restoreAttempts === 1); only when the store refuses THAT write is
-  // the app-owned scratch key deleted. Preservation is impossible here — the
-  // store just shrank below the value it already held — so deleting the probe
-  // residue is the fail-closed endpoint, not an accepted data loss: the value
-  // was read successfully (it is known app-scratch residue, not opaque data),
-  // and leaving the probe string would poison every future preflight.
+  // AUDIT-1 (restore leg), revised: the probe no longer writes onto a key that
+  // holds a value. A pre-existing probe-name value is preserved untouched and
+  // the probe goes to the next empty candidate name, so no restore is needed
+  // and no user-owned data can be deleted by a failed restore. Previously this
+  // test pinned deletion of the stored value; that expectation was data loss.
   const state2 = new Map([[PROBE, 'y'.repeat(9000)], ['K', 'x'.repeat(10)]]);
-  let restoreAttempts = 0;
-  const flakyRestore = {
+  const written = [];
+  const store2 = {
     state: state2,
     getItem: key => (state2.has(key) ? state2.get(key) : null),
-    setItem: (key, value) => {
-      if (key === PROBE) {
-        if (String(value) === 'y'.repeat(9000)) { restoreAttempts += 1; throw new Error('store shrank'); }
-        // the initial probe write also targets PROBE but with the probe
-        // string, not the original value — only the restore attempt throws
-      }
-      state2.set(key, String(value));
-    },
+    setItem: (key, value) => { written.push(key); state2.set(key, String(value)); },
     removeItem: key => { state2.delete(key); }
   };
-  const committed = app.commitStagedWrites(flakyRestore, new Map([['K', 'x'.repeat(200)]]));
+  const committed = app.commitStagedWrites(store2, new Map([['K', 'x'.repeat(200)]]));
   assert.equal(committed, true, 'the probe proved the growth fits, so the commit proceeds');
-  assert.equal(restoreAttempts, 1,
-    'the original value is genuinely re-attempted before any fallback');
-  assert.equal(state2.get('K'), 'x'.repeat(200), 'the real write succeeded');
-  assert.equal(state2.has(PROBE), false,
-    'the failed restore falls back to removeItem: no probe residue is left behind');
+  assert.equal(state2.get(PROBE), 'y'.repeat(9000), 'the pre-existing probe-name value is never overwritten');
+  assert.ok(!written.includes(PROBE), 'the probe must not write onto the occupied probe name');
+  assert.equal(state2.has(`${PROBE}.1`), false, 'the scratch candidate is removed after the probe');
+  assert.equal(state2.get('K'), 'x'.repeat(200));
 });
 
 test('rc4: showing or hiding meanings is a presentation preference, never a learning rule', () => {
