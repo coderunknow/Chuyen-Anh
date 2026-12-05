@@ -9,7 +9,10 @@
       "classification": "escaped",
       "sources": "error.message (escaped)",
       "trust": "constant",
-      "verification": "static: shell constants, icons and counts; no data string interpolated"
+      "verification": "static: shell constants, icons and counts; no data string interpolated",
+      "interpolations": [
+        "escapeHtml(error.message)"
+      ]
     },
     {
       "id": 2,
@@ -18,7 +21,47 @@
       "classification": "constant",
       "sources": "shell markup: icon/nav constants, counts (numbers), booleans",
       "trust": "constant",
-      "verification": "static: shell constants, icons and counts; no data string interpolated"
+      "verification": "static: shell constants, icons and counts; no data string interpolated",
+      "interpolations": [
+        "formatCount(studyPoolIds().size)",
+        "iconMarkup('clock')",
+        "currentStats.due",
+        "iconMarkup('flame')",
+        "streak.current",
+        "interfaceSwitchMarkup('interface')",
+        "prefs.darkMode ? 'Dùng giao diện sáng' : 'Bật giao diện tối'",
+        "prefs.darkMode",
+        "iconMarkup(prefs.darkMode ? 'sun' : 'moon')",
+        "iconMarkup('download')",
+        "navButton('learn', 'book', 'Học', currentStats.due)",
+        "navButton('dashboard', 'overview', 'Tổng quan')",
+        "navButton('search', 'search', 'Tra cứu')",
+        "navButton('phrases', 'layers', 'Cụm từ')",
+        "navButton('exams', 'exam', 'Kho đề')",
+        "navButton('settings', 'settings', 'Cài đặt')",
+        "examView ? 'Thông tin kho đề' : 'Tiến độ và phím tắt'",
+        "miniStat(currentStats.total, 'Tổng')",
+        "miniStat(currentStats.mastered, 'Thành thạo')",
+        "miniStat(currentStats.weak, 'Từ yếu')",
+        "currentStats.accuracy",
+        "miniStat(`${currentStats.accuracy}%`, 'Chính xác')",
+        "examView ? `<section class=\"panel\"><h2 class=\"panel-heading\">Phạm vi kho đề</h2><div class=\"panel-body data-info\"><p><b>106 bản chép</b> · 2022–2026</p><p>Nguồn đăng lại; 22 bản HTML/OCR cần soát và chỉ đọc. Các mục trích xuất khác chưa được xác minh từng câu.</p><p>Luyện tập không bấm giờ; chấm tạm theo đáp án bản chép có cảnh báo, không hiển thị đáp án trước khi nộp.</p></div></section>` : `<section class=\"panel\"><h2 class=\"panel-heading\">Tiến độ</h2><div class=\"panel-body\"><div class=\"mini-stats\"> ${miniStat(currentStats.total, 'Tổng')}${miniStat(currentStats.mastered, 'Thành thạo')}${miniStat(currentStats.weak, 'Từ yếu')}${miniStat(`${currentStats.accuracy}%`, 'Chính xác')} </div></div></section> <section class=\"panel\"><h2 class=\"panel-heading\">Phím tắt</h2><div class=\"panel-body shortcuts\"> <div class=\"shortcut\"><span>Chọn đáp án</span><kbd>1–4</kbd></div><div class=\"shortcut\"><span>Lật / tiếp</span><kbd>Space</kbd></div><div class=\"shortcut\"><span>Xác nhận / tiếp</span><kbd>Enter</kbd></div><div class=\"shortcut\"><span>Xếp lượt luyện</span><kbd>R</kbd></div> </div></section>`",
+        "(mode === INTERFACE_MODES.CLASSIC) === classic ? 'is-on' : ''",
+        "prefix",
+        "mode",
+        "(mode === INTERFACE_MODES.CLASSIC) === classic",
+        "label",
+        "className",
+        "option(INTERFACE_MODES.CLASSIC, 'Classic')",
+        "option(INTERFACE_MODES.MODERN, 'Modern')",
+        "active ? 'active' : ''",
+        "id",
+        "active ? 'aria-current=\"page\"' : ''",
+        "iconMarkup(iconName)",
+        "count",
+        "count === null ? '' : `<span class=\"nav-count\">${count}</span>`",
+        "value"
+      ]
     },
     {
       "id": 3,
@@ -27,7 +70,34 @@
       "classification": "escaped",
       "sources": "studyConfigMarkup: group labels (escaped), counts, fixed prefix",
       "trust": "constant",
-      "verification": "static: group labels and fixed prefix; counts numeric"
+      "verification": "static: group labels and fixed prefix; counts numeric",
+      "interpolations": [
+        "enabled ? 'is-on' : ''",
+        "group",
+        "enabled",
+        "escapeHtml(STUDY_GROUP_LABELS[group])",
+        "counts[group]",
+        "active ? 'is-on' : ''",
+        "active",
+        "prefix",
+        "enabled ? '' : (language === 'en' ? 'Enable this group and make it the focus' : 'Bật nhóm này và chọn làm trọng tâm')",
+        "value",
+        "studyConfig.timerMinutes === value ? 'selected' : ''",
+        "value === 0 ? 'Tự động' : `${value} phút`",
+        "groups",
+        "cefrChipMarkup({ prefix })",
+        "scopeChipsMarkup({ id: `${prefix}-scope` })",
+        "scopeHelpText()",
+        "focus",
+        "exerciseAvailabilityMarkup(pool)",
+        "size",
+        "studyConfig.size === size ? 'selected' : ''",
+        "SESSION_SIZES.map(size => `<option value=\"${size}\" ${studyConfig.size === size ? 'selected' : ''}>${size} từ</option>`).join('')",
+        "studyConfig.timed ? 'checked' : ''",
+        "studyConfig.timed ? '' : 'disabled'",
+        "minutes",
+        "compact ? '' : ''"
+      ]
     },
     {
       "id": 4,
@@ -36,7 +106,16 @@
       "classification": "escaped",
       "sources": "configEffectiveMarkup: labels escaped, counts, formatted clock",
       "trust": "constant",
-      "verification": "static: labels escaped by helper; clock formatted"
+      "verification": "static: labels escaped by helper; clock formatted",
+      "interpolations": [
+        "escapeHtml(focusLabel)",
+        "groups.length",
+        "groups.map(group => escapeHtml(STUDY_GROUP_LABELS[group])).join(' · ')",
+        "exercises.length",
+        "studyConfig.size",
+        "formatClock(sessionTimeLimit(studyConfig.size, studyConfig))",
+        "studyConfig.timed ? `Bấm giờ · ${formatClock(sessionTimeLimit(studyConfig.size, studyConfig))}` : 'Không bấm giờ'"
+      ]
     },
     {
       "id": 5,
@@ -45,7 +124,22 @@
       "classification": "escaped",
       "sources": "prioritySummaryMarkup.html: cefrEmptyMessage escaped; other fields numeric or constant",
       "trust": "numeric",
-      "verification": "static: counts and CEFR empty message escaped"
+      "verification": "static: counts and CEFR empty message escaped",
+      "templateFunctions": [
+        "prioritySummaryMarkup"
+      ],
+      "interpolations": [
+        "escapeHtml(cefrEmptyMessage())",
+        "plan.dropped.length",
+        "eligible",
+        "words",
+        "plannedTurns",
+        "newWords",
+        "newWords ? `<span>${newWords} từ mới</span>` : ''",
+        "plan.dropped.length ? `<span class=\"is-warning\">${plan.dropped.length} từ không có dạng bài phù hợp</span>` : ''",
+        "formatClock(limit)",
+        "config.timed ? `<span>Giới hạn ${formatClock(limit)}</span>` : ''"
+      ]
     },
     {
       "id": 6,
@@ -54,7 +148,95 @@
       "classification": "escaped",
       "sources": "learn home: sessionCard and scopeChipsMarkup escape; suggestion text constant; counts numeric",
       "trust": "shipped-data",
-      "verification": "static: sessionCard and scope chips escape their text; word data not interpolated here"
+      "verification": "static: sessionCard and scope chips escape their text; word data not interpolated here",
+      "interpolations": [
+        "poolSummary.due",
+        "currentStats.accuracy",
+        "streak.current",
+        "xp",
+        "level.level",
+        "summary.disabled ? 'data-blocked=\"true\"' : ''",
+        "iconMarkup('target')",
+        "iconMarkup('flag')",
+        "flagged.size",
+        "summary.html",
+        "configEffectiveMarkup()",
+        "studyConfigMarkup({ prefix: 'priority' })",
+        "suggestionTitle",
+        "suggestionText",
+        "suggestion",
+        "iconMarkup('arrow')",
+        "hasDue ? 'Ôn từ đến hạn' : 'Bắt đầu học 10 từ'",
+        "iconMarkup(hasDue ? 'clock' : 'bolt')",
+        "hasDue ? currentStats.due : 10",
+        "hasDue ? 'TỪ ĐẾN HẠN' : 'TỪ / PHIÊN'",
+        "sprintQueued",
+        "sprintTarget",
+        "iconMarkup('bolt')",
+        "sprintPool",
+        "currentStats.due",
+        "currentStats.weak",
+        "scopeChipsMarkup({ id: 'learn-scope' })",
+        "scopeHelpText()",
+        "sessionCard('due', 'clock', 'Đến hạn hôm nay', 'Ôn các từ đã đến lịch xem lại.', `${currentStats.due} từ`)",
+        "sessionCard('weak', 'target', 'Từ yếu', 'Tập trung vào những từ thường sai.', `${currentStats.weak} từ`)",
+        "currentStats.new",
+        "sessionCard('new', 'spark', 'Từ mới', 'Xem nghĩa trước, rồi tự nhớ lại.', `${currentStats.new} từ`)",
+        "formatCount(eligibleFavorites.length)",
+        "sessionCard('favorites', 'star', 'Yêu thích', favoritesDescription, `${formatCount(eligibleFavorites.length)} từ`)",
+        "formatCount(cefrDeck().length)",
+        "sessionCard('random', 'shuffle', 'Ngẫu nhiên', 'Trộn các trạng thái trong phạm vi mức đang chọn.', `${formatCount(cefrDeck().length)} từ đủ điều kiện`)",
+        "sessionCard('quick10', 'bolt', 'Nhanh 10 từ', 'Một phiên ngắn để bắt đầu.', '10 từ')",
+        "sessionCard('quick20', 'layers', '20 từ', 'Phiên vừa phải cho một lượt ôn.', '20 từ')",
+        "sessionCard('quick30', 'arrow', '30 từ', 'Phiên dài hơn để luyện tập trung.', '30 từ')",
+        "iconMarkup('brain')",
+        "iconMarkup('repeat')",
+        "iconMarkup('interleave')",
+        "escapeHtml(focusLabel)",
+        "groups.length",
+        "groups.map(group => escapeHtml(STUDY_GROUP_LABELS[group])).join(' · ')",
+        "exercises.length",
+        "studyConfig.size",
+        "formatClock(sessionTimeLimit(studyConfig.size, studyConfig))",
+        "studyConfig.timed ? `Bấm giờ · ${formatClock(sessionTimeLimit(studyConfig.size, studyConfig))}` : 'Không bấm giờ'",
+        "enabled ? 'is-on' : ''",
+        "group",
+        "enabled",
+        "escapeHtml(STUDY_GROUP_LABELS[group])",
+        "counts[group]",
+        "active ? 'is-on' : ''",
+        "active",
+        "prefix",
+        "enabled ? '' : (language === 'en' ? 'Enable this group and make it the focus' : 'Bật nhóm này và chọn làm trọng tâm')",
+        "value",
+        "studyConfig.timerMinutes === value ? 'selected' : ''",
+        "value === 0 ? 'Tự động' : `${value} phút`",
+        "groups",
+        "cefrChipMarkup({ prefix })",
+        "scopeChipsMarkup({ id: `${prefix}-scope` })",
+        "focus",
+        "exerciseAvailabilityMarkup(pool)",
+        "size",
+        "studyConfig.size === size ? 'selected' : ''",
+        "SESSION_SIZES.map(size => `<option value=\"${size}\" ${studyConfig.size === size ? 'selected' : ''}>${size} từ</option>`).join('')",
+        "studyConfig.timed ? 'checked' : ''",
+        "studyConfig.timed ? '' : 'disabled'",
+        "minutes",
+        "compact ? '' : ''",
+        "id",
+        "escapeHtml(label)",
+        "wordCount",
+        "phraseCount",
+        "studyConfig.scope === value ? 'is-on' : ''",
+        "studyConfig.scope === value",
+        "escapeHtml(hint)",
+        "escapeHtml(text)",
+        "escapeHtml(count)",
+        "[['words-phrases', 'Từ + cụm từ', `${wordCount} từ · ${phraseCount} cụm`, 'Phiên học gồm từ vựng và kho cụm từ (mặc định).'], ['words', 'Chỉ từ vựng', `${wordCount} từ`, 'Phiên học chỉ dùng từ vựng; kho cụm từ được giữ nguyên nhưng không vào phiên.']] .map(([value, text, count, hint]) => `<button type=\"button\" class=\"chip ${studyConfig.scope === value ? 'is-on' : ''}\" data-scope=\"${value}\" aria-pressed=\"${studyConfig.scope === value}\" title=\"${escapeHtml(hint)}\"> <span class=\"chip-label\">${escapeHtml(text)}</span> <span class=\"chip-count\">${escapeHtml(count)}</span> </button>`).join('')",
+        "iconMarkup(iconName)",
+        "escapeHtml(title)",
+        "escapeHtml(description)"
+      ]
     },
     {
       "id": 7,
@@ -72,7 +254,15 @@
       "classification": "constant",
       "sources": "spelling input: label and placeholder are fixed strings chosen by mode",
       "trust": "constant",
-      "verification": "static: label and placeholder are fixed strings chosen by mode"
+      "verification": "static: label and placeholder are fixed strings chosen by mode",
+      "interpolations": [
+        "vietnamese ? 'vi' : 'en'",
+        "label",
+        "placeholder",
+        "locked ? 'disabled' : ''",
+        "escapeHtml(question.hint)",
+        "vietnamese ? '<div class=\"input-note\">Chấp nhận cách viết đã ghi trong từ điển của ứng dụng, kể cả từng nghĩa khi mục có nhiều nghĩa.</div>' : `<div style=\"margin-top:8px;color:var(--muted);font-size:.75rem\">Gợi ý: <span class=\"code\">${escapeHtml(question.hint)}</span></div>`"
+      ]
     },
     {
       "id": 9,
@@ -81,7 +271,8 @@
       "classification": "constant",
       "sources": "empty string",
       "trust": "constant",
-      "verification": "static: empty string"
+      "verification": "static: empty string",
+      "interpolations": []
     },
     {
       "id": 10,
@@ -126,7 +317,39 @@
       "classification": "escaped",
       "sources": "session summary: mode label escaped; badges escaped; counts numeric",
       "trust": "constant",
-      "verification": "static: mode label and badges escaped; counts numeric"
+      "verification": "static: mode label and badges escaped; counts numeric",
+      "interpolations": [
+        "iconMarkup(summary.expired ? 'clock' : 'check')",
+        "summary.expired ? 'Hết giờ · phiên đã kết thúc' : 'Hoàn thành phiên học'",
+        "summary.total",
+        "formatDuration(summary.duration, language)",
+        "escapeHtml(sessionModeLabel(summary.mode))",
+        "summary.accuracy",
+        "summary.correct",
+        "summary.wrong",
+        "unansweredLabel(summary)",
+        "summary.unanswered",
+        "summary.expired ? `<p class=\"summary-note\">Hết giờ trước khi trả lời hết câu. ${summary.unanswered} câu chưa trả lời được tính là bỏ trống, không bị chấm sai và không thay đổi lịch ôn.</p>` : ''",
+        "summary.practiceCorrect",
+        "summary.practiceWrong",
+        "summary.practiceTotal",
+        "summary.practiceTotal ? `<p>Luyện lại: ${summary.practiceCorrect} đúng · ${summary.practiceWrong} chưa đúng / ${summary.practiceTotal} lượt. Không tính vào độ chính xác lần đầu hay lịch ôn.</p>` : ''",
+        "summary.consolidationCorrect",
+        "summary.consolidationWrong",
+        "summary.consolidationTotal",
+        "summary.consolidationTotal ? `<p>Củng cố: ${summary.consolidationCorrect} đúng · ${summary.consolidationWrong} chưa đúng / ${summary.consolidationTotal} lượt, kiểm tra lại sau vài thẻ khác. Không tính vào độ chính xác lần đầu hay lịch ôn.</p>` : ''",
+        "summary.dropped",
+        "summary.dropped ? `<p class=\"summary-note\">${summary.dropped} từ đủ điều kiện không có dạng bài phù hợp nên không vào phiên này.</p>` : ''",
+        "summary.xpGained",
+        "summary.xpTotal",
+        "newBadges.some(item => item.id === badge.id) ? 'badge--new' : ''",
+        "escapeHtml(badge.description)",
+        "escapeHtml(badge.label)",
+        "earned.map(badge => `<span class=\"badge ${newBadges.some(item => item.id === badge.id) ? 'badge--new' : ''}\" title=\"${escapeHtml(badge.description)}\">${escapeHtml(badge.label)}</span>`).join('')",
+        "earned.length ? `<div class=\"summary-badges\"><span>Huy hiệu đã đạt</span><div>${earned.map(badge => `<span class=\"badge ${newBadges.some(item => item.id === badge.id) ? 'badge--new' : ''}\" title=\"${escapeHtml(badge.description)}\">${escapeHtml(badge.label)}</span>`).join('')}</div></div>` : ''",
+        "exerciseRows",
+        "exerciseRows ? `<details class=\"summary-breakdown\"><summary>Dạng bài trong phiên</summary><ul>${exerciseRows}</ul></details>` : ''"
+      ]
     },
     {
       "id": 15,
@@ -144,7 +367,22 @@
       "classification": "escaped",
       "sources": "lookup page: fixed copy, counts, CEFR labels, positions escaped",
       "trust": "constant",
-      "verification": "static: fixed copy, counts and CEFR labels; positions numeric"
+      "verification": "static: fixed copy, counts and CEFR labels; positions numeric",
+      "interpolations": [
+        "formatCount(deck.length)",
+        "formatCount(archivedIds.size)",
+        "formatCount(cefrDeck().length)",
+        "escapeHtml(language === 'en' ? `Lookup keeps all ${formatCount(deck.length)} words so any word stays findable; study sessions only draw the ${formatCount(cefrDeck().length)} words inside the selected CEFR levels.` : `Tra cứu giữ toàn bộ ${formatCount(deck.length)} từ để bạn tìm được bất kỳ từ nào; phiên học chỉ dùng ${formatCount(cefrDeck().length)} từ thuộc các mức CEFR đang chọn.`)",
+        "stateLabel(STATES.NEW)",
+        "stateLabel(STATES.LEARNING)",
+        "stateLabel(STATES.WEAK)",
+        "stateLabel(STATES.REVIEW)",
+        "stateLabel(STATES.MASTERED)",
+        "escapeHtml(pos)",
+        "positions.map(pos => `<option value=\"${escapeHtml(pos)}\">${escapeHtml(pos)}</option>`).join('')",
+        "prefs.lookupCefrNarrow ? 'checked' : ''",
+        "language === 'en' ? 'Narrow to selected CEFR levels' : 'Chỉ hiện các mức CEFR đang chọn'"
+      ]
     },
     {
       "id": 17,
@@ -162,7 +400,10 @@
       "classification": "escaped",
       "sources": "phrase bank error text escaped",
       "trust": "constant",
-      "verification": "static: fixed copy; counts numeric"
+      "verification": "static: fixed copy; counts numeric",
+      "interpolations": [
+        "escapeHtml(phraseBankError)"
+      ]
     },
     {
       "id": 19,
@@ -171,7 +412,31 @@
       "classification": "escaped",
       "sources": "phrase page: type and level labels escaped; mini-stats numeric",
       "trust": "constant",
-      "verification": "static: fixed copy; counts numeric"
+      "verification": "static: fixed copy; counts numeric",
+      "interpolations": [
+        "phrases.length",
+        "escapeHtml(type)",
+        "phraseFilters.type === type ? 'selected' : ''",
+        "escapeHtml(phraseTypeLabel(type))",
+        "types.map(type => `<option value=\"${escapeHtml(type)}\" ${phraseFilters.type === type ? 'selected' : ''}>${escapeHtml(phraseTypeLabel(type))}</option>`).join('')",
+        "level",
+        "phraseFilters.level === level ? 'selected' : ''",
+        "PHRASE_LEVELS.map(level => `<option value=\"${level}\" ${phraseFilters.level === level ? 'selected' : ''}>${level}</option>`).join('')",
+        "Math.min(10, matches.length) || 0",
+        "miniStat(stats.total, 'Tổng cụm')",
+        "miniStat(stats.practiced, 'Đã luyện')",
+        "stats.accuracy",
+        "miniStat(`${stats.accuracy}%`, 'Chính xác')",
+        "selectedCefrLevels(cefrSelection).join(', ')",
+        "cefrPool.length",
+        "cefrHidden",
+        "cefrHidden ? ` · ${cefrHidden} hidden by the level filter` : ''",
+        "cefrHidden ? ` · ${cefrHidden} cụm bị bộ lọc mức ẩn` : ''",
+        "escapeHtml(selectedCefrLevels(cefrSelection).length ? (language === 'en' ? `CEFR filter: ${selectedCefrLevels(cefrSelection).join(', ')} · ${cefrPool.length}/${phrases.length} phrases in scope${cefrHidden ? ` · ${cefrHidden} hidden by the level filter` : ''}. Each phrase uses its own level, never the level of a word inside it.` : `Bộ lọc CEFR: ${selectedCefrLevels(cefrSelection).join(', ')} · ${cefrPool.length}/${phrases.length} cụm trong phạm vi${cefrHidden ? ` · ${cefrHidden} cụm bị bộ lọc mức ẩn` : ''}. Mỗi cụm dùng đúng mức của chính nó, không lấy mức của một từ bên trong.`) : phraseCefrEmptyMessage())",
+        "value",
+        "label",
+        "selected.join(', ')"
+      ]
     },
     {
       "id": 20,
@@ -189,7 +454,17 @@
       "classification": "numeric",
       "sources": "phrase practice summary: counts and percentages only",
       "trust": "numeric",
-      "verification": "static: counts and percentages only"
+      "verification": "static: counts and percentages only",
+      "interpolations": [
+        "correct",
+        "asked",
+        "miniStat(asked, 'Cụm đã luyện')",
+        "accuracy",
+        "miniStat(`${accuracy}%`, 'Chính xác')",
+        "miniStat(phraseStats(phraseProgress, phrases).practiced, 'Cụm đã từng luyện')",
+        "value",
+        "label"
+      ]
     },
     {
       "id": 22,
@@ -225,7 +500,8 @@
       "classification": "constant",
       "sources": "loading message",
       "trust": "constant",
-      "verification": "static: loading message"
+      "verification": "static: loading message",
+      "interpolations": []
     },
     {
       "id": 26,
@@ -262,7 +538,15 @@
       "classification": "numeric",
       "sources": "pagination: page numbers and fixed labels",
       "trust": "numeric",
-      "verification": "static: page numbers and fixed labels"
+      "verification": "static: page numbers and fixed labels",
+      "interpolations": [
+        "page - 1",
+        "page <= 1 ? 'disabled' : ''",
+        "page",
+        "pages",
+        "page + 1",
+        "page >= pages ? 'disabled' : ''"
+      ]
     },
     {
       "id": 30,
@@ -272,7 +556,11 @@
       "sources": "not-found message (fixed copy)",
       "note": "anchor rewritten by the exam-view extraction (view/language guard now isView()/isEnglish()); classification re-read 2026-12-04, unchanged",
       "trust": "constant",
-      "verification": "static: fixed copy"
+      "verification": "static: fixed copy",
+      "interpolations": [
+        "isEnglish() ? 'Exam not found' : 'Không tìm thấy bản chép'",
+        "isEnglish() ? 'Back to archive' : 'Về kho đề'"
+      ]
     },
     {
       "id": 31,
