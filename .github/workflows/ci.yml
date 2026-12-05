@@ -357,7 +357,7 @@ jobs:
       # were only 11-61 s; the learning suite was the critical path. Here the
       # learning assertions themselves are partitioned at checked scenario
       # boundaries, and the five shards run concurrently on independent runners.
-      # Part 5 also runs browser-exams.cjs, browser-hostile-input.cjs, browser-exam-hostile.cjs, browser-sec01-learn-hostile.cjs and browser-sec01-ambiguous-hostile.cjs, once per engine. Measurements and the
+      # Part 5 also runs browser-exams.cjs, browser-hostile-input.cjs, browser-exam-hostile.cjs, browser-sec01-learn-hostile.cjs, browser-sec01-ambiguous-hostile.cjs and browser-sec01-dashboard-hostile.cjs, once per engine. Measurements and the
       # decision are recorded in audit-evidence/round9/actions/OPTIMIZATION_REPORT.md.
       #
       # Both suites write failure screenshots into a scratch directory that

@@ -135,7 +135,7 @@
       "classification": "escaped",
       "sources": "dashboard: badge descriptions, history rows, labels escaped; metrics numeric",
       "trust": "learner-storage",
-      "verification": "static NOT RUNTIME: history rows built from stored learner data, escaped; not driven with hostile stored text"
+      "verification": "runtime: tests/browser-sec01-dashboard-hostile.cjs seeds hostile stored history entries (HTML as mode, date, total and accuracy) and drives the dashboard. The invariant is code-level: loadHistory runs sanitizeHistoryEntry (numeric counters, parsed date), and formatDate returns Intl text only. Negative control: the served copy skips the sanitizer on load and the suite fails with 'a payload executed'."
     },
     {
       "id": 16,
@@ -297,8 +297,8 @@
   "verificationSummary": {
     "innerHtmlSites": 31,
     "otherSinks": 1,
-    "runtimeVerified": 11,
-    "staticNotRuntime": 5,
+    "runtimeVerified": 12,
+    "staticNotRuntime": 4,
     "staticReasoned": 16,
     "note": "runtimeVerified (sites and the one other sink): a browser test drives the sink with a hostile payload and checks inertness and text. staticNotRuntime: classified by reading; no test drives it; these are NOT claimed as runtime-covered. staticReasoned: constant, numeric, or fixed-copy markup with no learner or stored text in it. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
   }

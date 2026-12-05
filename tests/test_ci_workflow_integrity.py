@@ -247,8 +247,8 @@ class BrowserShardMatrixTests(unittest.TestCase):
     def test_exam_suite_runs_once_per_engine_outside_the_learning_partition(self) -> None:
         script = (ROOT / "tests" / "run-browser-suites.sh").read_text(encoding="utf-8")
         self.assertIn('if [ "$PART" = "5" ]; then', script)
-        self.assertIn('suites+=("tests/browser-exams.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs")', script)
-        self.assertIn('suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs")', script,
+        self.assertIn('suites+=("tests/browser-exams.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs")', script)
+        self.assertIn('suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs")', script,
                       "PART unset must preserve the full, unsharded local path")
 
 
