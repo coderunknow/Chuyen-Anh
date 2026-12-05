@@ -260,3 +260,48 @@ Status values: DONE (implemented and verified), PARTIAL (some verified, some not
 - **Head `1ce61f8`** (run `47342462759`): **17/17 success**, including `checks` (all steps, including readiness, mutation, injection and telemetry), `accessibility (WCAG 2.2 AA gate)`, and all 15 browser shards on Chromium, Firefox and WebKit.
 - **Head `87dfc4f`** (run `47362778306`): **17/17 success**, all jobs including `checks`, the accessibility gate and the 15 browser shards. This run includes the sink 11 suite (Part 5) and the soak-script commit. Code diff from `1ce61f8`: `bdf2cef` (sink 11 suite, register rows, learn introduction assertion, wiring) and `cc57b8c` (`scripts/perf_exam_soak.mjs`, `docs/perf/`).
 - One green run confirms the head passes once. It does not establish that the intermittent historical Firefox failures (`d564141`) or the WebKit cancel (`662362c`) are fixed (see DEF-04, BLOCKED).
+
+## 13. Pass of 2026-12-05: DEF-04 instrumentation, A5 probe fix, A2 favourite name, accessibility install
+
+Supersedes §12 where they differ. Verdict: **BLOCKED — NOT COMPLETE** (see 13.5).
+
+### 13.1 Commits on PR #103 (this pass)
+
+| Commit | Change |
+| --- | --- |
+| `194cc69` | A5: the quota preflight never writes onto a key that already holds a value. Test `AUDIT-1 restore leg` rewritten: it had pinned deletion of the stored value. |
+| `339d235` | DEF-04: `waitForPrioritySession()` records the state behind a priority-session wait failure, then rethrows. Used at the seven RT-04 waits. `LAYOUT` in `scripts/shard_browser_suite.mjs` shifted by the 23 inserted lines. |
+| `02193c3` | A2: `#favorite-card` name comes from visually hidden text, built the same way on first render and on the live toggle. |
+| `058d6d9` | CI: the accessibility job's Chromium install gets the browser cache, a 5-minute bound and an uploaded log, matching the browser matrix. |
+
+### 13.2 Measurements (evidence is in the commit messages and the runs below)
+
+- **A5 probe.** Before: a failed restore of an occupied probe-name value called `removeItem`, so the stored value was lost. The old test asserted that loss. After: the probe writes only to an empty candidate (`__chuyen-anh.import.probe`, then `.1` to `.7`) and removes only what it created. `tests/static-app.test.js` 156/156 on the rebuilt bundle. Negative control: the rewritten test fails on the previous bundle at `probe must not write onto the occupied probe name`.
+- **DEF-04 Firefox (not fixed; cause not proven).** Historical failure: `47028583473` (`d564141`), job `143987549496`, shard 4. Raw logs are unreachable from this sandbox (`results-receiver.actions.githubusercontent.com` and `productionresultssa3.blob.core.windows.net` return EOF / 000, re-tested 2026-12-05). Local Chromium 158, part 4 of the current source: `SHARD 4/5 PASS: chromium 158.0.8127.0` (phases 139.8 s). A 20-run probe of the RT-04 config on Chromium showed the priority session on every run, including with fixed clock dates 2026-10-13, 2026-12-03, 2027-01-15 and 2026-12-03 23:30 UTC. Hosted Firefox shard 4 on the instrumented code passed in `47509397319` (`339d235`, job `145640956452`, 5 min 40 s) and `47511130449` (`058d6d9`, job 145646407003, 2 min 47 s for the shard step). Two passing samples do not prove a fix. The cause remains open; the diagnostic now records the storage, session and chip state if the wait fails again.
+- **DEF-04 WebKit.** Historical: `47049796648` (`662362c`), job `144058549489`, cancelled at `playwright install --with-deps webkit` after 9 min 05 s. Current warm-cache installs: WebKit 34 s in `47509397319` (shard 1) and 31 s in `47511130449` (shard 3). **Cold-cache duration is not measured**: the cache key is unchanged, and a cold run needs a key change that has not been made. The 5-minute bound and the per-engine cache are the current design; `--with-deps` apt cost is not covered by the cache.
+- **Accessibility install (new finding).** Run `47510098403` (`02193c3`): the accessibility job failed at `Install Chromium for Playwright` after 37 s with no readable log, so the WCAG gate did not run. That step was the only browser install with no cache, no bound and no log. Fixed in `058d6d9`; `47511130449` ran the gate in 32 s with the cache restored (install 14 s).
+- **A2 `#favorite-card`.** Local gate on Chromium 158 (`tests/a11y-wcag22-gate.cjs`): `label-content-name-mismatch` 4 → 0. The gate reports 27 states and 44 contrast measurements, with `incompleteTotal` 27, all `color-contrast`.
+- **Remaining A2 incompletes.** The 27 `color-contrast` incompletes are gradient backgrounds that axe cannot decide. They are **not resolved**: no gradient-stop evaluator exists yet, and this pass did not measure them.
+- **Python count.** `tests/test_ci_gate_coverage.py::test_the_python_total_in_the_report_matches_the_discovered_suite` fails when run directly (`358 != 360`) at `5f15625` as well as at `02193c3`. Under `python3 -m unittest discover -s tests -p "test_*.py"` (how CI runs it) the total is 360 and the suite passes (360 run, 9 skipped, OK). This is a harness defect in how the count is taken; the stated total stays at 360.
+
+### 13.3 Corrections to earlier text
+
+- "Historical logs are unreachable" is still true **from this sandbox**. It is not a reason to stop: the analysis uses hosted diagnostics and the job annotations. Owner action to close DEF-04: download the logs for job `143987549496` (run `47028583473`) and job `144058549489` (run `47049796648`) from the GitHub Actions UI, and attach them to the report.
+- **Generated shards.** `tests/browser-learning.partN.cjs` is not tracked. `tests/run-browser-suites.sh` generates it at runtime with `scripts/shard_browser_suite.mjs`. A failing line such as `part4.cjs:628` refers to the generated file. `LAYOUT` maps those lines to `tests/browser-learning.cjs`, and `--check` verifies the mapping.
+- The claim that Firefox failed in `tests/browser-learning.part4.cjs:628` is correct for the generated file only. Line 628 of the generated file is the RT-04 priority wait; the source line numbers moved by +23 in `339d235`.
+
+### 13.4 Not done in this pass (state, not intention)
+
+- **A4 `createApp` decomposition:** not started. `src/app/app/main.js` is unchanged in structure (2,941 lines inside `createApp`).
+- **SEC-01 static-reasoned sinks (16):** no new code-level invariants were written in this pass.
+- **A5 wider fault injection** (quota, unavailable storage, corrupted records, multi-tab, interrupted import): not extended beyond the probe fix.
+- **Memory:** no new soak. The 12-minute and 30-minute figures in §12 stand as recorded; the cause is not established.
+- **PERF-01 post-refactor benchmarks:** not run, because the refactor is not done.
+- **Build integrity:** the evidence files (`docs/perf/*.json`, `docs/phase-a/evidence/*.json`) record no build hash or byte count, so a stale check cannot be built from existing metadata. Generators need a binding field first. The `--check` coverage for generated outputs is unchanged.
+- **Manual screen-reader and touch-target sessions:** OWNER-BLOCKED. No owner or tester is assigned in this repository's records.
+
+### 13.5 Verdict and hosted CI
+
+**BLOCKED — NOT COMPLETE.** Open blockers: the DEF-04 Firefox cause (needs owner log download or a reproducing hosted failure), the WebKit cold-cache duration, the A4 decomposition, SEC-01 static invariants, the gradient contrast incompletes, the memory cause, PERF-01 post-refactor benchmarks, and the manual layers (owner-blocked).
+
+Hosted CI on the code commits of this pass: `47509397319` on `339d235` (all jobs success), `47510098403` on `02193c3` (accessibility install failure, fixed), `47511130449` on `058d6d9` (all jobs success). The final HEAD and its run are recorded in the PR body.
