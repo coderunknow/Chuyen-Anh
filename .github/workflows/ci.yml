@@ -8,6 +8,18 @@ on:
     paths: &ci-paths
       - ".github/workflows/**"
       - "scripts/scan_workflow_injection.mjs"
+      # Phase A sources: the app is built from these into index.html, so a source-only
+      # change must run the stale-output and graph checks (they were not triggered before).
+      - "src/**"
+      - "scripts/build_app.py"
+      - "scripts/validate_module_graph.py"
+      - "scripts/check_app_modules.mjs"
+      - "scripts/graph_checks/**"
+      - "scripts/mutation_critical_paths.mjs"
+      - "scripts/readiness_counts.py"
+      - "tests/**"
+      - "audit/v100/FINAL_READINESS_CHECKLIST.md"
+      - "docs/phase-a/sec01-innerhtml-register.json"
       - "index.html"
       - "Learned_Vocabulary_List.md"
       - "Learned_Phrase_List.md"
@@ -300,12 +312,22 @@ jobs:
       - name: Install the browser test harness (no production dependency)
         run: npm install --no-save --package-lock=false playwright-core@1.55.1 axe-core@4.14.0
 
-      # DEF-04: the install step had no log of its own. A run cancelled during
-      # this step left no browser log (the test step never started), so the
-      # cause could not be read afterwards. The install output is now kept in a
-      # file created before the install starts and uploaded on every outcome.
-      # This adds evidence only: no retry, no timeout change, no continue-on-error.
+      # DEF-04: the historical WebKit shard was cancelled inside this step. Its
+      # step ran for 9 min 5 s until the 9-minute job limit (run 47049796648), so
+      # no test ever started. Successful installs on the current code take 15-46 s
+      # for Chromium and Firefox and 28-92 s for WebKit (runs 47362778306 and
+      # 47342462759). The browser is therefore cached per engine (the 15 shards no
+      # longer each download it), and the install step has its own 5-minute bound,
+      # so a stall fails this step with its log uploaded instead of an unexplained
+      # cancellation. No retry, no continue-on-error, and the job limit is unchanged.
+      - name: Restore Playwright browser cache (${{ matrix.browser }})
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.55.1-${{ runner.os }}-${{ matrix.browser }}
+
       - name: Install ${{ matrix.browser }} for Playwright
+        timeout-minutes: 5
         env:
           INSTALL_LOG: ${{ runner.temp }}/install-${{ matrix.browser }}.log
         run: |

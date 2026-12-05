@@ -146,7 +146,11 @@ class CiGateCoverageTests(unittest.TestCase):
         """
         anchor_start = CI.index("paths: &ci-paths")
         anchor = CI[anchor_start:CI.index("DEPLOY_HOLD", anchor_start)]
-        for required in (".github/workflows/**", "scripts/scan_workflow_injection.mjs"):
+        # Phase A: the app is built from src/ and the gates read tests/ and the mutation script;
+        # a change to any of them must start CI, on both triggers (they share this anchor).
+        for required in (".github/workflows/**", "scripts/scan_workflow_injection.mjs",
+                         "src/**", "scripts/build_app.py", "scripts/mutation_critical_paths.mjs",
+                         "scripts/validate_module_graph.py", "tests/**"):
             self.assertIn(required, anchor,
                           f"the shared ci-paths anchor must include {required} so a scanner-only or new-workflow change runs CI")
         push_start = CI.index("push:")
