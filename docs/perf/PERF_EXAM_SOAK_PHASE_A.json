@@ -1,4 +1,217 @@
 {
+  "schema": "perf-exam-soak/phase-a",
+  "status": "sandbox measurement, not a device (DP-04); memory finding OPEN, not a pass",
+  "generatedBy": "scripts/perf_exam_soak.mjs (real mouse input) and scripts/heap_snapshot_diff.mjs",
+  "supersedes": {
+    "note": "Earlier version of this file was produced by the pre-rewrite soak script (commit cc57b8c): synchronous median 4.8 ms, two-frame median 10.4 ms, 30-minute soak with 1,858 cycles and heap slope +0.29 MB/min. Those figures are retained below for traceability and are not comparable to the new method.",
+    "commit": "cc57b8c",
+    "previous": {
+      "environment": {
+        "browser": "Chromium 158.0.8127.0",
+        "node": "v22.22.3",
+        "platform": "linux",
+        "release": "6.1.158+",
+        "arch": "x64",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+        "cpus": 2,
+        "totalMemoryMb": 3940,
+        "executable": "/tmp/chromium",
+        "note": "sandbox, not a device (DP-04)"
+      },
+      "parameters": {
+        "turns": 40,
+        "soakMinutes": 30,
+        "sampleSeconds": 60,
+        "paper": "2025/thai-nguyen/so"
+      },
+      "examLatency": {
+        "answer": {
+          "turns": 40,
+          "sync": {
+            "n": 40,
+            "median": 4.8,
+            "p95": 5.4,
+            "min": 4.4,
+            "max": 6.2
+          },
+          "frame": {
+            "n": 40,
+            "median": 10.4,
+            "p95": 11.6,
+            "min": 6.7,
+            "max": 39.6
+          }
+        },
+        "nextQuestion": {
+          "turns": 0,
+          "sync": {
+            "n": 0,
+            "median": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          },
+          "frame": {
+            "n": 0,
+            "median": null,
+            "p95": null,
+            "min": null,
+            "max": null
+          }
+        }
+      },
+      "soak": {
+        "minutes": 30.02,
+        "cycles": 1858,
+        "actions": 1858,
+        "clicks": {
+          "search": 620,
+          "examNavigate": 1857,
+          "examAnswer": 1857,
+          "learnSession": 619,
+          "learnOption": 9,
+          "learnExit": 618,
+          "learnListMissing": 0
+        },
+        "actionFailures": 0,
+        "actionFailureSamples": [],
+        "heapMb": {
+          "first": 41.88,
+          "last": 48.13,
+          "min": 39.15,
+          "max": 48.13
+        },
+        "slopeMbPerMinute": 0.29,
+        "samples": [
+          {
+            "minute": 0,
+            "heapMb": 41.88
+          },
+          {
+            "minute": 1,
+            "heapMb": 39.15
+          },
+          {
+            "minute": 2.02,
+            "heapMb": 39.54
+          },
+          {
+            "minute": 3.01,
+            "heapMb": 39.89
+          },
+          {
+            "minute": 4.01,
+            "heapMb": 40.24
+          },
+          {
+            "minute": 5.01,
+            "heapMb": 40.54
+          },
+          {
+            "minute": 6,
+            "heapMb": 40.83
+          },
+          {
+            "minute": 7.01,
+            "heapMb": 41.15
+          },
+          {
+            "minute": 8.01,
+            "heapMb": 41.44
+          },
+          {
+            "minute": 9.01,
+            "heapMb": 41.81
+          },
+          {
+            "minute": 10.02,
+            "heapMb": 42.11
+          },
+          {
+            "minute": 11.01,
+            "heapMb": 42.4
+          },
+          {
+            "minute": 12.01,
+            "heapMb": 42.74
+          },
+          {
+            "minute": 13.01,
+            "heapMb": 43.02
+          },
+          {
+            "minute": 14,
+            "heapMb": 43.33
+          },
+          {
+            "minute": 15,
+            "heapMb": 43.61
+          },
+          {
+            "minute": 16,
+            "heapMb": 43.89
+          },
+          {
+            "minute": 17.01,
+            "heapMb": 44.16
+          },
+          {
+            "minute": 18.01,
+            "heapMb": 44.49
+          },
+          {
+            "minute": 19.01,
+            "heapMb": 44.73
+          },
+          {
+            "minute": 20.01,
+            "heapMb": 45.12
+          },
+          {
+            "minute": 21.01,
+            "heapMb": 45.41
+          },
+          {
+            "minute": 22.01,
+            "heapMb": 45.63
+          },
+          {
+            "minute": 23,
+            "heapMb": 45.91
+          },
+          {
+            "minute": 24.01,
+            "heapMb": 46.19
+          },
+          {
+            "minute": 25,
+            "heapMb": 46.64
+          },
+          {
+            "minute": 26,
+            "heapMb": 46.94
+          },
+          {
+            "minute": 27.02,
+            "heapMb": 47.28
+          },
+          {
+            "minute": 28.01,
+            "heapMb": 47.55
+          },
+          {
+            "minute": 29.02,
+            "heapMb": 47.85
+          },
+          {
+            "minute": 30,
+            "heapMb": 48.13
+          }
+        ]
+      },
+      "pageErrors": []
+    }
+  },
   "environment": {
     "browser": "Chromium 158.0.8127.0",
     "node": "v22.22.3",
@@ -8,199 +221,481 @@
     "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
     "cpus": 2,
     "totalMemoryMb": 3940,
-    "executable": "/tmp/chromium",
+    "executable": "/tmp/chromium/chrome",
     "note": "sandbox, not a device (DP-04)"
   },
-  "parameters": {
-    "turns": 40,
-    "soakMinutes": 30,
-    "sampleSeconds": 60,
-    "paper": "2025/thai-nguyen/so"
-  },
   "examLatency": {
-    "answer": {
-      "turns": 40,
-      "sync": {
-        "n": 40,
-        "median": 4.8,
-        "p95": 5.4,
-        "min": 4.4,
-        "max": 6.2
+    "source": "exam-only run, --soak-minutes 0",
+    "method": "real mouse input (page.mouse.click); in-page: dispatchMs = click event timestamp to end of dispatch; frameMs = click event timestamp to the first animation frame after dispatch",
+    "papers": [
+      {
+        "id": "2025/thai-nguyen/so",
+        "kind": "MC, DOCX-derived",
+        "questionsInPaper": 70,
+        "nextQuestion": {
+          "turns": 70,
+          "dispatchMs": {
+            "n": 70,
+            "median": 1.1,
+            "p95": 1.7,
+            "min": 0.7,
+            "max": 2.9
+          },
+          "frameMs": {
+            "n": 70,
+            "median": 22.15,
+            "p95": 24,
+            "min": 3.4,
+            "max": 31
+          }
+        },
+        "answer": {
+          "turns": 70,
+          "dispatchMs": {
+            "n": 70,
+            "median": 6,
+            "p95": 7.8,
+            "min": 5.4,
+            "max": 10.5
+          },
+          "frameMs": {
+            "n": 70,
+            "median": 20.6,
+            "p95": 22.6,
+            "min": 14.7,
+            "max": 32.1
+          }
+        }
       },
-      "frame": {
-        "n": 40,
-        "median": 10.4,
-        "p95": 11.6,
-        "min": 6.7,
-        "max": 39.6
+      {
+        "id": "2026/dak-lak/so",
+        "kind": "MC, DOCX-derived",
+        "questionsInPaper": 55,
+        "nextQuestion": {
+          "turns": 55,
+          "dispatchMs": {
+            "n": 55,
+            "median": 1.6,
+            "p95": 2.5,
+            "min": 1.3,
+            "max": 3.3
+          },
+          "frameMs": {
+            "n": 55,
+            "median": 22.2,
+            "p95": 23.6,
+            "min": 5,
+            "max": 24
+          }
+        },
+        "answer": {
+          "turns": 55,
+          "dispatchMs": {
+            "n": 55,
+            "median": 6.5,
+            "p95": 8.5,
+            "min": 6.2,
+            "max": 11
+          },
+          "frameMs": {
+            "n": 55,
+            "median": 20.6,
+            "p95": 22.1,
+            "min": 17.6,
+            "max": 32.9
+          }
+        }
+      },
+      {
+        "id": "2022/binh-phuoc/so",
+        "kind": "HTML/OCR record",
+        "questionsInPaper": 66,
+        "nextQuestion": {
+          "turns": 66,
+          "dispatchMs": {
+            "n": 66,
+            "median": 0.6,
+            "p95": 0.8,
+            "min": 0.2,
+            "max": 1
+          },
+          "frameMs": {
+            "n": 66,
+            "median": 23.05,
+            "p95": 24.4,
+            "min": 7,
+            "max": 33.3
+          }
+        },
+        "answer": {
+          "turns": 66,
+          "dispatchMs": {
+            "n": 66,
+            "median": 0.6,
+            "p95": 1,
+            "min": 0.2,
+            "max": 3.8
+          },
+          "frameMs": {
+            "n": 66,
+            "median": 20.8,
+            "p95": 22.8,
+            "min": 1.8,
+            "max": 32.3
+          }
+        }
       }
+    ],
+    "totals": {
+      "nextQuestionTurns": 191,
+      "answerTurns": 191
     },
-    "nextQuestion": {
-      "turns": 0,
-      "sync": {
-        "n": 0,
-        "median": null,
-        "p95": null,
-        "min": null,
-        "max": null
-      },
-      "frame": {
-        "n": 0,
-        "median": null,
-        "p95": null,
-        "min": null,
-        "max": null
-      }
-    }
+    "pageErrors": []
   },
-  "soak": {
-    "minutes": 30.02,
-    "cycles": 1858,
-    "actions": 1858,
-    "clicks": {
-      "search": 620,
-      "examNavigate": 1857,
-      "examAnswer": 1857,
-      "learnSession": 619,
-      "learnOption": 9,
-      "learnExit": 618,
-      "learnListMissing": 0
+  "soak12min": {
+    "source": "perf_exam_soak.mjs --soak-minutes 12 --sample-seconds 30 --snapshot-minutes 1,11",
+    "parameters": {
+      "soakMinutes": 12,
+      "sampleSeconds": 30,
+      "papers": [
+        {
+          "id": "2025/thai-nguyen/so",
+          "search": "thai nguyen",
+          "kind": "MC, DOCX-derived"
+        },
+        {
+          "id": "2026/dak-lak/so",
+          "search": "dak lak",
+          "kind": "MC, DOCX-derived"
+        },
+        {
+          "id": "2022/binh-phuoc/so",
+          "search": "binh phuoc",
+          "kind": "HTML/OCR record"
+        }
+      ],
+      "maxQuestions": 80,
+      "snapshotMinutes": [
+        1,
+        11
+      ]
     },
-    "actionFailures": 0,
-    "actionFailureSamples": [],
-    "heapMb": {
-      "first": 41.88,
-      "last": 48.13,
-      "min": 39.15,
-      "max": 48.13
+    "summary": {
+      "minutes": 12.01,
+      "cycles": 665,
+      "actions": 665,
+      "clicks": {
+        "search": 222,
+        "examNavigate": 666,
+        "examAnswer": 364,
+        "learnSession": 221,
+        "learnOption": 9,
+        "learnExit": 220
+      },
+      "actionFailures": 0,
+      "actionFailureSamples": [],
+      "heapMb": {
+        "first": 42.34,
+        "last": 42.66,
+        "min": 39.24,
+        "max": 42.66
+      },
+      "slopeMbPerMinute": 0.23,
+      "samples": [
+        {
+          "minute": 0,
+          "heapMb": 42.34,
+          "dom": {
+            "documents": 1,
+            "nodes": 3448,
+            "jsEventListeners": 170
+          }
+        },
+        {
+          "minute": 0.52,
+          "heapMb": 39.24,
+          "dom": {
+            "documents": 1,
+            "nodes": 17486,
+            "jsEventListeners": 2270
+          }
+        },
+        {
+          "minute": 1.01,
+          "heapMb": 39.44,
+          "dom": {
+            "documents": 1,
+            "nodes": 30584,
+            "jsEventListeners": 4328
+          }
+        },
+        {
+          "minute": 1.51,
+          "heapMb": 39.58,
+          "dom": {
+            "documents": 1,
+            "nodes": 42185,
+            "jsEventListeners": 6149
+          }
+        },
+        {
+          "minute": 2.02,
+          "heapMb": 39.74,
+          "dom": {
+            "documents": 1,
+            "nodes": 52857,
+            "jsEventListeners": 8133
+          }
+        },
+        {
+          "minute": 2.51,
+          "heapMb": 39.9,
+          "dom": {
+            "documents": 1,
+            "nodes": 65925,
+            "jsEventListeners": 10185
+          }
+        },
+        {
+          "minute": 3.02,
+          "heapMb": 40.06,
+          "dom": {
+            "documents": 1,
+            "nodes": 82856,
+            "jsEventListeners": 12536
+          }
+        },
+        {
+          "minute": 3.51,
+          "heapMb": 40.21,
+          "dom": {
+            "documents": 1,
+            "nodes": 93513,
+            "jsEventListeners": 14517
+          }
+        },
+        {
+          "minute": 4.02,
+          "heapMb": 40.36,
+          "dom": {
+            "documents": 1,
+            "nodes": 110444,
+            "jsEventListeners": 16868
+          }
+        },
+        {
+          "minute": 4.52,
+          "heapMb": 40.46,
+          "dom": {
+            "documents": 1,
+            "nodes": 123512,
+            "jsEventListeners": 18920
+          }
+        },
+        {
+          "minute": 5.01,
+          "heapMb": 40.69,
+          "dom": {
+            "documents": 1,
+            "nodes": 136567,
+            "jsEventListeners": 20969
+          }
+        },
+        {
+          "minute": 5.51,
+          "heapMb": 40.81,
+          "dom": {
+            "documents": 1,
+            "nodes": 147237,
+            "jsEventListeners": 22953
+          }
+        },
+        {
+          "minute": 6,
+          "heapMb": 40.91,
+          "dom": {
+            "documents": 1,
+            "nodes": 160676,
+            "jsEventListeners": 25169
+          }
+        },
+        {
+          "minute": 6.5,
+          "heapMb": 41.03,
+          "dom": {
+            "documents": 1,
+            "nodes": 177206,
+            "jsEventListeners": 27350
+          }
+        },
+        {
+          "minute": 7.01,
+          "heapMb": 41.21,
+          "dom": {
+            "documents": 1,
+            "nodes": 187893,
+            "jsEventListeners": 29337
+          }
+        },
+        {
+          "minute": 7.51,
+          "heapMb": 41.34,
+          "dom": {
+            "documents": 1,
+            "nodes": 200961,
+            "jsEventListeners": 31389
+          }
+        },
+        {
+          "minute": 8.01,
+          "heapMb": 41.46,
+          "dom": {
+            "documents": 1,
+            "nodes": 217892,
+            "jsEventListeners": 33740
+          }
+        },
+        {
+          "minute": 8.5,
+          "heapMb": 41.62,
+          "dom": {
+            "documents": 1,
+            "nodes": 228549,
+            "jsEventListeners": 35721
+          }
+        },
+        {
+          "minute": 9.01,
+          "heapMb": 41.76,
+          "dom": {
+            "documents": 1,
+            "nodes": 243069,
+            "jsEventListeners": 38001
+          }
+        },
+        {
+          "minute": 9.5,
+          "heapMb": 41.96,
+          "dom": {
+            "documents": 1,
+            "nodes": 260000,
+            "jsEventListeners": 40352
+          }
+        },
+        {
+          "minute": 10.02,
+          "heapMb": 42.1,
+          "dom": {
+            "documents": 1,
+            "nodes": 274490,
+            "jsEventListeners": 42626
+          }
+        },
+        {
+          "minute": 10.51,
+          "heapMb": 42.24,
+          "dom": {
+            "documents": 1,
+            "nodes": 285177,
+            "jsEventListeners": 44613
+          }
+        },
+        {
+          "minute": 11.01,
+          "heapMb": 42.4,
+          "dom": {
+            "documents": 1,
+            "nodes": 302108,
+            "jsEventListeners": 46964
+          }
+        },
+        {
+          "minute": 11.5,
+          "heapMb": 42.5,
+          "dom": {
+            "documents": 1,
+            "nodes": 312257,
+            "jsEventListeners": 48557
+          }
+        },
+        {
+          "minute": 12.01,
+          "heapMb": 42.66,
+          "dom": {
+            "documents": 1,
+            "nodes": 326779,
+            "jsEventListeners": 50837
+          }
+        }
+      ],
+      "snapshots": [
+        {
+          "minute": 1.01,
+          "file": "../../../tmp/work/snap/minute-1.heapsnapshot"
+        },
+        {
+          "minute": 11.01,
+          "file": "../../../tmp/work/snap/minute-11.heapsnapshot"
+        }
+      ]
     },
-    "slopeMbPerMinute": 0.29,
-    "samples": [
+    "pageErrors": [],
+    "caveat": "DOM counters and heap were sampled WITHOUT a forced GC before each read, so node and listener counts include uncollected garbage. Forced-GC probes (below) return to baseline."
+  },
+  "gcForcedProbes": {
+    "source": "ad-hoc probes in this session, Chromium 158, 1280x900, HeapProfiler.collectGarbage before each read",
+    "results": [
       {
-        "minute": 0,
-        "heapMb": 41.88
+        "workload": "60 view navigations (dashboard, search, phrases, settings)",
+        "rounds": 4,
+        "afterGcNodes": [
+          1924,
+          1924,
+          1924,
+          1924
+        ],
+        "afterGcListeners": [
+          111,
+          111,
+          111,
+          111
+        ],
+        "noGcNodes": [
+          36171,
+          56615,
+          60178,
+          60178
+        ]
       },
       {
-        "minute": 1,
-        "heapMb": 39.15
-      },
-      {
-        "minute": 2.02,
-        "heapMb": 39.54
-      },
-      {
-        "minute": 3.01,
-        "heapMb": 39.89
-      },
-      {
-        "minute": 4.01,
-        "heapMb": 40.24
-      },
-      {
-        "minute": 5.01,
-        "heapMb": 40.54
-      },
-      {
-        "minute": 6,
-        "heapMb": 40.83
-      },
-      {
-        "minute": 7.01,
-        "heapMb": 41.15
-      },
-      {
-        "minute": 8.01,
-        "heapMb": 41.44
-      },
-      {
-        "minute": 9.01,
-        "heapMb": 41.81
-      },
-      {
-        "minute": 10.02,
-        "heapMb": 42.11
-      },
-      {
-        "minute": 11.01,
-        "heapMb": 42.4
-      },
-      {
-        "minute": 12.01,
-        "heapMb": 42.74
-      },
-      {
-        "minute": 13.01,
-        "heapMb": 43.02
-      },
-      {
-        "minute": 14,
-        "heapMb": 43.33
-      },
-      {
-        "minute": 15,
-        "heapMb": 43.61
-      },
-      {
-        "minute": 16,
-        "heapMb": 43.89
-      },
-      {
-        "minute": 17.01,
-        "heapMb": 44.16
-      },
-      {
-        "minute": 18.01,
-        "heapMb": 44.49
-      },
-      {
-        "minute": 19.01,
-        "heapMb": 44.73
-      },
-      {
-        "minute": 20.01,
-        "heapMb": 45.12
-      },
-      {
-        "minute": 21.01,
-        "heapMb": 45.41
-      },
-      {
-        "minute": 22.01,
-        "heapMb": 45.63
-      },
-      {
-        "minute": 23,
-        "heapMb": 45.91
-      },
-      {
-        "minute": 24.01,
-        "heapMb": 46.19
-      },
-      {
-        "minute": 25,
-        "heapMb": 46.64
-      },
-      {
-        "minute": 26,
-        "heapMb": 46.94
-      },
-      {
-        "minute": 27.02,
-        "heapMb": 47.28
-      },
-      {
-        "minute": 28.01,
-        "heapMb": 47.55
-      },
-      {
-        "minute": 29.02,
-        "heapMb": 47.85
-      },
-      {
-        "minute": 30,
-        "heapMb": 48.13
+        "workload": "25 exam list-to-practice cycles per round (3 rounds)",
+        "afterGcNodes": [
+          1277,
+          1277,
+          1277
+        ],
+        "afterGcListeners": [
+          123,
+          123,
+          123
+        ],
+        "noGcNodes": [
+          43175,
+          3436,
+          39325
+        ]
       }
+    ],
+    "interpretation": "Garbage that the GC reclaims is not a retained leak in these probes. The minute-11 heap snapshot still shows 46,366 detached DOM nodes (8.2 MB), up from 4,167 at minute 1. Those are roughly 205 copies each of the search-view shell (#content, #results, the filters, the nav buttons). The retainer search (scripts/heap_snapshot_diff.mjs --retainer-of) finds the chain for one copy: a V8 'DevTools console' global handle -> detached #search-field input -> .search-tools -> #content. Whether the old search shells are chained to each other inside the page, or are kept only by the inspector handle that the snapshot/CDP session creates, is NOT yet established. The learn-session workload has not been tested with a forced GC."
+  },
+  "memoryOpenItem": {
+    "status": "OPEN. Not a pass, not a confirmed leak.",
+    "snapshotDiff": "minute 1 to minute 11 (--top 5): growth dominated by span.vocab-word, span.vocab-pos, span.state-pill.state-new (+9,350 each in the earlier run). The state-pill spans are attached, not detached, and renderFlashcard renders one card at a time, so their growth is not explained yet.",
+    "detachedDom": "4,167 to 46,366 nodes; 740 KB to 8,242 KB",
+    "retainerSample": "#content (search view) <- .search-tools <- #search-field <- DevTools console global handle",
+    "earlierClaim": "An earlier note said the diff found no retainer path. That was wrong: the regex was case-sensitive and matched nothing. The path above comes from the corrected run.",
+    "artifacts": [
+      "/tmp/work/snapdiff6.json (not committed)"
     ]
-  },
-  "pageErrors": []
+  }
 }
