@@ -117,7 +117,7 @@
       "classification": "escaped",
       "sources": "matching result rows: word and meaning escaped",
       "trust": "shipped-data",
-      "verification": "static NOT RUNTIME: as site 12"
+      "verification": "runtime: tests/browser-sec01-match-hostile.cjs builds a four-pair board (the real isUnambiguousMatchGroup predicate selects it) with a hostile B2 meaning, pairs every tile, and reads the feedback rows. Negative control: escapeHtml disabled in the served copy; the suite fails with 'a payload executed'."
     },
     {
       "id": 14,
@@ -235,7 +235,7 @@
       "sources": "exam load error: error.message escaped",
       "note": "anchor rewritten by the exam-view extraction (view/language guard now isView()/isEnglish()); classification re-read 2026-12-04, unchanged",
       "trust": "error-message",
-      "verification": "static NOT RUNTIME: error.message escaped; error path not driven"
+      "verification": "runtime: tests/browser-sec01-exam-error-hostile.cjs serves a copy whose last paper id contains HTML. The loader's id check (archive.js) rejects it with a fixed message and the warning renders inert. Negative control: the id check is removed and escapeHtml disabled in the served copy; the suite fails with 'a payload executed'."
     },
     {
       "id": 27,
@@ -297,8 +297,8 @@
   "verificationSummary": {
     "innerHtmlSites": 31,
     "otherSinks": 1,
-    "runtimeVerified": 14,
-    "staticNotRuntime": 2,
+    "runtimeVerified": 16,
+    "staticNotRuntime": 0,
     "staticReasoned": 16,
     "note": "runtimeVerified (sites and the one other sink): a browser test drives the sink with a hostile payload and checks inertness and text. staticNotRuntime: classified by reading; no test drives it; these are NOT claimed as runtime-covered. staticReasoned: constant, numeric, or fixed-copy markup with no learner or stored text in it. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
   }
