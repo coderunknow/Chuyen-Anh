@@ -12,6 +12,9 @@ on:
       # change must run the stale-output and graph checks (they were not triggered before).
       - "src/**"
       - "scripts/build_app.py"
+      - "scripts/evidence_manifest.py"
+      - "docs/evidence/**"
+      - "tests/evidence_manifest_controls.py"
       - "scripts/validate_module_graph.py"
       - "scripts/check_app_modules.mjs"
       - "scripts/graph_checks/**"
@@ -160,6 +163,8 @@ jobs:
           python scripts/rc4_vocabulary_audit.py --check
           python scripts/audit_exam_provenance.py --check
           python scripts/build_app.py --check
+          python3 scripts/evidence_manifest.py --check
+          python3 tests/evidence_manifest_controls.py
           node scripts/check_app_modules.mjs
           python3 scripts/graph_checks/module_graph_negative_controls.py
 
