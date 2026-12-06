@@ -2,7 +2,7 @@ import { APP_VERSION, LICENSE_COPYRIGHT, LICENSE_NAME, LICENSE_TEXT, MODES, STAT
 import { HISTORY_LIMIT, escapeHtml, highlightMatch, memorySafeStorage } from '../core/state-and-storage.js';
 import { generateQuestion, gradeAnswer, handOffForDisplay, maskAnswerInPrompt } from '../domain/answer-guards.js';
 import { cefrBadgeHtml, countSensesByCefr, countVocabularyByCefr, entryCefrBadgesHtml, entryMatchesCefr, entrySenses, filterPhrasesByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
-import { applyMatchSelection, streakCountsAnswer } from '../domain/grading.js';
+import { streakCountsAnswer } from '../domain/grading.js';
 import { PHRASE_LEVELS, PHRASE_TYPES, buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, phraseState, phraseStats, recordPhraseAttempt, sanitizePhraseProgress, savePhraseProgress, searchPhrases, selectPhraseSession } from '../domain/phrases.js';
 import { bringSessionCardToFront } from '../domain/question-builder.js';
 import { calculateStats, ensureProgress, shuffle, updateProgress } from '../domain/scheduler.js';
@@ -10,7 +10,7 @@ import { createSearchIndex, searchVocabulary, shouldPrewarmSearchIndex, updateSe
 import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, consolidationResultNote, consolidationTurnNote, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintEligibleCount, sprintRetrievalDemand } from '../domain/session-plan.js';
 import { EXERCISE_LABELS, EXERCISE_ORDER, EXERCISE_TYPES, STUDY_SCOPES } from '../domain/study-config.js';
 import { buildExercisePlan, meaningConcealed, meaningPreviewEnabled, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
-import { BADGE_DEFINITIONS, XP_RULES, calculateXp, evaluateBadges, formatClock, remainingSeconds, sessionTimeLimit, unseenBadges, xpLevel } from '../domain/timer-and-progress.js';
+import { BADGE_DEFINITIONS, XP_RULES, calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadges, xpLevel } from '../domain/timer-and-progress.js';
 import { createExamController, downloadExamJson } from '../exam/exam-view.js';
 import { commitLearnerImport, importSucceeded } from '../storage/learner-import.js';
 import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/english-ui.js';
@@ -24,6 +24,7 @@ import { launchConfetti } from '../ui/confetti.js';
 import { buildInitialAppState } from './initial-state.js';
 import { createLearnerStores } from './learner-stores.js';
 import { createPresentationController } from './presentation-controller.js';
+import { createSessionController } from './session-controller.js';
 import { createStudyConfigView } from './study-config-view.js';
 import { interfaceSwitchMarkup, miniStat, renderShellView } from './shell-view.js';
 
@@ -187,7 +188,7 @@ export async function createApp(root) {
     session = kept;
     if (sessionStats) sessionStats.total = Math.max(0, (sessionStats.total || 0) - removed);
     // A card that was mid-turn no longer exists, so its pending state is dropped.
-    matchState = null;
+    sessionCtl.clearMatch();
     question = null;
     answered = false;
     revealed = false;
@@ -202,13 +203,9 @@ export async function createApp(root) {
     return removed;
   }
 
-  // Session-scoped timer and pending-question state. The timer interval is a
-  // single module-level handle: re-rendering a card must not start a second one.
-  let sessionTimer = null;
-  let sessionDeadline = null;
-  let sessionLimit = 0;
+  // Session-scoped pending-question state. The countdown and the matching board are owned by
+  // sessionCtl (session-controller.js), which is created below.
   let skippedIds = new Set();
-  let matchState = null;
   let sessionXpStart = 0;
   let sessionBadges = [];
   let view = 'learn';
@@ -223,6 +220,29 @@ export async function createApp(root) {
   let firstLook = false;
   // The answer shown as a strip on the card that replaced it (sprint hand-off).
   let lastAnswer = null;
+  // The countdown, the matching board and its resolution (session-controller.js). The controller reads and
+  // writes session data only through these accessors over the live bindings above, and calls back for every
+  // screen update and every shared side effect.
+  const sessionCtl = createSessionController({
+    state: {
+      get session() { return session; }, set session(value) { session = value; },
+      get sessionStats() { return sessionStats; }, set sessionStats(value) { sessionStats = value; },
+      get question() { return question; }, set question(value) { question = value; },
+      get questionStarted() { return questionStarted; },
+      get answered() { return answered; }, set answered(value) { answered = value; },
+      get answerResult() { return answerResult; }, set answerResult(value) { answerResult = value; },
+      get skippedIds() { return skippedIds; },
+      get progress() { return progress; },
+      get view() { return view; }, set view(value) { view = value; }
+    },
+    actions: {
+      showTime: (seconds, timeLimit) => updateTimerDom(seconds, timeLimit),
+      finish: options => finishSession(options),
+      renderCard: container => renderFlashcard(container),
+      updateStreak: () => updateStreak(),
+      persist: () => persist()
+    }
+  });
   // The exam library, practice and history are a self-contained view with its own
   // state; see src/app/exam/exam-view.js.
   const exams = createExamController({
@@ -329,7 +349,7 @@ export async function createApp(root) {
   }
 
   function clearActiveSession() {
-    stopSessionTimer();
+    sessionCtl.stopTimer();
     lastAnswer = null;
     session = null;
     question = null;
@@ -341,7 +361,7 @@ export async function createApp(root) {
     sessionStats = null;
     sessionSummary = null;
     skippedIds = new Set();
-    matchState = null;
+    sessionCtl.clearMatch();
   }
 
   // Returns whether every store was written (see learner-stores.js).
@@ -549,7 +569,7 @@ export async function createApp(root) {
     session = turns;
     skippedIds = new Set();
     sessionBadges = [];
-    matchState = null;
+    sessionCtl.clearMatch();
     sessionXpStart = calculateXp({ progressMap: progress, history });
     sessionStats = {
       total: words,
@@ -581,24 +601,16 @@ export async function createApp(root) {
     // leaving an invisible session and a hidden timer behind.
     view = 'learn';
     nextQuestion();
-    startSessionTimer(sessionStats.timeLimit);
+    sessionCtl.startTimer(sessionStats.timeLimit);
     renderShell();
   }
 
   /* ---------------------------------------------------------------------
-   * Timed sessions: one interval for the whole session, cleared explicitly.
+   * Timed sessions: the countdown, the matching board and its resolution live in
+   * session-controller.js. This part only paints the countdown figures.
    * ------------------------------------------------------------------- */
 
-  function stopSessionTimer() {
-    if (sessionTimer !== null) {
-      clearInterval(sessionTimer);
-      sessionTimer = null;
-    }
-    sessionDeadline = null;
-    sessionLimit = 0;
-  }
-
-  function updateTimerDom(secondsLeft) {
+  function updateTimerDom(secondsLeft, limit) {
     const node = document.querySelector('#session-timer');
     if (!node) return;
     node.textContent = formatClock(secondsLeft);
@@ -607,115 +619,9 @@ export async function createApp(root) {
     // tick, so it is translated where it is written.
     node.setAttribute('aria-label', translateUiText(`Thời gian còn lại ${formatClock(secondsLeft)}`, language));
     const bar = document.querySelector('#session-timer-bar');
-    if (bar && sessionLimit > 0) {
-      bar.style.width = `${Math.max(0, Math.min(100, secondsLeft / sessionLimit * 100))}%`;
+    if (bar && limit > 0) {
+      bar.style.width = `${Math.max(0, Math.min(100, secondsLeft / limit * 100))}%`;
     }
-  }
-
-  function tickSessionTimer() {
-    if (!session) { stopSessionTimer(); return; }
-    const left = remainingSeconds(sessionDeadline);
-    updateTimerDom(left);
-    if (left <= 0) expireSession();
-  }
-
-  function startSessionTimer(limit) {
-    stopSessionTimer();
-    if (!Number.isFinite(limit) || limit <= 0) return;
-    sessionLimit = limit;
-    sessionDeadline = Date.now() + limit * 1000;
-    updateTimerDom(limit);
-    sessionTimer = setInterval(tickSessionTimer, 1000);
-  }
-
-  function expireSession() {
-    if (!session || !sessionStats) { stopSessionTimer(); return; }
-    stopSessionTimer();
-    // The learner may have opened another screen mid-session. A timed session
-    // ends where its results are, so the view follows the clock instead of
-    // finishing invisibly in the background.
-    view = 'learn';
-    const pendingWords = session.reduce((total, turn) => total + (turn.match
-      ? turn.pairs.filter(pair => !pair.resolved).length
-      : (turn.practice || turn.consolidation ? 0 : 1)), 0);
-    sessionStats.expired = true;
-    // Skipped cards never left the queue, so pendingWords already includes
-    // each of them exactly once; adding skippedIds here counted them twice.
-    sessionStats.unanswered = pendingWords;
-    sessionStats.completedTurns = sessionStats.completedTurns || 0;
-    answered = false;
-    session = null;
-    question = null;
-    matchState = null;
-    finishSession({ expired: true });
-  }
-
-  /* ---------------------------------------------------------------------
-   * Match board
-   * ------------------------------------------------------------------- */
-
-  function createMatchState(turn) {
-    turn.pairs.forEach(pair => { pair.progress = progress[pair.vocab.id] || pair.progress; });
-    return {
-      turn,
-      words: shuffle(turn.pairs.map(pair => pair.vocab.id)),
-      // A tile's gloss may quote its own headword in a usage pattern; masked,
-      // the tile can no longer be paired by string matching alone.
-      meanings: shuffle(turn.pairs.map(pair => ({ id: pair.vocab.id, text: maskAnswerInPrompt(pair.vocab.meaning, pair.vocab.word) }))),
-      selectedWord: null,
-      selectedMeaning: null,
-      wrongSeq: 0,
-      wrongAt: null
-    };
-  }
-
-  function gradeMatchPair(pair, correct) {
-    // One pair, one grade: a stale or repeated resolution stops here.
-    if (!pair || pair.resolved) return;
-    const id = pair.vocab.id;
-    const updated = updateProgress(progress[id], correct, Date.now() - questionStarted);
-    progress[id] = updated;
-    pair.progress = updated;
-    pair.resolved = true;
-    sessionStats.completedTurns = (sessionStats.completedTurns || 0) + 1;
-    if (correct) sessionStats.correct += 1; else sessionStats.wrong += 1;
-    if (skippedIds.has(id)) skippedIds.delete(id);
-  }
-
-  // Only a completed attempt reaches this function: applyMatchSelection has
-  // already decided that the click filled the empty column and has cleared
-  // both selections, so nothing here can be triggered by merely changing a
-  // selection, and the same attempt cannot be resolved twice.
-  function resolveMatchAttempt(attempt) {
-    if (!matchState || answered || !attempt) return;
-    const wordPair = matchState.turn.pairs.find(pair => pair.vocab.id === attempt.wordId);
-    const meaningPair = matchState.turn.pairs.find(pair => pair.vocab.id === attempt.meaningId);
-    if (!wordPair || wordPair.resolved || !meaningPair || meaningPair.resolved) return;
-    if (attempt.wordId === attempt.meaningId) {
-      // A resolution after a missed claim is neither first-pass nor correct.
-      const resolvedCorrectly = !wordPair.missed;
-      gradeMatchPair(wordPair, resolvedCorrectly);
-      if (streakCountsAnswer({ firstPass: resolvedCorrectly, correct: resolvedCorrectly })) updateStreak();
-      persist();
-      if (matchState.turn.pairs.every(pair => pair.resolved)) {
-        answered = true;
-        answerResult = {
-          match: true,
-          correct: matchState.turn.pairs.every(pair => !pair.missed),
-          correctCount: matchState.turn.pairs.filter(pair => !pair.missed).length,
-          total: matchState.turn.pairs.length
-        };
-      }
-      renderFlashcard(root.querySelector('#content'));
-      return;
-    }
-    // The learner claimed the selected word carries the selected meaning:
-    // only that word's first pass is missed. The word that owns the meaning
-    // tile made no claim and keeps its own first pass untouched.
-    wordPair.missed = true;
-    matchState.wrongSeq += 1;
-    matchState.wrongAt = { word: attempt.wordId, meaning: attempt.meaningId, seq: matchState.wrongSeq };
-    renderFlashcard(root.querySelector('#content'));
   }
 
   /* ---------------------------------------------------------------------
@@ -898,13 +804,13 @@ export async function createApp(root) {
       sessionBadges = [];
       // Session-scoped state from an earlier session must not leak into this one.
       skippedIds = new Set();
-      matchState = null;
+      sessionCtl.clearMatch();
       sessionXpStart = calculateXp({ progressMap: progress, history });
       sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode: 'sprint', queued: selected.length, timed: studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, studyConfig) };
       sessionSummary = null;
       view = 'learn';
       nextQuestion();
-      startSessionTimer(sessionStats.timeLimit);
+      sessionCtl.startTimer(sessionStats.timeLimit);
       renderShell();
       return;
     }
@@ -930,7 +836,7 @@ export async function createApp(root) {
     session = selected;
     sessionBadges = [];
     skippedIds = new Set();
-    matchState = null;
+    sessionCtl.clearMatch();
     // The XP baseline belongs to this session: without it the summary reports
     // the whole lifetime total as if it had been earned in this one session.
     sessionXpStart = calculateXp({ progressMap: progress, history });
@@ -938,7 +844,7 @@ export async function createApp(root) {
     sessionSummary = null;
     view = 'learn';
     nextQuestion();
-    startSessionTimer(sessionStats.timeLimit);
+    sessionCtl.startTimer(sessionStats.timeLimit);
     renderShell();
   }
 
@@ -950,7 +856,7 @@ export async function createApp(root) {
     answered = false;
     revealed = false;
     answerResult = null;
-    matchState = null;
+    sessionCtl.clearMatch();
     // A matching board is one turn that grades four words; it is rebuilt only
     // when the turn starts, so re-rendering never resets a half-solved board.
     // A board holding never-studied words is introduced first, like any other
@@ -961,7 +867,7 @@ export async function createApp(root) {
       // rc5: with meanings hidden the introduction is skipped, not masked, so
       // the board is playable at once. Its pairs still count as introduced.
       if (!firstLook) markIntroduced(item);
-      matchState = firstLook ? null : createMatchState(item);
+      sessionCtl.startTurn(item, firstLook);
       questionStarted = Date.now();
       return;
     }
@@ -1065,12 +971,13 @@ export async function createApp(root) {
   }
 
   function renderTimerRow() {
-    if (!sessionStats?.timed || !sessionLimit) return '';
-    const left = remainingSeconds(sessionDeadline);
+    const limit = sessionCtl.limit();
+    if (!sessionStats?.timed || !limit) return '';
+    const left = sessionCtl.remaining();
     return `<div class="session-timer-row">
       <span class="timer-chip ${left <= 30 ? 'is-low' : ''}" id="session-timer" role="timer" aria-live="off" aria-label="Thời gian còn lại ${formatClock(left)}">${formatClock(left)}</span>
-      <span class="timer-track" aria-hidden="true"><span id="session-timer-bar" style="width:${Math.max(0, Math.min(100, left / sessionLimit * 100))}%"></span></span>
-      <span class="timer-note">Giới hạn ${formatClock(sessionLimit)} · câu bỏ trống không bị chấm sai</span>
+      <span class="timer-track" aria-hidden="true"><span id="session-timer-bar" style="width:${Math.max(0, Math.min(100, left / limit * 100))}%"></span></span>
+      <span class="timer-note">Giới hạn ${formatClock(limit)} · câu bỏ trống không bị chấm sai</span>
     </div>`;
   }
 
@@ -1090,7 +997,7 @@ export async function createApp(root) {
   }
 
   function renderMatchBoard(item) {
-    const state = matchState || (matchState = createMatchState(item));
+    const state = sessionCtl.ensureMatch(item);
     const resolvedIds = new Set(state.turn.pairs.filter(pair => pair.resolved).map(pair => pair.vocab.id));
     const wrong = state.wrongAt && state.wrongSeq ? state.wrongAt : null;
     const words = state.words.map(id => {
@@ -1190,24 +1097,8 @@ export async function createApp(root) {
     } else if (matchTurn) {
       const board = container.querySelector('.match-board');
       const chooseMatchTile = (side, id) => {
-        if (!matchState || answered) return;
-        const resolvedIds = new Set(matchState.turn.pairs
-          .filter(pair => pair.resolved).map(pair => pair.vocab.id));
-        const next = applyMatchSelection({
-          selectedWord: matchState.selectedWord,
-          selectedMeaning: matchState.selectedMeaning,
-          resolvedIds
-        }, side, id);
-        matchState.selectedWord = next.selectedWord;
-        matchState.selectedMeaning = next.selectedMeaning;
-        if (next.attempt) {
-          resolveMatchAttempt(next.attempt);
-        } else {
-          // A fresh selection after a wrong pair clears that pair's flash:
-          // the mark belongs to the completed attempt, not to this tile.
-          matchState.wrongAt = null;
-          renderFlashcard(container);
-        }
+        // The controller applies the selection and any resolution; it reports whether a board was open.
+        if (!sessionCtl.choose(side, id, container)) return;
         // The board was re-rendered; put focus back on the tile that was
         // activated (or the first open word) so keyboard play can continue.
         if (!answered) {
@@ -1280,7 +1171,7 @@ export async function createApp(root) {
       area.querySelector('#ambiguous-wrong').addEventListener('click', () => handleAnswer('__ambiguous__', false));
       area.querySelector('#ambiguous-correct').focus({ preventScroll: true });
     }
-    if (sessionTimer) updateTimerDom(remainingSeconds(sessionDeadline));
+    if (sessionCtl.isRunning()) updateTimerDom(sessionCtl.remaining(), sessionCtl.limit());
   }
 
   function modeLabel(mode) {
@@ -1478,7 +1369,7 @@ export async function createApp(root) {
 
   function renderMatchFeedback(container) {
     const result = answerResult;
-    const turn = matchState?.turn;
+    const turn = sessionCtl.match()?.turn;
     if (!result?.match || !turn) return;
     const rows = turn.pairs.map(pair => `<div class="match-result-row ${pair.missed ? 'is-wrong' : 'is-correct'}"><span aria-hidden="true">${pair.missed ? '✕' : '✓'}</span><span><strong class="vocab-word">${escapeHtml(pair.vocab.word)}</strong> · <span class="vocab-meaning">${escapeHtml(pair.vocab.meaning)}</span></span></div>`).join('');
     container.querySelector('#feedback-area').innerHTML = `<div class="feedback ${result.correct ? 'correct' : 'wrong'}" role="alert">
@@ -1522,7 +1413,7 @@ export async function createApp(root) {
 
   function finishSession({ expired = false } = {}) {
     if (!sessionStats) { renderShell(); return; }
-    stopSessionTimer();
+    sessionCtl.stopTimer();
     const total = sessionStats.total;
     const accuracy = total ? Math.round(sessionStats.correct / total * 100) : 0;
     // A question that was skipped or ran out of time was never answered: it is
@@ -1579,7 +1470,7 @@ export async function createApp(root) {
     answered = false;
     firstLook = false;
     lastAnswer = null;
-    matchState = null;
+    sessionCtl.clearMatch();
     skippedIds = new Set();
     renderShell();
   }

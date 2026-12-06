@@ -766,3 +766,88 @@ Line counts: `main.js` 2,776 lines (2,845 before this step); `presentation-contr
 - The Phase A verdict stays BLOCKED — NOT COMPLETE.
 - No device or other-engine measurement was made. The soak is a sandbox measurement (DP-04).
 - The five unbound artifacts remain unbound. Binding them is not part of this step.
+
+## 21. A4 step: session controller (session timer, matching state, matching resolution)
+
+### 21.1 What moved, and the boundary
+
+- **Moved** to `src/app/app/session-controller.js`: the session timer (start, stop, tick, expiry), the matching-board
+  state (create, ensure, clear), the tile selection and resolution (`choose`, `resolve`) and the per-pair grade
+  (`gradePair`, the body of the old `gradeMatchPair`).
+- **Explicit inputs:** `state` (accessors for `session`, `sessionStats`, `question`, `answered`, `answerResult`, `view`,
+  and read-only views of `questionStarted`, `skippedIds`, `progress`), `actions` (`showTime`, `finish`, `renderCard`,
+  `updateStreak`, `persist`), and injectable `clock` (default `Date.now`) and `timers` (default the global timers).
+- **Imported directly, not injected:** the pure helpers `shuffle`, `updateProgress`, `applyMatchSelection`,
+  `streakCountsAnswer` and `maskAnswerInPrompt`.
+- **Stays in `main.js`:** `finishSession`, `pendingTurnWords`, `renderTimerRow`, the match-board and feedback markup
+  (`renderMatchBoard`, `renderMatchFeedback`), the match click binding and its focus handling, and `renderFlashcard`.
+- **In `main.js`:** the module-level `sessionTimer`, `sessionDeadline`, `sessionLimit` and `matchState` are removed.
+  Reset points (clearing the session, the CEFR filter, starting a session, advancing, clearing the profile) call the
+  controller.
+
+### 21.2 Behaviour kept
+
+- Diffed against the `b2cd2cf` copy of `main.js`, function by function:
+  - `expireSession` and the timer: the same sequence (stop, leave the session view, count pending words, mark expired,
+    clear the session and the board, finish). Each queued word is counted once, which keeps the RT-08 fix.
+  - `gradeMatchPair` and `gradePair`: identical bodies (`updateProgress`, `resolved`, `completedTurns`, correct or
+    wrong, and the skip marker cleared).
+  - `resolveMatchAttempt` and `chooseMatchTile`: the same branches. A correct pair grades and may extend the streak
+    (the same gated predicate). A wrong claim marks only the word's first pass as missed. A fresh selection clears the
+    flash. The focus handling stays in the click handler and runs after `choose` returns.
+- Two call-site changes, both equivalent by construction. Resolution calls `actions.updateStreak` and `actions.persist`
+  instead of the closures. It renders through `actions.renderCard(container)`, and every route into `renderFlashcard`
+  passes `#content`: `renderView` passes `content` to `renderLearn`, and the flip handler reuses that container.
+- Selectors, ids, `data-match-*` hooks and `aria-*` attributes are unchanged.
+
+### 21.3 Tests and controls
+
+- `tests/session-controller.test.mjs`: 26 tests covering timer start, ticks, expiry with pending-word counting, interval
+  cleanup, invalid limits, restart, idempotent stop, repeated transitions, board creation and persistence across
+  re-renders, correct and wrong resolution, the flash, turn completion, post-answer clicks, refusal to re-grade, board
+  clearing, and source-boundary checks.
+- Mutation run on the controller: 23 mutants, 23 killed. Two survivors on the first pass were test gaps, and both were
+  closed. The expiry view transition was not proven, because the fixture started on the learn view, so the fixture now
+  starts elsewhere. The "skipped counted twice" mutant was a placeholder that changed nothing, so it was replaced by the
+  real double-count.
+- `tests/static-app.test.js`: five source guards were re-pointed to the controller, not deleted. They cover the timer
+  body, the sprint countdown, the streak gating, the RT-08 count and the board start. One count changed on purpose. Bare
+  `updateStreak()` calls went from 2 to 1, because the match path now goes through `actions.updateStreak()`. That call
+  is separately asserted as gated.
+- `.github/workflows/ci.yml`: the hand-listed Node group did not include `tests/session-controller.test.mjs`. It was
+  added, so the new tests run in hosted CI.
+- Readiness checklist regenerated (`session-controller.test.mjs` `(26)`). The readiness tool needs
+  `NODE_PATH` pointing at the pinned `yaml` package. Without it, two parser-dependent tests are skipped, and `--check`
+  fails on a count mismatch. The run used that path.
+
+### 21.4 Verification (`index.html` 23,845,283 bytes)
+
+- `build_app.py --check`: rc 0. `check_app_modules`: 36 modules link and evaluate. Graph validator: 36 modules, 478
+  top-level names, no implicit references, 7 reviewed cycles. Graph negative controls: rc 0.
+- Node CI group, verbatim from `ci.yml` line 197 (`CI=true`, pinned YAML parser): 544 pass, 0 fail, 0 skipped.
+- Readiness `--write` then `--check`: rc 0. Discovery pin 360, unchanged and not edited.
+- Browser suites on Chromium 158, all 10 suites: rc 0. The learning suite's PASS line covers timed practice and RT-08.
+- WCAG 2.2 AA gate: 27 states, 44 non-text contrast measurements, 0 failing.
+- Critical-path mutation check (`mutation_critical_paths.mjs`): 29 of 29 killed.
+- SEC-01 register `--check`: rc 0. The controller has no `innerHTML` sites. The templates stayed in `main.js`, so
+  the register is unchanged.
+- Workflow-injection scan: 0 findings. Its test: 22 pass.
+- Soak (`scripts/perf_exam_soak.mjs --soak-minutes 30 --sample-seconds 60`): 30.01 minutes, 1,856 cycles, 0 action
+  failures, 0 page errors. Raw copy at `docs/perf/memory/soak30-session-controller-build.json`.
+- Evidence manifest: rebound to this build (the exam soak is bound to the build, so it was re-measured rather than
+  relabelled). `--write`, then `--check`: 0 failures, 5 unbound (the same open gaps). Controls: rc 0.
+
+### 21.5 Soak reading, stated precisely
+
+- The script's `slopeMbPerMinute` reads `0`, because it includes the minute-0 sample. Excluding minute 0, the
+  least-squares slope is **+0.018 MB/min**. Post-warm-up heap (minutes 1–30) stays within 39.11–39.69 MB.
+- Sampled DOM nodes range from 1,179 to 3,588. That range follows the screen the loop is on when it samples, so it is
+  not a growth trend. Fitting a slope to it is not meaningful here, and the report does not present it as flat.
+
+### 21.6 Not claimed
+
+- The Phase A verdict stays BLOCKED — NOT COMPLETE.
+- The soak is a sandbox measurement on Chromium 158, not a device or another engine (DP-04).
+- The five unbound artifacts remain unbound. Binding them is not part of this step.
+- Screen-reader and touch behaviour were not tested in this step. The new behaviour is covered at the unit, browser and
+  mutation levels only.

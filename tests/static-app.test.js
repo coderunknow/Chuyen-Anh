@@ -2711,11 +2711,11 @@ test('timed practice is bounded, formatted and never negative', () => {
   assert.equal(app.formatClock(75), '01:15');
   assert.equal(app.formatClock(3599), '59:59');
   assert.equal(app.formatClock(-4), '00:00');
-  // The session timer is a single interval owned by startSessionTimer.
-  const timerBody = appScript[1].slice(appScript[1].indexOf('function startSessionTimer('), appScript[1].indexOf('function expireSession('));
+  // The session timer is a single interval owned by startTimer in session-controller.js (bundled here).
+  const timerBody = appScript[1].slice(appScript[1].indexOf('function startTimer('), appScript[1].indexOf('function tick('));
   assert.equal((timerBody.match(/setInterval/g) || []).length, 1);
-  assert.match(timerBody, /stopSessionTimer\(\);/);
-  assert.match(appScript[1], /function tickSessionTimer\(\)[\s\S]{0,400}expireSession\(\);/);
+  assert.match(timerBody, /stopTimer\(\);/);
+  assert.match(appScript[1], /function tick\(\)[\s\S]{0,400}expire\(\);/);
   assert.match(appScript[1], /if \(token !== confettiToken\) \{ canvas\.remove\(\); return; \}/, 'a stale confetti frame loop stops itself');
 });
 
@@ -2856,7 +2856,7 @@ test('every session starter captures its own XP baseline and resets session stat
     'the sprint branch records its own XP baseline');
   assert.match(sprintBranch, /timed: studyConfig\.timed/,
     'the sprint honours the timed-practice toggle');
-  assert.match(sprintBranch, /startSessionTimer\(/, 'the sprint starts the countdown it configured');
+  assert.match(sprintBranch, /sessionCtl\.startTimer\(/, 'the sprint starts the countdown it configured');
 });
 
 test('a start that cannot run explains itself instead of being a dead click', () => {
@@ -3789,19 +3789,22 @@ test('remediation: the day streak only counts first-pass correct answers (README
   // Both real call sites run through the predicate — no ungated updateStreak.
   assert.match(appScript[1], /if \(streakCountsAnswer\(\{ firstPass, correct \}\)\) updateStreak\(\);/,
     'card grading gates the streak on first-pass correctness');
-  assert.match(appScript[1], /if \(streakCountsAnswer\(\{ firstPass: resolvedCorrectly, correct: resolvedCorrectly \}\)\) updateStreak\(\);/,
-    'match resolutions gate the streak the same way');
+  assert.match(appScript[1], /if \(streakCountsAnswer\(\{ firstPass: resolvedCorrectly, correct: resolvedCorrectly \}\)\) actions\.updateStreak\(\);/,
+    'match resolutions gate the streak the same way (session-controller.js)');
   // Count bare calls only: `learnerStores.updateStreak();` is the controller's method
   // (learner-stores.js), reached through the one-line delegate, not an ungated call site.
-  assert.equal((appScript[1].match(/(?<![.\w])updateStreak\(\);/g) || []).length, 2,
-    'exactly the two guarded call sites remain');
+  // The match path reaches the delegate through `actions.updateStreak()`, gated above.
+  assert.equal((appScript[1].match(/(?<![.\w])updateStreak\(\);/g) || []).length, 1,
+    'the card path is the only bare call site; the match path goes through actions');
+  assert.equal((appScript[1].match(/actions\.updateStreak\(\);/g) || []).length, 1,
+    'the match path has exactly one guarded call site');
   assert.match(appScript[1], /function updateStreak\(\) \{\s*learnerStores\.updateStreak\(\);\s*\}/,
     'the delegate forwards to the learner-store controller');
 });
 
 test('remediation: a skipped card is counted exactly once (RT-08)', () => {
   // Expiry counts every still-queued word; skipped cards never left the queue.
-  assert.match(appScript[1], /sessionStats\.unanswered = pendingWords;/);
+  assert.match(appScript[1], /stats\.unanswered = pendingWords;/);
   assert.doesNotMatch(appScript[1], /pendingWords \+ skippedIds\.size/,
     'expiry must not add skipped ids on top of the queued words they belong to');
   assert.doesNotMatch(appScript[1], /stillQueued \+ skippedIds\.size/,
@@ -4050,7 +4053,9 @@ test('rc5: hiding meanings skips the preview stage instead of masking it', () =>
   assert.equal((next.match(/previewStageVisible\(presentation, item\)/g) || []).length, 2,
     'both the board and the single-card path ask the shared question');
   assert.match(next, /if \(!firstLook\) markIntroduced\(item\);/, 'the skipped card is marked instead of masked');
-  assert.match(next, /matchState = firstLook \? null : createMatchState\(item\);/, 'the board is playable at once');
+  assert.match(next, /sessionCtl\.startTurn\(item, firstLook\);/, 'the board is playable at once');
+  assert.match(appScript[1], /function startTurn\(item, firstLook\) \{\s*matchState = firstLook \? null : createMatchState\(item\);\s*\}/,
+    'the controller builds the board unless the turn is still in its introduction');
   assert.match(next, /question = firstLook \? null : generateQuestion\(/, 'the question is built at once');
 });
 
