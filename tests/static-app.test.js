@@ -4081,8 +4081,9 @@ test('rc5: every passive surface omits the gloss rather than masking it', () => 
   assert.match(segmentBlock, /return gloss \? `\$\{separator\}\$\{gloss\}` : '';/, 'the separator follows the gloss');
 
   // Search results: the gloss column is dropped, and no tooltip can leak it.
-  const search = html.slice(html.indexOf('function renderSearch('), html.indexOf('function phraseTagOf('));
-  assert.match(search, /const showGloss = !meaningConcealed\(presentation\);/);
+  const search = html.slice(html.indexOf('function renderSearch(container) {\n    actions.recordTelemetry'), html.indexOf('return { renderSearch,'));
+  assert.ok(search.length > 500, 'the moved renderSearch body is found in the search-view module');
+  assert.match(search, /const showGloss = !meaningConcealed\(live\.presentation\);/);
   assert.match(search, /const glossCell = item => \{?\s*if \(!showGloss\) return '';/, 'the cell exists only when the gloss may be printed');
   assert.match(search, /vocab-list--no-gloss/, 'the layout drops the column instead of holding an empty one');
   const titleMatches = [...search.matchAll(/title="\$\{escapeHtml\(item\.entry\.meaning\)\}"/g)].map(m => m.index);

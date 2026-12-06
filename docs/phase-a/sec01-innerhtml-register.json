@@ -244,39 +244,6 @@
       ]
     },
     {
-      "id": 16,
-      "file": "src/app/app/main.js",
-      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tra cứu từ vựng</h1><p>Tìm theo t",
-      "classification": "escaped",
-      "sources": "lookup page: fixed copy, counts, CEFR labels, positions escaped",
-      "trust": "constant",
-      "verification": "static: fixed copy, counts and CEFR labels; positions numeric",
-      "interpolations": [
-        "formatCount(deck.length)",
-        "formatCount(archivedIds.size)",
-        "formatCount(cefrDeck().length)",
-        "escapeHtml(language === 'en' ? `Lookup keeps all ${formatCount(deck.length)} words so any word stays findable; study sessions only draw the ${formatCount(cefrDeck().length)} words inside the selected CEFR levels.` : `Tra cứu giữ toàn bộ ${formatCount(deck.length)} từ để bạn tìm được bất kỳ từ nào; phiên học chỉ dùng ${formatCount(cefrDeck().length)} từ thuộc các mức CEFR đang chọn.`)",
-        "stateLabel(STATES.NEW)",
-        "stateLabel(STATES.LEARNING)",
-        "stateLabel(STATES.WEAK)",
-        "stateLabel(STATES.REVIEW)",
-        "stateLabel(STATES.MASTERED)",
-        "escapeHtml(pos)",
-        "positions.map(pos => `<option value=\"${escapeHtml(pos)}\">${escapeHtml(pos)}</option>`).join('')",
-        "prefs.lookupCefrNarrow ? 'checked' : ''",
-        "language === 'en' ? 'Narrow to selected CEFR levels' : 'Chỉ hiện các mức CEFR đang chọn'"
-      ]
-    },
-    {
-      "id": 17,
-      "file": "src/app/app/main.js",
-      "anchor": "results.innerHTML = matches.length ? `<p class=\"results-meta\" role=\"status\" aria-live=\"pol",
-      "classification": "escaped",
-      "sources": "lookup results: highlightMatch escapes each segment; gloss via cefrBadgeHtml escaped",
-      "trust": "shipped-data",
-      "verification": "runtime: browser-hostile-input.cjs (vocabulary search, hostile shipped meaning and seven hostile queries; negative control fails)"
-    },
-    {
       "id": 18,
       "file": "src/app/app/main.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Kho cụm từ nằm tron",
@@ -375,6 +342,39 @@
       "sources": "settings: entry word/pos/meaning/id escaped; theme and session options constant",
       "trust": "shipped-data",
       "verification": "runtime: browser-sec01-learn-hostile.cjs (settings flagged-word list carries a hostile shipped meaning as text; negative control fails)"
+    },
+    {
+      "id": 16,
+      "file": "src/app/app/search-view.js",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tra cứu từ vựng</h1><p>Tìm theo t",
+      "classification": "escaped",
+      "sources": "lookup page: fixed copy, counts, CEFR labels, positions escaped; the view moved to search-view.js, where the stable collections and live bindings are read through data and live",
+      "trust": "constant",
+      "verification": "static: fixed copy, counts and CEFR labels; positions numeric",
+      "interpolations": [
+        "formatCount(data.deck.length)",
+        "formatCount(data.archivedIds.size)",
+        "formatCount(data.cefrDeck().length)",
+        "escapeHtml(live.language === 'en' ? `Lookup keeps all ${formatCount(data.deck.length)} words so any word stays findable; study sessions only draw the ${formatCount(data.cefrDeck().length)} words inside the selected CEFR levels.` : `Tra cứu giữ toàn bộ ${formatCount(data.deck.length)} từ để bạn tìm được bất kỳ từ nào; phiên học chỉ dùng ${formatCount(data.cefrDeck().length)} từ thuộc các mức CEFR đang chọn.`)",
+        "stateLabel(STATES.NEW)",
+        "stateLabel(STATES.LEARNING)",
+        "stateLabel(STATES.WEAK)",
+        "stateLabel(STATES.REVIEW)",
+        "stateLabel(STATES.MASTERED)",
+        "escapeHtml(pos)",
+        "positions.map(pos => `<option value=\"${escapeHtml(pos)}\">${escapeHtml(pos)}</option>`).join('')",
+        "live.prefs.lookupCefrNarrow ? 'checked' : ''",
+        "live.language === 'en' ? 'Narrow to selected CEFR levels' : 'Chỉ hiện các mức CEFR đang chọn'"
+      ]
+    },
+    {
+      "id": 17,
+      "file": "src/app/app/search-view.js",
+      "anchor": "results.innerHTML = matches.length ? `<p class=\"results-meta\" role=\"status\" aria-live=\"pol",
+      "classification": "escaped",
+      "sources": "lookup results: highlightMatch escapes each segment; gloss via cefrBadgeHtml escaped",
+      "trust": "shipped-data",
+      "verification": "runtime: browser-hostile-input.cjs (vocabulary search, hostile shipped meaning and seven hostile queries; negative control fails)"
     },
     {
       "id": 2,

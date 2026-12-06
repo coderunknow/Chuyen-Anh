@@ -36,5 +36,6 @@
   "app/session-controller.js",
   "app/learn-view.js",
   "app/dashboard-view.js",
+  "app/search-view.js",
   "app/main.js"
 ]

@@ -1036,3 +1036,54 @@ Line counts: `main.js` 2,776 lines (2,845 before this step); `presentation-contr
 - The soak is a sandbox measurement on Chromium 158, not a device or another engine (DP-04).
 - The five unbound artifacts remain unbound.
 - Screen-reader and touch behaviour were not tested in this step.
+
+## 24. A4 step: search view (`currentSearchIndex`, `renderSearch`)
+
+Starting point: branch `arena/fd7bda2b-chuyen-anh` at `b7f0dcc` (the dashboard step, §23; hosted CI run 47653983823, success). The worktree was clean when this step began, so the search work sits on top of pushed history and is committed on its own.
+
+### 24.1 What moved, and the boundary
+
+- Moved from `createApp` into `src/app/app/search-view.js` (113 lines): the index cache (`searchIndexCache`), `currentSearchIndex`, and `renderSearch`. The factory is `createSearchView({ live, data, actions })` and returns `{ renderSearch, currentSearchIndex, isSearchIndexBuilt }`.
+- `main.js` went from 1,834 to 1,768 lines. `renderSearch` stays as a one-line delegate because the view router calls it by that name. The idle prewarm block now asks `searchView.isSearchIndexBuilt()` instead of reading the closure variable, which is the explicit query the cache needed. Imports used only by the moved code were removed; the rest are still used.
+- Injection. The live learner bindings are read through `live` as accessors: `progress`, `favorites`, `prefs`, `language`, `presentation` and `cefrSelection`. The import and reset paths in `createApp` reassign all six, so they must be read at call time. The stable collections (`vocabulary`, `archivedIds`, `deck`) and the derived `cefrDeck` go through `data`. The three transitions (`recordTelemetry`, `toggleFavorite`, and a `savePrefs` that already has storage bound) go through `actions`. The search algorithm, the index shape, the CEFR matcher and the text helpers are imported directly, as the pure helpers were in §23.
+- The injected accessor object is named `live`, not `state`, because `renderSearch` already has a local `state` (the state filter element).
+- Not changed: the search algorithm, the index fields, the page size (50), the telemetry name, the markup. Not moved: the phrase search (`results.innerHTML = found.length`, register site 20) and the other views.
+
+### 24.2 Preserved behaviour
+
+- A browser transcript drives the page through 22 user actions, once per language: open, type, clear, the state, part-of-speech and sort filters, the CEFR narrowing on and off, paging, a favourite toggle, a query after the toggle, the archived filter, and the clear button. After each action it records the content markup, the query value and the focused element.
+- The transcript was captured on the `b7f0dcc` build and on the new build. In both languages the two captures are identical, step for step, with no page errors. The scripts and captures are in the scratch directory `/tmp/work/search` (not in the repository).
+
+### 24.3 Tests and controls
+
+- `tests/search-view.test.mjs`: 14 tests, all passing. They cover caching (the index is built once, the prewarm query reports it, redraws reuse the rows), live refresh (state and favourites follow the live bindings without a rebuild), filtering (state, favourites, archived with its scope note, part of speech, sort, CEFR narrowing with its preference write), paging (50 rows, the page buttons, a new query returns to page 1), keyboard handling (input and change events redraw; the clear button empties the query, keeps the filters and focuses the field), highlighting (`<mark>` with the `highlightMatch` escaping, in the word and the gloss), favourite toggles (the transition is called, the cached index is the same array and its flag is updated in place), hidden meanings (the gloss column is removed), hostile query text (never becomes an element), and the empty state with the telemetry event and the English copy.
+- Expected values were worked out by hand from the fixture. None were copied from the code under test. The test fake models only the ids and `data-` hooks the view binds to; the real-browser suites cover the rest.
+- Mutation controls: 13 deliberate mutants of `search-view.js` (cache rebuild, stale favourite flag, prewarm always true, paging not reset, change handlers unbound, CEFR filter ignored, highlight removed, scope note dropped, focus lost, preference not saved, meanings shown while hidden, favourite not updated in place, telemetry dropped). All 13 are killed. Results: `/tmp/work/search/mutation_search.json`.
+- The static guard in `tests/static-app.test.js` slices the moved body, which now starts at `function renderSearch(container) {` followed by the telemetry call, and ends at the module's `return { renderSearch,`. Its `meaningConcealed` assertion now reads `live.presentation`. Its length check (over 500 characters) fails if the start text stops matching and the slice comes out empty.
+
+### 24.4 SEC-01 register
+
+- Entry 16 (the search page header, a static site) moved to `search-view.js`. Its 13 recorded interpolations were rewritten with the same prefix rule the code transform used (`deck` to `data.deck`, `archivedIds` to `data.archivedIds`, `cefrDeck()` to `data.cefrDeck()`, `prefs.lookupCefrNarrow` to `live.prefs.lookupCefrNarrow`, `language` to `live.language`). The rewritten list was required to equal the scanner's extraction from the new source before it was written. The classification (escaped, static) is unchanged, and the sources note records the move. This is a verified re-mapping, not a re-stamp.
+- Entry 17 (the search results, a runtime site) moved file only. Its anchor is unchanged.
+- The register is ordered as the scanner walks the sources (file path, then line). Only entries 16 and 17 changed content. The rest only moved. The count is 31 of 31.
+
+### 24.5 Verification
+
+- Build: `build_app.py --check` rc 0. `index.html` is 23,855,565 bytes (was 23,853,062). `check_app_modules`: 39 modules link and evaluate. `validate_module_graph.py`: 39 modules, 481 names, no implicit references, 7 reviewed cycles (unchanged).
+- ESLint 8.57.0, `no-undef` and `no-unused-vars`, outside the repository: `search-view.js`, `dashboard-view.js` and `learn-view.js` are clean. `main.js` has the same 11 findings before and after the change. The one error is the pre-existing `DEFAULT_PREFS` (§22.2).
+- Node CI group (`ci.yml` line 197, with `tests/search-view.test.mjs` added): **600 pass, 0 fail** (586 before this step, plus the 14 new tests). The two SEC-01 suites and `static-app.test.js` pass within it.
+- Python discovery (`python -m unittest discover -s tests -p 'test_*.py'`): **360 run, OK**, rc 0. No test was added and the pin of 360 was not edited. The single discovery failure recorded in the session notes during the dashboard step did not reproduce on this tree.
+- Readiness counts (`readiness_counts.py --write`, then `--check`): rc 0. The Node row changed from 640 to 654 with one new entry, `search-view.test.mjs (14)`. The Python row still reads 360. The checklist diff is limited to that row.
+- Browser suites, full run (`tests/run-browser-suites.sh`, Chromium 158.0.8127.0): **all 10 suites pass, rc 0**. The learning suite includes "Searching 'advers' and favoriting a result must not reset the view".
+- Critical-path mutation matrix: 29 mutants, 29 killed. WCAG 2.2 AA gate: PASS, 27 states, 44 non-text contrast measurements, 0 failing.
+- Exam soak (`scripts/perf_exam_soak.mjs --soak-minutes 30 --sample-seconds 60`, run alone on this build): 30 minutes, 1,951 cycles, 0 action failures, 0 page errors. Artifact: `docs/perf/PERF_EXAM_SOAK_PHASE_A.json`, copied to `docs/perf/memory/soak30-search-view-build.json`.
+- Soak reading, stated the same way as §23.5: the script's `slopeMbPerMinute` field reads 0 because it includes the minute-0 sample. Excluding minute 0, the least-squares slope over 30 samples is **+0.018 MB/min**. Heap after the first minute stays within 39.27–39.84 MB. The listener count takes only four values (102, 170, 173, 266) and does not climb across the 30 minutes, so the run shows no listener growth.
+- Evidence manifest: `--write` then `--check`: 0 failures, 5 unbound. The unbound artifacts are the same open gaps as before.
+
+### 24.6 Not claimed
+
+- The Phase A verdict stays BLOCKED — NOT COMPLETE.
+- The `DEFAULT_PREFS` defect in §22.2 is open. The phrase search site is not moved by this step.
+- The soak is a sandbox measurement on Chromium 158, not a device or another engine (DP-04).
+- The five unbound artifacts remain unbound.
+- Screen-reader and touch behaviour were not tested in this step.

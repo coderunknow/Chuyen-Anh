@@ -1,12 +1,12 @@
-import { APP_VERSION, LICENSE_COPYRIGHT, LICENSE_NAME, LICENSE_TEXT, MODES, STATES, sessionModeLabel, shouldHandOffImmediately, stateLabel } from '../core/constants.js';
-import { HISTORY_LIMIT, escapeHtml, highlightMatch, memorySafeStorage } from '../core/state-and-storage.js';
+import { APP_VERSION, LICENSE_COPYRIGHT, LICENSE_NAME, LICENSE_TEXT, MODES, sessionModeLabel, shouldHandOffImmediately, stateLabel } from '../core/constants.js';
+import { HISTORY_LIMIT, escapeHtml, memorySafeStorage } from '../core/state-and-storage.js';
 import { generateQuestion, gradeAnswer, maskAnswerInPrompt } from '../domain/answer-guards.js';
-import { cefrBadgeHtml, countSensesByCefr, countVocabularyByCefr, entryCefrBadgesHtml, entryMatchesCefr, entrySenses, filterPhrasesByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
+import { countSensesByCefr, countVocabularyByCefr, filterPhrasesByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
 import { streakCountsAnswer } from '../domain/grading.js';
 import { PHRASE_LEVELS, PHRASE_TYPES, buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, phraseState, phraseStats, recordPhraseAttempt, sanitizePhraseProgress, savePhraseProgress, searchPhrases, selectPhraseSession } from '../domain/phrases.js';
 import { bringSessionCardToFront } from '../domain/question-builder.js';
 import { calculateStats, ensureProgress, updateProgress } from '../domain/scheduler.js';
-import { createSearchIndex, searchVocabulary, shouldPrewarmSearchIndex, updateSearchFavorite } from '../domain/search.js';
+import { shouldPrewarmSearchIndex } from '../domain/search.js';
 import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintRetrievalDemand } from '../domain/session-plan.js';
 import { EXERCISE_TYPES, STUDY_SCOPES } from '../domain/study-config.js';
 import { buildExercisePlan, meaningConcealed, meaningPreviewEnabled, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
@@ -28,6 +28,7 @@ import { createSessionController } from './session-controller.js';
 import { createStudyConfigView } from './study-config-view.js';
 import { createLearnView } from './learn-view.js';
 import { createDashboardView } from './dashboard-view.js';
+import { createSearchView } from './search-view.js';
 import { interfaceSwitchMarkup, miniStat, renderShellView } from './shell-view.js';
 
 export async function createApp(root) {
@@ -336,6 +337,21 @@ export async function createApp(root) {
     data: { deck, studyStats, lifetimeStats: stats, studyPoolIds },
     format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
     actions: { startSession }
+  });
+
+  // Tra cứu (search-view.js) reads the live bindings through `live`, the stable collections through `data`,
+  // and the three transitions through `actions`.
+  const searchView = createSearchView({
+    live: {
+      get progress() { return progress; },
+      get favorites() { return favorites; },
+      get prefs() { return prefs; },
+      get language() { return language; },
+      get presentation() { return presentation; },
+      get cefrSelection() { return cefrSelection; }
+    },
+    data: { vocabulary, archivedIds, deck, cefrDeck },
+    actions: { recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage) }
   });
 
   function applyLanguageMetadata() {
@@ -1127,91 +1143,9 @@ export async function createApp(root) {
   function renderDashboard(container) { dashboardView.renderDashboard(container); }
 
 
-  // Building the searchable text (NFD normalisation across meaning, notes, tags
-  // and examples) is the expensive part of opening Tra cứu. The vocabulary never
-  // changes during a session, so it is built once; only the live state and
-  // favourite flags are refreshed per render.
-  let searchIndexCache = null;
-  function currentSearchIndex() {
-    if (!searchIndexCache) searchIndexCache = createSearchIndex(vocabulary, {}, new Set(), archivedIds);
-    for (const item of searchIndexCache) {
-      item.progress = progress[item.entry.id];
-      item.state = item.progress?.state || STATES.NEW;
-      item.favorite = favorites.has(item.entry.id);
-    }
-    return searchIndexCache;
-  }
-
-  function renderSearch(container) {
-    recordTelemetry('search-open', 'tra-cuu', { deck: deck.length });
-    const index = currentSearchIndex();
-    const positions = [...new Set(vocabulary.map(entry => entry.pos).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    // Lookup is a dictionary, not a study queue: it has to keep every word
-    // reachable (a learner may look up a word they have not selected). It now
-    // says so, and prints the study pool next to it, so the two populations can
-    // never be mistaken for each other.
-    container.innerHTML = `<div class="page-header"><div><h1>Tra cứu từ vựng</h1><p>Tìm theo tiếng Anh, tiếng Việt, từ loại, tag hoặc ví dụ · ${formatCount(deck.length)} từ trọng tâm · ${formatCount(archivedIds.size)} từ lưu trữ.</p>
-      <p class="config-hint" id="search-pool-note">${escapeHtml(language === 'en'
-        ? `Lookup keeps all ${formatCount(deck.length)} words so any word stays findable; study sessions only draw the ${formatCount(cefrDeck().length)} words inside the selected CEFR levels.`
-        : `Tra cứu giữ toàn bộ ${formatCount(deck.length)} từ để bạn tìm được bất kỳ từ nào; phiên học chỉ dùng ${formatCount(cefrDeck().length)} từ thuộc các mức CEFR đang chọn.`)}</p></div></div><div class="search-tools"><input class="search-input" id="search-field" placeholder="Tìm từ hoặc nghĩa…" aria-label="Tìm kiếm từ vựng"><button class="btn" id="clear-search">Xóa</button></div><div class="filters"><select class="select" id="state-filter" aria-label="Lọc trạng thái"><option value="all">Tất cả trạng thái</option><option value="new">${stateLabel(STATES.NEW)}</option><option value="learning">${stateLabel(STATES.LEARNING)}</option><option value="weak">${stateLabel(STATES.WEAK)}</option><option value="review">${stateLabel(STATES.REVIEW)}</option><option value="mastered">${stateLabel(STATES.MASTERED)}</option><option value="due">Đến hạn</option><option value="favorites">Yêu thích</option><option value="archived">Lưu trữ (ngoài phiên học)</option></select><select class="select" id="pos-filter" aria-label="Lọc từ loại"><option value="all">Tất cả từ loại</option>${positions.map(pos => `<option value="${escapeHtml(pos)}">${escapeHtml(pos)}</option>`).join('')}</select><select class="select" id="sort-filter" aria-label="Sắp xếp"><option value="az">A → Z</option><option value="za">Z → A</option><option value="difficulty">Khó nhất</option><option value="mostWrong">Sai nhiều nhất</option><option value="dueSoon">Đến hạn sớm</option></select><label class="cefr-narrow-toggle" for="cefr-narrow"><input type="checkbox" id="cefr-narrow" ${prefs.lookupCefrNarrow ? 'checked' : ''}> <span>${language === 'en' ? 'Narrow to selected CEFR levels' : 'Chỉ hiện các mức CEFR đang chọn'}</span></label></div><div id="results"></div>`;
-    const field = container.querySelector('#search-field');
-    const state = container.querySelector('#state-filter');
-    const pos = container.querySelector('#pos-filter');
-    const sort = container.querySelector('#sort-filter');
-    const results = container.querySelector('#results');
-    let page = 1;
-    const pageSize = 50;
-    const draw = () => {
-      let matches = searchVocabulary(index, field.value, { state: state.value, pos: pos.value, sort: sort.value });
-      // Lookup is comprehensive by default; the learner can optionally narrow it
-      // to the selected CEFR levels without hiding dictionary information by default.
-      const narrow = container.querySelector('#cefr-narrow')?.checked === true;
-      if (narrow) matches = matches.filter(item => entryMatchesCefr(item.entry, cefrSelection));
-      const pages = Math.max(1, Math.ceil(matches.length / pageSize));
-      page = Math.min(page, pages);
-      const visible = matches.slice((page - 1) * pageSize, page * pageSize);
-      // highlight helper
-      const q = field.value.trim();
-      const hi = (text) => highlightMatch(text, q);
-      // The scope note is its own element: it then translates on its own, and the
-      // count/pattern line never has to carry a second, unrelated sentence.
-      // The separator is its own aria-hidden element: the count node and the scope node
-      // each translate on their own, and copied/announced text still reads as one line.
-      const scopeNote = state.value === 'archived' ? '<span class="results-sep" aria-hidden="true"> · </span><span class="results-scope">mục lưu trữ không vào phiên học</span>' : '';
-      // With meanings hidden the gloss column is removed from the layout rather
-      // than filled with empty placeholders: the row keeps the headword, part of
-      // speech, state and favourite, which is what a lookup without the gloss is
-      // still good for.
-      const showGloss = !meaningConcealed(presentation);
-      // Each sense of a multi-sense headword is shown with its own CEFR badge;
-      // a single-sense row keeps the plain gloss plus its badge.
-      const glossCell = item => {
-        if (!showGloss) return '';
-        const senses = entrySenses(item.entry);
-        if (senses.length > 1) {
-          return `<span class="vocab-meaning" title="${escapeHtml(item.entry.meaning)}">${senses.map(sense => `<span class="sense-line">${hi(sense.meaning)}${cefrBadgeHtml(sense)}</span>`).join(' ')}</span>`;
-        }
-        return `<span class="vocab-meaning" title="${escapeHtml(item.entry.meaning)}">${hi(item.entry.meaning)}</span>`;
-      };
-      results.innerHTML = matches.length ? `<p class="results-meta" role="status" aria-live="polite">${formatCount(matches.length)} kết quả · trang ${page}/${pages}${scopeNote}</p><div class="vocab-list${showGloss ? '' : ' vocab-list--no-gloss'}">${visible.map(item => `<div class="vocab-row${item.archived ? ' vocab-row--archived' : ''}"><span class="vocab-word">${hi(item.entry.word)}</span><span class="card-cefr">${entryCefrBadgesHtml(item.entry)}</span><span class="vocab-pos">${escapeHtml(item.entry.pos)}</span>${glossCell(item)}${item.archived ? `<span class="state-pill state-archived" title="Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.">Lưu trữ</span>` : `<span class="state-pill state-${escapeHtml(item.state)}">${escapeHtml(stateLabel(item.state))}</span><button class="fav ${item.favorite ? 'active' : ''}" data-fav="${escapeHtml(item.entry.id)}" aria-label="${item.favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích'}: ${escapeHtml(item.entry.word)}" aria-pressed="${item.favorite ? 'true' : 'false'}">${item.favorite ? '★' : '☆'}</button>`}</div>`).join('')}</div>${pages > 1 ? `<div class="pagination" role="group" aria-label="Trang kết quả">${Array.from({ length: pages }, (_, i) => `<button class="btn small ${i + 1 === page ? 'primary' : ''}" data-page="${i + 1}" aria-label="Trang ${i + 1}" ${i + 1 === page ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')}</div>` : ''}` : '<div class="empty" role="status"><strong>Không tìm thấy</strong>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</div>';
-      results.querySelectorAll('[data-fav]').forEach(button => button.addEventListener('click', () => {
-        const id = button.dataset.fav;
-        toggleFavorite(id, false); // No shell rerender: the search state must survive.
-        updateSearchFavorite(index, id, favorites.has(id)); // Keep the cached index truthful.
-        draw();
-      }));
-      results.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => { page = Number(button.dataset.page); draw(); }));
-    };
-    [field, state, pos, sort].forEach(element => element.addEventListener('input', () => { page = 1; draw(); }));
-    [state, pos, sort].forEach(element => element.addEventListener('change', () => { page = 1; draw(); }));
-    container.querySelector('#cefr-narrow')?.addEventListener('change', event => {
-      prefs.lookupCefrNarrow = event.target.checked === true;
-      savePrefs(prefs, storage);
-      page = 1; draw();
-    });
-    container.querySelector('#clear-search').addEventListener('click', () => { field.value = ''; page = 1; draw(); field.focus(); });
-    draw();
-  }
+  // Tra cứu rendering and its search index live in search-view.js. renderSearch stays here as the
+  // router's entry point; the index is built on the first visit or by the idle prewarm below.
+  function renderSearch(container) { searchView.renderSearch(container); }
 
   /* ---------------------------------------------------------------------
    * Phrase bank views
@@ -1815,8 +1749,8 @@ export async function createApp(root) {
   // row, ~60 ms). Building it while the browser is idle moves that cost off the
   // first click on the nav entry; a failure here is irrelevant, because
   // renderSearch rebuilds the cache lazily if it is still missing.
-  if (searchIndexCache === null) {
-    const prewarm = () => { try { currentSearchIndex(); } catch { /* rebuilt on demand */ } };
+  if (!searchView.isSearchIndexBuilt()) {
+    const prewarm = () => { try { searchView.currentSearchIndex(); } catch { /* rebuilt on demand */ } };
     const eligible = shouldPrewarmSearchIndex({
       visibility: document.visibilityState,
       deviceMemory: navigator.deviceMemory,
