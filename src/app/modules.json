@@ -34,5 +34,6 @@
   "app/shell-view.js",
   "app/study-config-view.js",
   "app/session-controller.js",
+  "app/learn-view.js",
   "app/main.js"
 ]

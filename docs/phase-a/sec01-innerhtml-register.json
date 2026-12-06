@@ -3,20 +3,8 @@
   "count": 31,
   "sites": [
     {
-      "id": 1,
-      "file": "src/app/app/main.js",
-      "anchor": "root.innerHTML = `<main class=\"layout\" style=\"display:block\"><div class=\"error\"><strong>Kh",
-      "classification": "escaped",
-      "sources": "error.message (escaped)",
-      "trust": "constant",
-      "verification": "static: shell constants, icons and counts; no data string interpolated",
-      "interpolations": [
-        "escapeHtml(error.message)"
-      ]
-    },
-    {
       "id": 6,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/learn-view.js",
       "anchor": "container.innerHTML = `",
       "classification": "escaped",
       "sources": "learn home: sessionCard and scopeChipsMarkup escape; suggestion text constant; counts numeric",
@@ -25,16 +13,16 @@
       "interpolations": [
         "poolSummary.due",
         "currentStats.accuracy",
-        "streak.current",
+        "state.streak.current",
         "xp",
         "level.level",
         "summary.disabled ? 'data-blocked=\"true\"' : ''",
         "iconMarkup('target')",
         "iconMarkup('flag')",
-        "flagged.size",
+        "state.flagged.size",
         "summary.html",
-        "configEffectiveMarkup()",
-        "studyConfigMarkup({ prefix: 'priority' })",
+        "data.studyPanel.configEffectiveMarkup()",
+        "data.studyPanel.studyConfigMarkup({ prefix: 'priority' })",
         "suggestionTitle",
         "suggestionText",
         "suggestion",
@@ -49,16 +37,16 @@
         "sprintPool",
         "currentStats.due",
         "currentStats.weak",
-        "scopeChipsMarkup({ id: 'learn-scope' })",
-        "scopeHelpText()",
+        "data.studyPanel.scopeChipsMarkup({ id: 'learn-scope' })",
+        "data.studyPanel.scopeHelpText()",
         "sessionCard('due', 'clock', 'Đến hạn hôm nay', 'Ôn các từ đã đến lịch xem lại.', `${currentStats.due} từ`)",
         "sessionCard('weak', 'target', 'Từ yếu', 'Tập trung vào những từ thường sai.', `${currentStats.weak} từ`)",
         "currentStats.new",
         "sessionCard('new', 'spark', 'Từ mới', 'Xem nghĩa trước, rồi tự nhớ lại.', `${currentStats.new} từ`)",
         "formatCount(eligibleFavorites.length)",
         "sessionCard('favorites', 'star', 'Yêu thích', favoritesDescription, `${formatCount(eligibleFavorites.length)} từ`)",
-        "formatCount(cefrDeck().length)",
-        "sessionCard('random', 'shuffle', 'Ngẫu nhiên', 'Trộn các trạng thái trong phạm vi mức đang chọn.', `${formatCount(cefrDeck().length)} từ đủ điều kiện`)",
+        "formatCount(data.cefrDeck().length)",
+        "sessionCard('random', 'shuffle', 'Ngẫu nhiên', 'Trộn các trạng thái trong phạm vi mức đang chọn.', `${formatCount(data.cefrDeck().length)} từ đủ điều kiện`)",
         "sessionCard('quick10', 'bolt', 'Nhanh 10 từ', 'Một phiên ngắn để bắt đầu.', '10 từ')",
         "sessionCard('quick20', 'layers', '20 từ', 'Phiên vừa phải cho một lượt ôn.', '20 từ')",
         "sessionCard('quick30', 'arrow', '30 từ', 'Phiên dài hơn để luyện tập trung.', '30 từ')",
@@ -87,6 +75,7 @@
         "groups",
         "cefrChipMarkup({ prefix })",
         "scopeChipsMarkup({ id: `${prefix}-scope` })",
+        "scopeHelpText()",
         "focus",
         "exerciseAvailabilityMarkup(pool)",
         "size",
@@ -109,20 +98,22 @@
         "iconMarkup(iconName)",
         "escapeHtml(title)",
         "escapeHtml(description)"
-      ]
+      ],
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
     },
     {
       "id": 7,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/learn-view.js",
       "anchor": "container.innerHTML = `",
       "classification": "escaped",
       "sources": "learn question view: word/meaning/state labels escaped; timer and counts numeric",
       "trust": "shipped-data",
-      "verification": "runtime: browser-sec01-learn-hostile.cjs (new-word introduction card: hostile shipped meaning asserted as text and inert before the quiz starts; negative control fails)"
+      "verification": "runtime: browser-sec01-learn-hostile.cjs (new-word introduction card: hostile shipped meaning asserted as text and inert before the quiz starts; negative control fails)",
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
     },
     {
       "id": 8,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/learn-view.js",
       "anchor": "questionArea.innerHTML = `<div class=\"spelling\"><input id=\"spelling-input\" data-input=\"${v",
       "classification": "constant",
       "sources": "spelling input: label and placeholder are fixed strings chosen by mode",
@@ -133,59 +124,65 @@
         "label",
         "placeholder",
         "locked ? 'disabled' : ''",
-        "escapeHtml(question.hint)",
-        "vietnamese ? '<div class=\"input-note\">Chấp nhận cách viết đã ghi trong từ điển của ứng dụng, kể cả từng nghĩa khi mục có nhiều nghĩa.</div>' : `<div style=\"margin-top:8px;color:var(--muted);font-size:.75rem\">Gợi ý: <span class=\"code\">${escapeHtml(question.hint)}</span></div>`"
-      ]
+        "escapeHtml(state.question.hint)",
+        "vietnamese ? '<div class=\"input-note\">Chấp nhận cách viết đã ghi trong từ điển của ứng dụng, kể cả từng nghĩa khi mục có nhiều nghĩa.</div>' : `<div style=\"margin-top:8px;color:var(--muted);font-size:.75rem\">Gợi ý: <span class=\"code\">${escapeHtml(state.question.hint)}</span></div>`"
+      ],
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
     },
     {
       "id": 9,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/learn-view.js",
       "anchor": "questionArea.innerHTML = '';",
       "classification": "constant",
       "sources": "empty string",
       "trust": "constant",
       "verification": "static: empty string",
-      "interpolations": []
+      "interpolations": [],
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
     },
     {
       "id": 10,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/learn-view.js",
       "anchor": "questionArea.innerHTML = `<div class=\"options\" role=\"group\" aria-label=\"${optionsLabel}\">$",
       "classification": "escaped",
       "sources": "answer options: option.id and option.text escaped",
       "trust": "shipped-data",
-      "verification": "runtime: browser-sec01-learn-hostile.cjs (multiple-choice option labels carry a hostile shipped meaning as text; no element, handler or dialog; negative control fails)"
+      "verification": "runtime: browser-sec01-learn-hostile.cjs (multiple-choice option labels carry a hostile shipped meaning as text; no element, handler or dialog; negative control fails)",
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
     },
     {
       "id": 11,
-      "file": "src/app/app/main.js",
-      "anchor": "area.innerHTML = ambiguousPanelMarkup(answerResult.given);",
+      "file": "src/app/app/learn-view.js",
+      "anchor": "area.innerHTML = ambiguousPanelMarkup(state.answerResult.given);",
       "classification": "escaped",
       "sources": "ambiguousPanelMarkup: learner text escaped",
       "trust": "learner-typed",
-      "verification": "runtime: browser-sec01-ambiguous-hostile.cjs (learner-typed hostile text reaches the ambiguity panel through the typed-answer path and is shown as text; negative control fails)"
+      "verification": "runtime: browser-sec01-ambiguous-hostile.cjs (learner-typed hostile text reaches the ambiguity panel through the typed-answer path and is shown as text; negative control fails)",
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
     },
     {
       "id": 12,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/learn-view.js",
       "anchor": "container.querySelector('#feedback-area').innerHTML = `<div class=\"feedback ${correct ? 'c",
       "classification": "escaped",
       "sources": "feedback: word, meaning, answer, examples via exampleHtml and metadata (escaped)",
       "trust": "shipped-data",
-      "verification": "runtime: browser-sec01-learn-hostile.cjs (feedback quotes a hostile shipped answer as text; negative control fails)"
+      "verification": "runtime: browser-sec01-learn-hostile.cjs (feedback quotes a hostile shipped answer as text; negative control fails)",
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
     },
     {
       "id": 13,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/learn-view.js",
       "anchor": "container.querySelector('#feedback-area').innerHTML = `<div class=\"feedback ${result.corre",
       "classification": "escaped",
       "sources": "matching result rows: word and meaning escaped",
       "trust": "shipped-data",
-      "verification": "runtime: tests/browser-sec01-match-hostile.cjs builds a four-pair board (the real isUnambiguousMatchGroup predicate selects it) with a hostile B2 meaning, pairs every tile, and reads the feedback rows. Negative control: escapeHtml disabled in the served copy; the suite fails with 'a payload executed'."
+      "verification": "runtime: tests/browser-sec01-match-hostile.cjs builds a four-pair board (the real isUnambiguousMatchGroup predicate selects it) with a hostile B2 meaning, pairs every tile, and reads the feedback rows. Negative control: escapeHtml disabled in the served copy; the suite fails with 'a payload executed'.",
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
     },
     {
       "id": 14,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/learn-view.js",
       "anchor": "container.innerHTML = `<div class=\"summary\">",
       "classification": "escaped",
       "sources": "session summary: mode label escaped; badges escaped; counts numeric",
@@ -195,7 +192,7 @@
         "iconMarkup(summary.expired ? 'clock' : 'check')",
         "summary.expired ? 'Hết giờ · phiên đã kết thúc' : 'Hoàn thành phiên học'",
         "summary.total",
-        "formatDuration(summary.duration, language)",
+        "formatDuration(summary.duration, state.language)",
         "escapeHtml(sessionModeLabel(summary.mode))",
         "summary.accuracy",
         "summary.correct",
@@ -222,6 +219,19 @@
         "earned.length ? `<div class=\"summary-badges\"><span>Huy hiệu đã đạt</span><div>${earned.map(badge => `<span class=\"badge ${newBadges.some(item => item.id === badge.id) ? 'badge--new' : ''}\" title=\"${escapeHtml(badge.description)}\">${escapeHtml(badge.label)}</span>`).join('')}</div></div>` : ''",
         "exerciseRows",
         "exerciseRows ? `<details class=\"summary-breakdown\"><summary>Dạng bài trong phiên</summary><ul>${exerciseRows}</ul></details>` : ''"
+      ],
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
+    },
+    {
+      "id": 1,
+      "file": "src/app/app/main.js",
+      "anchor": "root.innerHTML = `<main class=\"layout\" style=\"display:block\"><div class=\"error\"><strong>Kh",
+      "classification": "escaped",
+      "sources": "error.message (escaped)",
+      "trust": "constant",
+      "verification": "static: shell constants, icons and counts; no data string interpolated",
+      "interpolations": [
+        "escapeHtml(error.message)"
       ]
     },
     {

@@ -782,7 +782,7 @@ test('answer choices are a named button group rather than a radio group', () => 
   // The controls are ordinary buttons: they implement no radio roles, no
   // aria-checked and no arrow-key navigation.
   assert.match(appScript[1], /class="options" role="group" aria-label="\$\{optionsLabel\}"/);
-  assert.match(appScript[1], /const optionsLabel = question\.mode === MODES\.RECOGNITION \? 'Chọn nghĩa tiếng Việt' : 'Chọn từ tiếng Anh';/);
+  assert.match(appScript[1], /const optionsLabel = state\.question\.mode === MODES\.RECOGNITION \? 'Chọn nghĩa tiếng Việt' : 'Chọn từ tiếng Anh';/);
   assert.doesNotMatch(appScript[1], /role="radiogroup"/);
   assert.doesNotMatch(appScript[1], /aria-checked/);
   const optionRendererStart = appScript[1].indexOf('const optionsLabel =');
@@ -820,7 +820,7 @@ test('resetting or importing progress clears the whole running session', () => {
   const resetBody = appScript[1].slice(resetStart, appScript[1].indexOf("document.addEventListener('keydown'", resetStart));
   assert.match(resetBody, /clearActiveSession\(\);/);
   // Exiting a session uses the same clearing, and the summary is not wiped by it.
-  assert.match(appScript[1], /'#exit-session'\).addEventListener\('click', \(\) => \{ clearActiveSession\(\); renderShell\(\); \}\)/);
+  assert.match(appScript[1], /'#exit-session'\).addEventListener\('click', \(\) => \{ actions\.clearActiveSession\(\); actions\.renderShell\(\); \}\)/);
   assert.doesNotMatch(appScript[1], /function finishSession\(\)[\s\S]{0,400}?clearActiveSession\(\)/);
 });
 
@@ -4140,7 +4140,7 @@ test('rc4: neither presentation preference can reach the scheduler, the grader o
   assert.match(redraw, /#spelling-input/, 'typed work survives the redraw');
   assert.match(redraw, /setSelectionRange/, 'the caret survives it too');
   // The toggle on the card is a real control with a stated state, not decoration.
-  assert.match(html, /id="meaning-toggle" aria-pressed="\$\{meaningsHidden\(\)\}"/, 'the card toggle reports its state');
+  assert.match(html, /id="meaning-toggle" aria-pressed="\$\{data\.meaningsHidden\(\)\}"/, 'the card toggle reports its state');
   // The accessible name is the visible text: an aria-label that paraphrased the
   // state would fail axe's label-content-name-mismatch check on the card.
   const toggleMarkup = html.slice(html.indexOf('id="meaning-toggle"'), html.indexOf('id="meaning-toggle"') + 400);
@@ -4160,8 +4160,12 @@ test('rc4: the Modern interface is a second layout, not a palette swap', () => {
   assert.match(css, /html\[data-ui="modern"\]\[data-theme="dark"\]/, 'modern has its own dark palette');
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*html\[data-ui="modern"\] \.flashcard,/, 'modern motion respects reduced motion');
   // Both interfaces are drawn from the same markup: no duplicated render path.
-  assert.equal((appScript[1].match(/function renderFlashcard\(/g) || []).length, 1, 'one card renderer');
-  assert.equal((appScript[1].match(/function renderLearn\(/g) || []).length, 1, 'one learn renderer');
+  // The card renderer has one body (learn-view.js); main.js keeps a one-line forwarder to it.
+  assert.equal((appScript[1].match(/function renderFlashcard\([^)]*\) \{\n/g) || []).length, 1, 'one card renderer');
+  assert.match(appScript[1], /function renderFlashcard\(container\) \{ learnView\.renderFlashcard\(container\); \}/, 'main.js only forwards to it');
+  // The learn renderer has one body (learn-view.js); main.js keeps a one-line forwarder to it.
+  assert.equal((appScript[1].match(/function renderLearn\([^)]*\) \{\n/g) || []).length, 1, 'one learn renderer');
+  assert.match(appScript[1], /function renderLearn\(container\) \{ learnView\.renderLearn\(container\); \}/, 'main.js only forwards to it');
   // No external asset can be introduced by the skin.
   assert.doesNotMatch(css, /@import|url\((?!#)/, 'the stylesheet stays self-contained');
 });
@@ -4777,7 +4781,7 @@ test('the CEFR selector is wired into the real session pipeline, not just the pa
     // selected levels stays starred but is never served in a session; the card
     // names how many it is holding back.
     'selectSession(pool, progress, { size, mode, favorites })',
-    'sprintEligibleCount(cefrDeck()',
+    'sprintEligibleCount(data.cefrDeck()',
     'buildExercisePlan(selection.items, { exercises: config.exercises, vocabulary: cefrDeck() }'
   ]) {
     assert.equal(source.includes(call), true, `session pipeline must use the CEFR-filtered deck: ${call}`);
@@ -4828,7 +4832,7 @@ test('rc9 fix round: the CEFR panel says how many words the level filter hides',
   assert.match(appScript[1], /words are hidden by this level filter/);
   // The study hero's "due" figure must come from the filtered pool, not the
   // whole deck (historical finding 11).
-  assert.match(appScript[1], /const poolSummary = poolStats\(cefrPoolIds\)/);
+  assert.match(appScript[1], /const poolSummary = data\.poolStats\(cefrPoolIds\)/);
   assert.match(appScript[1], /Đến hạn/);
 });
 

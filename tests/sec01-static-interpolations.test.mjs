@@ -64,8 +64,12 @@ test('SEC-01 static: no static site interpolates a raw field name it has not rev
 
 test('SEC-01 static negative control: an injected raw interpolation in a static site is detected', () => {
   const sites = mod.inventory();
-  const index = 0; // site 1: the top-level error shell (static, escaped)
+  // Site id 1: the top-level error shell (static, escaped). It is located by its stable id, not by its
+  // position, because the register is ordered by file and a moved site changes positions.
+  const index = register.sites.findIndex(entry => entry.id === 1);
+  assert.ok(index >= 0, 'the error shell (site id 1) is in the register');
   const site = sites[index];
+  assert.ok(site.src.includes('<main class='), 'the tamper target is the error shell markup');
   const tampered = { ...site, src: site.src.replace('<main class=', '<main data-x="${entry.word}" class=') };
   const list = mod.siteInterpolations(tampered, register.sites[index].templateFunctions || []);
   assert.ok(list.includes('entry.word'), 'the scanner must see the injected expression');

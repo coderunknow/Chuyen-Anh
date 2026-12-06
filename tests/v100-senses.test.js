@@ -237,7 +237,7 @@ test('v1.0.0: composite-POS headwords split into atomic-POS senses and narrow PO
 
 test('v1.0.0: the CEFR badge is present in the learning card markup and hides no answer', () => {
   assert.match(appSource, /card-cefr/, 'the flashcard head renders the sense badges');
-  assert.match(appSource, /entryCefrBadgesHtml\(deck\.find\(entry => entry\.id === item\.vocab\.id\) \|\| item\.vocab, cefrSelection\)/,
+  assert.match(appSource, /entryCefrBadgesHtml\(data\.deck\.find\(entry => entry\.id === item\.vocab\.id\) \|\| item\.vocab, state\.cefrSelection\)/,
     'badges are computed live from the raw entry and the current selection');
   const badge = app.cefrBadgeHtml({ cefr: 'C1', label: '(range)', meaning: 'phạm vi', evidence: 'disputed', confidence: 'MEDIUM' });
   assert.ok(!badge.includes('phạm vi'), 'the badge never contains the definition');

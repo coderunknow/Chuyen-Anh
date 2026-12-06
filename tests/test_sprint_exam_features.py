@@ -39,7 +39,7 @@ class ShippedSprintContractTests(unittest.TestCase):
         # The sprint draws from the CEFR-filtered deck, not the whole bank: a level
         # the learner excluded must never appear in a sprint queue (rc9).
         self.assertIn("selectSprintSession(cefrDeck(), progress, { size: prefs.sessionSize })", self.script)
-        self.assertIn("selectSprintSession(cefrDeck(), progress, { size: sprintTarget })", self.script)
+        self.assertIn("selectSprintSession(data.cefrDeck(), state.progress, { size: sprintTarget })", self.script)
         self.assertIn("function sprintEligibleCount", self.script)
         # Throughput work must not reintroduce a fixed dwell timer; the hand-off is
         # decided by one exported predicate and happens immediately.
