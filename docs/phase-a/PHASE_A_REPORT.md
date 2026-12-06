@@ -687,3 +687,82 @@ Line counts: `main.js` 2,776 lines (2,845 before this step); `presentation-contr
 - Hosted CI for the shell-view commit `a48edd1` (run `47615000591`): success, 17/17 jobs. The commit that records this section is verified by its own run (see the PR body).
 - The shell extraction is a refactor. It does not change the visual design, and no device or other-engine measurement was made.
 - The Phase A verdict stays BLOCKED — NOT COMPLETE.
+
+## 20. A4 step: study configuration and priority summary
+
+### 20.1 What moved, and the boundary
+
+- **Moved** to `src/app/app/study-config-view.js` (`createStudyConfigView`): the priority pool and its counts
+  (`priorityPool`), the exercise availability chips (`exerciseAvailabilityMarkup`), the CEFR summary and its
+  helpers (`cefrSummary`, `cefrText`, `cefrLevelLabel`, `cefrChipMarkup`), the CEFR level panel, the study source
+  (scope) chips and help text, the study configuration panel, the effective-configuration chips, the priority
+  summary, and the bindings for scope and configuration.
+- **Kept in `createApp`**: `setStudyScope`, because a scope change also ends a running phrase session;
+  `phraseCefrEmptyMessage`; `cefrDeck`; the session starters; and every other view. `createApp` keeps one-line
+  delegates with the original names, so its call sites and the source guards are unchanged.
+- **Explicit boundary.** The module receives `state` (accessors over the live bindings in `createApp`), `data`
+  (values `createApp` already derives: `cefrDeck`, the level and sense counts, `deck`, `phrases`) and `actions`
+  (`toast`, `setStudyScope`). It never owns state. Every write goes through `state` and every side effect through
+  `actions`.
+
+### 20.2 Behaviour kept
+
+- Verified by function-by-function comparison against the `6d064ec` copy of `main.js`. The 14 moved functions are
+  equal after one mapping: `state.` / `data.` / `actions.` prefixes, and `state.progress` for the live progress.
+  No token is removed or changed other than those prefixes.
+- Two defects were found during the extraction and fixed before commit. (1) A same-line comparison,
+  `language === 'en'`, was rewritten as `isEnglish() === 'en'`, so English users saw the Vietnamese empty state.
+  (2) Five spread sites (`...studyConfig`) were not rewritten and read an undefined name. The English empty-state
+  test covers (1). The handlers that contain the five spread sites are covered by the group-toggle, focus and
+  exercise-toggle tests in `tests/study-config-view.test.mjs`, which assert the saved state.
+- `studyGroupCandidates`, `selectPrioritySession`, `exercisePoolAvailability` and `buildExercisePlan` still receive
+  the CEFR-filtered deck (`data.cefrDeck()`), so the filter applies to every study session and to exercise
+  availability.
+- The generator used for the move is reproducible. Re-running it on the baseline `main.js` reproduces both committed
+  files byte for byte.
+
+### 20.3 Tests and controls
+
+- `tests/study-config-view.test.mjs`: 30 tests (rendering, bindings, CEFR filtering and exercise availability,
+  priority-summary states, English and Vietnamese, save-failure reporting).
+- Mutation run on a temporary copy: 12 of 12 killed. The first survivor (a CEFR summary that counted the wrong
+  pool) was not equivalent on this fixture, so it was replaced by a headword-versus-sense mutant that is now killed
+  by a multi-sense fixture.
+- `tests/static-app.test.js`: two source guards were re-pointed to the module rather than deleted. One guard matched
+  the old same-line language form, and the other searched `main.js` for the moved call. Both still check the same
+  behaviour.
+- SEC-01 register: the three moved innerHTML sites (`configHost`, `effectiveHost`, `summaryHost`) keep their ids
+  and classifications, and move to `study-config-view.js` in the register's file order. The interpolation scanner
+  now resolves a delegate to its module body as well as the local one-line forwarder. Without this, a learn-home site
+  silently lost 39 scanned expressions. After the fix, the only differences are renames (`state.studyConfig`,
+  `isEnglish()`), checked by normalisation.
+
+### 20.4 Verification (`index.html` 23,841,176 bytes, sha256 `d1565f2a…`)
+
+- `build_app.py --check`: rc 0. `check_app_modules`: 35 modules link and evaluate. Graph validator: 35 modules,
+  475 top-level names, no implicit references, 7 reviewed cycles.
+- Node CI group (21 files, `CI=true`, pinned YAML parser): 518 pass, 0 fail, 0 skipped.
+- Discovery (`python -m unittest discover -s tests -p 'test_*.py'`, venv with the exam-archive requirements): 360
+  tests, OK. The pin is unchanged.
+- Readiness (`readiness_counts.py --write`, then `--check`, same environment): Node `572/572` (the previous 542 plus
+  the 30 new tests); Python row unchanged. Check rc 0.
+- Browser suites on Chromium 158, all 10 suites (learning, exams, hostile input, exam hostile, and the SEC-01 hostile
+  set): rc 0. WCAG 2.2 AA gate: 27 states, 44 non-text contrast measurements, 0 failing.
+- Soak (`scripts/perf_exam_soak.mjs --soak-minutes 30 --sample-seconds 60`): 1,859 cycles, 0 action failures, 0 page
+  errors. Post-warm-up heap (minutes 1–30) 39.19–39.80 MB. DOM nodes 1,179–3,588; listeners 102–266.
+- Evidence manifest: rebound to this build. `--check`: 0 failures, 5 unbound (the same open gaps as before).
+
+### 20.5 Soak reading, stated precisely
+
+- The script's `slopeMbPerMinute` field reads `0`, because it includes the minute-0 pre-workload sample. Excluding
+  minute 0, the least-squares slope is **+0.020 MB/min**. The series is flat within the run's noise, and the value is
+  of the same order as the earlier runs (+0.016 to +0.017 MB/min). It is not claimed to be zero.
+- The artifact is `docs/perf/PERF_EXAM_SOAK_PHASE_A.json` (bound in the manifest) with a raw copy at
+  `docs/perf/memory/soak30-study-config-build.json`. The `environment.executable` field records the scratch
+  Chromium path, not `/tmp/chromium`; the browser build is the same Chromium 158.
+
+### 20.6 Not claimed
+
+- The Phase A verdict stays BLOCKED — NOT COMPLETE.
+- No device or other-engine measurement was made. The soak is a sandbox measurement (DP-04).
+- The five unbound artifacts remain unbound. Binding them is not part of this step.

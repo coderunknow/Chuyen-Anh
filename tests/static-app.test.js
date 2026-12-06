@@ -4752,7 +4752,10 @@ test('the CEFR panel and its empty states are bilingual, not Vietnamese-only', (
     const index = source.indexOf(marker);
     assert.ok(index > 0, marker);
     const window = source.slice(index, index + 400);
-    assert.match(window, /[A-Za-z]{4,} [A-Za-z]{3,}.*'/, `${marker} must be paired with an English string`);
+    // The English branch of the selection line is a template literal (`Selected: ...`); the language check is
+    // isEnglish() since the CEFR panel moved to study-config-view.js. The other sentences are single-quoted.
+    const englishPattern = marker === 'Đang chọn: ' ? /`Selected: / : /[A-Za-z]{4,} [A-Za-z]{3,}.*'/;
+    assert.match(window, englishPattern, `${marker} must be paired with an English string`);
   }
   assert.equal(app.CEFR_LABELS_EN.B2, 'B2 — Upper intermediate');
   assert.equal(app.CEFR_LABELS_EN[app.CEFR_UNCLASSIFIED], 'Unclassified / not enough evidence');
@@ -4763,7 +4766,8 @@ test('the CEFR selector is wired into the real session pipeline, not just the pa
   // Every learning consumer draws from the filtered view.
   for (const call of [
     'selectPrioritySession(cefrDeck()',
-    'studyGroupCandidates(cefrDeck()',
+    // studyGroupCandidates moved to study-config-view.js, which receives the filtered deck as data.cefrDeck.
+    'studyGroupCandidates(data.cefrDeck()',
     // rc10: favourites obey the level filter too. A starred word outside the
     // selected levels stays starred but is never served in a session; the card
     // names how many it is holding back.
@@ -4773,13 +4777,15 @@ test('the CEFR selector is wired into the real session pipeline, not just the pa
   ]) {
     assert.equal(source.includes(call), true, `session pipeline must use the CEFR-filtered deck: ${call}`);
   }
+  // The view is given the filtered deck by createApp, so the panel and the sessions share one filter.
+  assert.match(source, /createStudyConfigView\(\{[\s\S]*?data: \{ cefrDeck, /, 'createApp hands cefrDeck to the study-config view');
   // rc10 replaced the favourites exemption: every study session now draws the
   // filtered deck, so no mode can put a deselected level in front of the learner.
   assert.equal(source.includes('const pool = mode === \'favorites\' ? deck : cefrDeck();'), false,
     'no mode may bypass the level filter any more');
   assert.equal(source.includes('const pool = cefrDeck();'), true,
     'every study session draws from the filtered deck');
-  assert.equal(source.includes('exercisePoolAvailability(pool.items, cefrDeck(), type)'), true,
+  assert.equal(source.includes('exercisePoolAvailability(pool.items, data.cefrDeck(), type)'), true,
     'exercise availability counts the same pool the session uses');
   // The selector renders every level plus Unclassified and reports the eligible count.
   assert.match(source, /CEFR_SELECTOR_OPTIONS\.map\(level =>/);
@@ -4787,8 +4793,9 @@ test('the CEFR selector is wired into the real session pipeline, not just the pa
   assert.match(source, /từ trọng tâm đủ điều kiện/);
   assert.match(source, /Ứng dụng không tự bật lại mức bạn đã tắt/);
   // The click handler round-trips through the reducer and the store.
-  assert.match(source, /cefrSelection = toggleCefrLevel\(cefrSelection, level\)/);
-  assert.match(source, /saveCefrSelection\(cefrSelection, storage\)/);
+  assert.match(source, /state\.cefrSelection = toggleCefrLevel\(state\.cefrSelection, level\)/);
+  assert.match(source, /saveCefrSelection\(state\.cefrSelection, storage\)/);
+  assert.match(source, /Không thể lưu bộ lọc CEFR/, 'a failed save is reported');
   // Grading stays independent of the study filter.
   assert.match(source, /gradeAnswer\(question, answer, \{ vocabulary: deck \}\)/);
 });

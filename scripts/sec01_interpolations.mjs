@@ -106,9 +106,10 @@ export function functionBody(src, name) {
 }
 
 // Shared markup helpers. Their templates live in one module, and sites in other files call
-// them. A call that is not defined in the site's own file is resolved here, so the helper's
-// template is still scanned for that site, exactly as when it was defined locally.
-const SHARED_HELPER_FILES = ['src/app/app/shell-view.js'];
+// them. A call is resolved here as well as in the site's own file, so the helper's template is
+// still scanned for that site. This matters for delegates: main.js can keep a one-line function
+// with the same name that forwards to a module, and the module's template must still be scanned.
+const SHARED_HELPER_FILES = ['src/app/app/shell-view.js', 'src/app/app/study-config-view.js'];
 function sharedFunctionBody(name) {
   for (const rel of SHARED_HELPER_FILES) {
     const body = functionBody(readFileSync(path.join(ROOT, rel), 'utf8'), name);
@@ -125,10 +126,11 @@ export function interpolationsOf(src, rhs, templateFunctions = []) {
   }
   const calls = new Set([...rhs.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)].map(match => match[1]));
   for (const name of [...calls, ...templateFunctions]) {
-    const body = functionBody(src, name) ?? sharedFunctionBody(name);
-    if (body === null) continue;
-    for (let k = 0; k < body.length; k += 1) {
-      if (body[k] === '`') k = scanTemplate(body, k, out).end;
+    for (const body of [functionBody(src, name), sharedFunctionBody(name)]) {
+      if (body === null) continue;
+      for (let k = 0; k < body.length; k += 1) {
+        if (body[k] === '`') k = scanTemplate(body, k, out).end;
+      }
     }
   }
   return [...new Set(out.map(expr => expr.replace(/\s+/g, ' ')))];

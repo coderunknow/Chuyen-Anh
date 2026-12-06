@@ -1,22 +1,22 @@
 {
   "schema": 1,
   "build": "index.html",
-  "buildSha256": "0cabe57b6edc946cb1510aecc0fae49114fbbd8e071e8c91d4d6a2a4ed5708b5",
-  "buildBytes": 23838328,
+  "buildSha256": "d1565f2a9e2b0da36f3009dfaba1bb24c28d9588968b5e22726511efa07e92de",
+  "buildBytes": 23841176,
   "entries": [
     {
       "path": "index.html",
-      "sha256": "0cabe57b6edc946cb1510aecc0fae49114fbbd8e071e8c91d4d6a2a4ed5708b5",
-      "bytes": 23838328,
+      "sha256": "d1565f2a9e2b0da36f3009dfaba1bb24c28d9588968b5e22726511efa07e92de",
+      "bytes": 23841176,
       "generator": "scripts/build_app.py",
       "generatorSha256": "84e0e1e3243ff1ee6c105af710bc0728f33f864b495a6029085c0c6e9b880e4d",
       "inputs": [
         "src",
         "scripts/build_app.py"
       ],
-      "inputsSha256": "77090e84093a5645a38a4379d28caa36aa2e2ea5ff4ae33ac04be6bfbab58b72",
-      "buildSha256": "0cabe57b6edc946cb1510aecc0fae49114fbbd8e071e8c91d4d6a2a4ed5708b5",
-      "buildBytes": 23838328
+      "inputsSha256": "39fbfaff6a8ac1f90d7db92fd177c051597a2e0ada634c34d312b70810610c8a",
+      "buildSha256": "d1565f2a9e2b0da36f3009dfaba1bb24c28d9588968b5e22726511efa07e92de",
+      "buildBytes": 23841176
     },
     {
       "path": "docs/perf/PERF_BASELINE_PHASE_A.json",
@@ -46,8 +46,8 @@
     },
     {
       "path": "docs/perf/PERF_EXAM_SOAK_PHASE_A.json",
-      "sha256": "e43c1a452d7cf51ebd2efbe025d77e726cba7324afc08116bbf7e20d34bb60e5",
-      "bytes": 9794,
+      "sha256": "6332fdb21e30ea4690761f59c8fe47b3304d7a2e9a89d193b074979534bebd2a",
+      "bytes": 9798,
       "generator": "scripts/perf_exam_soak.mjs",
       "generatorSha256": "87a632590b229e9d2f893a9a25fad2806005e95b9c4dd95fefd15ec0657d6e7f",
       "inputs": [
@@ -55,8 +55,8 @@
         "scripts/heap_snapshot_diff.mjs"
       ],
       "inputsSha256": "80fce5627f8dd17c18c76070973c8837e985ebd9be623b28459ac4ea85b8ec48",
-      "buildSha256": "0cabe57b6edc946cb1510aecc0fae49114fbbd8e071e8c91d4d6a2a4ed5708b5",
-      "buildBytes": 23838328
+      "buildSha256": "d1565f2a9e2b0da36f3009dfaba1bb24c28d9588968b5e22726511efa07e92de",
+      "buildBytes": 23841176
     },
     {
       "path": "docs/phase-a/evidence/a11y-wcag22-chromium.json",
