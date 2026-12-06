@@ -684,6 +684,6 @@ Line counts: `main.js` 2,776 lines (2,845 before this step); `presentation-contr
 
 ### 19.6 Not claimed
 
-- Hosted CI for this head has not been read yet (see the PR body and the run list).
+- Hosted CI for the shell-view commit `a48edd1` (run `47615000591`): success, 17/17 jobs. The commit that records this section is verified by its own run (see the PR body).
 - The shell extraction is a refactor. It does not change the visual design, and no device or other-engine measurement was made.
 - The Phase A verdict stays BLOCKED — NOT COMPLETE.
