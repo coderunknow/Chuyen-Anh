@@ -1,7 +1,8 @@
 // Real-browser hostile-input suite for the phrase learn view and phrase recall (SEC-01, register sinks 22 and 23).
 //
-// Sink 22 (phrase search results, src/app/app/main.js renderPhrases) and sink 23 (phrase practice:
-// first look and recall question, renderPhrasePractice) interpolate phrase fields through escapeHtml.
+// Sink 22 (phrase first look) and sink 23 (phrase recall question), both in renderPhrasePractice in
+// src/app/app/phrase-view.js, interpolate phrase fields through escapeHtml. The search-results sink (register
+// id 20) is driven by tests/browser-hostile-input.cjs.
 // The shipped phrase bank is data, so this suite makes it hostile in the served copy only:
 //   * phrase P004 ("carry out", level B2) gets a payload in its phrase, meaning, usage and pattern fields. The
 //     shipped data on disk and index.html are not changed; the page is built in memory. B2 is chosen

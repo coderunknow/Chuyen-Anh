@@ -4112,10 +4112,11 @@ test('rc5: every passive surface omits the gloss rather than masking it', () => 
 
   // The phrase-practice introduction exists only to print the gloss, so it is
   // skipped outright when the gloss is hidden; the phrase is then introduced.
-  const phrasePractice = html.slice(html.indexOf('function renderPhrasePractice('), html.indexOf('function renderSettings('));
-  assert.match(phrasePractice, /!phraseSession\.answered && meaningPreviewEnabled\(presentation\)/,
+  // The practice code now lives in phrase-view.js; the slice ends at that module's return.
+  const phrasePractice = html.slice(html.indexOf('function renderPhrasePractice('), html.indexOf('  return { renderPhrases, renderPhrasePractice };'));
+  assert.match(phrasePractice, /!session\.answered && meaningPreviewEnabled\(presentation\)/,
     'the phrase introduction is gated on the preference');
-  assert.match(phrasePractice, /phraseSession\.taught\.add\(entry\.id\);/, 'a skipped phrase introduction is recorded');
+  assert.match(phrasePractice, /actions\.markTaught\(entry\.id\);/, 'a skipped phrase introduction is recorded through the injected action');
   assert.equal(phrasePractice.includes('data-reveal-phrase'), false);
 
   // Graded feedback is an answer, not a preview: it always prints the gloss.
@@ -4866,7 +4867,7 @@ test('rc9 fix round: phrase practice is narrowed by the CEFR selection using eac
 
   // One pool feeds the list, its counter and the start button.
   assert.match(appScript[1], /const cefrPool = filterPhrasesByCefr\(phrases, cefrSelection\)/);
-  assert.match(appScript[1], /searchPhrases\(cefrPool, field\.value, phraseFilters\)/);
+  assert.match(appScript[1], /searchPhrases\(cefrPool, field\.value, live\.filters\)/);
   assert.match(appScript[1], /cefrSelection\s*\n\s*\}\);/);
   assert.match(appScript[1], /cụm trong phạm vi/);
   assert.match(appScript[1], /phraseCefrEmptyMessage\(\)/);

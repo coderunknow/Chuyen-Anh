@@ -244,20 +244,29 @@
       ]
     },
     {
-      "id": 18,
+      "id": 24,
       "file": "src/app/app/main.js",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ ",
+      "classification": "escaped",
+      "sources": "settings: entry word/pos/meaning/id escaped; theme and session options constant",
+      "trust": "shipped-data",
+      "verification": "runtime: browser-sec01-learn-hostile.cjs (settings flagged-word list carries a hostile shipped meaning as text; negative control fails)"
+    },
+    {
+      "id": 18,
+      "file": "src/app/app/phrase-view.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Kho cụm từ nằm tron",
       "classification": "escaped",
       "sources": "phrase bank error text escaped",
       "trust": "constant",
       "verification": "static: fixed copy; counts numeric",
       "interpolations": [
-        "escapeHtml(phraseBankError)"
+        "escapeHtml(data.bankError)"
       ]
     },
     {
       "id": 19,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/phrase-view.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Phrasal verbs, thàn",
       "classification": "escaped",
       "sources": "phrase page: type and level labels escaped; mini-stats numeric",
@@ -266,12 +275,12 @@
       "interpolations": [
         "phrases.length",
         "escapeHtml(type)",
-        "phraseFilters.type === type ? 'selected' : ''",
+        "filters.type === type ? 'selected' : ''",
         "escapeHtml(phraseTypeLabel(type))",
-        "types.map(type => `<option value=\"${escapeHtml(type)}\" ${phraseFilters.type === type ? 'selected' : ''}>${escapeHtml(phraseTypeLabel(type))}</option>`).join('')",
+        "types.map(type => `<option value=\"${escapeHtml(type)}\" ${filters.type === type ? 'selected' : ''}>${escapeHtml(phraseTypeLabel(type))}</option>`).join('')",
         "level",
-        "phraseFilters.level === level ? 'selected' : ''",
-        "PHRASE_LEVELS.map(level => `<option value=\"${level}\" ${phraseFilters.level === level ? 'selected' : ''}>${level}</option>`).join('')",
+        "filters.level === level ? 'selected' : ''",
+        "PHRASE_LEVELS.map(level => `<option value=\"${level}\" ${filters.level === level ? 'selected' : ''}>${level}</option>`).join('')",
         "Math.min(10, matches.length) || 0",
         "miniStat(stats.total, 'Tổng cụm')",
         "miniStat(stats.practiced, 'Đã luyện')",
@@ -282,15 +291,14 @@
         "cefrHidden",
         "cefrHidden ? ` · ${cefrHidden} hidden by the level filter` : ''",
         "cefrHidden ? ` · ${cefrHidden} cụm bị bộ lọc mức ẩn` : ''",
-        "escapeHtml(selectedCefrLevels(cefrSelection).length ? (language === 'en' ? `CEFR filter: ${selectedCefrLevels(cefrSelection).join(', ')} · ${cefrPool.length}/${phrases.length} phrases in scope${cefrHidden ? ` · ${cefrHidden} hidden by the level filter` : ''}. Each phrase uses its own level, never the level of a word inside it.` : `Bộ lọc CEFR: ${selectedCefrLevels(cefrSelection).join(', ')} · ${cefrPool.length}/${phrases.length} cụm trong phạm vi${cefrHidden ? ` · ${cefrHidden} cụm bị bộ lọc mức ẩn` : ''}. Mỗi cụm dùng đúng mức của chính nó, không lấy mức của một từ bên trong.`) : phraseCefrEmptyMessage())",
+        "escapeHtml(selectedCefrLevels(cefrSelection).length ? (language === 'en' ? `CEFR filter: ${selectedCefrLevels(cefrSelection).join(', ')} · ${cefrPool.length}/${phrases.length} phrases in scope${cefrHidden ? ` · ${cefrHidden} hidden by the level filter` : ''}. Each phrase uses its own level, never the level of a word inside it.` : `Bộ lọc CEFR: ${selectedCefrLevels(cefrSelection).join(', ')} · ${cefrPool.length}/${phrases.length} cụm trong phạm vi${cefrHidden ? ` · ${cefrHidden} cụm bị bộ lọc mức ẩn` : ''}. Mỗi cụm dùng đúng mức của chính nó, không lấy mức của một từ bên trong.`) : format.phraseCefrEmptyMessage())",
         "value",
-        "label",
-        "selected.join(', ')"
+        "label"
       ]
     },
     {
       "id": 20,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/phrase-view.js",
       "anchor": "results.innerHTML = found.length",
       "classification": "escaped",
       "sources": "phrase results: phrase, type, meaning, state escaped",
@@ -299,7 +307,7 @@
     },
     {
       "id": 21,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/phrase-view.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Kết thúc luyện cụm từ</h1><p>Chỉ ",
       "classification": "numeric",
       "sources": "phrase practice summary: counts and percentages only",
@@ -311,14 +319,14 @@
         "miniStat(asked, 'Cụm đã luyện')",
         "accuracy",
         "miniStat(`${accuracy}%`, 'Chính xác')",
-        "miniStat(phraseStats(phraseProgress, phrases).practiced, 'Cụm đã từng luyện')",
+        "miniStat(phraseStats(live.progress, data.phrases).practiced, 'Cụm đã từng luyện')",
         "value",
         "label"
       ]
     },
     {
       "id": 22,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/phrase-view.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Luyện cụm từ</h1><p><span class=\"",
       "classification": "escaped",
       "sources": "phrase learn view: type, tag, phrase, meaning, usage, pattern escaped",
@@ -327,21 +335,12 @@
     },
     {
       "id": 23,
-      "file": "src/app/app/main.js",
+      "file": "src/app/app/phrase-view.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Luyện cụm từ</h1><p><span class=\"",
       "classification": "escaped",
       "sources": "phrase recall: prompt, options, answer, metadata escaped",
       "trust": "shipped-data",
       "verification": "runtime: tests/browser-sec01-phrase-hostile.cjs drives the phrase practice start (first look and recall) with the same hostile phrase; every other phrase is seeded as practised so the session is deterministic. Covered by the same negative control."
-    },
-    {
-      "id": 24,
-      "file": "src/app/app/main.js",
-      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ ",
-      "classification": "escaped",
-      "sources": "settings: entry word/pos/meaning/id escaped; theme and session options constant",
-      "trust": "shipped-data",
-      "verification": "runtime: browser-sec01-learn-hostile.cjs (settings flagged-word list carries a hostile shipped meaning as text; negative control fails)"
     },
     {
       "id": 16,

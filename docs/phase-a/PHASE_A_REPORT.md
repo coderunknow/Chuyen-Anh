@@ -1087,3 +1087,65 @@ Starting point: branch `arena/fd7bda2b-chuyen-anh` at `b7f0dcc` (the dashboard s
 - The soak is a sandbox measurement on Chromium 158, not a device or another engine (DP-04).
 - The five unbound artifacts remain unbound.
 - Screen-reader and touch behaviour were not tested in this step.
+
+## 25. A4 step: phrase view (phrase list and phrase practice)
+
+Starting point: branch `arena/fd7bda2b-chuyen-anh` at `e81cc8b` (the search step, §24; hosted CI run 47660607429, success). The worktree was clean when this step began.
+
+### 25.1 What moved, and the boundary
+
+- Moved from `createApp` into `src/app/app/phrase-view.js` (177 lines): the helpers `phraseTagOf`, `phraseTypeLabel` and `phraseMeaningSpan`, and the two render functions `renderPhrases` (the phrase list, its search, type and level filters, the CEFR note, and the start button) and `renderPhrasePractice` (the first look, the options, the typed recall answer, the feedback, and the summary). The factory is `createPhraseView({ live, data, format, actions })` and returns `{ renderPhrases, renderPhrasePractice }`.
+- `main.js` went from 1,768 to 1,646 lines. `renderPhrases` and `renderPhrasePractice` stay as one-line delegates because the router calls them by name.
+- Kept in `main.js`, because they own the session and the learner data: `startPhrasePractice`, `answerPhrase`, `nextPhrase`, `currentPhrase`, `phraseCefrEmptyMessage` (the study-config guard names it), the `phraseSession`, `phraseFilters` and `phraseProgress` variables, and the save and toast calls. The view reaches them only through `actions`, and `phraseCefrEmptyMessage` through `format`.
+- Injection. `live` holds getters for the six values the boot code reassigns: `progress`, `filters`, `session`, `presentation`, `language` and `cefrSelection`. `data` holds `phrases` and `bankError`, which are fixed after boot. `format` holds `passiveGloss` and `phraseCefrEmptyMessage`. `actions` holds `exitPractice`, `startPractice`, `answer`, `answerOption`, `introduce`, `markTaught`, `next`, `currentPhrase` and `setFilters`. Every write to session or filter state is an action, so the view never assigns a shared variable.
+- `answerOption` replaces the handler's inline `givenIds` write, and `introduce` and `markTaught` replace the inline `taught.add`. Each of these still writes to the same object, so only the call site moved.
+- Not changed: the grading, the progress rules, the first-look rules, the CEFR filter, the markup, the telemetry, and the toast text. The domain helpers are imported directly.
+
+### 25.2 Preserved behaviour
+
+- A browser transcript drives the page through 41 user actions, once per language. It covers the search, the clear button, the type and level filters, the practice start, 11 first looks, 18 option answers, 2 typed recall answers, 10 feedback states, the summary, again, and exit. The phrase progress is seeded in the transcript (odd-numbered phrases P001–P060 start with one correct answer, so they are asked as recall). Without the seed no typed answer ever appears, which is why §22 and §24 did not cover recall.
+- The baseline was captured on the pre-change build (`index_base.html`, `e81cc8b`). The capture is deterministic: a repeat run of the same baseline is byte-identical. After the change, the Vietnamese and English transcripts are byte-identical to the baseline, step for step, with no page errors (`/tmp/work/phrase/golden_*.json` and `after_*.json`, 187,881 bytes each for vi).
+
+### 25.3 Tests and controls
+
+- `tests/phrase-view.test.mjs`: 23 tests, all passing. They drive the real view through a driver that stands in for the `main.js` transitions and calls the real domain helpers (`selectPhraseSession`, `needsPhraseFirstLook`, `buildPhraseQuestion`, `gradePhraseAnswer`, `recordPhraseAttempt`). Coverage: the list and its counts; type, level and text search; the CEFR narrowing in Vietnamese and English; the empty states; hidden meanings; a hostile phrase printing as text; double-click start; the load-error screen; first look (shown once, skipped when meanings are hidden, never written to progress, the exit button); recall (no options, graded feedback, the wrong attempt recorded, case and spacing accepted, Enter, the empty answer refused, the next step, the markup answer escaped in the feedback, the summary, back, again, and a practice screen with no session falling back to the list).
+- Mutation controls on `phrase-view.js`, each applied on its own and then restored byte-for-byte: (1) feedback printed without escaping the expected answer, (2) the first-look gate ignoring the meaning preference, (3) the empty-search start button never disabled, (4) the double-click guard removed. Control 1 survived the first version of the tests, because every expected phrase in the fixtures was plain text. A test that uses a markup phrase as the expected answer was added, and control 1 was then killed. All four controls are killed by the 23 tests.
+- Static guards. `tests/static-app.test.js` (the rc5 gloss guard and the rc9 CEFR guard) read the moved code. The rc5 slice now ends at the module's `return`, not at `renderSettings`, which would have included about 60 KB of unrelated code. Its patterns now match `session.answered`, `actions.markTaught(entry.id)` and `live.filters`. The guard still checks the same conditions. `tests/rc10-cefr.test.js` passes unchanged.
+
+### 25.4 SEC-01 register
+
+- Entries 18 to 23 (the phrase list, the summary, the first look, the recall question and the results) moved file only, from `main.js` to `phrase-view.js`. Their anchors are unchanged, because the moved lines are verbatim.
+- The register is ordered as the scanner walks the sources (alphabetical file path, then line). `phrase-view.js` now sits between `main.js` and `search-view.js`, so the array was re-sequenced. The `id` values were kept, because the browser test and the notes refer to sinks by id.
+- The recorded interpolation lists were refreshed with `scripts/sec01_interpolations.mjs --write` and reviewed as a diff. Every change is a rename of the same expression: `phraseBankError` to `data.bankError`, `phraseFilters` to `filters`, `phraseCefrEmptyMessage()` to `format.phraseCefrEmptyMessage()`, and `phraseProgress, phrases` to `live.progress, data.phrases`. One expression, `selected.join(', ')`, left the list. It comes from `phraseCefrEmptyMessage`, which stays in `main.js`, and the scanner only follows same-file functions. Its input is the output of `selectedCefrLevels`, a fixed set of level codes, and the view escapes it.
+- `tests/browser-sec01-phrase-hostile.cjs`: the header named the wrong sinks for the phrase search. It now names sink 22 (first look) and sink 23 (recall) in `phrase-view.js`, and points the search-results sink (id 20) to `browser-hostile-input.cjs`. No code changed.
+- Browser result: positive run rc 0 (`PASS: chromium — phrase search (sink 22) and practice (sink 23) with a hostile P004`). The negative control (`SEC01_PHRASE_NEGATIVE_CONTROL=1`) fails, rc 1.
+
+### 25.5 Build, module graph and readiness
+
+- `src/app/modules.json` lists `app/phrase-view.js` before `app/main.js`. Without this entry the build refuses: the validator reports the file as not in the manifest, and the import as not in the manifest.
+- Build: `build_app.py --check` rc 0. `index.html` is 23,857,812 bytes (was 23,855,565). The module graph reports 40 modules, 482 top-level names, no implicit references, and the 7 reviewed cycles.
+- ESLint 8.57.0 (`no-undef` and `no-unused-vars`, outside the repository): `phrase-view.js` is clean. In `main.js` the phrase-only imports that the move left unused were removed (`PHRASE_LEVELS`, `PHRASE_TYPES`, `phraseState`, `phraseStats`, `searchPhrases`, `filterPhrasesByCefr`, `meaningPreviewEnabled`, `miniStat`). The remaining warnings were there before this step. The one error is the pre-existing `DEFAULT_PREFS` (§22.2).
+- `ci.yml` line 197 now includes `tests/phrase-view.test.mjs`.
+- Readiness counts (`readiness_counts.py --write`, then `--check` with `CI=true` and `NODE_PATH` set): rc 0. The Node row went from 654 to 677 (31 files), with the new entry `phrase-view.test.mjs (23)`. The Python row still reads **360**, and the pin was not edited.
+
+### 25.6 Verification
+
+- Node, CI group (`ci.yml` line 197, run exactly as written): **623 pass, 0 fail, 0 skipped**. That is 600 before this step, plus the 23 new tests.
+- Python discovery (`python -m unittest discover -s tests -p 'test_*.py'`): **360 run, OK**, rc 0.
+- Browser, full run (`tests/run-browser-suites.sh`, Chromium 158.0.8127.0): **all 10 suites pass, rc 0**. This includes `browser-hostile-input.cjs` (phrase search), `browser-learning.cjs`, and the phrase SEC-01 suite.
+- WCAG 2.2 AA gate (`tests/a11y-wcag22-gate.cjs`, output to a scratch directory, so the recorded evidence is not overwritten): **PASS**, 27 states, 44 non-text contrast measurements, 0 failing.
+- Exam soak (`scripts/perf_exam_soak.mjs --soak-minutes 30 --sample-seconds 60`, run alone on this build): **30 minutes, 1,983 cycles, 0 action failures, 0 page errors**. Warm-up excluded (minute 0 dropped), the least-squares slope over 30 samples is **+0.0187 MB/min**, and the heap stays between 39.25 and 39.87 MB. The script's own `slopeMbPerMinute` field reads 0 because it includes the minute-0 sample. The artifact is `docs/perf/PERF_EXAM_SOAK_PHASE_A.json` (re-measured on this build), copied to `docs/perf/memory/soak30-phrase-view-build.json`. The earlier artifact was bound to the previous build and was re-measured, not rebound.
+- Evidence manifest (`--write` then `--check`): **0 failures, 5 unbound**. The unbound artifacts are the same open gaps as before.
+- Critical-path mutation matrix (`scripts/mutation_critical_paths.mjs`): **29 of 29 killed** (§25.7).
+
+### 25.7 Mutation matrix
+
+- The matrix targets the scheduler, exam scoring, persistence and telemetry. It does not cover phrase rendering, so the phrase-specific controls in §25.3 are the evidence for this step. The matrix was run on this build as a regression check on the rest of the application, with output in `/tmp/work/phrase/mutation.log`. **Result: 29 mutants, 29 killed, 0 survived, 0 inconclusive; rc 0.** The committed evidence files `docs/phase-a/evidence/mutation-critical-paths-{before,after}.json` were not regenerated.
+
+### 25.8 Not claimed
+
+- The Phase A verdict stays BLOCKED — NOT COMPLETE.
+- The `DEFAULT_PREFS` defect in §22.2 is open. The phrase view does not change it.
+- The phrase view is covered by a fake-DOM test and by the real-browser suites. Screen-reader and touch behaviour were not tested in this step.
+- The soak is a sandbox measurement on Chromium 158, not a device or another engine (DP-04).
+- The five unbound artifacts remain unbound.
