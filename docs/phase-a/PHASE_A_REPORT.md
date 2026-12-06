@@ -927,3 +927,112 @@ Line counts: `main.js` 2,776 lines (2,845 before this step); `presentation-contr
 - The five unbound artifacts remain unbound. The `DEFAULT_PREFS` defect in 22.2 is open.
 - The `no-undef` lint is not a CI gate. It was run out of tree.
 - Screen-reader and touch behaviour were not tested in this step.
+
+## 23. A4 step: dashboard view (`renderDashboard`)
+
+### 23.1 What moved, and the boundary
+
+- **Moved** to `src/app/app/dashboard-view.js` (89 lines): `renderDashboard`, with its markup and its one binding (the
+  weak-session button). `main.js` keeps a one-line delegate, so the caller in `renderView` is unchanged.
+- **Injection:** `createDashboardView({ state, data, format, actions })`.
+  - `state`: accessors over the live `progress`, `history`, `streak`, `seenBadges` and `language` bindings.
+  - `data`: `deck`, `studyStats`, `lifetimeStats` (the whole-deck figures) and `studyPoolIds` (the CEFR pool).
+  - `format`: `escapeHtml`, `formatCount`, `formatDate`, `stateLabel`, `sessionModeLabel` and `passiveGlossSegment`.
+    The last one is closure-bound (it reads the meaning-visibility setting), so it has to be injected.
+  - `actions`: `startSession`.
+- **Pure scoring is imported directly:** `calculateXp`, `xpLevel`, `evaluateBadges` and `XP_RULES`. They read nothing
+  from the app, so injecting them would add indirection and no seam.
+- **`main.js`** went from 1,873 to 1,834 lines. Two imports that only the moved function used (`XP_RULES`, `xpLevel`)
+  were removed.
+
+### 23.2 Preserved statistics
+
+- The output was captured from the built page before the change and after it, for two fixtures in both languages:
+  a rich fixture (seven progress records, three history entries, a streak of 3 with a longest
+  of 7) and an empty fixture. Vietnamese and English, four captures in all. **All four are byte-identical** to the
+  baseline (`#content` `innerHTML`).
+- Expected values for the rich fixture, hand-computed: due 2, accuracy 60%, mastery 0%, weak 3, streak 3 (longest 7),
+  XP 313 (correct 21 x 10 + wrong 14 x 2 + 3 sessions x 25).
+
+### 23.3 Hostile stored values
+
+- **Defect fixed (found by this step):** the history row printed `sessionModeLabel(mode)` through a plain table
+  lookup. A stored mode that names an inherited property reads a function or object from the table. A stored
+  `constructor` rendered as `function Object() { [native code] }`, `__proto__` as `[object Object]`, and `toString` and
+  `hasOwnProperty` as function source. Reproduced in Node. `sanitizeHistoryEntry` accepts any string up to 80
+  characters as a mode, so this was reachable. The view now accepts only a string label and falls back to the fixed
+  label otherwise.
+- **Defence in depth:** the view escapes every value it prints from stored or derived state: metric values, the XP
+  total and level, the bar aria values, the weak-word miss counts, the history totals, accuracy, dates and the
+  distribution counts. Before this step they were printed raw, and were safe only because the loaders sanitise them
+  first. Valid values render the same text, which the byte-identical captures confirm.
+- **Shared helper, not changed here:** `sessionModeLabel` itself still has the lookup problem. Two callers in
+  `learn-view.js` (the session header and the summary) use it with session modes that the app creates, not with stored
+  data, so the exposure there is low. Fixing the helper is a separate change.
+
+### 23.4 Tests and controls
+
+- `tests/dashboard-view.test.mjs`: 18 tests, all passing. They cover the pool-scoped and lifetime figures against
+  hand-computed fixtures, the pool note in both languages, the XP panel and the level bar, the badge states (including a
+  badge already seen), the spotlight (pool filter, order, cap of five, absence when no word is weak), the history
+  (newest eight, labels, dates, empty state), the weak-session binding, the distribution label and legend, and six
+  hostile-value tests: markup in the streak, in a history entry, in a non-numeric miss count, and in a deck word and
+  meaning, plus unknown and inherited mode names. One boundary test checks that the module writes no storage and calls
+  no progress mutator.
+- Mutation on the view: 14 mutants (unescaped metric, unescaped miss count, unescaped history total, mode guard removed,
+  accuracy from the pool, spotlight without the pool filter, history limit 10, wrong weak action, XP without the session
+  bonus, wrong streak field, seen badges ignored, unescaped hint, wrong mastery total, ascending sort). **14 of 14 killed.**
+- Source-text guards re-pointed to the moved code, in the same form and not loosened:
+  - `static-app.test.js` (the dashboard gloss guard: its slice now ends at the module's own `return`, because the old end
+    marker now falls inside `main.js`'s gloss helper, and the escape call is now `esc(...)`);
+  - `rc10-cefr.test.js` (the dashboard counters now read `data.studyStats()` and `data.lifetimeStats()`).
+- **SEC-01 register:** the dashboard sink (id 15) moved to `dashboard-view.js`. The inventory is in path order, so the
+  entry moved to the front of the register, with no other change to its fields. `sources` and `verification` were
+  corrected: the row template now escapes its values, so the sanitiser is no longer the only layer. All 31 positions
+  agree on file, and all 31 anchors match the inventory line.
+- **Browser hostile suite (`tests/browser-sec01-dashboard-hostile.cjs`):** the positive run passes. The negative control
+  was changed to remove both layers (the sanitiser on load and the escape on the history total). Before the change, the
+  control removed only the sanitiser; the escape alone kept the payload inert, so the control failed on the row count
+  and never reached the payload check. Now it fails with `a payload executed`, which is what it is meant to prove.
+
+### 23.5 Verification
+
+- Build: `build_app.py --check` rc 0. `index.html` 23,853,062 bytes (was 23,850,306). `check_app_modules`: 38 modules
+  link and evaluate. `validate_module_graph.py`: 38 modules, 480 names, no implicit references, 7 reviewed cycles.
+- ESLint 8.57.0, `no-undef` and `no-unused-vars`, run outside the repository: `dashboard-view.js` clean. `main.js`
+  has one `no-undef` error, the pre-existing `DEFAULT_PREFS` (§22.2), and no new finding.
+- Node CI group (`ci.yml` line 197, with `tests/dashboard-view.test.mjs` added): **586 pass, 0 fail** (568 before).
+- Suites run individually: `static-app.test.js` 156/0; `rc10-cefr.test.js` 10/0; `v100-senses.test.js` 8/0;
+  `sec01-static-interpolations.test.mjs` 5/0; `sec01-html-escaping.test.js` 14/0; `learn-view.test.mjs` 24/0.
+- Browser suites, full run (`tests/run-browser-suites.sh`, Chromium 158.0.8127.0): **all 10 suites pass, rc 0**.
+- WCAG 2.2 gate: rc 0. 27 states, 44 non-text contrast measurements, 0 failing.
+- Critical-path mutation matrix: 29 mutants, 29 killed.
+- Readiness counts (`readiness_counts.py --check`): rc 0. Node row regenerated: 640/640 (it includes the 24 learn-view
+  and 18 dashboard tests). Python: discovery **360 run, OK**, and the Python row still reads 360.
+- Evidence manifest: rebound to this build. `--write` and `--check` rc 0: 0 failures, 5 unbound (the same open gaps).
+  `tests/evidence_manifest_controls.py`: OK.
+- Exam soak (`scripts/perf_exam_soak.mjs --soak-minutes 30 --sample-seconds 60`, run alone): 30.01 minutes, 1,968
+  cycles, 0 action failures, 0 page errors. Artifact: `docs/perf/PERF_EXAM_SOAK_PHASE_A.json`, copied to
+  `docs/perf/memory/soak30-dashboard-view-build.json`.
+- Soak reading: the script's `slopeMbPerMinute` field reads `0` (it includes the minute-0 sample, as in §21.5). Excluding
+  minute 0, the least-squares slope over 30 samples is **+0.018 MB/min**. Heap after the first minute stays within
+  39.22–39.85 MB (first 42.35, last 39.85). Sampled DOM nodes range from 1,179 to 3,588, which follows the screen the loop
+  is on when it samples.
+
+### 23.6 Environment note
+
+- At the start of this step the sandbox tooling from earlier steps was gone (the scratch directory, Chromium, the Python
+  environment and ESLint). It was rebuilt from the allowed registries: `@sparticuz/chromium` for the Chromium binary
+  (version 158.0.8127.0, the same as earlier runs) with its bundled libraries, the pinned `playwright-core` and
+  `axe-core`, `yaml`, the Python test requirements and the exam requirements. The repository was not affected.
+- The local branch reference had drifted to `main` (`2035df8`) while the pushed branch was at `9f4d8a6`. The worktree
+  content was verified identical to the pushed tree before the local reference was moved, using `git reset --mixed` to
+  the pushed commit. A backup of the worktree was taken first.
+
+### 23.7 Not claimed
+
+- The Phase A verdict stays BLOCKED — NOT COMPLETE.
+- The `DEFAULT_PREFS` defect in §22.2 is open. The `sessionModeLabel` lookup in §23.3 is open for the shared helper.
+- The soak is a sandbox measurement on Chromium 158, not a device or another engine (DP-04).
+- The five unbound artifacts remain unbound.
+- Screen-reader and touch behaviour were not tested in this step.

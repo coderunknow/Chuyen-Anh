@@ -4093,14 +4093,14 @@ test('rc5: every passive surface omits the gloss rather than masking it', () => 
   }
 
   // Dashboard spotlight, Settings hard-word list and the phrase bank list.
-  const dashboard = html.slice(html.indexOf('function renderDashboard('), html.indexOf('let searchIndexCache = null;'));
+  const dashboard = html.slice(html.indexOf('function renderDashboard('), html.indexOf('return { renderDashboard };'));
   assert.equal((dashboard.match(/passiveGlossSegment\(/g) || []).length, 1,
     'the weak-word spotlight has exactly one way to print a gloss');
-  assert.equal((dashboard.match(/escapeHtml\(item\.entry\.meaning\)/g) || []).length, 1,
+  assert.equal((dashboard.match(/esc\(item\.entry\.meaning\)/g) || []).length, 1,
     'and that one occurrence is the helper argument, not free text');
   const dashboardGloss = dashboard.slice(dashboard.indexOf('passiveGlossSegment('),
     dashboard.indexOf('passiveGlossSegment(') + 220);
-  assert.match(dashboardGloss, /content: `<small>\$\{escapeHtml\(item\.entry\.meaning\)\}<\/small>`/,
+  assert.match(dashboardGloss, /content: `<small>\$\{esc\(item\.entry\.meaning\)\}<\/small>`/,
     'the gloss text travels inside the helper, so hiding removes it');
   const settings = html.slice(html.indexOf('function renderSettings('), html.indexOf('function exportDownload('));
   assert.equal((settings.match(/passiveGlossSegment\(/g) || []).length, 1,

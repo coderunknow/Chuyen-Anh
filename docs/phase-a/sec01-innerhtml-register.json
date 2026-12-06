@@ -3,6 +3,15 @@
   "count": 31,
   "sites": [
     {
+      "id": 15,
+      "file": "src/app/app/dashboard-view.js",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tổng quan</h1><p>Tiến độ học trên",
+      "classification": "escaped",
+      "sources": "dashboard: badge descriptions, history rows, metric values and stored counters escaped; the mode label comes from a fixed table with a string-only fallback",
+      "trust": "learner-storage",
+      "verification": "runtime: tests/browser-sec01-dashboard-hostile.cjs seeds hostile stored history entries (HTML as mode, date, total and accuracy) and drives the dashboard. Two layers protect the sink: loadHistory runs sanitizeHistoryEntry (numeric counters, parsed date), and the row template escapes every stored value it prints. tests/dashboard-view.test.mjs covers hostile streak, progress, history and deck values at the unit level. Negative control: the served copy skips the sanitizer on load and removes the escape on the history total; the suite must fail with 'a payload executed'."
+    },
+    {
       "id": 6,
       "file": "src/app/app/learn-view.js",
       "anchor": "container.innerHTML = `",
@@ -233,15 +242,6 @@
       "interpolations": [
         "escapeHtml(error.message)"
       ]
-    },
-    {
-      "id": 15,
-      "file": "src/app/app/main.js",
-      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tổng quan</h1><p>Tiến độ học trên",
-      "classification": "escaped",
-      "sources": "dashboard: badge descriptions, history rows, labels escaped; metrics numeric",
-      "trust": "learner-storage",
-      "verification": "runtime: tests/browser-sec01-dashboard-hostile.cjs seeds hostile stored history entries (HTML as mode, date, total and accuracy) and drives the dashboard. The invariant is code-level: loadHistory runs sanitizeHistoryEntry (numeric counters, parsed date), and formatDate returns Intl text only. Negative control: the served copy skips the sanitizer on load and the suite fails with 'a payload executed'."
     },
     {
       "id": 16,

@@ -201,9 +201,9 @@ test('rc10: the counters a study surface promises come from the filtered pool, n
   // The learn screen, the shell header and the dashboard all read it.
   assert.match(source, /function renderLearn\(container\) \{[\s\S]{0,400}const currentStats = data\.studyStats\(\);/);
   assert.match(source, /function renderShell\(\) \{[\s\S]{0,200}const currentStats = studyStats\(\);/);
-  assert.match(source, /function renderDashboard\(container\) \{[\s\S]{0,400}const currentStats = studyStats\(\);/);
+  assert.match(source, /function renderDashboard\(container\) \{[\s\S]{0,400}const currentStats = data.studyStats\(\);/);
   // Lifetime figures stay on the whole-deck history: a filter may not rewrite it.
-  assert.match(source, /const lifetime = stats\(\);/);
+  assert.match(source, /const lifetime = data.lifetimeStats\(\);/);
   assert.match(source, /lifetime\.accuracy/);
   // The random card and the favourites card count what a session can draw.
   assert.equal(/sessionCard\('random'[^`]*`\$\{formatCount\(deck\.length\)\} từ trọng tâm`/.test(source), false,

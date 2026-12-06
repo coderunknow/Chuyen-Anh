@@ -10,7 +10,7 @@ import { createSearchIndex, searchVocabulary, shouldPrewarmSearchIndex, updateSe
 import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintRetrievalDemand } from '../domain/session-plan.js';
 import { EXERCISE_TYPES, STUDY_SCOPES } from '../domain/study-config.js';
 import { buildExercisePlan, meaningConcealed, meaningPreviewEnabled, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
-import { XP_RULES, calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadges, xpLevel } from '../domain/timer-and-progress.js';
+import { calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadges } from '../domain/timer-and-progress.js';
 import { createExamController, downloadExamJson } from '../exam/exam-view.js';
 import { commitLearnerImport, importSucceeded } from '../storage/learner-import.js';
 import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/english-ui.js';
@@ -27,6 +27,7 @@ import { createPresentationController } from './presentation-controller.js';
 import { createSessionController } from './session-controller.js';
 import { createStudyConfigView } from './study-config-view.js';
 import { createLearnView } from './learn-view.js';
+import { createDashboardView } from './dashboard-view.js';
 import { interfaceSwitchMarkup, miniStat, renderShellView } from './shell-view.js';
 
 export async function createApp(root) {
@@ -320,6 +321,21 @@ export async function createApp(root) {
       advanceCard, clearActiveSession, handleAnswer, renderShell, returnToSkipped, setMeanings, skipCard,
       startFirstLookQuiz, startPrioritySession, startSession, toggleFavorite, toggleFlagged, updateTimerDom
     }
+  });
+
+  // The dashboard (dashboard-view.js) renders from the same live bindings. Stored values are read through
+  // `state`, the study-pool and deck figures through `data`, and the one transition through `actions`.
+  const dashboardView = createDashboardView({
+    state: {
+      get progress() { return progress; },
+      get history() { return history; },
+      get streak() { return streak; },
+      get seenBadges() { return seenBadges; },
+      get language() { return language; }
+    },
+    data: { deck, studyStats, lifetimeStats: stats, studyPoolIds },
+    format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
+    actions: { startSession }
   });
 
   function applyLanguageMetadata() {
@@ -1108,62 +1124,7 @@ export async function createApp(root) {
 
 
 
-  function renderDashboard(container) {
-    // Active-pool metrics come from the filtered pool; accuracy, streak, XP and
-    // badges are lifetime figures and keep the whole-deck population.
-    const currentStats = studyStats();
-    const lifetime = stats();
-    const xp = calculateXp({ progressMap: progress, history });
-    const level = xpLevel(xp);
-    const mastery = currentStats.total ? Math.round(currentStats.mastered / currentStats.total * 100) : 0;
-    const badges = evaluateBadges({ stats: currentStats, streak, xp, seen: seenBadges });
-    const colors = {
-      new: 'var(--chart-new)', learning: 'var(--chart-learning)', weak: 'var(--chart-weak)',
-      review: 'var(--chart-review)', mastered: 'var(--chart-mastered)'
-    };
-    const totalForBar = Math.max(1, currentStats.total);
-    const recent = [...history].reverse().slice(0, 8);
-    const distributionLabel = Object.keys(colors).map(state => `${stateLabel(state)} ${currentStats[state]}`).join(', ');
-    // Weak spotlight: the words with the most recorded misses, inside the pool
-    // the learner is actually studying.
-    const dashboardPool = studyPoolIds();
-    const weakList = Object.values(progress).filter(record => record.state === STATES.WEAK && dashboardPool.has(record.id))
-      .sort((a, b) => b.wrongCount - a.wrongCount).slice(0, 5).map(record => {
-        const entry = deck.find(candidate => candidate.id === record.id);
-        return entry ? { entry, progress: record } : null;
-      }).filter(Boolean);
-    const weakSpotlight = weakList.length
-      ? `<section class="panel"><div class="panel-heading">Từ yếu cần cải thiện</div><div class="panel-body weak-spotlight">${weakList.map(item => `<div class="weak-row"><span><b class="vocab-word">${escapeHtml(item.entry.word)}</b> · ${passiveGlossSegment(item.entry, { className: 'vocab-meaning weak-row-meaning', content: `<small>${escapeHtml(item.entry.meaning)}</small>` })}</span><span style="color:var(--danger);font-weight:700">${item.progress.wrongCount} lần sai</span></div>`).join('')}<button class="btn small" data-session="weak" style="margin-top:8px">Ôn từ yếu</button></div></section>`
-      : '';
-    const metric = (value, label, hint) => `<div class="metric-card"><strong>${value}</strong><span class="metric-label">${label}</span><span class="metric-hint">${hint}</span></div>`;
-    container.innerHTML = `<div class="page-header"><div><h1>Tổng quan</h1><p>Tiến độ học trên thiết bị này. Dữ liệu không rời khỏi trình duyệt.</p></div></div>
-      <p class="config-hint" id="dashboard-pool-note">${escapeHtml(language === 'en'
-        ? `Due, weak and mastery figures count the ${formatCount(studyPoolIds().size)}/${formatCount(deck.length)} words inside the selected CEFR levels; accuracy, streak, XP and badges count the whole learning history.`
-        : `Chỉ số đến hạn, từ yếu và thành thạo tính trên ${formatCount(studyPoolIds().size)}/${formatCount(deck.length)} từ thuộc mức CEFR đang chọn; độ chính xác, chuỗi ngày, XP và huy hiệu tính trên toàn bộ lịch sử học.`)}</p>
-      <section class="metric-grid" aria-label="Năm chỉ số học tập">
-        ${metric(currentStats.due, 'Từ đến hạn ôn', 'Trong phạm vi mức CEFR đang chọn')}
-        ${metric(`${lifetime.accuracy}%`, 'Độ chính xác', `Trên ${lifetime.correct + lifetime.wrong} lượt chấm lần đầu, toàn bộ lịch sử`)}
-        ${metric(`${mastery}%`, 'Mức độ thành thạo', `${currentStats.mastered}/${currentStats.total} từ đạt thành thạo`)}
-        ${metric(currentStats.weak, 'Từ yếu cần cải thiện', 'Trong phạm vi mức CEFR đang chọn')}
-        ${metric(streak.current, 'Chuỗi ngày học', `Dài nhất ${streak.longest} ngày`)}
-      </section>
-      <div class="two-col">
-        <section class="panel"><div class="panel-heading">Điểm kinh nghiệm</div><div class="panel-body xp-panel">
-          <div class="xp-amount"><strong>${xp}</strong><span>XP · cấp ${level.level}</span></div>
-          <div class="xp-track" role="progressbar" aria-valuenow="${level.into}" aria-valuemin="0" aria-valuemax="${level.span}" aria-label="Tiến độ tới cấp tiếp theo"><span style="width:${Math.round(level.into / level.span * 100)}%"></span></div>
-          <p class="metric-hint">+${XP_RULES.correctFirstPass} XP mỗi câu đúng lần đầu · +${XP_RULES.wrongFirstPass} XP mỗi câu sai lần đầu · +${XP_RULES.completedSession} XP mỗi phiên hoàn tất. Lượt luyện lại và củng cố không tạo XP.</p>
-        </div></section>
-        <section class="panel"><div class="panel-heading">Huy hiệu</div><div class="panel-body badge-grid">
-          ${badges.map(badge => `<div class="badge ${badge.earned ? 'badge--earned' : 'badge--locked'}" title="${escapeHtml(badge.description)}"><strong>${escapeHtml(badge.label)}</strong><span>${escapeHtml(badge.description)}</span></div>`).join('')}
-        </div></section>
-      </div>
-      ${weakSpotlight}
-      <div class="two-col">
-        <section class="panel"><div class="section-header"><h2 class="section-title">Phân bố trạng thái</h2><span style="color:var(--muted);font-size:.73rem">${currentStats.learned} đã học</span></div><div class="panel-body"><div class="bar" role="img" aria-label="${escapeHtml(distributionLabel)}">${Object.keys(colors).map(state => `<i aria-hidden="true" style="flex:${Math.max(.001, currentStats[state] / totalForBar)};background:${colors[state]}" title="${escapeHtml(stateLabel(state))}: ${currentStats[state]}"></i>`).join('')}</div><div class="legend">${Object.keys(colors).map(state => `<span><i aria-hidden="true" style="background:${colors[state]}"></i>${escapeHtml(stateLabel(state))} · ${currentStats[state]}</span>`).join('')}</div></div></section>
-        <section class="panel"><div class="section-header"><h2 class="section-title">Lịch sử phiên học</h2><span style="color:var(--muted);font-size:.73rem">${history.length} phiên</span></div><div class="history">${recent.length ? recent.map(item => `<div class="history-row"><div><b>${escapeHtml(sessionModeLabel(item.mode))}</b><small>${formatDate(item.date, language)} · ${item.total} thẻ</small></div><strong>${item.accuracy}%</strong></div>`).join('') : '<div class="empty" style="padding:20px;border:0">Chưa có phiên học.</div>'}</div></section>
-      </div>`;
-    container.querySelectorAll('[data-session="weak"]').forEach(button => button.addEventListener('click', () => startSession('weak')));
-  }
+  function renderDashboard(container) { dashboardView.renderDashboard(container); }
 
 
   // Building the searchable text (NFD normalisation across meaning, notes, tags

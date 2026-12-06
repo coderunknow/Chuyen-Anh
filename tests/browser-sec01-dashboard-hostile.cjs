@@ -1,13 +1,13 @@
 // Real-browser hostile-input suite for the dashboard session-history rows (SEC-01, register sink 15).
 //
-// The row template (src/app/app/main.js, renderDashboard) interpolates three values that are not
-// passed through escapeHtml: `item.total`, `item.accuracy` and `formatDate(item.date)`. The safety
-// of that sink is a code-level invariant, not an escaping decision:
+// The row template (src/app/app/dashboard-view.js, renderDashboard) prints `item.total`, `item.accuracy`,
+// `formatDate(item.date)` and the mode label. The sink has two layers, and this suite checks both:
 //   * every stored history entry passes through sanitizeHistoryEntry (src/app/storage/learner-data.js)
 //     on load, save and import; it keeps `total`, `accuracy` and the other counters only when they are
 //     finite numbers, and it rejects a date that does not parse;
-//   * `formatDate` returns Intl-formatted date text only, never the raw stored string;
-//   * the mode label comes from SESSION_LABELS, and an unknown mode falls back to a fixed string.
+//   * the row template escapes every value it prints (`esc(...)`), so a stored value that slipped past the
+//     sanitizer is shown as text, never parsed as markup;
+//   * the mode label is looked up in a fixed table and must be a string, otherwise the fixed fallback shows.
 // The invariant is checked here in a real browser with hostile stored data, and also at the unit level
 // (tests/learner-import.test.mjs covers sanitizeHistoryEntry). This suite:
 //   * seeds one valid entry and four hostile entries (HTML in mode, HTML as date, HTML as total,
@@ -16,8 +16,10 @@
 //     fixed fallback, and that no element, handler or dialog is created from the stored text.
 //
 // Negative control (SEC01_DASH_NEGATIVE_CONTROL=1): the served copy skips sanitizeHistoryEntry in
-// loadHistory. The hostile `total` then reaches the row template unescaped, the payload runs, and the
-// suite must fail with "a payload executed". This disables the invariant only on this load path, so it
+// loadHistory AND removes the escape on the history total. The hostile `total` then reaches the row
+// template as markup, the payload runs, and the suite must fail with "a payload executed". Both layers
+// are removed on purpose: with only the sanitizer removed the escape alone keeps the payload inert, so
+// that variant would not exercise the payload check. This disables the defences only on this load path, so it
 // shows that the suite detects the exact path it is meant to guard.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -48,6 +50,10 @@ function servedHtml({ negativeControl }) {
     const anchor = 'return value.map(sanitizeHistoryEntry).filter(Boolean).slice(-HISTORY_LIMIT);';
     assert.equal(html.split(anchor).length - 1, 1, 'the history load sanitizer appears exactly once for the negative control');
     html = html.replace(anchor, 'return value.slice(-HISTORY_LIMIT);');
+    // Exact-one anchor: the escape on the row total. Removing it as well leaves no escaping layer on that value.
+    const totalAnchor = '${esc(item.total)} thẻ';
+    assert.equal(html.split(totalAnchor).length - 1, 1, 'the history total is printed through esc() exactly once');
+    html = html.replace(totalAnchor, '${item.total} thẻ');
   }
   return html;
 }
