@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+<title id="title">Chuyên Anh</title>
+<rect x="2" y="2" width="60" height="60" rx="14" fill="#17263A"/>
+<path d="M12 16 H29 L23 22 H20 V42 H23 L29 48 H12 Z" fill="#F6F2E9"/>
+<path d="M52 16 H35 L41 22 H44 V42 H41 L35 48 H52 Z" fill="#F6F2E9"/>
+<path d="M32 21 L41 32 L32 43 L23 32 Z" fill="#9C7D49"/>
+</svg>

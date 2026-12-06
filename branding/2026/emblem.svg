@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="128" viewBox="0 0 160 128" role="img" aria-labelledby="title desc">
+<title id="title">Chuyên Anh — Convergent Aperture emblem</title>
+<desc id="desc">Two opposing structured forms converge around a central diamond, expressing knowledge organised into mastery.</desc>
+<g id="convergent-aperture" shape-rendering="geometricPrecision">
+  <path d="M30 28 H82 L66 44 H48 V84 H66 L82 100 H30 Z" fill="#17263A"/>
+  <path d="M130 28 H78 L94 44 H112 V84 H94 L78 100 H130 Z" fill="#17263A"/>
+  <path d="M80 50 L92 64 L80 78 L68 64 Z" fill="#9C7D49"/>
+</g>
+</svg>

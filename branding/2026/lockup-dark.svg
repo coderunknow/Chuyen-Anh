@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="250" viewBox="0 0 1120 250" role="img" aria-labelledby="title desc">
+<title id="title">Chuyên Anh — dark lockup</title><desc id="desc">The Convergent Aperture emblem beside the Chuyên Anh wordmark, for dark surfaces.</desc>
+<g transform="translate(32 52) scale(1.12)">
+<g id="convergent-aperture" shape-rendering="geometricPrecision">
+  <path d="M30 28 H82 L66 44 H48 V84 H66 L82 100 H30 Z" fill="#F6F2E9"/>
+  <path d="M130 28 H78 L94 44 H112 V84 H94 L78 100 H130 Z" fill="#F6F2E9"/>
+  <path d="M80 50 L92 64 L80 78 L68 64 Z" fill="#9C7D49"/>
+</g></g>
+<text x="268" y="164" fill="#F6F2E9" font-family="'Noto Serif', 'DejaVu Serif', Georgia, serif" font-size="102" font-weight="600" letter-spacing="-3.2">Chuyên Anh</text>
+</svg>
