@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Bind generated evidence files to their bytes, their generator and the build.
+
+Manifest: docs/evidence/MANIFEST.json. For every generated artifact it records
+  - sha256 and byte count of the artifact,
+  - the generator path and the sha256 of that generator,
+  - sha256 of the declared inputs (sorted, hashed as one stream),
+  - the build the artifact was produced against (buildSha256 / buildBytes of
+    index.html), or null when that is not known.
+
+Usage:
+  python3 scripts/evidence_manifest.py --write   # (re)record the manifest
+  python3 scripts/evidence_manifest.py --check   # verify; exit 1 on any mismatch
+
+--check FAILS on:
+  - an artifact whose sha256 or byte count differs from the manifest,
+  - a generator or declared input that is missing,
+  - a build-bound artifact whose recorded build differs from the current index.html.
+--check REPORTS, without failing, every artifact with buildSha256 null ("unbound":
+  it was produced before binding existed, so its build cannot be verified).
+An unbound artifact is an open evidence gap, listed in the output and in the
+Phase A report; it is never silently treated as current.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MANIFEST = ROOT / "docs" / "evidence" / "MANIFEST.json"
+BUILD = "index.html"
+
+# Generated artifacts that have no --check of their own, and their generators.
+# `inputs` are files or directories (directories hash every file beneath them).
+ARTIFACTS = [
+    {"path": "index.html", "generator": "scripts/build_app.py",
+     "inputs": ["src", "scripts/build_app.py"], "bound": True},
+    {"path": "docs/perf/PERF_BASELINE_PHASE_A.json", "generator": "scripts/perf_protocol.mjs",
+     "inputs": ["scripts/perf_protocol.mjs"], "bound": False},
+    {"path": "docs/perf/PERF_TRACE_STARTUP_PHASE_A.json", "generator": "scripts/perf_trace_startup.mjs",
+     "inputs": ["scripts/perf_trace_startup.mjs"], "bound": False},
+    # Bound: produced by the 30-minute run against index.html 23,825,481 bytes, byte-identical to
+    # the build recorded here (no src/ or index.html change between that run and this commit).
+    {"path": "docs/perf/PERF_EXAM_SOAK_PHASE_A.json", "generator": "scripts/perf_exam_soak.mjs",
+     "inputs": ["scripts/perf_exam_soak.mjs", "scripts/heap_snapshot_diff.mjs"], "bound": True},
+    {"path": "docs/phase-a/evidence/a11y-wcag22-chromium.json", "generator": "tests/a11y-wcag22-gate.cjs",
+     "inputs": ["tests/a11y-wcag22-gate.cjs", "tests/a11y-rendered-contrast.cjs"], "bound": False},
+    {"path": "docs/phase-a/evidence/mutation-critical-paths-after.json", "generator": "scripts/mutation_critical_paths.mjs",
+     "inputs": ["scripts/mutation_critical_paths.mjs"], "bound": False},
+    {"path": "docs/phase-a/evidence/mutation-critical-paths-before.json", "generator": "scripts/mutation_critical_paths.mjs",
+     "inputs": ["scripts/mutation_critical_paths.mjs"], "bound": False},
+]
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def inputs_digest(paths: list[str], root: Path = ROOT) -> str | None:
+    files: list[Path] = []
+    for rel in paths:
+        target = root / rel
+        if not target.exists():
+            return None
+        if target.is_dir():
+            files.extend(sorted(p for p in target.rglob("*") if p.is_file()
+                                and "__pycache__" not in p.parts and ".pyc" not in p.name))
+        else:
+            files.append(target)
+    h = hashlib.sha256()
+    for f in sorted(files):
+        h.update(f.relative_to(root).as_posix().encode())
+        h.update(b"\0")
+        h.update(sha256_file(f).encode())
+        h.update(b"\n")
+    return h.hexdigest()
+
+
+def build_identity() -> dict:
+    build = ROOT / BUILD
+    return {"buildSha256": sha256_file(build), "buildBytes": build.stat().st_size}
+
+
+def record(artifact: dict, build: dict) -> dict:
+    path = ROOT / artifact["path"]
+    if not path.exists():
+        raise SystemExit(f"artifact missing: {artifact['path']}")
+    generator = ROOT / artifact["generator"]
+    if not generator.exists():
+        raise SystemExit(f"generator missing: {artifact['generator']}")
+    entry = {
+        "path": artifact["path"],
+        "sha256": sha256_file(path),
+        "bytes": path.stat().st_size,
+        "generator": artifact["generator"],
+        "generatorSha256": sha256_file(generator),
+        "inputs": artifact["inputs"],
+        "inputsSha256": inputs_digest(artifact["inputs"]),
+        # Only artifacts regenerated against the current build may claim it.
+        "buildSha256": build["buildSha256"] if artifact["bound"] else None,
+        "buildBytes": build["buildBytes"] if artifact["bound"] else None,
+    }
+    if entry["inputsSha256"] is None:
+        raise SystemExit(f"declared input missing for {artifact['path']}")
+    return entry
+
+
+def write() -> int:
+    build = build_identity()
+    entries = [record(a, build) for a in ARTIFACTS]
+    MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+    MANIFEST.write_text(json.dumps({"schema": 1, "build": BUILD, **build, "entries": entries},
+                                   indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"wrote {MANIFEST.relative_to(ROOT)} ({len(entries)} entries)")
+    return 0
+
+
+def check(manifest_path: Path = MANIFEST, root: Path = ROOT) -> tuple[list[str], list[str]]:
+    """Return (failures, unbound). Pure function so tests can drive it on copies."""
+    failures: list[str] = []
+    unbound: list[str] = []
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    current_build = None
+    build_file = root / BUILD
+    if build_file.exists():
+        current_build = {"buildSha256": sha256_file(build_file), "buildBytes": build_file.stat().st_size}
+    for entry in data["entries"]:
+        rel = entry["path"]
+        path = root / rel
+        if not path.exists():
+            failures.append(f"{rel}: artifact missing")
+            continue
+        if sha256_file(path) != entry["sha256"] or path.stat().st_size != entry["bytes"]:
+            failures.append(f"{rel}: bytes or sha256 differ from the manifest (stale or edited)")
+        gen = root / entry["generator"]
+        if not gen.exists():
+            failures.append(f"{rel}: generator {entry['generator']} is missing")
+        elif sha256_file(gen) != entry["generatorSha256"]:
+            failures.append(f"{rel}: generator {entry['generator']} changed since the artifact was recorded")
+        digest = inputs_digest(entry["inputs"], root)
+        if digest is None:
+            failures.append(f"{rel}: a declared input is missing")
+        elif digest != entry["inputsSha256"]:
+            failures.append(f"{rel}: declared inputs changed since the artifact was recorded")
+        if entry.get("buildSha256") is None:
+            unbound.append(rel)
+        elif current_build and entry["buildSha256"] != current_build["buildSha256"]:
+            failures.append(f"{rel}: built against a different index.html (stale; regenerate)")
+    return failures, unbound
+
+
+def run_check() -> int:
+    if not MANIFEST.exists():
+        print(f"{MANIFEST.relative_to(ROOT)} is missing; run --write", file=sys.stderr)
+        return 1
+    failures, unbound = check()
+    for line in failures:
+        print(f"FAIL {line}")
+    for rel in unbound:
+        print(f"UNBOUND {rel}: no build identity recorded (evidence gap, not a pass)")
+    print(f"evidence manifest: {len(failures)} failure(s), {len(unbound)} unbound artifact(s)")
+    return 1 if failures else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--write", action="store_true")
+    group.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    return write() if args.write else run_check()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,5 +1,12 @@
 # Engineering Handoff for Next Agent — `coderunknow/Chuyen-Anh`
 
+> **SUPERSEDED — 2026-12-03.** The snapshot below (prepared 2026-11-08, `v1.0.0-rc10` era) is kept for history only and no longer describes `main`.
+> **Current state pointer:** `main` = `2035df8` ships `APP_VERSION = 'v1.0.0'` and `DEPLOY_HOLD = v1.0.0` (published and deployed). The v1.1.0 Phase A implementation lives on branch `arena/fd7bda2b-chuyen-anh` (PR against `main`, unmerged). See `docs/phase-a/PHASE_A_REPORT.md` for scope, evidence, limitations and the verdict, and `docs/perf/README.md` for the performance protocol.
+> Items below that name `main`, `APP_VERSION`, `DEPLOY_HOLD`, PR numbers, or run IDs are historical facts as of 2026-11-08 and must be re-verified before use.
+
+---
+
+
 - **Prepared:** `2026-11-08` (UTC)
 - **Repository:** `coderunknow/Chuyen-Anh`
 - **Prepared From Session Branch:** `arena/2a533bbc-chuyen-anh` (Draft PR **#83** -> `main`)

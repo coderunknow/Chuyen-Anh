@@ -1,0 +1,1647 @@
+import { APP_VERSION, LICENSE_COPYRIGHT, LICENSE_NAME, LICENSE_TEXT, MODES, sessionModeLabel, shouldHandOffImmediately, stateLabel } from '../core/constants.js';
+import { HISTORY_LIMIT, escapeHtml, memorySafeStorage } from '../core/state-and-storage.js';
+import { generateQuestion, gradeAnswer, maskAnswerInPrompt } from '../domain/answer-guards.js';
+import { countSensesByCefr, countVocabularyByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
+import { streakCountsAnswer } from '../domain/grading.js';
+import { buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, recordPhraseAttempt, sanitizePhraseProgress, savePhraseProgress, selectPhraseSession } from '../domain/phrases.js';
+import { bringSessionCardToFront } from '../domain/question-builder.js';
+import { calculateStats, ensureProgress, updateProgress } from '../domain/scheduler.js';
+import { shouldPrewarmSearchIndex } from '../domain/search.js';
+import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintRetrievalDemand } from '../domain/session-plan.js';
+import { EXERCISE_TYPES, STUDY_SCOPES } from '../domain/study-config.js';
+import { buildExercisePlan, meaningConcealed, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
+import { calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadges } from '../domain/timer-and-progress.js';
+import { createExamController, downloadExamJson } from '../exam/exam-view.js';
+import { commitLearnerImport, importSucceeded } from '../storage/learner-import.js';
+import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/english-ui.js';
+import { TELEMETRY_CONTACT_URL, TELEMETRY_MAX_EVENTS, TELEMETRY_MAX_SEND_EVENTS, TELEMETRY_RETENTION_DAYS, appendTelemetryEvent, buildTelemetryReport, buildTelemetryRequest, canSendTelemetry, clearTelemetryLog, loadTelemetryLog, saveTelemetryConsent, saveTelemetryLog, sendTelemetryReport, telemetryConsentDecision, telemetryReportFilename, telemetrySendMessage } from '../services/telemetry.js';
+import { DEVICE_SETTINGS_MAX_BYTES, PROGRESS_BACKUP_MAX_BYTES, applyDeviceSettings, exportDeviceSettings, validateDeviceSettingsPayload } from '../storage/device-settings.js';
+import { exportProgressBundle, loadVocabulary, saveFavorites, saveHistory, savePrefs, validateImportPayload } from '../storage/learner-data.js';
+import { INTERFACE_MODES, MEANING_MODES, sanitizeStudyConfig, saveFlagged, savePresentation, saveSeenBadges, saveStudyConfig } from '../storage/study-settings.js';
+import { formatDate, todayKey } from '../ui/format.js';
+import { iconMarkup } from '../ui/icons.js';
+import { launchConfetti } from '../ui/confetti.js';
+import { buildInitialAppState } from './initial-state.js';
+import { createLearnerStores } from './learner-stores.js';
+import { createPresentationController } from './presentation-controller.js';
+import { createSessionController } from './session-controller.js';
+import { createStudyConfigView } from './study-config-view.js';
+import { createLearnView } from './learn-view.js';
+import { createDashboardView } from './dashboard-view.js';
+import { createSearchView } from './search-view.js';
+import { createPhraseView } from './phrase-view.js';
+import { interfaceSwitchMarkup, renderShellView } from './shell-view.js';
+
+export async function createApp(root) {
+  let loaded;
+  try {
+    loaded = await loadVocabulary();
+  } catch (error) {
+    root.innerHTML = `<main class="layout" style="display:block"><div class="error"><strong>Không thể đọc dữ liệu từ vựng</strong><span>${escapeHtml(error.message)}</span><br><button class="btn primary" id="retry" style="margin-top:14px">Tải lại trang</button><p style="margin:12px 0 0;font-size:.75rem">Dữ liệu nằm trong chính file HTML. Hãy tải lại trang; nếu lỗi vẫn còn, cần khôi phục bản HTML hợp lệ.</p></div></main>`;
+    root.querySelector('#retry')?.addEventListener('click', () => location.reload());
+    return;
+  }
+
+  let phraseBank = { data: [], version: '' };
+  let phraseBankError = '';
+  try {
+    phraseBank = await loadPhrases();
+  } catch (error) {
+    phraseBankError = error.message;
+  }
+  const storage = memorySafeStorage();
+  // Boot-time derived views and persisted stores: see app/initial-state.js.
+  const initial = buildInitialAppState({ rows: loaded.data, phraseBank, phraseBankError, storage });
+  const { familyHeadOf, vocabulary, archivedIds, deck, deckIds, validIds, phrases } = initial;
+  // Mutable bindings: the handlers below reassign these after boot.
+  let { language, progress, prefs, favorites, history, streak, studyConfig, cefrSelection, flagged, theme, seenBadges, presentation, telemetryConsent, telemetryLog, phraseProgress } = initial;
+  // Every learning consumer draws from this view. The CEFR filter only narrows
+  // which rows a session may pick; it never edits a row, a progress record or a
+  // schedule, so switching levels back restores exactly the previous pool.
+  // v1.0.0: the view is sense-level — each in-scope entry carries only its
+  // in-scope senses, so prompts, options, distractors, answers and badges all
+  // use the sense-specific CEFR context and an excluded level cannot leak.
+  const cefrDeck = () => filterVocabularySensesByCefr(deck, cefrSelection);
+  const cefrLevelCounts = () => countVocabularyByCefr(deck);
+  const cefrSenseCounts = () => countSensesByCefr(deck);
+
+  function recordTelemetry(kind, name, counters = null, note = '') {
+    if (!telemetryConsent.enabled) return;
+    telemetryLog = appendTelemetryEvent(telemetryLog, { at: new Date().toISOString(), kind, name, counters, note });
+    saveTelemetryLog(telemetryLog, storage);
+  }
+
+  // Turning the switch off is a withdrawal of consent, so it erases what was
+  // recorded instead of leaving the log behind under a "disabled" flag.
+  function setTelemetryConsent(enabled) {
+    const at = new Date().toISOString();
+    const next = telemetryConsentDecision(enabled, at);
+    if (!saveTelemetryConsent(next, storage)) return false;
+    telemetryConsent = next;
+    if (!enabled) {
+      telemetryLog = [];
+      clearTelemetryLog(storage);
+    } else {
+      telemetryLog = loadTelemetryLog(storage);
+      recordTelemetry('settings', 'telemetry-enabled');
+    }
+    return true;
+  }
+
+  function clearDiagnostics() {
+    telemetryLog = [];
+    clearTelemetryLog(storage);
+    if (telemetryConsent.enabled) recordTelemetry('settings', 'log-cleared');
+  }
+
+  function telemetryEnvironment() {
+    return {
+      language,
+      theme,
+      interface: presentation.interface,
+      viewportWidth: typeof window !== 'undefined' ? window.innerWidth : 0,
+      reducedMotion: typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)').matches === true : false
+    };
+  }
+
+  function telemetryReport() {
+    return buildTelemetryReport({
+      log: telemetryLog,
+      consent: telemetryConsent,
+      appVersion: APP_VERSION,
+      environment: telemetryEnvironment()
+    });
+  }
+  // Phrase practice state: its own key, its own counters. It never reads or
+  // writes the word progress above.
+  let phraseSession = null;
+  let phraseFilters = { type: 'all', level: 'all' };
+
+  // The learner-store controller (learner-stores.js) owns reload, persist and the
+  // streak. The live values stay in the bindings above and are reached through
+  // these accessors, so the reads in this function are unchanged.
+  // Live state shared by the learner-store and presentation controllers. The values
+  // stay in the bindings above; these accessors are the only route the controllers have.
+  const liveState = {
+      get progress() { return progress; },
+      set progress(value) { progress = value; },
+      get prefs() { return prefs; },
+      set prefs(value) { prefs = value; },
+      get favorites() { return favorites; },
+      set favorites(value) { favorites = value; },
+      get history() { return history; },
+      set history(value) { history = value; },
+      get streak() { return streak; },
+      set streak(value) { streak = value; },
+      get studyConfig() { return studyConfig; },
+      set studyConfig(value) { studyConfig = value; },
+      get cefrSelection() { return cefrSelection; },
+      set cefrSelection(value) { cefrSelection = value; },
+      get flagged() { return flagged; },
+      set flagged(value) { flagged = value; },
+      get theme() { return theme; },
+      set theme(value) { theme = value; },
+      get seenBadges() { return seenBadges; },
+      set seenBadges(value) { seenBadges = value; },
+      get presentation() { return presentation; },
+      set presentation(value) { presentation = value; },
+      get phraseProgress() { return phraseProgress; },
+      set phraseProgress(value) { phraseProgress = value; },
+      get language() { return language; },
+      set language(value) { language = value; }
+  };
+
+  const learnerStores = createLearnerStores({
+    storage,
+    derived: { familyHeadOf, vocabulary, validIds },
+    state: liveState,
+    reloadExams: () => exams.reloadResults(),
+    notifyFailure: message => toast(message, 'error'),
+  });
+
+  // Cross-tab safety (RT-01): the snapshots were taken at boot, and persist() writes
+  // whole maps. Reloading on the `storage` event keeps the next write from carrying
+  // this tab's stale data. The logic lives in learner-stores.js.
+  function reloadLearnerStores() {
+    learnerStores.reload();
+  }
+
+  window.addEventListener('storage', event => {
+    if (event.storageArea && storage && event.storageArea !== storage) return;
+    if (!isSyncedStorageKey(event.key)) return;
+    reloadLearnerStores();
+    // The selection can change in another tab while a session is open here.
+    enforceStudyPool();
+    applyTheme();
+    applyInterface();
+    renderShell();
+  });
+
+  // A queue is built once, under one CEFR selection. If that selection changes
+  // while the queue is still open — a chip click, an import, a reset or another
+  // tab — the remaining cards must be re-checked against the new pool instead of
+  // being served because they were queued earlier.
+  function enforceStudyPool({ silent = false } = {}) {
+    if (!session?.length) return 0;
+    const allowed = studyPoolIds();
+    const before = session.length;
+    const kept = session.filter(item => item?.vocab && allowed.has(item.vocab.id));
+    const removed = before - kept.length;
+    if (!removed) return 0;
+    session = kept;
+    if (sessionStats) sessionStats.total = Math.max(0, (sessionStats.total || 0) - removed);
+    // A card that was mid-turn no longer exists, so its pending state is dropped.
+    sessionCtl.clearMatch();
+    question = null;
+    answered = false;
+    revealed = false;
+    answerResult = null;
+    if (!session.length) {
+      if (!silent) toast('Bộ lọc CEFR vừa thay đổi và không còn thẻ nào trong phiên. Hãy bắt đầu phiên mới trong mục Học.', 'error');
+      finishSession();
+      return removed;
+    }
+    if (!silent) toast(`Bộ lọc CEFR vừa thay đổi: đã bỏ ${removed} thẻ nằm ngoài mức đang chọn khỏi phiên.`, 'success');
+    renderShell();
+    return removed;
+  }
+
+  // Session-scoped pending-question state. The countdown and the matching board are owned by
+  // sessionCtl (session-controller.js), which is created below.
+  let skippedIds = new Set();
+  let sessionXpStart = 0;
+  let sessionBadges = [];
+  let view = 'learn';
+  let session = null;
+  let question = null;
+  let questionStarted = 0;
+  let answered = false;
+  let revealed = false;
+  let answerResult = null;
+  let sessionStats = null;
+  let sessionSummary = null;
+  let firstLook = false;
+  // The answer shown as a strip on the card that replaced it (sprint hand-off).
+  let lastAnswer = null;
+  // The countdown, the matching board and its resolution (session-controller.js). The controller reads and
+  // writes session data only through these accessors over the live bindings above, and calls back for every
+  // screen update and every shared side effect.
+  const sessionCtl = createSessionController({
+    state: {
+      get session() { return session; }, set session(value) { session = value; },
+      get sessionStats() { return sessionStats; }, set sessionStats(value) { sessionStats = value; },
+      get question() { return question; }, set question(value) { question = value; },
+      get questionStarted() { return questionStarted; },
+      get answered() { return answered; }, set answered(value) { answered = value; },
+      get answerResult() { return answerResult; }, set answerResult(value) { answerResult = value; },
+      get skippedIds() { return skippedIds; },
+      get progress() { return progress; },
+      get view() { return view; }, set view(value) { view = value; }
+    },
+    actions: {
+      showTime: (seconds, timeLimit) => updateTimerDom(seconds, timeLimit),
+      finish: options => finishSession(options),
+      renderCard: container => renderFlashcard(container),
+      updateStreak: () => updateStreak(),
+      persist: () => persist()
+    }
+  });
+  // The exam library, practice and history are a self-contained view with its own
+  // state; see src/app/exam/exam-view.js.
+  const exams = createExamController({
+    storage,
+    isEnglish: () => language === 'en',
+    toast,
+    isView: name => view === name,
+    navigate: nextView => { view = nextView; renderShell(); },
+    redraw: () => renderShell(),
+  });
+
+  function renderLearn(container) { learnView.renderLearn(container); }
+  function renderFlashcard(container) { learnView.renderFlashcard(container); }
+  function renderSummary(container) { learnView.renderSummary(container); }
+
+  // Language, localization and theme (presentation-controller.js). The start-up
+  // sequence (document metadata, the MutationObserver, the first pass, the system
+  // colour-scheme listener) runs once here, as it did before the extraction.
+  const presentationCtl = createPresentationController({
+    root,
+    storage,
+    state: liveState,
+    notify: (message, type) => toast(message, type),
+    redraw: () => renderShell(),
+    redrawSurface: () => redrawPreservingInput(),
+  });
+  presentationCtl.start();
+
+  const studyConfigView = createStudyConfigView({
+    storage,
+    state: liveState,
+    data: { cefrDeck, cefrLevelCounts, cefrSenseCounts, deck, phrases },
+    actions: { toast, setStudyScope: scope => setStudyScope(scope) },
+  });
+
+  // The Learn and session views (learn-view.js) render; the transitions and the grading stay here.
+  // `state` is the live binding set they read and write; `data` holds the derived values; `actions`
+  // holds the transitions. Nothing is copied, so a render always sees the current session.
+  const learnView = createLearnView({
+    state: {
+      get session() { return session; }, set session(value) { session = value; },
+      get sessionStats() { return sessionStats; }, set sessionStats(value) { sessionStats = value; },
+      get question() { return question; }, set question(value) { question = value; },
+      get answered() { return answered; }, set answered(value) { answered = value; },
+      get answerResult() { return answerResult; }, set answerResult(value) { answerResult = value; },
+      get revealed() { return revealed; }, set revealed(value) { revealed = value; },
+      get firstLook() { return firstLook; }, set firstLook(value) { firstLook = value; },
+      get lastAnswer() { return lastAnswer; }, set lastAnswer(value) { lastAnswer = value; },
+      get sessionSummary() { return sessionSummary; }, set sessionSummary(value) { sessionSummary = value; },
+      get skippedIds() { return skippedIds; }, set skippedIds(value) { skippedIds = value; },
+      get view() { return view; }, set view(value) { view = value; },
+      get favorites() { return favorites; }, set favorites(value) { favorites = value; },
+      get flagged() { return flagged; }, set flagged(value) { flagged = value; },
+      get progress() { return progress; }, set progress(value) { progress = value; },
+      get history() { return history; }, set history(value) { history = value; },
+      get streak() { return streak; }, set streak(value) { streak = value; },
+      get prefs() { return prefs; }, set prefs(value) { prefs = value; },
+      get language() { return language; }, set language(value) { language = value; },
+      get cefrSelection() { return cefrSelection; }, set cefrSelection(value) { cefrSelection = value; }
+    },
+    data: {
+      deck,
+      vocabulary,
+      cefrDeck,
+      poolStats,
+      studyStats,
+      meaningsHidden,
+      pendingTurnWords,
+      consolidationGap: item => currentConsolidationGap(item),
+      sessionControl: sessionCtl,
+      studyPanel: studyConfigView
+    },
+    actions: {
+      advanceCard, clearActiveSession, handleAnswer, renderShell, returnToSkipped, setMeanings, skipCard,
+      startFirstLookQuiz, startPrioritySession, startSession, toggleFavorite, toggleFlagged, updateTimerDom
+    }
+  });
+
+  // The dashboard (dashboard-view.js) renders from the same live bindings. Stored values are read through
+  // `state`, the study-pool and deck figures through `data`, and the one transition through `actions`.
+  const dashboardView = createDashboardView({
+    state: {
+      get progress() { return progress; },
+      get history() { return history; },
+      get streak() { return streak; },
+      get seenBadges() { return seenBadges; },
+      get language() { return language; }
+    },
+    data: { deck, studyStats, lifetimeStats: stats, studyPoolIds },
+    format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
+    actions: { startSession }
+  });
+
+  // Tra cứu (search-view.js) reads the live bindings through `live`, the stable collections through `data`,
+  // and the three transitions through `actions`.
+  const searchView = createSearchView({
+    live: {
+      get progress() { return progress; },
+      get favorites() { return favorites; },
+      get prefs() { return prefs; },
+      get language() { return language; },
+      get presentation() { return presentation; },
+      get cefrSelection() { return cefrSelection; }
+    },
+    data: { vocabulary, archivedIds, deck, cefrDeck },
+    actions: { recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage) }
+  });
+
+  // Phrase bank views. The session transitions stay here; the view only reads
+  // state through `live` and asks for changes through `actions`.
+  const phraseView = createPhraseView({
+    live: {
+      get progress() { return phraseProgress; },
+      get filters() { return phraseFilters; },
+      get session() { return phraseSession; },
+      get presentation() { return presentation; },
+      get language() { return language; },
+      get cefrSelection() { return cefrSelection; }
+    },
+    data: { phrases, bankError: phraseBankError },
+    format: { passiveGloss, phraseCefrEmptyMessage },
+    actions: {
+      exitPractice() { phraseSession = null; view = 'phrases'; renderShell(); },
+      startPractice: () => startPhrasePractice(),
+      answer: value => answerPhrase(value),
+      answerOption(id) { phraseSession.givenIds = new Set([id]); answerPhrase(id); },
+      introduce(id) { phraseSession.taught.add(id); renderShell(); },
+      markTaught(id) { phraseSession.taught.add(id); },
+      next: () => nextPhrase(),
+      currentPhrase: () => currentPhrase(),
+      setFilters(value) { phraseFilters = value; }
+    }
+  });
+
+  function applyLanguageMetadata() {
+    presentationCtl.applyLanguageMetadata();
+  }
+
+  // Everything that belongs to a running session: the queue, the current question,
+  // the first-look state, the answer/reveal state and the session statistics.
+  // `session` owns the practice queue and each card's `practice`/`taught` marks.
+  /* ---------------------------------------------------------------------
+   * Meaning visibility: a presentation preference, never a scoring rule.
+   * ------------------------------------------------------------------- */
+
+  function meaningsHidden() {
+    return presentationCtl.meaningsHidden();
+  }
+
+  // A gloss on a *passive* surface — a list row, a search result, a phrase card.
+  // It is printed while meanings are visible and omitted outright while they are
+  // hidden: no mask, no placeholder, no per-row reveal control. The caller owns
+  // the separator so a hidden gloss cannot leave a dangling "·" behind.
+  function passiveGloss(entry, { className = 'vocab-meaning', content = null } = {}) {
+    if (!entry || meaningConcealed(presentation)) return '';
+    return `<span class="${className}">${content ?? escapeHtml(entry.meaning)}</span>`;
+  }
+
+  function passiveGlossSegment(entry, { className = 'vocab-meaning', content = null, separator = ' · ' } = {}) {
+    const gloss = passiveGloss(entry, { className, content });
+    return gloss ? `${separator}${gloss}` : '';
+  }
+
+  // A mode change must not discard what the learner has typed into a spelling
+  // or meaning field, and must not drop them somewhere else in the page.
+  function redrawPreservingInput() {
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    const input = root.querySelector('#spelling-input');
+    const typed = input ? { value: input.value, start: input.selectionStart, end: input.selectionEnd } : null;
+    const focusedId = active && active.id && active.id !== 'spelling-input' ? active.id : null;
+    renderShell();
+    if (typed) {
+      const next = root.querySelector('#spelling-input');
+      if (next) {
+        next.value = typed.value;
+        try { next.setSelectionRange(typed.start, typed.end); } catch { /* type="email" and friends */ }
+      }
+    }
+    if (focusedId && typeof CSS !== 'undefined' && CSS.escape) {
+      root.querySelector(`#${CSS.escape(focusedId)}`)?.focus({ preventScroll: true });
+    }
+  }
+
+  function setMeanings(next, options) {
+    return presentationCtl.setMeanings(next, options);
+  }
+
+  function applyInterface() {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.dataset.ui = presentation.interface;
+    }
+  }
+
+  function setInterface(next) {
+    const wanted = Object.values(INTERFACE_MODES).includes(next) ? next : INTERFACE_MODES.CLASSIC;
+    if (wanted === presentation.interface) return true;
+    const candidate = { ...presentation, interface: wanted };
+    if (!savePresentation(candidate, storage)) {
+      toast('Không thể lưu kiểu giao diện trên thiết bị này.', 'error');
+      return false;
+    }
+    presentation = candidate;
+    applyInterface();
+    redrawPreservingInput();
+    toast(wanted === INTERFACE_MODES.MODERN ? 'Đã chuyển sang giao diện Modern.' : 'Đã chuyển sang giao diện Classic.', 'success');
+    return true;
+  }
+
+  function clearActiveSession() {
+    sessionCtl.stopTimer();
+    lastAnswer = null;
+    session = null;
+    question = null;
+    questionStarted = 0;
+    answered = false;
+    revealed = false;
+    answerResult = null;
+    firstLook = false;
+    sessionStats = null;
+    sessionSummary = null;
+    skippedIds = new Set();
+    sessionCtl.clearMatch();
+  }
+
+  // Returns whether every store was written (see learner-stores.js).
+  function persist(target = storage) {
+    return learnerStores.persist(target);
+  }
+
+  function updateStreak() {
+    learnerStores.updateStreak();
+  }
+
+  function toast(message, type = 'info') {
+    document.querySelector('.toast')?.remove();
+    const node = document.createElement('div');
+    node.className = `toast toast-${type}`;
+    node.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    node.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+    node.setAttribute('aria-atomic', 'true');
+    const prefix = type === 'error' ? (language === 'en' ? 'Error: ' : 'Lỗi: ')
+      : type === 'success' ? (language === 'en' ? 'Done: ' : 'Đã xong: ') : '';
+    node.textContent = `${prefix}${translateUiText(message, language)}`;
+    document.body.append(node);
+    setTimeout(() => node.remove(), 3200);
+  }
+
+  function systemPrefersDark() {
+    return presentationCtl.systemPrefersDark();
+  }
+
+  function resolvedTheme() {
+    return presentationCtl.resolvedTheme();
+  }
+
+  function applyTheme() {
+    presentationCtl.applyTheme();
+  }
+
+  function poolStats(poolIds) {
+    // Archived rows keep their progress record but never move a count.
+    const visible = {};
+    for (const [id, record] of Object.entries(progress)) {
+      if (poolIds.has(id)) visible[id] = record;
+    }
+    return calculateStats(visible);
+  }
+  function stats() { return poolStats(deckIds); }
+
+  // The active study pool is the single authoritative population for every
+  // number a study surface promises (due, weak, new, mastery, session size).
+  // Lifetime figures — XP, streak, first-pass accuracy, badges, history — stay
+  // on `stats()`, because a level filter must never rewrite what already
+  // happened. Before rc10 the cards, the header and the dashboard all read
+  // `stats()`, so a C1-only learner was told "Từ mới 3,841 từ" while the
+  // session could only ever draw 1,833.
+  function studyPoolIds() { return new Set(cefrDeck().map(entry => entry.id)); }
+  function studyStats() { return poolStats(studyPoolIds()); }
+  function wordsOnlyStudy() { return studyConfig.scope === 'words'; }
+
+
+  function renderShell() {
+    applyTheme();
+    applyInterface();
+    const currentStats = studyStats();
+    renderShellView({
+      root,
+      view,
+      prefs,
+      streak,
+      presentation,
+      stats: currentStats,
+      deckSize: studyPoolIds().size,
+      renderView,
+      handlers: {
+        onNavigate: id => { view = id; sessionSummary = null; renderShell(); },
+        onHome: () => { view = 'learn'; sessionSummary = null; renderShell(); },
+        onToggleTheme: () => { presentationCtl.toggleTheme(); renderShell(); },
+        onExport: exportDownload,
+        onInterface: mode => setInterface(mode),
+        onMeanings: mode => setMeanings(mode)
+      }
+    });
+  }
+
+  function meaningSwitchMarkup(prefix) {
+    const hide = meaningsHidden();
+    const option = (mode, label) => `<button type="button" class="seg ${(mode === MEANING_MODES.HIDE) === hide ? 'is-on' : ''}" id="${prefix}-${mode}" data-meanings="${mode}" aria-pressed="${(mode === MEANING_MODES.HIDE) === hide}">${label}</button>`;
+    return `<div class="segmented segmented--setting" role="group" aria-label="Nghĩa tiếng Việt trước khi trả lời: hiện ngay hoặc chỉ sau khi trả lời">${option(MEANING_MODES.SHOW, 'Hiện ngay')}${option(MEANING_MODES.HIDE, 'Chỉ sau khi trả lời')}</div>`;
+  }
+
+  function renderView() {
+    const content = root.querySelector('#content');
+    if (!content) return;
+    if (view === 'learn') renderLearn(content);
+    else if (view === 'dashboard') renderDashboard(content);
+    else if (view === 'search') renderSearch(content);
+    else if (view === 'phrases') renderPhrases(content);
+    else if (view === 'phrase-practice') renderPhrasePractice(content);
+    else if (view === 'exams') exams.renderList(content);
+    else if (view === 'exam-detail') exams.renderDetail(content);
+    else renderSettings(content);
+    content.focus({ preventScroll: true });
+  }
+
+  /* ---------------------------------------------------------------------
+   * Priority session: configuration, live eligibility, and start.
+   * ------------------------------------------------------------------- */
+
+  // Study configuration and priority summary (study-config-view.js). The functions below keep
+  // their names and call shapes so the rest of createApp, and the source guards, are unchanged.
+
+  function cefrEmptyMessage() { return studyConfigView.cefrEmptyMessage(); }
+
+  function studyConfigMarkup(options) { return studyConfigView.studyConfigMarkup(options); }
+
+  function prioritySummaryMarkup() { return studyConfigView.prioritySummaryMarkup(); }
+
+  function configEffectiveMarkup() { return studyConfigView.configEffectiveMarkup(); }
+
+  function scopeChipsMarkup(options) { return studyConfigView.scopeChipsMarkup(options); }
+
+  function scopeHelpText() { return studyConfigView.scopeHelpText(); }
+
+  function bindStudyScope(container, options) { studyConfigView.bindStudyScope(container, options); }
+
+  function bindStudyConfig(container, options) { studyConfigView.bindStudyConfig(container, options); }
+
+
+
+
+
+
+
+
+
+
+
+
+
+  // Returns true when the scope actually changed, so callers can decide how much
+  // to re-render and whether to move focus.
+  function setStudyScope(scope) {
+    if (!STUDY_SCOPES.includes(scope) || scope === studyConfig.scope) return false;
+    studyConfig = sanitizeStudyConfig({ ...studyConfig, scope });
+    if (!saveStudyConfig(studyConfig, storage)) toast('Không thể lưu cấu hình phiên học.', 'error');
+    // A running phrase session cannot survive a switch that removes its source.
+    // Word and phrase progress are untouched in both directions.
+    if (scope === 'words' && phraseSession) {
+      phraseSession = null;
+      toast('Đã chuyển sang chỉ từ vựng: phiên cụm từ đang mở đã kết thúc, tiến độ cụm từ vẫn được giữ.', 'success');
+    }
+    return true;
+  }
+
+
+
+  function startPrioritySession({ poolIds = null, mode = 'priority' } = {}) {
+    const config = studyConfig;
+    const selection = selectPrioritySession(cefrDeck(), progress, {
+      groups: config.groups,
+      focus: config.focus,
+      size: config.size,
+      poolIds
+    });
+    if (!selection.items.length) {
+      toast(poolIds
+        ? 'Chưa có từ khó nào được đánh dấu trong các mức CEFR đang chọn. Hãy đánh dấu từ hoặc mở thêm mức CEFR.'
+        : cefrEmptyMessage());
+      root.querySelector('#priority-summary')?.focus({ preventScroll: true });
+      return;
+    }
+    const plan = buildExercisePlan(selection.items, { exercises: config.exercises, vocabulary: cefrDeck() });
+    if (!plan.turns.length) {
+      toast('Dạng bài đang bật chưa có dữ liệu phù hợp với các từ đã chọn. Hãy bật thêm một dạng bài khác.');
+      return;
+    }
+    const turns = plan.turns.map(turn => {
+      if (turn.type === EXERCISE_TYPES.MATCH) {
+        const pairs = turn.items.map(item => ({
+          vocab: item.vocab,
+          progress: item.progress,
+          resolved: false,
+          missed: false
+        }));
+        return {
+          vocab: pairs[0].vocab,
+          progress: pairs[0].progress,
+          match: true,
+          exercise: EXERCISE_TYPES.MATCH,
+          pairs,
+          practice: false,
+          consolidation: false,
+          exercisePlanned: true
+        };
+      }
+      return {
+        vocab: turn.item.vocab,
+        progress: turn.item.progress,
+        exercise: turn.type,
+        practice: false,
+        consolidation: false,
+        exercisePlanned: true
+      };
+    });
+    const words = turns.reduce((total, turn) => total + (turn.match ? turn.pairs.length : 1), 0);
+    session = turns;
+    skippedIds = new Set();
+    sessionBadges = [];
+    sessionCtl.clearMatch();
+    sessionXpStart = calculateXp({ progressMap: progress, history });
+    sessionStats = {
+      total: words,
+      correct: 0,
+      wrong: 0,
+      practiceTotal: 0,
+      practiceCorrect: 0,
+      practiceWrong: 0,
+      consolidationTotal: 0,
+      consolidationCorrect: 0,
+      consolidationWrong: 0,
+      completedTurns: 0,
+      turnSeq: 0,
+      startedAt: Date.now(),
+      mode,
+      queued: selection.items.length,
+      plannedTurns: turns.length,
+      exerciseCounts: plan.counts,
+      dropped: plan.dropped.length,
+      poolCounts: selection.counts,
+      focus: selection.focus,
+      groups: selection.groups,
+      timed: config.timed,
+      timeLimit: sessionTimeLimit(words, config)
+    };
+    sessionSummary = null;
+    // A session is only useful where it is rendered: starting one from Settings
+    // (or anywhere else) must move the learner to the study view instead of
+    // leaving an invisible session and a hidden timer behind.
+    view = 'learn';
+    nextQuestion();
+    sessionCtl.startTimer(sessionStats.timeLimit);
+    renderShell();
+  }
+
+  /* ---------------------------------------------------------------------
+   * Timed sessions: the countdown, the matching board and its resolution live in
+   * session-controller.js. This part only paints the countdown figures.
+   * ------------------------------------------------------------------- */
+
+  function updateTimerDom(secondsLeft, limit) {
+    const node = document.querySelector('#session-timer');
+    if (!node) return;
+    node.textContent = formatClock(secondsLeft);
+    node.classList.toggle('is-low', secondsLeft <= 30);
+    // The localizer only sees inserted nodes, and this label is rewritten every
+    // tick, so it is translated where it is written.
+    node.setAttribute('aria-label', translateUiText(`Thời gian còn lại ${formatClock(secondsLeft)}`, language));
+    const bar = document.querySelector('#session-timer-bar');
+    if (bar && limit > 0) {
+      bar.style.width = `${Math.max(0, Math.min(100, secondsLeft / limit * 100))}%`;
+    }
+  }
+
+  /* ---------------------------------------------------------------------
+   * Milestone feedback: confetti only for achievements, never per click.
+   * ------------------------------------------------------------------- */
+
+  function celebrateIfEarned() {
+    const currentStats = stats();
+    const xp = calculateXp({ progressMap: progress, history });
+    const badges = evaluateBadges({ stats: currentStats, streak, xp, seen: seenBadges });
+    const fresh = unseenBadges(badges, seenBadges);
+    if (!fresh.length) return [];
+    for (const id of fresh) seenBadges.add(id);
+    saveSeenBadges(seenBadges, storage);
+    const labels = badges.filter(badge => fresh.includes(badge.id)).map(badge => badge.label);
+    for (const id of fresh) if (!sessionBadges.includes(id)) sessionBadges.push(id);
+    toast(`Huy hiệu mới: ${labels.join(' · ')}`, 'success');
+    launchConfetti();
+    return fresh;
+  }
+
+
+
+  function startSession(type) {
+    lastAnswer = null;
+    if (type === 'sprint') {
+      // The sprint honours the configured session-size target and the whole pool;
+      // it never falls back to a fixed, smaller lesson.
+      const selected = selectSprintSession(cefrDeck(), progress, { size: prefs.sessionSize });
+      if (!selected.length) { toast('Chưa có từ phù hợp cho phiên cấp tốc. Hãy thử chế độ khác.'); return; }
+      session = selected;
+      sessionBadges = [];
+      // Session-scoped state from an earlier session must not leak into this one.
+      skippedIds = new Set();
+      sessionCtl.clearMatch();
+      sessionXpStart = calculateXp({ progressMap: progress, history });
+      sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode: 'sprint', queued: selected.length, timed: studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, studyConfig) };
+      sessionSummary = null;
+      view = 'learn';
+      nextQuestion();
+      sessionCtl.startTimer(sessionStats.timeLimit);
+      renderShell();
+      return;
+    }
+    const sizes = { quick10: 10, quick20: 20, quick30: 30 };
+    // Quick sessions fill spare slots after due cards; the explicit due session never does.
+    const mode = type.startsWith('quick') ? 'mixed' : type;
+    const size = sizes[type] || prefs.sessionSize;
+    // Every study session draws from the same filtered pool, favourites
+    // included (rc10). A starred word outside the selected levels was the last
+    // path that could put a deselected level in front of the learner.
+    const pool = cefrDeck();
+    const selected = selectSession(pool, progress, { size, mode, favorites });
+    if (!selected.length) {
+      toast(type === 'favorites'
+        ? (favorites.size
+          ? 'Các từ yêu thích của bạn đều nằm ngoài mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.'
+          : 'Bạn chưa đánh dấu từ yêu thích nào. Hãy bấm ngôi sao ở Tra cứu hoặc trong phiên học.')
+        : (type.startsWith('quick') || type === 'due' || type === 'new' || type === 'weak')
+          ? cefrEmptyMessage()
+          : 'Chưa có từ phù hợp cho phiên này. Hãy thử chế độ khác.');
+      return;
+    }
+    session = selected;
+    sessionBadges = [];
+    skippedIds = new Set();
+    sessionCtl.clearMatch();
+    // The XP baseline belongs to this session: without it the summary reports
+    // the whole lifetime total as if it had been earned in this one session.
+    sessionXpStart = calculateXp({ progressMap: progress, history });
+    sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode, queued: selected.length, timed: studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, studyConfig) };
+    sessionSummary = null;
+    view = 'learn';
+    nextQuestion();
+    sessionCtl.startTimer(sessionStats.timeLimit);
+    renderShell();
+  }
+
+  function nextQuestion() {
+    if (!session?.length) return finishSession();
+    const item = session[0];
+    item.progress = progress[item.vocab.id];
+    if (sessionStats) sessionStats.turnSeq = (sessionStats.turnSeq || 0) + 1;
+    answered = false;
+    revealed = false;
+    answerResult = null;
+    sessionCtl.clearMatch();
+    // A matching board is one turn that grades four words; it is rebuilt only
+    // when the turn starts, so re-rendering never resets a half-solved board.
+    // A board holding never-studied words is introduced first, like any other
+    // new card: the board is built only after the introduction is confirmed.
+    if (item.match) {
+      firstLook = previewStageVisible(presentation, item);
+      question = null;
+      // rc5: with meanings hidden the introduction is skipped, not masked, so
+      // the board is playable at once. Its pairs still count as introduced.
+      if (!firstLook) markIntroduced(item);
+      sessionCtl.startTurn(item, firstLook);
+      questionStarted = Date.now();
+      return;
+    }
+    // Never-studied words get an introduction first; the timer starts with the quiz.
+    firstLook = previewStageVisible(presentation, item);
+    if (!firstLook) markIntroduced(item);
+    // Options and cloze blanks come from the same pool the session was drawn
+    // from, so a level the learner excluded cannot reappear as a distractor.
+    question = firstLook ? null : generateQuestion(item, cefrDeck(), questionModeFor(item));
+    if (question?.unavailable) {
+      // A question that cannot be built (for example a four-option turn
+      // without three distinct distractors) is counted and skipped ungraded;
+      // it is never shown short and never scored.
+      if (sessionStats) {
+        sessionStats.dropped = (sessionStats.dropped || 0) + 1;
+        sessionStats.total = Math.max(0, (sessionStats.total || 0) - 1);
+      }
+      session.shift();
+      return nextQuestion();
+    }
+    questionStarted = Date.now();
+  }
+
+  // Sprint turns take their retrieval level from the learner's own record, and a
+  // consolidation keeps the level chosen when it was queued. Every other session
+  // keeps the existing rotation, so their behaviour is unchanged.
+  function questionModeFor(item) {
+    if (item.match) return null;
+    if (item.practice) return MODES.SPELLING;
+    if (item.consolidation) return item.demand || MODES.RECALL;
+    // A planned priority turn owns its exercise type; the classic sessions keep
+    // the rotation they were verified with.
+    if (item.exercisePlanned) return item.exercise;
+    if (sessionStats?.mode === 'sprint') return sprintRetrievalDemand(item.progress);
+    return null;
+  }
+
+  // The preference can change mid-session, so a card whose introduction was
+  // skipped is marked introduced: switching "show meanings" back on must not
+  // re-open an introduction for a card the learner has already been asked about.
+  // Nothing here is persisted — `taught` lives on the session item.
+  function markIntroduced(item) {
+    if (!item) return;
+    if (item.match) for (const pair of matchFirstLookPairs(item)) pair.taught = true;
+    item.taught = true;
+  }
+
+  function startFirstLookQuiz() {
+    if (!firstLook || !session?.length) return;
+    const item = session[0];
+    if (item.match) {
+      for (const pair of matchFirstLookPairs(item)) pair.taught = true;
+    }
+    item.taught = true; // Introduction is shown once per card per session.
+    nextQuestion();
+    renderFlashcard(root.querySelector('#content'));
+  }
+
+
+
+  function currentConsolidationGap(item) {
+    if (!item?.consolidation) return SPRINT_CONSOLIDATION_GAP;
+    if (Number.isInteger(item.firstPassTurn) && Number.isInteger(sessionStats?.completedTurns)) {
+      return Math.max(0, sessionStats.completedTurns - item.firstPassTurn - 1);
+    }
+    return Number.isFinite(item.scheduledAfter) ? item.scheduledAfter : SPRINT_CONSOLIDATION_GAP;
+  }
+
+  function pendingTurnWords(list) {
+    return (list || []).reduce((total, turn) => total + (turn.match
+      ? turn.pairs.filter(pair => !pair.resolved).length
+      : 1), 0);
+  }
+
+
+
+
+
+
+
+  function handleAnswer(answer, forced = null) {
+    // A graded turn stays graded: re-activating a self-assessment button must not
+    // grade the same answer twice or advance the schedule twice.
+    if (answered) return;
+    if (!canGradeBySelection({ answered, revealed, hasQuestion: Boolean(question) }) && forced === null) return;
+    if (!session?.length) return;
+    if (forced === null && !hasSubmissionAnswer(question, answer)) {
+      toast('Hãy nhập câu trả lời trước khi xác nhận.');
+      return;
+    }
+    const item = session[0];
+    let grade = null;
+    let correct;
+    if (forced !== null) {
+      correct = Boolean(forced);
+    } else {
+      grade = gradeAnswer(question, answer, { vocabulary: deck });
+      if (grade.status === 'ambiguous') {
+        // The dataset contains this answer for another word: it is evidence, not
+        // a mistake, so nothing is graded until the learner decides.
+        answerResult = { pendingSelfAssessment: true, ambiguous: true, given: String(answer ?? ''), grade };
+        renderFlashcard(root.querySelector('#content'));
+        root.querySelector('#ambiguous-correct')?.focus({ preventScroll: true });
+        return;
+      }
+      correct = grade.correct;
+    }
+    const firstPass = !item.practice && !item.consolidation;
+    // The demand this question was actually asked at, read before the answer
+    // changes the stored state. A consolidation carries the level it was queued at.
+    const demand = item.demand || (firstPass && sessionStats.mode === 'sprint'
+      ? sprintRetrievalDemand(item.progress) : null);
+    const turnIndex = sessionStats.completedTurns || 0;
+    const actualGap = item.consolidation ? currentConsolidationGap(item) : null;
+    // Immediate post-feedback retrieval and delayed consolidation are session
+    // practice turns, not scheduled reviews: neither may alter progress or streak.
+    if (firstPass) {
+      const updated = updateProgress(progress[item.vocab.id], correct, Date.now() - questionStarted);
+      progress[item.vocab.id] = updated;
+      item.progress = updated;
+      if (!correct && queuePractice(session, item)) sessionStats.practiceTotal += 1;
+      if (sessionStats.mode === 'sprint'
+        && needsConsolidationTurn({ correct, demand })
+        && queueConsolidation(session, item, consolidationDemand({ correct, demand }), SPRINT_CONSOLIDATION_GAP, turnIndex)) {
+        sessionStats.consolidationTotal += 1;
+      }
+      if (streakCountsAnswer({ firstPass, correct })) updateStreak();
+      persist();
+      celebrateIfEarned();
+    }
+    // Whatever kind of turn this was, it graded: the pending-skip marker (if a
+    // practice retry was skipped while it waited) no longer describes the word.
+    skippedIds.delete(item.vocab.id);
+    sessionStats.completedTurns = turnIndex + 1;
+    answered = true;
+    answerResult = {
+      correct,
+      selected: answer,
+      revealed,
+      consolidation: item.consolidation === true,
+      actualGap,
+      grade,
+      selfAssessed: forced !== null,
+      alias: grade?.status === 'alias'
+    };
+    if (item.practice) {
+      if (correct) sessionStats.practiceCorrect += 1; else sessionStats.practiceWrong += 1;
+    } else if (item.consolidation) {
+      if (correct) sessionStats.consolidationCorrect += 1; else sessionStats.consolidationWrong += 1;
+    } else {
+      if (correct) sessionStats.correct += 1; else sessionStats.wrong += 1;
+    }
+    if (shouldHandOffImmediately({
+      mode: sessionStats.mode, correct, practice: item.practice,
+      consolidation: item.consolidation, revealed
+    })) {
+      lastAnswer = { correct, word: item.vocab.word, meaning: item.vocab.meaning };
+      advanceCard();
+      return;
+    }
+    lastAnswer = null;
+    renderFlashcard(root.querySelector('#content'));
+  }
+
+
+  function advanceCard() {
+    if (!answered || !session?.length) return;
+    session.shift();
+    if (!session.length) return finishSession();
+    nextQuestion();
+    renderShell();
+  }
+
+  function skipCard() {
+    if (!session?.length || answered || revealed) return;
+    if (session[0].consolidation || session[0].match) return;
+    // A skipped card stays unanswered: it is remembered here so the summary can
+    // count it as pending rather than as a wrong answer, and it can be reopened.
+    skippedIds.add(session[0].vocab.id);
+    lastAnswer = null;
+    skipSessionCard(session, sessionStats?.completedTurns || 0, SPRINT_CONSOLIDATION_GAP);
+    nextQuestion();
+    renderFlashcard(root.querySelector('#content'));
+  }
+
+  function returnToSkipped(id) {
+    if (!session?.length || !id) return;
+    if (!bringSessionCardToFront(session, id)) return;
+    skippedIds.delete(id);
+    lastAnswer = null;
+    answered = false;
+    nextQuestion();
+    renderFlashcard(root.querySelector('#content'));
+    root.querySelector('#content')?.focus({ preventScroll: true });
+  }
+
+  // A full shell re-render loses whatever the learner already typed. When a card
+  // is on screen the star/flag buttons are the only things that changed, so they
+  // are refreshed in place.
+  function refreshCardToggles(id = null) {
+    // Only the card on screen can be refreshed in place; from any other view the
+    // surrounding list is what changed.
+    if (view !== 'learn') return false;
+    const item = session?.[0];
+    if (!item) return false;
+    if (id !== null && item.vocab.id !== id) return false;
+    const fav = document.querySelector('#favorite-card');
+    if (fav) {
+      const on = favorites.has(item.vocab.id);
+      fav.classList.toggle('active', on);
+      // Same structure as the first render: a hidden glyph and a visually
+      // hidden name. A bare aria-label over visible glyph text is reported by
+      // axe as label-content-name-mismatch.
+      const glyph = document.createElement('span');
+      glyph.setAttribute('aria-hidden', 'true');
+      glyph.textContent = on ? '★' : '☆';
+      const name = document.createElement('span');
+      name.className = 'visually-hidden';
+      name.textContent = translateUiText(on ? 'Bỏ yêu thích' : 'Thêm yêu thích', language);
+      fav.replaceChildren(glyph, name);
+      fav.removeAttribute('aria-label');
+      fav.setAttribute('aria-pressed', String(on));
+    }
+    const flag = document.querySelector('#flag-card');
+    if (flag) {
+      const on = flagged.has(item.vocab.id);
+      flag.classList.toggle('active', on);
+      flag.setAttribute('aria-pressed', String(on));
+      flag.setAttribute('aria-label', translateUiText(on ? 'Bỏ đánh dấu từ khó' : 'Đánh dấu từ khó', language));
+    }
+    return true;
+  }
+
+  function toggleFlagged(id) {
+    if (!validIds.has(id)) return;
+    const removing = flagged.has(id);
+    if (removing) flagged.delete(id); else flagged.add(id);
+    if (!saveFlagged(flagged, storage)) {
+      if (removing) flagged.add(id); else flagged.delete(id);
+      toast('Không thể lưu danh sách từ khó trên thiết bị này.', 'error');
+      return;
+    }
+    toast(removing ? 'Đã bỏ đánh dấu từ khó.' : 'Đã đánh dấu từ khó.', removing ? 'info' : 'success');
+    if (!refreshCardToggles(id)) renderShell();
+  }
+
+
+
+
+  function repeatCurrent() {
+    if (!answered || !session?.length) return;
+    // A consolidation turn is already the second retrieval; it does not spawn a
+    // third one, and it never becomes a first-pass practice retry.
+    if (session[0].consolidation) return;
+    if (queuePractice(session, session[0])) {
+      sessionStats.practiceTotal += 1;
+      toast('Đã xếp một lượt luyện sau các thẻ còn lại, không đổi lịch ôn.');
+    }
+    advanceCard();
+  }
+
+  // `rerender: false` lets the search view redraw only its own result list, which
+  // keeps the active query, filters, sort order, page and visible results.
+  function toggleFavorite(id, rerender = true) {
+    const removing = favorites.has(id);
+    if (removing) favorites.delete(id); else favorites.add(id);
+    if (saveFavorites(favorites, storage)) {
+      toast(removing ? 'Đã bỏ yêu thích.' : 'Đã thêm vào yêu thích.', removing ? 'info' : 'success');
+    } else {
+      toast('Không thể lưu danh sách yêu thích trên thiết bị này.', 'error');
+    }
+    if (rerender && !refreshCardToggles(id)) renderShell();
+  }
+
+  function finishSession({ expired = false } = {}) {
+    if (!sessionStats) { renderShell(); return; }
+    sessionCtl.stopTimer();
+    const total = sessionStats.total;
+    const accuracy = total ? Math.round(sessionStats.correct / total * 100) : 0;
+    // A question that was skipped or ran out of time was never answered: it is
+    // reported as pending, and it is not part of correct/wrong.
+    const stillQueued = session ? pendingTurnWords(session) : 0;
+    const unanswered = expired
+      ? Math.max(sessionStats.unanswered || 0, stillQueued)
+      : skippedIds.size;
+    const duration = Math.max(1, Math.round((Date.now() - sessionStats.startedAt) / 1000));
+    // Only a session with at least one graded answer is a learning event. An
+    // all-skipped or timed-out session is reported in the summary, but it must
+    // not enter the accuracy history or earn the completed-session XP bonus.
+    const gradedAnswers = sessionStats.correct + sessionStats.wrong;
+    if (gradedAnswers > 0) {
+      history.push({
+        date: new Date().toISOString(),
+        total,
+        correct: sessionStats.correct,
+        wrong: sessionStats.wrong,
+        accuracy,
+        mode: sessionStats.mode,
+        durationSec: duration
+      });
+      // Trim in memory too, so the dashboard count, what is stored and what an
+      // export contains all describe the same retention window.
+      history = history.slice(-HISTORY_LIMIT);
+      saveHistory(history, storage);
+    }
+    const xpNow = calculateXp({ progressMap: progress, history });
+    const badges = evaluateBadges({ stats: stats(), streak, xp: xpNow, seen: seenBadges });
+    // A perfect session of at least five graded words is a real milestone; a
+    // single answer or a reopened summary is not.
+    if (!expired && total >= 5 && accuracy === 100) launchConfetti();
+    sessionSummary = {
+      ...sessionStats,
+      accuracy,
+      duration,
+      unanswered,
+      expired,
+      xpGained: Math.max(0, xpNow - sessionXpStart),
+      xpTotal: xpNow,
+      badges: badges.filter(badge => badge.earned),
+      newBadges: [...sessionBadges],
+      dropped: sessionStats.dropped || 0,
+      plannedTurns: sessionStats.plannedTurns || total
+    };
+    // Counters only: what was asked and how it went, never which words.
+    recordTelemetry('session-end', expired ? 'expired' : 'completed', {
+      turns: total, correct: sessionStats.correct, wrong: sessionStats.wrong,
+      unanswered, graded: gradedAnswers
+    });
+    session = null;
+    question = null;
+    answered = false;
+    firstLook = false;
+    lastAnswer = null;
+    sessionCtl.clearMatch();
+    skippedIds = new Set();
+    renderShell();
+  }
+
+
+
+  function renderDashboard(container) { dashboardView.renderDashboard(container); }
+
+
+  // Tra cứu rendering and its search index live in search-view.js. renderSearch stays here as the
+  // router's entry point; the index is built on the first visit or by the idle prewarm below.
+  function renderSearch(container) { searchView.renderSearch(container); }
+
+  /* ---------------------------------------------------------------------
+   * Phrase bank views
+   * ------------------------------------------------------------------- */
+
+  // Why the phrase list/practice queue can be empty, without ever changing the
+  // learner's level choice for them.
+  function phraseCefrEmptyMessage() {
+    const selected = selectedCefrLevels(cefrSelection);
+    if (!selected.length) {
+      return language === 'en'
+        ? 'Every CEFR level is switched off, so no phrase can enter a session. Switch one back on in Study.'
+        : 'Mọi mức CEFR đang tắt nên không cụm từ nào vào phiên. Hãy bật lại một mức trong mục Học.';
+    }
+    return language === 'en'
+      ? `No phrase belongs to the CEFR levels you selected (${selected.join(', ')}). Open one more level in Study; each phrase keeps its own level.`
+      : `Không cụm từ nào thuộc các mức CEFR đang chọn (${selected.join(', ')}). Hãy mở thêm một mức trong mục Học; mỗi cụm giữ đúng mức của chính nó.`;
+  }
+
+  function startPhrasePractice() {
+    if (wordsOnlyStudy()) {
+      toast('Cấu hình đang là “Chỉ từ vựng” nên kho cụm từ không vào phiên học. Đổi lại thành “Từ + cụm từ” trong mục Học nếu bạn muốn luyện cụm từ.', 'error');
+      return;
+    }
+    const items = selectPhraseSession(phrases, phraseProgress, {
+      size: 10,
+      type: phraseFilters.type,
+      level: phraseFilters.level,
+      cefrSelection
+    });
+    if (!items.length) {
+      // The message names the level filter when that is the reason, so the
+      // learner is never told only that "no phrase matches".
+      toast(selectedCefrLevels(cefrSelection).length
+        ? phraseCefrEmptyMessage()
+        : 'Mọi mức CEFR đang tắt nên không cụm từ nào vào phiên. Hãy bật lại một mức trong mục Học.', 'error');
+      return;
+    }
+    phraseSession = { items, index: 0, asked: 0, correct: 0, answered: false, result: null, finished: false, taught: new Set() };
+    view = 'phrase-practice';
+    renderShell();
+  }
+
+  function currentPhrase() {
+    if (!phraseSession || phraseSession.finished) return null;
+    const entry = phraseSession.items[phraseSession.index];
+    if (!entry) return null;
+    return { entry, question: buildPhraseQuestion(entry, phrases, { phraseProgress }) };
+  }
+
+  function answerPhrase(value) {
+    const current = currentPhrase();
+    if (!current || phraseSession.answered) return;
+    // An unseen phrase is introduced before it can be graded.
+    if (needsPhraseFirstLook(current.entry, phraseProgress, phraseSession.taught)) return;
+    const result = gradePhraseAnswer(current.question, value);
+    if (result.status === 'empty') {
+      toast('Hãy nhập câu trả lời trước khi chấm.', 'error');
+      return;
+    }
+    phraseSession.answered = true;
+    phraseSession.asked += 1;
+    phraseSession.result = result;
+    if (result.correct) phraseSession.correct += 1;
+    phraseProgress = recordPhraseAttempt(phraseProgress, current.entry.id, result.correct);
+    if (!savePhraseProgress(phraseProgress, storage)) toast('Không thể lưu tiến độ cụm từ trên thiết bị này.', 'error');
+    renderShell();
+  }
+
+  function nextPhrase() {
+    if (!phraseSession?.answered) return;
+    if (phraseSession.index + 1 >= phraseSession.items.length) {
+      phraseSession.finished = true;
+      phraseSession.answered = false;
+      phraseSession.result = null;
+      renderShell();
+      return;
+    }
+    phraseSession.index += 1;
+    phraseSession.answered = false;
+    phraseSession.result = null;
+    renderShell();
+  }
+
+  function renderPhrases(container) { phraseView.renderPhrases(container); }
+
+  function renderPhrasePractice(container) { phraseView.renderPhrasePractice(container); }
+
+
+  function renderSettings(container) {
+    const flaggedWords = [...flagged].map(id => deck.find(entry => entry.id === id)).filter(Boolean);
+    const sendable = canSendTelemetry(telemetryConsent, telemetryLog);
+    const themeOptions = [['system', 'Theo hệ thống'], ['light', 'Sáng'], ['dark', 'Tối']]
+      .map(([value, label]) => `<option value="${value}" ${theme === value ? 'selected' : ''}>${label}</option>`).join('');
+    container.innerHTML = `<div class="page-header"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ được lưu trong bộ nhớ của trình duyệt. Bạn có thể sao lưu hoặc chuyển sang thiết bị khác bằng tệp JSON.</p></div></div><div class="settings">
+      <section class="panel"><div class="panel-heading">Tùy chọn học</div><div class="panel-body">
+        <div class="setting-row"><div><b id="language-label">Ngôn ngữ giao diện</b><small id="language-help">Chọn ngôn ngữ giao diện. Nội dung từ vựng và bản chép đề giữ nguyên ngôn ngữ nguồn.</small></div><select class="setting-select" id="language-setting" aria-labelledby="language-label" aria-describedby="language-help" style="width:180px;max-width:45%"><option value="vi" ${language === 'vi' ? 'selected' : ''}>Tiếng Việt</option><option value="en" ${language === 'en' ? 'selected' : ''}>English</option></select></div>
+        <div class="setting-row"><div><b id="theme-label">Giao diện</b><small id="theme-help">Theo hệ thống sẽ dùng cài đặt sáng/tối của thiết bị. Bạn vẫn có thể chọn cố định.</small></div><select class="setting-select" id="theme-setting" aria-labelledby="theme-label" aria-describedby="theme-help" style="width:180px;max-width:45%">${themeOptions}</select></div>
+        <div class="setting-row"><div><b id="keys-label">Phím tắt bàn phím</b><small id="keys-help">Tắt nếu bạn thường gõ trên trang học.</small></div><label class="switch"><input type="checkbox" id="keys-setting" aria-labelledby="keys-label" aria-describedby="keys-help" ${prefs.keyboardShortcuts ? 'checked' : ''}><span aria-hidden="true"></span></label></div>
+        <div class="setting-row"><div><div><b id="size-label">Số thẻ mặc định mỗi phiên</b></div><small id="size-help">Áp dụng cho phiên ưu tiên, Đến hạn, Từ yếu, Từ mới, Ngẫu nhiên, Yêu thích và Học cấp tốc. Phiên nhanh 10/20/30 giữ số thẻ ghi trên nút.</small></div><select class="setting-select" id="size-setting" aria-labelledby="size-label" aria-describedby="size-help" style="width:100px"><option ${prefs.sessionSize === 10 ? 'selected' : ''}>10</option><option ${prefs.sessionSize === 20 ? 'selected' : ''}>20</option><option ${prefs.sessionSize === 30 ? 'selected' : ''}>30</option><option ${prefs.sessionSize === 50 ? 'selected' : ''}>50</option></select></div>
+        <div class="setting-row"><div><b id="meanings-label">Nghĩa tiếng Việt trước khi trả lời</b><small id="meanings-help">“Chỉ sau khi trả lời” bỏ qua phần giới thiệu từ mới/cụm từ và không in nghĩa trong các danh sách (Tra cứu, từ yếu, từ khó, cụm từ). Gợi ý bắt buộc của câu hỏi vẫn hiện — ví dụ nghĩa tiếng Việt trong câu hỏi Việt → Anh, hay định nghĩa trong bài điền từ. Nghĩa luôn hiện sau khi bạn trả lời, nên điểm, lịch ôn và số lượt luyện không đổi.</small></div>${meaningSwitchMarkup('setting-meanings')}</div>
+        <div class="setting-row"><div><b id="interface-label">Kiểu giao diện</b><small id="interface-help">Classic là giao diện quen thuộc; Modern là bố cục mới với cùng dữ liệu và cùng luật học. Đổi kiểu không kết thúc phiên đang học và không đổi tiến độ.</small></div>${interfaceSwitchMarkup(presentation.interface, 'setting-interface', 'ui-switch ui-switch--settings')}</div>
+      </div></section>
+      <section class="panel"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
+        <p class="settings-copy">Cấu hình này được dùng cho “Phiên ưu tiên” trên trang Học và được giữ sau khi tải lại.</p>
+        <div id="settings-config">${studyConfigMarkup({ prefix: 'settings' })}</div>
+        <div id="priority-summary" tabindex="-1">${prioritySummaryMarkup().html}</div>
+        <div class="setting-actions"><button class="btn primary" data-session="priority">Bắt đầu phiên ưu tiên</button><button class="btn" data-session="flagged">Học từ khó (${flagged.size})</button></div>
+      </div></section>
+      <section class="panel"><div class="panel-heading">Từ khó</div><div class="panel-body">
+        <p class="settings-copy">Đánh dấu từ khó trong phiên học hoặc ở trang Tra cứu. Danh sách này chỉ là ghi chú học tập: nó không đổi trạng thái, độ chính xác hay lịch ôn của từ.</p>
+        ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map(entry => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}</span><button class="btn small" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
+      </div></section>
+      <section class="panel"><div class="panel-heading">Sao lưu tiến độ</div><div class="panel-body">
+        <p class="settings-copy">Bản sao JSON v1 gồm tiến độ flashcard, từ yêu thích, chuỗi ngày, lịch sử học và cài đặt. Từ khó, cấu hình phiên ưu tiên, huy hiệu đã đạt và tiến độ cụm từ là các khối tùy chọn; bản sao v1 cũ vẫn nhập được. Bộ lọc CEFR, giao diện sáng/tối và ngôn ngữ hiển thị là cài đặt của từng thiết bị. Kho đề offline nằm trong tệp HTML, không thuộc bản sao lưu.</p>
+        <div class="setting-actions"><button class="btn primary" id="export-setting">${iconMarkup('download')}Xuất bản sao JSON</button><button type="button" class="btn" id="import-setting-button">${iconMarkup('overview')}Nhập bản sao JSON</button><input id="import-setting" type="file" accept="application/json,.json" hidden><button class="btn danger" id="reset-setting">Xóa dữ liệu học</button></div>
+      </div></section>
+      <section class="panel" aria-labelledby="device-settings-title"><div class="panel-heading" id="device-settings-title">Cài đặt thiết bị</div><div class="panel-body">
+        <p class="settings-copy">Bộ lọc CEFR, giao diện sáng/tối, kiểu hiển thị và ngôn ngữ không nằm trong bản sao tiến độ vì chúng thuộc về từng thiết bị. Tệp riêng này chỉ gồm bốn cài đặt đó. Nhập vào sẽ thay thế cả bốn, không gộp; tệp sai sẽ bị từ chối và cài đặt hiện tại giữ nguyên.</p>
+        <div class="setting-actions"><button class="btn" id="export-device-settings">${iconMarkup('download')}Xuất cài đặt thiết bị</button><button type="button" class="btn" id="import-device-settings-button">${iconMarkup('overview')}Nhập cài đặt thiết bị</button><input id="import-device-settings" type="file" accept="application/json,.json" hidden></div>
+      </div></section>
+      ${exams.historyMarkup()}
+      <section class="panel"><div class="panel-heading">Thông tin dữ liệu</div><div class="panel-body data-info"><p><b>${formatCount(deck.length)} từ trọng tâm</b> · <b>${formatCount(archivedIds.size)} từ lưu trữ</b> · <b>${formatCount(familyHeadOf.size)} dạng cùng gốc</b> · <b>${phrases.length} cụm từ</b> · phiên bản dữ liệu <code class="code">${escapeHtml(loaded.version)}</code> · phiên bản ứng dụng <code class="code" id="app-version">${escapeHtml(APP_VERSION)}</code></p><p>Từ vựng, kho cụm từ, 106 bản chép đề, giao diện và mã ứng dụng nằm trong chính tệp HTML này. Ứng dụng không tự tải dữ liệu/tài nguyên; chỉ tiến độ flashcard và tiến độ cụm từ được lưu riêng trên thiết bị.</p><p><b>Phạm vi ôn:</b> từ lưu trữ vẫn tra cứu được và giữ tiến độ cũ, nhưng không vào phiên học, bộ đếm hay phương án nhiễu. Danh sách và lý do từng mục nằm trong <code class="code">docs/vocabulary-curation.json</code>.</p><p><b>Quy tắc gốc từ:</b> mỗi gốc từ chỉ tính là một từ vựng. Các dạng cùng gốc (ví dụ số nhiều, thì, phái sinh) không phải mục riêng; chúng được ghi ở dòng “Họ từ” của từ gốc.</p></div></section>
+      <section class="panel" aria-labelledby="privacy-title"><div class="panel-heading" id="privacy-title">Quyền riêng tư &amp; nhật ký chẩn đoán</div><div class="panel-body">
+        <p class="settings-copy">Mặc định tắt. Khi bạn bật, ứng dụng ghi trên chính thiết bị này những gì cần để tìm lỗi: phiên bản, ngôn ngữ, kiểu giao diện, cỡ màn hình, số lượt học và thông báo lỗi. Tối đa ${TELEMETRY_MAX_EVENTS} mục; mục cũ nhất bị bỏ khi đầy.</p>
+        <p class="settings-copy">Không bao giờ ghi: đáp án, từ bạn tra, nội dung ô nhập, nội dung tệp sao lưu, mã thiết bị hay địa chỉ IP. Gửi đi là một hành động riêng: bấm “Gửi chẩn đoán” để gửi tối đa ${TELEMETRY_MAX_SEND_EVENTS} mục mới nhất tới máy chủ của chính ứng dụng, nơi gói tin được kiểm tra lại rồi xóa tự động sau ${TELEMETRY_RETENTION_DAYS} ngày. Không có mã theo dõi, không có bên thứ ba và không có khóa bí mật nào trong trang này.</p>
+        <div class="setting-row"><div><b id="telemetry-label">Ghi nhật ký chẩn đoán</b><small id="telemetry-help">Tắt bất cứ lúc nào. Khi tắt, nhật ký đã ghi sẽ bị xóa ngay.</small></div><label class="switch"><input type="checkbox" id="telemetry-setting" aria-labelledby="telemetry-label" aria-describedby="telemetry-help" ${telemetryConsent.enabled ? 'checked' : ''}><span aria-hidden="true"></span></label></div>
+        <p class="settings-copy" id="telemetry-state">${telemetryConsent.enabled ? `Đang ghi ${telemetryLog.length} mục.` : 'Đang tắt: không ghi gì.'}</p>
+        <div class="setting-actions"><button class="btn primary" id="telemetry-send" ${sendable ? '' : 'disabled'}>Gửi chẩn đoán</button><button class="btn" id="telemetry-download" ${sendable ? '' : 'disabled'}>Tải nhật ký JSON</button><button class="btn danger" id="telemetry-clear" ${telemetryLog.length ? '' : 'disabled'}>Xóa nhật ký</button></div>
+        <p class="settings-copy" id="telemetry-status" role="status" aria-live="polite"></p>
+        <details class="about-license"><summary>Chính sách đầy đủ</summary><p class="settings-copy">Nhật ký là tùy chọn và chỉ nằm trong localStorage của chính trình duyệt này cho tới khi bạn bấm gửi. Bạn xem, tải hoặc xóa bất cứ lúc nào; tắt công tắc sẽ xóa toàn bộ nhật ký và không gửi gì thêm. Khi gửi, máy chủ ghi lại thời điểm nhận, phiên bản ứng dụng, danh sách mục và môi trường thô (ngôn ngữ, giao diện, cỡ màn hình, chế độ giảm chuyển động); địa chỉ IP chỉ được dùng để giới hạn tần suất dưới dạng băm có muối và không được lưu cùng nhật ký. Bản ghi bị xóa theo thời hạn ${TELEMETRY_RETENTION_DAYS} ngày. Tiến độ, yêu thích, chuỗi ngày và từ khó không nằm trong nhật ký.</p></details>
+        <p class="settings-copy"><a href="${TELEMETRY_CONTACT_URL}" target="_blank" rel="noopener noreferrer">Mở trang vấn đề của dự án</a> nếu bạn muốn báo lỗi kèm ngữ cảnh do chính bạn viết.</p>
+      </div></section>
+      <section class="panel about-panel" aria-labelledby="about-title"><div class="panel-heading" id="about-title">Về ứng dụng</div><div class="panel-body about-body">
+        <div class="about-logo" aria-hidden="true">CA</div>
+        <div class="about-copy">
+          <div class="about-heading"><h2 class="about-name">Chuyên Anh</h2><span class="about-version">${escapeHtml(APP_VERSION)}</span></div>
+          <p class="about-tagline">Flashcard từ vựng &amp; kho đề offline</p>
+          <p class="about-description">Ứng dụng giúp học sinh ôn từ vựng và luyện đọc bản chép đề thi chuyên Anh vào lớp 10. Toàn bộ dữ liệu nằm trong một tệp HTML; tiến độ học chỉ lưu trên thiết bị của bạn.</p>
+          <dl class="about-meta"><div><dt>Phiên bản</dt><dd><code class="code">${escapeHtml(APP_VERSION)}</code></dd></div><div><dt>Giấy phép</dt><dd>${escapeHtml(LICENSE_NAME)} · ${escapeHtml(LICENSE_COPYRIGHT)} ${language === 'en' ? '(software code; exam transcriptions retain source provenance)' : '(mã nguồn; bản chép đề thuộc nguồn gốc tham khảo)'}</dd></div></dl>
+          <details class="about-license"><summary>Văn bản giấy phép</summary><pre>${escapeHtml(LICENSE_TEXT)}</pre></details>
+        </div>
+      </div></section>
+    </div>`;
+    container.querySelector('#language-setting').addEventListener('change', event => {
+      if (!presentationCtl.setLanguage(event.target.value)) {
+        event.target.value = language;
+        return;
+      }
+      renderShell();
+      root.querySelector('#language-setting')?.focus({ preventScroll: true });
+      toast('Ngôn ngữ giao diện đã được lưu.', 'success');
+    });
+    bindStudyConfig(container, { prefix: 'settings' });
+    exams.bindHistory(container);
+    container.querySelectorAll('[data-unflag]').forEach(button => button.addEventListener('click', () => {
+      flagged.delete(button.dataset.unflag);
+      if (!saveFlagged(flagged, storage)) toast('Không thể lưu danh sách từ khó.', 'error');
+      renderShell();
+    }));
+    container.querySelectorAll('[data-session="priority"]').forEach(button => button.addEventListener('click', () => startPrioritySession()));
+    container.querySelectorAll('[data-session="flagged"]').forEach(button => button.addEventListener('click', () => startPrioritySession({ poolIds: flagged, mode: 'flagged' })));
+    container.querySelector('#theme-setting').addEventListener('change', event => {
+      if (!presentationCtl.setThemeChoice(event.target.value)) {
+        event.target.value = theme;
+        return;
+      }
+      renderShell();
+    });
+    container.querySelector('#keys-setting').addEventListener('change', event => { prefs.keyboardShortcuts = event.target.checked; persist(); });
+    container.querySelector('#size-setting').addEventListener('change', event => {
+      const size = Number(event.target.value);
+      prefs.sessionSize = size;
+      studyConfig = sanitizeStudyConfig({ ...studyConfig, size });
+      if (!saveStudyConfig(studyConfig, storage)) toast('Không thể lưu cấu hình phiên học.', 'error');
+      persist();
+      renderShell();
+    });
+    container.querySelector('#export-setting').addEventListener('click', exportDownload);
+    container.querySelector('#import-setting').addEventListener('change', importFile);
+    // A `label` wrapping a hidden input is not focusable, so the old markup made
+    // import unreachable by keyboard. The visible control is a real button now and
+    // forwards its click to the input, which stays hidden but still announces.
+    container.querySelector('#import-setting-button').addEventListener('click', () => container.querySelector('#import-setting').click());
+    container.querySelector('#export-device-settings').addEventListener('click', exportDeviceSettingsFile);
+    container.querySelector('#import-device-settings').addEventListener('change', importDeviceSettingsFile);
+    container.querySelector('#import-device-settings-button').addEventListener('click', () => container.querySelector('#import-device-settings').click());
+    container.querySelector('#reset-setting').addEventListener('click', resetProgress);
+    container.querySelector('#telemetry-setting').addEventListener('change', event => {
+      const wanted = event.target.checked;
+      if (!setTelemetryConsent(wanted)) {
+        event.target.checked = !wanted;
+        toast('Không thể lưu lựa chọn nhật ký trên thiết bị này.', 'error');
+        return;
+      }
+      renderShell();
+      toast(wanted ? 'Đã bật nhật ký chẩn đoán trên thiết bị này.' : 'Đã tắt và xóa nhật ký chẩn đoán.', 'success');
+    });
+    container.querySelector('#telemetry-download').addEventListener('click', () => {
+      if (!canSendTelemetry(telemetryConsent, telemetryLog)) return;
+      const report = telemetryReport();
+      const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = telemetryReportFilename(report.generatedAt); anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      toast('Đã tải tệp nhật ký. Bạn tự gửi tệp này cho người duy trì nếu muốn.', 'success');
+    });
+    // Transmission is the learner's own click, never a timer: one POST, no
+    // retry, no background queue. A failure leaves the local log untouched and
+    // says what happened; the JSON download stays available underneath.
+    container.querySelector('#telemetry-send').addEventListener('click', async event => {
+      const button = event.currentTarget;
+      const status = container.querySelector('#telemetry-status');
+      if (!canSendTelemetry(telemetryConsent, telemetryLog)) return;
+      const request = buildTelemetryRequest({
+        log: telemetryLog,
+        appVersion: APP_VERSION,
+        environment: telemetryEnvironment()
+      });
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      if (status) status.textContent = 'Đang gửi chẩn đoán…';
+      const result = await sendTelemetryReport(request);
+      const message = telemetrySendMessage(result);
+      if (status) status.textContent = message;
+      toast(message, result.ok ? 'success' : 'error');
+      recordTelemetry('settings', result.ok ? 'report-sent' : 'report-failed',
+        result.ok ? { events: request.events.length } : { httpStatus: Number(result.status) || 0 });
+      if (button.isConnected) {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+      }
+    });
+    container.querySelector('#telemetry-clear').addEventListener('click', () => {
+      clearDiagnostics();
+      renderShell();
+      toast('Đã xóa nhật ký chẩn đoán.', 'success');
+    });
+  }
+
+  function exportDownload() {
+    const bundle = exportProgressBundle({
+      progress, prefs, favorites, history, streak,
+      study: studyConfig, flagged, achievements: { seenBadges }, phrases: phraseProgress
+    });
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url; anchor.download = `chuyen-anh-progress-${todayKey()}.json`; anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    // Only the shape of the backup is counted, never its contents.
+    recordTelemetry('backup', 'export-ok', { progressRows: Object.keys(bundle.progress || {}).length });
+    toast('Đã xuất bản sao JSON.', 'success');
+  }
+
+  // A device-settings file is small by construction, so it is written with the
+  // same Blob download the progress backup uses.
+  function exportDeviceSettingsFile() {
+    const payload = exportDeviceSettings({ cefrSelection, theme, language, presentation });
+    downloadExamJson(`chuyen-anh-device-settings-${todayKey()}.json`, JSON.stringify(payload, null, 2));
+    toast('Đã xuất cài đặt thiết bị.', 'success');
+  }
+
+  async function importDeviceSettingsFile(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > DEVICE_SETTINGS_MAX_BYTES) {
+        // Never call file.text() for a file this size: reading it is the part
+        // that would stall the tab.
+        toast('Tệp cài đặt quá lớn.', 'error');
+        event.target.value = '';
+        return;
+      }
+      // Parse, validate and apply are three separate steps and nothing writes
+      // before the second finishes, so a malformed file cannot leave the device
+      // half configured.
+      const parsed = JSON.parse(await file.text());
+      const settings = validateDeviceSettingsPayload(parsed, text => translateUiText(text, language));
+      const result = applyDeviceSettings(settings, storage);
+      if (result !== 'ok') {
+        reloadLearnerStores();
+        toast(result === 'rollback-failed'
+          ? 'Không thể lưu cài đặt vừa nhập và việc khôi phục có thể chưa hoàn tất; hãy kiểm tra lại cài đặt trên máy.'
+          : 'Không thể lưu cài đặt vừa nhập; cài đặt cũ trên máy được giữ nguyên.', 'error');
+        renderShell();
+        return;
+      }
+      // The in-memory copies must follow storage, or the interface would show the
+      // old theme until the next reload.
+      cefrSelection = settings.cefrSelection;
+      theme = settings.theme;
+      language = settings.language;
+      presentation = settings.presentation;
+      enforceStudyPool();
+      applyTheme();
+      applyInterface();
+      toast('Đã nhập cài đặt thiết bị.', 'success');
+      renderShell();
+    } catch (error) {
+      // `validateDeviceSettingsPayload` already throws translated text; a JSON
+      // parse error does not, so it gets its own sentence instead of a raw
+      // engine message quoting the learner's file.
+      const message = error instanceof SyntaxError
+        ? (language === 'en' ? 'The settings file is not valid JSON.' : 'Tệp cài đặt không phải JSON hợp lệ.')
+        : error.message;
+      toast(language === 'en' ? `Device settings import failed: ${message}` : `Nhập cài đặt thiết bị thất bại: ${message}`, 'error');
+    } finally {
+      event.target.value = '';
+    }
+  }
+
+  async function importFile(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > PROGRESS_BACKUP_MAX_BYTES) {
+        // Never call file.text() for a file this size: reading and parsing it
+        // is exactly the main-thread stall an oversized file would cause.
+        toast('Tệp sao lưu quá lớn (giới hạn 4 MiB).', 'error');
+        event.target.value = '';
+        return;
+      }
+      const parsed = JSON.parse(await file.text());
+      const imported = validateImportPayload(parsed, validIds); // no storage mutation before this completes
+      // The imported scheduler state must not continue an in-memory queue that no
+      // longer matches it; the practice/first-look marks belong to the old session.
+      clearActiveSession();
+      progress = ensureProgress(imported.progress, vocabulary);
+      prefs = { ...DEFAULT_PREFS, ...imported.prefs };
+      favorites = imported.favorites;
+      history = imported.history;
+      streak = imported.streak;
+      if (imported.study) studyConfig = imported.study;
+      if (imported.flagged) flagged = new Set([...imported.flagged].filter(id => validIds.has(id)));
+      if (imported.seenBadges) seenBadges = new Set(imported.seenBadges);
+      if (imported.phrases) {
+        const phraseIds = new Set(phrases.map(entry => entry.id));
+        phraseProgress = sanitizePhraseProgress(Object.fromEntries(
+          Object.entries(imported.phrases).filter(([id]) => phraseIds.has(id))
+        ));
+      }
+      const keptBlocks = [imported.study, imported.flagged, imported.seenBadges, imported.phrases].filter(value => value === null).length;
+      // Every write is staged first and committed as one all-or-nothing step
+      // (RT-07): a near-quota restore frees the big stores before the phrase
+      // block is written, and a genuinely short store fails before any key
+      // changes — no success toast with a block missing, no half-written state.
+      const outcome = commitLearnerImport(storage, {
+        writePhrases: Boolean(imported.phrases), phraseProgress, studyConfig, flagged, seenBadges,
+        progress, prefs, favorites, history, streak,
+      });
+      if (!importSucceeded(outcome)) {
+        // Bring memory back to whatever storage really holds, and report the
+        // failure honestly: the "reloading restores the old data" reassurance
+        // is only true when the rollback completed ('rollback-failed' means
+        // the store may be half written).
+        // The first toast is the one the persist step has always shown; the second
+        // explains the outcome. Both are kept as before the extraction.
+        if (!outcome.persisted) toast('Không thể lưu dữ liệu trên thiết bị này.', 'error');
+        reloadLearnerStores();
+        toast(outcome.committed === 'rollback-failed'
+          ? 'Không thể lưu dữ liệu vừa nhập và việc khôi phục có thể chưa hoàn tất; dữ liệu trên máy có thể chưa nhất quán.'
+          : 'Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.', 'error');
+        renderShell();
+        return;
+      }
+      const skippedNote = imported.skippedUnknownIds
+        ? ` Bỏ qua ${imported.skippedUnknownIds} mục không còn trong bộ từ hiện tại.`
+        : '';
+      toast((keptBlocks
+        ? 'Đã khôi phục tiến độ từ bản sao lưu cũ; cấu hình phiên học và danh sách từ khó trên thiết bị được giữ nguyên.'
+        : 'Đã khôi phục tiến độ từ bản sao lưu.') + skippedNote, 'success');
+      recordTelemetry('backup', 'import-ok', { progressRows: Object.keys(imported.progress || {}).length });
+      renderShell();
+    } catch (error) {
+      // The message is scrubbed before it is stored: a JSON error quotes the
+      // offending snippet of the learner's own file.
+      recordTelemetry('backup', 'import-error', null, error.message);
+      toast(`Import thất bại: ${error.message}`, 'error');
+    } finally {
+      event.target.value = '';
+    }
+  }
+
+  function resetProgress() {
+    if (!confirm('Xóa toàn bộ tiến độ flashcard, tiến độ cụm từ, yêu thích, chuỗi ngày, lịch sử học và danh sách từ khó trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.')) return;
+    clearActiveSession(); // A cleared profile must not leave a running session behind.
+    progress = ensureProgress({}, vocabulary);
+    favorites = new Set(); history = []; streak = { current: 0, longest: 0, lastDate: null };
+    flagged = new Set(); seenBadges = new Set();
+    phraseProgress = {};
+    phraseSession = null;
+    saveFlagged(flagged, storage);
+    saveSeenBadges(seenBadges, storage);
+    savePhraseProgress(phraseProgress, storage);
+    if (!persist()) {
+      // Writes are attempted store by store and may partially succeed, so the old
+      // values can still be in storage: report the failure instead of a success.
+      toast('Không thể xóa dữ liệu trên thiết bị này; dữ liệu cũ vẫn có thể còn trong bộ nhớ trình duyệt.', 'error');
+      renderShell();
+      return;
+    }
+    toast('Đã xóa dữ liệu học.', 'success');
+    renderShell();
+  }
+
+  document.addEventListener('keydown', event => {
+    // Shortcuts belong to the visible flashcard: from another view they would grade
+    // or replace the hidden session (and wipe, for example, an active search).
+    if (!prefs.keyboardShortcuts || view !== 'learn' || !session?.length) return;
+    if (!acceptsShortcutKey(event)) return;
+    const tag = event.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
+    if (event.defaultPrevented || (tag === 'BUTTON' && [' ', 'Enter'].includes(event.key))) return;
+    if (event.key >= '1' && event.key <= '4' && !answered && !revealed && question?.options) {
+      event.preventDefault();
+      const button = root.querySelectorAll('[data-option]')[Number(event.key) - 1];
+      button?.click();
+    } else if (event.key === ' ') {
+      event.preventDefault();
+      if (answered) advanceCard();
+      else if (firstLook) startFirstLookQuiz();
+      else if (!revealed) { revealed = true; renderFlashcard(root.querySelector('#content')); }
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (answered) advanceCard();
+      else if (firstLook) startFirstLookQuiz();
+      else root.querySelector('#submit-answer')?.click();
+    } else if (event.key.toLowerCase() === 'r') {
+      event.preventDefault();
+      repeatCurrent();
+    } else if (event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      if (session[0] && !session[0].match) toggleFlagged(session[0].vocab.id);
+    }
+  });
+
+  applyInterface();
+  renderShell();
+  recordTelemetry('boot', 'app-boot', { focusWords: deck.length, archived: archivedIds.size, phrases: phrases.length });
+
+  // Uncaught failures are the reason the log exists. The message is reduced to
+  // its kind by scrubTelemetryText, so a learner's text cannot be captured.
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('error', event => recordTelemetry('error', 'uncaught', null, event?.message));
+    window.addEventListener('unhandledrejection', event => recordTelemetry('error', 'unhandled-rejection', null,
+      event?.reason && (event.reason.message || String(event.reason))));
+  }
+
+  // Tra cứu owns the only expensive cold path left (a search index over every
+  // row, ~60 ms). Building it while the browser is idle moves that cost off the
+  // first click on the nav entry; a failure here is irrelevant, because
+  // renderSearch rebuilds the cache lazily if it is still missing.
+  if (!searchView.isSearchIndexBuilt()) {
+    const prewarm = () => { try { searchView.currentSearchIndex(); } catch { /* rebuilt on demand */ } };
+    const eligible = shouldPrewarmSearchIndex({
+      visibility: document.visibilityState,
+      deviceMemory: navigator.deviceMemory,
+      saveData: navigator.connection?.saveData === true
+    });
+    // Not eligible: the index is simply built on the first visit to Tra cứu.
+    if (eligible && typeof requestIdleCallback === 'function') requestIdleCallback(prewarm, { timeout: 3000 });
+    else if (eligible) setTimeout(prewarm, 1200);
+  }
+}
+
+if (typeof document !== 'undefined') {
+  const root = document.getElementById('app');
+  if (root) createApp(root).catch(error => console.error(error));
+}
+  

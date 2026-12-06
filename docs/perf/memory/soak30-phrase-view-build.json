@@ -1,0 +1,471 @@
+{
+  "environment": {
+    "browser": "Chromium 158.0.8127.0",
+    "node": "v22.22.3",
+    "platform": "linux",
+    "release": "6.1.158+",
+    "arch": "x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cpus": 2,
+    "totalMemoryMb": 3940,
+    "executable": "/tmp/chromium",
+    "note": "sandbox, not a device (DP-04)"
+  },
+  "parameters": {
+    "soakMinutes": 30,
+    "sampleSeconds": 60,
+    "papers": [
+      {
+        "id": "2025/thai-nguyen/so",
+        "search": "thai nguyen",
+        "kind": "MC, DOCX-derived"
+      },
+      {
+        "id": "2026/dak-lak/so",
+        "search": "dak lak",
+        "kind": "MC, DOCX-derived"
+      },
+      {
+        "id": "2022/binh-phuoc/so",
+        "search": "binh phuoc",
+        "kind": "HTML/OCR record"
+      }
+    ],
+    "maxQuestions": 80,
+    "snapshotMinutes": []
+  },
+  "examLatency": {
+    "method": "real mouse input (page.mouse.click); in-page: dispatchMs = click event timestamp to end of dispatch; frameMs = click event timestamp to the first animation frame after dispatch",
+    "papers": [
+      {
+        "id": "2025/thai-nguyen/so",
+        "kind": "MC, DOCX-derived",
+        "questionsInPaper": 70,
+        "nextQuestion": {
+          "turns": 70,
+          "dispatchMs": {
+            "n": 70,
+            "median": 0.8,
+            "p95": 1,
+            "min": 0.2,
+            "max": 1
+          },
+          "frameMs": {
+            "n": 70,
+            "median": 24.3,
+            "p95": 25.3,
+            "min": 8.1,
+            "max": 25.7
+          }
+        },
+        "answer": {
+          "turns": 70,
+          "dispatchMs": {
+            "n": 70,
+            "median": 4.4,
+            "p95": 5.4,
+            "min": 4,
+            "max": 10.5
+          },
+          "frameMs": {
+            "n": 70,
+            "median": 22.9,
+            "p95": 24.5,
+            "min": 5.7,
+            "max": 32.8
+          }
+        }
+      },
+      {
+        "id": "2026/dak-lak/so",
+        "kind": "MC, DOCX-derived",
+        "questionsInPaper": 55,
+        "nextQuestion": {
+          "turns": 55,
+          "dispatchMs": {
+            "n": 55,
+            "median": 1.2,
+            "p95": 1.6,
+            "min": 1,
+            "max": 2.3
+          },
+          "frameMs": {
+            "n": 55,
+            "median": 24.2,
+            "p95": 25.6,
+            "min": 7,
+            "max": 26.7
+          }
+        },
+        "answer": {
+          "turns": 55,
+          "dispatchMs": {
+            "n": 55,
+            "median": 4.9,
+            "p95": 6.5,
+            "min": 4.5,
+            "max": 6.8
+          },
+          "frameMs": {
+            "n": 55,
+            "median": 22.6,
+            "p95": 23.5,
+            "min": 7,
+            "max": 27.6
+          }
+        }
+      },
+      {
+        "id": "2022/binh-phuoc/so",
+        "kind": "HTML/OCR record",
+        "questionsInPaper": 66,
+        "nextQuestion": {
+          "turns": 66,
+          "dispatchMs": {
+            "n": 66,
+            "median": 0.3,
+            "p95": 0.5,
+            "min": 0,
+            "max": 0.9
+          },
+          "frameMs": {
+            "n": 66,
+            "median": 25,
+            "p95": 25.9,
+            "min": 7,
+            "max": 26.5
+          }
+        },
+        "answer": {
+          "turns": 66,
+          "dispatchMs": {
+            "n": 66,
+            "median": 0.4,
+            "p95": 0.6,
+            "min": 0.1,
+            "max": 1.6
+          },
+          "frameMs": {
+            "n": 66,
+            "median": 23.4,
+            "p95": 24.3,
+            "min": 6.2,
+            "max": 30.4
+          }
+        }
+      }
+    ],
+    "nextQuestionAll": {
+      "n": 191,
+      "median": 0.8,
+      "p95": 1.4,
+      "min": 0,
+      "max": 2.3
+    }
+  },
+  "soak": {
+    "minutes": 30,
+    "cycles": 1983,
+    "actions": 1983,
+    "clicks": {
+      "search": 661,
+      "examNavigate": 1983,
+      "examAnswer": 1082,
+      "learnSession": 661,
+      "learnOption": 9,
+      "learnExit": 660
+    },
+    "actionFailures": 0,
+    "actionFailureSamples": [],
+    "heapMb": {
+      "first": 42.37,
+      "last": 39.87,
+      "min": 39.25,
+      "max": 42.37
+    },
+    "slopeMbPerMinute": 0,
+    "samples": [
+      {
+        "minute": 0,
+        "heapMb": 42.37,
+        "dom": {
+          "documents": 1,
+          "nodes": 2586,
+          "jsEventListeners": 119
+        }
+      },
+      {
+        "minute": 1.02,
+        "heapMb": 39.25,
+        "dom": {
+          "documents": 1,
+          "nodes": 1179,
+          "jsEventListeners": 102
+        }
+      },
+      {
+        "minute": 2.01,
+        "heapMb": 39.31,
+        "dom": {
+          "documents": 1,
+          "nodes": 1548,
+          "jsEventListeners": 266
+        }
+      },
+      {
+        "minute": 3.02,
+        "heapMb": 39.37,
+        "dom": {
+          "documents": 1,
+          "nodes": 3588,
+          "jsEventListeners": 173
+        }
+      },
+      {
+        "minute": 4,
+        "heapMb": 39.34,
+        "dom": {
+          "documents": 1,
+          "nodes": 1548,
+          "jsEventListeners": 266
+        }
+      },
+      {
+        "minute": 5.01,
+        "heapMb": 39.42,
+        "dom": {
+          "documents": 1,
+          "nodes": 3588,
+          "jsEventListeners": 173
+        }
+      },
+      {
+        "minute": 6.01,
+        "heapMb": 39.47,
+        "dom": {
+          "documents": 1,
+          "nodes": 3558,
+          "jsEventListeners": 167
+        }
+      },
+      {
+        "minute": 7,
+        "heapMb": 39.46,
+        "dom": {
+          "documents": 1,
+          "nodes": 1548,
+          "jsEventListeners": 266
+        }
+      },
+      {
+        "minute": 8.01,
+        "heapMb": 39.53,
+        "dom": {
+          "documents": 1,
+          "nodes": 3588,
+          "jsEventListeners": 173
+        }
+      },
+      {
+        "minute": 9,
+        "heapMb": 39.53,
+        "dom": {
+          "documents": 1,
+          "nodes": 1548,
+          "jsEventListeners": 266
+        }
+      },
+      {
+        "minute": 10,
+        "heapMb": 39.56,
+        "dom": {
+          "documents": 1,
+          "nodes": 1179,
+          "jsEventListeners": 102
+        }
+      },
+      {
+        "minute": 11.01,
+        "heapMb": 39.58,
+        "dom": {
+          "documents": 1,
+          "nodes": 1179,
+          "jsEventListeners": 102
+        }
+      },
+      {
+        "minute": 12.01,
+        "heapMb": 39.68,
+        "dom": {
+          "documents": 1,
+          "nodes": 1179,
+          "jsEventListeners": 102
+        }
+      },
+      {
+        "minute": 13.02,
+        "heapMb": 39.68,
+        "dom": {
+          "documents": 1,
+          "nodes": 3588,
+          "jsEventListeners": 173
+        }
+      },
+      {
+        "minute": 14.01,
+        "heapMb": 39.67,
+        "dom": {
+          "documents": 1,
+          "nodes": 3588,
+          "jsEventListeners": 173
+        }
+      },
+      {
+        "minute": 15.01,
+        "heapMb": 39.68,
+        "dom": {
+          "documents": 1,
+          "nodes": 3588,
+          "jsEventListeners": 173
+        }
+      },
+      {
+        "minute": 16.01,
+        "heapMb": 39.71,
+        "dom": {
+          "documents": 1,
+          "nodes": 1179,
+          "jsEventListeners": 102
+        }
+      },
+      {
+        "minute": 17.01,
+        "heapMb": 39.72,
+        "dom": {
+          "documents": 1,
+          "nodes": 1179,
+          "jsEventListeners": 102
+        }
+      },
+      {
+        "minute": 18.01,
+        "heapMb": 39.7,
+        "dom": {
+          "documents": 1,
+          "nodes": 3588,
+          "jsEventListeners": 173
+        }
+      },
+      {
+        "minute": 19.01,
+        "heapMb": 39.71,
+        "dom": {
+          "documents": 1,
+          "nodes": 3588,
+          "jsEventListeners": 173
+        }
+      },
+      {
+        "minute": 20.01,
+        "heapMb": 39.73,
+        "dom": {
+          "documents": 1,
+          "nodes": 1179,
+          "jsEventListeners": 102
+        }
+      },
+      {
+        "minute": 21.01,
+        "heapMb": 39.69,
+        "dom": {
+          "documents": 1,
+          "nodes": 1548,
+          "jsEventListeners": 266
+        }
+      },
+      {
+        "minute": 22.01,
+        "heapMb": 39.69,
+        "dom": {
+          "documents": 1,
+          "nodes": 1548,
+          "jsEventListeners": 266
+        }
+      },
+      {
+        "minute": 23.01,
+        "heapMb": 39.73,
+        "dom": {
+          "documents": 1,
+          "nodes": 3588,
+          "jsEventListeners": 173
+        }
+      },
+      {
+        "minute": 24,
+        "heapMb": 39.8,
+        "dom": {
+          "documents": 1,
+          "nodes": 1548,
+          "jsEventListeners": 266
+        }
+      },
+      {
+        "minute": 25.01,
+        "heapMb": 39.83,
+        "dom": {
+          "documents": 1,
+          "nodes": 3573,
+          "jsEventListeners": 170
+        }
+      },
+      {
+        "minute": 26.01,
+        "heapMb": 39.83,
+        "dom": {
+          "documents": 1,
+          "nodes": 3575,
+          "jsEventListeners": 170
+        }
+      },
+      {
+        "minute": 27.01,
+        "heapMb": 39.81,
+        "dom": {
+          "documents": 1,
+          "nodes": 3588,
+          "jsEventListeners": 173
+        }
+      },
+      {
+        "minute": 28,
+        "heapMb": 39.82,
+        "dom": {
+          "documents": 1,
+          "nodes": 3588,
+          "jsEventListeners": 173
+        }
+      },
+      {
+        "minute": 29,
+        "heapMb": 39.84,
+        "dom": {
+          "documents": 1,
+          "nodes": 3558,
+          "jsEventListeners": 167
+        }
+      },
+      {
+        "minute": 30,
+        "heapMb": 39.87,
+        "dom": {
+          "documents": 1,
+          "nodes": 1179,
+          "jsEventListeners": 102
+        }
+      }
+    ],
+    "snapshots": []
+  },
+  "pageErrors": []
+}

@@ -127,6 +127,9 @@ jobs:
           python scripts/vocabulary_evidence_review.py --check
           python scripts/rc4_vocabulary_audit.py --check
           python scripts/audit_exam_provenance.py --check
+          python scripts/build_app.py --check
+          node scripts/check_app_modules.mjs
+          python3 scripts/graph_checks/module_graph_negative_controls.py
 
       - name: Run Python unit tests
         # Same declared dependency as ci.yml (tests/requirements.txt).
@@ -138,7 +141,7 @@ jobs:
       # audit-scripts.test.mjs is the round-10 audit-script regression suite; running
       # it here too keeps main-branch pushes on parity with the PR checks job.
       - name: Run static app logic, scoring and single-file tests
-        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/telemetry-api.test.js tests/telemetry-entrypoint.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs
+        run: node --trace-deprecation --test tests/static-app.test.js tests/critical-path-invariants.test.js tests/sec01-html-escaping.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/telemetry-api.test.js tests/telemetry-entrypoint.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs
 
       # Publish only the fully self-contained application file.
       - name: Stage standalone HTML

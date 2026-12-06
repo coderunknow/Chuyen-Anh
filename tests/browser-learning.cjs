@@ -52,6 +52,29 @@ async function captureFailureScreenshot() {
   }
 }
 
+// DEF-04 diagnostics. Waits for the priority session exactly as before (same
+// default timeout, same error); only on failure does it record the state that
+// decides whether the session is offered, then rethrow. Without this the
+// historical Firefox failure reported a bare timeout with no state.
+async function waitForPrioritySession(page, label) {
+  try {
+    await page.locator('[data-session="priority"]').waitFor();
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      url: location.pathname + location.search,
+      study: localStorage.getItem('chuyen-anh.study.v1'),
+      cefr: localStorage.getItem('chuyen-anh.cefr.v1'),
+      favorites: localStorage.getItem('chuyen-anh.favorites.v1'),
+      sessionKeys: [...document.querySelectorAll('[data-session]')].map(el => el.getAttribute('data-session')),
+      exerciseChips: [...document.querySelectorAll('.chip--exercise')].map(el => el.textContent.replace(/\s+/g, ' ').trim()).slice(0, 12),
+      priorityText: (document.querySelector('#priority-config') || document.querySelector('.priority-head') || document.querySelector('#content') || { innerText: '' }).innerText.replace(/\s+/g, ' ').slice(0, 400)
+    })).catch(evalError => ({ evalError: String(evalError) }));
+    console.error(`DIAG priority-session wait failed (${label}): ${JSON.stringify(state)}`);
+    throw error;
+  }
+}
+
+
 // Phase timings. R9-20 established that the suite's total time drifts by minutes
 // between runs on identical code, and that a slow run could not say *which*
 // scenario was slow. This records a timestamp at every `// ---- ` scenario banner
@@ -2662,7 +2685,7 @@ async function main() {
         await seedStreak();
         await seedStudy({ mc_en_vi: false, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: true, cloze: false, match: false, flashcard: false });
         await page.reload();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await startPrioritySession();
         await page.locator('#spelling-input').fill('definitely not the word');
         await page.locator('#spelling-input').press('Enter');
@@ -2673,7 +2696,7 @@ async function main() {
         // control: a first-pass correct answer in a fresh session extends it
         // (the queued practice turn after the miss is not a first pass).
         await page.locator('#exit-session').click();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await startPrioritySession();
         await page.locator('#spelling-input').fill(await page.evaluate(() => {
           const prompt = (document.querySelector('.prompt')?.innerText || '').trim();
@@ -2691,7 +2714,7 @@ async function main() {
         await seedStreak();
         await seedStudy({ mc_en_vi: true, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: false, match: false, flashcard: false });
         await page.reload();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await startPrioritySession();
         const wrongId = await promptWordId();
         const wrongOption = await page.evaluate(id => {
@@ -2705,7 +2728,7 @@ async function main() {
         assert.deepEqual(streak, { current: 1, longest: 9, lastDate: yesterdayKey() },
           `RT-04 wrong first selection must not extend the streak (saw ${JSON.stringify(streak)})`);
         await page.locator('#exit-session').click();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await startPrioritySession();
         const mcId = await promptWordId();
         await page.locator(`[data-option="${mcId}"]`).click();
@@ -2717,7 +2740,7 @@ async function main() {
         await seedStreak();
         await seedStudy({ mc_en_vi: false, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: false, match: false, flashcard: true });
         await page.reload();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await startPrioritySession();
         // A flashcard flips first, then offers the self-assessment buttons.
         await page.locator('#flip-card').click();
@@ -2727,7 +2750,7 @@ async function main() {
         assert.deepEqual(streak, { current: 1, longest: 9, lastDate: yesterdayKey() },
           `RT-04 self-assessed wrong must not extend the streak (saw ${JSON.stringify(streak)})`);
         await page.locator('#exit-session').click();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await startPrioritySession();
         await page.locator('#flip-card').click();
         await page.locator('#reveal-correct').click();
@@ -2757,7 +2780,7 @@ async function main() {
           }));
         });
         await page.reload();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await page.locator('[data-session="priority"]').click();
         await page.locator('#start-quiz').waitFor();
         await page.locator('#start-quiz').click();

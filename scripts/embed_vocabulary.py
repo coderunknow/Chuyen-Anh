@@ -21,7 +21,7 @@ def replace_embedded_data(html: str, data: object) -> str:
     matches = list(BLOCK.finditer(html))
     if len(matches) != 1:
         raise ValueError(f"Expected exactly one #vocabulary-data block; found {len(matches)}")
-    payload = json.dumps(data, ensure_ascii=False, indent=2).replace("<", "\\u003c")
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     match = matches[0]
     replacement = f"{match.group(1)}\n{payload}\n{match.group(3)}"
     return html[: match.start()] + replacement + html[match.end() :]

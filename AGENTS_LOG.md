@@ -2126,3 +2126,179 @@ Final state, stated precisely to avoid a self-referential chase:
 4. **Deliberately not done:** no `rerun-failed-jobs` (403 here), no assertion loosened, no test removed, no
    `continue-on-error`. The honest next step is a third run on a head that cannot affect the suite, and a fix in
    the harness only if the failure reproduces.
+
+## 2026-12-03 — Phase A implementation session (v1.1.0, branch `arena/fd7bda2b-chuyen-anh`)
+
+1. **Baseline and branch:** branch from `main` `2035df8`; read PR #102 planning docs (`c8f19fec`) under `/tmp/pr102/`; did not modify PR #102 or PR #90.
+2. **A2 a11y gate:** added `tests/a11y-wcag22-gate.cjs` and the blocking `accessibility` job. Contrast fixes (`--control-border`, Modern dark primary text) and ARIA fixes (`.card-cefr` role, favourite glyph `aria-hidden`) made in `index.html`. Re-run on Chromium 158.0.8127.0: PASS, 27 states, 0 violations, 31 incomplete recorded. Evidence: `docs/phase-a/evidence/a11y-wcag22-chromium.json`.
+3. **A1 mutation matrix:** `scripts/mutation_critical_paths.mjs` written. Harness defects fixed while validating it: copy missed root sources (now symlinked); M01 anchor; M10 no-op mutant; M33 disabled the write loop instead of the rollback; load-failure runs were counted as kills (now INCONCLUSIVE, verified with a removed negative control). Before (existing suites only): 16/29 killed. After (`tests/critical-path-invariants.test.js`, 19 tests): 29/29, 0 inconclusive. Evidence: `docs/phase-a/evidence/mutation-critical-paths-{before,after}.json`.
+4. **Wiring:** new suite added to `ci.yml`, `deploy.yml`, `scripts/release_artifacts.py`; readiness-checklist row updated (`19`, total `335/335`). `test_ci*.py` failed on the first attempt (three coverage checks); fixed by wiring, not by changing the checks. Re-run: 39 OK.
+5. **A5 privacy:** `PRIVACY.md` (vi + en) corrected to the actual telemetry purge behaviour (triggered only by accepted reports, at most hourly, no scheduler). Pinned by a test. Scheduler decision left to the user.
+6. **A3 perf:** `scripts/perf_protocol.mjs` (Node parse separate; median/p95; environment recorded; provisional budgets) and `docs/perf/PERF_BASELINE_PHASE_A.json` (10 runs). First two smoke attempts failed on wrong readiness selectors (`#search-field` is inside the Search view; readiness now uses `[data-view="search"]`) and on a missing output directory. Final run `rc=0`.
+7. **Chromium browser suites:** `tests/run-browser-suites.sh` after the a11y changes — `DONE rc=0` (learning, exams).
+8. **Node and Python:** Node main group 338/338, shard/workflow group 31/31 (with `yaml` on `NODE_PATH`), telemetry 23/23. Python `discover -s tests -p 'test_*.py'` 360 OK, 9 skipped. Exam archive 5 OK (venv with `scripts/exams/requirements.txt`; the first run failed on a missing PyMuPDF, now installed).
+9. **Firefox shard 3 (`46583868042`):** still unexplained. Code inspection: 19 fixed `waitForTimeout` sleeps in lines 1554–2347 and no engine branch. Logs and artifacts unreachable from this sandbox. Not rerun as a fix; not loosened.
+10. **A6:** `HANDOFF_NEXT_AGENT.md` marked superseded with a current pointer; `DESIGN_LOG.md` and this log appended. `AGENT.md` and `CHANGELOG.md` not modified. Full read of `DESIGN_LOG.md` was not completed (recorded in its entry).
+11. **Not done:** manual screen-reader and device checks; Firefox and WebKit locally; Android; per-turn and 30-minute measurements; scheduled telemetry purge; any PR-level CI result (pending at the time of writing).
+
+## 2026-12-03 — PR #103 review round: verified fixes and two self-caught errors
+
+1. **Review inputs:** CodeRabbit (check passed; seven inline findings), Codex (`Failed`, usage limit), Copilot (quota exhausted, no review), Qodo (paused, trial ended). Only CodeRabbit produced findings. Full text was read and each finding checked against the code before any change.
+2. **Fixed:** settle timing (included the quiet period; timeouts marked incomplete and excluded); heap budget `unavailable` for missing samples; alpha compositing for control borders and toggle fills; browser launch inside the protected scope; UI/theme label re-applied before every audit; focus check rejects transparent outlines and unchanged shadows, with a known-bad control; telemetry retention wording now describes the hourly cleanup bucket.
+3. **Self-caught error 1:** the new focus check failed every control. Cause: my colour parser handled only `rgb()`/`rgba()`, but Chromium 158 returns `color(srgb … / a)`. Found by printing the computed outline for the first twelve Tab stops. Fixed in the probe; the app was not changed.
+4. **Self-caught error 2:** my first `privacy` assertion forbade the corrected English sentence (it matched a prefix of the new text). Narrowed to the one false phrase, the Vietnamese "bị xóa tự động".
+5. **Metric correction:** the search settle clock excluded the 50 ms quiet period. The corrected baseline is `docs/perf/PERF_BASELINE_PHASE_A.json` (search warm median 63.1 ms, not 3.3 ms). Entries above that quote 3.3 ms are superseded by this one; they are not edited.
+6. **Re-verified locally:** gate PASS (27 states, 0 violations, 31 incomplete, minimum non-text 4.59:1, positive control 4/4); `critical-path-invariants` 19/19; `static-app` 151/151; CI-gate coverage 39 OK; perf regenerated (rc 0, all budgets within).
+7. **Not done:** no rerun-as-fix; Firefox shard 3 cause still unproven (it passed on `4af22ea`); no manual checks; no scheduled purge; no change to `APP_VERSION`, `DEPLOY_HOLD`, `AGENT.md`, `CHANGELOG.md`, PR #90 or PR #102.
+
+## 2026-12-03 — PR #103 CI check: Firefox shard 4 red on `d564141` (not fixed)
+
+1. Checks on `d564141` (run `47028583473`): all green except `browser (firefox shard 4)` (job `143987549496`, step "Run browser shard (firefox part 4)" failed after about 6.5 minutes; job limit 9 minutes).
+2. Tried the sources in order: failed-step log (`gh run view --log-failed`) → `EOF` from the results receiver; check-run annotations → only the workflow's shard-map messages (capped at 10); artifact `browser-log-firefox-part-4` (705 bytes) → `EOF` from the blob host. None contains the assertion. Not retried.
+3. Verified the change set does not touch the shard's code: `git diff --quiet 4af22ea d564141 -- index.html tests/browser-learning.cjs tests/browser-exams.cjs tests/run-browser-suites.sh` passes.
+4. Recorded in `DESIGN_LOG.md` (same date, separate entry) and in `docs/phase-a/PHASE_A_REPORT.md` §10 with the job URL. No rerun, no loosened assertion, no `continue-on-error`.
+5. Next step for a maintainer: open the job link on GitHub, read the failing assertion, and decide whether the fix belongs in the harness (only if reproducible) or is an environment issue.
+
+## 2026-12-03 — PR #103 CI: Firefox shard 4 green on `59e711b` (intermittent, not fixed)
+
+1. Run `47029545011` on `59e711b`: all 17 checks passed, including `browser (firefox shard 4)`. No rerun was used; this run followed a documentation-only push.
+2. The shard's code is unchanged between `d564141` (failed, run `47028583473`) and `59e711b` (passed), so the failure is intermittent in observed runs. The cause is still unidentified, and the PR body and report say so.
+3. Verdict unchanged: `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — A3 per-interaction Learn latency added to the perf protocol
+
+1. `scripts/perf_protocol.mjs` now times a scripted Learn session in-page: session open (click to first actionable control) and each interaction click (intro, answer, flip, next) to the next valid control. 10 interactions per run.
+2. Selectors came from live exploration (`#start-quiz` / `.first-look button`, `[data-option]`, `#flip-card`, `#next-card`). A first version assumed an intro is followed by an answer on every card. The trace showed intro recurs before each card, so the successor map was corrected before the baseline run.
+3. Baseline regenerated (10 runs, Chromium 158): session open median 22.4 ms (p95 45.4); Learn step median 10.9 ms (p95 25.9, n=100); no errors. All nine budgets within. Node and browser series also re-measured; the README table and report §4 were updated to match.
+4. Scope limits recorded: DOM-state proxies only, new-card sessions only, Exam turns and 30-minute memory growth still not measured.
+5. Local check used a temporary symlink of `playwright-core` into the gitignored `node_modules`; removed afterwards.
+
+## 2026-12-03 — User decisions: keep corrected privacy text; tighten the gibberish gate
+
+1. **Telemetry retention:** user chose to keep the corrected privacy text. No scheduled purge is added.
+2. **Gibberish gate:** user chose to tighten it. `gradeExamEssayRubric` now flags (a) ASCII-only 12+ word responses with no common English function word, and (b) 100+ word responses with unique-word ratio ≥ 0.95. Non-ASCII responses skip (a).
+3. **Calibration (not from the test fixtures):** random 12-word vocabulary lists lack a function word 90% of the time. Real ASCII English sentences of 12+ words lack one 23 of 975 times, mostly list-like technical lines. Real 100-word windows reach at most 0.98 unique, p99 0.88. The first candidate used sliding 30-word windows; it was dropped because markdown tables produced false high-diversity windows.
+4. **Tests:** `critical-path-invariants` 22/22 (M23b–d added). `exam-scoring` 63/63, `core-invariants` 11/11, `static-app` 151/151.
+5. **Known impact:** list-like English answers with no function word now score `incorrect` (`not-prose`). This is a grading change. It is recorded in PHASE_A_REPORT §8.
+6. **Not done:** no rerun of the mutation matrix or the browser suites for this change; no change to `APP_VERSION` or `CHANGELOG.md`.
+
+## 2026-12-03 — Planning package rev 2: documents, evidence, and checks
+
+1. **Documents revised:** ROADMAP (rewritten), PRODUCT_SPEC (§8 decisions summary; FR-3.7/3.8, FR-4.7, FR-5.13, FR-7.2, new FR-8 data safety), CONTENT_QUALITY_PLAN (§12 external exams with candidate-source table; `school` as proposal), ARCHITECTURE (planned-file labelling, answer 77 scope), RISK_REGISTER (rows revised; R-23–R-29 added), UX §6.5 (prototype results), PERFORMANCE §1.3 (committed Phase A baseline cited), DECISIONS_PENDING (rev 2 entries).
+2. **Evidence:** `evidence/REQUIREMENTS_TRACEABILITY.md` (80 answer rows; 2–38 and 80 marked unavailable, DP-20). `evidence/check_planning_package.py` (read-only cross-document checks).
+3. **Corrections found during checks:** stale "Phase 1 planning only" status lines; bare file names; `test_ci_workflow_integrity` extension; a service worker described as present (it is planned for B1); a cold-ready figure that differed from the committed baseline (832 ms median in `docs/perf/PERF_BASELINE_PHASE_A.json`; 1121.5 ms in an earlier run, now both cited).
+4. **Checker result:** 0 errors; 1 warning (planned `service-worker.js`). Fault-injection on a copy confirmed the checker catches a missing DP ID, missing R ID, dropped traceability row, and broken link.
+5. **Not done:** no usability study, no screen-reader run, no low-end device measurement (DP-04), no hosted CI check of the new documents. TECHNICAL_DEBT_AUDIT and ARCHITECTURE received only targeted edits in this pass, not a full line-by-line rewrite.
+6. **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — Hosted `checks` failure on 7af810b: stale test count
+
+1. **Hosted result:** run `47038950723` (head `7af810b`): `checks` failed. All 16 browser shards and `accessibility` passed, including firefox shard 4 that failed on `d564141`. The job log is not reachable from the sandbox.
+2. **Local reproduction (07208d0, same code):** static-app suite 261/261; mutation matrix 29/29; data `--check` scripts all pass; shard and telemetry suites pass; Python discovery 359 OK plus 1 failure.
+3. **Cause:** `tests/test_ci_gate_coverage.py::test_the_readiness_checklist_and_the_workflows_describe_the_same_suites` — `critical-path-invariants` declares 22 tests (M23b–d added in `7af810b`); the readiness checklist still said 19 and the Node total 335.
+4. **Fix:** checklist count corrected to 22 and total to 338/338 (`audit/v100/FINAL_READINESS_CHECKLIST.md`); `docs/phase-a/PHASE_A_REPORT.md` suite count corrected to 22. No test loosened.
+5. **Result after fix:** `test_ci_gate_coverage` 9/9 OK; Python discovery 360 OK, 9 skipped.
+6. **Not verified:** hosted CI on the new head (queued at time of writing); the full Node `tests/*.test.js` run was not repeated after this fix.
+
+## 2026-12-03 — Planning revision 3: audit, roadmap task register, checker
+
+1. **Scope:** planning documents only (`docs/v1.1.0/`). No production file, exam data, scoring, workflow, tag, release or deployment changed. PR #90 and PR #102 untouched.
+2. **Audit probes:** `docs/v1.1.0/evidence/audit/audit_probe.py` (read-only). `repro_import_validation.mjs` reproduces DEF-01 (one malformed entry for an unknown word rejects a backup; a valid-state unknown entry is accepted). The exam timer model has no UI call site (DEF-02).
+3. **Traceability:** `docs/v1.1.0/evidence/REQUIREMENTS_TRACEABILITY.md` has one row per answer 1–80 plus four extra entries (ENG-PRIORITY, D>C>A, PR90, VERSION). Answers 2–38 and 80 are UNAVAILABLE; 58, 63, 66, 70 are mapped.
+4. **Checker:** `check_planning_package.py` — status comparison made case-insensitive; bare filenames replaced with full paths. Result: 0 errors, 1 warning.
+5. **CI check:** run `47049796648` on `662362c`: 16 of 17 jobs succeeded; webkit shard 3 cancelled at "Install webkit for Playwright" (job `144058549489`). Cause not established.
+6. **Not done in this revision:** the audit is partial (see TECHNICAL_DEBT_AUDIT §9.2); the other eight documents received targeted edits only; no prototype for flows other than exam setup (UX-01); no hosted run of the new head beyond the one listed above.
+7. **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — Revision 4: owner answers 39–79 applied; citation and class corrections
+
+1. **Source:** `docs/v1.1.0/evidence/OWNER_ANSWERS_RECORD.md` (verbatim answers). Traceability regenerated from it: 87 rows (answers 1, 2–38 unavailable, 39–80; clarifications; extras). Answer 80 is UNANSWERED, not unavailable.
+2. **Roadmap:** §15 rewritten with the Why, Class and Answers fields; IDs kept; new tasks ACC-01/02, SY-05/06/07, EX-04–09, CQ-06/07, UI-01, GM-04, PERS-01, PL-06, ARCH-01, TS-01, AR-03, DOC-01/02. Critical path and parallel work stated.
+3. **Class definitions:** §7 now has Mandatory-gated (sync, IELTS, TOEFL, VSTEP), Optional, Post-release. The old "release-optional, moves to v1.1.x" rule was removed for in-scope work, because it conflicts with the standing instruction. DP-19 recommendation changed accordingly; the owner still decides E1–E3 and D5.
+4. **Citations corrected:** answer 41 (native multi-platform), 45 (delegated), 49 (delegated), 40D, 44, 52, 58 (now traced), 64 (deletion rule). Overclaims removed: `.msi` in the Release by default; portable build as an owner requirement; Android as the owner's priority.
+5. **Checker:** answer 80 now checked for UNANSWERED. Result: 0 errors, 1 warning (planned service-worker file).
+6. **Not done:** no product code, data, scoring or workflow change; no prototypes, benchmarks or device tests in this revision; DP-29 to DP-32 unanswered or interpretations pending owner confirmation; the other documents received citation and class fixes only, not full rewrites.
+7. **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — Revision 5: DP-31/DP-32 confirmed; consistency pass; local branch realigned
+
+1. **Owner confirmations recorded** in `evidence/OWNER_ANSWERS_RECORD.md` and `DECISIONS_PENDING.md` (DP-31, DP-32, with the stated limits). Answer 80 and clarifications 1–3 remain unanswered.
+2. **Consistency fixes:** `.msi` and portable removed as stated requirements from ARCHITECTURE, PRODUCT_SPEC, ROADMAP (D3, M4, acceptance), DECISIONS_PENDING; "under DP-19" wording replaced with the owner instruction; a label legend added to four documents; TD audit §9.3 gives each finding a kind, acceptance and release gate.
+3. **Matrix:** rows 41, 54, 64, 66 corrected by direct edit. The generator script used for revision 4 was no longer present in this sandbox, so the committed matrix was edited rather than regenerated.
+4. **Local repository state:** the local branch had been recreated from `main` (`2035df8`), so the PR's commits were absent locally while the working tree held the planning files. Verified that all 43 PR-branch files exist locally, identical except the five files edited in this revision. Ran `git reset --mixed FETCH_HEAD` to `38edfbc`; the working tree was not discarded. Phase A files were not modified.
+5. **Checker:** 0 errors, 1 warning (planned service-worker file).
+6. **Not verified in this revision:** no new prototypes, benchmarks or device tests; criterion 2 (labelling) is applied to the four main documents and the matrix, not every sentence of the other documents.
+7. **Verdict unchanged:** `PHASE A IMPLEMENTED — NOT MERGE-READY`.
+
+## 2026-12-03 — v1.1.0-dev1 MC4 leakage failure on 6135852: detector mismatch, root cause and fix
+
+1. **Failure:** hosted run `47138745471` on `6135852` failed in `checks` at the rc7 leakage assertion. Vocabulary 6616 (`non-profit`), MC4 distractor `mới hình thành, non trẻ`.
+2. **Root cause (test detector, not production):** the test's `leaksAnswer` matched any ASCII token of three letters or more. The Vietnamese syllable `non` ("young") therefore matched the English headword. Production masking (`maskAnswerInPrompt`, rc7 rule, DESIGN_LOG) masks only constituents of four letters or more for multi-token headwords, and that rule never prints the distractor's `non` as an answer. Production did not leak the answer.
+3. **Evidence:** reproduction (3 of 3000 draws). Random sweeps (265,390 and 3,184,680 calls) found no flags, so they cannot measure this class. Exhaustive enumeration over 664 real candidate pairs found five flags, all short constituents: 554→578, 6616→3343, 6616→4071, 6616→4417, 6947→5008. Comparison over 9,516 real surfaces: old rule 5 flags, new rule 0 flags, and no surface lost.
+4. **Fix:** the test detector is now the top-level `leaksEnglishAnswer`, aligned with the documented masking rule: a multi-token headword is checked at four-letter constituents; a single-token headword in regular inflections at three letters or more; the headword as a contiguous phrase is always a leak; folded Vietnamese syllables are excluded. No exception keyed to id 6616. Production code and data unchanged.
+5. **Tests added (8):** id 6616 exact condition; 11 positive controls; 10 Vietnamese negative controls; inflections; MC4 correct-option uniqueness and duplicate prevention for 6616. Negative control: with the old three-letter rule restored in a temporary copy, the 6616 and Vietnamese-control tests fail (2 failures); the copy was deleted.
+6. **Readiness count:** the new tests moved `static-app` from 151 to 156. `scripts/readiness_counts.py --write` regenerated the checklist; only that count changed. The Python `test_ci_gate_coverage` check then passed.
+7. **Local results:** Node 356/356 (was 348); mutation matrix 29/29 killed; `build_app.py --check` OK; module check 27/27; Python 360 run, OK, 9 skipped.
+8. **Limits:** the detector does not cover stem relatives (`photocopy` for `photocopier`); the old rule did not either, so this is not a regression. DEF-05 CI wiring of `readiness_counts.py --check` is still pending.
+
+## 2026-12-04 — Phase A completion pass: status, evidence, and what remains open
+
+1. **Scope:** PR #103 only. No merge, tag, release, deployment or `main` change. `APP_VERSION` and `DEPLOY_HOLD` unchanged. PR #90 and PR #102 not touched.
+2. **SEC-01:** `highlightMatch` sentinel defect fixed (control characters in stored text created stray `<mark>` tags). All 31 `innerHTML` sites classified in `docs/phase-a/sec01-innerhtml-register.json`; one `outerHTML` sink found by the static check and classified. Register enforced by test with negative controls. Hostile-payload tests added for the exam Markdown renderer.
+3. **DEF-04 (BLOCKED):** root cause not established. Hosted run data read through the API: `browser (webkit shard 3)` cancelled during the Playwright install step with no other failing job and no newer run; its browser-log artifact was never uploaded (the upload is of a file written only by the test step). Firefox shard 4 failure on `d564141`: log blob host unreachable from the sandbox (`curl` exit 35). CI now keeps an install log uploaded on every outcome; no retry, timeout or `continue-on-error` added. Pinned by `tests/test_def04_install_log.py`.
+4. **PERF-01:** `scripts/perf_trace_startup.mjs` added. Attribution: `ParseHTML` self-time was the largest cost (about 354 ms of a 1129 ms ready window, median, 50 runs). Cause: the vocabulary and phrase data were shipped pretty-printed (indent 2), so the parser scanned about 4 MB of whitespace. `scripts/build_app.py` now embeds the same parsed data in compact form. Parsed values verified equal to the source files. Result: `ParseHTML` −18.2%, ready window −5.6%, payload −15.8%, same host and browser, five interleaved rounds (`docs/perf/PERF_TRACE_STARTUP_PHASE_A.json`). Not the 20% aim on the window.
+5. **DEF-01 and DEF-05:** DEF-01 revalidated (stale ID with invalid state accepted and counted; in-deck malformed still rejected). DEF-05: Node readiness counts regenerated with `readiness_counts.py --write`; Python total corrected to 364 (the checker enforces it exactly).
+6. **Verification:** Node 362/362 (CI groups), telemetry 23/23, shard and workflow 31/31, workflow-injection scan clean, mutation 29/29, module check 27/27, build check, Python full suite, browser learning and exams PASS on Chromium 158 (offline `file://`, WCAG 2.1 AA axe), WCAG 2.2 AA gate PASS (27 states). Firefox and WebKit not run locally.
+7. **Not done:** `createApp` decomposition; exam interaction latency; 30-minute session memory; browser-level hostile tests for closure-internal sites; manual screen-reader and touch-target layers; dependency validation beyond link and evaluate.
+8. **Verdict:** `PHASE A NOT COMPLETE — PARTIAL` (`docs/phase-a/PHASE_A_REPORT.md` §12). Supersedes the earlier `NOT MERGE-READY` wording in §9 for the current head.
+
+## 2026-12-04 — Phase A completion pass (continued): SEC-01 register evidence, exam hostile suite, learner-import commit extraction
+
+- **Type: SECURITY (runtime coverage), REFACTOR (behaviour-preserving), and DOCUMENTATION CORRECTION.**
+- **SEC-01.** `tests/browser-exam-hostile.cjs` drives exam sinks with hostile payloads: the archive province select, the card list, detail Markdown, and the learner-typed practice response. Positive run PASS on Chromium; negative control (escapeHtml disabled) fails with `exam card list: a payload executed`. The register now records each sink's data trust level and verification: 6 runtime-verified, 10 classified by reading only (named), 16 static with no learner or stored text. No full-coverage claim.
+- **Correction.** The header of `tests/browser-hostile-input.cjs` claimed exam coverage in `browser-exams.cjs`. Grep found no hostile-input assertion in `browser-exams.cjs` or `browser-learning.cjs`. Header corrected.
+- **Refactor.** The learner-import commit (staging, ordered saves, all-or-nothing commit, outcome) moved from the `createApp` closure to `src/app/storage/learner-import.js`. The write order and staging are unchanged; the user-visible toasts are kept. `tests/learner-import.test.mjs` (5 tests) includes a negative control that ignores the commit result (3 fail). Three static-source tests that matched the moved text were rewritten to check the same wiring in the new location; they still fail if the phrase write is removed.
+- **Verification.** Node 424 pass, 0 fail. Python 360 OK. Mutation 29/29. Injection scan clean (pinned `yaml` parser via `NODE_PATH`; without it the scanner refuses to pass, as designed). Lint exit 0. Build `--check` matches. Module graph: 29 modules, 7 reviewed cycles. Chromium browser shards PART 1–5 exit 0.
+- **Not verified.** Firefox and WebKit not run locally. No device measurement.
+
+## 2026-12-04 — Phase C continuation on PR #103: DEF-05 row, SEC-01 settings coverage, CI install step
+
+1. **Starting point.** Branch `arena/fd7bda2b-chuyen-anh`, remote head `dc72d96` (hosted run `47321640132`, 17/17 green). Uncommitted: lint narrowing, readiness rewrite, learn-flow suite, CI wiring.
+2. **Readiness row (DEF-05).** The generator stated the measured pass count (357) instead of the collected total (360) that `discover` runs, and two file-reading tests failed against the row. Fixed in `scripts/readiness_counts.py`: the row states the collected total; the PASS total is measured plus the reading tests, which `--check` runs against the file. Repository root is now on `sys.path`, so a script run collects the same 360 tests as CI; without it a failed import of `test_exam_archive_embed` was counted as a test (358). Local result: `--check` exit 0 on repeated runs; `discover` 360 OK.
+3. **SEC-01 learn/settings suite.** `tests/browser-sec01-learn-hostile.cjs` now also drives the settings flagged-word list (register site 24). Chromium positive run exit 0; negative control (escaper disabled) exit 1 with `a payload executed`. Wired into `tests/run-browser-suites.sh` (default and Part 5) and asserted by `tests/test_ci_workflow_integrity.py`.
+4. **Build output.** `src/app/i18n/english-ui.js` and `src/app/exam/history.js` changed, so `index.html` was stale; rebuilt with `scripts/build_app.py`. Effective `EN_UI_TRANSLATIONS` map compared by evaluating the committed and current modules in Node: 710 keys, 0 differences.
+5. **Commit `4b0fa19`, pushed.** Hosted run `47338212253`: all 16 browser and accessibility jobs passed (Chromium, Firefox and WebKit shards 1–5, including Part 5 with the new suite); `checks` failed at `Check readiness checklist counts (DEF-05)`. Raw job logs were unavailable (blob host unreachable); annotation reads `exit code 1`. Reproduced locally with the system `python3`: `No module named fitz`, so the archive suite failed inside the generator. My earlier local runs used the venv on `PATH` and did not match CI.
+6. **Commit `0f5e8d6`, pushed.** Installs `scripts/exams/requirements.txt` into the checks job's interpreter immediately before the readiness check. Verified: `ci.yml` parses; step order checked; `test_ci_gate_coverage` and `test_ci_workflow_integrity` 39 OK. Hosted verification of this head is pending at the time of this entry.
+7. **Local gate notes.** `checks.sh` on the working tree: lint 0, build check 0 after rebuild, mutation, injection, telemetry, module checks 0. Two steps (`exam_provenance`, `static_group`) recorded exit 1 while my interrupted tool call was still signalling child processes; rerun alone they exit 0 (`static_group` 341 pass, 0 fail). These are not claimed as clean first-run results.
+8. **Not verified.** Hosted `checks` job at `0f5e8d6` (pending). Firefox/WebKit locally (no binary). Device measurements (DP-04). Sync, storage fault injection and PERF-01 end-to-end interaction latency remain open.
+
+### Addendum (same date): hosted results for the readiness-gate fixes
+
+- **Head `0f5e8d6`** (run `47339789452`): `checks` failed at the DEF-05 readiness step. Reproduced with `CI=true`: `workflow-injection-scan.test.mjs` needs the pinned `yaml` parser under `CI=true`, which the readiness step did not expose. Fixed in `02b2d27` (step installs `yaml@2.9.1` into `RUNNER_TEMP` and exports `NODE_PATH`).
+- **Head `02b2d27`**: a clean clone with `CI=true` and the parser failed the readiness check on the Node row. Cause: the injection suite runs 22 tests under CI and the row said 20. Fixed in `1ce61f8`: the row is generated under CI conditions (Node 426/426), and `test_ci_gate_coverage.py` counts conditional declarations `(yamlParse ? test : test.skip)(...)` as declared tests, which makes the detector stricter.
+- **Head `1ce61f8`** (run `47342462759`): **17/17 success**, including all `checks` steps and all 15 browser shards on Chromium, Firefox and WebKit. A fresh clone at `1ce61f8` with `CI=true` passed `readiness_counts.py --check` (exit 0).
+- **Local, not claimed as CI:** `discover` 360 OK with 9 parser-dependent tests skipped in this shell (no `yaml` on the system interpreter); the CI run has the parser and passes them.
+- **Docs.** `docs/phase-a/PHASE_A_REPORT.md` §12 and §12.5, and `docs/v1.1.0/ROADMAP_V1.1.0.md` (current head and Phase A status line), updated to `1ce61f8`. Verdict unchanged: `PHASE A NOT COMPLETE — PARTIAL`.
+
+### Phase C mandate: sink 11, exam latency, 30-minute soak (2026-12-04)
+
+Commits on `arena/fd7bda2b-chuyen-anh`: `bdf2cef` (sink 11 suite, register, learn assertion, wiring), `cc57b8c` (soak script and results). Verdict unchanged: **PARTIAL**.
+
+1. **SEC-01 sink 11 driven.** `tests/browser-sec01-ambiguous-hostile.cjs` seeds a due review card and a mastered card, archives every other word in the served copy, and runs the `priority` session with `fill_vi` only. A learner-typed hostile answer reaches `ambiguousPanelMarkup` and is shown as text. Positive run exit 0; negative control (`SEC01_AMBIG_NEGATIVE_CONTROL=1`) exit 1, `a payload executed`.
+2. **Learn suite extended.** `tests/browser-sec01-learn-hostile.cjs` now asserts the new-word introduction card (sink 7). Positive exit 0; negative control exit 1.
+3. **Register.** Sinks 7, 10, 11, 12 and 24 changed from `static NOT RUNTIME` to `runtime`, each naming its suite and negative control. Summary recomputed: 11 runtime-verified, 16 static-reasoned, 5 static-not-runtime (of 32). `tests/sec01-html-escaping.test.js` 14/14.
+4. **Wiring.** Suite added to `tests/run-browser-suites.sh` (Part 5, and the full run), `tests/test_ci_workflow_integrity.py` and the `ci.yml` comment. Gate-coverage and workflow-integrity tests: 39 OK.
+5. **Exam soak (`scripts/perf_exam_soak.mjs`).** Measures exam answer latency in-page (synchronous handler and next two frames) and runs a mixed loop for a set time, sampling JS heap after forced GC. Two harness bugs were found and fixed before the measured run: a disabled Next button caused 30-second waits, and learn sessions were never exited, so the learn cycle did nothing. A smoke run with 0 failures came before the measured run.
+6. **Measured run** (`docs/perf/PERF_EXAM_SOAK_PHASE_A.json`, sandbox Chromium 158, 2 vCPU, not a device): 40 answers, synchronous median 4.8 ms, next frame median 10.4 ms (p95 11.6 ms). 30-minute soak: 1,858 cycles, 0 action failures, 0 page errors. Heap after GC 39.2 MB (minute 1) to 48.1 MB (minute 30), +0.29 MB/min, no plateau. Cause not established. Exam next-question latency not measured (0 turns).
+7. **DEF-04 re-check (`api.github.com` metadata only).** Run `47028583473` firefox shard 4 failed in its test step; run `47049796648` webkit shard 3 cancelled at `Install webkit for Playwright`. Logs unavailable; cause not established.
+8. **Hosted CI.** Code head `87dfc4f` (run `47362778306`): 17/17 success. Superseded intermediate head `cc57b8c` (run `47362566806`) was in progress when `87dfc4f` was pushed.
+9. **Not done in this turn:** `createApp` decomposition; A5 storage, rollback and multi-tab audit; PERF-01 trace decomposition for the new head; 5 static-not-runtime sinks (13, 15, 22, 23, 26).
+
+## Phase A mandate continuation (2026-12-05): CI gate hardening, exam latency, memory attribution
+
+1. **CI (`a132731`).** Per-engine Playwright cache, bounded install (5 minutes), broader path filter; `tests/test_ci_gate_coverage.py` extended. Hosted run `47476218903`: 17/17 jobs success, including WebKit shard 3 (which cancelled at install in `47049796648`). One passing run. Cache and bound not proven to fix the historical stall.
+2. **Review threads.** Resolved 7 CodeRabbit threads: 3 addressed by `08e24f7` (PRIVACY hourly-bucket wording, alpha-0 border, transparent outline) and 4 earlier-fixed threads confirmed outdated.
+3. **Exam latency (`scripts/perf_exam_soak.mjs`, real mouse input).** Three papers, 191 next-question and 191 answer turns, 0 page errors. Next-question handler dispatch median 1.1 ms; answer dispatch 0.6–6.5 ms; first frame after click ~21–23 ms. The old record (`cc57b8c`, synchronous 4.8 ms) used a different method and is retained under `supersedes`.
+4. **Memory attribution.** 12-minute soak: heap slope +0.23 MB/min; DOM counters rise, but they were read without a forced GC. Probes with forced GC return navigation (60 view changes × 4 rounds) and exam (25 cycles × 3 rounds) to baseline (1,924 and 1,277 nodes). The minute-11 snapshot still holds 46,366 detached DOM nodes (about 205 copies of the search shell). One retainer chain: `DevTools console` global handle → detached `#search-field` → `.search-tools` → `#content`. Not established whether the old shells chain to one another inside the page. The `renderFlashcard` / learn-card hypothesis is not supported by the attached DOM (one card rendered at a time). Learn workload not tested with forced GC. Open.
+5. **Tooling.** `scripts/heap_snapshot_diff.mjs`: detached-DOM count from the `detachedness` field, top detached names, and `--retainer-of` (shortest strong path from the GC root). An earlier retainer search found nothing because the regex was case-sensitive; corrected.
+6. **Not done:** `createApp` decomposition; A5 storage, rollback and multi-tab audit; SEC-01 sinks 13, 15, 22, 23, 26; A2 accessibility items; G build check beyond `index.html`; PR body sync (this entry is current as of the pushed head at the time it was written).

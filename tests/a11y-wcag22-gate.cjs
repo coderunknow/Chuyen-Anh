@@ -1,0 +1,398 @@
+// WCAG 2.2 AA release gate for the core flows: learning, exam setup/execution/review
+// and settings. Runs in CI as the blocking `accessibility` job and locally with:
+//
+//   npm install --no-save --package-lock=false playwright-core@1.55.1 axe-core@4.14.0
+//   BROWSER_EXECUTABLE=/path/to/chromium node tests/a11y-wcag22-gate.cjs
+//
+// What this gate proves, and what it does NOT prove:
+//   * axe-core 4.14 with the tag set wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa
+//     (wcag22aa is the target-size rule, 24x24 CSS px) on every core state, in
+//     light and dark themes, for both interfaces (Classic and Modern);
+//   * non-text contrast of form-control boundaries and the toggle track (WCAG 1.4.11),
+//     which axe 4.14 does not evaluate, measured from computed styles;
+//   * keyboard-only traversal without a trap, with a visible focus indicator on
+//     every stop;
+//   * reflow at 320 CSS px (no horizontal overflow) and reduced-motion behaviour;
+//   * a positive control: the same runner must report known-bad markup, so the
+//     gate cannot pass because the probe is broken.
+// It does NOT prove WCAG conformance. Screen-reader output, focus-appearance
+// (2.4.11) against every theme, and device behaviour are verified manually and
+// recorded in docs/v1.1.0-phase-a/ACCESSIBILITY_VERIFICATION.md.
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const playwright = require('playwright-core');
+const { measureRenderedContrast } = require('./a11y-rendered-contrast.cjs');
+
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const INDEX_HTML = fs.readFileSync(path.join(__dirname, '../index.html'));
+const REPORT_DIR = process.env.A11Y_REPORT_DIR || '';
+const report = { tool: 'axe-core', axeVersion: null, tags: WCAG_TAGS, states: [], nonText: [], keyboard: [], reflow: [], reducedMotion: [], positiveControl: null, incompleteTotal: 0, renderedContrast: [] };
+
+async function launch() {
+  const engine = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
+  const type = playwright[engine];
+  if (!type) throw new Error(`Unsupported BROWSER_ENGINE: ${engine}`);
+  const executablePath = process.env.BROWSER_EXECUTABLE || undefined;
+  const args = engine === 'chromium' ? ['--no-sandbox'] : [];
+  const browser = await type.launch({ ...(executablePath ? { executablePath } : {}), ...(args.length ? { args } : {}), headless: true });
+  return { browser, engine, version: browser.version() };
+}
+
+// Known-good and known-bad fixtures for the rendered measurement. The gate is
+// vacuous unless the bad fixtures fail and the good ones pass.
+async function renderedContrastControl(browser) {
+  const cases = [
+    { bg: 'linear-gradient(90deg,#fff,#f0f0f0)', color: 'color:#222', size: 24, pass: true },
+    { bg: 'linear-gradient(90deg,#fff,#f0f0f0)', color: 'color:#bbb', size: 24, pass: false },
+    { bg: '#fff', color: 'color:rgba(0,0,0,0.25)', size: 24, pass: false },
+    { bg: '#fff', color: 'color:rgba(0,0,0,0.9)', size: 24, pass: true },
+    { bg: 'linear-gradient(90deg,#000,#fff)', color: 'color:#888', size: 24, pass: false },
+    // 14 px is not large text: 3:1 is not enough, so #888 on white (3.5:1) must fail.
+    { bg: '#fff', color: 'color:#888', size: 14, pass: false },
+  ];
+  let agreed = 0;
+  for (const c of cases) {
+    const page = await browser.newPage({ viewport: { width: 600, height: 300 } });
+    await page.setContent(`<html lang="en"><head><title>rendered control</title></head><body style="margin:0;background:${c.bg};font:${c.size}px sans-serif"><main><p id="t" style="${c.color};margin:20px;width:500px">Sample text for the contrast control</p></main></body></html>`);
+    const [row] = await measureRenderedContrast(page, [{ target: 'p#t', selector: '#t' }]);
+    if (row.pass === c.pass) agreed += 1;
+    await page.close();
+  }
+  return agreed === cases.length;
+}
+
+async function runAxe(page) {
+  await page.evaluate(AXE_SOURCE);
+  return page.evaluate(async (tags) => {
+    const result = await axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations', 'incomplete'] });
+    return {
+      version: axe.version,
+      violations: result.violations.map(v => ({
+        id: v.id,
+        impact: v.impact,
+        help: v.help,
+        helpUrl: v.helpUrl,
+        nodes: v.nodes.slice(0, 8).map(n => ({ target: n.target.join(' '), summary: (n.failureSummary || '').slice(0, 300) }))
+      })),
+      incomplete: result.incomplete.length,
+      incompleteRules: [...new Set(result.incomplete.map(v => v.id))],
+      // Undecidable colour-contrast nodes, with the selector axe used. They are
+      // measured from painted pixels by a11y-rendered-contrast.cjs, not passed.
+      colorContrast: result.incomplete
+        .filter(v => v.id === 'color-contrast')
+        .flatMap(v => v.nodes.map(n => ({ target: n.target.join(' '), selector: n.target.length === 1 ? String(n.target[0]) : null })))
+    };
+  }, WCAG_TAGS);
+}
+
+function formatViolations(violations) {
+  return violations.map(v => `${v.id} [${v.impact}] ${v.help}: ${v.nodes.map(n => n.target).join(', ')}`).join(' | ');
+}
+
+// Runs axe on the current page and records the state. A violation fails the gate
+// with the rule, impact and the first targets, so the CI log is actionable.
+// ARIA 1.2 prohibits naming a generic element (span/div/p without a role). axe reports
+// this only as `incomplete`, so the gate asserts it directly.
+async function auditGenericNaming(page, label) {
+  const offenders = await page.evaluate(() => [...document.querySelectorAll('span[aria-label]:not([role]), div[aria-label]:not([role]), p[aria-label]:not([role])')]
+    .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })
+    .map(el => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]}`));
+  assert.deepEqual(offenders, [], `ARIA: aria-label on a generic element without a role in "${label}"`);
+}
+
+async function auditState(page, label) {
+  await auditGenericNaming(page, label);
+  const result = await runAxe(page);
+  report.axeVersion = result.version;
+  report.incompleteTotal += result.incomplete;
+  // `incomplete` means axe could not decide. Only colour-contrast has a rendered
+  // measurement below; any other undecidable rule fails the state outright.
+  const undecided = result.incompleteRules.filter(rule => rule !== 'color-contrast');
+  assert.deepEqual(undecided, [], `axe could not decide ${undecided.join(', ')} in "${label}"`);
+  const rendered = result.colorContrast.length ? await measureRenderedContrast(page, result.colorContrast) : [];
+  const failing = rendered.filter(row => !row.pass);
+  report.renderedContrast.push({ label, undecidedByAxe: result.colorContrast.length, measured: rendered.length, failing: failing.length });
+  report.states.push({ label, violations: result.violations.length, incomplete: result.incomplete, incompleteRules: result.incompleteRules });
+  assert.deepEqual(result.violations, [], `WCAG 2.2 AA axe violations in "${label}": ${formatViolations(result.violations)}`);
+  assert.deepEqual(failing.map(row => `${row.target}: ${row.unmeasured ? 'unmeasured (' + row.unmeasured + ')' : row.min + ':1 < ' + row.need + ':1 on \"' + row.text + '\" (text rgb(' + row.fg.join(',') + ') alpha ' + row.alpha + ' over background rgb(' + row.bg.join(',') + '))'}`), [],
+    `rendered-background contrast failed in "${label}" (axe could not decide these; the painted pixels decide them)`);
+}
+
+// WCAG 1.4.11: a form control's boundary (border colour, or the toggle track) must
+// reach 3:1 against the surface behind it. Measured from computed styles; a control
+// whose background cannot be resolved to an opaque colour is reported, not passed.
+async function auditNonTextContrast(page, label, { expectControls = true } = {}) {
+  const rows = await page.evaluate(() => {
+    const parse = value => {
+      const m = String(value).match(/rgba?\(([^)]+)\)/);
+      if (!m) return null;
+      const parts = m[1].split(',').map(s => parseFloat(s));
+      return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+    };
+    const lum = c => {
+      const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+    };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    // Translucent colours are what the user sees only after compositing over the surface.
+    const over = (fg, bg) => ({ r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1 });
+    const surfaceOf = el => {
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        const c = parse(getComputedStyle(node).backgroundColor);
+        if (c && c.a >= 0.99) return c;
+      }
+      return { r: 255, g: 255, b: 255, a: 1 };
+    };
+    const visible = el => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden'; };
+    const out = [];
+    const controls = document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea');
+    for (const el of controls) {
+      if (!visible(el)) continue;
+      const cs = getComputedStyle(el);
+      if (parseFloat(cs.borderTopWidth) === 0 || cs.borderTopStyle === 'none') continue;
+      const border = parse(cs.borderTopColor);
+      // A fully transparent border is composited to the surface like any other colour, so it
+      // measures 1:1 and fails, rather than being skipped as if the control had no boundary.
+      if (!border) continue;
+      const s = surfaceOf(el);
+      out.push({ kind: 'control-border', target: el.id ? `#${el.id}` : el.tagName.toLowerCase(), ratio: ratio(over(border, s), s) });
+    }
+    for (const track of document.querySelectorAll('.switch span')) {
+      const host = track.closest('.switch');
+      if (!host || !visible(track)) continue;
+      const cs = getComputedStyle(track);
+      const fill = parse(cs.backgroundColor);
+      if (!fill) continue;
+      const trackSurface = surfaceOf(track);
+      out.push({ kind: 'toggle-track', target: host.querySelector('input')?.id ? `#${host.querySelector('input').id}` : 'switch', ratio: ratio(over(fill, trackSurface), trackSurface) });
+    }
+    return out;
+  });
+  for (const row of rows) {
+    report.nonText.push({ label, ...row, ratio: Number(row.ratio.toFixed(2)) });
+  }
+  const failing = rows.filter(row => row.ratio < 3);
+  assert.deepEqual(failing.map(row => `${row.target} ${row.kind} ${row.ratio.toFixed(2)}:1`), [], `WCAG 1.4.11 non-text contrast below 3:1 in "${label}"`);
+  // A state that is expected to show form controls must yield measurements; otherwise the probe is vacuous.
+  if (expectControls) assert.ok(rows.length > 0, `WCAG 1.4.11 probe found no visible form controls in "${label}" - the probe is vacuous`);
+}
+
+// Visible focus = a solid (non-transparent) outline of at least 2 px, OR a box-shadow that
+// differs from the control's unfocused styling. A transparent outline and an unchanged
+// decorative shadow are not focus indicators.
+function focusProbe() {
+  const el = document.activeElement;
+  if (!el || el === document.body) return null;
+  const cs = getComputedStyle(el);
+  // Chromium reports modern colours as color(srgb r g b / a) or with a slash alpha; a
+  // solid outline needs alpha > 0 in whichever notation the browser returns.
+  const alphaOf = c => {
+    const t = String(c).trim();
+    if (t === 'transparent') return 0;
+    const slash = t.match(/\/\s*([\d.]+%?)\s*\)$/);
+    if (slash) return slash[1].endsWith('%') ? parseFloat(slash[1]) / 100 : parseFloat(slash[1]);
+    const legacy = t.match(/^rgba?\(([^)]+)\)$/);
+    if (legacy) { const p = legacy[1].split(',').map(parseFloat); return p.length > 3 ? p[3] : 1; }
+    return 1;
+  };
+  const solid = c => alphaOf(c) > 0;
+  const outlineOk = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2 && solid(cs.outlineColor);
+  let shadowOk = false;
+  if (cs.boxShadow !== 'none') {
+    const focusedShadow = cs.boxShadow;
+    el.blur();
+    const idleShadow = getComputedStyle(el).boxShadow;
+    el.focus({ preventScroll: true });
+    shadowOk = focusedShadow !== idleShadow;
+  }
+  const key = `${el.tagName}#${el.id}.${String(el.className).split(' ')[0]}|${(el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 30)}`;
+  return { key, visibleFocus: outlineOk || shadowOk };
+}
+
+async function main() {
+  const server = http.createServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(INDEX_HTML); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  let browser = null;
+  let engine = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
+  try {
+    const launched = await launch();
+    browser = launched.browser;
+    engine = launched.engine;
+    console.log(`a11y gate on ${engine} ${launched.version}`);
+    // Positive control: known-bad markup must be reported by the same runner.
+    {
+      // One isolated defect per page: axe's target-size rule depends on the
+      // spacing around a target, so a shared page can hide the defect it probes.
+      // Empty controls are skipped by target-size, so the probe button has a name.
+      const cases = [
+        // Two adjacent 8 px targets: WCAG 2.2's spacing exception passes a lone
+        // undersized target whose 24 px circle holds no neighbour.
+        ['target-size', '<button aria-label="probe-a" style="width:8px;height:8px;padding:0;border:0"></button><button aria-label="probe-b" style="width:8px;height:8px;padding:0;border:0"></button>'],
+        ['color-contrast', '<p style="color:#eee;background:#fff">faint text</p>'],
+        ['button-name', '<button style="width:40px;height:40px"></button>']
+      ];
+      const found = {};
+      for (const [rule, markup] of cases) {
+        const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+        await page.setContent(`<html lang="en"><head><title>control</title></head><body><main>${markup}</main></body></html>`);
+        const ids = (await runAxe(page)).violations.map(v => v.id);
+        found[rule] = ids.includes(rule);
+        await page.close();
+      }
+      {
+        const page = await browser.newPage({ viewport: { width: 600, height: 300 } });
+        await page.setContent('<html lang="en"><head><title>focus control</title></head><body><main>'
+          + '<button id="bad" style="outline:2px solid transparent;outline-offset:2px;border:0;padding:8px">Go</button>'
+          + '<button id="good" style="outline:2px solid #000;outline-offset:2px;border:0;padding:8px">Go</button>'
+          + '</main></body></html>');
+        await page.focus('#bad');
+        const bad = await page.evaluate(focusProbe);
+        await page.focus('#good');
+        const good = await page.evaluate(focusProbe);
+        await page.close();
+        found['focus-indicator'] = bad.visibleFocus === false && good.visibleFocus === true;
+      }
+      // Known-bad non-text contrast: a transparent border is no boundary at all and must fail 1.4.11.
+      {
+        const page = await browser.newPage({ viewport: { width: 600, height: 300 } });
+        await page.setContent('<html lang="en"><head><title>border control</title></head><body><main>'
+          + '<label for="probe">Probe</label> <input id="probe" style="border:1px solid rgba(0,0,0,0);background:#fff">'
+          + '</main></body></html>');
+        let failed = false;
+        const before = report.nonText.length;
+        try { await auditNonTextContrast(page, 'positive control: transparent border'); } catch (error) { failed = /WCAG 1\.4\.11/.test(error.message); }
+        report.nonText.splice(before); // the control's own measurement is not a page measurement
+        await page.close();
+        found['nonText-transparent-border'] = failed;
+      }
+      found['rendered-contrast'] = await renderedContrastControl(browser);
+      report.positiveControl = found;
+      const missed = Object.keys(found).filter(rule => !found[rule]);
+      assert.deepEqual(missed, [], `positive control: axe did not report known-bad markup for ${missed.join(', ')}; the gate would be vacuous`);
+    }
+
+    const themes = ['light', 'dark'];
+    const uis = ['classic', 'modern'];
+    for (const ui of uis) {
+      for (const theme of themes) {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+        const pageErrors = [];
+        page.on('pageerror', error => pageErrors.push(error.message));
+        await page.clock.setFixedTime(new Date('2026-10-29T12:00:00Z'));
+        await page.goto(origin);
+        // renderShell() rewrites data-ui/data-theme from stored state on every view change,
+        // so the requested label is re-applied before each audit, not only once.
+        const applyLabel = () => page.evaluate(({ ui, theme }) => { document.documentElement.dataset.ui = ui; document.documentElement.dataset.theme = theme; }, { ui, theme });
+        await applyLabel();
+        await page.waitForTimeout(150);
+        const tag = `${ui}/${theme}`;
+        await applyLabel();
+        await auditState(page, `learn home ${tag}`);
+        await auditNonTextContrast(page, `learn home ${tag}`);
+
+        await page.locator('[data-session="new"]').first().click();
+        await page.waitForTimeout(200);
+        await applyLabel();
+        await auditState(page, `learn session ${tag}`);
+        await auditNonTextContrast(page, `learn session ${tag}`, { expectControls: false });
+        await page.locator('[data-view="learn"]').first().click().catch(() => {});
+
+        await page.locator('[data-view="exams"]').click();
+        await page.locator('#exam-results-count').filter({ hasText: '106 bản chép' }).waitFor();
+        await applyLabel();
+        await auditState(page, `exam catalogue ${tag}`);
+        await page.locator('#exam-search').fill('thai nguyen');
+        await page.locator('[data-exam-open="2025/thai-nguyen/so"]').click();
+        await page.locator('#exam-practice-start').waitFor();
+        await applyLabel();
+        await auditState(page, `exam setup ${tag}`);
+        await auditNonTextContrast(page, `exam setup ${tag}`, { expectControls: false });
+        await page.locator('#exam-practice-start').click();
+        await page.locator('#exam-current-question-heading').waitFor();
+        await applyLabel();
+        await auditState(page, `exam execution ${tag}`);
+        await auditNonTextContrast(page, `exam execution ${tag}`, { expectControls: false });
+
+        await page.locator('[data-view="settings"]').click();
+        await page.waitForTimeout(150);
+        await applyLabel();
+        await auditState(page, `settings ${tag}`);
+        await auditNonTextContrast(page, `settings ${tag}`);
+        assert.deepEqual(pageErrors, [], `uncaught page errors during the ${tag} audit`);
+        await page.close();
+      }
+    }
+
+    // Keyboard-only traversal, reduced motion, reflow: on the classic light learn view.
+    {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+      await page.clock.setFixedTime(new Date('2026-10-29T12:00:00Z'));
+      await page.goto(origin);
+      await page.locator('body').click({ position: { x: 1, y: 1 } });
+      const seen = [];
+      const distinct = new Set();
+      let run = 0;
+      let maxRun = 0;
+      const unfocusable = [];
+      for (let i = 0; i < 150; i += 1) {
+        await page.keyboard.press('Tab');
+        const stop = await page.evaluate(focusProbe);
+        if (!stop) { seen.push('body'); run = 0; continue; }
+        if (seen.length && seen[seen.length - 1] === stop.key) run += 1; else run = 0;
+        maxRun = Math.max(maxRun, run);
+        seen.push(stop.key);
+        distinct.add(stop.key);
+        if (!stop.visibleFocus) unfocusable.push(stop.key);
+      }
+      report.keyboard.push({ presses: 150, distinctStops: distinct.size, maxConsecutiveOnSameStop: maxRun, stopsWithoutVisibleFocus: unfocusable.length });
+      assert.ok(distinct.size >= 20, `keyboard traversal reached only ${distinct.size} distinct stops on the learn view`);
+      assert.ok(maxRun < 3, `keyboard focus stayed on one control for ${maxRun + 1} presses (trap?)`);
+      assert.deepEqual(unfocusable, [], `focusable controls without a visible focus indicator: ${unfocusable.join('; ')}`);
+
+      const motion = await page.evaluate(() => {
+        const bad = [];
+        for (const el of document.querySelectorAll('body *')) {
+          const cs = getComputedStyle(el);
+          const longest = Math.max(...`${cs.transitionDuration},${cs.animationDuration}`.split(',').map(s => parseFloat(s) || 0));
+          if (longest > 0.01 && cs.animationIterationCount !== '0') bad.push(`${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]}`);
+        }
+        return bad;
+      });
+      report.reducedMotion.push({ view: 'learn', offenders: motion.length });
+      assert.deepEqual(motion.slice(0, 10), [], 'reduced motion: elements still animate or transition');
+      await page.close();
+    }
+    {
+      const page = await browser.newPage({ viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+      await page.goto(origin);
+      for (const [view, selector] of [['learn', null], ['exams', '[data-view="exams"]'], ['settings', '[data-view="settings"]']]) {
+        if (selector) { await page.locator(selector).click(); await page.waitForTimeout(150); }
+        const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+        report.reflow.push({ view, viewport: 320, ...widths });
+        assert.ok(widths.scroll <= widths.client, `reflow at 320 CSS px: ${view} overflows horizontally (${widths.scroll} > ${widths.client})`);
+        await auditState(page, `reflow 320px ${view}`);
+      }
+      await page.close();
+    }
+  } finally {
+    if (browser) await browser.close();
+    server.close();
+    if (REPORT_DIR) {
+      fs.mkdirSync(REPORT_DIR, { recursive: true });
+      fs.writeFileSync(path.join(REPORT_DIR, `a11y-wcag22-${engine}.json`), JSON.stringify(report, null, 2));
+    }
+  }
+  const rendered = report.renderedContrast.reduce((sum, row) => sum + row.measured, 0);
+  console.log(`PASS: WCAG 2.2 AA axe gate, ${report.states.length} states, ${report.nonText.length} non-text contrast measurements, ${rendered} axe-undecidable text runs measured from painted pixels (0 failing), keyboard/reflow/reduced-motion checks on ${engine}`);
+}
+
+main().catch(error => {
+  console.error(error && error.stack ? error.stack : error);
+  process.exitCode = 1;
+});
