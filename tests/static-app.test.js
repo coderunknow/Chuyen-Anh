@@ -3788,8 +3788,12 @@ test('remediation: the day streak only counts first-pass correct answers (README
     'card grading gates the streak on first-pass correctness');
   assert.match(appScript[1], /if \(streakCountsAnswer\(\{ firstPass: resolvedCorrectly, correct: resolvedCorrectly \}\)\) updateStreak\(\);/,
     'match resolutions gate the streak the same way');
-  assert.equal((appScript[1].match(/updateStreak\(\);/g) || []).length, 2,
+  // Count bare calls only: `learnerStores.updateStreak();` is the controller's method
+  // (learner-stores.js), reached through the one-line delegate, not an ungated call site.
+  assert.equal((appScript[1].match(/(?<![.\w])updateStreak\(\);/g) || []).length, 2,
     'exactly the two guarded call sites remain');
+  assert.match(appScript[1], /function updateStreak\(\) \{\s*learnerStores\.updateStreak\(\);\s*\}/,
+    'the delegate forwards to the learner-store controller');
 });
 
 test('remediation: a skipped card is counted exactly once (RT-08)', () => {

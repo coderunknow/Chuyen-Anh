@@ -114,3 +114,11 @@ fitted slope +0.016 MB/min, DOM 1,179–3,588, listeners 102–266. Raw: `docs/p
 which is also `docs/perf/PERF_EXAM_SOAK_PHASE_A.json` (bound to this build). The earlier 2,058-cycle run is kept as
 `docs/perf/memory/soak30-polled-waits.json` and measured the previous build. Cycle totals differ between sandbox sessions;
 compare per-cycle figures.
+
+## Re-run on the learner-store controller (A4 step, 17)
+
+The 30-minute soak was re-run on the build with `src/app/app/learner-stores.js` (`index.html` 23,831,774 bytes):
+1,705 cycles, 0 action failures, 0 page errors, post-GC heap 39.07–39.63 MB, fitted slope +0.017 MB/min, DOM
+1,179–3,588, listeners 102–266. This run is now `docs/perf/PERF_EXAM_SOAK_PHASE_A.json` (bound to that build);
+`docs/perf/memory/soak30-learner-stores-build.json` is the raw copy. The run for the previous build is
+`docs/perf/memory/soak30-refactored-build.json`.

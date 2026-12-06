@@ -1,11 +1,11 @@
 import { APP_VERSION, LICENSE_COPYRIGHT, LICENSE_NAME, LICENSE_TEXT, MODES, STATES, sessionModeLabel, shouldHandOffImmediately, stateLabel } from '../core/constants.js';
-import { HISTORY_LIMIT, escapeHtml, highlightMatch, loadLanguage, memorySafeStorage, saveLanguage } from '../core/state-and-storage.js';
+import { HISTORY_LIMIT, escapeHtml, highlightMatch, memorySafeStorage, saveLanguage } from '../core/state-and-storage.js';
 import { generateQuestion, gradeAnswer, handOffForDisplay, maskAnswerInPrompt } from '../domain/answer-guards.js';
-import { CEFR_LABELS, CEFR_LABELS_EN, CEFR_SELECTOR_OPTIONS, CEFR_UNCLASSIFIED, cefrBadgeHtml, countSensesByCefr, countVocabularyByCefr, entryCefrBadgesHtml, entryMatchesCefr, entrySenses, filterPhrasesByCefr, filterVocabularyByCefr, filterVocabularySensesByCefr, loadCefrSelection, saveCefrSelection, selectedCefrLevels, toggleCefrLevel } from '../domain/cefr.js';
+import { CEFR_LABELS, CEFR_LABELS_EN, CEFR_SELECTOR_OPTIONS, CEFR_UNCLASSIFIED, cefrBadgeHtml, countSensesByCefr, countVocabularyByCefr, entryCefrBadgesHtml, entryMatchesCefr, entrySenses, filterPhrasesByCefr, filterVocabularyByCefr, filterVocabularySensesByCefr, saveCefrSelection, selectedCefrLevels, toggleCefrLevel } from '../domain/cefr.js';
 import { applyMatchSelection, streakCountsAnswer } from '../domain/grading.js';
-import { PHRASE_LEVELS, PHRASE_TYPES, buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhraseProgress, loadPhrases, needsPhraseFirstLook, phraseState, phraseStats, recordPhraseAttempt, sanitizePhraseProgress, savePhraseProgress, searchPhrases, selectPhraseSession } from '../domain/phrases.js';
+import { PHRASE_LEVELS, PHRASE_TYPES, buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, phraseState, phraseStats, recordPhraseAttempt, sanitizePhraseProgress, savePhraseProgress, searchPhrases, selectPhraseSession } from '../domain/phrases.js';
 import { bringSessionCardToFront } from '../domain/question-builder.js';
-import { calculateStats, ensureProgress, foldFamilyProgress, loadProgress, saveProgress, shuffle, updateProgress } from '../domain/scheduler.js';
+import { calculateStats, ensureProgress, shuffle, updateProgress } from '../domain/scheduler.js';
 import { createSearchIndex, searchVocabulary, shouldPrewarmSearchIndex, updateSearchFavorite } from '../domain/search.js';
 import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, consolidationResultNote, consolidationTurnNote, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintEligibleCount, sprintRetrievalDemand } from '../domain/session-plan.js';
 import { EXERCISE_LABELS, EXERCISE_ORDER, EXERCISE_SHORT_LABELS, EXERCISE_TYPES, MATCH_PAIRS_PER_BOARD, SESSION_SIZES, STUDY_GROUP_LABELS, STUDY_GROUP_ORDER, STUDY_SCOPES } from '../domain/study-config.js';
@@ -16,12 +16,13 @@ import { commitLearnerImport, importSucceeded } from '../storage/learner-import.
 import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/english-ui.js';
 import { TELEMETRY_CONTACT_URL, TELEMETRY_MAX_EVENTS, TELEMETRY_MAX_SEND_EVENTS, TELEMETRY_RETENTION_DAYS, appendTelemetryEvent, buildTelemetryReport, buildTelemetryRequest, canSendTelemetry, clearTelemetryLog, loadTelemetryLog, saveTelemetryConsent, saveTelemetryLog, sendTelemetryReport, telemetryConsentDecision, telemetryReportFilename, telemetrySendMessage } from '../services/telemetry.js';
 import { DEVICE_SETTINGS_MAX_BYTES, PROGRESS_BACKUP_MAX_BYTES, applyDeviceSettings, exportDeviceSettings, validateDeviceSettingsPayload } from '../storage/device-settings.js';
-import { exportProgressBundle, loadFavorites, loadHistory, loadPrefs, loadStreak, loadVocabulary, saveFavorites, saveHistory, savePrefs, saveStreak, validateImportPayload } from '../storage/learner-data.js';
-import { INTERFACE_MODES, MEANING_MODES, loadFlagged, loadPresentation, loadSeenBadges, loadStudyConfig, loadTheme, resolveTheme, sanitizeStudyConfig, saveFlagged, savePresentation, saveSeenBadges, saveStudyConfig, saveTheme } from '../storage/study-settings.js';
-import { dateKey, exampleHtml, formatDate, formatDuration, formatNextReview, todayKey, vocabularyMetadataHtml } from '../ui/format.js';
+import { exportProgressBundle, loadVocabulary, saveFavorites, saveHistory, savePrefs, validateImportPayload } from '../storage/learner-data.js';
+import { INTERFACE_MODES, MEANING_MODES, resolveTheme, sanitizeStudyConfig, saveFlagged, savePresentation, saveSeenBadges, saveStudyConfig, saveTheme } from '../storage/study-settings.js';
+import { exampleHtml, formatDate, formatDuration, formatNextReview, todayKey, vocabularyMetadataHtml } from '../ui/format.js';
 import { iconMarkup, recommendedSession } from '../ui/icons.js';
 import { launchConfetti } from '../ui/confetti.js';
 import { buildInitialAppState } from './initial-state.js';
+import { createLearnerStores } from './learner-stores.js';
 
 export async function createApp(root) {
   let loaded;
@@ -109,25 +110,49 @@ export async function createApp(root) {
   let phraseSession = null;
   let phraseFilters = { type: 'all', level: 'all' };
 
-  // Cross-tab safety (RT-01): these in-memory snapshots were taken at boot, and
-  // persist() writes whole maps. When another tab grades, imports or resets, the
-  // `storage` event fires here first, so the next write from this tab carries
-  // the other tab's data instead of resurrecting this tab's stale snapshot.
+  // The learner-store controller (learner-stores.js) owns reload, persist and the
+  // streak. The live values stay in the bindings above and are reached through
+  // these accessors, so the reads in this function are unchanged.
+  const learnerStores = createLearnerStores({
+    storage,
+    derived: { familyHeadOf, vocabulary, validIds },
+    state: {
+      get progress() { return progress; },
+      set progress(value) { progress = value; },
+      get prefs() { return prefs; },
+      set prefs(value) { prefs = value; },
+      get favorites() { return favorites; },
+      set favorites(value) { favorites = value; },
+      get history() { return history; },
+      set history(value) { history = value; },
+      get streak() { return streak; },
+      set streak(value) { streak = value; },
+      get studyConfig() { return studyConfig; },
+      set studyConfig(value) { studyConfig = value; },
+      get cefrSelection() { return cefrSelection; },
+      set cefrSelection(value) { cefrSelection = value; },
+      get flagged() { return flagged; },
+      set flagged(value) { flagged = value; },
+      get theme() { return theme; },
+      set theme(value) { theme = value; },
+      get seenBadges() { return seenBadges; },
+      set seenBadges(value) { seenBadges = value; },
+      get presentation() { return presentation; },
+      set presentation(value) { presentation = value; },
+      get phraseProgress() { return phraseProgress; },
+      set phraseProgress(value) { phraseProgress = value; },
+      get language() { return language; },
+      set language(value) { language = value; }
+    },
+    reloadExams: () => exams.reloadResults(),
+    notifyFailure: message => toast(message, 'error'),
+  });
+
+  // Cross-tab safety (RT-01): the snapshots were taken at boot, and persist() writes
+  // whole maps. Reloading on the `storage` event keeps the next write from carrying
+  // this tab's stale data. The logic lives in learner-stores.js.
   function reloadLearnerStores() {
-    progress = ensureProgress(foldFamilyProgress(loadProgress(storage), familyHeadOf), vocabulary);
-    prefs = loadPrefs(storage);
-    favorites = new Set([...foldFamilyIds(loadFavorites(storage), familyHeadOf)].filter(id => validIds.has(id)));
-    history = loadHistory(storage);
-    streak = loadStreak(storage);
-    studyConfig = loadStudyConfig(storage);
-    cefrSelection = loadCefrSelection(storage);
-    flagged = new Set([...foldFamilyIds(loadFlagged(storage), familyHeadOf)].filter(id => validIds.has(id)));
-    theme = loadTheme(storage, prefs);
-    seenBadges = loadSeenBadges(storage);
-    presentation = loadPresentation(storage);
-    phraseProgress = loadPhraseProgress(storage);
-    exams.reloadResults();
-    language = loadLanguage(storage);
+    learnerStores.reload();
   }
 
   window.addEventListener('storage', event => {
@@ -347,25 +372,13 @@ export async function createApp(root) {
     matchState = null;
   }
 
-  // Returns whether every store was written; callers that report success must
-  // check it instead of assuming the write succeeded. `target` lets the importer
-  // stage the same five writes into a transaction instead of the live store.
+  // Returns whether every store was written (see learner-stores.js).
   function persist(target = storage) {
-    const ok = [saveProgress(progress, target), savePrefs(prefs, target), saveFavorites(favorites, target), saveHistory(history, target), saveStreak(streak, target)].every(Boolean);
-    if (!ok) toast('Không thể lưu dữ liệu trên thiết bị này.', 'error');
-    return ok;
+    return learnerStores.persist(target);
   }
 
   function updateStreak() {
-    const today = todayKey();
-    if (streak.lastDate === today) return;
-    const yesterdayDate = new Date();
-    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-    const yesterday = dateKey(yesterdayDate);
-    streak.current = streak.lastDate === yesterday ? streak.current + 1 : 1;
-    streak.longest = Math.max(streak.longest, streak.current);
-    streak.lastDate = today;
-    saveStreak(streak, storage);
+    learnerStores.updateStreak();
   }
 
   function toast(message, type = 'info') {

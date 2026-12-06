@@ -29,5 +29,6 @@
   "exam/attempts.js",
   "exam/exam-view.js",
   "app/initial-state.js",
+  "app/learner-stores.js",
   "app/main.js"
 ]

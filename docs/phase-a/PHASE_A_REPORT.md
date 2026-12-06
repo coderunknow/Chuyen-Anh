@@ -462,3 +462,62 @@ count differs from that run (2,058) because the sandbox was reset between sessio
   keeps its order; equivalence to the old `createApp` rests on that, the 19 tests, and the two browser suites.
 - Manual screen-reader and touch sessions remain OWNER-BLOCKED (unchanged).
 - The 5 unbound evidence artifacts remain open (unchanged).
+
+## 17. A4 step: learner-store controller (reload, persist, streak)
+
+### 17.1 What moved
+
+- **Moved** to `src/app/app/learner-stores.js` (`createLearnerStores`): `reload` (was `reloadLearnerStores`), `persist`, and
+  `updateStreak`, using the existing storage and domain functions (no duplicated load or save logic).
+- **Explicit inputs:** `storage`; `state` (accessors for the thirteen mutable bindings); `derived`
+  (`familyHeadOf`, `vocabulary`, `validIds`); `reloadExams`; `notifyFailure`; `clock`.
+- **In `createApp`:** the controller is built once, with accessor properties over the existing `let` bindings, so every
+  other read and write in `createApp` is unchanged. `reloadLearnerStores`, `persist`, and `updateStreak` remain as
+  one-line delegates, so the call sites in the handlers and the importer are unchanged.
+- **Not moved:** the storage listener, the importer, the handlers, and rendering.
+
+### 17.2 Behaviour kept
+
+- `reload`: same reads, same order; `reloadExams` runs after the phrase progress and before the language, as before.
+- `persist`: the same five writes, to `target` when given; a failed save is reported once with the same message
+  (`LEARNER_STORE_FAILURE_MESSAGE`, byte-identical to the previous toast).
+- `updateStreak`: the in-memory streak advances even when its write fails, and that failure is not reported, as before.
+  The clock is injected; the default is the real clock, so production behaviour is the same.
+
+### 17.3 Tests and controls
+
+- `tests/learner-stores.test.mjs`: 18 tests (reload: other-tab values, folding and filtering, progress ensured, exam order,
+  blocked storage; persist: five writes, staging target, failure reported once, no storage, staging failure leaves the live
+  store untouched; updateStreak: first day, same day, consecutive, gap, year boundary, write failure, injected clock).
+- Negative controls on a scratch copy, each makes the suite fail: favourites not folded (1 failure), persist reports success
+  despite a failed save (3), failed save not reported (3), streak updated twice in a day (1), exams reloaded before phrases
+  (1), persist ignores its target (2), language not reloaded (2), streak write failure reported (1). Unmutated: 18/18.
+- Test-file defect found and fixed during this step: the helper replaced an explicit `null` storage with a fake store, so
+  the "no storage" case did not run. The helper now respects `null`.
+- `tests/static-app.test.js` (one assertion changed, not removed): it counted every `updateStreak();` in the app script and
+  required exactly two. The delegate adds a member call, `learnerStores.updateStreak();`, which is not an ungated call
+  site. The count now matches bare calls only, and a new assertion checks that the delegate forwards to the controller. The
+  invariant (two gated call sites) is unchanged.
+
+### 17.4 Verification (`index.html` 23,831,774 bytes)
+
+| Check | Result |
+|---|---|
+| Module link, module graph | 32 modules; 469 top-level names; no findings; 7 reviewed cycles |
+| `static-app.test.js` | 156 pass, 0 fail |
+| `app-initial-state.test.mjs`, `learner-stores.test.mjs` | 19 pass; 18 pass |
+| `browser-learning.cjs`, `browser-exams.cjs`, `browser-hostile-input.cjs` (Chromium 158) | exit 0, 0 |
+| Python `discover` (venv, `tests/requirements.txt`) | 360 OK, 0 skipped |
+| Readiness | Node row 490/490 (was 472); `--check` exit 0; `test_ci_gate_coverage` and `test_ci_workflow_integrity` pass |
+| Soak, 30 min, same protocol | 1,705 cycles; 0 action failures; 0 page errors; post-GC heap 39.07–39.63 MB; slope +0.017 MB/min; DOM 1,179–3,588; listeners 102–266 |
+| Exam latency, same run (median) | next question dispatch 0.6–1.8 ms, frame 21.8–22.5 ms; answer dispatch 0.6–6.7 ms, frame 20.0–21.0 ms |
+| Evidence manifest | 0 failures; soak artifact re-measured on this build; 5 artifacts still unbound |
+
+Line count: `main.js` is 2,845 lines (2,832 before this step). The explicit accessor block adds lines, which is the cost of
+keeping the bindings in `createApp` without rewriting its reads.
+
+### 17.5 Not claimed
+
+- No behaviour change beyond the tests and suites above. Equivalence to the previous `createApp` code rests on the
+  verbatim move, the tests, and the browser suites, not on a runtime diff.
+- Manual screen-reader and touch sessions remain OWNER-BLOCKED. The five unbound evidence artifacts remain open.
