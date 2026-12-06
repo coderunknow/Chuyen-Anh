@@ -28,5 +28,6 @@
   "exam/history.js",
   "exam/attempts.js",
   "exam/exam-view.js",
+  "app/initial-state.js",
   "app/main.js"
 ]

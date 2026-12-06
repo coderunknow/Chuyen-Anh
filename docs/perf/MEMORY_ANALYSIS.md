@@ -105,3 +105,12 @@ page error (`actionFailures`, `pageErrors`).
   source.
 - The post-GC heap figure in `PERF_01_AB_REPORT.md` (`performance.memory` after warm load, +6.2% on head) is a
   separate measurement and is still unexplained; this analysis does not cover it.
+
+## Re-run on the extracted boot state (A4 step)
+
+The 30-minute soak was re-run on the build that moves boot-time state into `src/app/app/initial-state.js`
+(`index.html` 23,827,538 bytes). Result: 1,664 cycles, 0 action failures, 0 page errors, post-GC heap 39.13–39.70 MB,
+fitted slope +0.016 MB/min, DOM 1,179–3,588, listeners 102–266. Raw: `docs/perf/memory/soak30-refactored-build.json`,
+which is also `docs/perf/PERF_EXAM_SOAK_PHASE_A.json` (bound to this build). The earlier 2,058-cycle run is kept as
+`docs/perf/memory/soak30-polled-waits.json` and measured the previous build. Cycle totals differ between sandbox sessions;
+compare per-cycle figures.

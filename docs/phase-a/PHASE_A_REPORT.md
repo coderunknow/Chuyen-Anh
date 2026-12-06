@@ -406,3 +406,59 @@ The local branch ref had again reset to the base commit `2035df8` with the PR tr
 
 **BLOCKED — NOT COMPLETE.** The Phase A exit criteria in §12.1 are not all met. The blockers are the open items in
 §15.4 and the owner-blocked manual sessions in `ACCESSIBILITY_VERIFICATION_PLAN.md`.
+
+## 16. A4 step: boot-time application state extracted from `createApp`
+
+### 16.1 What moved, and what did not
+
+- **Moved** to `src/app/app/initial-state.js` (`deriveVocabularyViews`, `buildInitialAppState`): the derived vocabulary
+  views (family heads, headwords, archived rows, active deck, valid ids) and every persisted store read at boot, with the
+  boot-time write-backs that belong to those reads (CEFR default, study configuration, flags, presentation, telemetry gate).
+  The reads and write-backs keep their original order.
+- **Not moved:** the asynchronous loads and the error screen (`loadVocabulary`, `loadPhrases`), every handler, rendering,
+  the session state, the CEFR view closures (they read the mutable `cefrSelection`), and `reloadLearnerStores` (a runtime
+  reload, not initialisation).
+- `createApp` now destructures the returned object: constants for derived values, `let` bindings for the stores the
+  handlers reassign. Six imports that became unused in `main.js` were removed.
+- Module graph: 31 modules (was 30), 467 top-level names, no implicit references, 7 reviewed cycles (unchanged).
+  `src/app/app/main.js`: 2,894 → 2,832 lines.
+
+### 16.2 Tests
+
+- `tests/app-initial-state.test.mjs`: 19 tests, all passing (`node --test`). Coverage: derived vocabulary (family members
+  folded, not headwords), deck (archived rows kept in data and valid ids, not taught), CEFR (documented default written
+  once, stored selection not rewritten, damaged record left for the sanitiser), persisted stores (favourites and flags
+  filtered and folded, legacy session size adopted, damaged presentation repaired, flags written as an empty list),
+  phrase pass-through and failure, telemetry not read without consent, no state shared between boots, empty input.
+- **Negative controls** (run on a scratch copy; each deliberate regression made the suite fail): archived rows not excluded
+  from the deck (2 failures), favourites not filtered to valid ids (1), CEFR default not written back (1), legacy session
+  size not adopted (1), telemetry log read without consent (1 after the test was extended to record reads; it passed before
+  that, which is why reads are now recorded). Unmutated module: 19/19.
+- Node readiness row now 472/472 (was 453; +19 from this file), regenerated with `readiness_counts.py --write` under CI
+  conditions and checked with `--check` (exit 0). `ci.yml` names the new suite in its explicit `node --test` list.
+
+### 16.3 Verification on the extracted build (`index.html` 23,827,538 bytes, sha256 `0195227d…`)
+
+| Check | Result |
+|---|---|
+| `build_app.py --check` | matches sources |
+| `check_app_modules.mjs` | 31 modules link and evaluate |
+| `validate_module_graph.py` | 31 modules, no findings, 7 reviewed cycles |
+| `static-app.test.js` | 156 pass, 0 fail |
+| `app-initial-state.test.mjs` | 19 pass, 0 fail |
+| `browser-learning.cjs` (Chromium 158) | exit 0 |
+| `browser-exams.cjs` (Chromium 158) | exit 0 |
+| Python `discover` (venv with `tests/requirements.txt`) | 360 OK, 0 skipped |
+| Soak, 30 min, same protocol (`scripts/perf_exam_soak.mjs`, sample 60 s) | 1,664 cycles, 0 action failures, 0 page errors; post-GC heap 39.13–39.70 MB; fitted slope +0.016 MB/min; DOM 1,179–3,588; listeners 102–266 (`docs/perf/memory/soak30-refactored-build.json`) |
+| Exam latency, same run (median, n = 55–70 per paper) | next question dispatch 0.5–1.7 ms, frame 21.7–22.7 ms; answer dispatch 0.6–6.4 ms, frame 19.7–21.1 ms |
+| Evidence manifest | 0 failures; `PERF_EXAM_SOAK_PHASE_A.json` re-measured on this build and bound to it; 5 artifacts still unbound |
+
+The soak was re-run rather than re-bound: the previous 30-minute run measured the build before this extraction. The cycle
+count differs from that run (2,058) because the sandbox was reset between sessions; per-cycle figures are the comparison.
+
+### 16.4 Not claimed
+
+- No behaviour change is claimed beyond the tests and the suites above. The move is verbatim for the boot block and
+  keeps its order; equivalence to the old `createApp` rests on that, the 19 tests, and the two browser suites.
+- Manual screen-reader and touch sessions remain OWNER-BLOCKED (unchanged).
+- The 5 unbound evidence artifacts remain open (unchanged).

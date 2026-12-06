@@ -10387,58 +10387,52 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
   };
 }
 
-export async function createApp(root) {
-  let loaded;
-  try {
-    loaded = await loadVocabulary();
-  } catch (error) {
-    root.innerHTML = `<main class="layout" style="display:block"><div class="error"><strong>Không thể đọc dữ liệu từ vựng</strong><span>${escapeHtml(error.message)}</span><br><button class="btn primary" id="retry" style="margin-top:14px">Tải lại trang</button><p style="margin:12px 0 0;font-size:.75rem">Dữ liệu nằm trong chính file HTML. Hãy tải lại trang; nếu lỗi vẫn còn, cần khôi phục bản HTML hợp lệ.</p></div></main>`;
-    root.querySelector('#retry')?.addEventListener('click', () => location.reload());
-    return;
-  }
+// Boot-time application state for createApp. Everything here is read once, from
+// explicit inputs: the vocabulary rows, the phrase bank result and a storage handle.
+// createApp keeps the asynchronous loads (vocabulary, phrases), the error screen,
+// every handler, and the runtime reload of the learner stores. The order of the
+// reads and of the boot-time write-backs below is the order createApp used before
+// this module existed; it matters because a later read can depend on an earlier
+// write-back.
 
-  // Rows that share another headword's root are kept in the data as an audit
-  // record but are not headwords: the app shows and schedules only active rows.
-  const familyHeadOf = familyHeadMap(loaded.data);
-  const vocabulary = loaded.data.filter(entry => !entry.familyHead);
-  // `vocabulary` stays the full headword list: IDs, stored progress, backups and
-  // search must survive curation. `deck` is what the app teaches and counts.
+// Derived vocabulary views from the full row list. Rows that share another
+// headword's root are kept in the data as an audit record but are not headwords:
+// the app shows and schedules only active rows. `vocabulary` stays the full
+// headword list (IDs, stored progress, backups and search must survive curation).
+// `deck` is what the app teaches and counts.
+export function deriveVocabularyViews(rows) {
+  const familyHeadOf = familyHeadMap(rows);
+  const vocabulary = rows.filter(entry => !entry.familyHead);
   const archivedIds = new Set(vocabulary.filter(isArchivedEntry).map(entry => entry.id));
   const deck = vocabulary.filter(entry => !archivedIds.has(entry.id));
   const deckIds = new Set(deck.map(entry => entry.id));
-  // Every learning consumer draws from this view. The CEFR filter only narrows
-  // which rows a session may pick; it never edits a row, a progress record or a
-  // schedule, so switching levels back restores exactly the previous pool.
-  // v1.0.0: the view is sense-level — each in-scope entry carries only its
-  // in-scope senses, so prompts, options, distractors, answers and badges all
-  // use the sense-specific CEFR context and an excluded level cannot leak.
-  const cefrDeck = () => filterVocabularySensesByCefr(deck, cefrSelection);
-  const cefrLevelCounts = () => countVocabularyByCefr(deck);
-  const cefrSenseCounts = () => countSensesByCefr(deck);
-  // The phrase bank is a second, independent data source. A damaged phrase block
-  // must not stop the flashcard app from booting; it is reported in its own view.
-  let phraseBank = { data: [], version: '' };
-  let phraseBankError = '';
-  try {
-    phraseBank = await loadPhrases();
-  } catch (error) {
-    phraseBankError = error.message;
-  }
-  const phrases = phraseBank.data;
   const validIds = new Set(vocabulary.map(entry => entry.id));
-  const storage = memorySafeStorage();
-  let language = loadLanguage(storage);
-  let progress = ensureProgress(foldFamilyProgress(loadProgress(storage), familyHeadOf), vocabulary);
-  let prefs = loadPrefs(storage);
-  let favorites = new Set([...foldFamilyIds(loadFavorites(storage), familyHeadOf)].filter(id => validIds.has(id)));
-  let history = loadHistory(storage);
-  let streak = loadStreak(storage);
+  return { familyHeadOf, vocabulary, archivedIds, deck, deckIds, validIds };
+}
+
+// `phraseBank` is `{ data, version }` from loadPhrases(), or the empty default when
+// that load failed; `phraseBankError` carries the failure text for its own view.
+// A damaged phrase block must not stop the flashcard app from booting.
+//
+// Returns a fresh object. Nothing here is shared with a caller after return, so the
+// caller decides which values become mutable bindings.
+export function buildInitialAppState({ rows, phraseBank, phraseBankError = '', storage }) {
+  const views = deriveVocabularyViews(rows);
+  const { familyHeadOf, vocabulary, validIds } = views;
+  const phrases = phraseBank.data;
+
+  const language = loadLanguage(storage);
+  const progress = ensureProgress(foldFamilyProgress(loadProgress(storage), familyHeadOf), vocabulary);
+  const prefs = loadPrefs(storage);
+  const favorites = new Set([...foldFamilyIds(loadFavorites(storage), familyHeadOf)].filter(id => validIds.has(id)));
+  const history = loadHistory(storage);
+  const streak = loadStreak(storage);
   // Separate, versioned stores: none of these can prevent the app from booting,
   // and none of them is part of the v1 progress/prefs contract.
   let studyConfig = loadStudyConfig(storage);
   // The CEFR study filter is loaded beside the study config and written back
   // once, so a reload restores exactly the levels the learner chose.
-  let cefrSelection = loadCefrSelection(storage);
+  const cefrSelection = loadCefrSelection(storage);
   if (storage?.getItem?.(STUDY_STORAGE_KEYS.cefr) === null) {
     saveCefrSelection(cefrSelection, storage);
   }
@@ -10453,18 +10447,18 @@ export async function createApp(root) {
   if (storage?.getItem?.(STUDY_STORAGE_KEYS.study) !== JSON.stringify(studyConfig)) {
     saveStudyConfig(studyConfig, storage);
   }
-  let flagged = new Set([...foldFamilyIds(loadFlagged(storage), familyHeadOf)].filter(id => validIds.has(id)));
+  const flagged = new Set([...foldFamilyIds(loadFlagged(storage), familyHeadOf)].filter(id => validIds.has(id)));
   if (storage?.getItem?.(STUDY_STORAGE_KEYS.flagged) === null) {
     // An explicit empty list keeps "no hard words yet" distinguishable from
     // "this browser cannot store the list", and keeps a restored device's
     // storage shape identical to a device that never had one.
     saveFlagged(flagged, storage);
   }
-  let theme = loadTheme(storage, prefs);
-  let seenBadges = loadSeenBadges(storage);
+  const theme = loadTheme(storage, prefs);
+  const seenBadges = loadSeenBadges(storage);
   // Display-only preferences. A damaged record falls back to the documented
   // defaults instead of blocking the app, like the other versioned stores.
-  let presentation = loadPresentation(storage);
+  const presentation = loadPresentation(storage);
   // A record that had to be sanitised is written back once, so the learner's
   // next reload does not re-derive the same fallback. Storage failure is not a
   // reason to block boot: the in-memory preference is already resolved.
@@ -10479,8 +10473,66 @@ export async function createApp(root) {
   }
   // Opt-in diagnostics. Nothing is read, written or timed before consent, and a
   // storage failure degrades to "no log" rather than blocking the app.
-  let telemetryConsent = loadTelemetryConsent(storage);
-  let telemetryLog = telemetryConsent.enabled ? loadTelemetryLog(storage) : [];
+  const telemetryConsent = loadTelemetryConsent(storage);
+  const telemetryLog = telemetryConsent.enabled ? loadTelemetryLog(storage) : [];
+  // Phrase practice state: its own key, its own counters. It never reads or
+  // writes the word progress above.
+  const phraseProgress = loadPhraseProgress(storage);
+
+  return {
+    ...views,
+    phrases,
+    phraseBankError,
+    language,
+    progress,
+    prefs,
+    favorites,
+    history,
+    streak,
+    studyConfig,
+    cefrSelection,
+    flagged,
+    theme,
+    seenBadges,
+    presentation,
+    telemetryConsent,
+    telemetryLog,
+    phraseProgress
+  };
+}
+
+export async function createApp(root) {
+  let loaded;
+  try {
+    loaded = await loadVocabulary();
+  } catch (error) {
+    root.innerHTML = `<main class="layout" style="display:block"><div class="error"><strong>Không thể đọc dữ liệu từ vựng</strong><span>${escapeHtml(error.message)}</span><br><button class="btn primary" id="retry" style="margin-top:14px">Tải lại trang</button><p style="margin:12px 0 0;font-size:.75rem">Dữ liệu nằm trong chính file HTML. Hãy tải lại trang; nếu lỗi vẫn còn, cần khôi phục bản HTML hợp lệ.</p></div></main>`;
+    root.querySelector('#retry')?.addEventListener('click', () => location.reload());
+    return;
+  }
+
+  let phraseBank = { data: [], version: '' };
+  let phraseBankError = '';
+  try {
+    phraseBank = await loadPhrases();
+  } catch (error) {
+    phraseBankError = error.message;
+  }
+  const storage = memorySafeStorage();
+  // Boot-time derived views and persisted stores: see app/initial-state.js.
+  const initial = buildInitialAppState({ rows: loaded.data, phraseBank, phraseBankError, storage });
+  const { familyHeadOf, vocabulary, archivedIds, deck, deckIds, validIds, phrases } = initial;
+  // Mutable bindings: the handlers below reassign these after boot.
+  let { language, progress, prefs, favorites, history, streak, studyConfig, cefrSelection, flagged, theme, seenBadges, presentation, telemetryConsent, telemetryLog, phraseProgress } = initial;
+  // Every learning consumer draws from this view. The CEFR filter only narrows
+  // which rows a session may pick; it never edits a row, a progress record or a
+  // schedule, so switching levels back restores exactly the previous pool.
+  // v1.0.0: the view is sense-level — each in-scope entry carries only its
+  // in-scope senses, so prompts, options, distractors, answers and badges all
+  // use the sense-specific CEFR context and an excluded level cannot leak.
+  const cefrDeck = () => filterVocabularySensesByCefr(deck, cefrSelection);
+  const cefrLevelCounts = () => countVocabularyByCefr(deck);
+  const cefrSenseCounts = () => countSensesByCefr(deck);
 
   function recordTelemetry(kind, name, counters = null, note = '') {
     if (!telemetryConsent.enabled) return;
@@ -10532,7 +10584,6 @@ export async function createApp(root) {
   }
   // Phrase practice state: its own key, its own counters. It never reads or
   // writes the word progress above.
-  let phraseProgress = loadPhraseProgress(storage);
   let phraseSession = null;
   let phraseFilters = { type: 'all', level: 'all' };
 

@@ -1,26 +1,27 @@
 import { APP_VERSION, LICENSE_COPYRIGHT, LICENSE_NAME, LICENSE_TEXT, MODES, STATES, sessionModeLabel, shouldHandOffImmediately, stateLabel } from '../core/constants.js';
-import { DEFAULT_PREFS, HISTORY_LIMIT, escapeHtml, highlightMatch, loadLanguage, memorySafeStorage, readJson, saveLanguage } from '../core/state-and-storage.js';
-import { generateQuestion, gradeAnswer, handOffForDisplay, isArchivedEntry, maskAnswerInPrompt } from '../domain/answer-guards.js';
+import { HISTORY_LIMIT, escapeHtml, highlightMatch, loadLanguage, memorySafeStorage, saveLanguage } from '../core/state-and-storage.js';
+import { generateQuestion, gradeAnswer, handOffForDisplay, maskAnswerInPrompt } from '../domain/answer-guards.js';
 import { CEFR_LABELS, CEFR_LABELS_EN, CEFR_SELECTOR_OPTIONS, CEFR_UNCLASSIFIED, cefrBadgeHtml, countSensesByCefr, countVocabularyByCefr, entryCefrBadgesHtml, entryMatchesCefr, entrySenses, filterPhrasesByCefr, filterVocabularyByCefr, filterVocabularySensesByCefr, loadCefrSelection, saveCefrSelection, selectedCefrLevels, toggleCefrLevel } from '../domain/cefr.js';
 import { applyMatchSelection, streakCountsAnswer } from '../domain/grading.js';
 import { PHRASE_LEVELS, PHRASE_TYPES, buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhraseProgress, loadPhrases, needsPhraseFirstLook, phraseState, phraseStats, recordPhraseAttempt, sanitizePhraseProgress, savePhraseProgress, searchPhrases, selectPhraseSession } from '../domain/phrases.js';
 import { bringSessionCardToFront } from '../domain/question-builder.js';
-import { calculateStats, ensureProgress, familyHeadMap, foldFamilyIds, foldFamilyProgress, loadProgress, saveProgress, shuffle, updateProgress } from '../domain/scheduler.js';
+import { calculateStats, ensureProgress, foldFamilyProgress, loadProgress, saveProgress, shuffle, updateProgress } from '../domain/scheduler.js';
 import { createSearchIndex, searchVocabulary, shouldPrewarmSearchIndex, updateSearchFavorite } from '../domain/search.js';
 import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, consolidationResultNote, consolidationTurnNote, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintEligibleCount, sprintRetrievalDemand } from '../domain/session-plan.js';
-import { EXERCISE_LABELS, EXERCISE_ORDER, EXERCISE_SHORT_LABELS, EXERCISE_TYPES, MATCH_PAIRS_PER_BOARD, SESSION_SIZES, STUDY_GROUP_LABELS, STUDY_GROUP_ORDER, STUDY_SCOPES, STUDY_STORAGE_KEYS } from '../domain/study-config.js';
+import { EXERCISE_LABELS, EXERCISE_ORDER, EXERCISE_SHORT_LABELS, EXERCISE_TYPES, MATCH_PAIRS_PER_BOARD, SESSION_SIZES, STUDY_GROUP_LABELS, STUDY_GROUP_ORDER, STUDY_SCOPES } from '../domain/study-config.js';
 import { buildExercisePlan, countStudyGroups, exercisePoolAvailability, meaningConcealed, meaningPreviewEnabled, previewStageVisible, selectPrioritySession, studyGroupCandidates } from '../domain/study-plan.js';
 import { BADGE_DEFINITIONS, XP_RULES, calculateXp, evaluateBadges, formatClock, remainingSeconds, sessionTimeLimit, unseenBadges, xpLevel } from '../domain/timer-and-progress.js';
 import { createExamController, downloadExamJson } from '../exam/exam-view.js';
 import { commitLearnerImport, importSucceeded } from '../storage/learner-import.js';
 import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/english-ui.js';
-import { TELEMETRY_CONTACT_URL, TELEMETRY_MAX_EVENTS, TELEMETRY_MAX_SEND_EVENTS, TELEMETRY_RETENTION_DAYS, appendTelemetryEvent, buildTelemetryReport, buildTelemetryRequest, canSendTelemetry, clearTelemetryLog, loadTelemetryConsent, loadTelemetryLog, saveTelemetryConsent, saveTelemetryLog, sendTelemetryReport, telemetryConsentDecision, telemetryReportFilename, telemetrySendMessage } from '../services/telemetry.js';
+import { TELEMETRY_CONTACT_URL, TELEMETRY_MAX_EVENTS, TELEMETRY_MAX_SEND_EVENTS, TELEMETRY_RETENTION_DAYS, appendTelemetryEvent, buildTelemetryReport, buildTelemetryRequest, canSendTelemetry, clearTelemetryLog, loadTelemetryLog, saveTelemetryConsent, saveTelemetryLog, sendTelemetryReport, telemetryConsentDecision, telemetryReportFilename, telemetrySendMessage } from '../services/telemetry.js';
 import { DEVICE_SETTINGS_MAX_BYTES, PROGRESS_BACKUP_MAX_BYTES, applyDeviceSettings, exportDeviceSettings, validateDeviceSettingsPayload } from '../storage/device-settings.js';
 import { exportProgressBundle, loadFavorites, loadHistory, loadPrefs, loadStreak, loadVocabulary, saveFavorites, saveHistory, savePrefs, saveStreak, validateImportPayload } from '../storage/learner-data.js';
-import { INTERFACE_MODES, MEANING_MODES, PRESENTATION_STORAGE_KEY, loadFlagged, loadPresentation, loadSeenBadges, loadStudyConfig, loadTheme, resolveTheme, sanitizeStudyConfig, saveFlagged, savePresentation, saveSeenBadges, saveStudyConfig, saveTheme } from '../storage/study-settings.js';
+import { INTERFACE_MODES, MEANING_MODES, loadFlagged, loadPresentation, loadSeenBadges, loadStudyConfig, loadTheme, resolveTheme, sanitizeStudyConfig, saveFlagged, savePresentation, saveSeenBadges, saveStudyConfig, saveTheme } from '../storage/study-settings.js';
 import { dateKey, exampleHtml, formatDate, formatDuration, formatNextReview, todayKey, vocabularyMetadataHtml } from '../ui/format.js';
 import { iconMarkup, recommendedSession } from '../ui/icons.js';
 import { launchConfetti } from '../ui/confetti.js';
+import { buildInitialAppState } from './initial-state.js';
 
 export async function createApp(root) {
   let loaded;
@@ -32,15 +33,19 @@ export async function createApp(root) {
     return;
   }
 
-  // Rows that share another headword's root are kept in the data as an audit
-  // record but are not headwords: the app shows and schedules only active rows.
-  const familyHeadOf = familyHeadMap(loaded.data);
-  const vocabulary = loaded.data.filter(entry => !entry.familyHead);
-  // `vocabulary` stays the full headword list: IDs, stored progress, backups and
-  // search must survive curation. `deck` is what the app teaches and counts.
-  const archivedIds = new Set(vocabulary.filter(isArchivedEntry).map(entry => entry.id));
-  const deck = vocabulary.filter(entry => !archivedIds.has(entry.id));
-  const deckIds = new Set(deck.map(entry => entry.id));
+  let phraseBank = { data: [], version: '' };
+  let phraseBankError = '';
+  try {
+    phraseBank = await loadPhrases();
+  } catch (error) {
+    phraseBankError = error.message;
+  }
+  const storage = memorySafeStorage();
+  // Boot-time derived views and persisted stores: see app/initial-state.js.
+  const initial = buildInitialAppState({ rows: loaded.data, phraseBank, phraseBankError, storage });
+  const { familyHeadOf, vocabulary, archivedIds, deck, deckIds, validIds, phrases } = initial;
+  // Mutable bindings: the handlers below reassign these after boot.
+  let { language, progress, prefs, favorites, history, streak, studyConfig, cefrSelection, flagged, theme, seenBadges, presentation, telemetryConsent, telemetryLog, phraseProgress } = initial;
   // Every learning consumer draws from this view. The CEFR filter only narrows
   // which rows a session may pick; it never edits a row, a progress record or a
   // schedule, so switching levels back restores exactly the previous pool.
@@ -50,72 +55,6 @@ export async function createApp(root) {
   const cefrDeck = () => filterVocabularySensesByCefr(deck, cefrSelection);
   const cefrLevelCounts = () => countVocabularyByCefr(deck);
   const cefrSenseCounts = () => countSensesByCefr(deck);
-  // The phrase bank is a second, independent data source. A damaged phrase block
-  // must not stop the flashcard app from booting; it is reported in its own view.
-  let phraseBank = { data: [], version: '' };
-  let phraseBankError = '';
-  try {
-    phraseBank = await loadPhrases();
-  } catch (error) {
-    phraseBankError = error.message;
-  }
-  const phrases = phraseBank.data;
-  const validIds = new Set(vocabulary.map(entry => entry.id));
-  const storage = memorySafeStorage();
-  let language = loadLanguage(storage);
-  let progress = ensureProgress(foldFamilyProgress(loadProgress(storage), familyHeadOf), vocabulary);
-  let prefs = loadPrefs(storage);
-  let favorites = new Set([...foldFamilyIds(loadFavorites(storage), familyHeadOf)].filter(id => validIds.has(id)));
-  let history = loadHistory(storage);
-  let streak = loadStreak(storage);
-  // Separate, versioned stores: none of these can prevent the app from booting,
-  // and none of them is part of the v1 progress/prefs contract.
-  let studyConfig = loadStudyConfig(storage);
-  // The CEFR study filter is loaded beside the study config and written back
-  // once, so a reload restores exactly the levels the learner chose.
-  let cefrSelection = loadCefrSelection(storage);
-  if (storage?.getItem?.(STUDY_STORAGE_KEYS.cefr) === null) {
-    saveCefrSelection(cefrSelection, storage);
-  }
-  if (!storage?.getItem?.(STUDY_STORAGE_KEYS.study) && SESSION_SIZES.includes(prefs.sessionSize)) {
-    // A profile created before beta5 has only the v1 session-size preference;
-    // adopt it instead of resetting the learner to the new default of 20.
-    studyConfig = sanitizeStudyConfig({ ...studyConfig, size: prefs.sessionSize });
-  }
-  // Write the resolved configuration once, so a reload restores exactly what the
-  // last session used and a wiped profile starts from an explicit stored value
-  // instead of an implicit default. A storage failure must not block booting.
-  if (storage?.getItem?.(STUDY_STORAGE_KEYS.study) !== JSON.stringify(studyConfig)) {
-    saveStudyConfig(studyConfig, storage);
-  }
-  let flagged = new Set([...foldFamilyIds(loadFlagged(storage), familyHeadOf)].filter(id => validIds.has(id)));
-  if (storage?.getItem?.(STUDY_STORAGE_KEYS.flagged) === null) {
-    // An explicit empty list keeps "no hard words yet" distinguishable from
-    // "this browser cannot store the list", and keeps a restored device's
-    // storage shape identical to a device that never had one.
-    saveFlagged(flagged, storage);
-  }
-  let theme = loadTheme(storage, prefs);
-  let seenBadges = loadSeenBadges(storage);
-  // Display-only preferences. A damaged record falls back to the documented
-  // defaults instead of blocking the app, like the other versioned stores.
-  let presentation = loadPresentation(storage);
-  // A record that had to be sanitised is written back once, so the learner's
-  // next reload does not re-derive the same fallback. Storage failure is not a
-  // reason to block boot: the in-memory preference is already resolved.
-  if (JSON.stringify(readJson(storage, PRESENTATION_STORAGE_KEY, null)) !== JSON.stringify(presentation)) {
-    savePresentation(presentation, storage);
-  }
-  // Store the repaired record once, so a damaged value is corrected on disk
-  // instead of being re-sanitised at every boot (the same rule the study
-  // configuration follows). A storage failure must not block the app.
-  if (storage?.getItem?.(PRESENTATION_STORAGE_KEY) !== JSON.stringify(presentation)) {
-    savePresentation(presentation, storage);
-  }
-  // Opt-in diagnostics. Nothing is read, written or timed before consent, and a
-  // storage failure degrades to "no log" rather than blocking the app.
-  let telemetryConsent = loadTelemetryConsent(storage);
-  let telemetryLog = telemetryConsent.enabled ? loadTelemetryLog(storage) : [];
 
   function recordTelemetry(kind, name, counters = null, note = '') {
     if (!telemetryConsent.enabled) return;
@@ -167,7 +106,6 @@ export async function createApp(root) {
   }
   // Phrase practice state: its own key, its own counters. It never reads or
   // writes the word progress above.
-  let phraseProgress = loadPhraseProgress(storage);
   let phraseSession = null;
   let phraseFilters = { type: 'all', level: 'all' };
 
