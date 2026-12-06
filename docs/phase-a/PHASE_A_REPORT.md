@@ -613,3 +613,77 @@ Line counts: `main.js` 2,776 lines (2,845 before this step); `presentation-contr
 - The Classic / Modern interface switch is not moved and is not covered by this step.
 - Manual screen-reader and touch sessions remain OWNER-BLOCKED. The five unbound evidence artifacts remain open.
 - The Phase A verdict stays BLOCKED — NOT COMPLETE.
+
+## 19. A4 step: shell view (`renderShell` and its navigation and interface markup)
+
+### 19.1 What moved, and the boundary
+
+- **Moved** to `src/app/app/shell-view.js`: `renderShellView` (the top bar, the navigation, the support sidebar, the footer
+  and the confetti layer), and the two helpers it shares with Settings and the dashboard, `interfaceSwitchMarkup` and
+  `miniStat`. `navButton` moved with `renderShellView`, as an inner function.
+- **Explicit inputs:** `root`, `view`, `prefs`, `streak`, `presentation`, `stats`, `deckSize` (the studyable pool size),
+  `renderView`, and `handlers` (`onNavigate`, `onHome`, `onToggleTheme`, `onExport`, `onInterface`, `onMeanings`).
+- **In `createApp`:** `renderShell` is a wrapper. It runs `applyTheme`, `applyInterface` and `studyStats` first, as before,
+  then calls `renderShellView`. The handlers are one-line callbacks: navigation and the brand link reset the summary and
+  re-render; the theme button calls the presentation controller and re-renders; the interface and meaning controls call
+  `setInterface` and `setMeanings`, which are unchanged.
+- **Stays in `createApp`:** `applyInterface`, `setInterface`, `redrawPreservingInput`, `renderView`, session handlers and
+  the asynchronous boot loads. `renderShell` remains a name in `main.js`, so the source guards that name it still apply.
+
+### 19.2 Behaviour kept
+
+- Diffed against the `1113cd9` copy of `main.js`. The template is verbatim. The differences are the intended ones: the
+  brand count is passed as `deckSize` (the same `studyPoolIds().size`), the interface switch takes
+  `presentation.interface` (the value the old closure read), and the bindings call the handlers.
+- The theme toggle's save, failure toast (`Không thể lưu giao diện trên thiết bị này.`), prefs write and `applyTheme`
+  are the presentation controller's `toggleTheme`, verified line by line against the old inline handler.
+- Binding order is the same: navigation, brand, theme, export, the view (`renderView`), then the presentation controls.
+- Selectors, ids, `aria-*` and `data-*` hooks are unchanged. `navButton('phrases', 'layers', 'Cụm từ')` is unchanged.
+
+### 19.3 Tests and controls
+
+- `tests/shell-view.test.mjs`: 18 tests. They drive `renderShellView` through a fake root that parses the markup. They cover:
+  landmarks; the navigation selectors and order; `aria-current` for each view and its tab; the due and streak counts; the
+  formatted deck size; the progress panel on study views and the archive panel on exams; the theme label and `aria-pressed`
+  in both modes; the Classic / Modern switch state; every binding's argument; the brand link's `preventDefault`; the
+  binding order; a fresh listener per render; the Settings variant of `interfaceSwitchMarkup`; `miniStat`; and two
+  source guards (the wrapper's order, and that only `shell-view.js` assigns the shell markup).
+- Negative controls on a temporary copy of `shell-view.js` (`/tmp/work/mut_sv`), run with `node --test`: eight mutations
+  (binding order, dropped `aria-current`, the interface switch fixed to Classic, a brand link without `preventDefault`,
+  an inverted theme label, a wrong deck size, and the interface and export handlers dropped). **8 of 8 killed.**
+- `tests/sec01-static-interpolations.test.mjs`: the shell site is located by file (`shell-view.js`) rather than by index,
+  because moving it changed its inventory position. The register records the moved site's interpolations (id 2): the two
+  expressions that depend on the moved values (`formatCount(deckSize)` and `interfaceSwitchMarkup(presentation.interface, …)`)
+  replace the old two. Nothing else in the register changed; the count stays 31.
+- The static-app and rc10 source guards still match: `renderShell` remains in `main.js`, and `localizeSubtree` precedes it
+  in the bundle, so the slice at `static-app.test.js:2089` stays valid. They were not re-pointed because no name they
+  reference was removed.
+- `ci.yml`: `tests/shell-view.test.mjs` added to the Node group. The readiness checklist row was regenerated with
+  `scripts/readiness_counts.py --write` (Node 542/542) and `--check` passes.
+
+### 19.4 Verification (`index.html` 23,838,328 bytes, sha256 `0cabe57b…`)
+
+- `build_app.py`: built. `check_app_modules.mjs`: ok 34. `validate_module_graph.py`: 34 modules, 474 top-level names,
+  7 reviewed import cycles.
+- Node: `static-app` and the other suites in the CI group (470 tests in the selected files, 0 failures); `shell-view.test.mjs`
+  18/0; `sec01-static-interpolations` and `sec01-html-escaping` 19/0; the readiness Node group 542/542.
+- Discovery (`python -m unittest discover -s tests -p 'test_*.py'`): 360 tests, OK. The pin is unchanged.
+- Browser suites on chromium 158: learning rc 0; exams rc 0; hostile input rc 0; the WCAG 2.2 AA gate rc 0
+  (27 states, 44 non-text contrast measurements, 0 failing).
+- Soak (`scripts/perf_exam_soak.mjs --soak-minutes 30 --sample-seconds 60`): 1,704 cycles, 0 action failures, 0 page errors.
+  Post-warm-up heap (minutes 1–30) 39.10–39.67 MB. DOM nodes 1,179–3,588.
+- Evidence manifest: re-bound to this build after the soak (see 19.5).
+
+### 19.5 Soak reading, stated precisely
+
+- The script's `slopeMbPerMinute` field reads `0`. It is a least-squares fit over all 31 samples, including the minute-0
+  pre-workload sample (42.27 MB), and it is rounded to two decimals. It is not a flat-heap reading.
+- Excluding minute 0, the slope is **+0.017 MB/min** (0.0166). The full-series fit is −0.002 MB/min. The artifact is
+  `docs/perf/PERF_EXAM_SOAK_PHASE_A.json` and a copy at `docs/perf/memory/soak30-shell-build.json`.
+- As in §18.5, the value used is the warm-up-excluded one. Correcting the script's slope is a separate change and is not made here.
+
+### 19.6 Not claimed
+
+- Hosted CI for this head has not been read yet (see the PR body and the run list).
+- The shell extraction is a refactor. It does not change the visual design, and no device or other-engine measurement was made.
+- The Phase A verdict stays BLOCKED — NOT COMPLETE.

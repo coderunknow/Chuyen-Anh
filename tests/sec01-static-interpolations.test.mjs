@@ -76,7 +76,9 @@ test('SEC-01 static negative control: an injected raw interpolation in a static 
 
 test('SEC-01 static negative control: an unreviewed change inside a helper the site calls is detected', () => {
   const sites = mod.inventory();
-  const index = 1; // site 2 calls navButton/miniStat/iconMarkup: their templates are part of the list
+  // The shell site (renderShellView) calls navButton/miniStat/interfaceSwitchMarkup: their templates are part of its list.
+  const index = sites.findIndex(site => site.file === 'src/app/app/shell-view.js');
+  assert.ok(index >= 0, 'the shell site is inventoried in shell-view.js');
   const site = sites[index];
   const helperAnchor = 'function miniStat(value, label) { return `<div class=\"mini-stat\"><strong>${value}</strong>';
   assert.ok(site.src.includes(helperAnchor), 'control anchor must exist in the shipped helper');

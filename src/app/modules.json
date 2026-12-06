@@ -31,5 +31,6 @@
   "app/initial-state.js",
   "app/learner-stores.js",
   "app/presentation-controller.js",
+  "app/shell-view.js",
   "app/main.js"
 ]
