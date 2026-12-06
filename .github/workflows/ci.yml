@@ -194,7 +194,7 @@ jobs:
       # (exam hash completeness + vocabulary structured pairs) whose regression
       # controls fail when the audited checks are removed.
       - name: Run static app logic, scoring and single-file tests
-        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-view-controller.test.mjs tests/learner-import.test.mjs tests/confetti.test.mjs tests/storage-fault-matrix.test.mjs tests/sec01-static-interpolations.test.mjs tests/critical-path-invariants.test.js tests/sec01-html-escaping.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs tests/app-initial-state.test.mjs tests/learner-stores.test.mjs
+        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-view-controller.test.mjs tests/learner-import.test.mjs tests/confetti.test.mjs tests/storage-fault-matrix.test.mjs tests/sec01-static-interpolations.test.mjs tests/critical-path-invariants.test.js tests/sec01-html-escaping.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs tests/app-initial-state.test.mjs tests/learner-stores.test.mjs tests/presentation-controller.test.mjs
 
       # The readiness check runs the archive conversion suite with this same interpreter
       # (`sys.executable`), so the exam pipeline's dependencies must be installed into it.

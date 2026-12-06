@@ -1,5 +1,5 @@
 import { APP_VERSION, LICENSE_COPYRIGHT, LICENSE_NAME, LICENSE_TEXT, MODES, STATES, sessionModeLabel, shouldHandOffImmediately, stateLabel } from '../core/constants.js';
-import { HISTORY_LIMIT, escapeHtml, highlightMatch, memorySafeStorage, saveLanguage } from '../core/state-and-storage.js';
+import { HISTORY_LIMIT, escapeHtml, highlightMatch, memorySafeStorage } from '../core/state-and-storage.js';
 import { generateQuestion, gradeAnswer, handOffForDisplay, maskAnswerInPrompt } from '../domain/answer-guards.js';
 import { CEFR_LABELS, CEFR_LABELS_EN, CEFR_SELECTOR_OPTIONS, CEFR_UNCLASSIFIED, cefrBadgeHtml, countSensesByCefr, countVocabularyByCefr, entryCefrBadgesHtml, entryMatchesCefr, entrySenses, filterPhrasesByCefr, filterVocabularyByCefr, filterVocabularySensesByCefr, saveCefrSelection, selectedCefrLevels, toggleCefrLevel } from '../domain/cefr.js';
 import { applyMatchSelection, streakCountsAnswer } from '../domain/grading.js';
@@ -17,12 +17,13 @@ import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/englis
 import { TELEMETRY_CONTACT_URL, TELEMETRY_MAX_EVENTS, TELEMETRY_MAX_SEND_EVENTS, TELEMETRY_RETENTION_DAYS, appendTelemetryEvent, buildTelemetryReport, buildTelemetryRequest, canSendTelemetry, clearTelemetryLog, loadTelemetryLog, saveTelemetryConsent, saveTelemetryLog, sendTelemetryReport, telemetryConsentDecision, telemetryReportFilename, telemetrySendMessage } from '../services/telemetry.js';
 import { DEVICE_SETTINGS_MAX_BYTES, PROGRESS_BACKUP_MAX_BYTES, applyDeviceSettings, exportDeviceSettings, validateDeviceSettingsPayload } from '../storage/device-settings.js';
 import { exportProgressBundle, loadVocabulary, saveFavorites, saveHistory, savePrefs, validateImportPayload } from '../storage/learner-data.js';
-import { INTERFACE_MODES, MEANING_MODES, resolveTheme, sanitizeStudyConfig, saveFlagged, savePresentation, saveSeenBadges, saveStudyConfig, saveTheme } from '../storage/study-settings.js';
+import { INTERFACE_MODES, MEANING_MODES, sanitizeStudyConfig, saveFlagged, savePresentation, saveSeenBadges, saveStudyConfig } from '../storage/study-settings.js';
 import { exampleHtml, formatDate, formatDuration, formatNextReview, todayKey, vocabularyMetadataHtml } from '../ui/format.js';
 import { iconMarkup, recommendedSession } from '../ui/icons.js';
 import { launchConfetti } from '../ui/confetti.js';
 import { buildInitialAppState } from './initial-state.js';
 import { createLearnerStores } from './learner-stores.js';
+import { createPresentationController } from './presentation-controller.js';
 
 export async function createApp(root) {
   let loaded;
@@ -113,10 +114,9 @@ export async function createApp(root) {
   // The learner-store controller (learner-stores.js) owns reload, persist and the
   // streak. The live values stay in the bindings above and are reached through
   // these accessors, so the reads in this function are unchanged.
-  const learnerStores = createLearnerStores({
-    storage,
-    derived: { familyHeadOf, vocabulary, validIds },
-    state: {
+  // Live state shared by the learner-store and presentation controllers. The values
+  // stay in the bindings above; these accessors are the only route the controllers have.
+  const liveState = {
       get progress() { return progress; },
       set progress(value) { progress = value; },
       get prefs() { return prefs; },
@@ -143,7 +143,12 @@ export async function createApp(root) {
       set phraseProgress(value) { phraseProgress = value; },
       get language() { return language; },
       set language(value) { language = value; }
-    },
+  };
+
+  const learnerStores = createLearnerStores({
+    storage,
+    derived: { familyHeadOf, vocabulary, validIds },
+    state: liveState,
     reloadExams: () => exams.reloadResults(),
     notifyFailure: message => toast(message, 'error'),
   });
@@ -227,48 +232,22 @@ export async function createApp(root) {
     redraw: () => renderShell(),
   });
 
-  function applyLanguageMetadata() {
-    document.documentElement.lang = language;
-    // The skip link sits outside the rendered app root so a screen change cannot
-    // drop it, which also puts it outside the observer: translate it here.
-    const skip = document.querySelector('.skip-link');
-    if (skip) skip.textContent = translateUiText('Bỏ qua tới nội dung', language);
-    document.title = language === 'en' ? 'Chuyên Anh · Flashcards & Exam Archive' : 'Chuyên Anh · Flashcard & kho đề';
-    document.querySelector('meta[name="description"]')?.setAttribute('content', language === 'en'
-      ? 'Advanced English flashcards and an offline archive of exam transcriptions, 2022–2026.'
-      : 'Flashcard từ vựng Chuyên Anh và kho bản chép đề offline 2022–2026');
-  }
-
-  function localizeSubtree(node) {
-    if (language !== 'en' || !node) return;
-    // `.about-name` is the product name, which stays "Chuyên Anh" in both
-    // interfaces, exactly like the brand in the top bar.
-    const protectedSelectors = '.exam-document, .exam-question-source, .vocab-word, .vocab-meaning, .vocab-pos, .vocabulary-metadata dd, .prompt, .option, .example em, .example span, .code, .about-name';
-    const visit = current => {
-      if (current.nodeType === 3) {
-        const blocked = current.parentElement?.closest(protectedSelectors);
-        if (!blocked) current.nodeValue = translateUiText(current.nodeValue, language);
-        return;
-      }
-      if (current.nodeType !== 1 && current.nodeType !== 9 && current.nodeType !== 11) return;
-      if (current.nodeType === 1) {
-        for (const name of ['aria-label', 'placeholder', 'title', 'alt']) {
-          const value = current.getAttribute(name);
-          if (value) current.setAttribute(name, value.split(' — ').map(part => translateUiText(part, language)).join(' — '));
-        }
-        if (current.matches(protectedSelectors)) return;
-      }
-      for (const child of [...current.childNodes]) visit(child);
-    };
-    visit(node);
-  }
-
-  applyLanguageMetadata();
-  const languageObserver = new MutationObserver(records => {
-    for (const record of records) for (const node of record.addedNodes) localizeSubtree(node);
+  // Language, localization and theme (presentation-controller.js). The start-up
+  // sequence (document metadata, the MutationObserver, the first pass, the system
+  // colour-scheme listener) runs once here, as it did before the extraction.
+  const presentationCtl = createPresentationController({
+    root,
+    storage,
+    state: liveState,
+    notify: (message, type) => toast(message, type),
+    redraw: () => renderShell(),
+    redrawSurface: () => redrawPreservingInput(),
   });
-  languageObserver.observe(root, { childList: true, subtree: true });
-  localizeSubtree(root);
+  presentationCtl.start();
+
+  function applyLanguageMetadata() {
+    presentationCtl.applyLanguageMetadata();
+  }
 
   // Everything that belongs to a running session: the queue, the current question,
   // the first-look state, the answer/reveal state and the session statistics.
@@ -278,7 +257,7 @@ export async function createApp(root) {
    * ------------------------------------------------------------------- */
 
   function meaningsHidden() {
-    return presentation.meanings === MEANING_MODES.HIDE;
+    return presentationCtl.meaningsHidden();
   }
 
   // A gloss on a *passive* surface — a list row, a search result, a phrase card.
@@ -315,24 +294,8 @@ export async function createApp(root) {
     }
   }
 
-  function setMeanings(next, { announce = true } = {}) {
-    const wanted = next === MEANING_MODES.HIDE ? MEANING_MODES.HIDE : MEANING_MODES.SHOW;
-    if (wanted === presentation.meanings) return true;
-    const candidate = { ...presentation, meanings: wanted };
-    if (!savePresentation(candidate, storage)) {
-      toast('Không thể lưu lựa chọn hiển thị nghĩa trên thiết bị này.', 'error');
-      return false;
-    }
-    presentation = candidate;
-    if (announce) {
-      toast(wanted === MEANING_MODES.HIDE
-        ? 'Đã ẩn nghĩa trước khi trả lời. Phần giới thiệu từ mới được bỏ qua.'
-        : 'Đã hiện nghĩa trước khi trả lời, gồm cả phần giới thiệu từ mới.', 'success');
-    }
-    // The session, its queue, its answers and its schedule are untouched: only
-    // the surface is redrawn.
-    redrawPreservingInput();
-    return true;
+  function setMeanings(next, options) {
+    return presentationCtl.setMeanings(next, options);
   }
 
   function applyInterface() {
@@ -396,34 +359,16 @@ export async function createApp(root) {
   }
 
   function systemPrefersDark() {
-    try {
-      return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
-    } catch {
-      return false;
-    }
+    return presentationCtl.systemPrefersDark();
   }
 
   function resolvedTheme() {
-    return resolveTheme(theme, systemPrefersDark());
+    return presentationCtl.resolvedTheme();
   }
 
   function applyTheme() {
-    const resolved = resolvedTheme();
-    document.documentElement.dataset.theme = resolved;
-    document.documentElement.dataset.themeChoice = theme;
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) themeMeta.setAttribute('content', resolved === 'dark' ? '#101a18' : '#f4f7f5');
-    // The v1 backup records a boolean; it follows the resolved theme so an
-    // imported file still describes the interface the learner was using.
-    prefs.darkMode = resolved === 'dark';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#0d1526' : '#f5f7fb');
+    presentationCtl.applyTheme();
   }
-
-  try {
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-      if (theme === 'system') { applyTheme(); renderShell(); }
-    });
-  } catch { /* older browsers keep the initial choice */ }
 
   function poolStats(poolIds) {
     // Archived rows keep their progress record but never move a count.
@@ -490,12 +435,7 @@ export async function createApp(root) {
     root.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => { view = button.dataset.view; sessionSummary = null; renderShell(); }));
     root.querySelector('#brand-link').addEventListener('click', event => { event.preventDefault(); view = 'learn'; sessionSummary = null; renderShell(); });
     root.querySelector('#theme-button').addEventListener('click', () => {
-      const next = resolvedTheme() === 'dark' ? 'light' : 'dark';
-      if (!saveTheme(next, storage)) toast('Không thể lưu giao diện trên thiết bị này.', 'error');
-      theme = next;
-      prefs.darkMode = next === 'dark';
-      savePrefs(prefs, storage);
-      applyTheme();
+      presentationCtl.toggleTheme();
       renderShell();
     });
     root.querySelector('#export-top').addEventListener('click', exportDownload);
@@ -2508,14 +2448,10 @@ export async function createApp(root) {
       </div></section>
     </div>`;
     container.querySelector('#language-setting').addEventListener('change', event => {
-      const nextLanguage = event.target.value;
-      if (!saveLanguage(nextLanguage, storage)) {
+      if (!presentationCtl.setLanguage(event.target.value)) {
         event.target.value = language;
-        toast('Không thể lưu lựa chọn ngôn ngữ trên thiết bị này.', 'error');
         return;
       }
-      language = nextLanguage;
-      applyLanguageMetadata();
       renderShell();
       root.querySelector('#language-setting')?.focus({ preventScroll: true });
       toast('Ngôn ngữ giao diện đã được lưu.', 'success');
@@ -2530,15 +2466,10 @@ export async function createApp(root) {
     container.querySelectorAll('[data-session="priority"]').forEach(button => button.addEventListener('click', () => startPrioritySession()));
     container.querySelectorAll('[data-session="flagged"]').forEach(button => button.addEventListener('click', () => startPrioritySession({ poolIds: flagged, mode: 'flagged' })));
     container.querySelector('#theme-setting').addEventListener('change', event => {
-      const next = event.target.value;
-      if (!saveTheme(next, storage)) {
+      if (!presentationCtl.setThemeChoice(event.target.value)) {
         event.target.value = theme;
-        toast('Không thể lưu giao diện trên thiết bị này.', 'error');
         return;
       }
-      theme = next;
-      applyTheme();
-      if (!savePrefs(prefs, storage)) toast('Không thể lưu giao diện trên thiết bị này.', 'error');
       renderShell();
     });
     container.querySelector('#keys-setting').addEventListener('change', event => { prefs.keyboardShortcuts = event.target.checked; persist(); });

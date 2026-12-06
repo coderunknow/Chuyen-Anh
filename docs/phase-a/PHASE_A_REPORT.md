@@ -521,3 +521,95 @@ keeping the bindings in `createApp` without rewriting its reads.
 - No behaviour change beyond the tests and suites above. Equivalence to the previous `createApp` code rests on the
   verbatim move, the tests, and the browser suites, not on a runtime diff.
 - Manual screen-reader and touch sessions remain OWNER-BLOCKED. The five unbound evidence artifacts remain open.
+
+
+## 18. A4 step: presentation controller (language, localization, meanings, theme)
+
+### 18.1 What moved, and the boundary
+
+- **Moved** to `src/app/app/presentation-controller.js` (`createPresentationController`): `applyLanguageMetadata`,
+  `localizeSubtree`, and the start-up sequence (metadata, the `MutationObserver` on the root, the first localization pass,
+  and the system colour-scheme listener); `meaningsHidden`, `setMeanings`; `systemPrefersDark`, `resolvedTheme`,
+  `applyTheme`, and the two handlers' save logic (`setLanguage`, `setThemeChoice`, `toggleTheme`).
+- **Boundary decision:** the controller owns language, localization, meaning visibility, and theme. `applyInterface` and
+  `setInterface` (the Classic / Modern layout switch) are a separate concern and stay in `createApp`. Rendering,
+  `redrawPreservingInput`, the session handlers, and the asynchronous boot loads also stay in `createApp`.
+- **Explicit inputs:** `root`, `storage`, `state` (accessors for language, theme, prefs and presentation), `notify`,
+  `redraw` (full shell), `redrawSurface` (no input loss), and an optional `env` for `document`, `matchMedia` and
+  `MutationObserver`.
+- **In `createApp`:** the controller is created once, with `liveState` (accessor object over the existing `let` bindings).
+  The learner-store controller now reads the same accessors. `applyLanguageMetadata`, `meaningsHidden`, `setMeanings`,
+  `systemPrefersDark`, `resolvedTheme` and `applyTheme` remain one-line delegates, so their call sites are unchanged.
+  The header toggle and the settings controls call the controller and keep their DOM work (value restore, success
+  toast, `renderShell`).
+
+### 18.2 Behaviour kept
+
+- `MutationObserver`: constructed once, observing the same root with `{ childList: true, subtree: true }`, with the same
+  callback over `addedNodes`. Boot order is unchanged: metadata, observer, then the first pass over the root. A second
+  `start()` does not add an observer or a second listener.
+- Protected text (exam documents, vocabulary, prompts, options, examples, code, product name) is not rewritten. Attributes
+  are translated segment by segment before the protected check, as before (pinned by the suite).
+- `applyTheme` writes `theme-color` twice, and the second value (`#0d1526` dark, `#f5f7fb` light) is the one left on the
+  page. The two writes are kept in the original order with `prefs.darkMode` between them.
+- Failure messages are byte-identical to the previous toasts. A failed language or theme save leaves the state unchanged
+  and restores the control. A failed header-toggle save is reported and the change still applies for the session, as before.
+- A failed meaning save keeps the previous mode and does not redraw. An unchanged meaning value is a no-op with no save and
+  no redraw. Meaning changes redraw only the surface.
+- Two static assertions in `tests/static-app.test.js` pointed at code that moved (the theme-failure regex and the
+  `setMeanings` / `redrawPreservingInput` slices of the built bundle). They were re-pointed to the controller's real code.
+  None were removed or weakened: the forbidden-call checks and the save-then-report checks are unchanged.
+
+### 18.3 Tests and controls
+
+- `tests/presentation-controller.test.mjs`: 34 tests (start-up metadata for both languages, one observer with the original
+  options, first pass, idempotence, colour-scheme listener, the observer callback, protected text, attributes, product
+  name, Vietnamese no-op, language save and failure, meaning visibility and each save, no-op and failure path, theme
+  resolution, the two-write `theme-color`, listener behaviour, toggle and setting success and failure, and two wiring checks
+  that `main.js` creates no observer and that the manifest lists the controller).
+- Added to the `node --test` line in `.github/workflows/ci.yml`. The readiness checklist row now names it (the
+  `test_ci_gate_coverage` test requires this).
+- Negative controls on a scratch copy (`/tmp/work/mut_pc`), each run against the new suite: observer options without
+  `subtree` (1 failure); no idempotence guard (1); second `theme-color` write dropped (1); observer reads `removedNodes`
+  (3); meaning save failure silent (1); colour-scheme listener always redraws (1); header-toggle save failure not reported
+  (1); meaning change redraws the full shell (2); language state changed on failure (2). Unmutated: 34/34.
+- One survivor, M10 (removing the `language !== 'en'` guard in `localizeSubtree`), is an equivalent mutant: `translateUiText`
+  returns its input unchanged for `vi`, so no output changes. It is not a test gap.
+
+### 18.4 Verification (`index.html` 23,836,941 bytes)
+
+| Check | Result |
+|---|---|
+| `check_app_modules.mjs` | 33 modules link and evaluate |
+| `validate_module_graph.py` | 33 modules; 471 top-level names; no findings; 7 reviewed cycles |
+| `static-app.test.js` | 156 pass, 0 fail |
+| `learner-stores.test.mjs` / `presentation-controller.test.mjs` / `app-initial-state.test.mjs` | 18 / 34 / 19 pass, 0 fail (227 of 227 with static-app) |
+| `browser-learning.cjs`, `browser-exams.cjs`, `browser-hostile-input.cjs` (Chromium 158) | exit 0 each |
+| Real-browser smoke (switch language to English, re-render the dashboard, toggle theme, read `theme-color`) | Output identical to the committed `HEAD` build on every field; no page errors |
+| Python `discover` (venv) | 360 run, OK, 0 skipped |
+| Readiness | Node row 524/524 (was 490); `--check` exit 0 with `CI=true` and `NODE_PATH` set |
+| Evidence manifest | `index.html` rebound; 0 failures; 5 unbound (unchanged); `evidence_manifest_controls.py` OK |
+| Soak, 30 min, same protocol | 1,740 cycles; 0 action failures; 0 page errors; post-warm-up heap 39.10–39.67 MB; DOM 1,179–3,588 nodes; listeners 102–266 |
+
+Line counts: `main.js` 2,776 lines (2,845 before this step); `presentation-controller.js` 211 lines.
+
+### 18.5 Soak reading, stated precisely
+
+- Artifacts: `docs/perf/PERF_EXAM_SOAK_PHASE_A.json` (bound in the manifest) and the raw copy `docs/perf/memory/soak30-presentation-build.json`.
+- The soak artifact's own `slopeMbPerMinute` field is `0`. Its least-squares fit runs over all 31 samples, including the
+  minute-0 sample taken before the workload starts (42.26 MB), and the script rounds to two decimals. The true value over
+  those points is −0.0017 MB/min.
+- Excluding the minute-0 sample, the slope over minutes 1–30 is +0.016 MB/min (computed from the saved samples, not from
+  the script). This is in line with the previous runs (+0.017 for the learner-store build, +0.016 for A4).
+- The learner-store artifact has the same minute-0 structure (`heapMb.first` 42.24) and its `slopeMbPerMinute` is also `0`.
+  The +0.017 quoted in §17 was therefore not written into that artifact. The script's slope field should be fixed to
+  exclude the pre-workload sample before the next soak. That is a separate change and is not made here.
+
+### 18.6 Not claimed
+
+- The equivalence to the previous `createApp` code rests on the verbatim move, the suite, the mutation controls, and the
+  browser comparison with `HEAD`, not on a runtime diff of every code path.
+- The soak is a sandbox measurement (Chromium 158, 2 vCPU), not a device measurement (DP-04).
+- The Classic / Modern interface switch is not moved and is not covered by this step.
+- Manual screen-reader and touch sessions remain OWNER-BLOCKED. The five unbound evidence artifacts remain open.
+- The Phase A verdict stays BLOCKED — NOT COMPLETE.

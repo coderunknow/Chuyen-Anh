@@ -30,5 +30,6 @@
   "exam/exam-view.js",
   "app/initial-state.js",
   "app/learner-stores.js",
+  "app/presentation-controller.js",
   "app/main.js"
 ]

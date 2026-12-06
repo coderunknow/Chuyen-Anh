@@ -856,7 +856,10 @@ test('a failed write is reported instead of being followed by a success message'
   }
   // The theme is its own namespaced store; a failed write is reported, never
   // followed by a success message.
-  assert.match(appScript[1], /if \(!saveTheme\(next, storage\)\) \{[\s\S]{0,160}toast\('Không thể lưu giao diện trên thiết bị này\.', 'error'\);/);
+  // The header toggle and the settings control live in the presentation controller and
+  // report through its message constant; the wording is pinned here and in its suite.
+  assert.match(appScript[1], /if \(!saveTheme\(next, storage\)\) notify\(PRESENTATION_MESSAGES\.themeSaveFailed, 'error'\);/);
+  assert.match(appScript[1], /themeSaveFailed: 'Không thể lưu giao diện trên thiết bị này\.'/);
   assert.match(appScript[1], /if \(saveFavorites\(favorites, storage\)\) \{/);
 });
 
@@ -4117,7 +4120,8 @@ test('rc5: every passive surface omits the gloss rather than masking it', () => 
 });
 
 test('rc4: neither presentation preference can reach the scheduler, the grader or stored progress', () => {
-  const setter = html.slice(html.indexOf('function setMeanings('), html.indexOf('function applyInterface('));
+  // setMeanings is implemented by the presentation controller; main.js keeps a delegate.
+  const setter = html.slice(html.indexOf('function setMeanings(next, { announce'), html.indexOf('function systemPrefersDark('));
   for (const forbidden of ['updateProgress(', 'persist(', 'saveProgress(', 'saveStudyConfig(', 'saveHistory(', 'saveStreak(', 'saveFavorites(', 'saveFlagged(']) {
     assert.equal(setter.includes(forbidden), false, `setMeanings must not touch ${forbidden}`);
   }
@@ -4127,7 +4131,7 @@ test('rc4: neither presentation preference can reach the scheduler, the grader o
     assert.equal(skin.includes(forbidden), false, `setInterface must not touch ${forbidden}`);
   }
   assert.match(skin, /redrawPreservingInput\(\)/, 'a mode switch redraws without ending the session');
-  const redraw = html.slice(html.indexOf('function redrawPreservingInput('), html.indexOf('function setMeanings('));
+  const redraw = html.slice(html.indexOf('function redrawPreservingInput('), html.indexOf('function applyInterface('));
   assert.match(redraw, /#spelling-input/, 'typed work survives the redraw');
   assert.match(redraw, /setSelectionRange/, 'the caret survives it too');
   // The toggle on the card is a real control with a stated state, not decoration.
