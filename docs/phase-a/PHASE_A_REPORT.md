@@ -1329,3 +1329,29 @@ Verdict for A4: **still open**. This step moves two responsibilities out of `cre
 
 - A4 is **not complete**. `createApp` still has 39 nested functions and still owns boot, persistence, toasts, the render loop, study config and phrase transitions. The module-graph cycles are unchanged at 7.
 - The verdict stays BLOCKED, as in §27.7.
+
+## 29. SEC-01 stem-specific leakage check
+
+Scope: a check only. No parser or renderer code was changed. The 31-sink register and the static-interpolation guard are unchanged.
+
+### 29.1 Boundary (traced)
+
+- `src/app/exam/answer-keys.js` `parseExamQuestions`: after a question marker, every non-option line is pushed into `draft.parts`.
+- `examQuestionFromDraft`: `prompt = examPlain(draft.parts.join(' '))`. This is the stem.
+- `src/app/exam/exam-view.js`: the stem heading renders `escapeHtml(question.prompt)` and nothing else (`#exam-current-question-heading`).
+- So any answer-key line between a stem and its options reaches the rendered stem.
+
+### 29.2 Defect found (open, not fixed here)
+
+- Confirmed with the parser. These answer-key forms placed between a stem and its options are appended to the stem: `Answer: B`, `Key: B`, `Correct answer: B`, `ANSWER B`, `(B)`, `Đáp án: B`, `Đáp án B`, `→ B`.
+- Adjacent, outside the stem: a lowercase answer line after the last option is appended to that option's text (`gone answer: b`).
+
+### 29.3 Test
+
+- `tests/sec01-stem-leakage.test.mjs` (13 tests): 8 adversarial cases, one per form above, marked `todo` with the defect named. 5 negative controls pass: a clean stem and options exactly; a legitimate stem containing "Answer" kept intact; an answer line after the options not reaching the stem; no cross-question leak; and the static heading check.
+- The `todo` marker keeps the suite green while the defect is open. Node reports these 8 as TODO, not pass. When the parser is fixed, remove the marker so the cases gate CI.
+- Registered in `ci.yml` line 197. Readiness Node row regenerated: `PASS (740/740)`.
+
+### 29.4 Not claimed
+
+- SEC-01 is not closed by this step. The stem leak is an open defect with a failing adversarial test.
