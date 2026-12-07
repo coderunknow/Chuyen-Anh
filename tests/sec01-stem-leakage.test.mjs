@@ -118,3 +118,17 @@ test('negative control: an option wording that contains "answer" with no key let
   const [q] = stemOf(`Question 1. ${STEM}\nA. go\nB. goes\nC. going\nD. the right answer`);
   assert.equal(q.options.at(-1).text, 'the right answer');
 });
+
+// Bare-letter continuation (decision, corpus-based). Scan of all 106 archived papers (6,708 questions)
+// with the shipped parser: 178 standalone letter lines; 3 directly follow an option line and all 3 are option
+// labels, not continuation keys; 0 papers carry a bare key after the last option. A bare letter is therefore
+// kept as option wording. Only a keyed clause (answer/key/đáp án + letter) is stripped.
+test('bare-letter decision: a trailing bare letter that is part of option wording is kept', () => {
+  const [q] = stemOf(`Question 1. ${STEM}\nA. go\nB. goes\nC. going\nD. gone b`);
+  assert.equal(q.options.at(-1).text, 'gone b');
+});
+
+test('bare-letter decision: a keyed clause with the same letter is still stripped', () => {
+  const [q] = stemOf(`Question 1. ${STEM}\nA. go\nB. goes\nC. going\nD. gone\ngone answer: b`);
+  assert.equal(q.options.at(-1).text, 'gone');
+});
