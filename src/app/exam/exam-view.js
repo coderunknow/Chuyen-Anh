@@ -490,7 +490,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
           : (isEnglish() ? 'The corrected answer does not match this question type.' : 'Đáp án hiệu chỉnh không hợp lệ với dạng câu hỏi.'), 'error');
         return;
       }
-      const { ok: _valid, ...parsed } = validation;
+      const parsed = { candidates: validation.candidates, acceptedAlternatives: validation.acceptedAlternatives, normalization: validation.normalization };
       const result = applyExamKeyCorrection(examResults, { examId: record.id, questionId: question.id, ...parsed, note: region.querySelector('#exam-key-correct-note')?.value || '', replace: true });
       if (!result.ok) {
         toast(isEnglish() ? 'The correction could not be applied to this paper.' : 'Không thể áp dụng hiệu chỉnh cho bản đề này.', 'error');

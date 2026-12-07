@@ -1451,7 +1451,7 @@ This section is the current state. It supersedes §9 and §12, and it corrects t
 | A7 / DEF-01 import rejects valid backups | **DONE** | Verified on the evidence head: the Node suite (`learner-import`, `file-actions`) and the hosted `checks` job succeeded. Unchanged since `3497532`. |
 | A9 / DEF-05 readiness counts | **DONE** | Verified on the evidence head: `readiness_counts.py --check` rc 0 under CI conditions, and the hosted `checks` job succeeded. Earlier DONE depended on hosted runs that were red at the time. |
 | A10 / DEF-04 CI browser cancel and Firefox failures | BLOCKED | Historical root cause not established. Logs unreachable (§31.7, item 7). |
-| A11 / SEC-01 innerHTML and stem leakage | PARTIAL | 31-sink register unchanged. Stem leakage is an **open defect**, with 8 TODO adversarial tests (§29). Static-reasoned sinks not re-proven. |
+| A11 / SEC-01 innerHTML and stem leakage | PARTIAL | 31-sink register unchanged. Stem leakage: parser fix made and tested (§32); browser path not checked; owner sign-off pending. The 8 TODO tests of §29 are now gating tests. Static-reasoned sinks not re-proven. |
 | PERF-01 | PARTIAL | §4 and §31.5. Memory growth root cause open. |
 | ARCH / createApp | PARTIAL | As A4. |
 | Build pipeline | PARTIAL | `build_app.py --check` and the manifest check pass. 5 evidence artifacts unbound. |
@@ -1460,9 +1460,9 @@ This section is the current state. It supersedes §9 and §12, and it corrects t
 
 Verified facts are marked **[V]**. Hypotheses are marked **[H]**.
 
-1. **SEC-01 stem leakage [V]:** an answer-key line between a stem and its options enters the rendered stem (`answer-keys.js`, `draft.parts`). Eight forms reproduced. Eight TODO tests record the defect (§29). Fix not made, by instruction.
-2. **SEC-01 adjacent option-text leak [V]:** a lowercase answer line after the last option is appended to that option's text (`gone answer: b`). Parser-level only. Browser path not checked.
-3. **Pre-existing `DEFAULT_PREFS` defect [V]:** `importFile` uses `DEFAULT_PREFS`, which is undefined in its module. A test pins the current behaviour (§22.2, §27.2). Not fixed.
+1. **SEC-01 stem leakage [V, parser fixed in §32]:** the answer-key forms that entered the stem are now stripped by `examIsAnswerKeyLine` and the trailing-key strip. Verified by 8 adversarial and 6 negative-control tests, which pass on the fixed parser. Browser path not checked, and the owner has not signed off on the fix. Still open until the browser path is checked.
+2. **SEC-01 adjacent option-text leak [V, partly fixed in §32]:** a continuation line that ends in a key clause (`gone answer: b`) no longer extends the last option. Verified by a test that fails on the old parser. Still open: a bare letter line (`b`) after the last option is kept as option text, because it can be a wrapped word. Browser path not checked.
+3. **`DEFAULT_PREFS` defect [V, CLOSED in §32]:** `file-actions.js` now imports `DEFAULT_PREFS`. The pinned-defect test and its global shim are replaced by regression tests. ESLint `no-undef` over `src/app` is clean.
 4. **A5 routine-save overwrite [V]:** the conflict check covers staged commits only (import, restore, device settings). Ordinary saves from another tab can still overwrite newer data (§30.4).
 5. **A5 conflict window [V]:** the check is not atomic. A change between the check and the first write is not excluded. Optimistic check, not compare-and-set.
 6. **A5 retention scheduler [V]:** expired telemetry rows are deleted only when a new report is accepted. No scheduler exists. Owner decision (§6).
@@ -1480,4 +1480,78 @@ Verified facts are marked **[V]**. Hypotheses are marked **[H]**.
 
 ### 31.8 Verdict
 
-**BLOCKED — NOT COMPLETE.** The Phase A exit gate (§12.1, §9) is not met. Items 1–16 above are open. The hosted `checks` failure in item 17 is fixed, and the final PR head is green on the evidence head (§31.1). A7 and A9 are DONE on direct verification. No other item is promoted.
+**BLOCKED — NOT COMPLETE.** The Phase A exit gate (§12.1, §9) is not met. Items 1, 2 and 4–16 above are open; item 3 (`DEFAULT_PREFS`) is closed in §32. The hosted `checks` failure in item 17 is fixed on the evidence head (§31.1). A7 and A9 are DONE on direct verification. No other item is promoted.
+
+## 32. Bug and comment sweep, `DEFAULT_PREFS` closed, SEC-01 parser fix (2026-12-07 session)
+
+Scope: the user asked for comments to be verified, bugs to be fixed cleanly, and the work
+to continue until 12:00 UTC. Direct verification only. Nothing is promoted to DONE by this section.
+
+### 32.1 Changes (verified)
+
+- **`DEFAULT_PREFS` defect (§22.2, §27.2, §28.6 are historical; now closed).** `src/app/app/file-actions.js`
+  imports `DEFAULT_PREFS` from `core/state-and-storage.js`. The test that pinned the defect and its
+  global shim are replaced by two regression tests: a partial backup is merged over the defaults, and
+  the source imports the name from its owning module. ESLint `no-undef` over `src/app` is clean.
+- **Lint finding (`exam-view.js`, `_valid` unused).** Replaced rest-destructuring with an explicit pick
+  of `candidates`, `acceptedAlternatives` and `normalization`, which is what `applyExamKeyCorrection`
+  reads. `examCorrectionValidation`'s success path always returns those fields. ESLint is clean.
+- **SEC-01 stem leakage (§29 defect).** `answer-keys.js` strips a trailing key from the stem
+  (`examQuestionFromDraft`), skips key lines before options (`examIsAnswerKeyLine`), and does not let a
+  key-clause continuation extend the last option. Eight stem forms and one option-continuation form
+  now pass. Eight negative controls pass, so the fix does not swallow legitimate text.
+- **SEC-01 test file.** `tests/sec01-stem-leakage.test.mjs` has no TODO markers. Every case is a literal
+  top-level `test(...)`, so the readiness consistency guard (`test_ci_gate_coverage.py`) sees the same
+  count the runner executes (18). A loop-generated version had 8 declarations for 16 runs, and the guard
+  caught it.
+
+### 32.2 Probe of the open forms (before and after)
+
+| Input (after `D. gone`) | Before | After |
+|---|---|---|
+| `Answer: B`, `answer: b`, `Answer: B.`, `key: b`, `correct answer: b`, `(b)`, `answer b` | option `gone` | option `gone` (unchanged) |
+| `gone answer: b` (continuation with trailing key clause) | `gone gone answer: b` | `gone` |
+| `b` alone | `gone b` | `gone b` (**kept**: could be a wrapped word; ambiguous, not changed) |
+| `D. the right answer` (negative control) | kept | kept |
+
+### 32.3 Verification (final tree, `index.html` rebuilt)
+
+- Lint: ESLint 8.57.0 `no-undef` and `no-unused-vars` over `src/app`: exit 0.
+- Targeted Node suites (7 files): 133 pass, 0 fail. The stem-leakage test fails on the pre-fix parser
+  (1 fail) and passes on the fixed parser (0 fail).
+- Full Node CI group (`ci.yml` line 197, `CI=true`, pinned `yaml`): 711 pass and 23 pass in the two
+  reported blocks, 0 fail, 0 skipped.
+- `static-app.test.js` and `critical-path-invariants.test.js`: 180 pass.
+- Checks block (`/tmp/work/a4/checks-block.sh`): rc 0, 6 tests OK.
+- Soak after the final build (`scripts/perf_exam_soak.mjs`, 30 min, 60 s samples): 30.01 min, 1,662
+  cycles, 0 action failures, 0 page errors, heap slope 0.000 MB/min. The earlier run measured
+  +0.0169 MB/min; the two runs are not the same sample, so no trend claim is made from either.
+- `evidence_manifest.py --write` then `--check`: 0 failures, 5 unbound (the same 5 as §31.7 item 16;
+  the build-identity gap is unchanged).
+- `readiness_counts.py --write` then `--check` under CI conditions: rc 0. The Node row reads PASS (765/765).
+
+### 32.4 Comment verification
+
+- Limited sweep, not a full audit. The comments I read in the files I changed (`answer-keys.js`,
+  `file-actions.js`, `exam-view.js`, `sec01-stem-leakage.test.mjs`, `build_app.py` `embedded_json`,
+  `corrections.js` limit comment) match the code. A grep for TODO, FIXME, HACK and "pinned" found
+  no stale claim in `src/app`. The remaining comments in `src/app` were not individually verified.
+- Report statements that were stale on this branch were corrected in §31.6, §31.7 and §31.8. The
+  older sections (§22.2, §27.2, §28.6, §29.2) are historical and are not rewritten.
+
+### 32.5 Not done in this section (blockers, unchanged unless stated)
+
+- SEC-01 browser path for the stem and option fixes: not checked. The owner has not signed off the parser change.
+- Bare-letter continuation (`b`) after the last option: kept as option text (ambiguous, §32.2).
+- Performance: the exam archive (10.7 MB) and vocabulary (11.4 MB) are inline JSON in `index.html`,
+  so every visitor downloads them. The exam archive is already parsed lazily (`exam-view.js`).
+  Changing the embed format needs an A/B cold-start run, a re-measure of every perf artifact and a new
+  soak. It was not started in this session because the verification would not complete with the
+  evidence this session can produce. Recorded as an open performance item, not a claim.
+- `createApp` decomposition (A4): still incomplete (§28.7). No change in this section.
+- All other blockers in §31.7 are unchanged.
+
+### 32.6 Verdict
+
+**BLOCKED — NOT COMPLETE.** Item 3 (`DEFAULT_PREFS`) is closed in this section. Items 1 and 2 are
+partly fixed, and their browser paths remain unchecked. Items 4–16 are open. No item is promoted to DONE.

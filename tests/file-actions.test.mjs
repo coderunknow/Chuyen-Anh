@@ -13,8 +13,6 @@
 //     brought back from storage, and the learner is told the operation did not happen;
 //   * reset: a declined confirmation changes nothing; a failed reset is never reported
 //     as a success.
-// One test pins a pre-existing defect (DEFAULT_PREFS is not defined in the module
-// source; the single-file build resolves it). It is documented where it is asserted.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -35,16 +33,6 @@ const { validateImportPayload } = await import(url('storage/learner-data.js'));
 const { loadPresentation, loadTheme } = await import(url('storage/study-settings.js'));
 const { todayKey } = await import(url('ui/format.js'));
 
-// The single-file build resolves DEFAULT_PREFS as a shared top-level name. The module
-// source has no import for it (pre-existing defect), so the Node tests provide the
-// same global the bundle provides, and remove it again where the defect is pinned.
-const withPrefsGlobal = async (present, fn) => {
-  const had = Object.prototype.hasOwnProperty.call(globalThis, 'DEFAULT_PREFS');
-  if (present) globalThis.DEFAULT_PREFS = DEFAULT_PREFS; else delete globalThis.DEFAULT_PREFS;
-  try { return await fn(); } finally {
-    if (had) globalThis.DEFAULT_PREFS = DEFAULT_PREFS; else delete globalThis.DEFAULT_PREFS;
-  }
-};
 
 // ---------------------------------------------------------------------------------------------------------------
 // Fixtures.
@@ -146,33 +134,29 @@ function deviceSettingsText({ theme = 'dark', language = 'en' } = {}) {
 // Success.
 
 test('export: the progress backup downloads as dated JSON and records only the row count', async () => {
-  await withPrefsGlobal(true, () => {
-    const h = makeHarness();
-    h.controller.exportDownload();
-    assert.equal(h.log.downloads.length, 1, 'one download');
-    const [file] = h.log.downloads;
-    assert.equal(file.filename, `chuyen-anh-progress-${todayKey()}.json`);
-    assert.equal(file.mimeType, 'application/json');
-    const bundle = JSON.parse(file.text);
-    assert.deepEqual(Object.keys(bundle.progress).sort(), ['1', '2']);
-    assert.deepEqual(h.log.telemetry, [{ kind: 'backup', name: 'export-ok', counters: { progressRows: 2 }, note: '' }],
-      'telemetry counts rows and never records contents');
-    assert.deepEqual(lastToast(h.log), { message: 'Đã xuất bản sao JSON.', type: 'success' });
-  });
+  const h = makeHarness();
+  h.controller.exportDownload();
+  assert.equal(h.log.downloads.length, 1, 'one download');
+  const [file] = h.log.downloads;
+  assert.equal(file.filename, `chuyen-anh-progress-${todayKey()}.json`);
+  assert.equal(file.mimeType, 'application/json');
+  const bundle = JSON.parse(file.text);
+  assert.deepEqual(Object.keys(bundle.progress).sort(), ['1', '2']);
+  assert.deepEqual(h.log.telemetry, [{ kind: 'backup', name: 'export-ok', counters: { progressRows: 2 }, note: '' }],
+    'telemetry counts rows and never records contents');
+  assert.deepEqual(lastToast(h.log), { message: 'Đã xuất bản sao JSON.', type: 'success' });
 });
 
 test('export: what is exported imports back cleanly through the validator (round trip)', async () => {
-  await withPrefsGlobal(true, () => {
-    const h = makeHarness();
-    h.values.progress = ensureProgress({ 1: { ...createInitialProgress('1', 1700000000000), state: 'learning', correctCount: 3 } }, VOCAB);
-    h.values.favorites = new Set(['2']);
-    h.controller.exportDownload();
-    const parsed = JSON.parse(h.log.downloads[0].text);
-    const imported = validateImportPayload(parsed, VALID_IDS);
-    assert.equal(imported.progress['1'].state, 'learning');
-    assert.equal(imported.progress['1'].correctCount, 3);
-    assert.deepEqual([...imported.favorites], ['2']);
-  });
+  const h = makeHarness();
+  h.values.progress = ensureProgress({ 1: { ...createInitialProgress('1', 1700000000000), state: 'learning', correctCount: 3 } }, VOCAB);
+  h.values.favorites = new Set(['2']);
+  h.controller.exportDownload();
+  const parsed = JSON.parse(h.log.downloads[0].text);
+  const imported = validateImportPayload(parsed, VALID_IDS);
+  assert.equal(imported.progress['1'].state, 'learning');
+  assert.equal(imported.progress['1'].correctCount, 3);
+  assert.deepEqual([...imported.favorites], ['2']);
 });
 
 test('export: device settings download with the device-settings format and no learner data', () => {
@@ -191,51 +175,45 @@ test('export: device settings download with the device-settings format and no le
 });
 
 test('import backup: a valid file restores progress, writes it, reports success and clears the old session', async () => {
-  await withPrefsGlobal(true, async () => {
-    const h = makeHarness();
-    const event = eventWith(fileOf(backupText()));
-    await h.controller.importFile(event);
-    assert.equal(h.values.progress['1'].correctCount, 3, 'memory holds the restored progress');
-    assert.equal(h.log.clearedSessions, 1, 'the old session is cleared before the restore');
-    assert.deepEqual([...h.values.favorites], ['1']);
-    assert.equal(h.values.streak.longest, 4);
-    assert.equal(h.log.reloads, 0, 'a clean import does not reload from storage');
-    // The restored progress reached storage: reading the store back gives the same row.
-    assert.equal(loadProgress(h.storage)['1'].correctCount, 3, 'storage holds the restored progress');
-    // Which success text is shown depends on the blocks in the file; both are tested below.
-    assert.equal(lastToast(h.log).type, 'success');
-    assert.match(lastToast(h.log).message, /^Đã khôi phục tiến độ/);
-    assert.equal(h.log.telemetry.at(-1).name, 'import-ok');
-    assert.equal(h.log.renders, 1);
-    assert.equal(event.target.value, '', 'the file input is cleared after the import');
-  });
+  const h = makeHarness();
+  const event = eventWith(fileOf(backupText()));
+  await h.controller.importFile(event);
+  assert.equal(h.values.progress['1'].correctCount, 3, 'memory holds the restored progress');
+  assert.equal(h.log.clearedSessions, 1, 'the old session is cleared before the restore');
+  assert.deepEqual([...h.values.favorites], ['1']);
+  assert.equal(h.values.streak.longest, 4);
+  assert.equal(h.log.reloads, 0, 'a clean import does not reload from storage');
+  // The restored progress reached storage: reading the store back gives the same row.
+  assert.equal(loadProgress(h.storage)['1'].correctCount, 3, 'storage holds the restored progress');
+  // Which success text is shown depends on the blocks in the file; both are tested below.
+  assert.equal(lastToast(h.log).type, 'success');
+  assert.match(lastToast(h.log).message, /^Đã khôi phục tiến độ/);
+  assert.equal(h.log.telemetry.at(-1).name, 'import-ok');
+  assert.equal(h.log.renders, 1);
+  assert.equal(event.target.value, '', 'the file input is cleared after the import');
 });
 
 test('import backup: a v1 file (no study, flag, badge or phrase blocks) keeps this device\'s own copies and says so', async () => {
-  await withPrefsGlobal(true, async () => {
-    const h = makeHarness();
-    h.values.flagged = new Set(['2']);
-    h.values.seenBadges = new Set(['first-session']);
-    await h.controller.importFile(eventWith(fileOf(backupText())));
-    assert.deepEqual([...h.values.flagged], ['2'], 'the device keeps its hard-word list');
-    assert.deepEqual([...h.values.seenBadges], ['first-session'], 'the device keeps its unlocked badges');
-    assert.deepEqual(lastToast(h.log), {
-      message: 'Đã khôi phục tiến độ từ bản sao lưu cũ; cấu hình phiên học và danh sách từ khó trên thiết bị được giữ nguyên.',
-      type: 'success'
-    });
+  const h = makeHarness();
+  h.values.flagged = new Set(['2']);
+  h.values.seenBadges = new Set(['first-session']);
+  await h.controller.importFile(eventWith(fileOf(backupText())));
+  assert.deepEqual([...h.values.flagged], ['2'], 'the device keeps its hard-word list');
+  assert.deepEqual([...h.values.seenBadges], ['first-session'], 'the device keeps its unlocked badges');
+  assert.deepEqual(lastToast(h.log), {
+    message: 'Đã khôi phục tiến độ từ bản sao lưu cũ; cấu hình phiên học và danh sách từ khó trên thiết bị được giữ nguyên.',
+    type: 'success'
   });
 });
 
 test('import backup: a full backup restores the hard-word list and the badges as well as progress', async () => {
-  await withPrefsGlobal(true, async () => {
-    const h = makeHarness();
-    h.values.flagged = new Set(['2']);
-    const full = backupText({ study: {}, flagged: ['1'], achievements: { seenBadges: ['first-session'] }, phrases: {} });
-    await h.controller.importFile(eventWith(fileOf(full)));
-    assert.deepEqual([...h.values.flagged], ['1'], 'the backup replaces the hard-word list');
-    assert.deepEqual([...h.values.seenBadges], ['first-session']);
-    assert.deepEqual(lastToast(h.log), { message: 'Đã khôi phục tiến độ từ bản sao lưu.', type: 'success' });
-  });
+  const h = makeHarness();
+  h.values.flagged = new Set(['2']);
+  const full = backupText({ study: {}, flagged: ['1'], achievements: { seenBadges: ['first-session'] }, phrases: {} });
+  await h.controller.importFile(eventWith(fileOf(full)));
+  assert.deepEqual([...h.values.flagged], ['1'], 'the backup replaces the hard-word list');
+  assert.deepEqual([...h.values.seenBadges], ['first-session']);
+  assert.deepEqual(lastToast(h.log), { message: 'Đã khôi phục tiến độ từ bản sao lưu.', type: 'success' });
 });
 
 test('import device settings: a valid file applies theme and language to storage and memory, then refreshes the page', async () => {
@@ -282,43 +260,37 @@ test('reset: a confirmed reset clears every learner store and the phrase session
 // Invalid files: refused before anything changes.
 
 test('import backup: invalid JSON is refused, nothing is cleared or written, and the reason is recorded', async () => {
-  await withPrefsGlobal(true, async () => {
-    const h = makeHarness({ seed: { keep: '1' } });
-    const before = snapshot(h.storage.map);
-    const favoritesBefore = [...h.values.favorites];
-    const event = eventWith(fileOf('{not json'));
-    await h.controller.importFile(event);
-    assert.equal(h.log.clearedSessions, 0, 'validation runs before the session is cleared');
-    assert.deepEqual(snapshot(h.storage.map), before, 'stored values are unchanged');
-    assert.deepEqual([...h.values.favorites], favoritesBefore, 'memory is unchanged');
-    assert.equal(h.log.telemetry.at(-1).name, 'import-error');
-    assert.ok(h.log.telemetry.at(-1).note.length > 0, 'the error text is kept for diagnostics');
-    assert.equal(lastToast(h.log).type, 'error');
-    assert.match(lastToast(h.log).message, /^Import thất bại: /);
-    assert.equal(event.target.value, '', 'the file input is cleared after a refusal');
-  });
+  const h = makeHarness({ seed: { keep: '1' } });
+  const before = snapshot(h.storage.map);
+  const favoritesBefore = [...h.values.favorites];
+  const event = eventWith(fileOf('{not json'));
+  await h.controller.importFile(event);
+  assert.equal(h.log.clearedSessions, 0, 'validation runs before the session is cleared');
+  assert.deepEqual(snapshot(h.storage.map), before, 'stored values are unchanged');
+  assert.deepEqual([...h.values.favorites], favoritesBefore, 'memory is unchanged');
+  assert.equal(h.log.telemetry.at(-1).name, 'import-error');
+  assert.ok(h.log.telemetry.at(-1).note.length > 0, 'the error text is kept for diagnostics');
+  assert.equal(lastToast(h.log).type, 'error');
+  assert.match(lastToast(h.log).message, /^Import thất bại: /);
+  assert.equal(event.target.value, '', 'the file input is cleared after a refusal');
 });
 
 test('import backup: a file from another app is refused before any state changes', async () => {
-  await withPrefsGlobal(true, async () => {
-    const h = makeHarness();
-    const before = snapshot(h.storage.map);
-    await h.controller.importFile(eventWith(fileOf(backupText({ app: 'some-other-app' }))));
-    assert.equal(h.log.clearedSessions, 0);
-    assert.deepEqual(snapshot(h.storage.map), before);
-    assert.match(lastToast(h.log).message, /không đúng phiên bản của Chuyên Anh/);
-  });
+  const h = makeHarness();
+  const before = snapshot(h.storage.map);
+  await h.controller.importFile(eventWith(fileOf(backupText({ app: 'some-other-app' }))));
+  assert.equal(h.log.clearedSessions, 0);
+  assert.deepEqual(snapshot(h.storage.map), before);
+  assert.match(lastToast(h.log).message, /không đúng phiên bản của Chuyên Anh/);
 });
 
 test('import backup: an oversized file is refused by size before it is read', async () => {
-  await withPrefsGlobal(true, async () => {
-    const h = makeHarness();
-    let read = false;
-    const file = { size: BIG_FILE_BYTES, text: async () => { read = true; return '{}'; } };
-    await h.controller.importFile(eventWith(file));
-    assert.equal(read, false, 'file.text() is never called for an oversized file');
-    assert.deepEqual(lastToast(h.log), { message: 'Tệp sao lưu quá lớn (giới hạn 4 MiB).', type: 'error' });
-  });
+  const h = makeHarness();
+  let read = false;
+  const file = { size: BIG_FILE_BYTES, text: async () => { read = true; return '{}'; } };
+  await h.controller.importFile(eventWith(file));
+  assert.equal(read, false, 'file.text() is never called for an oversized file');
+  assert.deepEqual(lastToast(h.log), { message: 'Tệp sao lưu quá lớn (giới hạn 4 MiB).', type: 'error' });
 });
 
 test('import device settings: invalid JSON reports the reason and writes nothing', async () => {
@@ -365,19 +337,17 @@ test('import with no file chosen does nothing at all', async () => {
 // Failed operations: a refused write must not look like a success.
 
 test('import backup: a refused write leaves stored values unchanged, reloads memory and reports the failure', async () => {
-  await withPrefsGlobal(true, async () => {
-    const seed = { keep: '1' };
-    const h = makeHarness({ seed, refuse: () => true });
-    const before = snapshot(h.storage.map);
-    await h.controller.importFile(eventWith(fileOf(backupText())));
-    assert.deepEqual(snapshot(h.storage.map), before, 'no stored key changed after a refused commit');
-    assert.equal(h.log.reloads, 1, 'memory is brought back to what storage holds');
-    assert.equal(h.values.progress['1'].correctCount, 0, 'the refused restore is not left in memory');
-    const messages = h.log.toasts.map(entry => entry.message);
-    assert.ok(messages.includes('Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.'));
-    assert.ok(!messages.some(text => text.startsWith('Đã khôi phục')), 'no success message follows a failure');
-    assert.equal(h.log.telemetry.some(entry => entry.name === 'import-ok'), false, 'a failed import is not recorded as ok');
-  });
+  const seed = { keep: '1' };
+  const h = makeHarness({ seed, refuse: () => true });
+  const before = snapshot(h.storage.map);
+  await h.controller.importFile(eventWith(fileOf(backupText())));
+  assert.deepEqual(snapshot(h.storage.map), before, 'no stored key changed after a refused commit');
+  assert.equal(h.log.reloads, 1, 'memory is brought back to what storage holds');
+  assert.equal(h.values.progress['1'].correctCount, 0, 'the refused restore is not left in memory');
+  const messages = h.log.toasts.map(entry => entry.message);
+  assert.ok(messages.includes('Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.'));
+  assert.ok(!messages.some(text => text.startsWith('Đã khôi phục')), 'no success message follows a failure');
+  assert.equal(h.log.telemetry.some(entry => entry.name === 'import-ok'), false, 'a failed import is not recorded as ok');
 });
 
 test('import device settings: a refused write keeps the old settings, reloads memory and says so', async () => {
@@ -422,17 +392,17 @@ test('reset: a declined confirmation changes nothing and writes nothing', () => 
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// Pre-existing defect, pinned. importFile's merge uses DEFAULT_PREFS, which the module source does not import.
-// In the single-file build the name resolves; in the module source it does not. The test documents what a
-// learner would see there: the import is refused, and nothing is committed to storage. If the defect is fixed
-// (an import of DEFAULT_PREFS), this test must be updated in the same change.
-test('pre-existing defect: without the DEFAULT_PREFS name in scope, a valid backup is refused and nothing is committed', async () => {
-  await withPrefsGlobal(false, async () => {
-    const h = makeHarness();
-    const before = snapshot(h.storage.map);
-    await h.controller.importFile(eventWith(fileOf(backupText())));
-    assert.deepEqual(snapshot(h.storage.map), before, 'no stored key is written');
-    assert.equal(h.log.telemetry.at(-1).name, 'import-error');
-    assert.match(lastToast(h.log).message, /^Import thất bại: DEFAULT_PREFS is not defined/);
-  });
+// Regression: importFile merges the imported preferences over DEFAULT_PREFS. The module used that name without
+// importing it (a ReferenceError in the module source, hidden by the single-file build). It is now imported.
+test('regression: a backup with partial prefs is merged over DEFAULT_PREFS, with no global name needed', async () => {
+  const h = makeHarness();
+  await h.controller.importFile(eventWith(fileOf(backupText({ prefs: { theme: 'dark' } }))));
+  assert.equal(lastToast(h.log).type, 'success');
+  assert.equal(h.values.prefs.theme, 'dark', 'the imported value wins');
+  assert.equal(h.values.prefs.sessionSize, DEFAULT_PREFS.sessionSize, 'a missing preference takes its default');
+});
+
+test('regression: file-actions.js imports DEFAULT_PREFS from its owning module', async () => {
+  const source = await (await import('node:fs/promises')).readFile(path.join(SRC, 'app', 'file-actions.js'), 'utf8');
+  assert.match(source, /import \{[^}]*\bDEFAULT_PREFS\b[^}]*\} from '\.\.\/core\/state-and-storage\.js';/);
 });

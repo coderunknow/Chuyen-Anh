@@ -18,6 +18,7 @@
 //             resetPhraseSession, persist. Each is owned by main.js.
 //   download  (filename, text, mimeType) => void. Defaults to a Blob download.
 //   confirm   (message) => boolean. Defaults to window.confirm.
+import { DEFAULT_PREFS } from '../core/state-and-storage.js';
 import { ensureProgress } from '../domain/scheduler.js';
 import { sanitizePhraseProgress, savePhraseProgress } from '../domain/phrases.js';
 import { translateUiText } from '../i18n/english-ui.js';

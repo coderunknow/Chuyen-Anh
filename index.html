@@ -7292,8 +7292,18 @@ export function examContextFlags(section, instruction) {
     speaking: secSkill === 'speaking' || /\b(?:speaking|thi nói)\b/.test(compText)
   };
 }
+// SEC-01 (stem leakage). An answer-key line in a question segment is not part of the question. Without this
+// check it was copied into the stem (between the stem and its options) or onto the last option's text.
+// Whole-line forms only: a stem that merely contains the word "answer" is not affected.
+const EXAM_ANSWER_KEY_LINE = /^(?:(?:correct\s+)?answers?|keys?|đáp\s*án|dap\s*an|ans)\s*[:.\-–]?\s*\(?\s*[A-H]\s*\)?\.?$|^(?:→|->|=>|⇒)\s*\(?[A-H]\)?\.?$|^\(\s*[A-H]\s*\)$/i;
+// A key at the end of a stem line, after the question text: "She ___ to school. Answer: B".
+const EXAM_TRAILING_ANSWER_KEY = /\s+(?:(?:correct\s+)?answers?|keys?|đáp\s*án|dap\s*an|→|->|=>|⇒)\s*[:.\-–]?\s*[A-H]\s*\)?\.?$/i;
+export function examIsAnswerKeyLine(text) {
+  return EXAM_ANSWER_KEY_LINE.test(String(text ?? '').trim());
+}
+
 export function examQuestionFromDraft(draft, examId, occurrence) {
-  let prompt = examPlain(draft.parts.join(' '));
+  let prompt = examPlain(draft.parts.join(' ')).replace(EXAM_TRAILING_ANSWER_KEY, '').trim();
   if (!prompt && draft.options.length >= 2) {
     prompt = draft.clozeContext ? `(${draft.number}) ${draft.clozeContext}` : `Blank (${draft.number}) — ${examPlain(draft.instruction || draft.section || 'Choose the best option')}`;
   }
@@ -7433,12 +7443,13 @@ export function parseExamQuestions(markdown, examId = 'exam') {
           const opts = parseExamOptionLine(line);
           if (opts.length) addOptions(opts);
           else if (!draft.options.length && draft.parts.join(' ').length < 1800) {
-            if (!/^\d{1,2}[.:]\d{2}\b/.test(plain)) {
+            if (!/^\d{1,2}[.:]\d{2}\b/.test(plain) && !examIsAnswerKeyLine(plain)) {
               draft.parts = draft.parts.filter(p => !/^\(\s*Question\s*ID\s*:/i.test(p.trim()));
               draft.parts.push(line);
             }
           }
-          else if (draft.options.length && /^[a-z(]/.test(plain) && plain.length < 160) draft.options[draft.options.length - 1].text += ' ' + plain;
+          // A continuation that ends in a key clause ("gone answer: b") is a key, not option text.
+          else if (draft.options.length && /^[a-z(]/.test(plain) && plain.length < 160 && !examIsAnswerKeyLine(plain) && !EXAM_TRAILING_ANSWER_KEY.test(` ${plain}`)) draft.options[draft.options.length - 1].text += ' ' + plain;
         }
         else if (!draft && instruction && instructionParts.length < 3 && !/^\d{1,2}[.:]\d{2}\b/.test(plain)) { instructionParts.push(plain); instruction = instructionParts.join(' ').slice(0, 600); }
         continue;
@@ -10352,7 +10363,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
           : (isEnglish() ? 'The corrected answer does not match this question type.' : 'Đáp án hiệu chỉnh không hợp lệ với dạng câu hỏi.'), 'error');
         return;
       }
-      const { ok: _valid, ...parsed } = validation;
+      const parsed = { candidates: validation.candidates, acceptedAlternatives: validation.acceptedAlternatives, normalization: validation.normalization };
       const result = applyExamKeyCorrection(examResults, { examId: record.id, questionId: question.id, ...parsed, note: region.querySelector('#exam-key-correct-note')?.value || '', replace: true });
       if (!result.ok) {
         toast(isEnglish() ? 'The correction could not be applied to this paper.' : 'Không thể áp dụng hiệu chỉnh cho bản đề này.', 'error');
