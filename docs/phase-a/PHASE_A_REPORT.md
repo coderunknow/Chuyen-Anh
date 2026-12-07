@@ -1398,7 +1398,7 @@ This section is the current state. It supersedes §9 and §12, and it corrects t
 
 - **Evidence head:** `5b2e6e8`. It re-binds the exam soak and manifest to the current build and regenerates the readiness row under CI conditions. Hosted run `47776216003`: **completed, success, 17/17 jobs**, including `checks`, the accessibility gate and all 15 browser shards.
 - **Final PR head:** the docs-only commit that adds this section, on top of `5b2e6e8`. Its hash and hosted run are recorded in the PR description. This document does not record its own commit hash, because doing so would change the hash.
-- Application code and tests are unchanged between `5b2e6e8` and the final head. The changes are this document and a comment in `scripts/evidence_manifest.py` that described the old binding and was wrong.
+- Superseded for code: after `5b2e6e8` and `bb5cbea`, the head `307b3a0` changes application code (§32: `DEFAULT_PREFS` import, SEC-01 key-clause continuation, lint pick), the stem test file, and re-binds the soak, manifest and readiness row. Hosted run `47795611804` on `307b3a0`: success, 17/17 jobs (§32.7).
 
 ### 31.2 Hosted CI since `3497532` (the last fully green head before A4)
 
@@ -1551,7 +1551,11 @@ to continue until 12:00 UTC. Direct verification only. Nothing is promoted to DO
 - `createApp` decomposition (A4): still incomplete (§28.7). No change in this section.
 - All other blockers in §31.7 are unchanged.
 
-### 32.6 Verdict
+### 32.6 Hosted result
+
+- Head `307b3a0`, hosted run `47795611804`: **completed, success, 17/17 jobs** (`checks`, accessibility WCAG 2.2 AA gate, browser chromium/firefox/webkit shards 1–5). Recorded after the push, so this section does not change the head it reports.
+
+### 32.7 Verdict
 
 **BLOCKED — NOT COMPLETE.** Item 3 (`DEFAULT_PREFS`) is closed in this section. Items 1 and 2 are
 partly fixed, and their browser paths remain unchecked. Items 4–16 are open. No item is promoted to DONE.
