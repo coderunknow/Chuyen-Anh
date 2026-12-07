@@ -3061,8 +3061,8 @@ test('the phrase bank is wired into the shell, reset and localisation', () => {
   assert.match(appSource, /else if \(view === 'phrases'\) renderPhrases\(content\)/);
   assert.match(appSource, /else if \(view === 'phrase-practice'\) renderPhrasePractice\(content\)/);
   assert.match(appSource, /phraseProgress = loadPhraseProgress\(storage\)/);
-  assert.match(appSource, /phrases: phraseProgress/, 'the backup exports phrase progress');
-  assert.match(appSource, /phraseProgress = \{\};[\s\S]{0,120}savePhraseProgress\(phraseProgress, storage\)/,
+  assert.match(appSource, /phrases: state\.phraseProgress/, 'the backup exports phrase progress');
+  assert.match(appSource, /state\.phraseProgress = \{\};[\s\S]{0,120}savePhraseProgress\(state\.phraseProgress, storage\)/,
     'resetting the profile clears the phrase store too');
   assert.match(appSource, /if \(!savePhraseProgress\(phraseProgress, storage\)\) toast\('Không thể lưu tiến độ cụm từ trên thiết bị này\.', 'error'\)/,
     'a failed phrase write is reported, never followed by a success toast');

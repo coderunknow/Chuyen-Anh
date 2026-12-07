@@ -3,22 +3,20 @@ import { HISTORY_LIMIT, escapeHtml, memorySafeStorage } from '../core/state-and-
 import { generateQuestion, gradeAnswer, maskAnswerInPrompt } from '../domain/answer-guards.js';
 import { countSensesByCefr, countVocabularyByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
 import { streakCountsAnswer } from '../domain/grading.js';
-import { buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, recordPhraseAttempt, sanitizePhraseProgress, savePhraseProgress, selectPhraseSession } from '../domain/phrases.js';
+import { buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, recordPhraseAttempt, savePhraseProgress, selectPhraseSession } from '../domain/phrases.js';
 import { bringSessionCardToFront } from '../domain/question-builder.js';
-import { calculateStats, ensureProgress, updateProgress } from '../domain/scheduler.js';
+import { calculateStats, updateProgress } from '../domain/scheduler.js';
 import { shouldPrewarmSearchIndex } from '../domain/search.js';
 import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintRetrievalDemand } from '../domain/session-plan.js';
 import { EXERCISE_TYPES, STUDY_SCOPES } from '../domain/study-config.js';
 import { buildExercisePlan, meaningConcealed, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
 import { calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadges } from '../domain/timer-and-progress.js';
-import { createExamController, downloadExamJson } from '../exam/exam-view.js';
-import { commitLearnerImport, importSucceeded } from '../storage/learner-import.js';
+import { createExamController } from '../exam/exam-view.js';
 import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/english-ui.js';
 import { appendTelemetryEvent, buildTelemetryReport, clearTelemetryLog, loadTelemetryLog, saveTelemetryConsent, saveTelemetryLog, sendTelemetryReport, telemetryConsentDecision } from '../services/telemetry.js';
-import { DEVICE_SETTINGS_MAX_BYTES, PROGRESS_BACKUP_MAX_BYTES, applyDeviceSettings, exportDeviceSettings, validateDeviceSettingsPayload } from '../storage/device-settings.js';
-import { exportProgressBundle, loadVocabulary, saveFavorites, saveHistory, savePrefs, validateImportPayload } from '../storage/learner-data.js';
+import { loadVocabulary, saveFavorites, saveHistory, savePrefs } from '../storage/learner-data.js';
 import { INTERFACE_MODES, MEANING_MODES, sanitizeStudyConfig, saveFlagged, savePresentation, saveSeenBadges, saveStudyConfig } from '../storage/study-settings.js';
-import { formatDate, todayKey } from '../ui/format.js';
+import { formatDate } from '../ui/format.js';
 import { launchConfetti } from '../ui/confetti.js';
 import { buildInitialAppState } from './initial-state.js';
 import { createLearnerStores } from './learner-stores.js';
@@ -30,6 +28,7 @@ import { createDashboardView } from './dashboard-view.js';
 import { createSearchView } from './search-view.js';
 import { createPhraseView } from './phrase-view.js';
 import { createSettingsView } from './settings-view.js';
+import { createFileActionsController } from './file-actions.js';
 import { renderShellView } from './shell-view.js';
 
 export async function createApp(root) {
@@ -158,6 +157,20 @@ export async function createApp(root) {
     state: liveState,
     reloadExams: () => exams.reloadResults(),
     notifyFailure: message => toast(message, 'error'),
+  });
+
+  // File actions (progress backup, device settings, reset) live in file-actions.js.
+  // They read and write the same live values through liveState.
+  const fileActions = createFileActionsController({
+    storage,
+    state: liveState,
+    derived: { validIds, vocabulary, phrases },
+    actions: {
+      toast, renderShell, recordTelemetry, reloadLearnerStores, enforceStudyPool,
+      applyTheme, applyInterface, clearActiveSession,
+      resetPhraseSession: () => { phraseSession = null; },
+      persist
+    }
   });
 
   // Cross-tab safety (RT-01): the snapshots were taken at boot, and persist() writes
@@ -423,11 +436,11 @@ export async function createApp(root) {
       bindStudyConfig,
       bindExamHistory: container => exams.bindHistory(container),
       startPrioritySession,
-      exportDownload,
-      importFile,
-      exportDeviceSettingsFile,
-      importDeviceSettingsFile,
-      resetProgress,
+      exportDownload: fileActions.exportDownload,
+      importFile: fileActions.importFile,
+      exportDeviceSettingsFile: fileActions.exportDeviceSettingsFile,
+      importDeviceSettingsFile: fileActions.importDeviceSettingsFile,
+      resetProgress: fileActions.resetProgress,
       setTelemetryConsent,
       clearDiagnostics,
       telemetryReport,
@@ -601,7 +614,7 @@ export async function createApp(root) {
         onNavigate: id => { view = id; sessionSummary = null; renderShell(); },
         onHome: () => { view = 'learn'; sessionSummary = null; renderShell(); },
         onToggleTheme: () => { presentationCtl.toggleTheme(); renderShell(); },
-        onExport: exportDownload,
+        onExport: fileActions.exportDownload,
         onInterface: mode => setInterface(mode),
         onMeanings: mode => setMeanings(mode)
       }
@@ -1319,172 +1332,6 @@ export async function createApp(root) {
 
 
   function renderSettings(container) { settingsView.renderSettings(container); }
-
-  function exportDownload() {
-    const bundle = exportProgressBundle({
-      progress, prefs, favorites, history, streak,
-      study: studyConfig, flagged, achievements: { seenBadges }, phrases: phraseProgress
-    });
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url; anchor.download = `chuyen-anh-progress-${todayKey()}.json`; anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-    // Only the shape of the backup is counted, never its contents.
-    recordTelemetry('backup', 'export-ok', { progressRows: Object.keys(bundle.progress || {}).length });
-    toast('Đã xuất bản sao JSON.', 'success');
-  }
-
-  // A device-settings file is small by construction, so it is written with the
-  // same Blob download the progress backup uses.
-  function exportDeviceSettingsFile() {
-    const payload = exportDeviceSettings({ cefrSelection, theme, language, presentation });
-    downloadExamJson(`chuyen-anh-device-settings-${todayKey()}.json`, JSON.stringify(payload, null, 2));
-    toast('Đã xuất cài đặt thiết bị.', 'success');
-  }
-
-  async function importDeviceSettingsFile(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    try {
-      if (file.size > DEVICE_SETTINGS_MAX_BYTES) {
-        // Never call file.text() for a file this size: reading it is the part
-        // that would stall the tab.
-        toast('Tệp cài đặt quá lớn.', 'error');
-        event.target.value = '';
-        return;
-      }
-      // Parse, validate and apply are three separate steps and nothing writes
-      // before the second finishes, so a malformed file cannot leave the device
-      // half configured.
-      const parsed = JSON.parse(await file.text());
-      const settings = validateDeviceSettingsPayload(parsed, text => translateUiText(text, language));
-      const result = applyDeviceSettings(settings, storage);
-      if (result !== 'ok') {
-        reloadLearnerStores();
-        toast(result === 'rollback-failed'
-          ? 'Không thể lưu cài đặt vừa nhập và việc khôi phục có thể chưa hoàn tất; hãy kiểm tra lại cài đặt trên máy.'
-          : 'Không thể lưu cài đặt vừa nhập; cài đặt cũ trên máy được giữ nguyên.', 'error');
-        renderShell();
-        return;
-      }
-      // The in-memory copies must follow storage, or the interface would show the
-      // old theme until the next reload.
-      cefrSelection = settings.cefrSelection;
-      theme = settings.theme;
-      language = settings.language;
-      presentation = settings.presentation;
-      enforceStudyPool();
-      applyTheme();
-      applyInterface();
-      toast('Đã nhập cài đặt thiết bị.', 'success');
-      renderShell();
-    } catch (error) {
-      // `validateDeviceSettingsPayload` already throws translated text; a JSON
-      // parse error does not, so it gets its own sentence instead of a raw
-      // engine message quoting the learner's file.
-      const message = error instanceof SyntaxError
-        ? (language === 'en' ? 'The settings file is not valid JSON.' : 'Tệp cài đặt không phải JSON hợp lệ.')
-        : error.message;
-      toast(language === 'en' ? `Device settings import failed: ${message}` : `Nhập cài đặt thiết bị thất bại: ${message}`, 'error');
-    } finally {
-      event.target.value = '';
-    }
-  }
-
-  async function importFile(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    try {
-      if (file.size > PROGRESS_BACKUP_MAX_BYTES) {
-        // Never call file.text() for a file this size: reading and parsing it
-        // is exactly the main-thread stall an oversized file would cause.
-        toast('Tệp sao lưu quá lớn (giới hạn 4 MiB).', 'error');
-        event.target.value = '';
-        return;
-      }
-      const parsed = JSON.parse(await file.text());
-      const imported = validateImportPayload(parsed, validIds); // no storage mutation before this completes
-      // The imported scheduler state must not continue an in-memory queue that no
-      // longer matches it; the practice/first-look marks belong to the old session.
-      clearActiveSession();
-      progress = ensureProgress(imported.progress, vocabulary);
-      prefs = { ...DEFAULT_PREFS, ...imported.prefs };
-      favorites = imported.favorites;
-      history = imported.history;
-      streak = imported.streak;
-      if (imported.study) studyConfig = imported.study;
-      if (imported.flagged) flagged = new Set([...imported.flagged].filter(id => validIds.has(id)));
-      if (imported.seenBadges) seenBadges = new Set(imported.seenBadges);
-      if (imported.phrases) {
-        const phraseIds = new Set(phrases.map(entry => entry.id));
-        phraseProgress = sanitizePhraseProgress(Object.fromEntries(
-          Object.entries(imported.phrases).filter(([id]) => phraseIds.has(id))
-        ));
-      }
-      const keptBlocks = [imported.study, imported.flagged, imported.seenBadges, imported.phrases].filter(value => value === null).length;
-      // Every write is staged first and committed as one all-or-nothing step
-      // (RT-07): a near-quota restore frees the big stores before the phrase
-      // block is written, and a genuinely short store fails before any key
-      // changes — no success toast with a block missing, no half-written state.
-      const outcome = commitLearnerImport(storage, {
-        writePhrases: Boolean(imported.phrases), phraseProgress, studyConfig, flagged, seenBadges,
-        progress, prefs, favorites, history, streak,
-      });
-      if (!importSucceeded(outcome)) {
-        // Bring memory back to whatever storage really holds, and report the
-        // failure honestly: the "reloading restores the old data" reassurance
-        // is only true when the rollback completed ('rollback-failed' means
-        // the store may be half written).
-        // The first toast is the one the persist step has always shown; the second
-        // explains the outcome. Both are kept as before the extraction.
-        if (!outcome.persisted) toast('Không thể lưu dữ liệu trên thiết bị này.', 'error');
-        reloadLearnerStores();
-        toast(outcome.committed === 'rollback-failed'
-          ? 'Không thể lưu dữ liệu vừa nhập và việc khôi phục có thể chưa hoàn tất; dữ liệu trên máy có thể chưa nhất quán.'
-          : 'Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.', 'error');
-        renderShell();
-        return;
-      }
-      const skippedNote = imported.skippedUnknownIds
-        ? ` Bỏ qua ${imported.skippedUnknownIds} mục không còn trong bộ từ hiện tại.`
-        : '';
-      toast((keptBlocks
-        ? 'Đã khôi phục tiến độ từ bản sao lưu cũ; cấu hình phiên học và danh sách từ khó trên thiết bị được giữ nguyên.'
-        : 'Đã khôi phục tiến độ từ bản sao lưu.') + skippedNote, 'success');
-      recordTelemetry('backup', 'import-ok', { progressRows: Object.keys(imported.progress || {}).length });
-      renderShell();
-    } catch (error) {
-      // The message is scrubbed before it is stored: a JSON error quotes the
-      // offending snippet of the learner's own file.
-      recordTelemetry('backup', 'import-error', null, error.message);
-      toast(`Import thất bại: ${error.message}`, 'error');
-    } finally {
-      event.target.value = '';
-    }
-  }
-
-  function resetProgress() {
-    if (!confirm('Xóa toàn bộ tiến độ flashcard, tiến độ cụm từ, yêu thích, chuỗi ngày, lịch sử học và danh sách từ khó trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.')) return;
-    clearActiveSession(); // A cleared profile must not leave a running session behind.
-    progress = ensureProgress({}, vocabulary);
-    favorites = new Set(); history = []; streak = { current: 0, longest: 0, lastDate: null };
-    flagged = new Set(); seenBadges = new Set();
-    phraseProgress = {};
-    phraseSession = null;
-    saveFlagged(flagged, storage);
-    saveSeenBadges(seenBadges, storage);
-    savePhraseProgress(phraseProgress, storage);
-    if (!persist()) {
-      // Writes are attempted store by store and may partially succeed, so the old
-      // values can still be in storage: report the failure instead of a success.
-      toast('Không thể xóa dữ liệu trên thiết bị này; dữ liệu cũ vẫn có thể còn trong bộ nhớ trình duyệt.', 'error');
-      renderShell();
-      return;
-    }
-    toast('Đã xóa dữ liệu học.', 'success');
-    renderShell();
-  }
 
   document.addEventListener('keydown', event => {
     // Shortcuts belong to the visible flashcard: from another view they would grade

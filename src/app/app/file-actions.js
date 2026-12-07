@@ -1,0 +1,227 @@
+// The file-actions controller: the progress backup (export and import), the
+// device-settings file (export and import) and the progress reset. It is the only
+// place that turns a learner's file into stored state, or clears stored state.
+//
+// Every validation and every storage write goes through the existing modules
+// (learner-data, device-settings, learner-import, study-settings, phrases). This
+// file only sequences them, reads the live values and reports the outcome.
+//
+// Explicit inputs:
+//   storage   the storage handle every write uses (may be null)
+//   state     accessors (get/set) for: progress, prefs, favorites, history, streak,
+//             studyConfig, cefrSelection, flagged, theme, seenBadges, presentation,
+//             phraseProgress, language. main.js reassigns these values; the accessors
+//             always read the current one.
+//   derived   { validIds, vocabulary, phrases }: fixed for the life of the app
+//   actions   toast, renderShell, recordTelemetry, reloadLearnerStores,
+//             enforceStudyPool, applyTheme, applyInterface, clearActiveSession,
+//             resetPhraseSession, persist. Each is owned by main.js.
+//   download  (filename, text, mimeType) => void. Defaults to a Blob download.
+//   confirm   (message) => boolean. Defaults to window.confirm.
+import { ensureProgress } from '../domain/scheduler.js';
+import { sanitizePhraseProgress, savePhraseProgress } from '../domain/phrases.js';
+import { translateUiText } from '../i18n/english-ui.js';
+import { commitLearnerImport, importSucceeded } from '../storage/learner-import.js';
+import { exportProgressBundle, validateImportPayload } from '../storage/learner-data.js';
+import { DEVICE_SETTINGS_MAX_BYTES, PROGRESS_BACKUP_MAX_BYTES, applyDeviceSettings, exportDeviceSettings, validateDeviceSettingsPayload } from '../storage/device-settings.js';
+import { saveFlagged, saveSeenBadges } from '../storage/study-settings.js';
+import { todayKey } from '../ui/format.js';
+
+// The browser download: a Blob behind an object URL, clicked through an anchor.
+// The URL is revoked on the next tick, after the click has started the download.
+export function defaultDownload(filename, text, mimeType) {
+  const blob = new Blob([text], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url; anchor.download = filename; anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export function createFileActionsController({
+  storage,
+  state,
+  derived,
+  actions,
+  download = defaultDownload,
+  confirm = message => globalThis.confirm(message)
+}) {
+  const { validIds, vocabulary, phrases } = derived;
+  const {
+    toast, renderShell, recordTelemetry, reloadLearnerStores, enforceStudyPool,
+    applyTheme, applyInterface, clearActiveSession, resetPhraseSession, persist
+  } = actions;
+
+  function exportDownload() {
+    const bundle = exportProgressBundle({
+      progress: state.progress, prefs: state.prefs, favorites: state.favorites, history: state.history, streak: state.streak,
+      study: state.studyConfig, flagged: state.flagged, achievements: { seenBadges: state.seenBadges }, phrases: state.phraseProgress
+    });
+    download(`chuyen-anh-progress-${todayKey()}.json`, JSON.stringify(bundle, null, 2), 'application/json');
+    // Only the shape of the backup is counted, never its contents.
+    recordTelemetry('backup', 'export-ok', { progressRows: Object.keys(bundle.progress || {}).length });
+    toast('Đã xuất bản sao JSON.', 'success');
+  }
+
+  // A device-settings file is small by construction, so it is written with the
+  // same Blob download the progress backup uses.
+  function exportDeviceSettingsFile() {
+    const payload = exportDeviceSettings({
+      cefrSelection: state.cefrSelection, theme: state.theme, language: state.language, presentation: state.presentation
+    });
+    download(`chuyen-anh-device-settings-${todayKey()}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+    toast('Đã xuất cài đặt thiết bị.', 'success');
+  }
+
+  async function importDeviceSettingsFile(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > DEVICE_SETTINGS_MAX_BYTES) {
+        // Never call file.text() for a file this size: reading it is the part
+        // that would stall the tab.
+        toast('Tệp cài đặt quá lớn.', 'error');
+        event.target.value = '';
+        return;
+      }
+      // Parse, validate and apply are three separate steps and nothing writes
+      // before the second finishes, so a malformed file cannot leave the device
+      // half configured.
+      const parsed = JSON.parse(await file.text());
+      const settings = validateDeviceSettingsPayload(parsed, text => translateUiText(text, state.language));
+      const result = applyDeviceSettings(settings, storage);
+      if (result !== 'ok') {
+        reloadLearnerStores();
+        toast(result === 'rollback-failed'
+          ? 'Không thể lưu cài đặt vừa nhập và việc khôi phục có thể chưa hoàn tất; hãy kiểm tra lại cài đặt trên máy.'
+          : 'Không thể lưu cài đặt vừa nhập; cài đặt cũ trên máy được giữ nguyên.', 'error');
+        renderShell();
+        return;
+      }
+      // The in-memory copies must follow storage, or the interface would show the
+      // old theme until the next reload.
+      state.cefrSelection = settings.cefrSelection;
+      state.theme = settings.theme;
+      state.language = settings.language;
+      state.presentation = settings.presentation;
+      enforceStudyPool();
+      applyTheme();
+      applyInterface();
+      toast('Đã nhập cài đặt thiết bị.', 'success');
+      renderShell();
+    } catch (error) {
+      // `validateDeviceSettingsPayload` already throws translated text; a JSON
+      // parse error does not, so it gets its own sentence instead of a raw
+      // engine message quoting the learner's file.
+      const message = error instanceof SyntaxError
+        ? (state.language === 'en' ? 'The settings file is not valid JSON.' : 'Tệp cài đặt không phải JSON hợp lệ.')
+        : error.message;
+      toast(state.language === 'en' ? `Device settings import failed: ${message}` : `Nhập cài đặt thiết bị thất bại: ${message}`, 'error');
+    } finally {
+      event.target.value = '';
+    }
+  }
+
+  async function importFile(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > PROGRESS_BACKUP_MAX_BYTES) {
+        // Never call file.text() for a file this size: reading and parsing it
+        // is exactly the main-thread stall an oversized file would cause.
+        toast('Tệp sao lưu quá lớn (giới hạn 4 MiB).', 'error');
+        event.target.value = '';
+        return;
+      }
+      const parsed = JSON.parse(await file.text());
+      const imported = validateImportPayload(parsed, validIds); // no storage mutation before this completes
+      // The imported scheduler state must not continue an in-memory queue that no
+      // longer matches it; the practice/first-look marks belong to the old session.
+      clearActiveSession();
+      state.progress = ensureProgress(imported.progress, vocabulary);
+      state.prefs = { ...DEFAULT_PREFS, ...imported.prefs };
+      state.favorites = imported.favorites;
+      state.history = imported.history;
+      state.streak = imported.streak;
+      if (imported.study) state.studyConfig = imported.study;
+      if (imported.flagged) state.flagged = new Set([...imported.flagged].filter(id => validIds.has(id)));
+      if (imported.seenBadges) state.seenBadges = new Set(imported.seenBadges);
+      if (imported.phrases) {
+        const phraseIds = new Set(phrases.map(entry => entry.id));
+        state.phraseProgress = sanitizePhraseProgress(Object.fromEntries(
+          Object.entries(imported.phrases).filter(([id]) => phraseIds.has(id))
+        ));
+      }
+      const keptBlocks = [imported.study, imported.flagged, imported.seenBadges, imported.phrases].filter(value => value === null).length;
+      // Every write is staged first and committed as one all-or-nothing step
+      // (RT-07): a near-quota restore frees the big stores before the phrase
+      // block is written, and a genuinely short store fails before any key
+      // changes — no success toast with a block missing, no half-written state.
+      const outcome = commitLearnerImport(storage, {
+        writePhrases: Boolean(imported.phrases),
+        phraseProgress: state.phraseProgress,
+        studyConfig: state.studyConfig,
+        flagged: state.flagged,
+        seenBadges: state.seenBadges,
+        progress: state.progress,
+        prefs: state.prefs,
+        favorites: state.favorites,
+        history: state.history,
+        streak: state.streak,
+      });
+      if (!importSucceeded(outcome)) {
+        // Bring memory back to whatever storage really holds, and report the
+        // failure honestly: the "reloading restores the old data" reassurance
+        // is only true when the rollback completed ('rollback-failed' means
+        // the store may be half written).
+        // The first toast is the one the persist step has always shown; the second
+        // explains the outcome. Both are kept as before the extraction.
+        if (!outcome.persisted) toast('Không thể lưu dữ liệu trên thiết bị này.', 'error');
+        reloadLearnerStores();
+        toast(outcome.committed === 'rollback-failed'
+          ? 'Không thể lưu dữ liệu vừa nhập và việc khôi phục có thể chưa hoàn tất; dữ liệu trên máy có thể chưa nhất quán.'
+          : 'Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.', 'error');
+        renderShell();
+        return;
+      }
+      const skippedNote = imported.skippedUnknownIds
+        ? ` Bỏ qua ${imported.skippedUnknownIds} mục không còn trong bộ từ hiện tại.`
+        : '';
+      toast((keptBlocks
+        ? 'Đã khôi phục tiến độ từ bản sao lưu cũ; cấu hình phiên học và danh sách từ khó trên thiết bị được giữ nguyên.'
+        : 'Đã khôi phục tiến độ từ bản sao lưu.') + skippedNote, 'success');
+      recordTelemetry('backup', 'import-ok', { progressRows: Object.keys(imported.progress || {}).length });
+      renderShell();
+    } catch (error) {
+      // The message is scrubbed before it is stored: a JSON error quotes the
+      // offending snippet of the learner's own file.
+      recordTelemetry('backup', 'import-error', null, error.message);
+      toast(`Import thất bại: ${error.message}`, 'error');
+    } finally {
+      event.target.value = '';
+    }
+  }
+
+  function resetProgress() {
+    if (!confirm('Xóa toàn bộ tiến độ flashcard, tiến độ cụm từ, yêu thích, chuỗi ngày, lịch sử học và danh sách từ khó trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.')) return;
+    clearActiveSession(); // A cleared profile must not leave a running session behind.
+    state.progress = ensureProgress({}, vocabulary);
+    state.favorites = new Set(); state.history = []; state.streak = { current: 0, longest: 0, lastDate: null };
+    state.flagged = new Set(); state.seenBadges = new Set();
+    state.phraseProgress = {};
+    resetPhraseSession();
+    saveFlagged(state.flagged, storage);
+    saveSeenBadges(state.seenBadges, storage);
+    savePhraseProgress(state.phraseProgress, storage);
+    if (!persist()) {
+      // Writes are attempted store by store and may partially succeed, so the old
+      // values can still be in storage: report the failure instead of a success.
+      toast('Không thể xóa dữ liệu trên thiết bị này; dữ liệu cũ vẫn có thể còn trong bộ nhớ trình duyệt.', 'error');
+      renderShell();
+      return;
+    }
+    toast('Đã xóa dữ liệu học.', 'success');
+    renderShell();
+  }
+
+  return { exportDownload, exportDeviceSettingsFile, importDeviceSettingsFile, importFile, resetProgress };
+}

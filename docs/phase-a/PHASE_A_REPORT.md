@@ -1214,3 +1214,70 @@ Starting point: branch `arena/fd7bda2b-chuyen-anh` at `dbd476a` (the phrase step
 - Screen-reader and touch behaviour were not tested in this step.
 - The soak is a sandbox measurement on Chromium 158, not a device or another engine (DP-04).
 - The five unbound artifacts remain unbound.
+
+## 27. A4 step: file actions (progress backup, device settings, reset)
+
+### 27.1 What moved, and the boundary
+
+- New module `src/app/app/file-actions.js`, 227 lines. `createFileActionsController({ storage, state, derived, actions, download, confirm })` returns five functions: `exportDownload`, `exportDeviceSettingsFile`, `importDeviceSettingsFile`, `importFile` and `resetProgress`. `importFile` is the progress-backup import. It is in this step because the assignment names it.
+- `main.js` went from 1,552 to 1,399 lines. The five handlers and the Blob download helper left the file. `main.js` keeps the `fileActions` wiring, and the `actions` object points at the controller's functions. `onExport` in the home view also points at `fileActions.exportDownload`.
+- Injection, following the `learner-stores.js` pattern:
+  - `state` is the existing `liveState` object: get and set accessors for `progress`, `prefs`, `favorites`, `history`, `streak`, `studyConfig`, `cefrSelection`, `flagged`, `theme`, `seenBadges`, `presentation`, `phraseProgress` and `language`. The handlers read and assign through it, so they always see the live values.
+  - `derived` holds `validIds`, `vocabulary` and `phrases`.
+  - `actions` holds `toast`, `renderShell`, `recordTelemetry`, `reloadLearnerStores`, `enforceStudyPool`, `applyTheme`, `applyInterface`, `clearActiveSession`, `resetPhraseSession` and `persist`. `resetPhraseSession` replaces the direct assignment `phraseSession = null`.
+  - `download` defaults to the browser Blob download. Its MIME types are unchanged: `application/json` for the progress backup and `application/json;charset=utf-8` for device settings.
+- Reused without change: `storage/learner-import.js` (`commitLearnerImport`, `importSucceeded`), `storage/device-settings.js`, `storage/learner-data.js`, `storage/study-settings.js` and `domain/phrases.js`. Their contracts are not touched.
+- Thirteen imports that the move left unused were removed from `main.js`. ESLint is the authority for this: the baseline unused-variable errors that existed before this step stay as they were.
+- Not moved: `persist`, `learnerStores`, `recordTelemetry`, the storage listener, the phrase-session functions and the keydown handler.
+
+### 27.2 Preserved behaviour
+
+- A scripted session of nine steps was run through the real Settings page, once on the previous build (`HEAD`, `21275cc`) and once on this build. The steps are: the initial page; a valid progress import; a progress export; an invalid progress import; a device export; a valid device import; an invalid device import (bad JSON); an invalid device import (wrong format); and a confirmed reset. The script seeds `Math.random`, and it masks only the clock-derived values (ISO timestamps and epoch-millisecond numbers).
+- The two runs are **identical** in every step: the visible text, the toasts, the stored `localStorage` entries, the two downloaded files (name and content after masking), and the confirmation dialog. There were no page errors.
+- Toasts seen on the new build: `Đã xuất bản sao JSON.`; `Import thất bại: Tệp sao lưu không đúng phiên bản của Chuyên Anh.`; `Đã xuất cài đặt thiết bị.`; `Nhập cài đặt thiết bị thất bại: Tệp cài đặt không phải JSON hợp lệ.`; `Nhập cài đặt thiết bị thất bại: Tệp này không phải bản sao cài đặt thiết bị của Chuyên Anh.`; `Đã xóa dữ liệu học.`. The valid device import shows its English success text, because the imported settings select English.
+- Code-level: the handler bodies are the same statements in the same order, with two mechanical changes. Reads of the moved variables go through `state.`, and the `persist()` call and the `saveFlagged` / `saveSeenBadges` / `savePhraseProgress` calls in reset are unchanged. The device export now calls the Blob helper directly, not `downloadExamJson`; it writes the same Blob with the same MIME type.
+- Pre-existing defect (§22.2), **not fixed and pinned by a test**: `importFile` uses `DEFAULT_PREFS`, which the module source does not import. The single-file build resolves the name, so the browser runs are unaffected. The name now sits in `file-actions.js`. Under plain module evaluation, a valid backup is refused with `Import thất bại: DEFAULT_PREFS is not defined`, after the in-memory session has been cleared. Storage is not written.
+
+### 27.3 Tests and controls
+
+- `tests/file-actions.test.mjs`: **20 tests, all passing**. They use a map-backed storage that can refuse writes, the real `learner-stores` persist and reload, and spies for each side effect. Coverage:
+  - **Success:** the progress export (name, MIME type, row-count telemetry with no contents, and a round trip through `validateImportPayload`); the device export (format, no learner data); a valid backup import (memory, storage, the cleared session, the file input reset); a v1 backup that keeps the device's own hard-word list and badges; a full backup that replaces them; a valid device import (theme and language, both in storage and in memory); and a confirmed reset (every store, the phrase store and the phrase session).
+  - **Invalid files:** invalid JSON for both imports, a file from another app, and a wrong-format device file. Each is refused before any stored or in-memory value changes, and the session is not cleared. Oversized files are refused by `file.size`, and `file.text()` is never called. A missing file does nothing.
+  - **Failed operations:** a refused backup write leaves storage unchanged, reloads memory and reports the failure without a success message. A refused device write keeps the old settings and reloads. A refused reset is reported as an error, never as success.
+  - **Reset confirmation:** a declined reset changes nothing and writes nothing.
+  - **Pinned defect:** the `DEFAULT_PREFS` test described in §27.2.
+- Controls. Three mutations were applied to `file-actions.js`, one at a time, and each was killed by the test file: (1) the backup import skips its success check; (2) reset reports success after a failed write; (3) the backup import's size guard is removed. The file was restored and compared byte for byte with `cmp`.
+- `tests/static-app.test.js`: two literal assertions (the backup export and the reset) now match `state.phraseProgress`, the form the moved code uses. The other slice guards still pass, because the built `index.html` contains the moved code.
+- `ci.yml` line 197 includes `tests/file-actions.test.mjs`.
+- `audit/v100/FINAL_READINESS_CHECKLIST.md`: the Node suite row names `file-actions.test.mjs` (`20`). The first Python discovery run failed on this (`test_ci_gate_coverage`), before the row was added.
+
+### 27.4 SEC-01 register
+
+- The moved code contains no `innerHTML`, `insertAdjacentHTML`, `outerHTML` or `document.write`. The register (`docs/phase-a/sec01-innerhtml-register.json`) is unchanged, and no re-sequencing was needed. Both SEC-01 guards pass in the Node group.
+
+### 27.5 Build, module graph and readiness
+
+- `src/app/modules.json` lists `app/file-actions.js` before `app/main.js`. The multi-line import of `device-settings.js` was rewritten as one line, because the module validator rejects multi-line imports.
+- Build: `build_app.py --check` rc 0. `index.html` is 23,864,402 bytes (was 23,861,020). The module graph reports 42 modules, 485 top-level names, no implicit references, and the 7 reviewed cycles.
+- ESLint 8.57.0 (`no-undef` and `no-unused-vars`), run with the same ad hoc configuration as before. `file-actions.js` has one error: `DEFAULT_PREFS`. `main.js` has the baseline unused-variable errors and nothing new. The total stays at 10, the same as before the step. Only the location of the `DEFAULT_PREFS` error changed.
+- Readiness counts (`readiness_counts.py --write`, then `--check`, with `NODE_PATH` set): rc 0. The Node row reads **PASS (726/726)**, which is 706 plus the 20 new tests. The Python row reads **PASS (365/365)**: 360 discovery tests, pin unchanged, plus 5 archive tests.
+
+### 27.6 Verification
+
+- Node group (`ci.yml` line 197, run exactly as written): **672 pass, 0 fail**. The previous step ran 652 tests; the difference is the 20 new tests.
+- Static gate script (run on the final tree): build check, vocabulary and phrase embed checks, evidence manifest and its controls, app module check, module-graph negative controls, Python discovery (**360 run, OK**), exam archive (**5 OK**), the critical-path mutation matrix (**29 of 29 killed**, rc 0), the browser shard check, shard and workflow suites (**35 pass, 0 fail**), telemetry suites (**23 pass, 0 fail**) and readiness counts. All rc 0.
+- Browser, full run (`tests/run-browser-suites.sh`, Chromium 158.0.8127.0): **all 10 suites pass, rc 0**. `browser-learning.cjs` drives the real progress export, import, reset and failed-quota paths through the file inputs.
+- Real-page check of the device-settings flow, run as a one-off script and not committed: the export downloads `chuyen-anh-device-settings-<date>.json` with the correct format. A valid file changes the theme in both the control and storage. Invalid JSON and a wrong-format file are refused with translated messages, and storage is unchanged after each refusal. No page errors.
+- WCAG 2.2 AA gate (`tests/a11y-wcag22-gate.cjs`): **PASS**, 27 states, 44 non-text contrast measurements, 0 failing.
+- Exam soak (`scripts/perf_exam_soak.mjs --soak-minutes 30 --sample-seconds 60 --json docs/perf/PERF_EXAM_SOAK_PHASE_A.json`, run alone on this build): **30.01 minutes, 1,681 cycles, 0 action failures, 0 page errors**. Warm-up excluded (minute 0 dropped), the least-squares slope over 30 samples is **+0.0165 MB/min**. The heap stays between 39.25 and 39.81 MB. The script's own `slopeMbPerMinute` field reads 0 because it includes minute 0. Copy: `docs/perf/memory/soak30-file-actions-build.json`.
+- Evidence manifest (`--write`, then `--check`): **0 failures, 5 unbound**. `tests/evidence_manifest_controls.py`: OK. The unbound artifacts are the same open gaps as before.
+
+### 27.7 Not claimed
+
+- The Phase A verdict stays BLOCKED — NOT COMPLETE.
+- The `DEFAULT_PREFS` defect in the backup import (§22.2) is open. It moved file, and it is pinned by a test. It is not fixed.
+- The before/after transcript and the one-off device-settings check are sandbox artifacts under `/tmp`, not committed files. The numbers above are what they reported.
+- Screen-reader and touch behaviour were not tested in this step.
+- The soak is a sandbox measurement on Chromium 158, not a device or another engine (DP-04).
+- The five unbound artifacts remain unbound.
+- The verdict is not changed by this step. Phase A has other open items recorded in §15.5, §24.6, §25.8 and §26.8.
