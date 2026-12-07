@@ -330,6 +330,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Đã thêm vào yêu thích.': 'Added to favorites.',
   'Không thể lưu danh sách yêu thích trên thiết bị này.': 'Could not save favorites on this device.',
   'Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.': 'Could not save the imported data; reloading will restore the previous data.',
+  'Dữ liệu trên máy vừa được thay đổi ở một tab khác; chưa ghi gì. Hãy đóng tab kia rồi nhập lại.': 'The data on this device was just changed in another tab; nothing was written. Close that tab, then import again.',
   'Không thể lưu dữ liệu vừa nhập và việc khôi phục có thể chưa hoàn tất; dữ liệu trên máy có thể chưa nhất quán.': 'Could not save the imported data and the rollback may be incomplete; data on this device may be inconsistent.',
   'Xóa toàn bộ tiến độ flashcard, yêu thích, chuỗi ngày và lịch sử học trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.': 'Delete all flashcard progress, favorites, streak, and study history on this device? Separately stored exam practice history, if any, will not be deleted.',
   'Không thể xóa dữ liệu trên thiết bị này; dữ liệu cũ vẫn có thể còn trong bộ nhớ trình duyệt.': 'Could not delete data on this device; some previous data may remain in browser storage.',

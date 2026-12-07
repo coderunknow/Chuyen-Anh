@@ -179,7 +179,9 @@ export function createFileActionsController({
         reloadLearnerStores();
         toast(outcome.committed === 'rollback-failed'
           ? 'Không thể lưu dữ liệu vừa nhập và việc khôi phục có thể chưa hoàn tất; dữ liệu trên máy có thể chưa nhất quán.'
-          : 'Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.', 'error');
+          : outcome.committed === 'conflict'
+            ? 'Dữ liệu trên máy vừa được thay đổi ở một tab khác; chưa ghi gì. Hãy đóng tab kia rồi nhập lại.'
+            : 'Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.', 'error');
         renderShell();
         return;
       }

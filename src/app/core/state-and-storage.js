@@ -116,19 +116,39 @@ export function writeJson(storage, key, value) {
 // first and rolls every key back to its snapshot if any write still fails, so a
 // failed import never leaves a half-written store behind and a successful one
 // never reports success with a block missing.
+//
+// `base` is the original snapshot: the stored value of each key at the moment it
+// was first staged. Another tab can change a key after that point. commit()
+// compares every staged key with its base and refuses ('conflict') if any of
+// them changed, so a newer value written by another tab is never overwritten
+// silently. This is an optimistic conflict check, not an atomic compare-and-set:
+// localStorage has no such primitive, so a change landing between the check and
+// the first write is not excluded. The check narrows that window; it does not
+// close it.
 export function createWriteStaging(realStorage) {
   const writes = new Map();
+  const base = new Map();
+  const capture = key => {
+    if (base.has(key)) return;
+    try { base.set(key, realStorage ? realStorage.getItem(key) : null); }
+    catch { base.set(key, UNREADABLE_BASE); }
+  };
   const stagedStorage = {
     getItem: key => (realStorage ? realStorage.getItem(key) : null),
-    setItem: (key, value) => { writes.set(key, String(value)); },
-    removeItem: key => { writes.set(key, null); }
+    setItem: (key, value) => { capture(key); writes.set(key, String(value)); },
+    removeItem: key => { capture(key); writes.set(key, null); }
   };
   return {
     storage: stagedStorage,
     writes,
-    commit: () => commitStagedWrites(realStorage, writes)
+    base,
+    commit: () => commitStagedWrites(realStorage, writes, base)
   };
 }
+
+// Marks a key whose snapshot could not be read. Such a key cannot be checked for
+// conflicts, so the commit refuses rather than write blind.
+const UNREADABLE_BASE = Symbol('unreadable-base');
 
 const IMPORT_PROBE_KEY = '__chuyen-anh.import.probe';
 
@@ -144,9 +164,21 @@ function chooseEmptyProbeKey(realStorage) {
   return null;
 }
 
-export function commitStagedWrites(realStorage, writes) {
+// Returns true (committed), false (refused, store unchanged), 'conflict' (a staged
+// key changed after its snapshot; nothing written) or 'rollback-failed'.
+// `base` is optional: without it the commit behaves as it always has.
+export function commitStagedWrites(realStorage, writes, base = null) {
   if (!realStorage) return false;
   if (!writes || writes.size === 0) return true;
+  if (base) {
+    for (const key of writes.keys()) {
+      const seen = base.get(key);
+      if (seen === undefined || seen === UNREADABLE_BASE) return false;
+      let now;
+      try { now = realStorage.getItem(key); } catch { return false; }
+      if ((now ?? null) !== (seen ?? null)) return 'conflict';
+    }
+  }
   const snapshot = new Map();
   try {
     for (const key of writes.keys()) snapshot.set(key, realStorage.getItem(key));

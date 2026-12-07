@@ -2005,19 +2005,39 @@ export function writeJson(storage, key, value) {
 // first and rolls every key back to its snapshot if any write still fails, so a
 // failed import never leaves a half-written store behind and a successful one
 // never reports success with a block missing.
+//
+// `base` is the original snapshot: the stored value of each key at the moment it
+// was first staged. Another tab can change a key after that point. commit()
+// compares every staged key with its base and refuses ('conflict') if any of
+// them changed, so a newer value written by another tab is never overwritten
+// silently. This is an optimistic conflict check, not an atomic compare-and-set:
+// localStorage has no such primitive, so a change landing between the check and
+// the first write is not excluded. The check narrows that window; it does not
+// close it.
 export function createWriteStaging(realStorage) {
   const writes = new Map();
+  const base = new Map();
+  const capture = key => {
+    if (base.has(key)) return;
+    try { base.set(key, realStorage ? realStorage.getItem(key) : null); }
+    catch { base.set(key, UNREADABLE_BASE); }
+  };
   const stagedStorage = {
     getItem: key => (realStorage ? realStorage.getItem(key) : null),
-    setItem: (key, value) => { writes.set(key, String(value)); },
-    removeItem: key => { writes.set(key, null); }
+    setItem: (key, value) => { capture(key); writes.set(key, String(value)); },
+    removeItem: key => { capture(key); writes.set(key, null); }
   };
   return {
     storage: stagedStorage,
     writes,
-    commit: () => commitStagedWrites(realStorage, writes)
+    base,
+    commit: () => commitStagedWrites(realStorage, writes, base)
   };
 }
+
+// Marks a key whose snapshot could not be read. Such a key cannot be checked for
+// conflicts, so the commit refuses rather than write blind.
+const UNREADABLE_BASE = Symbol('unreadable-base');
 
 const IMPORT_PROBE_KEY = '__chuyen-anh.import.probe';
 
@@ -2033,9 +2053,21 @@ function chooseEmptyProbeKey(realStorage) {
   return null;
 }
 
-export function commitStagedWrites(realStorage, writes) {
+// Returns true (committed), false (refused, store unchanged), 'conflict' (a staged
+// key changed after its snapshot; nothing written) or 'rollback-failed'.
+// `base` is optional: without it the commit behaves as it always has.
+export function commitStagedWrites(realStorage, writes, base = null) {
   if (!realStorage) return false;
   if (!writes || writes.size === 0) return true;
+  if (base) {
+    for (const key of writes.keys()) {
+      const seen = base.get(key);
+      if (seen === undefined || seen === UNREADABLE_BASE) return false;
+      let now;
+      try { now = realStorage.getItem(key); } catch { return false; }
+      if ((now ?? null) !== (seen ?? null)) return 'conflict';
+    }
+  }
   const snapshot = new Map();
   try {
     for (const key of writes.keys()) snapshot.set(key, realStorage.getItem(key));
@@ -2455,6 +2487,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Đã thêm vào yêu thích.': 'Added to favorites.',
   'Không thể lưu danh sách yêu thích trên thiết bị này.': 'Could not save favorites on this device.',
   'Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.': 'Could not save the imported data; reloading will restore the previous data.',
+  'Dữ liệu trên máy vừa được thay đổi ở một tab khác; chưa ghi gì. Hãy đóng tab kia rồi nhập lại.': 'The data on this device was just changed in another tab; nothing was written. Close that tab, then import again.',
   'Không thể lưu dữ liệu vừa nhập và việc khôi phục có thể chưa hoàn tất; dữ liệu trên máy có thể chưa nhất quán.': 'Could not save the imported data and the rollback may be incomplete; data on this device may be inconsistent.',
   'Xóa toàn bộ tiến độ flashcard, yêu thích, chuỗi ngày và lịch sử học trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.': 'Delete all flashcard progress, favorites, streak, and study history on this device? Separately stored exam practice history, if any, will not be deleted.',
   'Không thể xóa dữ liệu trên thiết bị này; dữ liệu cũ vẫn có thể còn trong bộ nhớ trình duyệt.': 'Could not delete data on this device; some previous data may remain in browser storage.',
@@ -4302,8 +4335,8 @@ export function validateDeviceSettingsPayload(payload, translate = text => text)
   };
 }
 
-// Applies validated settings atomically. Returns 'ok', 'write-failed' or
-// 'rollback-failed'; the caller distinguishes a clean refusal from a store that
+// Applies validated settings atomically. Returns 'ok', 'write-failed',
+// 'conflict' (a key changed in another tab; nothing written) or 'rollback-failed'; the caller distinguishes a clean refusal from a store that
 // may now be half written, because only the first can be retried safely.
 export function applyDeviceSettings(settings, storage = memorySafeStorage()) {
   const expected = [
@@ -4322,7 +4355,8 @@ export function applyDeviceSettings(settings, storage = memorySafeStorage()) {
   if (!expected.every(key => staged.writes.has(key))) return 'write-failed';
   const committed = staged.commit();
   if (committed === true) return 'ok';
-  return committed === 'rollback-failed' ? 'rollback-failed' : 'write-failed';
+  if (committed === 'rollback-failed' || committed === 'conflict') return committed;
+  return 'write-failed';
 }
 
 // True when a gloss must be withheld *before the learner has answered*. The
@@ -12697,7 +12731,9 @@ export function createFileActionsController({
         reloadLearnerStores();
         toast(outcome.committed === 'rollback-failed'
           ? 'Không thể lưu dữ liệu vừa nhập và việc khôi phục có thể chưa hoàn tất; dữ liệu trên máy có thể chưa nhất quán.'
-          : 'Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.', 'error');
+          : outcome.committed === 'conflict'
+            ? 'Dữ liệu trên máy vừa được thay đổi ở một tab khác; chưa ghi gì. Hãy đóng tab kia rồi nhập lại.'
+            : 'Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.', 'error');
         renderShell();
         return;
       }

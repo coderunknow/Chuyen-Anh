@@ -1355,3 +1355,35 @@ Scope: a check only. No parser or renderer code was changed. The 31-sink registe
 ### 29.4 Not claimed
 
 - SEC-01 is not closed by this step. The stem leak is an open defect with a failing adversarial test.
+
+## 30. A5 same-key multi-tab conflict on the staged commit
+
+Scope: the staged, all-or-nothing commit used by the learner import, the progress restore and device settings. Routine saves (answers, streak, favourites) are not staged and are **not covered** by this step (see 30.4).
+
+### 30.1 Gap (traced)
+
+- `createWriteStaging` recorded only the writes. `commitStagedWrites` took its rollback snapshot at commit time. A value another tab changed after the file was staged was therefore overwritten silently, and the rollback would have restored that newer value on a later failure.
+
+### 30.2 Mechanism
+
+- `createWriteStaging` captures each key's original value the first time that key is staged (`staged.base`).
+- `commitStagedWrites(realStorage, writes, base)` compares each staged key with its base before any preflight or write. On a mismatch it returns `'conflict'` and writes nothing. A key whose base cannot be read is refused (`false`), not written blind. Calls without a base behave exactly as before, so the existing matrix is unchanged.
+- `applyDeviceSettings` passes `'conflict'` through. `file-actions.js` shows a distinct message for a learner-import conflict: the data was changed in another tab and nothing was written.
+- **This is an optimistic conflict check, not a compare-and-set.** localStorage has no atomic compare-and-set. The check and the first write are separate operations, so a change landing between them is not excluded. The window is narrowed, not closed. A lock (Web Locks) would close it for writers that take the lock, but it needs an asynchronous commit and only covers writers that take the same lock. That decision is left to the owner (30.4).
+
+### 30.3 Tests
+
+- `tests/storage-multitab-conflict.test.mjs` (9 tests), deterministic: the other tab's write is injected between staging and commit.
+  - Adversarial: a changed key is refused, and the other key in the batch is not written either; a staged removal of a changed key is refused; a key the other tab deleted is not recreated.
+  - Negative controls: a change outside the batch does not block the commit; no change commits as before; the same value written by another tab is not a conflict; the unguarded call (no base) overwrites the newer value, which shows the test can see the defect.
+  - Unreadable snapshot is refused; the base is fixed at first staging.
+- The existing `storage-fault-matrix.test.mjs` and `learner-import`, `file-actions`, `critical-path-invariants` suites pass unchanged.
+- Registered in `ci.yml` line 197. Node: 759 tests, 749 pass, 0 fail, 2 skipped, 8 TODO (the SEC-01 stem defect from §29).
+- Readiness Node row regenerated: `PASS (749/749)`.
+- Browser suites (Chromium 158): 10 of 10 pass, exit 0.
+
+### 30.4 Not closed, and the owner decision
+
+- **Routine saves are not covered.** Tab B's ordinary save of progress or streak can still overwrite tab A's newer value. Only the staged import, restore and device-settings commits check for conflicts. Covering routine saves needs either a per-key version stamp written by every saver, or a lock held by every writer. Both are design changes across the persistence layer.
+- The residual window between the conflict check and the first write remains (30.2).
+- A5 multi-tab is therefore **partially closed**: the import and restore commit is protected against silent overwrite, and routine saves are not.

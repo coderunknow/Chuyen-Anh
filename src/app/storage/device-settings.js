@@ -120,8 +120,8 @@ export function validateDeviceSettingsPayload(payload, translate = text => text)
   };
 }
 
-// Applies validated settings atomically. Returns 'ok', 'write-failed' or
-// 'rollback-failed'; the caller distinguishes a clean refusal from a store that
+// Applies validated settings atomically. Returns 'ok', 'write-failed',
+// 'conflict' (a key changed in another tab; nothing written) or 'rollback-failed'; the caller distinguishes a clean refusal from a store that
 // may now be half written, because only the first can be retried safely.
 export function applyDeviceSettings(settings, storage = memorySafeStorage()) {
   const expected = [
@@ -140,5 +140,6 @@ export function applyDeviceSettings(settings, storage = memorySafeStorage()) {
   if (!expected.every(key => staged.writes.has(key))) return 'write-failed';
   const committed = staged.commit();
   if (committed === true) return 'ok';
-  return committed === 'rollback-failed' ? 'rollback-failed' : 'write-failed';
+  if (committed === 'rollback-failed' || committed === 'conflict') return committed;
+  return 'write-failed';
 }
