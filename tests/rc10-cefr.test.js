@@ -217,12 +217,12 @@ test('rc10: no study mode bypasses the level filter any more', () => {
   const source = appSource;
   assert.equal(source.includes("const pool = mode === 'favorites' ? deck : cefrDeck();"), false,
     'the favourites exemption is gone');
-  assert.match(source, /const pool = cefrDeck\(\);\n\s+const selected = selectSession\(pool, progress, \{ size, mode, favorites \}\);/);
+  assert.match(source, /const pool = actions\.cefrDeck\(\);\n\s+const selected = selectSession\(pool, state\.progress, \{ size, mode, favorites: state\.favorites \}\);/);
   // An empty outcome explains the level filter instead of silently widening.
   assert.match(source, /Các từ yêu thích của bạn đều nằm ngoài mức CEFR đang chọn/);
   // A queue built under an older selection is pruned when the selection changes.
   assert.match(source, /function enforceStudyPool\(\{ silent = false \} = \{\}\) \{/);
-  assert.match(source, /const allowed = studyPoolIds\(\);/);
+  assert.match(source, /const allowed = actions\.studyPoolIds\(\);/);
   assert.match(source, /enforceStudyPool\(\);\n\s+applyTheme\(\);/);
 });
 

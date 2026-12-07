@@ -38,7 +38,7 @@ class ShippedSprintContractTests(unittest.TestCase):
     def test_the_sprint_uses_the_configured_session_size(self):
         # The sprint draws from the CEFR-filtered deck, not the whole bank: a level
         # the learner excluded must never appear in a sprint queue (rc9).
-        self.assertIn("selectSprintSession(cefrDeck(), progress, { size: prefs.sessionSize })", self.script)
+        self.assertIn("selectSprintSession(actions.cefrDeck(), state.progress, { size: state.prefs.sessionSize })", self.script)
         self.assertIn("selectSprintSession(data.cefrDeck(), state.progress, { size: sprintTarget })", self.script)
         self.assertIn("function sprintEligibleCount", self.script)
         # Throughput work must not reintroduce a fixed dwell timer; the hand-off is
@@ -56,7 +56,7 @@ class ShippedSprintContractTests(unittest.TestCase):
         # four-option recognition question.
         self.assertIn("export function sprintRetrievalDemand", self.script)
         self.assertIn("function questionModeFor(item)", self.script)
-        self.assertIn("if (sessionStats?.mode === 'sprint') return sprintRetrievalDemand(item.progress);",
+        self.assertIn("if (state.sessionStats?.mode === 'sprint') return sprintRetrievalDemand(item.progress);",
                       self.script)
         self.assertIn("mode = choices[(progress.correctCount + progress.wrongCount) % choices.length];",
                       self.script)
@@ -80,7 +80,7 @@ class ShippedSprintContractTests(unittest.TestCase):
         # a retry had been queued.
         self.assertFalse("sessionStats.mode !== 'sprint'" in self.script,
                          "sprint must not be exempt from corrective practice")
-        self.assertIn("if (!correct && queuePractice(session, item))", self.script)
+        self.assertIn("if (!correct && queuePractice(state.session, item))", self.script)
 
 
 if __name__ == "__main__":

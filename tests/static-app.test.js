@@ -979,7 +979,7 @@ test('session history keeps one retention window across storage, export and impo
   // contain more rows than the importer keeps.
   const finishStart = appScript[1].indexOf('function finishSession(');
   const finishBody = appScript[1].slice(finishStart, appScript[1].indexOf('function renderSummary', finishStart));
-  assert.match(finishBody, /history = history\.slice\(-HISTORY_LIMIT\);/);
+  assert.match(finishBody, /state\.history = state\.history\.slice\(-HISTORY_LIMIT\);/);
   assert.match(appScript[1], /const HISTORY_LIMIT = 50;/);
   assert.equal((appScript[1].match(/-HISTORY_LIMIT\)/g) || []).length, 4, 'memory, load, save and import share the window');
   assert.doesNotMatch(appScript[1], /slice\(-50\)/, 'no bare retention literal may bypass the shared constant');
@@ -1216,7 +1216,7 @@ test('the diagnostics log is opt-in, local, bounded and free of learner content'
 
   // ---- Transmission exists in rc5, but only behind a click ----------------------
   assert.match(appScript[1], /id="telemetry-setting"/, 'the switch exists in Settings');
-  assert.match(appScript[1], /if \(!telemetryConsent\.enabled\) return;/, 'recording stops without consent');
+  assert.match(appScript[1], /if \(!state\.telemetryConsent\.enabled\) return;/, 'recording stops without consent');
   assert.equal((appScript[1].match(/await transport\(/g) || []).length, 1,
     'exactly one transport call site exists');
   // Three occurrences, each with one role: the definition in telemetry.js, the single action wrapper in main.js
@@ -2323,7 +2323,7 @@ test('Scope B.1b: continuous skipping never lets an unsatisfied consolidation ju
 
 test('Scope B.2: handleAnswer strictly isolates updateStreak and progress writes to firstPass turns only', () => {
   const handleStart = appScript[1].indexOf('function handleAnswer(');
-  const handleEnd = appScript[1].indexOf('function renderFeedback(', handleStart);
+  const handleEnd = appScript[1].indexOf('function advanceCard(', handleStart);
   const handleBody = appScript[1].slice(handleStart, handleEnd);
   // Every streak update must occur strictly inside the firstPass branch, never unconditionally.
   const firstPassBlockMatch = handleBody.match(/if\s*\(firstPass\)\s*\{([\s\S]*?)\n    \}/);
@@ -2812,7 +2812,7 @@ test('the new interface copy exists in both languages and keeps dataset text int
   // The new strings are rendered inside localizable elements, not protected ones.
   const settingsSlice = appScript[1].slice(appScript[1].indexOf('function renderSettings('), appScript[1].indexOf('return { renderSettings };'));
   assert.doesNotMatch(settingsSlice, /<span class="vocab-meaning">\$\{escapeHtml\(STUDY_GROUP_LABELS/);
-  assert.match(appScript[1], /node\.setAttribute\('aria-label', translateUiText\(`Thời gian còn lại \$\{formatClock\(secondsLeft\)\}`, language\)\)/, 'the ticking timer label is translated where it is written');
+  assert.match(appScript[1], /node\.setAttribute\('aria-label', translateUiText\(`Thời gian còn lại \$\{formatClock\(secondsLeft\)\}`, state\.language\)\)/, 'the ticking timer label is translated where it is written');
 });
 
 /* -------------------------------------------------------------------------
@@ -2856,7 +2856,7 @@ test('every session starter captures its own XP baseline and resets session stat
   const sprintBranch = classic.slice(classic.indexOf("if (type === 'sprint')"), classic.indexOf('const sizes'));
   assert.match(sprintBranch, /sessionXpStart = calculateXp\(/,
     'the sprint branch records its own XP baseline');
-  assert.match(sprintBranch, /timed: studyConfig\.timed/,
+  assert.match(sprintBranch, /timed: state\.studyConfig\.timed/,
     'the sprint honours the timed-practice toggle');
   assert.match(sprintBranch, /sessionCtl\.startTimer\(/, 'the sprint starts the countdown it configured');
 });
@@ -2880,7 +2880,7 @@ test('card toggles update in place so a typed answer is never discarded', () => 
     'the favourite toggle refreshes the card instead of re-rendering the shell');
   assert.match(appSource, /if \(!refreshCardToggles\(id\)\) renderShell\(\);/,
     'the hard-word toggle refreshes the card instead of re-rendering the shell');
-  assert.match(appSource, /translateUiText\(on \? 'Bỏ đánh dấu từ khó' : 'Đánh dấu từ khó', language\)/,
+  assert.match(appSource, /translateUiText\(on \? 'Bỏ đánh dấu từ khó' : 'Đánh dấu từ khó', state\.language\)/,
     'the refreshed accessible name is translated where it is written');
 });
 
@@ -3561,10 +3561,10 @@ test('rc2: every turn shape introduces a new word before grading it', () => {
   assert.deepEqual(board.pairs.map(pair => pair.progress), before,
     'introducing a pair changes no counter, state or schedule');
   // The shipped wiring uses the shared predicate for boards too.
-  assert.match(appScript[1], /firstLook = previewStageVisible\(presentation, item\);/);
+  assert.match(appScript[1], /state\.firstLook = previewStageVisible\(state\.presentation, item\);/);
   assert.equal(/item\.match\) \{\s*firstLook = false;/.test(appScript[1]), false,
     'a matching turn must not bypass the introduction');
-  assert.match(appScript[1], /if \(!firstLook\) markIntroduced\(item\);/,
+  assert.match(appScript[1], /if \(!state\.firstLook\) markIntroduced\(item\);/,
     'a turn that skips the introduction is still marked as introduced');
   // Phrases follow the same contract in their own store.
   const phrase = embeddedPhrases[0];
@@ -3789,17 +3789,17 @@ test('remediation: the day streak only counts first-pass correct answers (README
   assert.equal(app.streakCountsAnswer(), false);
   assert.equal(app.streakCountsAnswer(undefined), false);
   // Both real call sites run through the predicate — no ungated updateStreak.
-  assert.match(appScript[1], /if \(streakCountsAnswer\(\{ firstPass, correct \}\)\) updateStreak\(\);/,
+  assert.match(appScript[1], /if \(streakCountsAnswer\(\{ firstPass, correct \}\)\) actions\.updateStreak\(\);/,
     'card grading gates the streak on first-pass correctness');
   assert.match(appScript[1], /if \(streakCountsAnswer\(\{ firstPass: resolvedCorrectly, correct: resolvedCorrectly \}\)\) actions\.updateStreak\(\);/,
     'match resolutions gate the streak the same way (session-controller.js)');
   // Count bare calls only: `learnerStores.updateStreak();` is the controller's method
   // (learner-stores.js), reached through the one-line delegate, not an ungated call site.
   // The match path reaches the delegate through `actions.updateStreak()`, gated above.
-  assert.equal((appScript[1].match(/(?<![.\w])updateStreak\(\);/g) || []).length, 1,
-    'the card path is the only bare call site; the match path goes through actions');
-  assert.equal((appScript[1].match(/actions\.updateStreak\(\);/g) || []).length, 1,
-    'the match path has exactly one guarded call site');
+  assert.equal((appScript[1].match(/(?<![.\w])updateStreak\(\);/g) || []).length, 0,
+    'no bare call site: the card and the match path both reach the action');
+  assert.equal((appScript[1].match(/actions\.updateStreak\(\);/g) || []).length, 2,
+    'exactly two action call sites: the card path and the match path, each gated above');
   assert.match(appScript[1], /function updateStreak\(\) \{\s*learnerStores\.updateStreak\(\);\s*\}/,
     'the delegate forwards to the learner-store controller');
 });
@@ -3812,7 +3812,7 @@ test('remediation: a skipped card is counted exactly once (RT-08)', () => {
   assert.doesNotMatch(appScript[1], /stillQueued \+ skippedIds\.size/,
     'the finished summary must not re-add skipped ids either');
   // Any graded turn — first pass or practice retry — clears its skip marker.
-  assert.match(appScript[1], /skippedIds\.delete\(item\.vocab\.id\);\n    sessionStats\.completedTurns/,
+  assert.match(appScript[1], /state\.skippedIds\.delete\(item\.vocab\.id\);\s*state\.sessionStats\.completedTurns/,
     'the marker clears when the turn finally grades, outside the first-pass-only branch');
 });
 
@@ -4052,13 +4052,13 @@ test('rc5: hiding meanings skips the preview stage instead of masking it', () =>
     assert.equal(skip.includes(forbidden), false, `markIntroduced must not touch ${forbidden}`);
   }
   const next = html.slice(html.indexOf('function nextQuestion('), html.indexOf('function questionModeFor('));
-  assert.equal((next.match(/previewStageVisible\(presentation, item\)/g) || []).length, 2,
+  assert.equal((next.match(/previewStageVisible\(state\.presentation, item\)/g) || []).length, 2,
     'both the board and the single-card path ask the shared question');
-  assert.match(next, /if \(!firstLook\) markIntroduced\(item\);/, 'the skipped card is marked instead of masked');
-  assert.match(next, /sessionCtl\.startTurn\(item, firstLook\);/, 'the board is playable at once');
+  assert.match(next, /if \(!state\.firstLook\) markIntroduced\(item\);/, 'the skipped card is marked instead of masked');
+  assert.match(next, /sessionCtl\.startTurn\(item, state\.firstLook\);/, 'the board is playable at once');
   assert.match(appScript[1], /function startTurn\(item, firstLook\) \{\s*matchState = firstLook \? null : createMatchState\(item\);\s*\}/,
     'the controller builds the board unless the turn is still in its introduction');
-  assert.match(next, /question = firstLook \? null : generateQuestion\(/, 'the question is built at once');
+  assert.match(next, /state\.question = state\.firstLook \? null : generateQuestion\(/, 'the question is built at once');
 });
 
 test('rc5: no mask, placeholder or per-word reveal survives anywhere', () => {
@@ -4136,7 +4136,7 @@ test('rc4: neither presentation preference can reach the scheduler, the grader o
     assert.equal(setter.includes(forbidden), false, `setMeanings must not touch ${forbidden}`);
   }
   assert.match(setter, /savePresentation\(candidate, storage\)/, 'it writes only its own store');
-  const skin = html.slice(html.indexOf('function setInterface('), html.indexOf('function clearActiveSession('));
+  const skin = html.slice(html.indexOf('function setInterface('), html.indexOf('function persist(target = storage) {\n    return learnerStores'));
   for (const forbidden of ['updateProgress(', 'persist(', 'saveProgress(', 'clearActiveSession(']) {
     assert.equal(skin.includes(forbidden), false, `setInterface must not touch ${forbidden}`);
   }
@@ -4779,15 +4779,15 @@ test('the CEFR selector is wired into the real session pipeline, not just the pa
   const source = appScript[1];
   // Every learning consumer draws from the filtered view.
   for (const call of [
-    'selectPrioritySession(cefrDeck()',
+    'selectPrioritySession(actions.cefrDeck()',
     // studyGroupCandidates moved to study-config-view.js, which receives the filtered deck as data.cefrDeck.
     'studyGroupCandidates(data.cefrDeck()',
     // rc10: favourites obey the level filter too. A starred word outside the
     // selected levels stays starred but is never served in a session; the card
     // names how many it is holding back.
-    'selectSession(pool, progress, { size, mode, favorites })',
+    'selectSession(pool, state.progress, { size, mode, favorites: state.favorites })',
     'sprintEligibleCount(data.cefrDeck()',
-    'buildExercisePlan(selection.items, { exercises: config.exercises, vocabulary: cefrDeck() }'
+    'buildExercisePlan(selection.items, { exercises: config.exercises, vocabulary: actions.cefrDeck() }'
   ]) {
     assert.equal(source.includes(call), true, `session pipeline must use the CEFR-filtered deck: ${call}`);
   }
@@ -4797,7 +4797,7 @@ test('the CEFR selector is wired into the real session pipeline, not just the pa
   // filtered deck, so no mode can put a deselected level in front of the learner.
   assert.equal(source.includes('const pool = mode === \'favorites\' ? deck : cefrDeck();'), false,
     'no mode may bypass the level filter any more');
-  assert.equal(source.includes('const pool = cefrDeck();'), true,
+  assert.equal(source.includes('const pool = actions.cefrDeck();'), true,
     'every study session draws from the filtered deck');
   assert.equal(source.includes('exercisePoolAvailability(pool.items, data.cefrDeck(), type)'), true,
     'exercise availability counts the same pool the session uses');
@@ -4811,7 +4811,7 @@ test('the CEFR selector is wired into the real session pipeline, not just the pa
   assert.match(source, /saveCefrSelection\(state\.cefrSelection, storage\)/);
   assert.match(source, /Không thể lưu bộ lọc CEFR/, 'a failed save is reported');
   // Grading stays independent of the study filter.
-  assert.match(source, /gradeAnswer\(question, answer, \{ vocabulary: deck \}\)/);
+  assert.match(source, /gradeAnswer\(state\.question, answer, \{ vocabulary: deck \}\)/);
 });
 
 test('rc9 fix round: a corrupt CEFR record falls back to the default instead of emptying the deck', () => {

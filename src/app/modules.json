@@ -40,5 +40,7 @@
   "app/phrase-view.js",
   "app/settings-view.js",
   "app/file-actions.js",
+  "app/telemetry-controller.js",
+  "app/session-flow.js",
   "app/main.js"
 ]

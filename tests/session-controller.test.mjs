@@ -484,7 +484,10 @@ test('createApp no longer owns the countdown or the board, and hands them to the
   }
   assert.equal(/let matchState\b|let sessionTimer\b|let sessionDeadline\b|let sessionLimit\b/.test(main), false,
     'the timer and board variables are owned by the controller');
-  assert.match(main, /const sessionCtl = createSessionController\(\{/);
-  assert.match(main, /showTime: \(seconds, timeLimit\) => updateTimerDom\(seconds, timeLimit\)/);
-  assert.match(main, /renderCard: container => renderFlashcard\(container\)/);
+  // The wiring moved with the card flow into session-flow.js; createApp composes that flow.
+  const flow = fs.readFileSync(path.join(APP, 'app', 'session-flow.js'), 'utf8');
+  assert.match(main, /const sessionFlow = createSessionFlow\(\{/, 'createApp composes the card flow');
+  assert.match(flow, /const sessionCtl = createSessionController\(\{/);
+  assert.match(flow, /showTime: \(seconds, timeLimit\) => updateTimerDom\(seconds, timeLimit\)/);
+  assert.match(flow, /renderCard: container => actions\.renderFlashcard\(container\)/);
 });

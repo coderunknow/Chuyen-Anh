@@ -1281,3 +1281,51 @@ Starting point: branch `arena/fd7bda2b-chuyen-anh` at `dbd476a` (the phrase step
 - The soak is a sandbox measurement on Chromium 158, not a device or another engine (DP-04).
 - The five unbound artifacts remain unbound.
 - The verdict is not changed by this step. Phase A has other open items recorded in §15.5, §24.6, §25.8 and §26.8.
+
+## 28. A4 step: session flow and telemetry controller (partial A4)
+
+Verdict for A4: **still open**. This step moves two responsibilities out of `createApp`. Large responsibilities remain in it, listed in §28.7.
+
+### 28.1 What moved, and the boundary
+
+- New module `src/app/app/session-flow.js` (601 lines). `createSessionFlow({ state, derived, actions })` owns the card flow: starting, grading, skipping and finishing sessions. It reads and writes the shared state through the `liveState` accessors.
+- New module `src/app/app/telemetry-controller.js` (66 lines). `createTelemetryController({ state, storage })` owns consent, the bounded local log and the diagnostics report.
+- `session-controller.js` keeps the countdown and the match board. `sessionFlow` reaches them through `sessionState`.
+- `main.js` went from 1,399 lines (at `3497532`) to 861 lines. The number of nested functions inside `createApp` went from 71 to 39.
+- Both new modules are listed in `src/app/modules.json` before `app/main.js`, as single-line imports.
+- Not moved (still in `createApp`): boot, `persist`, `toast`, `applyTheme`, `applyInterface`, `renderShell`, `renderView`, the storage listener, the study-config helpers, `setStudyScope`, the phrase-session transitions and the keydown handler.
+
+### 28.2 Module-graph cycles
+
+- Not changed in this step. The validator still reports the 7 reviewed cycles, and `KNOWN_CYCLES` in `scripts/validate_module_graph.py` is unchanged.
+- The planned leaf moves (masking helpers, `isTypableHeadword`, `fingerprint`, `examNormalizeText`) are not done.
+
+### 28.3 Tests and controls
+
+- `tests/app-composition.test.mjs` (new, 11 tests). It covers the telemetry controller's behaviour and an architecture ratchet on `createApp`, with the `MOVED_TO_CONTROLLERS` and `CREATE_APP_FUNCTIONS` lists. It is registered in `.github/workflows/ci.yml` after `tests/file-actions.test.mjs`.
+- Guards that sliced `main.js` by function name were re-pointed to the new modules, with each assertion kept. No assertion was relaxed. The streak, consent and first-pass checks are not weakened.
+- Sprint-contract assertions in `tests/test_sprint_exam_features.py` now match the `state.*` and `actions.*` spellings (6 tests).
+- Real-invariant failures were fixed in code, not in the guard.
+- The readiness checklist Python row is regenerated from a tree where all discovery tests pass. It shows `360` unit tests and `PASS (365/365)`, the same as HEAD. The stated total matches `discovered_cases()`, because PyYAML was installed from `tests/requirements.txt`, so no test skips.
+- The checklist Node row reads `PASS (737/737)`. The run itself shows 735 pass and 2 skipped, the same skips as baseline, which the writer counts toward the total.
+
+### 28.4 Build, module graph and readiness
+
+- `scripts/build_app.py`: clean. `index.html` is 23,870,627 bytes.
+- Module graph: 44 modules, 487 top-level names, no implicit references, 7 reviewed import cycles.
+- ESLint (`no-undef`, `no-unused-vars`) on `session-flow.js`, `telemetry-controller.js` and `main.js`: 0 errors.
+
+### 28.5 Verification
+
+- Node (`node --test` over `tests/*.test.js` and `tests/*.test.mjs`): 737 tests, 735 pass, 0 fail, 2 skipped (the same skips as baseline).
+- Python discovery (`python3 -m unittest discover`, with `tests/requirements.txt` installed): 360 tests, OK, 0 skipped.
+- Browser suites on Chromium: 10 suites pass, including the learning suite, the exam suite, the hostile-input suites and the SEC-01 suites. Exit status 0.
+
+### 28.6 Pre-existing defect (unchanged)
+
+- `importFile` uses `DEFAULT_PREFS`, which is not defined in its module. ESLint reports it as `no-undef`. It is pinned by a test and documented in §27.2. It is not fixed in this step.
+
+### 28.7 Not claimed
+
+- A4 is **not complete**. `createApp` still has 39 nested functions and still owns boot, persistence, toasts, the render loop, study config and phrase transitions. The module-graph cycles are unchanged at 7.
+- The verdict stays BLOCKED, as in §27.7.
