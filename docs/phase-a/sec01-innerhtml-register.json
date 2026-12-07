@@ -244,15 +244,6 @@
       ]
     },
     {
-      "id": 24,
-      "file": "src/app/app/main.js",
-      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ ",
-      "classification": "escaped",
-      "sources": "settings: entry word/pos/meaning/id escaped; theme and session options constant",
-      "trust": "shipped-data",
-      "verification": "runtime: browser-sec01-learn-hostile.cjs (settings flagged-word list carries a hostile shipped meaning as text; negative control fails)"
-    },
-    {
       "id": 18,
       "file": "src/app/app/phrase-view.js",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Kho cụm từ nằm tron",
@@ -374,6 +365,15 @@
       "sources": "lookup results: highlightMatch escapes each segment; gloss via cefrBadgeHtml escaped",
       "trust": "shipped-data",
       "verification": "runtime: browser-hostile-input.cjs (vocabulary search, hostile shipped meaning and seven hostile queries; negative control fails)"
+    },
+    {
+      "id": 24,
+      "file": "src/app/app/settings-view.js",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ ",
+      "classification": "escaped",
+      "sources": "settings: entry word/pos/meaning/id escaped; theme and session options constant",
+      "trust": "shipped-data",
+      "verification": "runtime: browser-sec01-learn-hostile.cjs (settings flagged-word list carries a hostile shipped meaning as text; negative control fails)"
     },
     {
       "id": 2,

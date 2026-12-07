@@ -1,0 +1,580 @@
+// Settings page (src/app/app/settings-view.js), extracted from createApp.
+//
+// The module draws the settings page and binds its controls. These tests drive it through a fake DOM and spy
+// actions that stand in for the parts of main.js the view calls: every write, storage call and session start.
+// The tests check what a learner sees and can do:
+//   * markup: each section, the selected options and switches that reflect state, the counts and empty states;
+//   * learning options: language, theme, keyboard, session size and the meaning/interface switches;
+//   * flagged words: unflag, the escaped word text, and the priority and flagged session starts;
+//   * backups: import buttons forward to their hidden inputs; invalid input never reaches the view;
+//   * diagnostics: consent on and off, the disabled states, download, send (ok and failed), and clear;
+//   * reset: the destructive action is reached through its own control only.
+// The fake DOM parses the view's markup for ids and data- hooks. It is deliberately narrow; the transcript
+// comparison in the browser covers the real page.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const APP = path.join(here, '..', 'src', 'app');
+const url = rel => pathToFileURL(path.join(APP, rel)).href;
+
+const { createSettingsView } = await import(url('app/settings-view.js'));
+const { escapeHtml } = await import(url('core/state-and-storage.js'));
+const { APP_VERSION } = await import(url('core/constants.js'));
+const { formatCount } = await import(url('i18n/english-ui.js'));
+const {
+  TELEMETRY_RETENTION_DAYS, TELEMETRY_MAX_EVENTS, appendTelemetryEvent, telemetryConsentDecision
+} = await import(url('services/telemetry.js'));
+
+// ---------------------------------------------------------------------------------------------------------------
+// Fake DOM.
+const ENTITY = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+const decode = value => value.replace(/&(amp|lt|gt|quot|#39);/g, match => ENTITY[match]);
+
+function attrsOf(tagText) {
+  const attrs = {};
+  for (const m of tagText.matchAll(/([\w-]+)="([^"]*)"/g)) attrs[m[1]] = decode(m[2]);
+  // Bare boolean attributes are read from the tag with quoted values removed.
+  const bare = tagText.replace(/="[^"]*"/g, '');
+  for (const name of ['checked', 'selected', 'disabled', 'hidden']) {
+    if (new RegExp(`\\s${name}(\\s|/|$)`).test(bare)) attrs[name] = true;
+  }
+  return attrs;
+}
+
+function makeEl(tag, attrs, text = '') {
+  const el = {
+    tag,
+    id: attrs.id || '',
+    attrs,
+    dataset: {},
+    listeners: {},
+    children: [],
+    text,
+    disabled: attrs.disabled === true,
+    checked: attrs.checked === true,
+    hidden: attrs.hidden === true,
+    focused: false,
+    clicks: 0,
+    value: attrs.value ?? '',
+    _html: '',
+    get innerHTML() { return this._html; },
+    set innerHTML(html) { this._html = String(html); this.children = parseTree(this._html); },
+    get textContent() { return this.text || stripTags(this._html); },
+    set textContent(value) { this.text = String(value); },
+    getAttribute(name) { return this.attrs[name] ?? null; },
+    setAttribute(name, value) { this.attrs[name] = String(value); },
+    removeAttribute(name) { delete this.attrs[name]; },
+    get isConnected() { return this.connected !== false; },
+    addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
+    dispatch(type, extra = {}) {
+      for (const fn of this.listeners[type] || []) fn({ type, target: this, currentTarget: this, preventDefault() {}, ...extra });
+    },
+    click() { this.clicks += 1; this.dispatch('click'); },
+    focus() { this.focused = true; },
+    querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; },
+    querySelectorAll(selector) { return allDescendants(this).filter(el => matches(el, selector)); }
+  };
+  for (const [name, value] of Object.entries(attrs)) {
+    if (name.startsWith('data-')) el.dataset[name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = value;
+  }
+  if (tag === 'select') {
+    // The selected option decides the value; without one the first option is selected, as in a browser.
+    Object.defineProperty(el, 'value', {
+      get() {
+        const opts = allDescendants(this).filter(o => o.tag === 'option');
+        const chosen = opts.find(o => o.selected) || opts[0];
+        return chosen ? chosen.value : '';
+      },
+      set(next) {
+        for (const o of allDescendants(this).filter(x => x.tag === 'option')) o.selected = o.value === String(next);
+      }
+    });
+  }
+  return el;
+}
+
+function stripTags(html) {
+  return decode(String(html).replace(/<[^>]*>/g, ''));
+}
+
+// Parses tags that carry an id, a data- hook, or belong to a select (option values). Everything else is text.
+function parseTree(html) {
+  const text = String(html);
+  const nodes = [];
+  const tagRe = /<(\/?)([a-zA-Z][\w-]*)\b([^>]*)>/g;
+  const stack = [];
+  let m;
+  while ((m = tagRe.exec(text))) {
+    if (m[1] === '/') {
+      for (let i = stack.length - 1; i >= 0; i -= 1) {
+        if (stack[i].tag === m[2]) { stack.splice(i); break; }
+      }
+      continue;
+    }
+    const attrs = attrsOf(m[3]);
+    const keep = attrs.id !== undefined || Object.keys(attrs).some(k => k.startsWith('data-')) || m[2] === 'option' || m[2] === 'select' || m[2] === 'input';
+    if (!keep) continue;
+    const el = makeEl(m[2], attrs);
+    if (m[2] === 'option') {
+      const close = text.indexOf('</option>', tagRe.lastIndex);
+      el.text = close >= 0 ? stripTags(text.slice(tagRe.lastIndex, close)) : '';
+      el.value = attrs.value ?? el.text;
+      el.selected = attrs.selected === true;
+    }
+    const parent = stack[stack.length - 1];
+    if (parent) parent.children.push(el); else nodes.push(el);
+    if (m[2] !== 'input' && m[2] !== 'option') stack.push(el);
+  }
+  return nodes;
+}
+
+function allDescendants(el) {
+  const out = [];
+  const walk = list => { for (const child of list) { out.push(child); walk(child.children); } };
+  walk(el.children);
+  return out;
+}
+
+function matches(el, selector) {
+  if (selector.startsWith('#')) return el.id === selector.slice(1);
+  const attr = selector.match(/^\[([\w-]+)(?:="([^"]*)")?\]$/);
+  if (attr) {
+    const value = el.attrs[attr[1]];
+    if (value === undefined) return false;
+    return attr[2] === undefined || value === attr[2];
+  }
+  const tagAttr = selector.match(/^(\w+)\[([\w-]+)(?:="([^"]*)")?\]$/);
+  if (tagAttr) {
+    if (el.tag !== tagAttr[1]) return false;
+    const value = el.attrs[tagAttr[2]];
+    if (value === undefined) return false;
+    return tagAttr[3] === undefined || value === tagAttr[3];
+  }
+  throw new Error(`unsupported selector in test fake: ${selector}`);
+}
+
+// A container with a `querySelector` that also reaches its children, and a `#app` root for focus checks.
+function makeRoot() {
+  const root = makeEl('div', { id: 'app' });
+  return root;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Fixtures.
+const DECK = [
+  { id: '1', word: 'abandon', pos: 'verb', meaning: 'từ bỏ' },
+  { id: '2', word: 'benefit', pos: 'noun', meaning: 'lợi ích' },
+  { id: '3', word: 'capable', pos: 'adj', meaning: 'có khả năng' }
+];
+const HOSTILE_ID = '9';
+const HOSTILE_WORD = '<img id="flag-hostile" src=x onerror=alert(1)>';
+
+function fixture(overrides = {}) {
+  const state = {
+    flagged: new Set(['1', '3']),
+    theme: 'system',
+    language: 'vi',
+    prefs: { keyboardShortcuts: true, sessionSize: 20 },
+    presentation: { interface: 'classic', meanings: 'show' },
+    telemetryConsent: telemetryConsentDecision(false, '2026-12-03T00:00:00.000Z'),
+    telemetryLog: [],
+    ...overrides.state
+  };
+  const calls = [];
+  const spy = (name, impl = () => undefined) => (...args) => { calls.push([name, ...args]); return impl(...args); };
+  const actions = {
+    renderShell: spy('renderShell'),
+    toast: spy('toast'),
+    setLanguage: spy('setLanguage', () => true),
+    setTheme: spy('setTheme', () => true),
+    setKeyboardShortcuts: spy('setKeyboardShortcuts'),
+    setSessionSize: spy('setSessionSize'),
+    unflag: spy('unflag'),
+    bindStudyConfig: spy('bindStudyConfig'),
+    bindExamHistory: spy('bindExamHistory'),
+    startPrioritySession: spy('startPrioritySession'),
+    exportDownload: spy('exportDownload'),
+    importFile: spy('importFile'),
+    exportDeviceSettingsFile: spy('exportDeviceSettingsFile'),
+    importDeviceSettingsFile: spy('importDeviceSettingsFile'),
+    resetProgress: spy('resetProgress'),
+    setTelemetryConsent: spy('setTelemetryConsent', () => true),
+    clearDiagnostics: spy('clearDiagnostics'),
+    telemetryReport: spy('telemetryReport', () => ({ generatedAt: '2026-12-03T00:00:00.000Z', events: [] })),
+    telemetryEnvironment: spy('telemetryEnvironment', () => ({ language: 'vi' })),
+    sendTelemetryReport: spy('sendTelemetryReport', async () => ({ ok: true })),
+    recordTelemetry: spy('recordTelemetry'),
+    ...overrides.actions
+  };
+  const root = makeRoot();
+  const view = createSettingsView({
+    live: {
+      get flagged() { return state.flagged; },
+      get theme() { return state.theme; },
+      get language() { return state.language; },
+      get prefs() { return state.prefs; },
+      get presentation() { return state.presentation; },
+      get telemetryConsent() { return state.telemetryConsent; },
+      get telemetryLog() { return state.telemetryLog; }
+    },
+    data: {
+      deck: DECK,
+      archivedIds: new Set(['x1']),
+      familyHeadOf: new Map([['2', '1']]),
+      phrases: [{ id: 'P001' }, { id: 'P002' }],
+      root,
+      get loaded() { return { version: 'v9-test' }; }
+    },
+    format: {
+      meaningSwitchMarkup: prefix => `<div class="segmented" role="group"><button type="button" id="${prefix}-show" data-meanings="show">Hiện ngay</button><button type="button" id="${prefix}-hide" data-meanings="hide">Chỉ sau khi trả lời</button></div>`,
+      passiveGlossSegment: (entry, { className = 'vocab-meaning', content = null, separator = ' · ' } = {}) => `${separator}<span class="${className}">${content ?? escapeHtml(entry.meaning)}</span>`,
+      studyConfigMarkup: ({ prefix }) => `<div id="${prefix}-size"></div>`,
+      prioritySummaryMarkup: () => ({ html: '<p class="summary">Tóm tắt</p>' }),
+      examHistoryMarkup: () => '<section id="exam-history"></section>'
+    },
+    actions
+  });
+  return { view, root, state, actions, calls };
+}
+
+// Renders into a fresh container and returns it. The container is the fake `#content` element.
+function render(overrides) {
+  const ctx = fixture(overrides);
+  const container = makeEl('main', { id: 'content' });
+  ctx.view.renderSettings(container);
+  return { ...ctx, container };
+}
+
+const callsNamed = (calls, name) => calls.filter(c => c[0] === name);
+
+// ---------------------------------------------------------------------------------------------------------------
+test('createSettingsView does not touch state or actions until a page is rendered', () => {
+  const { calls, view } = fixture();
+  assert.equal(typeof view.renderSettings, 'function');
+  assert.deepEqual(calls, []);
+});
+
+test('markup: sections render in the documented order with their headings', () => {
+  const { container } = render();
+  const headings = [...container.innerHTML.matchAll(/<div class="panel-heading"[^>]*>([^<]*)<\/div>/g)].map(m => decode(m[1]));
+  assert.deepEqual(headings, [
+    'Tùy chọn học', 'Phiên ưu tiên', 'Từ khó', 'Sao lưu tiến độ', 'Cài đặt thiết bị',
+    'Thông tin dữ liệu', 'Quyền riêng tư & nhật ký chẩn đoán', 'Về ứng dụng'
+  ]);
+  assert.ok(container.innerHTML.includes('<section id="exam-history"></section>'), 'exam history is injected through format');
+  assert.ok(container.innerHTML.includes('<p class="summary">Tóm tắt</p>'), 'priority summary is injected through format');
+});
+
+test('learning options reflect stored language, theme, keyboard and session size', () => {
+  const { container } = render({ state: { language: 'en', theme: 'dark', prefs: { keyboardShortcuts: false, sessionSize: 50 } } });
+  assert.equal(container.querySelector('#language-setting').value, 'en');
+  assert.equal(container.querySelector('#theme-setting').value, 'dark');
+  assert.equal(container.querySelector('#keys-setting').checked, false);
+  assert.equal(container.querySelector('#size-setting').value, '50');
+});
+
+test('the interface switch shows the stored mode as pressed', () => {
+  const { container } = render({ state: { presentation: { interface: 'modern', meanings: 'show' } } });
+  const html = container.innerHTML;
+  assert.match(html, /id="setting-interface-modern"[^>]*aria-pressed="true"/);
+  assert.match(html, /id="setting-interface-classic"[^>]*aria-pressed="false"/);
+});
+
+test('flagged words: count on the flagged-session button, and one row per flagged word in deck order', () => {
+  const { container } = render();
+  const html = container.innerHTML;
+  assert.ok(html.includes(`Học từ khó (${formatCount(2)})`), 'the button counts the flagged words');
+  const rows = container.querySelectorAll('[data-unflag]');
+  assert.deepEqual(rows.map(r => r.dataset.unflag), ['1', '3']);
+  assert.ok(html.includes('abandon') && html.includes('capable') && !html.includes('benefit'));
+});
+
+test('flagged words: an empty list shows the empty state and no rows', () => {
+  const { container } = render({ state: { flagged: new Set() } });
+  assert.ok(container.innerHTML.includes('Chưa đánh dấu từ khó nào'));
+  assert.equal(container.querySelectorAll('[data-unflag]').length, 0);
+});
+
+test('flagged words: a hostile word prints as text and never becomes an element', () => {
+  const hostile = [...DECK, { id: HOSTILE_ID, word: HOSTILE_WORD, pos: 'x', meaning: 'độc' }];
+  const ctx = fixture({ state: { flagged: new Set([HOSTILE_ID]) } });
+  ctx.view = createSettingsView({
+    live: {
+      get flagged() { return ctx.state.flagged; }, get theme() { return 'system'; }, get language() { return 'vi'; },
+      get prefs() { return ctx.state.prefs; }, get presentation() { return ctx.state.presentation; },
+      get telemetryConsent() { return ctx.state.telemetryConsent; }, get telemetryLog() { return []; }
+    },
+    data: { deck: hostile, archivedIds: new Set(), familyHeadOf: new Map(), phrases: [], root: ctx.root, get loaded() { return { version: 'v' }; } },
+    format: {
+      meaningSwitchMarkup: () => '', passiveGlossSegment: () => '', studyConfigMarkup: () => '',
+      prioritySummaryMarkup: () => ({ html: '' }), examHistoryMarkup: () => ''
+    },
+    actions: ctx.actions
+  });
+  const container = makeEl('main', { id: 'content' });
+  ctx.view.renderSettings(container);
+  assert.equal(container.querySelector('#flag-hostile'), null, 'no element is created from the stored word');
+  assert.ok(container.innerHTML.includes('&lt;img id=&quot;flag-hostile&quot;'), 'the word is escaped');
+});
+
+test('data info: counts are formatted and the stored version is escaped', () => {
+  const { container } = render();
+  const html = container.innerHTML;
+  assert.ok(html.includes(`<b>${formatCount(3)} từ trọng tâm</b>`));
+  assert.ok(html.includes(`<b>${formatCount(1)} từ lưu trữ</b>`));
+  assert.ok(html.includes(`<b>${formatCount(1)} dạng cùng gốc</b>`));
+  assert.ok(html.includes('<b>2 cụm từ</b>'));
+  assert.ok(html.includes('v9-test'));
+  assert.ok(html.includes(`id="app-version"`) && html.includes(APP_VERSION));
+});
+
+test('diagnostics: with consent off, send and download are disabled and clear is disabled without a log', () => {
+  const { container } = render();
+  assert.equal(container.querySelector('#telemetry-send').disabled, true);
+  assert.equal(container.querySelector('#telemetry-download').disabled, true);
+  assert.equal(container.querySelector('#telemetry-clear').disabled, true);
+  assert.equal(container.querySelector('#telemetry-setting').checked, false);
+  assert.ok(container.innerHTML.includes('Đang tắt: không ghi gì.'));
+});
+
+test('diagnostics: with consent on and a log, the state line counts the entries and the actions are enabled', () => {
+  const log = appendTelemetryEvent([], { at: '2026-12-03T00:00:00.000Z', kind: 'settings', name: 'telemetry-enabled', counters: {}, note: '' });
+  const { container } = render({
+    state: { telemetryConsent: telemetryConsentDecision(true, '2026-12-03T00:00:00.000Z'), telemetryLog: log }
+  });
+  assert.equal(container.querySelector('#telemetry-setting').checked, true);
+  assert.equal(container.querySelector('#telemetry-send').disabled, false);
+  assert.equal(container.querySelector('#telemetry-download').disabled, false);
+  assert.equal(container.querySelector('#telemetry-clear').disabled, false);
+  assert.ok(container.innerHTML.includes(`Đang ghi ${log.length} mục.`));
+  assert.ok(container.innerHTML.includes(`sau ${TELEMETRY_RETENTION_DAYS} ngày`));
+  assert.ok(container.innerHTML.includes(`Tối đa ${TELEMETRY_MAX_EVENTS} mục`));
+});
+
+test('language: a successful change saves, re-renders the shell, focuses the control in the app root and confirms', () => {
+  const ctx = fixture();
+  // After renderShell the app root holds a fresh language control; the view focuses that one, not the old one.
+  ctx.actions.renderShell = () => { ctx.calls.push(['renderShell']); ctx.root.innerHTML = '<select id="language-setting"></select>'; };
+  const container = makeEl('main', { id: 'content' });
+  ctx.view.renderSettings(container);
+  const select = container.querySelector('#language-setting');
+  select.value = 'en';
+  select.dispatch('change', { target: select });
+  assert.deepEqual(callsNamed(ctx.calls, 'setLanguage'), [['setLanguage', 'en']]);
+  assert.equal(callsNamed(ctx.calls, 'renderShell').length, 1);
+  assert.equal(ctx.root.querySelector('#language-setting').focused, true, 'focus moves to the re-rendered control');
+  assert.ok(callsNamed(ctx.calls, 'toast').some(c => c[1] === 'Ngôn ngữ giao diện đã được lưu.' && c[2] === 'success'));
+});
+
+test('language: a refused change reverts the control to the stored language and does not re-render', () => {
+  const { container, calls } = render({ actions: { setLanguage: () => false } });
+  const select = container.querySelector('#language-setting');
+  select.value = 'en';
+  select.dispatch('change', { target: select });
+  assert.equal(select.value, 'vi', 'the stored language is restored');
+  assert.equal(callsNamed(calls, 'renderShell').length, 0);
+  assert.equal(callsNamed(calls, 'toast').length, 0);
+});
+
+test('theme: a successful change re-renders; a refused change reverts to the stored theme', () => {
+  const ok = render();
+  const okSelect = ok.container.querySelector('#theme-setting');
+  okSelect.value = 'light';
+  okSelect.dispatch('change', { target: okSelect });
+  assert.deepEqual(callsNamed(ok.calls, 'setTheme'), [['setTheme', 'light']]);
+  assert.equal(callsNamed(ok.calls, 'renderShell').length, 1);
+
+  const refused = render({ state: { theme: 'dark' }, actions: { setTheme: () => false } });
+  const select = refused.container.querySelector('#theme-setting');
+  select.value = 'light';
+  select.dispatch('change', { target: select });
+  assert.equal(select.value, 'dark');
+  assert.equal(callsNamed(refused.calls, 'renderShell').length, 0);
+});
+
+test('keyboard shortcuts: the switch passes its checked state to the action', () => {
+  const { container, calls } = render();
+  const box = container.querySelector('#keys-setting');
+  box.checked = false;
+  box.dispatch('change', { target: box });
+  assert.deepEqual(callsNamed(calls, 'setKeyboardShortcuts'), [['setKeyboardShortcuts', false]]);
+});
+
+test('session size: the chosen number is passed as a number, then the shell re-renders', () => {
+  const { container, calls } = render();
+  const select = container.querySelector('#size-setting');
+  select.value = '30';
+  select.dispatch('change', { target: select });
+  assert.deepEqual(callsNamed(calls, 'setSessionSize'), [['setSessionSize', 30]]);
+  assert.equal(typeof callsNamed(calls, 'setSessionSize')[0][1], 'number');
+  assert.equal(callsNamed(calls, 'renderShell').length, 1);
+});
+
+test('unflag: removing a word calls the action for that id and re-renders', () => {
+  const { container, calls } = render();
+  const button = container.querySelector('[data-unflag="3"]');
+  button.click();
+  assert.deepEqual(callsNamed(calls, 'unflag'), [['unflag', '3']]);
+  assert.equal(callsNamed(calls, 'renderShell').length, 1);
+});
+
+test('priority and flagged sessions: the buttons start the matching session', () => {
+  const { container, calls } = render();
+  container.querySelector('[data-session="priority"]').click();
+  assert.deepEqual(callsNamed(calls, 'startPrioritySession').at(-1), ['startPrioritySession']);
+  container.querySelector('[data-session="flagged"]').click();
+  const flaggedCall = callsNamed(calls, 'startPrioritySession').at(-1);
+  assert.deepEqual(flaggedCall[1], { poolIds: new Set(['1', '3']), mode: 'flagged' });
+});
+
+test('flagged session reads the flagged set at click time, not at render time', () => {
+  const { container, state, calls } = render();
+  state.flagged = new Set(['2']);
+  container.querySelector('[data-session="flagged"]').click();
+  const flaggedCall = callsNamed(calls, 'startPrioritySession').at(-1);
+  assert.deepEqual([...flaggedCall[1].poolIds], ['2']);
+});
+
+test('study configuration and exam history bind into the page once rendered', () => {
+  const { calls } = render();
+  const [, container, options] = callsNamed(calls, 'bindStudyConfig')[0];
+  assert.ok(container && container.tag === 'main', 'the page container is passed');
+  assert.deepEqual(options, { prefix: 'settings' });
+  assert.equal(callsNamed(calls, 'bindExamHistory').length, 1);
+});
+
+test('backups: export buttons call their actions and the import buttons forward to hidden file inputs', () => {
+  const { container, calls } = render();
+  container.querySelector('#export-setting').click();
+  container.querySelector('#export-device-settings').click();
+  assert.equal(callsNamed(calls, 'exportDownload').length, 1);
+  assert.equal(callsNamed(calls, 'exportDeviceSettingsFile').length, 1);
+
+  const progressInput = container.querySelector('#import-setting');
+  const deviceInput = container.querySelector('#import-device-settings');
+  assert.equal(progressInput.attrs.type, 'file');
+  assert.equal(deviceInput.attrs.type, 'file');
+  let progressClicks = 0;
+  let deviceClicks = 0;
+  progressInput.click = () => { progressClicks += 1; };
+  deviceInput.click = () => { deviceClicks += 1; };
+  container.querySelector('#import-setting-button').click();
+  container.querySelector('#import-device-settings-button').click();
+  assert.equal(progressClicks, 1, 'the visible button opens the progress file picker');
+  assert.equal(deviceClicks, 1, 'the visible button opens the device settings picker');
+});
+
+test('backups: a chosen file reaches the matching import action with its change event', () => {
+  const { container, calls } = render();
+  const progressInput = container.querySelector('#import-setting');
+  const deviceInput = container.querySelector('#import-device-settings');
+  progressInput.dispatch('change');
+  deviceInput.dispatch('change');
+  assert.equal(callsNamed(calls, 'importFile')[0][1].target, progressInput);
+  assert.equal(callsNamed(calls, 'importDeviceSettingsFile')[0][1].target, deviceInput);
+});
+
+test('reset: the destructive action is reached only through its own control', () => {
+  const { container, calls } = render();
+  assert.equal(callsNamed(calls, 'resetProgress').length, 0, 'rendering alone never resets');
+  container.querySelector('#reset-setting').click();
+  assert.equal(callsNamed(calls, 'resetProgress').length, 1);
+});
+
+test('diagnostics toggle on: saves consent, re-renders and confirms', () => {
+  const { container, calls } = render();
+  const box = container.querySelector('#telemetry-setting');
+  box.checked = true;
+  box.dispatch('change', { target: box });
+  assert.deepEqual(callsNamed(calls, 'setTelemetryConsent'), [['setTelemetryConsent', true]]);
+  assert.equal(callsNamed(calls, 'renderShell').length, 1);
+  assert.ok(callsNamed(calls, 'toast').some(c => c[1] === 'Đã bật nhật ký chẩn đoán trên thiết bị này.' && c[2] === 'success'));
+});
+
+test('diagnostics toggle that cannot be saved reverts the switch and reports the failure', () => {
+  const { container, calls } = render({ actions: { setTelemetryConsent: () => false } });
+  const box = container.querySelector('#telemetry-setting');
+  box.checked = true;
+  box.dispatch('change', { target: box });
+  assert.equal(box.checked, false, 'the switch goes back to off');
+  assert.equal(callsNamed(calls, 'renderShell').length, 0);
+  assert.ok(callsNamed(calls, 'toast').some(c => c[2] === 'error'));
+});
+
+test('diagnostics download: nothing happens when the log cannot be sent', () => {
+  const { container, calls } = render();
+  container.querySelector('#telemetry-download').dispatch('click');
+  assert.equal(callsNamed(calls, 'telemetryReport').length, 0);
+});
+
+test('diagnostics download: with consent and a log it builds the report and names the file from its date', async () => {
+  const log = appendTelemetryEvent([], { at: '2026-12-03T00:00:00.000Z', kind: 'settings', name: 'telemetry-enabled', counters: {}, note: '' });
+  const { container, calls } = render({
+    state: { telemetryConsent: telemetryConsentDecision(true, '2026-12-03T00:00:00.000Z'), telemetryLog: log }
+  });
+  const created = [];
+  const revoked = [];
+  const originals = { Blob: globalThis.Blob, URL: globalThis.URL, document: globalThis.document, setTimeout: globalThis.setTimeout };
+  globalThis.Blob = class { constructor(parts) { this.parts = parts; } };
+  globalThis.URL = { createObjectURL: () => 'blob:test', revokeObjectURL: url => revoked.push(url) };
+  globalThis.document = { createElement: () => ({ click() { created.push(this.download); }, set href(v) { this._h = v; }, get href() { return this._h; } }) };
+  try {
+    container.querySelector('#telemetry-download').dispatch('click');
+    await new Promise(resolve => originals.setTimeout(resolve, 5));
+  } finally {
+    globalThis.Blob = originals.Blob; globalThis.URL = originals.URL; globalThis.document = originals.document;
+  }
+  assert.equal(callsNamed(calls, 'telemetryReport').length, 1);
+  assert.deepEqual(created, ['chuyen-anh-diagnostics-2026-12-03.json']);
+  assert.deepEqual(revoked, ['blob:test']);
+  assert.ok(callsNamed(calls, 'toast').some(c => c[2] === 'success'));
+});
+
+test('diagnostics send: a successful send shows the message, records it and restores the button', async () => {
+  const log = appendTelemetryEvent([], { at: '2026-12-03T00:00:00.000Z', kind: 'settings', name: 'telemetry-enabled', counters: {}, note: '' });
+  const { container, calls, actions } = render({
+    state: { telemetryConsent: telemetryConsentDecision(true, '2026-12-03T00:00:00.000Z'), telemetryLog: log }
+  });
+  actions.sendTelemetryReport = async request => { calls.push(['sendTelemetryReport', request]); return { ok: true }; };
+  const button = container.querySelector('#telemetry-send');
+  button.dispatch('click', { currentTarget: button });
+  assert.equal(button.disabled, true, 'the button is locked while the request is in flight');
+  assert.equal(button.getAttribute('aria-busy'), 'true');
+  await new Promise(resolve => setTimeout(resolve, 5));
+  const sent = callsNamed(calls, 'sendTelemetryReport');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0][1].appVersion, APP_VERSION);
+  assert.equal(button.disabled, false);
+  assert.equal(button.getAttribute('aria-busy'), null);
+  assert.deepEqual(callsNamed(calls, 'recordTelemetry')[0].slice(1, 3), ['settings', 'report-sent']);
+  assert.ok(callsNamed(calls, 'toast').some(c => c[2] === 'success'));
+  assert.equal(container.querySelector('#telemetry-status').textContent, 'Đã gửi chẩn đoán. Cảm ơn bạn.');
+});
+
+test('diagnostics send: a failed send reports the failure, records the status and leaves the log alone', async () => {
+  const log = appendTelemetryEvent([], { at: '2026-12-03T00:00:00.000Z', kind: 'settings', name: 'telemetry-enabled', counters: {}, note: '' });
+  const { container, calls, actions } = render({
+    state: { telemetryConsent: telemetryConsentDecision(true, '2026-12-03T00:00:00.000Z'), telemetryLog: log }
+  });
+  actions.sendTelemetryReport = async request => { calls.push(['sendTelemetryReport', request]); return { ok: false, status: 503, error: 'unavailable' }; };
+  const button = container.querySelector('#telemetry-send');
+  button.dispatch('click', { currentTarget: button });
+  await new Promise(resolve => setTimeout(resolve, 5));
+  const record = callsNamed(calls, 'recordTelemetry')[0];
+  assert.deepEqual(record.slice(1, 3), ['settings', 'report-failed']);
+  assert.deepEqual(record[3], { httpStatus: 503 });
+  assert.ok(callsNamed(calls, 'toast').some(c => c[2] === 'error'));
+  assert.equal(button.disabled, false);
+});
+
+test('diagnostics clear: clears the log, re-renders and confirms', () => {
+  const log = appendTelemetryEvent([], { at: '2026-12-03T00:00:00.000Z', kind: 'settings', name: 'telemetry-enabled', counters: {}, note: '' });
+  const { container, calls } = render({ state: { telemetryLog: log } });
+  container.querySelector('#telemetry-clear').click();
+  assert.equal(callsNamed(calls, 'clearDiagnostics').length, 1);
+  assert.equal(callsNamed(calls, 'renderShell').length, 1);
+  assert.ok(callsNamed(calls, 'toast').some(c => c[1] === 'Đã xóa nhật ký chẩn đoán.'));
+});

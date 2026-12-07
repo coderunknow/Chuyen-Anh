@@ -38,5 +38,6 @@
   "app/dashboard-view.js",
   "app/search-view.js",
   "app/phrase-view.js",
+  "app/settings-view.js",
   "app/main.js"
 ]

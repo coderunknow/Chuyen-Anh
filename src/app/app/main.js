@@ -1,4 +1,4 @@
-import { APP_VERSION, LICENSE_COPYRIGHT, LICENSE_NAME, LICENSE_TEXT, MODES, sessionModeLabel, shouldHandOffImmediately, stateLabel } from '../core/constants.js';
+import { APP_VERSION, MODES, sessionModeLabel, shouldHandOffImmediately, stateLabel } from '../core/constants.js';
 import { HISTORY_LIMIT, escapeHtml, memorySafeStorage } from '../core/state-and-storage.js';
 import { generateQuestion, gradeAnswer, maskAnswerInPrompt } from '../domain/answer-guards.js';
 import { countSensesByCefr, countVocabularyByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
@@ -14,12 +14,11 @@ import { calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadge
 import { createExamController, downloadExamJson } from '../exam/exam-view.js';
 import { commitLearnerImport, importSucceeded } from '../storage/learner-import.js';
 import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/english-ui.js';
-import { TELEMETRY_CONTACT_URL, TELEMETRY_MAX_EVENTS, TELEMETRY_MAX_SEND_EVENTS, TELEMETRY_RETENTION_DAYS, appendTelemetryEvent, buildTelemetryReport, buildTelemetryRequest, canSendTelemetry, clearTelemetryLog, loadTelemetryLog, saveTelemetryConsent, saveTelemetryLog, sendTelemetryReport, telemetryConsentDecision, telemetryReportFilename, telemetrySendMessage } from '../services/telemetry.js';
+import { appendTelemetryEvent, buildTelemetryReport, clearTelemetryLog, loadTelemetryLog, saveTelemetryConsent, saveTelemetryLog, sendTelemetryReport, telemetryConsentDecision } from '../services/telemetry.js';
 import { DEVICE_SETTINGS_MAX_BYTES, PROGRESS_BACKUP_MAX_BYTES, applyDeviceSettings, exportDeviceSettings, validateDeviceSettingsPayload } from '../storage/device-settings.js';
 import { exportProgressBundle, loadVocabulary, saveFavorites, saveHistory, savePrefs, validateImportPayload } from '../storage/learner-data.js';
 import { INTERFACE_MODES, MEANING_MODES, sanitizeStudyConfig, saveFlagged, savePresentation, saveSeenBadges, saveStudyConfig } from '../storage/study-settings.js';
 import { formatDate, todayKey } from '../ui/format.js';
-import { iconMarkup } from '../ui/icons.js';
 import { launchConfetti } from '../ui/confetti.js';
 import { buildInitialAppState } from './initial-state.js';
 import { createLearnerStores } from './learner-stores.js';
@@ -30,7 +29,8 @@ import { createLearnView } from './learn-view.js';
 import { createDashboardView } from './dashboard-view.js';
 import { createSearchView } from './search-view.js';
 import { createPhraseView } from './phrase-view.js';
-import { interfaceSwitchMarkup, renderShellView } from './shell-view.js';
+import { createSettingsView } from './settings-view.js';
+import { renderShellView } from './shell-view.js';
 
 export async function createApp(root) {
   let loaded;
@@ -378,6 +378,62 @@ export async function createApp(root) {
       next: () => nextPhrase(),
       currentPhrase: () => currentPhrase(),
       setFilters(value) { phraseFilters = value; }
+    }
+  });
+
+  // Settings page (settings-view.js). Reads state through live getters; every write,
+  // storage call and session start stays here as an action.
+  const settingsView = createSettingsView({
+    live: {
+      get flagged() { return flagged; },
+      get theme() { return theme; },
+      get language() { return language; },
+      get prefs() { return prefs; },
+      get presentation() { return presentation; },
+      get telemetryConsent() { return telemetryConsent; },
+      get telemetryLog() { return telemetryLog; }
+    },
+    data: {
+      deck, archivedIds, familyHeadOf, phrases, root,
+      get loaded() { return loaded; }
+    },
+    format: {
+      meaningSwitchMarkup,
+      passiveGlossSegment,
+      studyConfigMarkup,
+      prioritySummaryMarkup,
+      examHistoryMarkup: () => exams.historyMarkup()
+    },
+    actions: {
+      renderShell,
+      toast,
+      setLanguage: value => presentationCtl.setLanguage(value),
+      setTheme: value => presentationCtl.setThemeChoice(value),
+      setKeyboardShortcuts(checked) { prefs.keyboardShortcuts = checked; persist(); },
+      setSessionSize(size) {
+        prefs.sessionSize = size;
+        studyConfig = sanitizeStudyConfig({ ...studyConfig, size });
+        if (!saveStudyConfig(studyConfig, storage)) toast('Không thể lưu cấu hình phiên học.', 'error');
+        persist();
+      },
+      unflag(id) {
+        flagged.delete(id);
+        if (!saveFlagged(flagged, storage)) toast('Không thể lưu danh sách từ khó.', 'error');
+      },
+      bindStudyConfig,
+      bindExamHistory: container => exams.bindHistory(container),
+      startPrioritySession,
+      exportDownload,
+      importFile,
+      exportDeviceSettingsFile,
+      importDeviceSettingsFile,
+      resetProgress,
+      setTelemetryConsent,
+      clearDiagnostics,
+      telemetryReport,
+      telemetryEnvironment,
+      sendTelemetryReport: request => sendTelemetryReport(request),
+      recordTelemetry
     }
   });
 
@@ -1262,157 +1318,7 @@ export async function createApp(root) {
   function renderPhrasePractice(container) { phraseView.renderPhrasePractice(container); }
 
 
-  function renderSettings(container) {
-    const flaggedWords = [...flagged].map(id => deck.find(entry => entry.id === id)).filter(Boolean);
-    const sendable = canSendTelemetry(telemetryConsent, telemetryLog);
-    const themeOptions = [['system', 'Theo hệ thống'], ['light', 'Sáng'], ['dark', 'Tối']]
-      .map(([value, label]) => `<option value="${value}" ${theme === value ? 'selected' : ''}>${label}</option>`).join('');
-    container.innerHTML = `<div class="page-header"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ được lưu trong bộ nhớ của trình duyệt. Bạn có thể sao lưu hoặc chuyển sang thiết bị khác bằng tệp JSON.</p></div></div><div class="settings">
-      <section class="panel"><div class="panel-heading">Tùy chọn học</div><div class="panel-body">
-        <div class="setting-row"><div><b id="language-label">Ngôn ngữ giao diện</b><small id="language-help">Chọn ngôn ngữ giao diện. Nội dung từ vựng và bản chép đề giữ nguyên ngôn ngữ nguồn.</small></div><select class="setting-select" id="language-setting" aria-labelledby="language-label" aria-describedby="language-help" style="width:180px;max-width:45%"><option value="vi" ${language === 'vi' ? 'selected' : ''}>Tiếng Việt</option><option value="en" ${language === 'en' ? 'selected' : ''}>English</option></select></div>
-        <div class="setting-row"><div><b id="theme-label">Giao diện</b><small id="theme-help">Theo hệ thống sẽ dùng cài đặt sáng/tối của thiết bị. Bạn vẫn có thể chọn cố định.</small></div><select class="setting-select" id="theme-setting" aria-labelledby="theme-label" aria-describedby="theme-help" style="width:180px;max-width:45%">${themeOptions}</select></div>
-        <div class="setting-row"><div><b id="keys-label">Phím tắt bàn phím</b><small id="keys-help">Tắt nếu bạn thường gõ trên trang học.</small></div><label class="switch"><input type="checkbox" id="keys-setting" aria-labelledby="keys-label" aria-describedby="keys-help" ${prefs.keyboardShortcuts ? 'checked' : ''}><span aria-hidden="true"></span></label></div>
-        <div class="setting-row"><div><div><b id="size-label">Số thẻ mặc định mỗi phiên</b></div><small id="size-help">Áp dụng cho phiên ưu tiên, Đến hạn, Từ yếu, Từ mới, Ngẫu nhiên, Yêu thích và Học cấp tốc. Phiên nhanh 10/20/30 giữ số thẻ ghi trên nút.</small></div><select class="setting-select" id="size-setting" aria-labelledby="size-label" aria-describedby="size-help" style="width:100px"><option ${prefs.sessionSize === 10 ? 'selected' : ''}>10</option><option ${prefs.sessionSize === 20 ? 'selected' : ''}>20</option><option ${prefs.sessionSize === 30 ? 'selected' : ''}>30</option><option ${prefs.sessionSize === 50 ? 'selected' : ''}>50</option></select></div>
-        <div class="setting-row"><div><b id="meanings-label">Nghĩa tiếng Việt trước khi trả lời</b><small id="meanings-help">“Chỉ sau khi trả lời” bỏ qua phần giới thiệu từ mới/cụm từ và không in nghĩa trong các danh sách (Tra cứu, từ yếu, từ khó, cụm từ). Gợi ý bắt buộc của câu hỏi vẫn hiện — ví dụ nghĩa tiếng Việt trong câu hỏi Việt → Anh, hay định nghĩa trong bài điền từ. Nghĩa luôn hiện sau khi bạn trả lời, nên điểm, lịch ôn và số lượt luyện không đổi.</small></div>${meaningSwitchMarkup('setting-meanings')}</div>
-        <div class="setting-row"><div><b id="interface-label">Kiểu giao diện</b><small id="interface-help">Classic là giao diện quen thuộc; Modern là bố cục mới với cùng dữ liệu và cùng luật học. Đổi kiểu không kết thúc phiên đang học và không đổi tiến độ.</small></div>${interfaceSwitchMarkup(presentation.interface, 'setting-interface', 'ui-switch ui-switch--settings')}</div>
-      </div></section>
-      <section class="panel"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
-        <p class="settings-copy">Cấu hình này được dùng cho “Phiên ưu tiên” trên trang Học và được giữ sau khi tải lại.</p>
-        <div id="settings-config">${studyConfigMarkup({ prefix: 'settings' })}</div>
-        <div id="priority-summary" tabindex="-1">${prioritySummaryMarkup().html}</div>
-        <div class="setting-actions"><button class="btn primary" data-session="priority">Bắt đầu phiên ưu tiên</button><button class="btn" data-session="flagged">Học từ khó (${flagged.size})</button></div>
-      </div></section>
-      <section class="panel"><div class="panel-heading">Từ khó</div><div class="panel-body">
-        <p class="settings-copy">Đánh dấu từ khó trong phiên học hoặc ở trang Tra cứu. Danh sách này chỉ là ghi chú học tập: nó không đổi trạng thái, độ chính xác hay lịch ôn của từ.</p>
-        ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map(entry => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}</span><button class="btn small" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
-      </div></section>
-      <section class="panel"><div class="panel-heading">Sao lưu tiến độ</div><div class="panel-body">
-        <p class="settings-copy">Bản sao JSON v1 gồm tiến độ flashcard, từ yêu thích, chuỗi ngày, lịch sử học và cài đặt. Từ khó, cấu hình phiên ưu tiên, huy hiệu đã đạt và tiến độ cụm từ là các khối tùy chọn; bản sao v1 cũ vẫn nhập được. Bộ lọc CEFR, giao diện sáng/tối và ngôn ngữ hiển thị là cài đặt của từng thiết bị. Kho đề offline nằm trong tệp HTML, không thuộc bản sao lưu.</p>
-        <div class="setting-actions"><button class="btn primary" id="export-setting">${iconMarkup('download')}Xuất bản sao JSON</button><button type="button" class="btn" id="import-setting-button">${iconMarkup('overview')}Nhập bản sao JSON</button><input id="import-setting" type="file" accept="application/json,.json" hidden><button class="btn danger" id="reset-setting">Xóa dữ liệu học</button></div>
-      </div></section>
-      <section class="panel" aria-labelledby="device-settings-title"><div class="panel-heading" id="device-settings-title">Cài đặt thiết bị</div><div class="panel-body">
-        <p class="settings-copy">Bộ lọc CEFR, giao diện sáng/tối, kiểu hiển thị và ngôn ngữ không nằm trong bản sao tiến độ vì chúng thuộc về từng thiết bị. Tệp riêng này chỉ gồm bốn cài đặt đó. Nhập vào sẽ thay thế cả bốn, không gộp; tệp sai sẽ bị từ chối và cài đặt hiện tại giữ nguyên.</p>
-        <div class="setting-actions"><button class="btn" id="export-device-settings">${iconMarkup('download')}Xuất cài đặt thiết bị</button><button type="button" class="btn" id="import-device-settings-button">${iconMarkup('overview')}Nhập cài đặt thiết bị</button><input id="import-device-settings" type="file" accept="application/json,.json" hidden></div>
-      </div></section>
-      ${exams.historyMarkup()}
-      <section class="panel"><div class="panel-heading">Thông tin dữ liệu</div><div class="panel-body data-info"><p><b>${formatCount(deck.length)} từ trọng tâm</b> · <b>${formatCount(archivedIds.size)} từ lưu trữ</b> · <b>${formatCount(familyHeadOf.size)} dạng cùng gốc</b> · <b>${phrases.length} cụm từ</b> · phiên bản dữ liệu <code class="code">${escapeHtml(loaded.version)}</code> · phiên bản ứng dụng <code class="code" id="app-version">${escapeHtml(APP_VERSION)}</code></p><p>Từ vựng, kho cụm từ, 106 bản chép đề, giao diện và mã ứng dụng nằm trong chính tệp HTML này. Ứng dụng không tự tải dữ liệu/tài nguyên; chỉ tiến độ flashcard và tiến độ cụm từ được lưu riêng trên thiết bị.</p><p><b>Phạm vi ôn:</b> từ lưu trữ vẫn tra cứu được và giữ tiến độ cũ, nhưng không vào phiên học, bộ đếm hay phương án nhiễu. Danh sách và lý do từng mục nằm trong <code class="code">docs/vocabulary-curation.json</code>.</p><p><b>Quy tắc gốc từ:</b> mỗi gốc từ chỉ tính là một từ vựng. Các dạng cùng gốc (ví dụ số nhiều, thì, phái sinh) không phải mục riêng; chúng được ghi ở dòng “Họ từ” của từ gốc.</p></div></section>
-      <section class="panel" aria-labelledby="privacy-title"><div class="panel-heading" id="privacy-title">Quyền riêng tư &amp; nhật ký chẩn đoán</div><div class="panel-body">
-        <p class="settings-copy">Mặc định tắt. Khi bạn bật, ứng dụng ghi trên chính thiết bị này những gì cần để tìm lỗi: phiên bản, ngôn ngữ, kiểu giao diện, cỡ màn hình, số lượt học và thông báo lỗi. Tối đa ${TELEMETRY_MAX_EVENTS} mục; mục cũ nhất bị bỏ khi đầy.</p>
-        <p class="settings-copy">Không bao giờ ghi: đáp án, từ bạn tra, nội dung ô nhập, nội dung tệp sao lưu, mã thiết bị hay địa chỉ IP. Gửi đi là một hành động riêng: bấm “Gửi chẩn đoán” để gửi tối đa ${TELEMETRY_MAX_SEND_EVENTS} mục mới nhất tới máy chủ của chính ứng dụng, nơi gói tin được kiểm tra lại rồi xóa tự động sau ${TELEMETRY_RETENTION_DAYS} ngày. Không có mã theo dõi, không có bên thứ ba và không có khóa bí mật nào trong trang này.</p>
-        <div class="setting-row"><div><b id="telemetry-label">Ghi nhật ký chẩn đoán</b><small id="telemetry-help">Tắt bất cứ lúc nào. Khi tắt, nhật ký đã ghi sẽ bị xóa ngay.</small></div><label class="switch"><input type="checkbox" id="telemetry-setting" aria-labelledby="telemetry-label" aria-describedby="telemetry-help" ${telemetryConsent.enabled ? 'checked' : ''}><span aria-hidden="true"></span></label></div>
-        <p class="settings-copy" id="telemetry-state">${telemetryConsent.enabled ? `Đang ghi ${telemetryLog.length} mục.` : 'Đang tắt: không ghi gì.'}</p>
-        <div class="setting-actions"><button class="btn primary" id="telemetry-send" ${sendable ? '' : 'disabled'}>Gửi chẩn đoán</button><button class="btn" id="telemetry-download" ${sendable ? '' : 'disabled'}>Tải nhật ký JSON</button><button class="btn danger" id="telemetry-clear" ${telemetryLog.length ? '' : 'disabled'}>Xóa nhật ký</button></div>
-        <p class="settings-copy" id="telemetry-status" role="status" aria-live="polite"></p>
-        <details class="about-license"><summary>Chính sách đầy đủ</summary><p class="settings-copy">Nhật ký là tùy chọn và chỉ nằm trong localStorage của chính trình duyệt này cho tới khi bạn bấm gửi. Bạn xem, tải hoặc xóa bất cứ lúc nào; tắt công tắc sẽ xóa toàn bộ nhật ký và không gửi gì thêm. Khi gửi, máy chủ ghi lại thời điểm nhận, phiên bản ứng dụng, danh sách mục và môi trường thô (ngôn ngữ, giao diện, cỡ màn hình, chế độ giảm chuyển động); địa chỉ IP chỉ được dùng để giới hạn tần suất dưới dạng băm có muối và không được lưu cùng nhật ký. Bản ghi bị xóa theo thời hạn ${TELEMETRY_RETENTION_DAYS} ngày. Tiến độ, yêu thích, chuỗi ngày và từ khó không nằm trong nhật ký.</p></details>
-        <p class="settings-copy"><a href="${TELEMETRY_CONTACT_URL}" target="_blank" rel="noopener noreferrer">Mở trang vấn đề của dự án</a> nếu bạn muốn báo lỗi kèm ngữ cảnh do chính bạn viết.</p>
-      </div></section>
-      <section class="panel about-panel" aria-labelledby="about-title"><div class="panel-heading" id="about-title">Về ứng dụng</div><div class="panel-body about-body">
-        <div class="about-logo" aria-hidden="true">CA</div>
-        <div class="about-copy">
-          <div class="about-heading"><h2 class="about-name">Chuyên Anh</h2><span class="about-version">${escapeHtml(APP_VERSION)}</span></div>
-          <p class="about-tagline">Flashcard từ vựng &amp; kho đề offline</p>
-          <p class="about-description">Ứng dụng giúp học sinh ôn từ vựng và luyện đọc bản chép đề thi chuyên Anh vào lớp 10. Toàn bộ dữ liệu nằm trong một tệp HTML; tiến độ học chỉ lưu trên thiết bị của bạn.</p>
-          <dl class="about-meta"><div><dt>Phiên bản</dt><dd><code class="code">${escapeHtml(APP_VERSION)}</code></dd></div><div><dt>Giấy phép</dt><dd>${escapeHtml(LICENSE_NAME)} · ${escapeHtml(LICENSE_COPYRIGHT)} ${language === 'en' ? '(software code; exam transcriptions retain source provenance)' : '(mã nguồn; bản chép đề thuộc nguồn gốc tham khảo)'}</dd></div></dl>
-          <details class="about-license"><summary>Văn bản giấy phép</summary><pre>${escapeHtml(LICENSE_TEXT)}</pre></details>
-        </div>
-      </div></section>
-    </div>`;
-    container.querySelector('#language-setting').addEventListener('change', event => {
-      if (!presentationCtl.setLanguage(event.target.value)) {
-        event.target.value = language;
-        return;
-      }
-      renderShell();
-      root.querySelector('#language-setting')?.focus({ preventScroll: true });
-      toast('Ngôn ngữ giao diện đã được lưu.', 'success');
-    });
-    bindStudyConfig(container, { prefix: 'settings' });
-    exams.bindHistory(container);
-    container.querySelectorAll('[data-unflag]').forEach(button => button.addEventListener('click', () => {
-      flagged.delete(button.dataset.unflag);
-      if (!saveFlagged(flagged, storage)) toast('Không thể lưu danh sách từ khó.', 'error');
-      renderShell();
-    }));
-    container.querySelectorAll('[data-session="priority"]').forEach(button => button.addEventListener('click', () => startPrioritySession()));
-    container.querySelectorAll('[data-session="flagged"]').forEach(button => button.addEventListener('click', () => startPrioritySession({ poolIds: flagged, mode: 'flagged' })));
-    container.querySelector('#theme-setting').addEventListener('change', event => {
-      if (!presentationCtl.setThemeChoice(event.target.value)) {
-        event.target.value = theme;
-        return;
-      }
-      renderShell();
-    });
-    container.querySelector('#keys-setting').addEventListener('change', event => { prefs.keyboardShortcuts = event.target.checked; persist(); });
-    container.querySelector('#size-setting').addEventListener('change', event => {
-      const size = Number(event.target.value);
-      prefs.sessionSize = size;
-      studyConfig = sanitizeStudyConfig({ ...studyConfig, size });
-      if (!saveStudyConfig(studyConfig, storage)) toast('Không thể lưu cấu hình phiên học.', 'error');
-      persist();
-      renderShell();
-    });
-    container.querySelector('#export-setting').addEventListener('click', exportDownload);
-    container.querySelector('#import-setting').addEventListener('change', importFile);
-    // A `label` wrapping a hidden input is not focusable, so the old markup made
-    // import unreachable by keyboard. The visible control is a real button now and
-    // forwards its click to the input, which stays hidden but still announces.
-    container.querySelector('#import-setting-button').addEventListener('click', () => container.querySelector('#import-setting').click());
-    container.querySelector('#export-device-settings').addEventListener('click', exportDeviceSettingsFile);
-    container.querySelector('#import-device-settings').addEventListener('change', importDeviceSettingsFile);
-    container.querySelector('#import-device-settings-button').addEventListener('click', () => container.querySelector('#import-device-settings').click());
-    container.querySelector('#reset-setting').addEventListener('click', resetProgress);
-    container.querySelector('#telemetry-setting').addEventListener('change', event => {
-      const wanted = event.target.checked;
-      if (!setTelemetryConsent(wanted)) {
-        event.target.checked = !wanted;
-        toast('Không thể lưu lựa chọn nhật ký trên thiết bị này.', 'error');
-        return;
-      }
-      renderShell();
-      toast(wanted ? 'Đã bật nhật ký chẩn đoán trên thiết bị này.' : 'Đã tắt và xóa nhật ký chẩn đoán.', 'success');
-    });
-    container.querySelector('#telemetry-download').addEventListener('click', () => {
-      if (!canSendTelemetry(telemetryConsent, telemetryLog)) return;
-      const report = telemetryReport();
-      const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url; anchor.download = telemetryReportFilename(report.generatedAt); anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
-      toast('Đã tải tệp nhật ký. Bạn tự gửi tệp này cho người duy trì nếu muốn.', 'success');
-    });
-    // Transmission is the learner's own click, never a timer: one POST, no
-    // retry, no background queue. A failure leaves the local log untouched and
-    // says what happened; the JSON download stays available underneath.
-    container.querySelector('#telemetry-send').addEventListener('click', async event => {
-      const button = event.currentTarget;
-      const status = container.querySelector('#telemetry-status');
-      if (!canSendTelemetry(telemetryConsent, telemetryLog)) return;
-      const request = buildTelemetryRequest({
-        log: telemetryLog,
-        appVersion: APP_VERSION,
-        environment: telemetryEnvironment()
-      });
-      button.disabled = true;
-      button.setAttribute('aria-busy', 'true');
-      if (status) status.textContent = 'Đang gửi chẩn đoán…';
-      const result = await sendTelemetryReport(request);
-      const message = telemetrySendMessage(result);
-      if (status) status.textContent = message;
-      toast(message, result.ok ? 'success' : 'error');
-      recordTelemetry('settings', result.ok ? 'report-sent' : 'report-failed',
-        result.ok ? { events: request.events.length } : { httpStatus: Number(result.status) || 0 });
-      if (button.isConnected) {
-        button.disabled = false;
-        button.removeAttribute('aria-busy');
-      }
-    });
-    container.querySelector('#telemetry-clear').addEventListener('click', () => {
-      clearDiagnostics();
-      renderShell();
-      toast('Đã xóa nhật ký chẩn đoán.', 'success');
-    });
-  }
+  function renderSettings(container) { settingsView.renderSettings(container); }
 
   function exportDownload() {
     const bundle = exportProgressBundle({

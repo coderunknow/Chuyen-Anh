@@ -1149,3 +1149,68 @@ Starting point: branch `arena/fd7bda2b-chuyen-anh` at `e81cc8b` (the search step
 - The phrase view is covered by a fake-DOM test and by the real-browser suites. Screen-reader and touch behaviour were not tested in this step.
 - The soak is a sandbox measurement on Chromium 158, not a device or another engine (DP-04).
 - The five unbound artifacts remain unbound.
+
+## 26. A4 step: settings view (Settings page)
+
+Starting point: branch `arena/fd7bda2b-chuyen-anh` at `dbd476a` (the phrase step, §25; hosted CI run 47668341407, success). The local checkout had drifted to an unrelated commit with 71 changes. It was backed up and reset to `origin/arena/fd7bda2b-chuyen-anh` before this step began.
+
+### 26.1 What moved, and the boundary
+
+- Moved from `createApp` into `src/app/app/settings-view.js` (174 lines): the whole `renderSettings` body, its markup and its control bindings. That covers the learning options, the priority session block, the flagged-word list, the progress and device backups, the data information, the diagnostics panel and the about panel.
+- `main.js` went from 1,646 to 1,552 lines. `renderSettings` stays as a one-line delegate, because the router calls it by name.
+- Kept in `main.js`, because they own state, storage or session work: every storage write (`saveFlagged`, `saveStudyConfig`, `persist`), the progress and device import and export functions, `resetProgress`, the telemetry functions (`setTelemetryConsent`, `clearDiagnostics`, `telemetryReport`, `telemetryEnvironment`, `recordTelemetry`), the network sender wrapper, the presentation controller, and the study-config wrappers. The view reaches them only through `actions`.
+- Injection. `live` holds getters for the seven values the page reads and the boot code reassigns: `flagged`, `theme`, `language`, `prefs`, `presentation`, `telemetryConsent` and `telemetryLog`. `data` holds `deck`, `archivedIds`, `familyHeadOf`, `phrases`, `root`, and a getter for `loaded`, which is assigned during load. `format` holds `meaningSwitchMarkup`, `passiveGlossSegment`, `studyConfigMarkup`, `prioritySummaryMarkup` and `examHistoryMarkup`. `actions` holds the 21 writes and side effects the page calls.
+- Two small wrappers in `main.js` replace inline writes, with the same statements in the same order: `setSessionSize` (sets the preference, sanitises and saves the study configuration, reports a failed save, then persists) and `unflag` (removes the id and reports a failed save). The view calls `renderShell` itself, as before.
+- Pure helpers are imported directly: `escapeHtml`, `formatCount`, `iconMarkup`, `interfaceSwitchMarkup`, `canSendTelemetry`, `buildTelemetryRequest`, `telemetrySendMessage`, `telemetryReportFilename`, and the telemetry and licence constants.
+- Fourteen imports that the move left unused were removed from `main.js`. The import line in `settings-view.js` is single-line, because the module validator rejects multi-line imports.
+- Not changed: the storage modules, the storage contracts, the telemetry rules, the consent rules, the import validation, the markup, and the toast text.
+
+### 26.2 Preserved behaviour
+
+- A browser transcript drives the page through 30 user steps, once per language. It covers the language, theme, keyboard, session size, meaning and interface switches, the study focus, CEFR and timed controls, unflagging, the flagged and priority session starts, progress export and invalid import, device settings export, valid and invalid import, diagnostics on, download and clear, diagnostics off, and reset. The learner is seeded with three flagged words. Randomness is seeded.
+- The baseline was captured on the pre-change build (`dbd476a`). After the change, all 30 rendered page states are byte-identical to the baseline in both Vietnamese and English. The toasts match, and there are no page errors in either run.
+- The downloaded progress and device files match after masking timestamps. The only fields that differ are wall-clock times (`exportedAt`, `nextReview`, `generatedAt`, `decidedAt`), which come from the clock and differ on every run.
+- The network telemetry send is not exercised in the transcript, because the sandbox is offline. It is covered by the unit tests, which inject the sender.
+
+### 26.3 Tests and controls
+
+- `tests/settings-view.test.mjs`: 29 tests, all passing. They drive the real view through a fake DOM and spy actions. Coverage: section order and headings; the selected options and the pressed switches that reflect state; the flagged count and the empty state; a hostile flagged word that prints as text; formatted data counts and the escaped version; the disabled states of the diagnostics buttons with consent off and on; the language and theme changes, including a refused change that reverts the control; the keyboard switch; the session size passed as a number; unflag; the priority and flagged session starts, with the flagged set read at click time; the study and history bindings; the export and import buttons forwarding to their hidden inputs; the import change events; reset reached only through its own control; diagnostics consent on and off, including a failed save; the diagnostics download, with its file name from the report date; the send button locked in flight, with the success and failure outcomes recorded; and clear.
+- `tests/static-app.test.js` (three guards updated for the moved code). The count of sender references in the bundle is now 3, each with one role: the definition, the single action wrapper in `main.js`, and the Settings send button's action call. The count was 2 when the button called the sender directly. Three Settings slices now end at the module's `return { renderSettings };`, not at `exportDownload`, which pulled in unrelated `main.js` code. The guard still checks the same conditions.
+- `ci.yml` line 197 includes `tests/settings-view.test.mjs`.
+
+### 26.4 SEC-01 register
+
+- Entry 24 (the Settings page markup, classified `escaped`, runtime-verified by `browser-sec01-learn-hostile.cjs`) moved file only, from `main.js` to `settings-view.js`. Its anchor is unchanged, because the line is verbatim. Its `id` is kept.
+- The entry is re-sequenced to scanner order: after the search-view sinks and before the shell-view sinks. The register checks are order-sensitive.
+- The site is runtime-verified, not statically reasoned, so no interpolation list is recorded for it. The static interpolation test passes 5 of 5 without a `--write`.
+
+### 26.5 Build, module graph and readiness
+
+- `src/app/modules.json` lists `app/settings-view.js` before `app/main.js`.
+- Build: `build_app.py --check` rc 0. `index.html` is 23,861,020 bytes (was 23,857,812). The module graph reports 41 modules, 483 top-level names, no implicit references, and the 7 reviewed cycles.
+- ESLint 8.57.0 (`no-undef` and `no-unused-vars`): `settings-view.js` is clean. `main.js` has the baseline: 1 error (`DEFAULT_PREFS`, the open defect in §22.2) and 9 warnings.
+- Readiness counts (`readiness_counts.py --write`, then `--check` with `NODE_PATH` set): rc 0. The Node row reads **PASS (706/706)**, with the new entry `settings-view.test.mjs (29)`. The Python row reads **PASS (365/365)**: 360 discovery tests, pin unchanged, plus 5 archive tests. The archive suite needs `scripts/exams/requirements.txt`, which was installed into the verification environment.
+
+### 26.6 Verification
+
+- Node, CI group (`ci.yml` line 197, run exactly as written): **652 pass, 0 fail**. Before this step the group ran 623 tests.
+- Telemetry suites (`tests/telemetry-api.test.js`, `tests/telemetry-entrypoint.test.js`): **23 pass, 0 fail**. Shard and workflow suites: **35 pass, 0 fail**.
+- Python discovery (`python -m unittest discover -s tests -p 'test_*.py'`): **360 run, OK**, rc 0. The pinned total was not edited.
+- Browser, full run (`tests/run-browser-suites.sh`, Chromium 158.0.8127.0): **all 10 suites pass, rc 0**. This includes `browser-sec01-learn-hostile.cjs`, which drives the Settings flagged-word list with hostile shipped meanings.
+- WCAG 2.2 AA gate (`tests/a11y-wcag22-gate.cjs`): **PASS**, 27 states, 44 non-text contrast measurements, 0 failing.
+- Exam soak (`scripts/perf_exam_soak.mjs --soak-minutes 30 --sample-seconds 60`, run alone on this build): **30.01 minutes, 1,701 cycles, 0 action failures, 0 page errors**. Warm-up excluded (minute 0 dropped), the least-squares slope over 30 samples is **+0.0165 MB/min**. The heap stays between 39.24 and 39.84 MB. The script's own `slopeMbPerMinute` field reads 0 because it includes minute 0. The artifact is `docs/perf/PERF_EXAM_SOAK_PHASE_A.json`, with a copy at `docs/perf/memory/soak30-settings-view-build.json`.
+- Evidence manifest (`--write`, then `--check`): **0 failures, 5 unbound**. The unbound artifacts are the same open gaps as before.
+
+### 26.7 Mutation matrix
+
+- Critical-path matrix (`scripts/mutation_critical_paths.mjs`): **29 of 29 killed**, rc 0.
+- Controls on `settings-view.js`, each applied alone and then restored byte-for-byte (SHA-256 checked before and after): **7 of 7 killed**. (1) a refused language change keeps the rejected value on screen; (2) the send button is not locked in flight; (3) unflag does not re-render; (4) the flagged session reads the set captured at render time; (5) a stored flagged word is printed without escaping; (6) the clear button is enabled with an empty log; (7) the session size is passed as text, not a number.
+
+### 26.8 Not claimed
+
+- The Phase A verdict stays BLOCKED — NOT COMPLETE.
+- The `DEFAULT_PREFS` defect in the backup import (§22.2) is open. The settings move does not change `importFile`, so the defect is unchanged.
+- The network telemetry send is covered by unit tests with the sender injected. It is not exercised end to end in the browser, because the sandbox is offline.
+- Screen-reader and touch behaviour were not tested in this step.
+- The soak is a sandbox measurement on Chromium 158, not a device or another engine (DP-04).
+- The five unbound artifacts remain unbound.

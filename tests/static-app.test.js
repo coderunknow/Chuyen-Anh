@@ -1219,8 +1219,10 @@ test('the diagnostics log is opt-in, local, bounded and free of learner content'
   assert.match(appScript[1], /if \(!telemetryConsent\.enabled\) return;/, 'recording stops without consent');
   assert.equal((appScript[1].match(/await transport\(/g) || []).length, 1,
     'exactly one transport call site exists');
-  assert.equal((appScript[1].match(/sendTelemetryReport\(/g) || []).length, 2,
-    'the sender is called from one place: the Settings button (plus its definition)');
+  // Three occurrences, each with one role: the definition in telemetry.js, the single action wrapper in main.js
+  // that hands the report to the sender, and the Settings view's send button calling that action.
+  assert.equal((appScript[1].match(/sendTelemetryReport\(/g) || []).length, 3,
+    'the sender is reached from one place: the Settings send button, through its single action (plus the definition)');
   assert.equal(/setInterval\([^)]*sendTelemetryReport/.test(appScript[1]), false,
     'nothing sends on a timer');
   assert.match(appScript[1], /addEventListener\('click', async event => \{/, 'sending is a click handler');
@@ -2808,7 +2810,7 @@ test('the new interface copy exists in both languages and keeps dataset text int
     assert.equal(translateUiText(entry.collocations?.[0] || '', 'en'), entry.collocations?.[0] || '');
   }
   // The new strings are rendered inside localizable elements, not protected ones.
-  const settingsSlice = appScript[1].slice(appScript[1].indexOf('function renderSettings('), appScript[1].indexOf('function exportDownload('));
+  const settingsSlice = appScript[1].slice(appScript[1].indexOf('function renderSettings('), appScript[1].indexOf('return { renderSettings };'));
   assert.doesNotMatch(settingsSlice, /<span class="vocab-meaning">\$\{escapeHtml\(STUDY_GROUP_LABELS/);
   assert.match(appScript[1], /node\.setAttribute\('aria-label', translateUiText\(`Thời gian còn lại \$\{formatClock\(secondsLeft\)\}`, language\)\)/, 'the ticking timer label is translated where it is written');
 });
@@ -4103,7 +4105,8 @@ test('rc5: every passive surface omits the gloss rather than masking it', () => 
     dashboard.indexOf('passiveGlossSegment(') + 220);
   assert.match(dashboardGloss, /content: `<small>\$\{esc\(item\.entry\.meaning\)\}<\/small>`/,
     'the gloss text travels inside the helper, so hiding removes it');
-  const settings = html.slice(html.indexOf('function renderSettings('), html.indexOf('function exportDownload('));
+  // The Settings page lives in settings-view.js; its block ends at that module's return.
+  const settings = html.slice(html.indexOf('function renderSettings('), html.indexOf('return { renderSettings };'));
   assert.equal((settings.match(/passiveGlossSegment\(/g) || []).length, 1,
     'the hard-word list has exactly one way to print a gloss');
   const phrases = html.slice(html.indexOf('function renderPhrases('), html.indexOf('function renderPhrasePractice('));
