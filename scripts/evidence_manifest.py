@@ -42,8 +42,9 @@ ARTIFACTS = [
      "inputs": ["scripts/perf_protocol.mjs"], "bound": False},
     {"path": "docs/perf/PERF_TRACE_STARTUP_PHASE_A.json", "generator": "scripts/perf_trace_startup.mjs",
      "inputs": ["scripts/perf_trace_startup.mjs"], "bound": False},
-    # Bound: produced by the 30-minute run against index.html 23,825,481 bytes, byte-identical to
-    # the build recorded here (no src/ or index.html change between that run and this commit).
+    # Bound: re-run for 30 minutes against the build recorded here (index.html 23,872,487 bytes, see
+    # docs/phase-a/PHASE_A_REPORT.md §31.3). Re-bind after any src/ or index.html change: re-run the
+    # soak, then `evidence_manifest.py --write`. Do not re-record a binding for an artifact not re-run.
     {"path": "docs/perf/PERF_EXAM_SOAK_PHASE_A.json", "generator": "scripts/perf_exam_soak.mjs",
      "inputs": ["scripts/perf_exam_soak.mjs", "scripts/heap_snapshot_diff.mjs"], "bound": True},
     {"path": "docs/phase-a/evidence/a11y-wcag22-chromium.json", "generator": "tests/a11y-wcag22-gate.cjs",

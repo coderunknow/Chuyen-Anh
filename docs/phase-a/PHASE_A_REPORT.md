@@ -2,7 +2,7 @@
 
 - **Branch:** `arena/fd7bda2b-chuyen-anh`, from `main` `2035df8`.
 - **Specification:** PR #102 head `c8f19fec3ba716415f1eda957eac69666b215e29` docs (`ROADMAP_V1.1.0.md` §9 Phase A exit criteria, `TECHNICAL_DEBT_AUDIT.md`, `PERFORMANCE_AUDIT.md`, `UX_ACCESSIBILITY_AUDIT.md`). PR #102 itself was not modified or merged.
-- **Verdict:** see §9. Phase A is **implemented, not merge-ready** — the blockers are listed there.
+- **Verdict:** current verdict is in §31 (supersedes §9 and §12 where they differ). Phase A is **BLOCKED — NOT COMPLETE**; the blockers are listed in §31.7.
 
 ## 1. Scope
 
@@ -179,6 +179,8 @@ Regressions found by verification rather than assumed: the retention overclaim (
 No PWA, no UX redesign, no new exercise types, no exam content or listening work, no packaging formats, no accounts, sync, new telemetry or external services, no bundler/TypeScript, no version or hold change, no deploy, no tag, no release, no change to PR #90 or PR #102.
 
 ## 12. Current state (2026-12-04): supersedes the §9 verdict
+
+**[Superseded by §31. The verdict below (PARTIAL) is no longer current; §13 to §30 record BLOCKED — NOT COMPLETE.]**
 
 §9 and §10 describe the state at `59e711b`/`d564141` and are kept as history. The verdict below is the current one.
 
@@ -400,7 +402,7 @@ The local branch ref had again reset to the base commit `2035df8` with the PR tr
   `docs/perf/PERF_TRACE_STARTUP_PHASE_A.json`, `docs/phase-a/evidence/a11y-wcag22-chromium.json`,
   `docs/phase-a/evidence/mutation-critical-paths-{before,after}.json`). `PERF_EXAM_SOAK_PHASE_A.json` is now bound.
 - Manual screen-reader and touch sessions: OWNER-BLOCKED; not performed and not recorded.
-- Hosted CI on the final HEAD: pending at the time of writing; see the PR body for the run ID and outcome.
+- Hosted CI on the final HEAD: pending at the time of writing. **[Corrected in §31.2:** that statement was stale. The hosted runs for `7f0044e`, `2df33bf` and `392864a` had failed, and the hosted run for `5b2e6e8` passed 17/17.**]**
 
 ### 15.5 Verdict
 
@@ -1387,3 +1389,95 @@ Scope: the staged, all-or-nothing commit used by the learner import, the progres
 - **Routine saves are not covered.** Tab B's ordinary save of progress or streak can still overwrite tab A's newer value. Only the staged import, restore and device-settings commits check for conflicts. Covering routine saves needs either a per-key version stamp written by every saver, or a lock held by every writer. Both are design changes across the persistence layer.
 - The residual window between the conflict check and the first write remains (30.2).
 - A5 multi-tab is therefore **partially closed**: the import and restore commit is protected against silent overwrite, and routine saves are not.
+
+## 31. Current state: final head, hosted results, blockers and verdict
+
+This section is the current state. It supersedes §9 and §12, and it corrects the statements in §15.4 and the PR description that were stale. Earlier sections are kept as history.
+
+### 31.1 Heads
+
+- **Evidence head:** `5b2e6e8`. It re-binds the exam soak and manifest to the current build and regenerates the readiness row under CI conditions. Hosted run `47776216003`: **completed, success, 17/17 jobs**, including `checks`, the accessibility gate and all 15 browser shards.
+- **Final PR head:** the docs-only commit that adds this section, on top of `5b2e6e8`. Its hash and hosted run are recorded in the PR description. This document does not record its own commit hash, because doing so would change the hash.
+- Application code and tests are unchanged between `5b2e6e8` and the final head. The changes are this document and a comment in `scripts/evidence_manifest.py` that described the old binding and was wrong.
+
+### 31.2 Hosted CI since `3497532` (the last fully green head before A4)
+
+| Head | Run | Result | Cause |
+| --- | --- | --- | --- |
+| `7f0044e` (A4 partial) | `47765378876` | failure | `checks`: `evidence_manifest.py --check` (stale binding; §31.3) |
+| `2df33bf` (SEC-01 check) | `47766454346` | failure | same step, same cause |
+| `392864a` (A5 conflict check) | `47768918416` | failure | same step, same cause |
+| `5b2e6e8` (evidence fix) | `47776216003` | **success, 17/17** | — |
+
+- **Verified fact:** in the `checks` job, the failing step comes before Python discovery, the Node suite, the readiness check and the mutation matrix. Those steps were therefore **not run in hosted CI** on `7f0044e`, `2df33bf` or `392864a`. Hosted verification of the A4, SEC-01 and A5 work first exists on `5b2e6e8`.
+- **Corrected:** §15.4 said the final-head CI was pending, and the PR description said the same. Both were stale. The hosted results above replace them.
+
+### 31.3 Root cause of the hosted failure (verified)
+
+- `docs/evidence/MANIFEST.json` binds `docs/perf/PERF_EXAM_SOAK_PHASE_A.json` to the `index.html` it was produced against. The recorded size was 23,825,481 bytes.
+- Earlier steps rebuilt `index.html` (23,872,487 bytes now) without re-running the soak, so `--check` failed with "built against a different index.html".
+- Re-recording the manifest with the old soak artifact would have claimed a binding that is not true. That was not done.
+- **Fix:** the 30-minute soak was re-run on the current build (`scripts/perf_exam_soak.mjs --soak-minutes 30 --sample-seconds 60`). `index.html` was not modified during the run. The manifest was then re-recorded (`--write`). `--check`: 0 failures, 5 unbound. The control tests (`tests/evidence_manifest_controls.py`) pass, 8 of 8. The check was not relaxed.
+- The comment in `scripts/evidence_manifest.py` that said the old soak was "byte-identical" to the build was wrong for this binding. It is corrected, and the comment now states the re-bind rule.
+
+### 31.4 Readiness row: measured under the wrong environment (corrected)
+
+- The Node row written in §30 (749/749) was measured without `CI=true` and without `NODE_PATH`. In that environment the parsed-mode tests of `workflow-injection-scan` skip. `tests/test_ci_gate_coverage.py` then failed (20 declared in the checklist, 22 in the file).
+- Regenerated under CI conditions (venv interpreter with exam dependencies and PyYAML, `CI=true`, `NODE_PATH` set): **Node `PASS (751/751)`**, `workflow-injection-scan` 22; `readiness_counts.py --check` rc 0. Python row unchanged: `360` unit tests, `PASS (365/365)`.
+
+### 31.5 Verified facts at the evidence head (`5b2e6e8`)
+
+- **Build:** `scripts/build_app.py --check` passes. `index.html` is 23,872,487 bytes. Module graph: 44 modules, 488 top-level names, no implicit references, 7 reviewed cycles (unchanged).
+- **Node:** full local run on the same code (`392864a`, which differs from `5b2e6e8` only in evidence files): 759 tests, 749 pass, 0 fail, 2 skipped (baseline skips), 8 TODO (the SEC-01 stem cases of §29). Hosted `checks` succeeded on `5b2e6e8`, which includes the Node step.
+- **Python discovery:** 360 tests OK under the venv (`tests/requirements.txt` installed). Run under the system interpreter without PyYAML, 9 telemetry tests skip. That skip is environmental, not a code result.
+- **Archive conversion:** 5 OK.
+- **Direct run of `tests/test_ci_gate_coverage.py`:** 9 tests OK. The earlier record of `358 != 360` (§13 and §15) does not reproduce at this head. It is historical and not claimed as fixed.
+- **Browser:** Chromium, 10 of 10 local suites pass (after the A5 change). Hosted: all 15 shards (Chromium, Firefox, WebKit) succeeded on `5b2e6e8`.
+- **Accessibility gate (automated, hosted):** success on `5b2e6e8`. The 27 axe `color-contrast` incompletes on gradient backgrounds remain (§14, §15).
+- **Mutation matrix, shard partition, workflow-injection scan, telemetry contract:** all rc 0 locally; hosted `checks` success on `5b2e6e8`.
+- **Exam soak (re-run on this build):** 30.01 minutes, 1,680 cycles, 0 action failures, 0 page errors. Heap after warm-up 39.27–39.86 MB. The least-squares slope over the 30 samples after warm-up (minute 0 excluded) is **+0.0169 MB/min**. The script's own `slopeMbPerMinute` field reads 0; §18.5 records why.
+- **createApp:** `src/app/app/main.js` is 861 lines (1,399 at `3497532`, 1,552 at `ff78bb3`). 39 nested functions remain in `createApp` (71 at `3497532`).
+
+### 31.6 Task status (recomputed; nothing promoted without direct verification)
+
+| Task | Status | Basis |
+| --- | --- | --- |
+| A1 test effectiveness and CI reliability | PARTIAL | Unchanged (§2). |
+| A2 WCAG 2.2 AA gate | PARTIAL | Automated gate green hosted. 27 gradient `color-contrast` incompletes unresolved in axe. Manual sessions OWNER-BLOCKED. |
+| A3 performance protocol | PARTIAL | Soak re-measured on this build. End-to-end interaction not measured. Memory root cause open. |
+| A4 `createApp` decomposition | PARTIAL | 861 lines; 39 nested functions; 7 cycles unchanged (§28.7). |
+| A5 privacy, storage, rollback | PARTIAL | Staged-commit conflict check added and tested (§30). Routine saves not covered. Retention scheduler: owner decision (§6). |
+| A6 documentation | PARTIAL | This section and the PR description bring the record up to date. Phase A is not complete. |
+| A7 / DEF-01 import rejects valid backups | **DONE** | Verified on the evidence head: the Node suite (`learner-import`, `file-actions`) and the hosted `checks` job succeeded. Unchanged since `3497532`. |
+| A9 / DEF-05 readiness counts | **DONE** | Verified on the evidence head: `readiness_counts.py --check` rc 0 under CI conditions, and the hosted `checks` job succeeded. Earlier DONE depended on hosted runs that were red at the time. |
+| A10 / DEF-04 CI browser cancel and Firefox failures | BLOCKED | Historical root cause not established. Logs unreachable (§31.7, item 7). |
+| A11 / SEC-01 innerHTML and stem leakage | PARTIAL | 31-sink register unchanged. Stem leakage is an **open defect**, with 8 TODO adversarial tests (§29). Static-reasoned sinks not re-proven. |
+| PERF-01 | PARTIAL | §4 and §31.5. Memory growth root cause open. |
+| ARCH / createApp | PARTIAL | As A4. |
+| Build pipeline | PARTIAL | `build_app.py --check` and the manifest check pass. 5 evidence artifacts unbound. |
+
+### 31.7 Every remaining blocker
+
+Verified facts are marked **[V]**. Hypotheses are marked **[H]**.
+
+1. **SEC-01 stem leakage [V]:** an answer-key line between a stem and its options enters the rendered stem (`answer-keys.js`, `draft.parts`). Eight forms reproduced. Eight TODO tests record the defect (§29). Fix not made, by instruction.
+2. **SEC-01 adjacent option-text leak [V]:** a lowercase answer line after the last option is appended to that option's text (`gone answer: b`). Parser-level only. Browser path not checked.
+3. **Pre-existing `DEFAULT_PREFS` defect [V]:** `importFile` uses `DEFAULT_PREFS`, which is undefined in its module. A test pins the current behaviour (§22.2, §27.2). Not fixed.
+4. **A5 routine-save overwrite [V]:** the conflict check covers staged commits only (import, restore, device settings). Ordinary saves from another tab can still overwrite newer data (§30.4).
+5. **A5 conflict window [V]:** the check is not atomic. A change between the check and the first write is not excluded. Optimistic check, not compare-and-set.
+6. **A5 retention scheduler [V]:** expired telemetry rows are deleted only when a new report is accepted. No scheduler exists. Owner decision (§6).
+7. **DEF-04 Firefox and WebKit root cause [V]:** the historical failure logs are unreachable from the sandbox (`EOF`; blob host not allowed). Owner action: download job `143987549496` from run `47028583473`. **[H]** the cause is runner timing; not shown.
+8. **WebKit cold-cache duration [V]:** not measured (warm installs 31–34 s).
+9. **Memory growth root cause [V]:** not established. **[H]** a detached search-shell DOM; not confirmed.
+10. **End-to-end interaction latency [V]:** not measured. Exam next-question dispatch is measured; first animation frame is not decomposed end to end.
+11. **A4 decomposition [V]:** `createApp` still owns boot, persistence, toasts, the render loop, study config and phrase transitions (39 nested functions). Planned leaf moves to break the 7 cycles are not done.
+12. **Module-graph cycles [V]:** 7 reviewed cycles remain (`KNOWN_CYCLES`).
+13. **A2 gradient contrast [V]:** 27 axe `color-contrast` incompletes are not resolved. The rendered-measurement gate passes (§14), which is not an axe pass.
+14. **Five unbound evidence artifacts [V]:** `PERF_BASELINE_PHASE_A.json`, `PERF_TRACE_STARTUP_PHASE_A.json`, `a11y-wcag22-chromium.json`, `mutation-critical-paths-{before,after}.json`. `--check` reports them as an evidence gap, not a pass.
+15. **Manual screen-reader and touch sessions [V]:** OWNER-BLOCKED. No owner or tester is assigned in the repository records.
+16. **Device acceptance (DP-04) [V]:** no device supplied. All performance figures are sandbox figures.
+17. **Hosted CI on `7f0044e`, `2df33bf`, `392864a` [V]:** failed, all at the same step. Resolved on `5b2e6e8`. Listed for the record; not an open blocker.
+
+### 31.8 Verdict
+
+**BLOCKED — NOT COMPLETE.** The Phase A exit gate (§12.1, §9) is not met. Items 1–16 above are open. The hosted `checks` failure in item 17 is fixed, and the final PR head is green on the evidence head (§31.1). A7 and A9 are DONE on direct verification. No other item is promoted.
