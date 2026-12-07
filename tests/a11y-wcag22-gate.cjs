@@ -51,6 +51,9 @@ async function renderedContrastControl(browser) {
     { bg: 'linear-gradient(90deg,#fff,#f0f0f0)', color: 'color:#bbb', size: 24, pass: false },
     { bg: '#fff', color: 'color:rgba(0,0,0,0.25)', size: 24, pass: false },
     { bg: '#fff', color: 'color:rgba(0,0,0,0.9)', size: 24, pass: true },
+    // Review finding: a near-transparent black composites to almost white on white. Scoring it at
+    // its nominal colour (21:1) would pass it, so the blend must use the alpha.
+    { bg: '#fff', color: 'color:rgba(0,0,0,0.01)', size: 24, pass: false },
     { bg: 'linear-gradient(90deg,#000,#fff)', color: 'color:#888', size: 24, pass: false },
     // 14 px is not large text: 3:1 is not enough, so #888 on white (3.5:1) must fail.
     { bg: '#fff', color: 'color:#888', size: 14, pass: false },
@@ -116,7 +119,15 @@ async function auditState(page, label) {
   assert.deepEqual(undecided, [], `axe could not decide ${undecided.join(', ')} in "${label}"`);
   const rendered = result.colorContrast.length ? await measureRenderedContrast(page, result.colorContrast) : [];
   const failing = rendered.filter(row => !row.pass);
-  report.renderedContrast.push({ label, undecidedByAxe: result.colorContrast.length, measured: rendered.length, failing: failing.length });
+  // Per-element rows, so the evidence artifact shows each axe-undecidable text target,
+  // its worst painted-pixel ratio, the foreground and the background it was scored against.
+  report.renderedContrast.push({
+    label,
+    undecidedByAxe: result.colorContrast.length,
+    measured: rendered.length,
+    failing: failing.length,
+    rows: rendered.map(row => ({ target: row.target, min: row.min ?? null, need: row.need ?? null, text: row.text ?? null, fg: row.fg ?? null, alpha: row.alpha ?? null, bg: row.bg ?? null, pass: row.pass, unmeasured: row.unmeasured ?? null })),
+  });
   report.states.push({ label, violations: result.violations.length, incomplete: result.incomplete, incompleteRules: result.incompleteRules });
   assert.deepEqual(result.violations, [], `WCAG 2.2 AA axe violations in "${label}": ${formatViolations(result.violations)}`);
   assert.deepEqual(failing.map(row => `${row.target}: ${row.unmeasured ? 'unmeasured (' + row.unmeasured + ')' : row.min + ':1 < ' + row.need + ':1 on \"' + row.text + '\" (text rgb(' + row.fg.join(',') + ') alpha ' + row.alpha + ' over background rgb(' + row.bg.join(',') + '))'}`), [],
@@ -225,6 +236,7 @@ async function main() {
     browser = launched.browser;
     engine = launched.engine;
     console.log(`a11y gate on ${engine} ${launched.version}`);
+    report.browser = { engine, version: launched.version };
     // Positive control: known-bad markup must be reported by the same runner.
     {
       // One isolated defect per page: axe's target-size rule depends on the

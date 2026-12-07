@@ -20,6 +20,13 @@ on:
       - "scripts/check_app_modules.mjs"
       - "scripts/graph_checks/**"
       - "scripts/mutation_critical_paths.mjs"
+      # Evidence generators and their outputs: a change here must re-run the manifest checks.
+      - "scripts/perf_protocol.mjs"
+      - "scripts/perf_trace_startup.mjs"
+      - "scripts/perf_exam_soak.mjs"
+      - "scripts/heap_snapshot_diff.mjs"
+      - "docs/perf/**"
+      - "docs/phase-a/evidence/**"
       - "scripts/readiness_counts.py"
       - "tests/**"
       - "audit/v100/FINAL_READINESS_CHECKLIST.md"

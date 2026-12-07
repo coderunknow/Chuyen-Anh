@@ -357,6 +357,7 @@
         "tests/static-app.test.js"
       ],
       "killedBy": [
+        "tests/critical-path-invariants.test.js",
         "tests/static-app.test.js"
       ],
       "status": "killed"

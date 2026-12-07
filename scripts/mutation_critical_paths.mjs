@@ -11,9 +11,10 @@
 // The matrix is deliberately targeted, not an arbitrary score: it covers
 // scheduler transitions, exam scoring and exemptions, persistence and staged
 // writes, import validation, and telemetry consent/filtering/server contracts.
-// It is NOT part of the every-commit CI run (it takes minutes); it is run on
-// demand and its output is committed as evidence (see
-// docs/v1.1.0-phase-a/MUTATION_MATRIX.md). Run it with:
+// It runs in the `checks` job of .github/workflows/ci.yml on every CI run (the step
+// "Mutation matrix on critical paths"). Its committed output is
+// docs/phase-a/evidence/mutation-critical-paths-after.json (bound in docs/evidence/MANIFEST.json).
+// Run it locally with:
 //   node scripts/mutation_critical_paths.mjs            # all mutants
 //   node scripts/mutation_critical_paths.mjs --only M01 # one mutant
 //   node scripts/mutation_critical_paths.mjs --json out.json

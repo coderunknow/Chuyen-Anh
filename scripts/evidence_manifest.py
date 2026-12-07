@@ -16,10 +16,11 @@ Usage:
   - an artifact whose sha256 or byte count differs from the manifest,
   - a generator or declared input that is missing,
   - a build-bound artifact whose recorded build differs from the current index.html.
---check REPORTS, without failing, every artifact with buildSha256 null ("unbound":
-  it was produced before binding existed, so its build cannot be verified).
-An unbound artifact is an open evidence gap, listed in the output and in the
-Phase A report; it is never silently treated as current.
+  - an artifact with buildSha256 null. Every artifact in ARTIFACTS depends on index.html, so a
+    null binding is stale provenance and fails. It used to be reported as "unbound" and pass;
+    that let stale evidence through silently.
+Historical artifacts that cannot be reproduced from any committed tree are not listed in
+ARTIFACTS. They are kept out of the manifest rather than bound to a tree that did not produce them.
 """
 from __future__ import annotations
 
@@ -39,20 +40,20 @@ ARTIFACTS = [
     {"path": "index.html", "generator": "scripts/build_app.py",
      "inputs": ["src", "scripts/build_app.py"], "bound": True},
     {"path": "docs/perf/PERF_BASELINE_PHASE_A.json", "generator": "scripts/perf_protocol.mjs",
-     "inputs": ["scripts/perf_protocol.mjs"], "bound": False},
+     "inputs": ["scripts/perf_protocol.mjs"], "bound": True},
     {"path": "docs/perf/PERF_TRACE_STARTUP_PHASE_A.json", "generator": "scripts/perf_trace_startup.mjs",
-     "inputs": ["scripts/perf_trace_startup.mjs"], "bound": False},
+     "inputs": ["scripts/perf_trace_startup.mjs"], "bound": True},
     # Bound: re-run for 30 minutes against the build recorded here (index.html 23,872,487 bytes, see
     # docs/phase-a/PHASE_A_REPORT.md §31.3). Re-bind after any src/ or index.html change: re-run the
     # soak, then `evidence_manifest.py --write`. Do not re-record a binding for an artifact not re-run.
     {"path": "docs/perf/PERF_EXAM_SOAK_PHASE_A.json", "generator": "scripts/perf_exam_soak.mjs",
      "inputs": ["scripts/perf_exam_soak.mjs", "scripts/heap_snapshot_diff.mjs"], "bound": True},
     {"path": "docs/phase-a/evidence/a11y-wcag22-chromium.json", "generator": "tests/a11y-wcag22-gate.cjs",
-     "inputs": ["tests/a11y-wcag22-gate.cjs", "tests/a11y-rendered-contrast.cjs"], "bound": False},
+     "inputs": ["tests/a11y-wcag22-gate.cjs", "tests/a11y-rendered-contrast.cjs"], "bound": True},
+    # The matrix's results depend on the mutated files (index.html, bound above) and on the
+    # tests and API code that kill them, so those are inputs too.
     {"path": "docs/phase-a/evidence/mutation-critical-paths-after.json", "generator": "scripts/mutation_critical_paths.mjs",
-     "inputs": ["scripts/mutation_critical_paths.mjs"], "bound": False},
-    {"path": "docs/phase-a/evidence/mutation-critical-paths-before.json", "generator": "scripts/mutation_critical_paths.mjs",
-     "inputs": ["scripts/mutation_critical_paths.mjs"], "bound": False},
+     "inputs": ["scripts/mutation_critical_paths.mjs", "tests", "api"], "bound": True},
 ]
 
 
@@ -151,7 +152,10 @@ def check(manifest_path: Path = MANIFEST, root: Path = ROOT) -> tuple[list[str],
         elif digest != entry["inputsSha256"]:
             failures.append(f"{rel}: declared inputs changed since the artifact was recorded")
         if entry.get("buildSha256") is None:
-            unbound.append(rel)
+            # Every artifact listed here reads or mutates index.html (see ARTIFACTS). A null
+            # binding is stale provenance, so it FAILS until the artifact is regenerated against
+            # the current build. It is never reported as a passing or merely "unbound" artifact.
+            failures.append(f"{rel}: no build binding; regenerate it against the current index.html, then --write")
         elif current_build and entry["buildSha256"] != current_build["buildSha256"]:
             failures.append(f"{rel}: built against a different index.html (stale; regenerate)")
     return failures, unbound

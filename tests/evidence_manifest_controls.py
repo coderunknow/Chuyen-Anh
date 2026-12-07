@@ -73,13 +73,21 @@ class EvidenceManifestControls(unittest.TestCase):
         failures, _ = self.run_check()
         self.assertTrue(any("built against a different index.html" in f for f in failures), failures)
 
-    def test_unbound_artifact_is_reported_not_passed(self):
+    def test_unbound_build_dependent_artifact_fails(self):
+        # Stale provenance (no build binding) must fail, not pass as "unbound".
         data = json.loads(self.manifest.read_text(encoding="utf-8"))
         data["entries"][0]["buildSha256"] = None
         self.manifest.write_text(json.dumps(data), encoding="utf-8")
         failures, unbound = self.run_check()
-        self.assertEqual(failures, [])
-        self.assertEqual(unbound, ["out.json"])
+        self.assertTrue(any("no build binding" in f for f in failures), failures)
+        self.assertEqual(unbound, [])
+
+    def test_build_binding_to_a_different_build_fails(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["entries"][0]["buildSha256"] = "0" * 64
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        failures, _ = self.run_check()
+        self.assertTrue(any("built against a different index.html" in f for f in failures), failures)
 
     def test_committed_manifest_is_current(self):
         failures, _ = em.check()
