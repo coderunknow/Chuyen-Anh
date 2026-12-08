@@ -426,19 +426,45 @@ jobs:
             # miss the suite header on an early failure, and the raw log artifact is not
             # always reachable, so the job summary carries the name too.
             failed_suite=$(grep '^---- ' /tmp/browser.log | tail -n 1)
-            echo "::error::browser shard ${{ matrix.browser }} part ${{ matrix.part }} failed in: ${failed_suite:-unknown suite}"
+            # First failing assertion or thrown error: the cause, not only the suite name.
+            cause=$(grep -m1 -E 'AssertionError|Error:|Error \[|expect|Timeout ' /tmp/browser.log | cut -c1-500)
+            # The step SUCCEEDS from here; the failure is exported instead, so the job fails at
+            # the dedicated "Fail the shard" step below. Why: GitHub truncates a step's
+            # annotations to 10 per step, and emitting the cause plus a 60-line log tail meant
+            # the cause the CI reader needs was dropped (measured on run 47028583473 / job
+            # 143987549496, where the surviving annotations were the shard-partition banner and
+            # the assertion was gone). The diagnostic is therefore written ONCE to the job
+            # summary, which is not truncated, and the failure itself stays unambiguous.
             {
               echo "### Browser shard failed: ${{ matrix.browser }} part ${{ matrix.part }}"
               echo ""
-              echo "Failing suite (last started): \`${failed_suite:-unknown}\`"
+              echo "**Failing suite (last started):** \`${failed_suite:-unknown}\`"
+              echo ""
+              echo "**Cause:**"
+              echo '```'
+              echo "${cause:-not captured; see the browser log artifact}"
+              echo '```'
+              echo ""
+              echo "<details><summary>Last 60 log lines</summary>"
+              echo ""
+              echo '```'
+              tail -n 60 /tmp/browser.log
+              echo '```'
+              echo ""
+              echo "</details>"
             } >> "$GITHUB_STEP_SUMMARY"
-            # The first failing assertion or thrown error, so the annotation carries the cause
-            # and not only the suite name. The raw log artifact is not always reachable.
-            cause=$(grep -m1 -E 'AssertionError|Error:|Error \[|expect|Timeout ' /tmp/browser.log | cut -c1-300)
-            echo "::error::browser shard ${{ matrix.browser }} part ${{ matrix.part }} cause: ${cause:-not captured; see the browser log artifact}"
-            tail -n 60 /tmp/browser.log | sed 's/^/::error::/'
-            exit "$status"
+            echo "BROWSER_FAILED=1" >> "$GITHUB_ENV"
+            echo "browser shard ${{ matrix.browser }} part ${{ matrix.part }} failed in ${failed_suite:-unknown}: ${cause:-cause not captured}"
+            exit 0
           fi
+
+      # The failure is raised here, in its own step, so nothing competes with it for the
+      # annotation budget and the run's red X still sits on a step whose name says what broke.
+      - name: Fail the shard (browser suite failed)
+        if: env.BROWSER_FAILED == '1'
+        run: |
+          echo "::error::browser (${{ matrix.browser }} part ${{ matrix.part }}) failed; the cause is in the job summary and the browser log artifact."
+          exit 1
 
       - name: Upload browser log (${{ matrix.browser }} part ${{ matrix.part }})
         if: always()

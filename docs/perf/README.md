@@ -126,14 +126,23 @@ sandbox (not a device; DP-04). Single runs.
 - **Exam latency** (real mouse input, `page.mouse`; three papers, 191 next-question turns and 191 answer turns): handler dispatch median 1.1 ms (next question) and 0.6-6.5 ms (answer, by paper); first animation frame after the click median 20.6-23.1 ms. The frame figure is mostly display cadence, not handler cost. Previous record (synchronous 4.8 ms, two frames 10.4 ms) used the pre-rewrite script and is not comparable.
 - **Soak** (12.0 min, 665 cycles, 0 action failures, 0 page errors): heap slope +0.23 MB/min. DOM nodes 3,448 to 326,779 and listeners 170 to 50,837 across the run, sampled without a forced GC before each read, so these include uncollected garbage. Forced-GC probes return to baseline (1,924 nodes, 111 listeners for navigation; 1,277 nodes, 123 listeners for the exam cycle).
 - **Open memory finding:** the minute-11 snapshot still shows 46,366 detached DOM nodes (8.2 MB), about 205 copies of the search shell. One retainer chain ends at a V8 `DevTools console` global handle. Whether old search shells also chain to one another inside the page is not established. The learn-session workload has not been tested with forced GC. This is open, not a leak diagnosis and not a pass.
-- **30-minute soak on the final build** (`index.html` sha256 `cd259fef19f4…`, 23,888,551 B; 30.0 min,
-  60 s samples, 1,743 cycles, 1,743 actions — 1,743 exam navigations, 951 exam answers, 581 searches, 581
-  learn sessions, 580 exits, 9 options — 0 action failures, 0 page errors): post-GC heap 42.41 MB first,
-  39.90 MB last, 39.32–42.41 MB overall. Global slope −0.0007 MB/min; after a warm-up cut it is +0.016
-  (≥3 min), +0.0149 (≥5 min) and +0.0126 (≥10 min) MB/min. The global figure is NOT used as flatness
-  evidence, because the fit includes the warm-up; the two are reported separately. DOM 1,179–3,588 nodes,
-  102–266 listeners. The harness-retention finding above is unchanged and remains **unexplained**, not
-  passed.
+- **Where the earlier "205 detached copies" number came from, and why it is withdrawn.** That reading came
+  from a 12-minute run whose DOM counters were read **without a forced GC before the read**; it therefore
+  counted uncollected garbage as retention. With `HeapProfiler.collectGarbage` before every snapshot (the
+  current `--snapshot-minutes` path), detached DOM never exceeds ~65 nodes across 30 minutes and *falls* over
+  the run (62 → 48). The same two soaks show the top grower is `blink::MediaQuery*` — **Chromium's mediated
+  CSS objects, not V8 heap**: `heap_snapshot_diff.mjs` now reports `jsHeapGrowth` and `nativeGrowth`
+  separately, and over minutes 1 → 30 the JavaScript heap grew **40 KB / 1 object** while 110,451 native
+  objects appeared. The app never exceeds 14 such objects in eight controlled probes and creates no
+  `<style>`/`<link>`/`insertRule`, and the soak never reloads the page; a reload resets them to 14. Recorded
+  as an open *engine* question, not an app leak.
+- **30-minute soak on the final build, run twice** (`index.html` sha256 `cd259fef19f4…`, 23,888,551 B;
+  60 s samples; 1,743 and 1,920 cycles; 0 action failures, 0 page errors in both): post-GC heap 42.31 MB
+  first → 39.82/39.90 MB last, 39.21–42.41 MB overall. Global slope 0.0004 / −0.0007 MB/min; after a warm-up
+  cut +0.0169 / +0.0159 / +0.0138 MB/min at ≥3 / ≥5 / ≥10 minutes. The global figure is NOT used as flatness
+  evidence — the fit includes the warm-up — so the two are reported separately. DOM 1,179–3,588 nodes,
+  102–266 listeners. The 30-minute run above also carries heap snapshots at minutes 1, 10 and 30, which is
+  what the two deductions above are derived from.
 - **30-minute soak from the pre-rewrite script** (1,858 cycles, +0.29 MB/min): retained under `supersedes` in the JSON for traceability only.
 - Latency is measured in-page with `performance.now()` around a real `click()`;
   it is a proxy for interaction cost, not a rendered-frame trace on a device.

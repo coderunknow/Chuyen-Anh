@@ -130,11 +130,34 @@ const summary = {
   detachedDom: { before: { count: before.detached.count, sizeKB: round(before.detached.size / 1024) }, after: { count: after.detached.count, sizeKB: round(after.detached.size / 1024) }, topNamesAfter: [...after.detached.byName].sort((a, b) => b[1] - a[1]).slice(0, 40) },
   retainerPathToDetached: after.path,
   listenerLikeObjects: { before: before.listeners, after: after.listeners },
+  // The headline pair, split by what it actually is. A snapshot mixes the JavaScript heap with
+  // Blink's own objects, and the two must never be added together: `native` rows (anything named
+  // `blink::*`, `system / *`, `TaskAttributionTiming`, …) are browser-internal objects reported
+  // because the renderer mediates them, not memory the app allocates. Reading a large native
+  // growth as a JavaScript leak is the exact mistake this split exists to prevent - it cost a
+  // diagnosis on the Phase A soak, where `blink::MediaQuery` looked like a 0.67 MB leak and turned
+  // out to be Chromium's mediated CSS objects, 32 B each, that the app never created.
+  jsHeapGrowth: rank(bySize.filter(r => isJs(r.type)), round),
+  nativeGrowth: rank(bySize.filter(r => !isJs(r.type)), round),
   topSelfSizeGrowth: bySize.map(fmt),
   topCountGrowth: byCount.map(fmt),
 };
 function round(v) { return Math.round(v * 100) / 100; }
 function fmt(r) { return { type: r.type, name: r.name, countBefore: r.countBefore, countAfter: r.countAfter, countDelta: r.countDelta, sizeDeltaKB: round(r.sizeDeltaBytes / 1024) }; }
+// V8 object types are `hidden`, `object`, `string`, `code`, `closure`, `synthetic`, `concatenated
+// string`, `sliced string`, `array`, `number`, `regexp`, `symbol`, `bigint` and `object shape`.
+// Everything else in a Chromium snapshot is a `native` row (Blink, V8 internals, timers).
+function isJs(type) {
+  return type !== 'native';
+}
+function rank(rows, roundFn) {
+  const top = rows.slice(0, 5).map(fmt);
+  return {
+    selfSizeDeltaKB: roundFn(rows.reduce((s, r) => s + r.sizeDeltaBytes, 0) / 1024),
+    countDelta: rows.reduce((s, r) => s + r.countDelta, 0),
+    top,
+  };
+}
 const text = JSON.stringify(summary, null, 2);
 if (JSON_OUT) await writeFile(JSON_OUT, `${text}\n`, 'utf8');
 console.log(text);

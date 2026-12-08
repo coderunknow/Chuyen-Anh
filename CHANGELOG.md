@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased — Phase A memory investigation (A3.2) closed
+
+- **The "unexplained memory growth" finding is withdrawn as a defect and replaced by a measured result.**
+  Two independent 30-minute soaks on the final build (`cd259fef19f4…`, 23,888,551 B, 60 s samples, 1,743 and
+  1,920 cycles, 0 action failures, 0 page errors) keep post-GC heap at 39.21–42.41 MB and *end below where
+  they start* (42.31 → 39.82 MB). Global slope +0.0004 / −0.0007 MB/min; after a warm-up cut, +0.0138 to
+  +0.0169 MB/min, reported separately and never averaged into a flatness claim. Detached DOM falls 2,586 →
+  1,179 nodes and listeners 119 → 102 over the run.
+- **`scripts/heap_snapshot_diff.mjs` now separates JavaScript heap from native objects** (`jsHeapGrowth` /
+  `nativeGrowth`). This is what settles the question: minutes 1 → 30 grow the **JS heap by 40.02 KB with 1
+  object**, while 110,451 **native** objects appear — top three all `blink::MediaQuery*`, 32 B each.
+- **The earlier "46,366 detached nodes / 205 copies of the search shell" number is retracted.** It was
+  sampled without a forced GC before the snapshot, so it counted uncollected garbage. The current path calls
+  `HeapProfiler.collectGarbage` first; the same page then never exceeds ~65 detached nodes.
+- **`blink::MediaQuery*` is a harness artifact, not app memory.** It stays at 14 in the app across eight
+  controlled probes (`documents=1 nodes=2443 listeners=361` identical over 300 view switches), resets to 14
+  on reload, and the app creates no `<style>`/`<link>`/`insertRule`. Its mechanism inside Chromium is
+  recorded as an open **engine** question and is not claimed.
+- **CI failure reporting no longer loses its own cause.** GitHub keeps at most 10 annotations per step; the
+  old block emitted the cause plus a 60-line tail as 61 annotations. The cause and tail now go once into the
+  job summary, and a dedicated step raises the failure. The screenshot hook now writes a reason file instead
+  of exiting silently when no page opened.
+- **Shard generation is validated again.** `scripts/shard_browser_suite.mjs`'s hard-coded line anchors into
+  `tests/browser-learning.cjs` were re-derived after the screenshot-hook edit; all five shards regenerate,
+  pass `node --check`, and shard 5 was executed end to end (`SHARD 5/5 PASS`).
+
 ## v1.0.0 stable — PUBLISHED and DEPLOYED (2026-12-01)
 
 `v1.0.0` is released and live. Full evidence: [`audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md`](audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md).
@@ -211,9 +237,9 @@ with `PART` unset still runs the complete unsharded learning suite followed by e
 This is still PR-only work: no merge, tag, release, or deployment. Cross-engine
 measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.md`.
 
-- **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **374 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
+- **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **376 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
 - **Correction (Phase A, 2026-12-07, second pass).** Python `unittest discover` is still
-  **374 OK** (Node moved to **786 pass / 0 fail / 0 skipped**, per-suite totals in the generated
+  **376 OK** (Node moved to **786 pass / 0 fail / 0 skipped**, per-suite totals in the generated
   block of `audit/v100/FINAL_READINESS_CHECKLIST.md`). The Node total rose from 782 because
   `tests/learner-stores.test.mjs` gained four cases: a single-store write made directly through the
   same storage (theme, presentation, favourite, history, streak, progress) must not make the next
@@ -224,7 +250,7 @@ measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.
   (`commitStagedWrites` and `writeJson`), and a genuine foreign write is still refused. Reproduction,
   cause and the second defect found while proving it (phase 2 of the two-tab suite was vacuous) are
   in `docs/phase-a/PHASE_A_REPORT.md` §33.4.
-- **Correction (Phase A, 2026-12-07).** The Python total above is read from `python3 scripts/readiness_counts.py --write`, which parses the discovery run, so it moved from `360` to `374` when the module-graph, build-determinism and mutation-harness suites were added (`tests/test_module_graph_is_dag.py` 6 cases, `tests/test_build_determinism.py` 8 cases). The Node figure in this paragraph covers the ten suites the paragraph names; it is not the total of every Node suite in the repository. The authoritative per-suite Node totals are the generated block in `audit/v100/FINAL_READINESS_CHECKLIST.md`.
+- **Correction (Phase A, 2026-12-07).** The Python total above is read from `python3 scripts/readiness_counts.py --write`, which parses the discovery run, so it moved from `360` to `374` when the module-graph, build-determinism and mutation-harness suites were added (`tests/test_module_graph_is_dag.py` 6 cases, `tests/test_build_determinism.py` 8 cases), and to **376** when two cases were added to `tests/test_ci_workflow_integrity.py` pinning that a failing browser shard keeps its cause (see `docs/phase-a/PHASE_A_STOP_AUDITS.md` SA-01 addendum). The Node figure in this paragraph covers the ten suites the paragraph names; it is not the total of every Node suite in the repository. The authoritative per-suite Node totals are the generated block in `audit/v100/FINAL_READINESS_CHECKLIST.md`.
 - **Focused closeout checks.** Provenance test **4/4**; audit-document count tests
   **5/5**; workflow-integrity tests **26/26**; exact-once/shard/lifecycle Node tests
   **9/9**; `rc4_vocabulary_audit.py --check` reports **8,852 rows, 0 in general

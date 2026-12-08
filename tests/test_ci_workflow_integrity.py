@@ -281,6 +281,40 @@ class FailureArtifactTests(unittest.TestCase):
         self.assertIn("BROWSER_SCREENSHOT_DIR", job,
                       "the job must export BROWSER_SCREENSHOT_DIR for the suites")
 
+    def test_the_failing_assertion_is_not_lost_to_annotation_truncation(self) -> None:
+        """A red shard must leave its cause where a reader can still get it.
+
+        Measured on run 47028583473 / job 143987549496: the step printed the cause and then a
+        60-line log tail as `::error::` lines. GitHub keeps at most 10 annotations per step, and
+        the ten that survived were the shard-partition banner and the tail - the assertion was
+        dropped, so the defect could never be named from the API or the UI. The contract pinned
+        here: the cause goes into the job summary (not truncated), the failing step itself does
+        not carry the tail as annotations, and a separate step raises the failure.
+        """
+        job = BrowserMatrixTests().browser_job()
+        # The diagnostic must be written to the summary, which is not annotation-limited.
+        self.assertIn('GITHUB_STEP_SUMMARY', job)
+        self.assertRegex(job, r'\*\*Cause:\*\*',
+                         "the summary must label the cause explicitly")
+        # The old pattern flooded the step with annotations: a 60-line tail piped into ::error::.
+        self.assertNotRegex(job, r'tail -n 60 /tmp/browser\.log \| sed \'s/\^/::error::/\'',
+                            "the log tail must not be emitted as 60 annotations; it would "
+                            "crowd out the cause the truncation keeps")
+        # The failing shard step must succeed and hand the failure to a dedicated step, so the
+        # red X sits on a step whose name says what broke.
+        self.assertIn("BROWSER_FAILED=1", job,
+                      "the shard step must export the failure instead of exiting non-zero")
+        self.assertRegex(job, r"if:\s*env\.BROWSER_FAILED == '1'",
+                         "a dedicated step must turn the exported flag into the job failure")
+
+    def test_the_cause_is_searched_before_the_tail_is_written(self) -> None:
+        """Order matters: `grep -m1` must see the log before anything truncates it."""
+        job = BrowserMatrixTests().browser_job()
+        cause = job.index("cause=$(grep -m1")
+        summary = job.index("GITHUB_STEP_SUMMARY")
+        self.assertLess(cause, summary,
+                        "the cause must be extracted from the full log before the summary is written")
+
     def test_the_browser_log_is_uploaded_even_when_the_suite_fails(self) -> None:
         job = BrowserMatrixTests().browser_job()
         self.assertIn("browser-log", job,

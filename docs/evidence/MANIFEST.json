@@ -59,15 +59,15 @@
     },
     {
       "path": "docs/perf/PERF_EXAM_SOAK_PHASE_A.json",
-      "sha256": "6cbd666aae4e746c8b7551464228b909069226d179626c88ff04100bac3f86bb",
-      "bytes": 9935,
+      "sha256": "e8eb42cc643ae91d193b8befebb9200659c02d29a2774e3b722ca4990d8fcecd",
+      "bytes": 10266,
       "generator": "scripts/perf_exam_soak.mjs",
       "generatorSha256": "8841c209e6ba628264de02f5ea3228c3ac44d17dc2b5a4bc91e5afe0ed7a35ce",
       "inputs": [
         "scripts/perf_exam_soak.mjs",
         "scripts/heap_snapshot_diff.mjs"
       ],
-      "inputsSha256": "c792f498e2d1839b03e7c815aa02f3a936a3d5101498aa8378282205ff98511c",
+      "inputsSha256": "35edd7dc14f1e42e40d8394c566b79b17a22571845e18f4339acb800bd772b2c",
       "buildSha256": "cd259fef19f4f92a1e038f76eb3666b9ff0d0ec095fc332fc43e3667de456c14",
       "buildBytes": 23888551
     },
@@ -96,7 +96,7 @@
         "tests",
         "api"
       ],
-      "inputsSha256": "af779524592694f9010694e6d85522344d99a153734efd8c9a0ba637697ead7d",
+      "inputsSha256": "07d99a3820fa3a42ad9983c499baf22fbde8a68666f144f4f7f3ffd88f78db69",
       "buildSha256": "cd259fef19f4f92a1e038f76eb3666b9ff0d0ec095fc332fc43e3667de456c14",
       "buildBytes": 23888551
     }

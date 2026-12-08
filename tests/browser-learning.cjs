@@ -38,17 +38,44 @@ async function launchSelectedBrowser() {
 // it is needed (CodeRabbit, PR #86).
 let failedPage = null;
 
+// The failure hook used to exit silently in three cases - no directory, no page, or no browser -
+// so an empty artifact was ambiguous: it could mean "nothing to capture" or "the hook did not run".
+// That ambiguity cost a whole diagnosis on run 47028583473, where firefox shard 4 produced a 96 KB
+// screenshot while every passing shard produced a ~0.7 KB log, and the shard's cause could not be
+// separated from a crash. Each outcome is now named in the log, and the reason is written to the
+// artifact directory as well, so the uploaded artifact always states what happened.
 async function captureFailureScreenshot() {
   const dir = process.env.BROWSER_SCREENSHOT_DIR;
-  if (!dir || !failedPage) return;
+  if (!dir) {
+    console.error('failure screenshot skipped: BROWSER_SCREENSHOT_DIR is not set');
+    return;
+  }
+  const engine = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
+  let note = null;
+  if (!failedPage) {
+    // A load-time crash (the page never opened, or never reached the first navigation) is the
+    // case most likely to fail this way, and it is exactly the case where a screenshot matters.
+    note = 'no page was opened before the failure: this is a crash or setup failure, not an '
+      + 'assertion on rendered content, so there is nothing to photograph';
+  } else if (typeof failedPage.isClosed === 'function' && failedPage.isClosed()) {
+    note = 'the page was already closed when the failure was captured';
+  }
   try {
     fs.mkdirSync(dir, { recursive: true });
-    const engine = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
+    if (note) {
+      fs.writeFileSync(path.join(dir, `learning-${engine}-no-screenshot.txt`), `${note}\n`);
+      console.error(`failure screenshot skipped: ${note}`);
+      return;
+    }
     await failedPage.screenshot({ path: path.join(dir, `learning-${engine}-failure.png`), fullPage: true });
     console.error(`failure screenshot written to ${dir}`);
   } catch (shotError) {
     // A screenshot that cannot be taken must never mask the real failure.
     console.error(`could not capture a failure screenshot: ${shotError.message}`);
+    try {
+      fs.writeFileSync(path.join(dir, `learning-${engine}-no-screenshot.txt`),
+        `screenshot attempt failed: ${shotError.message}\n`);
+    } catch { /* the log line above already carries the reason */ }
   }
 }
 

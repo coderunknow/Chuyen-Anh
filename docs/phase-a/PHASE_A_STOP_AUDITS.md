@@ -47,6 +47,41 @@ These audits cover only items that are genuinely blocked by something outside th
 
 11. **Remaining executable work (not blocked by this item).** Continuing: verify on the next hosted run that the failure annotation names the suite and assertion (per `DEF04_INSTALL_TIMINGS.md`); keep the Firefox RT-04 diagnostics; reconcile the report's DEF-04 numbers with run data (see the WebKit note below).
 
+### SA-01 addendum: the diagnostic itself was broken, and is now fixed
+
+The blocker above says the failure text is reachable only through blob storage. That is true, but
+it was not the only reason the cause was unfindable. The annotations for that job **were** readable
+through the API, and they contained the shard-partition banner and the browser path — but not the
+assertion. The cause was lost twice over:
+
+- **GitHub keeps at most 10 annotations per step.** The old step emitted the cause as one
+  `::error::`, then a 60-line log tail as 60 more. The ten that survived were the banner and the
+  tail; the assertion was dropped.
+- **The `if: failure()` screenshot artifact is produced by a suite that crashed, not one that
+  asserted.** For a load-time crash there is no `failedPage`, so the hook exits silently — which is
+  consistent with a 96 KB screenshot on a shard where every passing shard writes ~0.7 KB of log.
+
+Fixed in `ci.yml` on this branch:
+
+1. The cause and the log tail are written **once into the job summary**, which is not
+   annotation-limited, and the summary labels them (`**Cause:**`, then a collapsed tail).
+2. The shard step now exports `BROWSER_FAILED=1` and exits 0; a dedicated step
+   `Fail the shard (browser suite failed)` raises the job failure. Nothing competes with it for the
+   annotation budget, and the red X sits on a step whose name says what broke.
+3. The screenshot hook now records *why* it produced nothing (no page, closed browser, thrown
+   error), so an empty artifact stops being ambiguous.
+
+Pinned by two new cases in `tests/test_ci_workflow_integrity.py` (376 total): the summary carries a
+labelled cause, the 60-annotation tail is gone, `BROWSER_FAILED` gates a dedicated failure step, and
+`grep -m1` runs before the summary is written. Both cases were verified to **fail** against the
+previous `ci.yml` text and pass against the new one — a test that cannot fail is not evidence.
+
+What this does and does not settle for A1.4: the next failing shard will now name its assertion in
+the job summary, which is readable from this environment through the API. The historical cause for
+run `47028583473` is still unavailable, and it is **not** inferred here. A1.4 remains BLOCKED on
+that one log; the difference is that the block can no longer recur silently, and the owner action
+is now reduced to reading a summary rather than downloading an artifact from a blocked host.
+
 ### SA-01 note: WebKit shard 3 cancel (run 47049796648, job 144058549489)
 
 - Status: PARTIAL (mitigation present; cause not proven). Not a separate blocker.
