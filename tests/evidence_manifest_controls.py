@@ -37,6 +37,34 @@ class EvidenceManifestControls(unittest.TestCase):
                  "buildBytes": build["buildBytes"]}
         self.manifest.write_text(json.dumps({"schema": 1, "entries": [entry]}), encoding="utf-8")
 
+    def test_an_ignored_build_product_does_not_change_the_inputs_digest(self):
+        """Regression: the digest used to hash gitignored files, so it could never match in CI.
+
+        tests/.shards/ is a gitignored build product. A working tree where shards had been
+        generated hashed differently from a clean checkout, so --check passed on the machine that
+        recorded the manifest and failed in CI - and the failure read as a stale artifact rather
+        than as a bad digest. An input digest must describe what git delivers.
+        """
+        import subprocess
+        # A git repository whose .gitignore hides the generated directory under the input.
+        repo = Path(tempfile.mkdtemp())
+        (repo / "src").mkdir()
+        (repo / "src" / "a.js").write_text("export const a = 1;", encoding="utf-8")
+        (repo / ".gitignore").write_text("src/generated/\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        clean = em.inputs_digest(["src"], repo)
+
+        # Now generate the ignored artifact, exactly as the shard generator would.
+        (repo / "src" / "generated").mkdir()
+        (repo / "src" / "generated" / "part1.cjs").write_text("// generated", encoding="utf-8")
+        after = em.inputs_digest(["src"], repo)
+        self.assertEqual(clean, after, "a gitignored file must not enter the inputs digest")
+
+        # A tracked file added inside the same directory must still be hashed.
+        (repo / "src" / "b.js").write_text("export const b = 2;", encoding="utf-8")
+        self.assertNotEqual(clean, em.inputs_digest(["src"], repo),
+                            "a tracked file must still change the digest")
+
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
