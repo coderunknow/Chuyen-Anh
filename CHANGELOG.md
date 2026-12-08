@@ -2,6 +2,11 @@
 
 ## Unreleased — hosted CI is green on the fixed tree
 
+Run **48077307491** on `12e350a`: **17/17 jobs success**, on the head that carries the browser-level
+partial-reset case. (The first attempt on that head, run 48074582356, was 15/17: webkit shards 1 and 4
+were *cancelled* after ten minutes, not failed, and the immediate re-run was fully green — runner
+contention, recorded rather than assumed.)
+
 Run **48059957697** on `4ec8984`: **17/17 jobs success** (`checks`, the accessibility gate, and all
 fifteen browser shards across chromium, firefox and webkit). The two preceding heads each failed only
 the `checks` job, and in both cases the failing command was `evidence_manifest.py --check`, not the

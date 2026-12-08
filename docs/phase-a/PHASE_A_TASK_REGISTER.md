@@ -14,6 +14,8 @@ next to.
 
 | Run | Head | Result |
 |---|---|---|
+| 48077307491 | `12e350a` | **17/17 success** |
+| 48074582356 | `12e350a` | 15/17 success; webkit shards 1 and 4 **cancelled** after 10+ min. Shard 5, which carries the new partial-reset case, passed on webkit. The same shard boundaries were green on `4ec8984`, and the immediate re-run was 17/17, so this was runner contention, not a WebKit regression. Recorded because "cancelled" and "failed" are not the same thing, and neither is a pass |
 | 48059957697 | `4ec8984` | **17/17 success** |
 | 48054696699 | `8ec955d` | checks failure (D-06: digest hashed `tests/.shards/`) |
 | 48033434212 | `335adae` | checks failure (D-04: stale `inputsSha256`); all 16 other jobs success |
