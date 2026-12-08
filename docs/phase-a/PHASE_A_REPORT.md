@@ -1614,6 +1614,7 @@ it is reported, not fixed in this pass.
 | a11y gate | PASS, 27 states, 44 non-text contrast measurements, 484 painted-pixel text runs, 0 failing |
 | Browser suites (chromium) | learning, exams, six hostile suites, stem/option, two-tab storage: all PASS; the two-tab negative control fails as intended |
 | Rendered latency | 5 interactions, n=10 each, 0 incomplete, all provisional budgets within |
+| Hosted CI | **17/17 pass** on head `43cab0e` (run `47999200001`): 5 chromium + 5 firefox + 5 webkit browser shards, the a11y job and the static checks job |
 | Exam soak (30 min) | 1,743 cycles, 0 action failures, 0 page errors, heap 39.32–42.41 MB, slope −0.0007 MB/min (global) / +0.016 post-warm-up; harness retention still unexplained |
 | Evidence manifest | bound, 0 failures, 0 unbound |
 
