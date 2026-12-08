@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — hosted CI is green on the fixed tree
+
+Run **48059957697** on `4ec8984`: **17/17 jobs success** (`checks`, the accessibility gate, and all
+fifteen browser shards across chromium, firefox and webkit). The two preceding heads each failed only
+the `checks` job, and in both cases the failing command was `evidence_manifest.py --check`, not the
+vocabulary step it sits under: the input digest was hashing gitignored build products, so it could
+never match in a clean checkout. See D-06 and D-07 in the Phase A task register.
+
+Two benchmark questions were also settled rather than guessed:
+
+- **The `node` series of `perf_protocol.mjs` is a harness artefact.** It imports the app ten times in
+  one process, so sample 1 is ~40 ms and samples 2–10 are ~1.7 ms. Comparing two builds with two
+  invocations therefore measures machine drift: it reported +11.8% for a build 4,316 bytes larger,
+  then 5–10% "improvements" for the same pair in another session. `scripts/perf_ab_node_parse.mjs`
+  makes each sample a cold process, alternates the builds and reports a 95% interval; measured
+  **+0.96% at 31 samples, intervals overlapping, not distinguishable from noise**, with an A/A
+  control at +0.50%. The change is performance-neutral on that path.
+- **The memory result is reproduced on the shipping build.** A 30-minute soak of `8ec955d`'s build
+  (1,870 cycles, 0 failures, heap 42.53 → 40.00 MB, DOM 2,586 → 1,548 nodes) gives **−22.81 KB /
+  −1,478 objects** of JavaScript heap against **+3,357.29 KB / +93,723** native objects from minute 1
+  to minute 30: the same direction as the first soak, stronger.
+
 ## Unreleased — bug fixes found by self-review, and the tests that now pin them
 
 Three real defects, each with a regression test that fails against the code that shipped before it.

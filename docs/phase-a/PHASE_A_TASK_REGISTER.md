@@ -4,6 +4,20 @@ Statuses: `DONE` (acceptance criterion directly verified), `PARTIAL` (measurable
 `BLOCKED` (an external dependency prevents completion; a STOP AUDIT is required), `NOT STARTED`,
 `ACCEPTED-BLOCKED` (only where the original specification explicitly permits it). Nothing is upgraded without new evidence.
 
+### Hosted CI on this head
+
+Run **48059957697** (`4ec8984`): **17/17 jobs success** — `checks` plus the accessibility gate plus
+all fifteen browser shards (chromium, firefox and webkit, five each). This is the run that closes
+D-04, D-06 and D-07: the two `checks` failures on the preceding heads were the evidence digest
+hashing gitignored build products, not the vocabulary or readiness checks they appeared to be
+next to.
+
+| Run | Head | Result |
+|---|---|---|
+| 48059957697 | `4ec8984` | **17/17 success** |
+| 48054696699 | `8ec955d` | checks failure (D-06: digest hashed `tests/.shards/`) |
+| 48033434212 | `335adae` | checks failure (D-04: stale `inputsSha256`); all 16 other jobs success |
+
 ## Defects found and fixed in the self-review pass (2026-12-08)
 
 Every row here was found by reading the code and the artefacts against each other, not by a failing CI run.
