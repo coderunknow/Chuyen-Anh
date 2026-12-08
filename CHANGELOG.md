@@ -8,6 +8,12 @@ the `checks` job, and in both cases the failing command was `evidence_manifest.p
 vocabulary step it sits under: the input digest was hashing gitignored build products, so it could
 never match in a clean checkout. See D-06 and D-07 in the Phase A task register.
 
+The partial-reset fix is now pinned **end to end in a browser** as well as in unit tests: a page whose
+hard-word store refuses writes while the other stores accept them shows the failure toast naming
+`danh sách từ khó`, never the success toast, and the surviving value is still in storage when the
+assertion runs. Against the pre-fix build the same case times out waiting for that toast, because the
+old code showed the success one.
+
 Two benchmark questions were also settled rather than guessed:
 
 - **The `node` series of `perf_protocol.mjs` is a harness artefact.** It imports the app ten times in

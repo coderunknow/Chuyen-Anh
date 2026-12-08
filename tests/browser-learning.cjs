@@ -3291,6 +3291,48 @@ async function main() {
     await failing.locator('#reset-setting').click();
     await failing.locator('.toast').filter({ hasText: 'Không thể xóa dữ liệu' }).waitFor();
     assert.equal(await failing.locator('.toast').filter({ hasText: 'Đã xóa dữ liệu học' }).count(), 0, 'a failed wipe is not reported as success');
+    // A partial refusal is reported as partial, never as success. Only the hard-word store refuses
+    // here, so the five learner stores really are cleared: the old code showed the success toast
+    // because it only consulted persist(), which writes those five keys and not this one.
+    // A context of its own: the seeding page below must share its localStorage, and this
+    // Playwright build does not allow newPage() on a browser that already has an implicit context.
+    const partialContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    const partial = await partialContext.newPage();
+    const partialErrors = [];
+    partial.on('pageerror', error => partialErrors.push(error.message));
+    partial.on('dialog', dialog => dialog.accept());
+    await partial.addInitScript(() => {
+      const realSet = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (String(key) === 'chuyen-anh.flagged.v1') throw new Error('quota exceeded');
+        return realSet.call(this, key, value);
+      };
+    });
+    // Seed the hard word in a page WITHOUT the override, and with the same origin storage.
+    // addInitScript runs on every navigation of `partial`, so the seeding page must be a different
+    // page; and this Playwright build gives each browser.newPage() its own context, so the seeding
+    // page is created from `partial`'s context to share its localStorage.
+    const seedPage = await partialContext.newPage();
+    await seedPage.goto(`http://127.0.0.1:${server.address().port}`);
+    await seedPage.evaluate(() => localStorage.setItem('chuyen-anh.flagged.v1', JSON.stringify(['1'])));
+    await seedPage.close();
+    await partial.goto(`http://127.0.0.1:${server.address().port}`);
+    await partial.locator('[data-session="new"]').waitFor();
+    await partial.locator('[data-session="new"]').waitFor();
+    await partial.locator('[data-view="settings"]').click();
+    await partial.locator('#reset-setting').click();
+    const partialToast = partial.locator('.toast').filter({ hasText: 'Không thể xóa dữ liệu' });
+    await partialToast.waitFor();
+    assert.equal(await partial.locator('.toast').filter({ hasText: 'Đã xóa dữ liệu học' }).count(), 0,
+      'a reset that only partly cleared is not reported as success');
+    const partialText = await partialToast.innerText();
+    assert.match(partialText, /Không xóa được: danh sách từ khó/,
+      'the failure names the store that survived');
+    assert.equal(await partial.evaluate(() => localStorage.getItem('chuyen-anh.flagged.v1')), JSON.stringify(['1']),
+      'the surviving store really is still there, which is why the message must not claim a wipe');
+    assert.deepEqual(partialErrors, [], 'a refused write raises no page error');
+    await partialContext.close();
+
     await failing.locator('#import-setting').setInputFiles({ name: 'active.json', mimeType: 'application/json', buffer: activeBackup });
     await failing.locator('.toast').filter({ hasText: 'Không thể lưu dữ liệu vừa nhập' }).waitFor();
     assert.equal(await failing.locator('.toast').filter({ hasText: 'Đã khôi phục tiến độ' }).count(), 0, 'a failed import is not reported as success');

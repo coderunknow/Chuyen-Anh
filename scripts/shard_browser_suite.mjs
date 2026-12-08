@@ -77,7 +77,7 @@ export const LAYOUT = {
     { name: '2', start: 1010, end: 1603 },
     { name: '3', start: 1604, end: 2397 },
     { name: '4', start: 2398, end: 2975 },
-    { name: '5', start: 2976, end: 3464 }
+    { name: '5', start: 2976, end: 3506 }
   ],
   // Scenarios that run before the helper declarations and need no helpers.
   leading: { start: 175, end: 255 },
@@ -90,9 +90,9 @@ export const LAYOUT = {
   // in later shards, so they do not depend on another shard's execution.
   dialogPolicyLine: 1054,   // page.on('dialog', …accept()) installed by the reset scenario
   backupExport: { download: 1068, bytes: 1070 },  // activeBackup = the app's own export
-  phaseReportLine: 3462,  // full-suite diagnostics call; generated shards report their own phase timings
-  errorAssertLine: 3461,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
-  mainCloseStart: 3465    // `} catch (error) {` ... end of file
+  phaseReportLine: 3504,  // full-suite diagnostics call; generated shards report their own phase timings
+  errorAssertLine: 3503,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
+  mainCloseStart: 3507    // `} catch (error) {` ... end of file
 };
 
 function readSuite() {
