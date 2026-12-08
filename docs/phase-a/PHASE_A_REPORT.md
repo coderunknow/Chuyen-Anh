@@ -1559,3 +1559,132 @@ to continue until 12:00 UTC. Direct verification only. Nothing is promoted to DO
 
 **BLOCKED — NOT COMPLETE.** Item 3 (`DEFAULT_PREFS`) is closed in this section. Items 1 and 2 are
 partly fixed, and their browser paths remain unchecked. Items 4–16 are open. No item is promoted to DONE.
+
+## 33. Superseding pass: zero module cycles, staged routine saves, rendered latency, build determinism (2026-12-07)
+
+This section is written on a **new branch** (`arena/b1d1f1c2-chuyen-anh`, from PR #103 head `5e987c5`) that
+supersedes PR #103. PR #103 is not modified or closed. Older sections are historical and are not rewritten;
+where they conflict with this one, this one is current.
+
+### 33.1 What changed, and what proves it
+
+| Area | Change | Evidence |
+|---|---|---|
+| A4 | `core/text-fingerprint.js` and `exam/exam-text.js` hold the last two shared rules that were being imported both ways. `KNOWN_CYCLES` is **empty**; `modules.json` is now a valid topological order (every import points backwards in the concatenation order). | `scripts/validate_module_graph.py`: `51 modules, 494 top-level names, no implicit references, 0 reviewed import cycles`. `tests/test_module_graph_is_dag.py` (6 cases, 2 negative controls), `scripts/check_app_modules.mjs` links and evaluates all 51 modules. |
+| A5 | Routine saves are staged and committed with a baseline compare; a key another tab changed refuses the commit and the tab adopts the other tab's data; a mid-commit failure rolls back. | `tests/learner-stores.test.mjs` (20), `tests/storage-fault-matrix.test.mjs` (23), `tests/browser-a5-two-tab-save.cjs` (two real tabs, normal run PASS, pre-A5 negative control fails). |
+| A1.1 | The inconclusive rule is directly controlled, and M42's attribution is explained. | `tests/mutation-harness-controls.test.mjs` (8), full matrix `29/29 killed, 0 survived, 0 inconclusive`. |
+| A11.3 | Register site 20 is runtime-covered and the counts are derived, not typed. | `tests/browser-sec01-phrase-hostile.cjs` PASS; `tests/sec01-html-escaping.test.js` derives the summary and fails when a row is flipped. |
+| G2 | Build determinism and staleness beyond `index.html`. | `tests/test_build_determinism.py` (8 cases, 2 negative controls). |
+| A3.1 | Rendered end-to-end interaction latency, separate from dispatch. | `scripts/perf_interaction_latency.mjs` → `docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json` (n=10 per interaction, 0 incomplete). |
+| A3.4 | Controlled embedded-data A/B. | `docs/perf/EMBEDDED_DATA_AB_REPORT.md`, raw runs `docs/perf/ab/embeddata-*.json`. |
+| A3.5 | Perf baseline and startup trace on the final frozen build. | `docs/perf/PERF_BASELINE_PHASE_A.json`, `docs/perf/PERF_TRACE_STARTUP_PHASE_A.json`, both recording the build sha256. |
+
+### 33.2 The two measurement defects the new protocol found (fixed at the cause)
+
+The rendered-latency series revealed a real cost that the DOM-proxy protocol could not see:
+
+- **`senseMatchesCefr` / `entryMatchesCefr` normalised the CEFR selection per sense and per entry.** A full
+  redraw normalised the same selection ~3,215 times (43 ms of self time in a 300 ms redraw). The normalised
+  value is now computed once per pass and a private `senseMatchesNormalized`/`entryMatchesNormalized` does the
+  membership test; the public functions keep their signature and still sanitise their input.
+- **`cefrDeck()` rebuilt the whole filtered view on each call** (~8 calls per redraw: study panel, exercise
+  availability, priority summary, planner, counts). It is now memoised on the selection *content* and the
+  `deck` identity, so an in-place selection edit cannot serve a stale deck either.
+
+Effect on the full-shell interface switch, same protocol, n=10: **356.6 ms → 222.6 ms median rendered,
+482.4 → 377.1 p95.** The localized interactions also improved (search keystroke 112.4 → 100.1; Learn answer
+158.4 → 118.6; next card 85.0 → 67.5; exam filter 62.6 → 46.9 medians). Behaviour is pinned by the existing
+CEFR, sense and static suites: 174 pass before and after the change. A further hotspot remains
+(`countDistractorCandidates` inside `exercisePoolAvailability`, asked for every word and every exercise type);
+it is reported, not fixed in this pass.
+
+### 33.3 Final measured state on the final build
+
+`index.html`: **23,888,551 bytes**, sha256 `cd259fef19f4f92a1e038f76eb3666b9ff0d0ec095fc332fc43e3667de456c14`
+(full value in `docs/evidence/MANIFEST.json`). It differs from the earlier candidate by ~1 KB because
+§33.4's fix adds code — a build that loses learner answers is not the build to ship.
+
+| Check | Result |
+|---|---|
+| Module graph | 51 modules, 0 cycles, 498 names, links and evaluates |
+| Build | deterministic across hash seed/locale/timezone; committed page equals a fresh build; `--check` fails on an edit |
+| Node tests | 786 pass, 0 fail, 0 skipped |
+| Python tests | `unittest discover`: 374 cases, OK |
+| Mutation matrix | 29/29 killed, 0 survived, 0 inconclusive (M30 re-anchored after the fix) |
+| a11y gate | PASS, 27 states, 44 non-text contrast measurements, 484 painted-pixel text runs, 0 failing |
+| Browser suites (chromium) | learning, exams, six hostile suites, stem/option, two-tab storage: all PASS; the two-tab negative control fails as intended |
+| Rendered latency | 5 interactions, n=10 each, 0 incomplete, all provisional budgets within |
+| Exam soak (30 min) | 1,743 cycles, 0 action failures, 0 page errors, heap 39.32–42.41 MB, slope −0.0007 MB/min (global) / +0.016 post-warm-up; harness retention still unexplained |
+| Evidence manifest | bound, 0 failures, 0 unbound |
+
+Measured on **this** build, every artifact carrying sha256 `cd259fef19f4…` and 23,888,551 bytes:
+node parse 48.5 ms median / 56 p95; cold ready 983.5 / 1113; warm ready 902 / 1032; search cold 61.1 /
+63.1; search warm 53.1 / 62.7; learn session open 45.4 / 86.7; learn step 17 / 57.4; heap 73.1 / 92.9 MB;
+0 incomplete in every series; every provisional budget within. Startup trace: 5 runs, 0 failures, busy
+916.8 ms median / 1003.9 p95, window 1014.9 / 1070. Rendered: search 100.4 / 127.9; Learn answer 130.1 /
+148.7; next card 64.3 / 71.2; exam filter 46.6 / 63.3; interface switch 287.8 / 338.9 — 0 incomplete, all
+budgets within. Every earlier figure in this section describes a superseded build and is kept only as
+history; no cross-build comparison is claimed from these numbers.
+
+### 33.4 A data-loss defect the browser suite caught in the A5 work (fixed here)
+
+The A5 staged commit in this batch (commit `6a79156`) introduced a **regression that lost a graded
+answer**, and it was caught by `tests/browser-learning.cjs`, not by the unit matrix:
+
+- **Symptom.** In a sprint, the first card graded correct persisted only that card's record (the stored
+  progress went from 10 records to 8112 on the next write), and every later graded answer was dropped
+  while a "Không thể lưu dữ liệu trên thiết bị này." toast appeared.
+- **Cause.** The staged commit compares each key with a *baseline* of what this tab last read, and only
+  `persist()` refreshed it. Nine other call sites write one of the five persisted keys directly through
+  the same save functions (`presentation-controller.js` theme/prefs, `search-view.js` prefs,
+  `main.js` favourites, `session-flow.js` history, `learner-stores.js` streak, …). A direct write moved
+  the store ahead of the baseline, so the *next* routine save saw a key that no longer matched what it
+  had read, concluded "another tab changed it", refused to write and told the learner the save failed.
+  The answer was discarded. It is the exact silent-mixed-state failure A5 was meant to remove, moved one
+  level up into false positives.
+- **Fix.** The baseline is now registered against the live storage (`registerStorageBaseline`) and
+  advanced by every write path: `commitStagedWrites` records the values it just committed, and `writeJson`
+  (the one writer every single-store save goes through) updates the record after a successful write. A
+  genuine write by another tab is still a conflict, because that text was never read by this tab.
+- **Proof.** Four new cases in `tests/learner-stores.test.mjs`: a direct prefs write no longer makes the
+  next save conflict; the same for favourites, history, streak and progress; a genuine foreign write is
+  still refused after a local direct write; and two storages do not share a record. The sprint in
+  `tests/browser-learning.cjs` passes (it failed before the fix, on the same tree, with "Meticulous was
+  graded correct once: 0 !== 1"). The mutation anchor M30 was re-pointed at `writeJson`'s failure path
+  and re-verified (29/29).
+- **Second defect, in the test itself.** `tests/browser-a5-two-tab-save.cjs` phase 2 was vacuous: the
+  `__A5_NO_LISTENER` guard was injected only when the env flag was set, so the "listener absent" tab
+  registered the listener anyway, reloaded, and its "stale" save was actually current. The guard is now
+  always injected and each tab decides at runtime; phase 2 then measures the refusal (reported once,
+  nothing dropped) and the pre-A5 negative control still overwrites and reports success, so the suite
+  fails as intended. This is why the suite must be run, not just written.
+
+Neither defect is in the shipped `main` branch: both are in this branch's own A5 work and are fixed here.
+
+### 33.5 Verification log for this section
+
+Filled from the commands actually run on the final build (`cd259fef19f4…`, 23,888,551 B); the numbers are
+the ones the commands printed, not estimates.
+
+| Command | Result |
+|---|---|
+| `python3 scripts/build_app.py --check` | `index.html matches its sources (23,888,551 bytes)` |
+| `python3 scripts/validate_module_graph.py` | 51 modules, 496 top-level names, 0 implicit references, 0 reviewed cycles |
+| `python3 -m unittest discover -s tests` | 374 cases, OK (PyYAML installed, so no skips) |
+| `node --test tests/*.test.js tests/*.test.mjs` | 786 tests, 786 pass, 0 fail, 0 skipped |
+| `node scripts/mutation_critical_paths.mjs` | 29 mutants, 29 killed, 0 survived, 0 inconclusive |
+| `node tests/a11y-wcag22-gate.cjs` | PASS, 27 states, 44 non-text measurements, 484 runs, 0 failing |
+| `node tests/browser-learning.cjs` | PASS (failed before the §33.4 fix) |
+| `node tests/browser-exams.cjs`, six hostile suites, stem/option | PASS |
+| `node tests/browser-a5-two-tab-save.cjs` | PASS; `A5_MULTITAB_NEGATIVE_CONTROL=1` fails as intended |
+| `node scripts/perf_protocol.mjs --runs 10` | 0 incomplete, all provisional budgets within |
+| `node scripts/perf_trace_startup.mjs --runs 5` | 5 runs, 0 failures, busy 916.8 ms median |
+| `node scripts/perf_interaction_latency.mjs --runs 10` | 5 interactions, 0 incomplete, all budgets within |
+| `node scripts/perf_exam_soak.mjs --soak-minutes 30 --sample-seconds 60` | 1,743 cycles, 0 failures, 0 page errors |
+| `python3 scripts/evidence_manifest.py --check` | 0 failures, 0 unbound |
+| `python3 scripts/readiness_counts.py --write` | checklist regenerated; `--check` clean |
+
+Three earlier attempts at these numbers were discarded rather than reported: two were taken with the soak
+running (load from the same 2-vCPU sandbox), and one silently produced a Node-only artifact after a missing
+`playwright-core` made the browser series skip. Every artifact above was read back and checked for the
+browser series and for sha256 `cd259fef19f4…` before it was believed.

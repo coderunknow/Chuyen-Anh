@@ -1,5 +1,5 @@
 import { loadLanguage, readJson } from '../core/state-and-storage.js';
-import { isArchivedEntry } from '../domain/answer-guards.js';
+import { isArchivedEntry } from '../domain/archive-tags.js';
 import { loadCefrSelection, saveCefrSelection } from '../domain/cefr.js';
 import { loadPhraseProgress } from '../domain/phrases.js';
 import { SESSION_SIZES, STUDY_STORAGE_KEYS } from '../domain/study-config.js';

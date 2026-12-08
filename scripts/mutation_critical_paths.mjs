@@ -82,7 +82,8 @@ export const MUTANTS = [
 
   // ---- Persistence, storage failure and staged writes (index.html)
   { id: 'M30', area: 'persistence', file: 'index.html', attacks: 'a failed write is reported as success',
-    from: "    storage.setItem(key, JSON.stringify(value));\n    return true;\n  } catch {\n    return false;", to: "    storage.setItem(key, JSON.stringify(value));\n    return true;\n  } catch {\n    return true;", killers: [CRITICAL, PERSIST] },
+    // writeJson's failure path (the one JSON writer every store goes through).
+    from: "  } catch {\n    return false;\n  }\n  // Keep a live tab's concurrency record current", to: "  } catch {\n    return true;\n  }\n  // Keep a live tab's concurrency record current", killers: [CRITICAL, PERSIST] },
   { id: 'M31', area: 'persistence', file: 'index.html', attacks: 'corrupt stored JSON returned raw instead of falling back',
     from: 'return raw ? JSON.parse(raw) : fallback;', to: 'return raw ? raw : fallback;', killers: [CRITICAL, PERSIST, STATIC] },
   { id: 'M32', area: 'persistence', file: 'index.html', attacks: 'staged-write preflight probe margin removed (tight quota is not detected before writing)',
@@ -131,19 +132,30 @@ function copyWorkspace() {
 // module-load failure in the mutated file) is a LOAD FAILURE: the mutant is
 // inconclusive, not killed. This is the same rule as scripts/mutation_ds1.mjs
 // (CR-SR5-3), which had to be fixed after load-breaking mutants counted as kills.
-function runKillers(root, killers) {
+// Classify one killer run from its exit status and output. Exported with the harness so the two
+// rules below have direct negative controls in tests/mutation-harness-controls.test.mjs, instead of
+// being verified only by a mutation run that happens not to produce them.
+export function classifyKillerRun({ file, status, stdout = '', stderr = '' }) {
+  if (status === 0) return { verdict: 'green' };
+  const output = `${stdout}\n${stderr}`;
+  // A real failure has at least one "not ok" entry named after a test. A load failure (SyntaxError,
+  // a missing export, a module that throws on evaluation) is reported as one "not ok" entry named
+  // after the file itself, with no test inside it.
+  const notOk = [...output.matchAll(/^\s*not ok \d+ - (.+)$/gm)].map(match => match[1].trim());
+  if (notOk.some(name => name !== file)) return { verdict: 'killed' };
+  // Rule: a non-zero exit with NO failing test is inconclusive, never a kill. This catches both a
+  // load failure and a run that produced no test results at all (a crash, a timeout, an empty file).
+  return { verdict: 'inconclusive', reason: notOk.length ? 'load-failure' : 'no-test-results' };
+}
+
+export function runKillers(root, killers, runner = spawnSync) {
   const failing = [];
   const loadFailures = [];
   for (const file of killers) {
-    const result = spawnSync(process.execPath, ['--test', file], { cwd: root, encoding: 'utf8', timeout: 600000, env: { ...process.env, NODE_PATH: process.env.NODE_PATH || '' } });
-    if (result.status === 0) continue;
-    // A load failure is reported by node:test as one "not ok" entry named after
-    // the file itself, with no test inside it. A real failure has at least one
-    // "not ok" entry named after a test.
-    const output = `${result.stdout || ''}\n${result.stderr || ''}`;
-    const notOk = [...output.matchAll(/^\s*not ok \d+ - (.+)$/gm)].map(match => match[1].trim());
-    if (notOk.some(name => name !== file)) failing.push(file);
-    else loadFailures.push(file);
+    const result = runner(process.execPath, ['--test', file], { cwd: root, encoding: 'utf8', timeout: 600000, env: { ...process.env, NODE_PATH: process.env.NODE_PATH || '' } });
+    const verdict = classifyKillerRun({ file, status: result.status, stdout: result.stdout, stderr: result.stderr });
+    if (verdict.verdict === 'killed') failing.push(file);
+    else if (verdict.verdict === 'inconclusive') loadFailures.push(file);
   }
   return { failing, loadFailures };
 }

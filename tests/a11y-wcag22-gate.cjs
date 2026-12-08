@@ -17,7 +17,7 @@
 //     gate cannot pass because the probe is broken.
 // It does NOT prove WCAG conformance. Screen-reader output, focus-appearance
 // (2.4.11) against every theme, and device behaviour are verified manually and
-// recorded in docs/v1.1.0-phase-a/ACCESSIBILITY_VERIFICATION.md.
+// recorded in docs/phase-a/ACCESSIBILITY_VERIFICATION_PLAN.md.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -211,7 +211,14 @@ function focusProbe() {
     if (legacy) { const p = legacy[1].split(',').map(parseFloat); return p.length > 3 ? p[3] : 1; }
     return 1;
   };
-  const solid = c => alphaOf(c) > 0;
+  // A shadow that is present only while focused is a real indicator; a decorative shadow that is
+  // identical when the control is blurred is not. The extracted colours must also be opaque: a
+  // transparent or nearly-transparent ring is not a visible indicator, however large its blur.
+  const shadowAlpha = shadow => {
+    const colours = String(shadow).match(/rgba?\([^)]*\)|color\([^)]*\)/g) || [];
+    return colours.length ? Math.max(...colours.map(alphaOf)) : 0;
+  };
+  const solid = c => alphaOf(c) > 0.1;
   const outlineOk = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2 && solid(cs.outlineColor);
   let shadowOk = false;
   if (cs.boxShadow !== 'none') {
@@ -219,10 +226,10 @@ function focusProbe() {
     el.blur();
     const idleShadow = getComputedStyle(el).boxShadow;
     el.focus({ preventScroll: true });
-    shadowOk = focusedShadow !== idleShadow;
+    shadowOk = focusedShadow !== idleShadow && shadowAlpha(focusedShadow) > 0.1;
   }
   const key = `${el.tagName}#${el.id}.${String(el.className).split(' ')[0]}|${(el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 30)}`;
-  return { key, visibleFocus: outlineOk || shadowOk };
+  return { key, visibleFocus: outlineOk || shadowOk, outline: outlineOk ? `${cs.outlineWidth} ${cs.outlineColor}` : null, shadow: shadowOk };
 }
 
 async function main() {
@@ -269,6 +276,28 @@ async function main() {
         const good = await page.evaluate(focusProbe);
         await page.close();
         found['focus-indicator'] = bad.visibleFocus === false && good.visibleFocus === true;
+      }
+      // Two more known-bad focus styles: a fully transparent outline (invisible however wide) and
+      // an unchanged decorative shadow (identical focused and blurred). Both must be rejected, and
+      // a shadow that appears only on focus must be accepted.
+      {
+        const page = await browser.newPage({ viewport: { width: 600, height: 300 } });
+        await page.setContent('<html lang="en"><head><title>focus colour control</title></head><body><main>'
+          + '<button id="transparent" style="outline:3px solid rgba(0,0,0,0);outline-offset:2px;border:0;box-shadow:none">A</button> '
+          + '<button id="decorative" style="outline:none;border:0;box-shadow:0 1px 2px rgba(0,0,0,0.2)">B</button> '
+          + '<button id="appearing" class="appearing" style="outline:none;border:0">C</button>'
+          + '<style>#appearing:focus-visible,#appearing:focus{box-shadow:0 0 0 3px #0b5fff}</style>'
+          + '</main></body></html>');
+        await page.focus('#transparent');
+        const transparent = await page.evaluate(focusProbe);
+        await page.focus('#decorative');
+        const decorative = await page.evaluate(focusProbe);
+        await page.focus('#appearing');
+        const appearing = await page.evaluate(focusProbe);
+        await page.close();
+        found['focus-transparent-outline'] = transparent.visibleFocus === false;
+        found['focus-decorative-shadow'] = decorative.visibleFocus === false;
+        found['focus-appearing-shadow'] = appearing.visibleFocus === true;
       }
       // Known-bad non-text contrast: a transparent border is no boundary at all and must fail 1.4.11.
       {

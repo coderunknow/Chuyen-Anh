@@ -14,7 +14,7 @@
 // The learning algorithm is untouched: grading calls updateProgress and streakCountsAnswer exactly as the
 // card path does, and the match selection rules are applyMatchSelection. Pure helpers (shuffle, the prompt
 // masking) are imported; only state and callbacks are injected.
-import { maskAnswerInPrompt } from '../domain/answer-guards.js';
+import { maskAnswerInPrompt } from '../domain/masks.js';
 import { applyMatchSelection, streakCountsAnswer } from '../domain/grading.js';
 import { shuffle, updateProgress } from '../domain/scheduler.js';
 import { remainingSeconds } from '../domain/timer-and-progress.js';

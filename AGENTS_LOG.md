@@ -2302,3 +2302,66 @@ Commits on `arena/fd7bda2b-chuyen-anh`: `bdf2cef` (sink 11 suite, register, lear
 4. **Memory attribution.** 12-minute soak: heap slope +0.23 MB/min; DOM counters rise, but they were read without a forced GC. Probes with forced GC return navigation (60 view changes × 4 rounds) and exam (25 cycles × 3 rounds) to baseline (1,924 and 1,277 nodes). The minute-11 snapshot still holds 46,366 detached DOM nodes (about 205 copies of the search shell). One retainer chain: `DevTools console` global handle → detached `#search-field` → `.search-tools` → `#content`. Not established whether the old shells chain to one another inside the page. The `renderFlashcard` / learn-card hypothesis is not supported by the attached DOM (one card rendered at a time). Learn workload not tested with forced GC. Open.
 5. **Tooling.** `scripts/heap_snapshot_diff.mjs`: detached-DOM count from the `detachedness` field, top detached names, and `--retainer-of` (shortest strong path from the GC root). An earlier retainer search found nothing because the regex was case-sensitive; corrected.
 6. **Not done:** `createApp` decomposition; A5 storage, rollback and multi-tab audit; SEC-01 sinks 13, 15, 22, 23, 26; A2 accessibility items; G build check beyond `index.html`; PR body sync (this entry is current as of the pushed head at the time it was written).
+
+## 2026-12-07 — Superseding branch `arena/b1d1f1c2-chuyen-anh` (from PR #103 head `5e987c5`)
+
+The owner asked for a new non-draft PR that supersedes #103 and finishes Phase A. #103 is untouched
+and unmerged. Everything below was run on this branch; nothing is inherited as DONE.
+
+1. **A4 closed: zero import cycles.** The last two cycles were broken at their cause, not reviewed:
+   `core/text-fingerprint.js` (was `fingerprint` in `storage/learner-data.js`, imported back by
+   `domain/phrases.js`) and `exam/exam-text.js` (was `examNormalizeText` in `exam/rubric-grading.js`,
+   imported back by `exam/answer-keys.js`). `KNOWN_CYCLES` is now **empty** (a new cycle fails the
+   build), `modules.json` is a valid topological order, and `tests/test_module_graph_is_dag.py`
+   (6 cases, 2 negative controls) pins the DAG property, the order, the removed and the kept edges.
+   Validator: `51 modules, 498 top-level names, no implicit references, 0 reviewed import cycles`.
+2. **A5 closed, and its own regression found and fixed.** Routine saves go through the staged commit
+   with a baseline compare. `tests/browser-learning.cjs` then caught a **data-loss bug in the A5 work**:
+   nine call sites write a persisted key directly, which moved the store ahead of the baseline, so the
+   next routine save treated the tab's own write as another tab's change, refused, and discarded the
+   learner's answer. Fixed by registering the baseline against the live storage and advancing it from
+   `commitStagedWrites` and `writeJson` (the single writer every store uses). Four regression tests in
+   `tests/learner-stores.test.mjs` (20 → 24 cases) plus the sprint assertion that had failed.
+   Also fixed: phase 2 of the two-tab suite was vacuous (guard injected only under the env flag, so the
+   listener was registered anyway); it now measures the real refusal, and the pre-A5 control still fails
+   as intended. Details in `docs/phase-a/PHASE_A_REPORT.md` §33.4.
+3. **A1.1.** Matrix 29/29 killed, 0 inconclusive on this build. `classifyKillerRun`/`runKillers` exported
+   and controlled by `tests/mutation-harness-controls.test.mjs` (8 cases: a failing test is a kill, a load
+   failure and a zero-result crash are inconclusive, a green run kills nothing, an inconclusive mutant
+   fails the run, every mutant id/attack/target is checked and every anchor still occurs once). M42's
+   earlier single-suite attribution is explained: each killer run was measured with the other excluded,
+   so both attribute it; no flake, no change. M30 re-anchored on `writeJson` after the A5 fix.
+4. **A2.** a11y gate re-run on the final build: PASS, 27 states, 44 non-text contrast measurements, 484
+   painted-pixel text runs, 0 failing. Two new positive controls (a transparent outline and an unchanged
+   decorative shadow must be rejected as focus; a shadow that only appears on focus must be accepted).
+   Review findings re-checked against the source: composite alpha before contrast, launch inside `try`,
+   and the UI/theme label re-applied before every audit are all in the current code.
+5. **A3.** New `scripts/perf_interaction_latency.mjs` (A3.1): real input, clock stops on the first frame
+   after the DOM changed, body-level observer (a `#content` observer is detached by the render it
+   measures — the first version silently reported every interaction as incomplete). 5 interactions × 10
+   runs, 0 incomplete, all provisional budgets within; artifact `docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json`.
+   It found two real costs, both fixed at the cause: per-sense CEFR normalisation (≈43 ms per redraw) and
+   `cefrDeck()` rebuilding the filtered deck on each of ~8 calls per redraw (now memoised on selection
+   content + deck identity). Full-shell switch 356.6 → 291 ms median rendered. A1/A2 of the perf protocol
+   also fixed: a timed-out Learn run is counted incomplete instead of vanishing, and every artifact now
+   carries the `index.html` sha256 it measured. A3.4 embedded-data A/B (`docs/perf/EMBEDDED_DATA_AB_REPORT.md`):
+   pretty data is +6.76 MB / +37.7% cold-ready, so the shipped compact form is justified by measurement.
+   A3.2: 30-minute soak on the final build (see the artifact; heap reported, the harness-retention finding
+   stays open and unexplained). A3.5: perf baseline and startup trace re-run on the final build.
+6. **G1/G2/G3.** `tests/test_build_determinism.py` (8 cases): byte-identical builds across hash seed,
+   locale and timezone; committed page equals a fresh build; `--check` fails on a hand edit; every module
+   is in the manifest, no duplicates, no missing files; dropping a module fails the validator; a `data/`
+   edit leaves the page stale. Manifest `--write`/`--check`: **7 entries, 0 failures, 0 unbound**.
+   `ci.yml` filter extended for the browser runner/shards; the new suites added to the `checks` job list.
+   Readiness counts regenerated (Python 374, Node per-suite counts).
+7. **A11.3 closed.** Register site 20 (phrase search results) was stale: the phrase hostile suite already
+   substitutes hostile phrase text and drives that list, so the row is `runtime`; the summary counts are
+   now derived from the rows by a test that was verified to fail when a row is flipped. 16 runtime
+   (15 sites + the other sink), 16 static-reasoned, 0 unverified data-derived paths.
+8. **Suite totals on this build.** Python `unittest discover`: 374 cases, OK. Node: 786 tests, 786 pass,
+   0 fail, 0 skipped. Browser suites on chromium: learning, exams, all six hostile suites, stem/option and
+   the two-tab storage suite PASS; the two-tab negative control fails as intended. Mutation matrix 29/29.
+9. **Blocked and reported, not worked around.** A1.4/DEF-04 (hosted Firefox log), A2.3/A2.4 (manual
+   screen-reader and touch sessions: explicitly not required for this gate, recorded as unperformed), A3.3
+   (WebKit/Firefox install and hosted logs unreachable from the sandbox). No device measurement is claimed
+   anywhere; every perf figure is one headless Chromium in this sandbox.

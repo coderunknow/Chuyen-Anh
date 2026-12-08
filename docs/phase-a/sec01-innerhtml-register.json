@@ -294,7 +294,7 @@
       "classification": "escaped",
       "sources": "phrase results: phrase, type, meaning, state escaped",
       "trust": "shipped-data",
-      "verification": "runtime (query path only): browser-hostile-input.cjs drives hostile phrase queries; phrase text itself is not substituted"
+      "verification": "runtime: tests/browser-sec01-phrase-hostile.cjs serves a copy whose B2 phrase P004 has hostile text in phrase, meaning, usage and pattern, drives the phrase search results, and checks the payload is inert and quoted as text. The same suite covers sinks 22 and 23 with the same fixture; its negative control (escapeHtml disabled) fails with 'a payload executed'."
     },
     {
       "id": 21,
@@ -601,6 +601,6 @@
     "runtimeVerified": 16,
     "staticNotRuntime": 0,
     "staticReasoned": 16,
-    "note": "runtimeVerified (sites and the one other sink): a browser test drives the sink with a hostile payload and checks inertness and text. staticNotRuntime: classified by reading; no test drives it; these are NOT claimed as runtime-covered. staticReasoned: constant, numeric, or fixed-copy markup with no learner or stored text in it. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
+    "note": "runtimeVerified counts 15 innerHTML sites plus the 1 other sink (outerHTML): a browser test drives each with a hostile payload and checks inertness and text. Site 20 (phrase search results) is covered by the same phrase fixture as 22/23. staticReasoned (16): constant, numeric, or fixed-copy markup with no learner or stored text in it; these are NOT claimed as runtime-covered. staticNotRuntime (0): no data-derived sink is left unverified. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
   }
 }

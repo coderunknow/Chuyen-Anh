@@ -1,7 +1,7 @@
 // SEC-01: hostile-string tests for the exported HTML renderers.
 //
 // index.html builds markup with template literals in 31 `innerHTML` sites. The
-// audit classifies each one (docs/phase-a/SEC01_INNERHTML_CLASSIFICATION.md). The
+// register classifies each one (docs/phase-a/sec01-innerhtml-register.json). The
 // exported helpers below are the ones that interpolate vocabulary, exam or
 // learner-entered text, so they are the places where an unescaped value could
 // become live markup. Each test feeds hostile strings and asserts that the
@@ -178,6 +178,32 @@ test('SEC-01 register: negative control, an unclassified or changed site breaks 
   assert.notEqual(registerMismatch(sites.slice(1)), null, 'removed site');
   const changed = sites.map((site, index) => (index === 4 ? { ...site, anchor: site.anchor + ' ' } : site));
   assert.notEqual(registerMismatch(changed), null, 'changed anchor');
+});
+
+test('SEC-01 register: the verification summary is derived from the sites, not typed by hand', () => {
+  // The summary used to be hand-maintained, so it could claim a site was runtime-verified
+  // when its row still said "query path only". Every count is now recomputed here from the
+  // per-site verification strings: a row that changes wording without changing the summary
+  // (or the reverse) fails.
+  const runtime = register.sites.filter(site => /^runtime/.test(site.verification));
+  const staticReasoned = register.sites.filter(site => /^static:/.test(site.verification));
+  const staticNotRuntime = register.sites.filter(site => /^static \(not runtime\)/.test(site.verification));
+  const summary = register.verificationSummary;
+  assert.equal(runtime.length + staticReasoned.length + staticNotRuntime.length, register.sites.length,
+    'every site has an explicit runtime/static verdict');
+  assert.equal(summary.innerHtmlSites, register.sites.length);
+  assert.equal(summary.runtimeVerified, runtime.length + register.otherSinks.length,
+    'runtimeVerified counts the runtime innerHTML sites plus the other sinks');
+  assert.equal(summary.staticReasoned, staticReasoned.length);
+  assert.equal(summary.staticNotRuntime, staticNotRuntime.length);
+  assert.equal(summary.staticNotRuntime, 0, 'no data-derived sink may be left unverified');
+  // A data-bearing site must name the test that drives it, and a static one must say why.
+  for (const site of runtime) {
+    assert.match(site.verification, /browser|tests\//, `site ${site.id} claims runtime coverage but names no test`);
+  }
+  for (const site of staticReasoned) {
+    assert.match(site.verification, /^static:/, `site ${site.id} must state its static reason`);
+  }
 });
 
 test('SEC-01 static: every other HTML-injecting API is listed and classified in the register', () => {

@@ -1,25 +1,9 @@
 import { MODES } from '../core/constants.js';
-import { normalize } from '../core/state-and-storage.js';
-import { maskAnswerInPrompt } from './answer-guards.js';
+import { maskAnswerInPrompt } from './masks.js';
+import { meaningSegments, normalizeTyped } from '../core/typed-text.js';
+import { isUnambiguousMatchGroup } from './study-plan.js';
 
 /* --------------------------- matching selection --------------------------- */
-
-// A board is playable only when every word and every meaning on it is
-// distinct after the app's answer-text normalization. The planner enforces
-// this while grouping; the predicate states the invariant for tests.
-export function isUnambiguousMatchGroup(items) {
-  const words = new Set();
-  const meanings = new Set();
-  for (const item of Array.isArray(items) ? items : []) {
-    const entry = item?.vocab || item;
-    const wordKey = normalize(entry?.word);
-    const meaningKey = normalize(entry ? maskAnswerInPrompt(entry.meaning, entry.word) : '');
-    if (!wordKey || !meaningKey || words.has(wordKey) || meanings.has(meaningKey)) return false;
-    words.add(wordKey);
-    meanings.add(meaningKey);
-  }
-  return true;
-}
 
 // The matching board's selection contract, as one pure transition so the
 // grading rule can be tested without a browser:
@@ -68,28 +52,14 @@ export function applyMatchSelection(state, side, id) {
 
 /* ------------------------------ typed grading ----------------------------- */
 
-export const TYPED_TRIM_EDGES = /^[\s"'“”‘’«»().,;:!?¡¿\-–—]+|[\s"'“”‘’«»().,;:!?¡¿\-–—]+$/gu;
-
-// Case and whitespace are normalized; Vietnamese diacritics are NOT removed,
-// because "mã" and "ma" are different answers.
-export function normalizeTyped(value, { foldDiacritics = false } = {}) {
-  let text = String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
-  text = text.replace(TYPED_TRIM_EDGES, '').trim();
-  if (foldDiacritics) {
-    text = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd');
-  }
-  return text.toLowerCase();
-}
-
-// A Vietnamese gloss may list several senses ("tỉ mỉ, kỹ lưỡng"). Each sense is
-// an accepted answer in its own right; this is a deterministic reading of the
-// recorded gloss, not an invented synonym.
-export function meaningSegments(meaning) {
-  return String(meaning ?? '')
-    .split(/[,;/|]/)
-    .map(part => part.trim())
-    .filter(Boolean);
-}
+// The typed-answer text contract lives in core/typed-text.js so the question generator, the
+// grading path and the leakage guards can share one copy without importing each other in a
+// cycle. Re-exported here so every existing import site keeps the same name.
+export { TYPED_TRIM_EDGES, normalizeTyped, meaningSegments } from '../core/typed-text.js';
+// The matching-board invariant moved to domain/study-plan.js, which already owns the planner that
+// enforces it; reaching it through question-builder.js closed a cycle. It is imported for the
+// local use above and re-exported so the published surface is unchanged.
+export { isUnambiguousMatchGroup } from './study-plan.js';
 
 export function acceptedTypedAnswers(question) {
   if (!question) return [];
@@ -157,6 +127,36 @@ export function gradeTypedAnswer(question, answer, { vocabulary = [] } = {}) {
     if (ambiguous) return { status: 'ambiguous', correct: false, given, expected, requiresSelfAssessment: true };
   }
   return { status: 'incorrect', correct: false, given, expected, mismatch: describeMismatch(given, canonical) };
+}
+
+// One grading entry point for every mode, so the UI never re-implements the
+// rules: option ids for the two multiple-choice modes and the matching board,
+// normalized typed comparison for the two productive modes, self-assessment for
+// flashcards and cloze-as-selection for the context mode.
+export function gradeAnswer(question, answer, { vocabulary = [] } = {}) {
+  if (!question) return { status: 'empty', correct: false, expected: '' };
+  if (question.mode === MODES.SPELLING || question.mode === MODES.FILL_VI) {
+    return gradeTypedAnswer(question, answer, { vocabulary });
+  }
+  if (question.mode === MODES.FLASHCARD) {
+    if (answer === null || answer === undefined) return { status: 'empty', correct: false, expected: question.answer };
+    return {
+      status: answer === true ? 'correct' : 'incorrect',
+      correct: answer === true,
+      expected: question.answer,
+      selfAssessed: true
+    };
+  }
+  const option = question.options?.find(candidate => candidate.id === answer);
+  return {
+    status: option?.correct ? 'correct' : 'incorrect',
+    correct: Boolean(option?.correct),
+    expected: question.answer
+  };
+}
+
+export function checkAnswer(question, answer) {
+  return gradeAnswer(question, answer).correct;
 }
 
 export function describeMismatch(given, expected) {

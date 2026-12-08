@@ -1,6 +1,6 @@
 import { escapeHtml, normalize } from '../core/state-and-storage.js';
 import { EXAM_ANSWER_STATUSES, EXAM_CONFIDENCE_LEVELS, EXAM_PAPER_QUESTION_LIMIT, EXAM_SOURCE_STATUSES, examInlineMarkdown, examPlain, examStableHash } from './archive.js';
-import { examNormalizeText } from './rubric-grading.js';
+import { examNormalizeText } from './exam-text.js';
 
 export function splitExamTableRow(line) {
   const source = String(line ?? '').trim().replace(/^\|/, '').replace(/\|$/, '');

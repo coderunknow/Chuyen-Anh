@@ -294,3 +294,106 @@ test('A5 negative control: a probe that overwrites an occupied key is caught by 
   assert.notEqual(store.data.get('__chuyen-anh.import.probe'), 'USER-OWNED-VALUE',
     'the control shows an unsafe probe destroys a user-owned value, which the real commit must never do');
 });
+
+// ---------------------------------------------------------------------------------------------
+// A5: the routine save path (learner-stores.js persist) runs through the same commit.
+//
+// Before this batch, persist() wrote five keys with five independent setItem calls: a quota
+// refusal or another tab's write between them left a mixed store and, on a refusal, the caller
+// was told the save failed while four keys had in fact moved. These tests drive the real
+// controller against the same faulting store, so the routine path is covered by the matrix and
+// not only the importer's staged one.
+
+const { createLearnerStores } = await import(pathToFileURL(
+  path.join(here, '..', 'src', 'app', 'app', 'learner-stores.js')).href);
+const { STORAGE_KEYS } = storageModule;
+
+function learnerState() {
+  const values = {
+    progress: { w1: { id: 'w1', correctCount: 1 } },
+    prefs: { sessionSize: 20 },
+    favorites: new Set(['w1']),
+    history: [],
+    streak: { current: 1, longest: 1, lastDate: '2026-12-07' },
+    studyConfig: {}, cefrSelection: {}, flagged: new Set(), theme: 'system', seenBadges: [],
+    presentation: {}, phraseProgress: {}, language: 'vi'
+  };
+  const state = {};
+  for (const name of Object.keys(values)) {
+    Object.defineProperty(state, name, { get: () => values[name], set: value => { values[name] = value; }, enumerable: true });
+  }
+  return state;
+}
+
+function persistController(store) {
+  const notices = [];
+  const stores = createLearnerStores({
+    storage: store,
+    state: learnerState(),
+    derived: { familyHeadOf: new Map(), vocabulary: [], validIds: new Set(['w1']) },
+    notifyFailure: message => notices.push(message)
+  });
+  return { stores, notices };
+}
+
+test('A5 routine save (quota): a refusal at every position never leaves a mixed store', () => {
+  // Sweep the refusal across the whole batch: for each position, either the save reports true
+  // and all five keys hold the new payloads, or it reports false and the store is byte-identical
+  // to the prior snapshot.
+  for (let nth = 1; nth <= 6; nth += 1) {
+    const store = makeStore({ [STORAGE_KEYS.progress]: '{"prior":true}' });
+    const { stores, notices } = persistController(store);
+    const before = store.snapshot();
+    store.faults.push({ op: 'set', nth });
+    const result = stores.persist();
+    if (result === true) {
+      assert.equal(notices.length, 0, `nth=${nth}: success reports no failure`);
+      for (const key of Object.values(STORAGE_KEYS)) assert.ok(store.data.has(key), `nth=${nth}: ${key} written`);
+    } else {
+      assert.equal(result, false, `nth=${nth}: a refusal is reported as false`);
+      assert.equal(notices.length, 1, `nth=${nth}: exactly one message`);
+      assert.equal(store.data.get(STORAGE_KEYS.progress), before.get(STORAGE_KEYS.progress),
+        `nth=${nth}: the prior value survives`);
+      for (const [key, value] of before) assert.equal(store.data.get(key), value, `nth=${nth}: ${key} unchanged`);
+      for (const key of Object.values(STORAGE_KEYS)) {
+        if (!before.has(key)) assert.equal(store.data.has(key), false, `nth=${nth}: ${key} was not created`);
+      }
+    }
+  }
+});
+
+test('A5 routine save (quota): a store too small for the batch refuses before writing anything', () => {
+  const store = makeStore({ [STORAGE_KEYS.progress]: '{"prior":true}' }, { quota: 4096 });
+  const { stores, notices } = persistController(store);
+  const before = store.snapshot();
+  assert.equal(stores.persist(), false);
+  assert.equal(notices.length, 1);
+  assert.deepEqual([...store.data.entries()].sort(), [...before.entries()].sort(), 'store unchanged');
+});
+
+test('A5 routine save (concurrency): a key another tab wrote after the snapshot is not overwritten', () => {
+  const store = makeStore();
+  const { stores, notices } = persistController(store);
+  assert.equal(stores.persist(), true, 'a first save establishes this tab as the writer');
+  store.data.set(STORAGE_KEYS.streak, '{"current":9,"longest":9,"lastDate":"2026-12-08"}');
+  assert.equal(stores.persist(), false, 'the stale second save is refused');
+  assert.equal(notices.length, 1);
+  assert.equal(store.data.get(STORAGE_KEYS.streak), '{"current":9,"longest":9,"lastDate":"2026-12-08"}',
+    'the other tab keeps its value');
+});
+
+test('A5 routine save (unreadable store): a store whose reads throw is reported, not written blind', () => {
+  const store = makeStore();
+  const { stores, notices } = persistController(store);
+  assert.equal(stores.persist(), true, 'a readable store saves normally');
+  // From here every read fails. The save must refuse and say so, and it must not write blind:
+  // a store that cannot be read cannot be compared, so nothing may be written at all.
+  store.getItem = () => { throw new Error('blocked'); };
+  const before = store.snapshot();
+  const mark = store.log.length;
+  assert.equal(stores.persist(), false);
+  assert.equal(notices.length, 1, 'the learner is told once');
+  assert.deepEqual([...store.data.entries()].sort(), [...before.entries()].sort(), 'nothing was written');
+  const writes = store.log.slice(mark).filter(([op]) => op !== 'get');
+  assert.deepEqual(writes, [], 'no setItem or removeItem was attempted against an unreadable store');
+});

@@ -9,13 +9,17 @@ sandbox has no assistive technology and no touch device. Nothing here is a claim
 | Layer | Tool and file | What it covers | What it cannot cover |
 |---|---|---|---|
 | Structure, names, roles, ARIA, keyboard reachability | axe-core 4.14.0 via `tests/a11y-wcag22-gate.cjs` (Chromium 158, CI job `accessibility`) | WCAG 2.2 AA rules axe decides; 27 UI states | announcements, reading order by speech, focus behaviour under AT |
-| Colour contrast on painted pixels | `tests/a11y-rendered-contrast.cjs` (`f4eed7f`) | every `color-contrast` node axe leaves undecidable (gradients, translucency), scored from the worst painted pixel behind each text run | text over images or video (none in the app); hover and focus states not in the 27 |
+| Colour contrast on painted pixels | `tests/a11y-rendered-contrast.cjs` | every `color-contrast` node axe leaves undecidable (gradients, translucency), scored from the worst painted pixel behind each text run | text over images or video (none in the app); hover and focus states not in the 27 |
 | Contrast gate self-check | `tests/a11y-rendered-contrast.cjs` six-fixture control | the measurement fails on known-bad fixtures | — |
-| Output evidence | `docs/phase-a/evidence/a11y-wcag22-chromium.json` (registered in `docs/evidence/MANIFEST.json`, **unbound**: no build identity recorded) | the measured result of the last recorded gate run | whether it matches the current build (the manifest reports this as an evidence gap) |
+| Output evidence | `docs/phase-a/evidence/a11y-wcag22-chromium.json` (registered in `docs/evidence/MANIFEST.json` and **bound to the `index.html` sha256 it was measured on**; `scripts/evidence_manifest.py --check` fails if either the build or the gate script changes) | the measured result of the recorded gate run, on that build | whether a *different* build passes; re-run the gate after any `src/` change |
 
-Automated result on record: gate PASS, 27 states, 484 text runs measured, 0 failing (local, `f4eed7f`);
-hosted accessibility job green on `f4eed7f` and `356bb08`. These show what the automation checks, not that
-the app is accessible to a user of assistive technology.
+Automated result on record: gate PASS on the Phase A final build (`index.html` sha256
+`cd259fef19f4…` (see the manifest for the full value), 27 states, 44 non-text contrast
+measurements, 484 axe-undecidable text runs measured from painted pixels, 0 failing, Chromium 158.0.8127.0).
+Nine positive controls must fail on known-bad markup before any state is audited, including two added in
+this batch: a transparent outline and a decorative-but-unchanged box-shadow are both rejected as focus
+indicators, while a shadow that appears only on focus is accepted. These show what the automation checks,
+not that the app is accessible to a user of assistive technology.
 
 ## 2. Manual layer 1: screen reader (OWNER-BLOCKED)
 

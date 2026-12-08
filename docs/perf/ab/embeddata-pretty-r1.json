@@ -1,0 +1,277 @@
+{
+  "protocolVersion": 1,
+  "generatedAt": "2026-12-07T16:04:20.841Z",
+  "runs": 10,
+  "environment": {
+    "node": "v22.22.3",
+    "platform": "linux",
+    "release": "6.1.158+",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cpuCount": 2,
+    "totalMemMb": 3940,
+    "browser": "158.0.8127.0",
+    "deviceProfile": "desktop Linux sandbox; Android/low-end device NOT measured (DP-04 unknown)",
+    "appBytes": 30651430
+  },
+  "series": {
+    "node": {
+      "n": 10,
+      "median": 53.5,
+      "p95": 75.2,
+      "min": 45.7,
+      "max": 75.2,
+      "heapUsedMb": 140.3,
+      "unit": "ms",
+      "scope": "Node parse + evaluate of the app module; no browser"
+    },
+    "engineVersion": "158.0.8127.0",
+    "coldReady": {
+      "n": 10,
+      "median": 1112,
+      "p95": 1222,
+      "min": 969,
+      "max": 1222,
+      "unit": "ms",
+      "scope": "navigation start to the app shell nav button ([data-view=\"search\"]) visible, new context"
+    },
+    "warmReady": {
+      "n": 10,
+      "median": 1095,
+      "p95": 1199,
+      "min": 1011,
+      "max": 1199,
+      "unit": "ms",
+      "scope": "reload in the same context"
+    },
+    "searchCold": {
+      "n": 10,
+      "median": 61.4,
+      "p95": 87.5,
+      "min": 58.7,
+      "max": 87.5,
+      "unit": "ms",
+      "scope": "first query after load, input event to DOM settled"
+    },
+    "searchWarm": {
+      "n": 30,
+      "median": 52.9,
+      "p95": 65.8,
+      "min": 51.2,
+      "max": 66.6,
+      "unit": "ms",
+      "scope": "subsequent queries on the same page, input event to DOM settled"
+    },
+    "searchIncomplete": 0,
+    "learnSessionOpen": {
+      "n": 10,
+      "median": 35.1,
+      "p95": 48.8,
+      "min": 14.4,
+      "max": 48.8,
+      "unit": "ms",
+      "scope": "click starting a new Learn session to the first actionable control, in-page"
+    },
+    "learnStep": {
+      "n": 100,
+      "median": 11.6,
+      "p95": 67.6,
+      "min": 1.7,
+      "max": 133.5,
+      "unit": "ms",
+      "scope": "per interaction (10 clicks per run: intro, answer, flip, next): click to the next valid control, in-page"
+    },
+    "learnRuns": [
+      {
+        "run": 0,
+        "complete": true,
+        "openMs": 35.09999999962747,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 1,
+        "complete": true,
+        "openMs": 21.700000000186265,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 2,
+        "complete": true,
+        "openMs": 48.799999999813735,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 3,
+        "complete": true,
+        "openMs": 34.200000000186265,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 4,
+        "complete": true,
+        "openMs": 14.400000000372529,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 5,
+        "complete": true,
+        "openMs": 16.59999999962747,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 6,
+        "complete": true,
+        "openMs": 36.39999999944121,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 7,
+        "complete": true,
+        "openMs": 35.90000000037253,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 8,
+        "complete": true,
+        "openMs": 35.200000000186265,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 9,
+        "complete": true,
+        "openMs": 43.5,
+        "steps": 10,
+        "error": null
+      }
+    ],
+    "learnIncomplete": 0,
+    "heapMb": {
+      "n": 10,
+      "median": 82.4,
+      "p95": 87.5,
+      "min": 68.9,
+      "max": 87.5,
+      "unit": "MB",
+      "scope": "performance.memory.usedJSHeapSize after warm load (Chromium only)"
+    }
+  },
+  "build": {
+    "path": "/tmp/ab-pretty.html",
+    "bytes": 30651430,
+    "sha256": "9ebf1fe6be1a8e48393e547c693b98adea4883e53ed37617274f7946855b8982",
+    "variant": "pretty-data"
+  },
+  "measurement": {
+    "searchIncomplete": 0,
+    "learnIncomplete": 0,
+    "learnRuns": [
+      {
+        "run": 0,
+        "complete": true,
+        "openMs": 35.09999999962747,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 1,
+        "complete": true,
+        "openMs": 21.700000000186265,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 2,
+        "complete": true,
+        "openMs": 48.799999999813735,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 3,
+        "complete": true,
+        "openMs": 34.200000000186265,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 4,
+        "complete": true,
+        "openMs": 14.400000000372529,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 5,
+        "complete": true,
+        "openMs": 16.59999999962747,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 6,
+        "complete": true,
+        "openMs": 36.39999999944121,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 7,
+        "complete": true,
+        "openMs": 35.90000000037253,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 8,
+        "complete": true,
+        "openMs": 35.200000000186265,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 9,
+        "complete": true,
+        "openMs": 43.5,
+        "steps": 10,
+        "error": null
+      }
+    ]
+  },
+  "budgets": {
+    "nodeParseMedianMs": 400,
+    "browserColdReadyMedianMs": 4000,
+    "browserWarmReadyMedianMs": 2000,
+    "searchMedianMs": 300,
+    "searchP95Ms": 800,
+    "browserHeapMedianMb": 250,
+    "learnStepMedianMs": 300,
+    "learnStepP95Ms": 800,
+    "learnSessionOpenMedianMs": 1000
+  },
+  "budgetStatus": {
+    "nodeParseMedian": "within",
+    "browserColdReadyMedian": "within",
+    "browserWarmReadyMedian": "within",
+    "searchWarmMedian": "within",
+    "searchWarmP95": "within",
+    "learnStepMedian": "within",
+    "learnStepP95": "within",
+    "learnSessionOpenMedian": "within",
+    "heapMedian": "within"
+  },
+  "limitations": [
+    "Provisional budgets: reported, not enforced.",
+    "Desktop Chromium in a Linux sandbox only; no Android conformance is claimed.",
+    "Learn per-interaction latency and session open are in-page DOM-state proxies over new-card sessions only; Exam turns and 30-minute memory growth are not measured.",
+    "Search and ready times are DOM-settled proxies, not rendered-frame timings."
+  ]
+}

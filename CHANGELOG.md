@@ -211,7 +211,20 @@ with `PART` unset still runs the complete unsharded learning suite followed by e
 This is still PR-only work: no merge, tag, release, or deployment. Cross-engine
 measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.md`.
 
-- **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **360 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
+- **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **374 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
+- **Correction (Phase A, 2026-12-07, second pass).** Python `unittest discover` is still
+  **374 OK** (Node moved to **786 pass / 0 fail / 0 skipped**, per-suite totals in the generated
+  block of `audit/v100/FINAL_READINESS_CHECKLIST.md`). The Node total rose from 782 because
+  `tests/learner-stores.test.mjs` gained four cases: a single-store write made directly through the
+  same storage (theme, presentation, favourite, history, streak, progress) must not make the next
+  staged save report a conflict. Those cases pin a **data-loss regression that the browser sprint
+  caught in the A5 work**: the staged commit's baseline was only refreshed by `persist()`, so the
+  tab's own direct write looked like another tab's change, the next save was refused and the graded
+  answer was dropped. The baseline now lives on the live storage and is advanced by every write path
+  (`commitStagedWrites` and `writeJson`), and a genuine foreign write is still refused. Reproduction,
+  cause and the second defect found while proving it (phase 2 of the two-tab suite was vacuous) are
+  in `docs/phase-a/PHASE_A_REPORT.md` §33.4.
+- **Correction (Phase A, 2026-12-07).** The Python total above is read from `python3 scripts/readiness_counts.py --write`, which parses the discovery run, so it moved from `360` to `374` when the module-graph, build-determinism and mutation-harness suites were added (`tests/test_module_graph_is_dag.py` 6 cases, `tests/test_build_determinism.py` 8 cases). The Node figure in this paragraph covers the ten suites the paragraph names; it is not the total of every Node suite in the repository. The authoritative per-suite Node totals are the generated block in `audit/v100/FINAL_READINESS_CHECKLIST.md`.
 - **Focused closeout checks.** Provenance test **4/4**; audit-document count tests
   **5/5**; workflow-integrity tests **26/26**; exact-once/shard/lifecycle Node tests
   **9/9**; `rc4_vocabulary_audit.py --check` reports **8,852 rows, 0 in general

@@ -1,6 +1,6 @@
 import { STATES } from '../core/constants.js';
 import { VALID_STATES, normalize } from '../core/state-and-storage.js';
-import { searchText } from './answer-guards.js';
+import { searchText } from './search-text.js';
 import { isDue } from './scheduler.js';
 
 // Whether the app may build the search index before the learner opens Tra cứu.

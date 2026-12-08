@@ -20,6 +20,7 @@
 // Needs playwright-core (installed --no-save in CI, like the browser suites).
 
 import { readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { cpus, platform, release, totalmem, arch } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +31,11 @@ const args = process.argv.slice(2);
 const flag = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const RUNS = Number(flag('--runs') || 10);
 const JSON_OUT = flag('--json');
+// --index <path>: measure a different single-file build (the A/B experiment in A3.4 uses this to
+// run the same protocol over two variants). The path is recorded in `build` so no artifact can be
+// attributed to the wrong file.
+const INDEX_PATH = flag('--index') ? path.resolve(flag('--index')) : path.join(ROOT, 'index.html');
+const VARIANT = flag('--variant') || (INDEX_PATH === path.join(ROOT, 'index.html') ? 'shipped' : path.basename(INDEX_PATH));
 const LEARN_TURNS = 10;
 if (!Number.isInteger(RUNS) || RUNS < 3) { console.error('--runs must be an integer >= 3'); process.exit(2); }
 
@@ -91,7 +97,7 @@ async function browserSuite(html) {
   const executablePath = process.env.BROWSER_EXECUTABLE || undefined;
   const browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), args: ['--no-sandbox'] });
   const version = browser.version();
-  const cold = [], warm = [], heaps = [], search = [], opens = [], turnTimes = [], learnErrors = [];
+  const cold = [], warm = [], heaps = [], search = [], opens = [], turnTimes = [], learnRuns = [];
   try {
     for (let i = 0; i < RUNS; i++) {
       // Cold: a brand-new context (empty storage, empty HTTP cache).
@@ -120,9 +126,21 @@ async function browserSuite(html) {
       // Learn session on the same page, after the heap sample so it does not inflate it.
       await page.goto(url, { waitUntil: 'load' });
       await page.waitForSelector('[data-view="search"]:visible', { timeout: 60000 });
+      // Every run is recorded, complete or not, so a run that timed out (for example, no advance
+      // after a click) is visible in the artifact instead of vanishing from the median.
       const session = await learnSession(page, LEARN_TURNS);
-      if (session.error) learnErrors.push(session.error);
-      else { opens.push(session.openMs); turnTimes.push(...session.stepMs); }
+      const runIndex = learnRuns.length;
+      learnRuns.push({
+        run: runIndex,
+        complete: !session.error && session.completedSteps === LEARN_TURNS,
+        openMs: Number.isFinite(session.openMs) ? session.openMs : null,
+        steps: session.stepMs.length,
+        error: session.error ?? null
+      });
+      if (!session.error) {
+        opens.push(session.openMs);
+        turnTimes.push(...session.stepMs);
+      }
       await ctx.close();
     }
   } finally {
@@ -142,7 +160,11 @@ async function browserSuite(html) {
     searchIncomplete,
     learnSessionOpen: { ...summarize(opens), unit: 'ms', scope: 'click starting a new Learn session to the first actionable control, in-page' },
     learnStep: { ...summarize(turnTimes), unit: 'ms', scope: `per interaction (${LEARN_TURNS} clicks per run: intro, answer, flip, next): click to the next valid control, in-page` },
-    learnErrors,
+    // A timed-out run is incomplete, not a slightly slow sample: the run count and the incomplete
+    // count are reported next to the statistics, and the budget below is only compared when the
+    // series has samples.
+    learnRuns,
+    learnIncomplete: learnRuns.filter(run => !run.complete).length,
     heapMb: { ...summarize(heaps), unit: 'MB', scope: 'performance.memory.usedJSHeapSize after warm load (Chromium only)' }
   };
 }
@@ -198,29 +220,34 @@ async function learnSession(page, turns) {
   }, { turns, maxMs: 10000 });
 }
 
-// Time from an input event to the DOM going quiet. "Settled" means no mutation
-// for 50 ms after the first one, capped at 5 s. This is a DOM-settled proxy, not
-// a rendered-frame measurement.
+// Time from an input event to the DOM going quiet. "Settled" means no mutation for
+// 50 ms after the first one, capped at 5 s. This is a DOM-settled proxy, not a
+// rendered-frame measurement.
+//
+// The quiet period is part of the measurement, not something the timer can skip: the
+// value reported is `last + QUIET_MS - start`, i.e. the instant the DOM actually went
+// quiet, so a first mutation at 45 ms reports at least 95 ms rather than 45 ms. A run
+// that observes no mutation at all, or that hits the cap, is `complete: false` and is
+// counted as incomplete instead of entering the median and p95.
+const QUIET_MS = 50;
 async function settleSearch(page, query) {
-  return page.evaluate(async q => {
+  return page.evaluate(async (q) => {
     const field = document.querySelector('#search-field');
     field.focus();
     const start = performance.now();
-    let last = null, first = null;
-    const observer = new MutationObserver(() => { const now = performance.now(); if (first === null) first = now; last = now; });
+    let last = null;
+    const observer = new MutationObserver(() => { last = performance.now(); });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
     field.value = q;
     field.dispatchEvent(new Event('input', { bubbles: true }));
     const outcome = await new Promise(resolve => {
       const check = () => {
         const now = performance.now();
-        // Settled: 50 ms with no mutation after at least one mutation. The elapsed time
-        // is measured to this moment, so it includes the quiet period.
-        if (last !== null && now - last >= 50) resolve({ ms: now - start, complete: true });
-        else if (now - start >= 5000) resolve({ ms: now - start, complete: false });
-        else setTimeout(check, 10);
+        if (last !== null && now - last >= 50) resolve({ ms: last + 50 - start, complete: true });
+        else if (now - start >= 5000) resolve({ ms: now - start, complete: false, reason: last === null ? 'no-mutation' : 'timeout' });
+        else setTimeout(check, 5);
       };
-      setTimeout(check, 60);
+      setTimeout(check, 1);
     });
     observer.disconnect();
     field.value = '';
@@ -229,7 +256,8 @@ async function settleSearch(page, query) {
   }, query);
 }
 
-const html = await readFile(path.join(ROOT, 'index.html'), 'utf8');
+
+const html = await readFile(INDEX_PATH, 'utf8');
 const started = new Date().toISOString();
 const node = await nodeParse(html);
 const browser = await browserSuite(html);
@@ -246,6 +274,23 @@ const report = {
     appBytes: Buffer.byteLength(html, 'utf8')
   },
   series: { node, ...(browser.skipped ? { browserSkipped: browser.skipped } : browser) },
+  // Provenance: which file the numbers describe, so an artifact can never be attributed to a
+  // build it was not produced from.
+  build: {
+    // `relative` produces an absolute-looking path for a file outside the tree, which is what an
+    // A/B variant is; both cases stay attributable.
+    path: INDEX_PATH.startsWith(ROOT) ? path.relative(ROOT, INDEX_PATH) : INDEX_PATH,
+    bytes: Buffer.byteLength(html, 'utf8'),
+    sha256: createHash('sha256').update(html).digest('hex'),
+    variant: VARIANT
+  },
+  // Measurement integrity. A budget is not compared when the series is empty; a run that timed
+  // out is counted here and never averaged in as if it were a slow sample.
+  measurement: {
+    searchIncomplete: browser.skipped ? null : browser.searchIncomplete,
+    learnIncomplete: browser.skipped ? null : browser.learnIncomplete,
+    learnRuns: browser.skipped ? null : browser.learnRuns
+  },
   budgets: BUDGETS,
   budgetStatus: {
     nodeParseMedian: budgetStatus(node.median, BUDGETS.nodeParseMedianMs),

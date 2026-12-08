@@ -131,24 +131,39 @@ export function entrySenses(entry) {
   return built;
 }
 
-export function senseMatchesCefr(sense, selection) {
-  const normalized = sanitizeCefrSelection(selection);
+// The membership rule, on an already-sanitised selection.
+//
+// `senseMatchesCefr` used to sanitise per sense, which meant rebuilding the
+// normalised level list once for every sense of every entry on every render
+// (the profile of a full redraw put 43 ms there). The rule below is the same
+// comparison; only the normalisation moved out of the loop.
+function senseMatchesNormalized(sense, normalized) {
   const level = sense && CEFR_LEVELS.includes(sense.cefr) ? sense.cefr : CEFR_UNCLASSIFIED;
   if (level === CEFR_UNCLASSIFIED) return normalized.unclassified === true;
   return normalized.levels.includes(level);
 }
 
+export function senseMatchesCefr(sense, selection) {
+  return senseMatchesNormalized(sense, sanitizeCefrSelection(selection));
+}
+
 // The senses of an entry that fall inside the current selection. This is the
 // single authoritative narrowing used by sessions, options, badges and counts.
+// The selection is normalised once, not once per sense.
 export function sensesMatchingCefr(entry, selection) {
-  return entrySenses(entry).filter(sense => senseMatchesCefr(sense, selection));
+  const normalized = sanitizeCefrSelection(selection);
+  return entrySenses(entry).filter(sense => senseMatchesNormalized(sense, normalized));
 }
 
 // v1.0.0: an entry is in scope when at least one of its senses is in scope.
 // For legacy single-sense rows this is exactly the old headword-tag rule, so
 // old data and old behaviour are preserved bit-for-bit.
+function entryMatchesNormalized(entry, normalized) {
+  return entrySenses(entry).some(sense => senseMatchesNormalized(sense, normalized));
+}
+
 export function entryMatchesCefr(entry, selection) {
-  return sensesMatchingCefr(entry, selection).length > 0;
+  return entryMatchesNormalized(entry, sanitizeCefrSelection(selection));
 }
 
 // The learning view of an entry: only the senses inside the current selection,
@@ -162,7 +177,7 @@ export function senseViewEntry(entry, selection) {
   let bySelection = entry && typeof entry === 'object' ? senseViewCache.get(entry) : null;
   if (bySelection && bySelection.has(cacheKey)) return bySelection.get(cacheKey);
   const all = entrySenses(entry);
-  const senses = all.filter(sense => senseMatchesCefr(sense, normalized));
+  const senses = all.filter(sense => senseMatchesNormalized(sense, normalized));
   const narrowedPos = senses.length ? [...new Set(senses.map(s => s.pos).filter(Boolean))].join('/') : '';
   const view = senses.length === all.length
     ? { ...entry, senses: all }
@@ -190,13 +205,16 @@ export function filterVocabularyByCefr(vocabulary, selection) {
   // as normalising per sense because sanitizeCefrSelection is idempotent (tested),
   // and per-sense normalisation was the largest JS cost in the cold-start profile.
   const normalized = sanitizeCefrSelection(selection);
-  return entries.filter(entry => entryMatchesCefr(entry, normalized));
+  // The per-entry call used to normalise the same selection again for every entry (3215 times per
+  // redraw); the normalised value is passed straight to the membership test instead.
+  return entries.filter(entry => entryMatchesNormalized(entry, normalized));
 }
 
 // The sense-filtered view every learning consumer draws from: an in-scope
 // entry plus only its in-scope senses and their glosses.
 export function filterVocabularySensesByCefr(vocabulary, selection) {
-  return filterVocabularyByCefr(vocabulary, selection).map(entry => senseViewEntry(entry, selection));
+  const normalized = sanitizeCefrSelection(selection);
+  return filterVocabularyByCefr(vocabulary, normalized).map(entry => senseViewEntry(entry, normalized));
 }
 
 export function cefrEligibleIds(vocabulary, selection) {

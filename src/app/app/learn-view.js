@@ -16,7 +16,7 @@
 
 import { MODES, sessionModeLabel, stateLabel } from '../core/constants.js';
 import { escapeHtml } from '../core/state-and-storage.js';
-import { handOffForDisplay } from '../domain/answer-guards.js';
+import { handOffForDisplay } from '../domain/masks.js';
 import { entryCefrBadgesHtml } from '../domain/cefr.js';
 import { consolidationResultNote, consolidationTurnNote, matchFirstLookPairs, selectSprintSession, sprintEligibleCount } from '../domain/session-plan.js';
 import { EXERCISE_LABELS, EXERCISE_ORDER, EXERCISE_TYPES } from '../domain/study-config.js';

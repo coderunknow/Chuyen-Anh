@@ -1,5 +1,5 @@
 import { normalize } from '../core/state-and-storage.js';
-import { normalizeTyped } from './grading.js';
+import { normalizeTyped } from '../core/typed-text.js';
 import { OPTION_COUNT } from './study-config.js';
 
 /* ------------------------- session state helpers -------------------------- */

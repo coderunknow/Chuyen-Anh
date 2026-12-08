@@ -20,6 +20,7 @@
 // Browser: BROWSER_EXECUTABLE (optional) or Playwright's bundled Chromium.
 // Needs playwright-core (npm install --no-save --package-lock=false playwright-core@1.55.1).
 
+import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { cpus, platform, release, totalmem, arch } from 'node:os';
@@ -183,7 +184,12 @@ async function main() {
   }
   const report = {
     schema: 'perf-trace-startup/1',
-    html: { path: path.resolve(HTML_PATH), bytes: Buffer.byteLength(html) },
+    html: {
+      path: path.resolve(HTML_PATH),
+      bytes: Buffer.byteLength(html),
+      // The exact artifact these timings describe: a trace from a different build is not comparable.
+      sha256: createHash('sha256').update(html).digest('hex')
+    },
     runsRequested: RUNS,
     runsAnalysed: runs.length,
     failures,

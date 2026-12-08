@@ -1,11 +1,12 @@
 import { STATES } from '../core/constants.js';
 import { normalize } from '../core/state-and-storage.js';
-import { glossEqualsWord, glossPromptUsable, glossSegmentEqualsWord, maskAnswerInPrompt, usableClozeExample } from './answer-guards.js';
+import { glossEqualsWord, glossPromptUsable, glossSegmentEqualsWord, maskAnswerInPrompt, usableClozeExample } from './masks.js';
 import { countDistractorCandidates, hasDistractor } from './question-builder.js';
 import { isDue } from './scheduler.js';
 import { turnNeedsFirstLook } from './session-plan.js';
 import { DEFAULT_EXERCISES, EXERCISE_ORDER, EXERCISE_TYPES, MATCH_PAIRS_PER_BOARD, OPTION_COUNT, PRIORITY_FOCUS_SHARE, STUDY_GROUPS, STUDY_GROUP_ORDER } from './study-config.js';
 import { MEANING_MODES, sanitizePresentation } from '../storage/study-settings.js';
+import { isTypableHeadword } from './typed-headword.js';
 
 // True when a gloss must be withheld *before the learner has answered*. The
 // stimulus of a question (the Vietnamese prompt of a recall card, the four
@@ -149,15 +150,30 @@ export function selectPrioritySession(vocabulary, progressMap, {
   };
 }
 
+// Which headwords can be typed lives in domain/typed-headword.js (a leaf module), because
+// answer-guards.js needs it too and importing it from here closed an import cycle.
+// Re-exported so every existing import site keeps the same name.
+export { isTypableHeadword } from './typed-headword.js';
+
 // Exercise availability is data-driven: cloze needs a real example sentence,
 // matching needs four usable pairs, multiple choice needs a distinct distractor.
-// A headword can be a typed answer only if it is made of the characters a
-// keyboard can produce for an English word: letters, spaces, apostrophes and
-// hyphens. Notation ("+", "(", ")", "/", digits) marks a grammar point or a
-// dictionary pattern, which is taught with the retrieval modes that show
-// options instead of demanding an impossible keystroke sequence.
-export function isTypableHeadword(word) {
-  return typeof word === 'string' && /^[A-Za-z][A-Za-z'’-]*( [A-Za-z][A-Za-z'’-]*)*$/.test(word.trim());
+// A board is playable only when every word and every meaning on it is
+// distinct after the app's answer-text normalization. The planner below enforces
+// this while grouping; the predicate states the invariant for tests. It lives here,
+// next to the planner, because grading.js is not allowed to import question-builder.js
+// (that direction closed an import cycle); grading.js re-exports it.
+export function isUnambiguousMatchGroup(items) {
+  const words = new Set();
+  const meanings = new Set();
+  for (const item of Array.isArray(items) ? items : []) {
+    const entry = item?.vocab || item;
+    const wordKey = normalize(entry?.word);
+    const meaningKey = normalize(entry ? maskAnswerInPrompt(entry.meaning, entry.word) : '');
+    if (!wordKey || !meaningKey || words.has(wordKey) || meanings.has(meaningKey)) return false;
+    words.add(wordKey);
+    meanings.add(meaningKey);
+  }
+  return true;
 }
 
 export function exerciseAvailability(type, item, vocabulary) {

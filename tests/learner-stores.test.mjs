@@ -196,13 +196,51 @@ test('persist: a target stages the writes and leaves the live store untouched', 
   assert.equal(live.map.has(KEYS.favorites), false, 'the live store is not written');
 });
 
-test('persist: a failed save returns false and reports once with the learner message', () => {
+test('persist: a refused commit reports once and leaves no key half-written', () => {
+  // A routine save is staged now (A5): the payloads are recorded first, so a storage that
+  // refuses one of them means the commit is never attempted. The old sequence wrote the other
+  // four keys and then reported failure, which left a mixed store behind - that is exactly the
+  // behaviour this test used to pin and no longer does. The store must be unchanged, not
+  // partially written.
   const storage = fakeStorage({}, { failWrite: [KEYS.history] });
   const { stores, notices, state } = controller({ storage });
   state.history = [];
   assert.equal(stores.persist(), false);
   assert.deepEqual(notices, [LEARNER_STORE_FAILURE_MESSAGE], 'exactly one message');
-  assert.equal(storage.map.has(KEYS.progress), true, 'the other stores are still attempted');
+  assert.deepEqual([...storage.map.keys()], [], 'no key was written by a refused save');
+});
+
+test('persist: a mid-commit refusal rolls every key already written back', () => {
+  // The staging layer accepted everything; the real store refuses the third write. The commit
+  // must restore the two keys it already wrote, so a learner is never left with a progress
+  // store that moved while the history store did not.
+  const initial = { [KEYS.progress]: '{"old":true}', [KEYS.prefs]: '{"oldPrefs":true}' };
+  const storage = fakeStorage(initial, { failWrite: [KEYS.history] });
+  const { stores, notices, state } = controller({ storage });
+  state.history = [];
+  assert.equal(stores.persist(), false);
+  assert.deepEqual(notices, [LEARNER_STORE_FAILURE_MESSAGE]);
+  assert.equal(storage.map.get(KEYS.progress), '{"old":true}', 'progress was rolled back');
+  assert.equal(storage.map.get(KEYS.prefs), '{"oldPrefs":true}', 'prefs were rolled back');
+  assert.equal(storage.map.has(KEYS.favorites), false, 'nothing new survived the rollback');
+});
+
+test('persist: a store another tab changed after boot is not overwritten', () => {
+  // RT-01 cross-tab safety, now enforced inside the save itself instead of only by the
+  // `storage` event listener: the snapshot this tab read no longer matches the store, so the
+  // commit is refused as a conflict, the store keeps the other tab's value and this tab adopts
+  // it. A check-then-write would be narrower than this and is not called atomic anywhere.
+  const storage = fakeStorage();
+  // The deck this test claims to have loaded includes the id the other tab favours, so the
+  // reload after the conflict keeps it instead of filtering it out as unknown.
+  const { stores, notices, state } = controller({ storage, derived: { familyHeadOf: new Map(), vocabulary: [], validIds: new Set(['other-tab']) } });
+  state.favorites = new Set(['v1']);
+  // Another tab writes between this tab's boot and its first save.
+  storage.map.set(KEYS.favorites, JSON.stringify(['other-tab']));
+  assert.equal(stores.persist(), false, 'the stale write is refused');
+  assert.deepEqual(notices, [LEARNER_STORE_FAILURE_MESSAGE], 'the learner is told, not lied to');
+  assert.deepEqual(JSON.parse(storage.map.get(KEYS.favorites)), ['other-tab'], 'the other tab kept its value');
+  assert.deepEqual([...state.favorites], ['other-tab'], 'this tab adopted the other tab\'s data');
 });
 
 test('persist: with no storage at all it reports the failure instead of pretending success', () => {
@@ -277,4 +315,68 @@ test('updateStreak: uses the injected clock, not the real date', () => {
 test('controller exposes only reload, persist and updateStreak', () => {
   const { stores } = controller();
   assert.deepEqual(Object.keys(stores).sort(), ['persist', 'reload', 'updateStreak']);
+});
+
+// ------------------------------------------- a direct write must not poison the compare
+//
+// Regression (found by the browser sprint in tests/browser-learning.cjs): the app writes some of the
+// five persisted keys directly - a theme choice, a presentation change, a favourite, a history entry,
+// the streak - through the same save functions. Those writes used to bypass the baseline the staged
+// commit compares against, so the tab's OWN earlier write looked like another tab's change: the next
+// routine save returned 'conflict', the answer the learner had just given was dropped, and a failure
+// toast appeared. These tests pin that a single-store write advances the record.
+
+test('a direct single-store write through the same storage does not make the next save conflict', async () => {
+  const { savePrefs } = await import(pathToFileURL(path.join(APP, 'storage', 'learner-data.js')).href);
+  const { stores, storage, state, notices } = controller();
+  assert.equal(stores.persist(), true, 'the first save succeeds');
+  // e.g. the learner toggles the theme: presentation-controller.js writes prefs directly.
+  state.prefs = { ...state.prefs, sessionSize: 20 };
+  assert.equal(savePrefs(state.prefs, storage), true, 'the direct write lands');
+  // The next routine save (a graded answer calls persist) must succeed, not refuse.
+  assert.equal(stores.persist(), true, 'a save after our own direct write must not look like a conflict');
+  assert.deepEqual(notices, [], 'the learner is not told a save failed when nothing failed');
+  assert.match(storage.getItem(KEYS.prefs), /"sessionSize":20/);
+});
+
+test('a direct write to ANY of the five keys advances the record, not just prefs', async () => {
+  const { saveFavorites, saveHistory, saveStreak } = await import(pathToFileURL(path.join(APP, 'storage', 'learner-data.js')).href);
+  const { saveProgress } = await import(pathToFileURL(path.join(APP, 'domain', 'scheduler.js')).href);
+  const { stores, storage, state, notices } = controller();
+  stores.persist();
+  state.favorites = new Set(['v1']);
+  saveFavorites(state.favorites, storage);
+  assert.equal(stores.persist(), true, 'after a favourite write');
+  state.history = [{ date: '2026-12-03T10:00:00.000Z', total: 10, correct: 9, wrong: 1, accuracy: 90, durationSec: 60, mode: 'learn' }];
+  saveHistory(state.history, storage);
+  assert.equal(stores.persist(), true, 'after a history write');
+  state.streak = { current: 3, longest: 4, lastDate: '2026-12-03' };
+  saveStreak(state.streak, storage);
+  assert.equal(stores.persist(), true, 'after a streak write');
+  state.progress = { v1: { id: 'v1', state: 'weak', correctCount: 1, wrongCount: 0, streak: 0, interval: 0, ease: 2.3, difficulty: 0.4, lastReviewed: Date.now(), nextReview: Date.now() } };
+  saveProgress(state.progress, storage);
+  assert.equal(stores.persist(), true, 'after a progress write');
+  assert.deepEqual(notices, []);
+});
+
+test('a genuine write by another tab is still a conflict after a local direct write', async () => {
+  const { savePrefs } = await import(pathToFileURL(path.join(APP, 'storage', 'learner-data.js')).href);
+  const { stores, storage, state, notices } = controller();
+  stores.persist();
+  // Another tab changes a key this tab did not write itself: the store now holds text this tab
+  // never read. The local direct write must not launder that into "seen".
+  storage.map.set(KEYS.history, JSON.stringify([{ date: '2026-12-03T11:00:00.000Z', total: 5, correct: 5, wrong: 0, accuracy: 100, durationSec: 30, mode: 'sprint' }]));
+  state.prefs = { ...state.prefs, sessionSize: 30 };
+  savePrefs(state.prefs, storage);
+  assert.equal(stores.persist(), false, 'the other tab\'s history is not overwritten');
+  assert.equal(notices.length, 1, 'the learner is told once');
+});
+
+test('the baseline is not shared between two storages (an importer staging object is separate)', () => {
+  const first = controller();
+  const second = controller();
+  first.stores.persist();
+  // A second controller with its own storage starts with its own record; a save there is not
+  // judged by the first tab's writes.
+  assert.equal(second.stores.persist(), true);
 });

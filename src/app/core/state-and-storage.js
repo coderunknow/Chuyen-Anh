@@ -100,14 +100,30 @@ export function readJson(storage, key, fallback) {
   }
 }
 
+// Baselines belong to a browser tab's live store, so they are registered against the storage object
+// once, wherever the storage came from (a test's memory store or the page's localStorage). A write
+// then advances the record without every save function having to take an extra parameter.
+const storageBaselines = new WeakMap();
+
+export function registerStorageBaseline(storage, base) {
+  if (storage && base) storageBaselines.set(storage, base);
+  return storage;
+}
+
 export function writeJson(storage, key, value) {
   if (!storage) return false;
+  let text;
   try {
-    storage.setItem(key, JSON.stringify(value));
-    return true;
+    text = JSON.stringify(value);
+    storage.setItem(key, text);
   } catch {
     return false;
   }
+  // Keep a live tab's concurrency record current: a direct single-store write must not make the
+  // next staged save look like another tab's change (see registerStorageBaseline).
+  const base = storageBaselines.get(storage);
+  if (base) base.set(key, text);
+  return true;
 }
 
 // Staged all-or-nothing writes for the importer: the save functions run against
@@ -166,7 +182,16 @@ function chooseEmptyProbeKey(realStorage) {
 
 // Returns true (committed), false (refused, store unchanged), 'conflict' (a staged
 // key changed after its snapshot; nothing written) or 'rollback-failed'.
-// `base` is optional: without it the commit behaves as it always has.
+// `base` is optional: without it the commit behaves as it always has. With it, `base` is the caller's record of the values it last read (see learner-stores.js). When it is
+// supplied this is an OPTIMISTIC-CONCURRENCY check: a key whose stored text no longer equals what
+// the caller last saw belongs to another tab, and the commit refuses instead of overwriting it.
+//
+// On success the caller owns the new values, so the same `base` is advanced here rather than left
+// stale. That matters because a caller persists through more than one path (the learner store's
+// routine save, a single-store write, an import); if only one of those refreshed the record, the
+// next routine save would compare against an old value, see its own earlier write as a foreign
+// change, and refuse a save the learner just made. That was a real data-loss bug: the graded
+// answer was dropped and the learner was told the write failed.
 export function commitStagedWrites(realStorage, writes, base = null) {
   if (!realStorage) return false;
   if (!writes || writes.size === 0) return true;
@@ -239,6 +264,9 @@ export function commitStagedWrites(realStorage, writes, base = null) {
       if (entry.value === null) realStorage.removeItem(entry.key);
       else realStorage.setItem(entry.key, entry.value);
     }
+    // This caller now owns these values: record them as what it last read, so its next commit
+    // compares against reality instead of flagging its own write as another tab's change.
+    if (base) for (const entry of entries) base.set(entry.key, entry.value);
     return true;
   } catch {
     // Roll back in reverse commit order: keys that grew give their space back

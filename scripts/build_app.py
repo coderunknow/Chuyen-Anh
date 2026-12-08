@@ -54,6 +54,70 @@ def read(path: Path) -> str:
 
 
 IMPORT_LINE = re.compile(r"^import \{[^}]*\} from '[^']+';$")
+EXPORT_FROM_LINE = re.compile(r"^export \{([^}]*)\} from '([^']+)';$")
+
+
+APP_DIR = Path(__file__).resolve().parents[1] / "src" / "app"
+
+
+def expand_reexports(lines: list[str], where: str) -> list[str]:
+    """Turn `export { a, b as c } from './x.js';` into local forwarding declarations.
+
+    The single-file build drops every import line and shares one scope, so a bare
+    `export {a} from './x.js'` would be emitted as `export {a}`, which throws because `a` is
+    not a binding in the concatenated scope. Every forwarded name therefore becomes a real
+    local declaration that calls the declaring module's function. The chain is static and the
+    graph validator has already proved the target exists and exports the name, so the lookup
+    is closed over the same objects the flattened scope holds.
+    """
+    out: list[str] = []
+    for line in lines:
+        match = EXPORT_FROM_LINE.match(line)
+        if not match:
+            out.append(line)
+            continue
+        spec = match.group(2)
+        # The target path is resolved from the module being read, so the declaration kind is
+        # taken from that exact file.
+        target = (APP_DIR / where).parent / spec
+        for entry in (part.strip() for part in match.group(1).split(",")):
+            if not entry:
+                continue
+            parts = entry.split(" as ")
+            exported = parts[0].strip()
+            local = parts[-1].strip()
+            out.append(forwarded_declaration(local, target.resolve(), exported))
+    return out
+
+
+def forwarded_declaration(local: str, target: Path, exported: str) -> str:
+    """The flattened-scope declaration for one forwarded name.
+
+    The single-file build drops every import line and shares one scope, so `export {a} from
+    './x.js'` cannot be emitted as an export list: `a` would not be a binding. It becomes a real
+    local declaration that points at the declaring module's object. The kind is read from the
+    declaring module rather than guessed:
+      * a function is forwarded as a function, so `typeof` and call sites are unchanged;
+      * anything else (a frozen table, a WeakMap cache, a shared object) is forwarded as a
+        getter, so a reassignment of the original stays visible instead of a value being copied
+        once at load time.
+    An unknown kind refuses the build instead of emitting a line that only fails at runtime.
+    """
+    if local == exported:
+        # `export { isTypableHeadword } from './typed-headword.js'`: the flattened scope already
+        # holds the declaring function under this exact name (a collision the graph validator
+        # rejects), so there is nothing to forward and a forwarder would shadow it with itself.
+        return f"// {local}: declared once in {target.name}; nothing to forward in the flattened scope"
+    text = target.read_text(encoding="utf-8")
+    match = re.search(rf"^export (?:(async) )?(function|const|let|var|class) {re.escape(exported)}\b", text, re.M)
+    if not match:
+        raise SystemExit(f"{target.name}: {exported} is not declared as a top-level export")
+    kind = match.group(2)
+    if kind == "function":
+        if match.group(1):
+            return f"async function {local}(...args) {{ return {exported}(...args); }}"
+        return f"function {local}(...args) {{ return {exported}(...args); }}"
+    return f"const {local} = {exported};"
 
 
 def app_source() -> str:
@@ -69,6 +133,7 @@ def app_source() -> str:
     for name in order:
         lines = [line for line in read(ROOT / "src" / "app" / name).split("\n")
                  if not IMPORT_LINE.match(line)]
+        lines = expand_reexports(lines, name)
         while lines and lines[0] == "":
             lines.pop(0)
         parts.append("\n".join(lines).rstrip("\n"))

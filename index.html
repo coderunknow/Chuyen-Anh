@@ -1989,14 +1989,30 @@ export function readJson(storage, key, fallback) {
   }
 }
 
+// Baselines belong to a browser tab's live store, so they are registered against the storage object
+// once, wherever the storage came from (a test's memory store or the page's localStorage). A write
+// then advances the record without every save function having to take an extra parameter.
+const storageBaselines = new WeakMap();
+
+export function registerStorageBaseline(storage, base) {
+  if (storage && base) storageBaselines.set(storage, base);
+  return storage;
+}
+
 export function writeJson(storage, key, value) {
   if (!storage) return false;
+  let text;
   try {
-    storage.setItem(key, JSON.stringify(value));
-    return true;
+    text = JSON.stringify(value);
+    storage.setItem(key, text);
   } catch {
     return false;
   }
+  // Keep a live tab's concurrency record current: a direct single-store write must not make the
+  // next staged save look like another tab's change (see registerStorageBaseline).
+  const base = storageBaselines.get(storage);
+  if (base) base.set(key, text);
+  return true;
 }
 
 // Staged all-or-nothing writes for the importer: the save functions run against
@@ -2055,7 +2071,16 @@ function chooseEmptyProbeKey(realStorage) {
 
 // Returns true (committed), false (refused, store unchanged), 'conflict' (a staged
 // key changed after its snapshot; nothing written) or 'rollback-failed'.
-// `base` is optional: without it the commit behaves as it always has.
+// `base` is optional: without it the commit behaves as it always has. With it, `base` is the caller's record of the values it last read (see learner-stores.js). When it is
+// supplied this is an OPTIMISTIC-CONCURRENCY check: a key whose stored text no longer equals what
+// the caller last saw belongs to another tab, and the commit refuses instead of overwriting it.
+//
+// On success the caller owns the new values, so the same `base` is advanced here rather than left
+// stale. That matters because a caller persists through more than one path (the learner store's
+// routine save, a single-store write, an import); if only one of those refreshed the record, the
+// next routine save would compare against an old value, see its own earlier write as a foreign
+// change, and refuse a save the learner just made. That was a real data-loss bug: the graded
+// answer was dropped and the learner was told the write failed.
 export function commitStagedWrites(realStorage, writes, base = null) {
   if (!realStorage) return false;
   if (!writes || writes.size === 0) return true;
@@ -2128,6 +2153,9 @@ export function commitStagedWrites(realStorage, writes, base = null) {
       if (entry.value === null) realStorage.removeItem(entry.key);
       else realStorage.setItem(entry.key, entry.value);
     }
+    // This caller now owns these values: record them as what it last read, so its next commit
+    // compares against reality instead of flagging its own write as another tab's change.
+    if (base) for (const entry of entries) base.set(entry.key, entry.value);
     return true;
   } catch {
     // Roll back in reverse commit order: keys that grew give their space back
@@ -2153,6 +2181,69 @@ export function saveLanguage(language, storage = memorySafeStorage()) {
   } catch {
     return false;
   }
+}
+
+// A small deterministic fingerprint of a text, used as the displayed data version.
+//
+// It is a leaf module: nothing else is imported, so both the phrase loader (domain/phrases.js)
+// and the learner-data store (storage/learner-data.js) can use it without importing each other.
+// A generated build step is deliberately avoided; the hash is data-derived.
+export function fingerprint(text) {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `${text.length.toString(16)}-${(hash >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+// Curation travels as data: `docs/vocabulary-curation.json` gives a reviewed
+// row the tag `curation:archived`. The row keeps its ID, its meaning and its
+// stored progress, but it is outside the learning deck: no session, no count,
+// no distractor. Search still finds it, marked, so a learner looking a word up
+// is never left with an empty screen and no explanation.
+// A leaf module: nothing else in domain/ is needed to answer the question.
+
+export const ARCHIVED_TAG = 'curation:archived';
+
+export function isArchivedEntry(entry) {
+  return Array.isArray(entry?.tags) && entry.tags.includes(ARCHIVED_TAG);
+}
+
+// The typed-answer text contract, in its own leaf module.
+//
+// `normalizeTyped` used to live in `domain/grading.js`, which imports
+// `domain/answer-guards.js`, which imported `normalizeTyped` back: a real import cycle. It
+// is a pure string rule (README: case and internal whitespace collapse, edge punctuation is
+// trimmed, Vietnamese diacritics are kept unless explicitly folded), used by the question
+// generator, the grading path and the leakage guards alike. Moving it to `core/` — the layer
+// every domain module may import — removes the cycle at its cause instead of reordering the
+// build, and leaves exactly one copy of the rule.
+//
+// `grading.js` re-exports both names, so every existing import site and the single-file
+// build keep the same identifier and the same behaviour.
+
+export const TYPED_TRIM_EDGES = /^[\s"'“”‘’«»().,;:!?¡¿\-–—]+|[\s"'“”‘’«»().,;:!?¡¿\-–—]+$/gu;
+
+// Case and whitespace are normalized; Vietnamese diacritics are NOT removed,
+// because "mã" and "ma" are different answers.
+export function normalizeTyped(value, { foldDiacritics = false } = {}) {
+  let text = String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
+  text = text.replace(TYPED_TRIM_EDGES, '').trim();
+  if (foldDiacritics) {
+    text = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd');
+  }
+  return text.toLowerCase();
+}
+
+// A Vietnamese gloss may list several senses ("tỉ mỉ, kỹ lưỡng"). Each sense is
+// an accepted answer in its own right; this is a deterministic reading of the
+// recorded gloss, not an invented synonym.
+export function meaningSegments(meaning) {
+  return String(meaning ?? '')
+    .split(/[,;/|]/)
+    .map(part => part.trim())
+    .filter(Boolean);
 }
 
 export const EN_UI_TRANSLATIONS = Object.freeze({
@@ -3771,6 +3862,640 @@ export const STUDY_STORAGE_KEYS = Object.freeze({
   cefr: 'chuyen-anh.cefr.v1'
 });
 
+// Which headwords a learner can be asked to type, as its own leaf module.
+//
+// The predicate was inside `domain/study-plan.js`. `answer-guards.js` needs it (a
+// spelling turn is downgraded to recall when the headword cannot be typed) and
+// `study-plan.js` imports `answer-guards.js`, so the predicate closed an import cycle. It
+// depends on nothing, so it lives alone in `domain/` and both callers import it directly.
+//
+// `study-plan.js` re-exports it, so the existing import sites, the settings planner and the
+// single-file build keep the same name and the same behaviour.
+
+// A headword can be a typed answer only if it is made of the characters a keyboard
+// can produce for an English word: letters, spaces, apostrophes and hyphens.
+// Notation ("+", "(", ")", "/", digits) marks a grammar point or a dictionary
+// pattern, which is taught with the retrieval modes that show options instead of
+// demanding an impossible keystroke sequence.
+export function isTypableHeadword(word) {
+  return typeof word === 'string' && /^[A-Za-z][A-Za-z'’-]*( [A-Za-z][A-Za-z'’-]*)*$/.test(word.trim());
+}
+
+/* ------------------------- session state helpers -------------------------- */
+
+// Re-opens a skipped card at the front of the queue without changing its
+// progress record. Returns false when the card is no longer queued.
+export function bringSessionCardToFront(session, id) {
+  if (!Array.isArray(session)) return false;
+  const index = session.findIndex(item => !item?.consolidation && !item?.practice && item?.vocab?.id === id);
+  if (index < 0) return false;
+  if (index > 0) {
+    const [item] = session.splice(index, 1);
+    session.unshift(item);
+  }
+  return true;
+}
+
+export function sessionPendingCount(items) {
+  return (Array.isArray(items) ? items : []).filter(item => !item?.consolidation && !item?.practice).length;
+}
+
+export function examplesFor(entry) {
+  return Array.isArray(entry?.examples) ? entry.examples.filter(Boolean).map(example => {
+    if (typeof example === 'string') return { en: example, vi: '' };
+    return { en: example.en || '', vi: example.vi || '' };
+  }).filter(example => example.en) : [];
+}
+
+// Part of speech is free text in the source table ('n', 'v/n', 'phrasal v', 'idiom', …),
+// so two entries share one when their tokens overlap. The split ran once per
+// candidate per question; the deck is immutable, so it is memoised per row.
+export const posTokenCache = new WeakMap();
+export function posTokens(entry) {
+  if (!entry || typeof entry !== 'object') return [];
+  let tokens = posTokenCache.get(entry);
+  if (!tokens) {
+    tokens = String(entry.pos ?? '').toLowerCase().split(/[^a-z]+/).filter(Boolean);
+    posTokenCache.set(entry, tokens);
+  }
+  return tokens;
+}
+
+export function sharesPos(a, b) {
+  const right = new Set(posTokens(b));
+  return posTokens(a).some(token => right.has(token));
+}
+
+// Availability is asked for every word in the pool on each render, and
+// building (and shuffling) the full distractor list there cost seconds of
+// main-thread time on 913 entries, so the count short-circuits as soon as a
+// full option set is provably available. The candidate rules are the same
+// ones distractors() applies, so availability and generation cannot
+// disagree: distinct normalized texts, never the answer itself, and — for a
+// word-field question, whose prompt is the gloss — never another headword
+// recorded with that same gloss.
+export function countDistractorCandidates(vocabulary, current, field, limit = OPTION_COUNT - 1) {
+  const answer = normalize(current?.[field]);
+  if (!answer) return 0;
+  const cap = Number.isFinite(Number(limit)) ? Math.max(0, Math.floor(Number(limit))) : OPTION_COUNT - 1;
+  const currentMeaning = field === 'word' ? normalize(current?.meaning) : null;
+  const seen = new Set([answer]);
+  let count = 0;
+  for (const entry of Array.isArray(vocabulary) ? vocabulary : []) {
+    if (count >= cap) break;
+    if (!entry || entry.id === current.id || !entry[field]) continue;
+    const key = normalize(entry[field]);
+    if (!key || seen.has(key)) continue;
+    if (currentMeaning && normalize(entry.meaning) === currentMeaning) continue;
+    seen.add(key);
+    count += 1;
+  }
+  return count;
+}
+
+export function hasDistractor(vocabulary, current, field) {
+  return countDistractorCandidates(vocabulary, current, field) >= OPTION_COUNT - 1;
+}
+
+// Options are keyed two ways: normalize() for visual distinctness and
+// normalizeTyped() — the typed-answer contract from README (edge punctuation
+// folded) — so a gloss pair like "bao gồm, gồm có." / "bao gồm, gồm có"
+// (ids 838/1505) never shows up twice or as a wrong option.
+export function textKeys(value) {
+  return [normalize(value), normalizeTyped(value)].filter(Boolean);
+}
+
+// Building one question keys the text of every candidate row, twice. Re-keying
+// the same stored row for the following card was the dominant cost of a card
+// (median 24 ms over the 5.852-row deck, measured), and the deck is immutable
+// once loaded — nothing in the app assigns to `word` or `meaning` — so the keys
+// are memoised per row and field. The candidate rules are untouched: the same
+// keys, the same exclusions, the same shuffle.
+export const optionKeyCache = new WeakMap();
+export function optionKeys(entry, field) {
+  let cache = optionKeyCache.get(entry);
+  if (!cache) { cache = {}; optionKeyCache.set(entry, cache); }
+  if (!cache[field]) cache[field] = textKeys(entry[field]);
+  return cache[field];
+}
+
+export const DEFAULT_USABLE = () => true;
+export const distractorPoolCache = new WeakMap();
+
+export function getDistractorBuckets(vocabulary, field, current) {
+  let byField = distractorPoolCache.get(vocabulary);
+  if (!byField) {
+    byField = new Map();
+    distractorPoolCache.set(vocabulary, byField);
+  }
+  let index = byField.get(field);
+  if (!index) {
+    const deduped = [];
+    const seenKeys = new Set();
+    for (const entry of vocabulary) {
+      if (!entry || !entry[field]) continue;
+      const keys = optionKeys(entry, field);
+      if (!keys[0] || keys.some(k => seenKeys.has(k))) continue;
+      keys.forEach(k => seenKeys.add(k));
+      deduped.push(entry);
+    }
+    index = { deduped, buckets: new Map() };
+    byField.set(field, index);
+  }
+  const tokens = [...new Set(posTokens(current))].sort();
+  const posKey = tokens.join('\u0002');
+  let bucket = index.buckets.get(posKey);
+  if (!bucket) {
+    const tokenSet = new Set(tokens);
+    const same = [];
+    const other = [];
+    for (const entry of index.deduped) {
+      (posTokens(entry).some(t => tokenSet.has(t)) ? same : other).push(entry);
+    }
+    bucket = { same, other };
+    index.buckets.set(posKey, bucket);
+  }
+  return bucket;
+}
+
+export function sampleRandom(items, count) {
+  const take = Math.min(items.length, Math.max(0, count));
+  if (!take) return [];
+  const copy = items.slice();
+  for (let i = 0; i < take; i += 1) {
+    const j = i + Math.floor(Math.random() * (copy.length - i));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy.slice(0, take);
+}
+
+// Distractors come from the same part of speech whenever the dataset allows it: a gloss
+// from another word class is usually eliminable on sight, which would turn the question
+// into a free pick. Candidates whose text repeats the answer or another option are
+// skipped, because the dataset really does contain entries sharing one gloss.
+export function distractors(vocabulary, current, field, { usable = DEFAULT_USABLE } = {}) {
+  const entries = Array.isArray(vocabulary) ? vocabulary : [];
+  const needed = OPTION_COUNT - 1;
+  const seen = new Set(optionKeys(current, field));
+  const currentMeaning = field === 'word' ? normalize(current.meaning) : null;
+  const currentMeaningTyped = field === 'word' ? normalizeTyped(current.meaning) : null;
+  const validCandidate = entry => {
+    if (!entry || entry.id === current.id || !entry[field] || !usable(entry)) return false;
+    const fieldKeys = optionKeys(entry, field);
+    if (!fieldKeys[0] || fieldKeys.some(key => seen.has(key))) return false;
+    if (currentMeaning) {
+      const meaningKeys = optionKeys(entry, 'meaning');
+      if (meaningKeys[0] === currentMeaning
+        || (currentMeaningTyped && meaningKeys.includes(currentMeaningTyped))) return false;
+    }
+    return true;
+  };
+
+  // Fast O(1) rejection-sampling path on cached immutable decks (>= 32 entries).
+  if (usable === DEFAULT_USABLE && entries.length >= 32) {
+    const { same } = getDistractorBuckets(entries, field, current);
+    if (same.length >= 24) {
+      const picked = [];
+      const pickedIdx = new Set();
+      const fastSeen = new Set(seen);
+      for (let attempts = 0; attempts < 32 && picked.length < needed; attempts += 1) {
+        const idx = Math.floor(Math.random() * same.length);
+        if (pickedIdx.has(idx)) continue;
+        const cand = same[idx];
+        if (!cand || cand.id === current.id) continue;
+        const fKeys = optionKeys(cand, field);
+        if (!fKeys[0] || fKeys.some(k => fastSeen.has(k))) continue;
+        if (currentMeaning) {
+          const mKeys = optionKeys(cand, 'meaning');
+          if (mKeys[0] === currentMeaning || (currentMeaningTyped && mKeys.includes(currentMeaningTyped))) continue;
+        }
+        pickedIdx.add(idx);
+        fKeys.forEach(k => fastSeen.add(k));
+        picked.push(cand);
+      }
+      if (picked.length === needed) return picked;
+    }
+  }
+
+  const currentPos = new Set(posTokens(current));
+  const samePos = [];
+  const otherPos = [];
+  for (const entry of entries) {
+    if (!validCandidate(entry)) continue;
+    optionKeys(entry, field).forEach(key => seen.add(key));
+    (posTokens(entry).some(token => currentPos.has(token)) ? samePos : otherPos).push(entry);
+  }
+  const pickedSame = sampleRandom(samePos, needed);
+  if (pickedSame.length >= needed) return pickedSame;
+  return [...pickedSame, ...sampleRandom(otherPos, needed - pickedSame.length)];
+}
+
+// Words already printed in a cloze sentence cannot be distractors: seeing the word in
+// the sentence would make a wrong option look right.
+export function wordsIn(text) {
+  const words = new Set();
+  for (const raw of String(text ?? '').split(/[^A-Za-z']+/)) {
+    const word = normalize(raw);
+    if (!word) continue;
+    words.add(word);
+    if (word.length > 3 && word.endsWith('s')) words.add(word.slice(0, -1));
+  }
+  return words;
+}
+
+// Masking, gloss-prompt and cloze guards (the rc7 answer-leakage layer).
+//
+// Dependency edges deliberately point one way: this module may import the question
+// generator's helpers, but nothing here imports domain/grading.js or
+// domain/study-plan.js, and those two never import this module's caller. That is what
+// turned the old `answer-guards.js` <-> `grading.js` <-> `question-builder.js` triangle into
+// a real import cycle.
+
+/* ------------------------- answer-leakage guards ------------------------- */
+
+// rc7: the gloss recorded for a headword may itself quote the headword in an
+// English usage pattern ("bắt nguồn từ (derive from)"). Whenever that gloss
+// becomes part of a *question* — the Việt→Anh prompt, the spelling prompt, a
+// recognition option or a matching tile — printing it verbatim prints the
+// answer inside the question. The stored gloss is never edited; only the
+// question surface is masked, token by token, so the Vietnamese stimulus
+// survives ("bắt nguồn từ (_____ from)") while the English answer does not.
+// Masking is token-aware: an unrelated word that merely contains the target
+// as a substring ("art" inside "article") is left alone, and a Vietnamese
+// token carrying diacritics is never mistaken for an English form, however
+// its folded spelling looks. The answer stays in `question.answer` for
+// grading and post-answer feedback; this guards the pre-answer surface a
+// learner actually reads, which is the boundary a standalone client-side
+// file can honestly promise.
+export const ANSWER_MASK = '_____';
+
+export function promptTokenSpans(text) {
+  const spans = [];
+  const pattern = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
+  let match;
+  while ((match = pattern.exec(String(text ?? ''))) !== null) {
+    spans.push({ raw: match[0], folded: normalize(match[0]), start: match.index, end: match.index + match[0].length });
+  }
+  return spans;
+}
+
+// The regular written forms of one English token, plus the irregular plural
+// the recorded glosses actually use (stimulus → stimuli). Extra candidate
+// forms are harmless: they can only mask a token that is really present.
+export function englishForms(token) {
+  const base = String(token ?? '').toLowerCase();
+  const forms = new Set([base]);
+  if (!/^[a-z][a-z'’-]*$/.test(base)) return forms;
+  forms.add(`${base}s`);
+  forms.add(`${base}es`);
+  forms.add(`${base}ed`);
+  forms.add(`${base}ing`);
+  forms.add(`${base}er`);
+  forms.add(`${base}est`);
+  forms.add(`${base}ly`);
+  forms.add(`${base}'s`);
+  forms.add(`${base}’s`);
+  if (base.endsWith('e')) {
+    forms.add(`${base}d`);
+    forms.add(`${base.slice(0, -1)}ed`);
+    forms.add(`${base.slice(0, -1)}ing`);
+  }
+  if (base.endsWith('y') && !/[aeiou]y$/.test(base)) {
+    forms.add(`${base.slice(0, -1)}ies`);
+    forms.add(`${base.slice(0, -1)}ied`);
+  }
+  if (/[^aeiou][aeiou][^aeiouwxy]$/.test(base)) {
+    const doubled = `${base}${base.slice(-1)}`;
+    forms.add(`${doubled}ed`);
+    forms.add(`${doubled}ing`);
+  }
+  if (base.endsWith('us')) forms.add(`${base.slice(0, -2)}i`);
+  if (base.endsWith('s') && base.length > 3) forms.add(base.slice(0, -1));
+  return forms;
+}
+
+export function isAsciiToken(raw) {
+  return /^[\x00-\x7F]+$/.test(raw);
+}
+
+// A derivational relative ("photocopy" for "photocopier") shares a long stem
+// with the answer without being one of its inflections. Five shared leading
+// letters on tokens of at least five letters is the conservative line: short
+// or vaguely similar words stay untouched ("summer" for "summary" shares
+// only four).
+export function sharesLongStem(candidate, target) {
+  if (candidate.length < 5 || target.length < 5 || candidate === target) return false;
+  let shared = 0;
+  while (shared < candidate.length && shared < target.length && candidate[shared] === target[shared]) shared += 1;
+  return shared >= 5;
+}
+
+export function promptStillUsable(text) {
+  return promptTokenSpans(String(text ?? '').replace(/_+/g, ' ')).some(span => span.folded.length >= 2);
+}
+
+// Replaces each run of masked token indexes with one blank. The characters
+// between tokens of a run belong to the quoted answer ("lest + S + ..."), so
+// a run collapses instead of leaving the pattern's scaffolding behind.
+export function applySpanMask(source, spans, indexes) {
+  if (!indexes.size) return source;
+  const ordered = [...indexes].sort((a, b) => a - b);
+  let out = '';
+  let cursor = 0;
+  let runStart = ordered[0];
+  let previous = ordered[0];
+  const flush = (from, to) => {
+    out += source.slice(cursor, spans[from].start) + ANSWER_MASK;
+    cursor = spans[to].end;
+  };
+  for (let index = 1; index < ordered.length; index += 1) {
+    if (ordered[index] === previous + 1) { previous = ordered[index]; continue; }
+    flush(runStart, previous);
+    runStart = ordered[index];
+    previous = ordered[index];
+  }
+  flush(runStart, previous);
+  return out + source.slice(cursor);
+}
+
+// Finds every contiguous token sequence that spells the target tokens (each
+// in any of its written forms) and returns the token indexes to mask.
+export function answerSequenceIndexes(spans, formSets, { asciiOnly = false } = {}) {
+  const masked = new Set();
+  const matches = (span, targetIndex) => (!asciiOnly || isAsciiToken(span.raw)) && formSets[targetIndex].has(span.folded);
+  for (let start = 0; start + formSets.length <= spans.length; start += 1) {
+    let ok = true;
+    for (let offset = 0; offset < formSets.length; offset += 1) {
+      if (!matches(spans[start + offset], offset)) { ok = false; break; }
+    }
+    if (ok) for (let offset = 0; offset < formSets.length; offset += 1) masked.add(start + offset);
+  }
+  return masked;
+}
+
+export function maskAnswerInPrompt(text, answerWord) {
+  const source = String(text ?? '');
+  const targets = promptTokenSpans(answerWord).map(span => span.folded).filter(Boolean);
+  if (!source || !targets.length) return source;
+  const formSets = targets.map(englishForms);
+  const spans = promptTokenSpans(source);
+  const masked = answerSequenceIndexes(spans, formSets, { asciiOnly: true });
+  // A lone distinctive constituent of a multi-token answer ("bacon" inside
+  // the gloss of "streaky bacon") leaks the same way; four letters or more,
+  // so a phrase's function words ("in", "the", "of") are never masked alone.
+  if (targets.length > 1) {
+    spans.forEach((span, index) => {
+      if (!isAsciiToken(span.raw)) return;
+      if (targets.some((target, targetIndex) => target.length >= 4 && formSets[targetIndex].has(span.folded))) masked.add(index);
+    });
+  }
+  let result = applySpanMask(source, spans, masked);
+  // Stem-sharing relatives are masked only when a real stimulus remains: a
+  // recorded Vietnamese loanword that *is* the whole gloss ("enzym" for
+  // "enzyme") is the stimulus itself, not an English answer printed early.
+  const family = new Set(masked);
+  spans.forEach((span, index) => {
+    if (isAsciiToken(span.raw) && targets.some(target => sharesLongStem(span.folded, target))) family.add(index);
+  });
+  if (family.size > masked.size) {
+    const candidate = applySpanMask(source, spans, family);
+    if (promptStillUsable(candidate)) result = candidate;
+  }
+  return result;
+}
+
+// The gloss as a question may print it: verbatim, except the answer itself.
+// Memoised per row like the option keys: availability is asked for every
+// word in a pool on each settings render, the deck is immutable once
+// loaded, and re-masking the same gloss there was measurable (~100 ms over
+// a full-deck sweep) while generation itself stayed at its old median.
+export const glossPromptCache = new WeakMap();
+export function glossPromptRecord(entry) {
+  if (!entry || typeof entry !== 'object') {
+    const text = maskAnswerInPrompt(entry?.meaning, entry?.word);
+    return { text, usable: promptStillUsable(text) };
+  }
+  let record = glossPromptCache.get(entry);
+  if (!record) {
+    const text = maskAnswerInPrompt(entry.meaning, entry.word);
+    record = { text, usable: promptStillUsable(text) };
+    glossPromptCache.set(entry, record);
+  }
+  return record;
+}
+
+export function glossPrompt(entry) {
+  return glossPromptRecord(entry).text;
+}
+
+export function glossPromptUsable(entry) {
+  return glossPromptRecord(entry).usable;
+}
+
+// Recorded loanwords whose Vietnamese gloss is the headword itself ("proton"
+// → "proton") make stimulus and answer the same text in both directions.
+export function glossEqualsWord(entry) {
+  const word = normalizeTyped(entry?.word);
+  return Boolean(word) && word === normalizeTyped(entry?.meaning);
+}
+
+// One recorded sense may equal the headword even when the whole gloss does
+// not; a typed-Vietnamese question accepts each sense, so that still lets
+// the learner copy the prompt as the answer.
+export function glossSegmentEqualsWord(entry) {
+  const word = normalizeTyped(entry?.word);
+  if (!word) return false;
+  return meaningSegments(entry?.meaning).some(segment => normalizeTyped(segment) === word);
+}
+
+// A sentence can carry a cloze only when the answer is really in it (in any
+// written form) and nothing answer-shaped survives the blank: a second
+// occurrence, another inflection or a long-stem relative left in view would
+// hand the learner the stem the blank was meant to test. Substring look-
+// alikes are safe, because every comparison is between whole tokens.
+export function clozeBlankPrompt(sentence, entry) {
+  const source = String(sentence ?? '');
+  const targets = promptTokenSpans(entry?.word).map(span => span.folded).filter(Boolean);
+  if (!source || !targets.length) return null;
+  const formSets = targets.map(englishForms);
+  const spans = promptTokenSpans(source);
+  const masked = answerSequenceIndexes(spans, formSets);
+  if (!masked.size) return null;
+  for (let index = 0; index < spans.length; index += 1) {
+    if (masked.has(index)) continue;
+    const leaked = targets.some((target, targetIndex) => target.length >= 3
+      && (formSets[targetIndex].has(spans[index].folded) || sharesLongStem(spans[index].folded, target)));
+    if (leaked) return null;
+  }
+  return applySpanMask(source, spans, masked);
+}
+
+// The first recorded example that can honestly carry a cloze for this entry,
+// with its blanked prompt; later examples are tried when an earlier one
+// cannot be blanked without leaving the answer in view.
+export const clozeExampleCache = new WeakMap();
+export function usableClozeExample(entry) {
+  if (entry && typeof entry === 'object' && clozeExampleCache.has(entry)) return clozeExampleCache.get(entry);
+  let found = null;
+  for (const example of examplesFor(entry)) {
+    const prompt = clozeBlankPrompt(example.en, entry);
+    if (prompt) { found = { example, prompt }; break; }
+  }
+  if (entry && typeof entry === 'object') clozeExampleCache.set(entry, found);
+  return found;
+}
+
+// The sprint hand-off strip repeats the previous card's word and gloss on the
+// next card. When that text is also the current turn's answer — two recorded
+// headwords can share one gloss — the strip would answer the card it sits
+// on, so only the correctness mark survives.
+export function handOffForDisplay(lastAnswer, currentEntries) {
+  if (!lastAnswer) return null;
+  const word = normalizeTyped(lastAnswer.word);
+  const meaning = normalizeTyped(lastAnswer.meaning);
+  const leaks = (Array.isArray(currentEntries) ? currentEntries : []).some(entry => {
+    return (word && normalizeTyped(entry?.word) === word)
+      || (meaning && normalizeTyped(entry?.meaning) === meaning);
+  });
+  return leaks ? { correct: lastAnswer.correct, word: '', meaning: '' } : lastAnswer;
+}
+
+// The exercises the interface offers, mapped onto the stored question
+// modes. `match` is a board and has no single-card mode. `mc4` deliberately
+// shares the recognition generation and grading path: it is the same
+// question offered under an explicit strictly-four-option contract, not a
+// second implementation.
+export const EXERCISE_TO_MODE = Object.freeze({
+  [EXERCISE_TYPES.MC_EN_VI]: MODES.RECOGNITION,
+  [EXERCISE_TYPES.MC_VI_EN]: MODES.RECALL,
+  [EXERCISE_TYPES.MC4]: MODES.RECOGNITION,
+  [EXERCISE_TYPES.FILL_VI]: MODES.FILL_VI,
+  [EXERCISE_TYPES.FILL_EN]: MODES.SPELLING,
+  [EXERCISE_TYPES.CLOZE]: MODES.CLOZE,
+  [EXERCISE_TYPES.FLASHCARD]: MODES.FLASHCARD
+});
+
+export const MODE_TO_EXERCISE = Object.freeze({
+  [MODES.RECOGNITION]: EXERCISE_TYPES.MC_EN_VI,
+  [MODES.RECALL]: EXERCISE_TYPES.MC_VI_EN,
+  [MODES.SPELLING]: EXERCISE_TYPES.FILL_EN,
+  [MODES.CLOZE]: EXERCISE_TYPES.CLOZE,
+  [MODES.FILL_VI]: EXERCISE_TYPES.FILL_VI,
+  [MODES.FLASHCARD]: EXERCISE_TYPES.FLASHCARD
+});
+
+// Only answers the dataset itself declares are accepted as alternatives; the
+// synonym column is deliberately not used as a substitute answer.
+export function declaredAliases(entry) {
+  const value = entry?.acceptedAnswers ?? entry?.aliases;
+  return Array.isArray(value) ? value.filter(alias => typeof alias === 'string' && alias.trim()) : [];
+}
+
+export function generateQuestion(item, vocabulary, modeHint = null) {
+  const entry = item.vocab || item;
+  const progress = item.progress || createInitialProgress(entry.id);
+  const examples = examplesFor(entry);
+  const aliases = declaredAliases(entry);
+  const exerciseHint = EXERCISE_ORDER.includes(modeHint) ? modeHint : null;
+  // rc7 leakage guards, computed once: gloss-prompt modes display the gloss
+  // with the answer masked out of it (the stored gloss and the graded answer
+  // are untouched), and a gloss that is only the answer cannot be asked in
+  // either direction because stimulus and answer would be the same text.
+  const promptGloss = glossPrompt(entry);
+  const usableGloss = promptStillUsable(promptGloss);
+  const degenerateGloss = glossEqualsWord(entry);
+  const cloze = usableClozeExample(entry);
+  const unavailableQuestion = (forMode, reason) => ({
+    id: entry.id, exercise: exerciseHint || MODE_TO_EXERCISE[forMode], mode: forMode,
+    prompt: entry.word, subPrompt: entry.pos, options: [],
+    answer: forMode === MODES.RECOGNITION || forMode === MODES.FILL_VI || forMode === MODES.FLASHCARD ? entry.meaning : entry.word,
+    aliases, unavailable: true, unavailableReason: reason
+  });
+  let mode = Object.values(MODES).includes(modeHint) ? modeHint
+    : exerciseHint && EXERCISE_TO_MODE[exerciseHint] ? EXERCISE_TO_MODE[exerciseHint] : null;
+  if (!mode) {
+    // The classic rotation is kept for the sessions that do not use the
+    // mixed-exercise planner, so their verified behaviour does not change.
+    const choices = cloze ? [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING, MODES.CLOZE] : [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING];
+    mode = choices[(progress.correctCount + progress.wrongCount) % choices.length];
+  }
+  if (mode === MODES.CLOZE && !cloze) {
+    // No recorded example at all keeps the documented recognition fallback.
+    // An example exists but cannot be blanked without leaving the answer in
+    // view: an explicitly requested cloze is refused (the caller skips it
+    // ungraded, exactly like a short four-option question) instead of being
+    // silently re-labelled, because a planned cloze turn must stay a cloze.
+    if (examples.length && exerciseHint) return unavailableQuestion(MODES.CLOZE, 'no-usable-cloze-example');
+    if (examples.length && modeHint === MODES.CLOZE) return unavailableQuestion(MODES.CLOZE, 'no-usable-cloze-example');
+    mode = MODES.RECOGNITION;
+  }
+  // Grammar patterns and dictionary notation ("Lest + S + (should) V-bare")
+  // cannot be typed by a learner, so they are never asked as a spelling card.
+  // The same predicate gates the fill-en exercise, so the planner and the
+  // generator cannot disagree about which words are typable.
+  if (mode === MODES.SPELLING && !isTypableHeadword(entry.word)) mode = MODES.RECALL;
+  if ((mode === MODES.RECALL || mode === MODES.SPELLING) && !usableGloss) {
+    if (exerciseHint) return unavailableQuestion(mode, 'gloss-prompt-is-the-answer');
+    mode = degenerateGloss ? MODES.FLASHCARD : MODES.RECOGNITION;
+  }
+  if (mode === MODES.RECOGNITION && degenerateGloss) {
+    if (exerciseHint) return unavailableQuestion(mode, 'gloss-equals-word');
+    mode = MODES.FLASHCARD;
+  }
+  if (mode === MODES.FILL_VI && glossSegmentEqualsWord(entry)) {
+    if (exerciseHint) return unavailableQuestion(mode, 'gloss-segment-equals-word');
+    mode = degenerateGloss ? MODES.FLASHCARD : MODES.RECOGNITION;
+  }
+  // A planned turn keeps its own exercise identity (`mc4` generates through
+  // the recognition path but is still an `mc4` turn for counts and labels).
+  const base = { id: entry.id, exercise: exerciseHint || MODE_TO_EXERCISE[mode] };
+
+  if (mode === MODES.RECOGNITION) {
+    // Option glosses are masked with the *prompt* word: the correct gloss
+    // may quote it in a usage pattern, and an option that literally contains
+    // the prompt is a free pick. Grading is by option id, and the feedback
+    // still prints the recorded gloss in full after answering.
+    const options = shuffle([{ id: entry.id, text: maskAnswerInPrompt(entry.meaning, entry.word), correct: true }, ...distractors(vocabulary, entry, 'meaning').map(other => ({ id: other.id, text: maskAnswerInPrompt(other.meaning, entry.word), correct: false }))]);
+    if (exerciseHint === EXERCISE_TYPES.MC4 && options.length !== OPTION_COUNT) {
+      // A four-option question that cannot offer four distinct options is
+      // not presented as one: the caller reports and skips it ungraded.
+      return {
+        ...base, mode, prompt: entry.word, subPrompt: entry.pos, options: [],
+        answer: entry.meaning, aliases, unavailable: true,
+        unavailableReason: 'insufficient-distractors', distractorCount: Math.max(0, options.length - 1)
+      };
+    }
+    return { ...base, mode, prompt: entry.word, subPrompt: entry.pos, options, answer: entry.meaning, aliases };
+  }
+  if (mode === MODES.RECALL) {
+    const options = shuffle([{ id: entry.id, text: entry.word, correct: true }, ...distractors(vocabulary, entry, 'word').map(other => ({ id: other.id, text: other.word, correct: false }))]);
+    return { ...base, mode, prompt: promptGloss, subPrompt: `(${entry.pos}) · Việt → Anh`, options, answer: entry.word, aliases };
+  }
+  if (mode === MODES.SPELLING) {
+    // The first-letter hint is deliberate scaffolding, but for a one-letter
+    // answer it would be the whole answer, so it is withheld there.
+    const spellingHint = String(entry.word).length > 1
+      ? `${entry.word[0]}${'•'.repeat(Math.max(0, entry.word.length - 1))}`
+      : '';
+    return { ...base, mode, prompt: promptGloss, subPrompt: `${entry.pos} · gõ từ tiếng Anh`, options: null, answer: entry.word, aliases, hint: spellingHint };
+  }
+  if (mode === MODES.FILL_VI) {
+    return { ...base, mode, prompt: entry.word, subPrompt: `${entry.pos} · gõ nghĩa tiếng Việt`, options: null, answer: entry.meaning, aliases };
+  }
+  if (mode === MODES.FLASHCARD) {
+    return { ...base, mode, prompt: entry.word, subPrompt: entry.pos, options: null, answer: entry.meaning, aliases, selfAssess: true };
+  }
+
+  const { example, prompt: clozePrompt } = cloze;
+  const sentenceWords = wordsIn(example.en);
+  const options = shuffle([{ id: entry.id, text: entry.word, correct: true }, ...distractors(vocabulary, entry, 'word', {
+    usable: other => !sentenceWords.has(normalize(other.word))
+  }).map(other => ({ id: other.id, text: other.word, correct: false }))]);
+  return { ...base, mode: MODES.CLOZE, prompt: clozePrompt, subPrompt: `${entry.pos} · chọn từ phù hợp`, options, answer: entry.word, aliases, example };
+}
+
 /* ------------------------------ CEFR filter ------------------------------- */
 // CEFR is a study filter, never a deletion rule: every row stays in the bank and
 // keeps its own label. A1 and A2 exist as selectable levels even though the
@@ -3901,24 +4626,39 @@ export function entrySenses(entry) {
   return built;
 }
 
-export function senseMatchesCefr(sense, selection) {
-  const normalized = sanitizeCefrSelection(selection);
+// The membership rule, on an already-sanitised selection.
+//
+// `senseMatchesCefr` used to sanitise per sense, which meant rebuilding the
+// normalised level list once for every sense of every entry on every render
+// (the profile of a full redraw put 43 ms there). The rule below is the same
+// comparison; only the normalisation moved out of the loop.
+function senseMatchesNormalized(sense, normalized) {
   const level = sense && CEFR_LEVELS.includes(sense.cefr) ? sense.cefr : CEFR_UNCLASSIFIED;
   if (level === CEFR_UNCLASSIFIED) return normalized.unclassified === true;
   return normalized.levels.includes(level);
 }
 
+export function senseMatchesCefr(sense, selection) {
+  return senseMatchesNormalized(sense, sanitizeCefrSelection(selection));
+}
+
 // The senses of an entry that fall inside the current selection. This is the
 // single authoritative narrowing used by sessions, options, badges and counts.
+// The selection is normalised once, not once per sense.
 export function sensesMatchingCefr(entry, selection) {
-  return entrySenses(entry).filter(sense => senseMatchesCefr(sense, selection));
+  const normalized = sanitizeCefrSelection(selection);
+  return entrySenses(entry).filter(sense => senseMatchesNormalized(sense, normalized));
 }
 
 // v1.0.0: an entry is in scope when at least one of its senses is in scope.
 // For legacy single-sense rows this is exactly the old headword-tag rule, so
 // old data and old behaviour are preserved bit-for-bit.
+function entryMatchesNormalized(entry, normalized) {
+  return entrySenses(entry).some(sense => senseMatchesNormalized(sense, normalized));
+}
+
 export function entryMatchesCefr(entry, selection) {
-  return sensesMatchingCefr(entry, selection).length > 0;
+  return entryMatchesNormalized(entry, sanitizeCefrSelection(selection));
 }
 
 // The learning view of an entry: only the senses inside the current selection,
@@ -3932,7 +4672,7 @@ export function senseViewEntry(entry, selection) {
   let bySelection = entry && typeof entry === 'object' ? senseViewCache.get(entry) : null;
   if (bySelection && bySelection.has(cacheKey)) return bySelection.get(cacheKey);
   const all = entrySenses(entry);
-  const senses = all.filter(sense => senseMatchesCefr(sense, normalized));
+  const senses = all.filter(sense => senseMatchesNormalized(sense, normalized));
   const narrowedPos = senses.length ? [...new Set(senses.map(s => s.pos).filter(Boolean))].join('/') : '';
   const view = senses.length === all.length
     ? { ...entry, senses: all }
@@ -3960,13 +4700,16 @@ export function filterVocabularyByCefr(vocabulary, selection) {
   // as normalising per sense because sanitizeCefrSelection is idempotent (tested),
   // and per-sense normalisation was the largest JS cost in the cold-start profile.
   const normalized = sanitizeCefrSelection(selection);
-  return entries.filter(entry => entryMatchesCefr(entry, normalized));
+  // The per-entry call used to normalise the same selection again for every entry (3215 times per
+  // redraw); the normalised value is passed straight to the membership test instead.
+  return entries.filter(entry => entryMatchesNormalized(entry, normalized));
 }
 
 // The sense-filtered view every learning consumer draws from: an in-scope
 // entry plus only its in-scope senses and their glosses.
 export function filterVocabularySensesByCefr(vocabulary, selection) {
-  return filterVocabularyByCefr(vocabulary, selection).map(entry => senseViewEntry(entry, selection));
+  const normalized = sanitizeCefrSelection(selection);
+  return filterVocabularyByCefr(vocabulary, normalized).map(entry => senseViewEntry(entry, normalized));
 }
 
 export function cefrEligibleIds(vocabulary, selection) {
@@ -4501,15 +5244,30 @@ export function selectPrioritySession(vocabulary, progressMap, {
   };
 }
 
+// Which headwords can be typed lives in domain/typed-headword.js (a leaf module), because
+// answer-guards.js needs it too and importing it from here closed an import cycle.
+// Re-exported so every existing import site keeps the same name.
+// isTypableHeadword: declared once in typed-headword.js; nothing to forward in the flattened scope
+
 // Exercise availability is data-driven: cloze needs a real example sentence,
 // matching needs four usable pairs, multiple choice needs a distinct distractor.
-// A headword can be a typed answer only if it is made of the characters a
-// keyboard can produce for an English word: letters, spaces, apostrophes and
-// hyphens. Notation ("+", "(", ")", "/", digits) marks a grammar point or a
-// dictionary pattern, which is taught with the retrieval modes that show
-// options instead of demanding an impossible keystroke sequence.
-export function isTypableHeadword(word) {
-  return typeof word === 'string' && /^[A-Za-z][A-Za-z'’-]*( [A-Za-z][A-Za-z'’-]*)*$/.test(word.trim());
+// A board is playable only when every word and every meaning on it is
+// distinct after the app's answer-text normalization. The planner below enforces
+// this while grouping; the predicate states the invariant for tests. It lives here,
+// next to the planner, because grading.js is not allowed to import question-builder.js
+// (that direction closed an import cycle); grading.js re-exports it.
+export function isUnambiguousMatchGroup(items) {
+  const words = new Set();
+  const meanings = new Set();
+  for (const item of Array.isArray(items) ? items : []) {
+    const entry = item?.vocab || item;
+    const wordKey = normalize(entry?.word);
+    const meaningKey = normalize(entry ? maskAnswerInPrompt(entry.meaning, entry.word) : '');
+    if (!wordKey || !meaningKey || words.has(wordKey) || meanings.has(meaningKey)) return false;
+    words.add(wordKey);
+    meanings.add(meaningKey);
+  }
+  return true;
 }
 
 export function exerciseAvailability(type, item, vocabulary) {
@@ -4652,23 +5410,6 @@ export function buildExercisePlan(items, {
 
 /* --------------------------- matching selection --------------------------- */
 
-// A board is playable only when every word and every meaning on it is
-// distinct after the app's answer-text normalization. The planner enforces
-// this while grouping; the predicate states the invariant for tests.
-export function isUnambiguousMatchGroup(items) {
-  const words = new Set();
-  const meanings = new Set();
-  for (const item of Array.isArray(items) ? items : []) {
-    const entry = item?.vocab || item;
-    const wordKey = normalize(entry?.word);
-    const meaningKey = normalize(entry ? maskAnswerInPrompt(entry.meaning, entry.word) : '');
-    if (!wordKey || !meaningKey || words.has(wordKey) || meanings.has(meaningKey)) return false;
-    words.add(wordKey);
-    meanings.add(meaningKey);
-  }
-  return true;
-}
-
 // The matching board's selection contract, as one pure transition so the
 // grading rule can be tested without a browser:
 // - picking a tile in a column that already has a selection only moves (or,
@@ -4716,28 +5457,16 @@ export function applyMatchSelection(state, side, id) {
 
 /* ------------------------------ typed grading ----------------------------- */
 
-export const TYPED_TRIM_EDGES = /^[\s"'“”‘’«»().,;:!?¡¿\-–—]+|[\s"'“”‘’«»().,;:!?¡¿\-–—]+$/gu;
-
-// Case and whitespace are normalized; Vietnamese diacritics are NOT removed,
-// because "mã" and "ma" are different answers.
-export function normalizeTyped(value, { foldDiacritics = false } = {}) {
-  let text = String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
-  text = text.replace(TYPED_TRIM_EDGES, '').trim();
-  if (foldDiacritics) {
-    text = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd');
-  }
-  return text.toLowerCase();
-}
-
-// A Vietnamese gloss may list several senses ("tỉ mỉ, kỹ lưỡng"). Each sense is
-// an accepted answer in its own right; this is a deterministic reading of the
-// recorded gloss, not an invented synonym.
-export function meaningSegments(meaning) {
-  return String(meaning ?? '')
-    .split(/[,;/|]/)
-    .map(part => part.trim())
-    .filter(Boolean);
-}
+// The typed-answer text contract lives in core/typed-text.js so the question generator, the
+// grading path and the leakage guards can share one copy without importing each other in a
+// cycle. Re-exported here so every existing import site keeps the same name.
+// TYPED_TRIM_EDGES: declared once in typed-text.js; nothing to forward in the flattened scope
+// normalizeTyped: declared once in typed-text.js; nothing to forward in the flattened scope
+// meaningSegments: declared once in typed-text.js; nothing to forward in the flattened scope
+// The matching-board invariant moved to domain/study-plan.js, which already owns the planner that
+// enforces it; reaching it through question-builder.js closed a cycle. It is imported for the
+// local use above and re-exported so the published surface is unchanged.
+// isUnambiguousMatchGroup: declared once in study-plan.js; nothing to forward in the flattened scope
 
 export function acceptedTypedAnswers(question) {
   if (!question) return [];
@@ -4805,6 +5534,36 @@ export function gradeTypedAnswer(question, answer, { vocabulary = [] } = {}) {
     if (ambiguous) return { status: 'ambiguous', correct: false, given, expected, requiresSelfAssessment: true };
   }
   return { status: 'incorrect', correct: false, given, expected, mismatch: describeMismatch(given, canonical) };
+}
+
+// One grading entry point for every mode, so the UI never re-implements the
+// rules: option ids for the two multiple-choice modes and the matching board,
+// normalized typed comparison for the two productive modes, self-assessment for
+// flashcards and cloze-as-selection for the context mode.
+export function gradeAnswer(question, answer, { vocabulary = [] } = {}) {
+  if (!question) return { status: 'empty', correct: false, expected: '' };
+  if (question.mode === MODES.SPELLING || question.mode === MODES.FILL_VI) {
+    return gradeTypedAnswer(question, answer, { vocabulary });
+  }
+  if (question.mode === MODES.FLASHCARD) {
+    if (answer === null || answer === undefined) return { status: 'empty', correct: false, expected: question.answer };
+    return {
+      status: answer === true ? 'correct' : 'incorrect',
+      correct: answer === true,
+      expected: question.answer,
+      selfAssessed: true
+    };
+  }
+  const option = question.options?.find(candidate => candidate.id === answer);
+  return {
+    status: option?.correct ? 'correct' : 'incorrect',
+    correct: Boolean(option?.correct),
+    expected: question.answer
+  };
+}
+
+export function checkAnswer(question, answer) {
+  return gradeAnswer(question, answer).correct;
 }
 
 export function describeMismatch(given, expected) {
@@ -5179,643 +5938,6 @@ export function telemetrySendMessage(result) {
   return 'Máy chủ tạm thời không khả dụng. Nhật ký vẫn còn trên thiết bị.';
 }
 
-/* ------------------------- session state helpers -------------------------- */
-
-// Re-opens a skipped card at the front of the queue without changing its
-// progress record. Returns false when the card is no longer queued.
-export function bringSessionCardToFront(session, id) {
-  if (!Array.isArray(session)) return false;
-  const index = session.findIndex(item => !item?.consolidation && !item?.practice && item?.vocab?.id === id);
-  if (index < 0) return false;
-  if (index > 0) {
-    const [item] = session.splice(index, 1);
-    session.unshift(item);
-  }
-  return true;
-}
-
-export function sessionPendingCount(items) {
-  return (Array.isArray(items) ? items : []).filter(item => !item?.consolidation && !item?.practice).length;
-}
-
-export function examplesFor(entry) {
-  return Array.isArray(entry?.examples) ? entry.examples.filter(Boolean).map(example => {
-    if (typeof example === 'string') return { en: example, vi: '' };
-    return { en: example.en || '', vi: example.vi || '' };
-  }).filter(example => example.en) : [];
-}
-
-// Part of speech is free text in the source table ('n', 'v/n', 'phrasal v', 'idiom', …),
-// so two entries share one when their tokens overlap. The split ran once per
-// candidate per question; the deck is immutable, so it is memoised per row.
-export const posTokenCache = new WeakMap();
-export function posTokens(entry) {
-  if (!entry || typeof entry !== 'object') return [];
-  let tokens = posTokenCache.get(entry);
-  if (!tokens) {
-    tokens = String(entry.pos ?? '').toLowerCase().split(/[^a-z]+/).filter(Boolean);
-    posTokenCache.set(entry, tokens);
-  }
-  return tokens;
-}
-
-export function sharesPos(a, b) {
-  const right = new Set(posTokens(b));
-  return posTokens(a).some(token => right.has(token));
-}
-
-// Availability is asked for every word in the pool on each render, and
-// building (and shuffling) the full distractor list there cost seconds of
-// main-thread time on 913 entries, so the count short-circuits as soon as a
-// full option set is provably available. The candidate rules are the same
-// ones distractors() applies, so availability and generation cannot
-// disagree: distinct normalized texts, never the answer itself, and — for a
-// word-field question, whose prompt is the gloss — never another headword
-// recorded with that same gloss.
-export function countDistractorCandidates(vocabulary, current, field, limit = OPTION_COUNT - 1) {
-  const answer = normalize(current?.[field]);
-  if (!answer) return 0;
-  const cap = Number.isFinite(Number(limit)) ? Math.max(0, Math.floor(Number(limit))) : OPTION_COUNT - 1;
-  const currentMeaning = field === 'word' ? normalize(current?.meaning) : null;
-  const seen = new Set([answer]);
-  let count = 0;
-  for (const entry of Array.isArray(vocabulary) ? vocabulary : []) {
-    if (count >= cap) break;
-    if (!entry || entry.id === current.id || !entry[field]) continue;
-    const key = normalize(entry[field]);
-    if (!key || seen.has(key)) continue;
-    if (currentMeaning && normalize(entry.meaning) === currentMeaning) continue;
-    seen.add(key);
-    count += 1;
-  }
-  return count;
-}
-
-export function hasDistractor(vocabulary, current, field) {
-  return countDistractorCandidates(vocabulary, current, field) >= OPTION_COUNT - 1;
-}
-
-// Options are keyed two ways: normalize() for visual distinctness and
-// normalizeTyped() — the typed-answer contract from README (edge punctuation
-// folded) — so a gloss pair like "bao gồm, gồm có." / "bao gồm, gồm có"
-// (ids 838/1505) never shows up twice or as a wrong option.
-export function textKeys(value) {
-  return [normalize(value), normalizeTyped(value)].filter(Boolean);
-}
-
-// Building one question keys the text of every candidate row, twice. Re-keying
-// the same stored row for the following card was the dominant cost of a card
-// (median 24 ms over the 5.852-row deck, measured), and the deck is immutable
-// once loaded — nothing in the app assigns to `word` or `meaning` — so the keys
-// are memoised per row and field. The candidate rules are untouched: the same
-// keys, the same exclusions, the same shuffle.
-export const optionKeyCache = new WeakMap();
-export function optionKeys(entry, field) {
-  let cache = optionKeyCache.get(entry);
-  if (!cache) { cache = {}; optionKeyCache.set(entry, cache); }
-  if (!cache[field]) cache[field] = textKeys(entry[field]);
-  return cache[field];
-}
-
-export const DEFAULT_USABLE = () => true;
-export const distractorPoolCache = new WeakMap();
-
-export function getDistractorBuckets(vocabulary, field, current) {
-  let byField = distractorPoolCache.get(vocabulary);
-  if (!byField) {
-    byField = new Map();
-    distractorPoolCache.set(vocabulary, byField);
-  }
-  let index = byField.get(field);
-  if (!index) {
-    const deduped = [];
-    const seenKeys = new Set();
-    for (const entry of vocabulary) {
-      if (!entry || !entry[field]) continue;
-      const keys = optionKeys(entry, field);
-      if (!keys[0] || keys.some(k => seenKeys.has(k))) continue;
-      keys.forEach(k => seenKeys.add(k));
-      deduped.push(entry);
-    }
-    index = { deduped, buckets: new Map() };
-    byField.set(field, index);
-  }
-  const tokens = [...new Set(posTokens(current))].sort();
-  const posKey = tokens.join('\u0002');
-  let bucket = index.buckets.get(posKey);
-  if (!bucket) {
-    const tokenSet = new Set(tokens);
-    const same = [];
-    const other = [];
-    for (const entry of index.deduped) {
-      (posTokens(entry).some(t => tokenSet.has(t)) ? same : other).push(entry);
-    }
-    bucket = { same, other };
-    index.buckets.set(posKey, bucket);
-  }
-  return bucket;
-}
-
-export function sampleRandom(items, count) {
-  const take = Math.min(items.length, Math.max(0, count));
-  if (!take) return [];
-  const copy = items.slice();
-  for (let i = 0; i < take; i += 1) {
-    const j = i + Math.floor(Math.random() * (copy.length - i));
-    const tmp = copy[i];
-    copy[i] = copy[j];
-    copy[j] = tmp;
-  }
-  return copy.slice(0, take);
-}
-
-// Distractors come from the same part of speech whenever the dataset allows it: a gloss
-// from another word class is usually eliminable on sight, which would turn the question
-// into a free pick. Candidates whose text repeats the answer or another option are
-// skipped, because the dataset really does contain entries sharing one gloss.
-export function distractors(vocabulary, current, field, { usable = DEFAULT_USABLE } = {}) {
-  const entries = Array.isArray(vocabulary) ? vocabulary : [];
-  const needed = OPTION_COUNT - 1;
-  const seen = new Set(optionKeys(current, field));
-  const currentMeaning = field === 'word' ? normalize(current.meaning) : null;
-  const currentMeaningTyped = field === 'word' ? normalizeTyped(current.meaning) : null;
-  const validCandidate = entry => {
-    if (!entry || entry.id === current.id || !entry[field] || !usable(entry)) return false;
-    const fieldKeys = optionKeys(entry, field);
-    if (!fieldKeys[0] || fieldKeys.some(key => seen.has(key))) return false;
-    if (currentMeaning) {
-      const meaningKeys = optionKeys(entry, 'meaning');
-      if (meaningKeys[0] === currentMeaning
-        || (currentMeaningTyped && meaningKeys.includes(currentMeaningTyped))) return false;
-    }
-    return true;
-  };
-
-  // Fast O(1) rejection-sampling path on cached immutable decks (>= 32 entries).
-  if (usable === DEFAULT_USABLE && entries.length >= 32) {
-    const { same } = getDistractorBuckets(entries, field, current);
-    if (same.length >= 24) {
-      const picked = [];
-      const pickedIdx = new Set();
-      const fastSeen = new Set(seen);
-      for (let attempts = 0; attempts < 32 && picked.length < needed; attempts += 1) {
-        const idx = Math.floor(Math.random() * same.length);
-        if (pickedIdx.has(idx)) continue;
-        const cand = same[idx];
-        if (!cand || cand.id === current.id) continue;
-        const fKeys = optionKeys(cand, field);
-        if (!fKeys[0] || fKeys.some(k => fastSeen.has(k))) continue;
-        if (currentMeaning) {
-          const mKeys = optionKeys(cand, 'meaning');
-          if (mKeys[0] === currentMeaning || (currentMeaningTyped && mKeys.includes(currentMeaningTyped))) continue;
-        }
-        pickedIdx.add(idx);
-        fKeys.forEach(k => fastSeen.add(k));
-        picked.push(cand);
-      }
-      if (picked.length === needed) return picked;
-    }
-  }
-
-  const currentPos = new Set(posTokens(current));
-  const samePos = [];
-  const otherPos = [];
-  for (const entry of entries) {
-    if (!validCandidate(entry)) continue;
-    optionKeys(entry, field).forEach(key => seen.add(key));
-    (posTokens(entry).some(token => currentPos.has(token)) ? samePos : otherPos).push(entry);
-  }
-  const pickedSame = sampleRandom(samePos, needed);
-  if (pickedSame.length >= needed) return pickedSame;
-  return [...pickedSame, ...sampleRandom(otherPos, needed - pickedSame.length)];
-}
-
-// Words already printed in a cloze sentence cannot be distractors: seeing the word in
-// the sentence would make a wrong option look right.
-export function wordsIn(text) {
-  const words = new Set();
-  for (const raw of String(text ?? '').split(/[^A-Za-z']+/)) {
-    const word = normalize(raw);
-    if (!word) continue;
-    words.add(word);
-    if (word.length > 3 && word.endsWith('s')) words.add(word.slice(0, -1));
-  }
-  return words;
-}
-
-/* ------------------------- answer-leakage guards ------------------------- */
-
-// rc7: the gloss recorded for a headword may itself quote the headword in an
-// English usage pattern ("bắt nguồn từ (derive from)"). Whenever that gloss
-// becomes part of a *question* — the Việt→Anh prompt, the spelling prompt, a
-// recognition option or a matching tile — printing it verbatim prints the
-// answer inside the question. The stored gloss is never edited; only the
-// question surface is masked, token by token, so the Vietnamese stimulus
-// survives ("bắt nguồn từ (_____ from)") while the English answer does not.
-// Masking is token-aware: an unrelated word that merely contains the target
-// as a substring ("art" inside "article") is left alone, and a Vietnamese
-// token carrying diacritics is never mistaken for an English form, however
-// its folded spelling looks. The answer stays in `question.answer` for
-// grading and post-answer feedback; this guards the pre-answer surface a
-// learner actually reads, which is the boundary a standalone client-side
-// file can honestly promise.
-export const ANSWER_MASK = '_____';
-
-export function promptTokenSpans(text) {
-  const spans = [];
-  const pattern = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
-  let match;
-  while ((match = pattern.exec(String(text ?? ''))) !== null) {
-    spans.push({ raw: match[0], folded: normalize(match[0]), start: match.index, end: match.index + match[0].length });
-  }
-  return spans;
-}
-
-// The regular written forms of one English token, plus the irregular plural
-// the recorded glosses actually use (stimulus → stimuli). Extra candidate
-// forms are harmless: they can only mask a token that is really present.
-export function englishForms(token) {
-  const base = String(token ?? '').toLowerCase();
-  const forms = new Set([base]);
-  if (!/^[a-z][a-z'’-]*$/.test(base)) return forms;
-  forms.add(`${base}s`);
-  forms.add(`${base}es`);
-  forms.add(`${base}ed`);
-  forms.add(`${base}ing`);
-  forms.add(`${base}er`);
-  forms.add(`${base}est`);
-  forms.add(`${base}ly`);
-  forms.add(`${base}'s`);
-  forms.add(`${base}’s`);
-  if (base.endsWith('e')) {
-    forms.add(`${base}d`);
-    forms.add(`${base.slice(0, -1)}ed`);
-    forms.add(`${base.slice(0, -1)}ing`);
-  }
-  if (base.endsWith('y') && !/[aeiou]y$/.test(base)) {
-    forms.add(`${base.slice(0, -1)}ies`);
-    forms.add(`${base.slice(0, -1)}ied`);
-  }
-  if (/[^aeiou][aeiou][^aeiouwxy]$/.test(base)) {
-    const doubled = `${base}${base.slice(-1)}`;
-    forms.add(`${doubled}ed`);
-    forms.add(`${doubled}ing`);
-  }
-  if (base.endsWith('us')) forms.add(`${base.slice(0, -2)}i`);
-  if (base.endsWith('s') && base.length > 3) forms.add(base.slice(0, -1));
-  return forms;
-}
-
-export function isAsciiToken(raw) {
-  return /^[\x00-\x7F]+$/.test(raw);
-}
-
-// A derivational relative ("photocopy" for "photocopier") shares a long stem
-// with the answer without being one of its inflections. Five shared leading
-// letters on tokens of at least five letters is the conservative line: short
-// or vaguely similar words stay untouched ("summer" for "summary" shares
-// only four).
-export function sharesLongStem(candidate, target) {
-  if (candidate.length < 5 || target.length < 5 || candidate === target) return false;
-  let shared = 0;
-  while (shared < candidate.length && shared < target.length && candidate[shared] === target[shared]) shared += 1;
-  return shared >= 5;
-}
-
-export function promptStillUsable(text) {
-  return promptTokenSpans(String(text ?? '').replace(/_+/g, ' ')).some(span => span.folded.length >= 2);
-}
-
-// Replaces each run of masked token indexes with one blank. The characters
-// between tokens of a run belong to the quoted answer ("lest + S + ..."), so
-// a run collapses instead of leaving the pattern's scaffolding behind.
-export function applySpanMask(source, spans, indexes) {
-  if (!indexes.size) return source;
-  const ordered = [...indexes].sort((a, b) => a - b);
-  let out = '';
-  let cursor = 0;
-  let runStart = ordered[0];
-  let previous = ordered[0];
-  const flush = (from, to) => {
-    out += source.slice(cursor, spans[from].start) + ANSWER_MASK;
-    cursor = spans[to].end;
-  };
-  for (let index = 1; index < ordered.length; index += 1) {
-    if (ordered[index] === previous + 1) { previous = ordered[index]; continue; }
-    flush(runStart, previous);
-    runStart = ordered[index];
-    previous = ordered[index];
-  }
-  flush(runStart, previous);
-  return out + source.slice(cursor);
-}
-
-// Finds every contiguous token sequence that spells the target tokens (each
-// in any of its written forms) and returns the token indexes to mask.
-export function answerSequenceIndexes(spans, formSets, { asciiOnly = false } = {}) {
-  const masked = new Set();
-  const matches = (span, targetIndex) => (!asciiOnly || isAsciiToken(span.raw)) && formSets[targetIndex].has(span.folded);
-  for (let start = 0; start + formSets.length <= spans.length; start += 1) {
-    let ok = true;
-    for (let offset = 0; offset < formSets.length; offset += 1) {
-      if (!matches(spans[start + offset], offset)) { ok = false; break; }
-    }
-    if (ok) for (let offset = 0; offset < formSets.length; offset += 1) masked.add(start + offset);
-  }
-  return masked;
-}
-
-export function maskAnswerInPrompt(text, answerWord) {
-  const source = String(text ?? '');
-  const targets = promptTokenSpans(answerWord).map(span => span.folded).filter(Boolean);
-  if (!source || !targets.length) return source;
-  const formSets = targets.map(englishForms);
-  const spans = promptTokenSpans(source);
-  const masked = answerSequenceIndexes(spans, formSets, { asciiOnly: true });
-  // A lone distinctive constituent of a multi-token answer ("bacon" inside
-  // the gloss of "streaky bacon") leaks the same way; four letters or more,
-  // so a phrase's function words ("in", "the", "of") are never masked alone.
-  if (targets.length > 1) {
-    spans.forEach((span, index) => {
-      if (!isAsciiToken(span.raw)) return;
-      if (targets.some((target, targetIndex) => target.length >= 4 && formSets[targetIndex].has(span.folded))) masked.add(index);
-    });
-  }
-  let result = applySpanMask(source, spans, masked);
-  // Stem-sharing relatives are masked only when a real stimulus remains: a
-  // recorded Vietnamese loanword that *is* the whole gloss ("enzym" for
-  // "enzyme") is the stimulus itself, not an English answer printed early.
-  const family = new Set(masked);
-  spans.forEach((span, index) => {
-    if (isAsciiToken(span.raw) && targets.some(target => sharesLongStem(span.folded, target))) family.add(index);
-  });
-  if (family.size > masked.size) {
-    const candidate = applySpanMask(source, spans, family);
-    if (promptStillUsable(candidate)) result = candidate;
-  }
-  return result;
-}
-
-// The gloss as a question may print it: verbatim, except the answer itself.
-// Memoised per row like the option keys: availability is asked for every
-// word in a pool on each settings render, the deck is immutable once
-// loaded, and re-masking the same gloss there was measurable (~100 ms over
-// a full-deck sweep) while generation itself stayed at its old median.
-export const glossPromptCache = new WeakMap();
-export function glossPromptRecord(entry) {
-  if (!entry || typeof entry !== 'object') {
-    const text = maskAnswerInPrompt(entry?.meaning, entry?.word);
-    return { text, usable: promptStillUsable(text) };
-  }
-  let record = glossPromptCache.get(entry);
-  if (!record) {
-    const text = maskAnswerInPrompt(entry.meaning, entry.word);
-    record = { text, usable: promptStillUsable(text) };
-    glossPromptCache.set(entry, record);
-  }
-  return record;
-}
-
-export function glossPrompt(entry) {
-  return glossPromptRecord(entry).text;
-}
-
-export function glossPromptUsable(entry) {
-  return glossPromptRecord(entry).usable;
-}
-
-// Recorded loanwords whose Vietnamese gloss is the headword itself ("proton"
-// → "proton") make stimulus and answer the same text in both directions.
-export function glossEqualsWord(entry) {
-  const word = normalizeTyped(entry?.word);
-  return Boolean(word) && word === normalizeTyped(entry?.meaning);
-}
-
-// One recorded sense may equal the headword even when the whole gloss does
-// not; a typed-Vietnamese question accepts each sense, so that still lets
-// the learner copy the prompt as the answer.
-export function glossSegmentEqualsWord(entry) {
-  const word = normalizeTyped(entry?.word);
-  if (!word) return false;
-  return meaningSegments(entry?.meaning).some(segment => normalizeTyped(segment) === word);
-}
-
-// A sentence can carry a cloze only when the answer is really in it (in any
-// written form) and nothing answer-shaped survives the blank: a second
-// occurrence, another inflection or a long-stem relative left in view would
-// hand the learner the stem the blank was meant to test. Substring look-
-// alikes are safe, because every comparison is between whole tokens.
-export function clozeBlankPrompt(sentence, entry) {
-  const source = String(sentence ?? '');
-  const targets = promptTokenSpans(entry?.word).map(span => span.folded).filter(Boolean);
-  if (!source || !targets.length) return null;
-  const formSets = targets.map(englishForms);
-  const spans = promptTokenSpans(source);
-  const masked = answerSequenceIndexes(spans, formSets);
-  if (!masked.size) return null;
-  for (let index = 0; index < spans.length; index += 1) {
-    if (masked.has(index)) continue;
-    const leaked = targets.some((target, targetIndex) => target.length >= 3
-      && (formSets[targetIndex].has(spans[index].folded) || sharesLongStem(spans[index].folded, target)));
-    if (leaked) return null;
-  }
-  return applySpanMask(source, spans, masked);
-}
-
-// The first recorded example that can honestly carry a cloze for this entry,
-// with its blanked prompt; later examples are tried when an earlier one
-// cannot be blanked without leaving the answer in view.
-export const clozeExampleCache = new WeakMap();
-export function usableClozeExample(entry) {
-  if (entry && typeof entry === 'object' && clozeExampleCache.has(entry)) return clozeExampleCache.get(entry);
-  let found = null;
-  for (const example of examplesFor(entry)) {
-    const prompt = clozeBlankPrompt(example.en, entry);
-    if (prompt) { found = { example, prompt }; break; }
-  }
-  if (entry && typeof entry === 'object') clozeExampleCache.set(entry, found);
-  return found;
-}
-
-// The sprint hand-off strip repeats the previous card's word and gloss on the
-// next card. When that text is also the current turn's answer — two recorded
-// headwords can share one gloss — the strip would answer the card it sits
-// on, so only the correctness mark survives.
-export function handOffForDisplay(lastAnswer, currentEntries) {
-  if (!lastAnswer) return null;
-  const word = normalizeTyped(lastAnswer.word);
-  const meaning = normalizeTyped(lastAnswer.meaning);
-  const leaks = (Array.isArray(currentEntries) ? currentEntries : []).some(entry => {
-    return (word && normalizeTyped(entry?.word) === word)
-      || (meaning && normalizeTyped(entry?.meaning) === meaning);
-  });
-  return leaks ? { correct: lastAnswer.correct, word: '', meaning: '' } : lastAnswer;
-}
-
-// The exercises the interface offers, mapped onto the stored question
-// modes. `match` is a board and has no single-card mode. `mc4` deliberately
-// shares the recognition generation and grading path: it is the same
-// question offered under an explicit strictly-four-option contract, not a
-// second implementation.
-export const EXERCISE_TO_MODE = Object.freeze({
-  [EXERCISE_TYPES.MC_EN_VI]: MODES.RECOGNITION,
-  [EXERCISE_TYPES.MC_VI_EN]: MODES.RECALL,
-  [EXERCISE_TYPES.MC4]: MODES.RECOGNITION,
-  [EXERCISE_TYPES.FILL_VI]: MODES.FILL_VI,
-  [EXERCISE_TYPES.FILL_EN]: MODES.SPELLING,
-  [EXERCISE_TYPES.CLOZE]: MODES.CLOZE,
-  [EXERCISE_TYPES.FLASHCARD]: MODES.FLASHCARD
-});
-
-export const MODE_TO_EXERCISE = Object.freeze({
-  [MODES.RECOGNITION]: EXERCISE_TYPES.MC_EN_VI,
-  [MODES.RECALL]: EXERCISE_TYPES.MC_VI_EN,
-  [MODES.SPELLING]: EXERCISE_TYPES.FILL_EN,
-  [MODES.CLOZE]: EXERCISE_TYPES.CLOZE,
-  [MODES.FILL_VI]: EXERCISE_TYPES.FILL_VI,
-  [MODES.FLASHCARD]: EXERCISE_TYPES.FLASHCARD
-});
-
-// Only answers the dataset itself declares are accepted as alternatives; the
-// synonym column is deliberately not used as a substitute answer.
-export function declaredAliases(entry) {
-  const value = entry?.acceptedAnswers ?? entry?.aliases;
-  return Array.isArray(value) ? value.filter(alias => typeof alias === 'string' && alias.trim()) : [];
-}
-
-export function generateQuestion(item, vocabulary, modeHint = null) {
-  const entry = item.vocab || item;
-  const progress = item.progress || createInitialProgress(entry.id);
-  const examples = examplesFor(entry);
-  const aliases = declaredAliases(entry);
-  const exerciseHint = EXERCISE_ORDER.includes(modeHint) ? modeHint : null;
-  // rc7 leakage guards, computed once: gloss-prompt modes display the gloss
-  // with the answer masked out of it (the stored gloss and the graded answer
-  // are untouched), and a gloss that is only the answer cannot be asked in
-  // either direction because stimulus and answer would be the same text.
-  const promptGloss = glossPrompt(entry);
-  const usableGloss = promptStillUsable(promptGloss);
-  const degenerateGloss = glossEqualsWord(entry);
-  const cloze = usableClozeExample(entry);
-  const unavailableQuestion = (forMode, reason) => ({
-    id: entry.id, exercise: exerciseHint || MODE_TO_EXERCISE[forMode], mode: forMode,
-    prompt: entry.word, subPrompt: entry.pos, options: [],
-    answer: forMode === MODES.RECOGNITION || forMode === MODES.FILL_VI || forMode === MODES.FLASHCARD ? entry.meaning : entry.word,
-    aliases, unavailable: true, unavailableReason: reason
-  });
-  let mode = Object.values(MODES).includes(modeHint) ? modeHint
-    : exerciseHint && EXERCISE_TO_MODE[exerciseHint] ? EXERCISE_TO_MODE[exerciseHint] : null;
-  if (!mode) {
-    // The classic rotation is kept for the sessions that do not use the
-    // mixed-exercise planner, so their verified behaviour does not change.
-    const choices = cloze ? [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING, MODES.CLOZE] : [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING];
-    mode = choices[(progress.correctCount + progress.wrongCount) % choices.length];
-  }
-  if (mode === MODES.CLOZE && !cloze) {
-    // No recorded example at all keeps the documented recognition fallback.
-    // An example exists but cannot be blanked without leaving the answer in
-    // view: an explicitly requested cloze is refused (the caller skips it
-    // ungraded, exactly like a short four-option question) instead of being
-    // silently re-labelled, because a planned cloze turn must stay a cloze.
-    if (examples.length && exerciseHint) return unavailableQuestion(MODES.CLOZE, 'no-usable-cloze-example');
-    if (examples.length && modeHint === MODES.CLOZE) return unavailableQuestion(MODES.CLOZE, 'no-usable-cloze-example');
-    mode = MODES.RECOGNITION;
-  }
-  // Grammar patterns and dictionary notation ("Lest + S + (should) V-bare")
-  // cannot be typed by a learner, so they are never asked as a spelling card.
-  // The same predicate gates the fill-en exercise, so the planner and the
-  // generator cannot disagree about which words are typable.
-  if (mode === MODES.SPELLING && !isTypableHeadword(entry.word)) mode = MODES.RECALL;
-  if ((mode === MODES.RECALL || mode === MODES.SPELLING) && !usableGloss) {
-    if (exerciseHint) return unavailableQuestion(mode, 'gloss-prompt-is-the-answer');
-    mode = degenerateGloss ? MODES.FLASHCARD : MODES.RECOGNITION;
-  }
-  if (mode === MODES.RECOGNITION && degenerateGloss) {
-    if (exerciseHint) return unavailableQuestion(mode, 'gloss-equals-word');
-    mode = MODES.FLASHCARD;
-  }
-  if (mode === MODES.FILL_VI && glossSegmentEqualsWord(entry)) {
-    if (exerciseHint) return unavailableQuestion(mode, 'gloss-segment-equals-word');
-    mode = degenerateGloss ? MODES.FLASHCARD : MODES.RECOGNITION;
-  }
-  // A planned turn keeps its own exercise identity (`mc4` generates through
-  // the recognition path but is still an `mc4` turn for counts and labels).
-  const base = { id: entry.id, exercise: exerciseHint || MODE_TO_EXERCISE[mode] };
-
-  if (mode === MODES.RECOGNITION) {
-    // Option glosses are masked with the *prompt* word: the correct gloss
-    // may quote it in a usage pattern, and an option that literally contains
-    // the prompt is a free pick. Grading is by option id, and the feedback
-    // still prints the recorded gloss in full after answering.
-    const options = shuffle([{ id: entry.id, text: maskAnswerInPrompt(entry.meaning, entry.word), correct: true }, ...distractors(vocabulary, entry, 'meaning').map(other => ({ id: other.id, text: maskAnswerInPrompt(other.meaning, entry.word), correct: false }))]);
-    if (exerciseHint === EXERCISE_TYPES.MC4 && options.length !== OPTION_COUNT) {
-      // A four-option question that cannot offer four distinct options is
-      // not presented as one: the caller reports and skips it ungraded.
-      return {
-        ...base, mode, prompt: entry.word, subPrompt: entry.pos, options: [],
-        answer: entry.meaning, aliases, unavailable: true,
-        unavailableReason: 'insufficient-distractors', distractorCount: Math.max(0, options.length - 1)
-      };
-    }
-    return { ...base, mode, prompt: entry.word, subPrompt: entry.pos, options, answer: entry.meaning, aliases };
-  }
-  if (mode === MODES.RECALL) {
-    const options = shuffle([{ id: entry.id, text: entry.word, correct: true }, ...distractors(vocabulary, entry, 'word').map(other => ({ id: other.id, text: other.word, correct: false }))]);
-    return { ...base, mode, prompt: promptGloss, subPrompt: `(${entry.pos}) · Việt → Anh`, options, answer: entry.word, aliases };
-  }
-  if (mode === MODES.SPELLING) {
-    // The first-letter hint is deliberate scaffolding, but for a one-letter
-    // answer it would be the whole answer, so it is withheld there.
-    const spellingHint = String(entry.word).length > 1
-      ? `${entry.word[0]}${'•'.repeat(Math.max(0, entry.word.length - 1))}`
-      : '';
-    return { ...base, mode, prompt: promptGloss, subPrompt: `${entry.pos} · gõ từ tiếng Anh`, options: null, answer: entry.word, aliases, hint: spellingHint };
-  }
-  if (mode === MODES.FILL_VI) {
-    return { ...base, mode, prompt: entry.word, subPrompt: `${entry.pos} · gõ nghĩa tiếng Việt`, options: null, answer: entry.meaning, aliases };
-  }
-  if (mode === MODES.FLASHCARD) {
-    return { ...base, mode, prompt: entry.word, subPrompt: entry.pos, options: null, answer: entry.meaning, aliases, selfAssess: true };
-  }
-
-  const { example, prompt: clozePrompt } = cloze;
-  const sentenceWords = wordsIn(example.en);
-  const options = shuffle([{ id: entry.id, text: entry.word, correct: true }, ...distractors(vocabulary, entry, 'word', {
-    usable: other => !sentenceWords.has(normalize(other.word))
-  }).map(other => ({ id: other.id, text: other.word, correct: false }))]);
-  return { ...base, mode: MODES.CLOZE, prompt: clozePrompt, subPrompt: `${entry.pos} · chọn từ phù hợp`, options, answer: entry.word, aliases, example };
-}
-
-// One grading entry point for every mode, so the UI never re-implements the
-// rules: option ids for the two multiple-choice modes and the matching board,
-// normalized typed comparison for the two productive modes, self-assessment for
-// flashcards and cloze-as-selection for the context mode.
-export function gradeAnswer(question, answer, { vocabulary = [] } = {}) {
-  if (!question) return { status: 'empty', correct: false, expected: '' };
-  if (question.mode === MODES.SPELLING || question.mode === MODES.FILL_VI) {
-    return gradeTypedAnswer(question, answer, { vocabulary });
-  }
-  if (question.mode === MODES.FLASHCARD) {
-    if (answer === null || answer === undefined) return { status: 'empty', correct: false, expected: question.answer };
-    return {
-      status: answer === true ? 'correct' : 'incorrect',
-      correct: answer === true,
-      expected: question.answer,
-      selfAssessed: true
-    };
-  }
-  const option = question.options?.find(candidate => candidate.id === answer);
-  return {
-    status: option?.correct ? 'correct' : 'incorrect',
-    correct: Boolean(option?.correct),
-    expected: question.answer
-  };
-}
-
-export function checkAnswer(question, answer) {
-  return gradeAnswer(question, answer).correct;
-}
-
 export function searchText(entry) {
   const examples = examplesFor(entry).flatMap(example => [example.en, example.vi]);
   const metadata = ['wordFamily', 'synonyms', 'antonyms', 'collocations', 'register', 'connotation', 'notes']
@@ -5829,388 +5951,6 @@ export function searchText(entry) {
 // stored progress, but it is outside the learning deck: no session, no count,
 // no distractor. Search still finds it, marked, so a learner looking a word up
 // is never left with an empty screen and no explanation.
-export const ARCHIVED_TAG = 'curation:archived';
-
-export function isArchivedEntry(entry) {
-  return Array.isArray(entry?.tags) && entry.tags.includes(ARCHIVED_TAG);
-}
-
-// Whether the app may build the search index before the learner opens Tra cứu.
-// The index is built on demand anyway; warming it during idle time only moves the
-// cost (~60 ms on this data) off the first click. It is skipped where that trade is
-// wrong: a hidden tab (nobody is waiting), a low-memory device (the index is the
-// largest extra allocation the page makes) and a metered/save-data connection.
-// `deviceMemory` is Chromium-only, so an absent value is treated as "unknown, go
-// ahead" rather than "low".
-export function shouldPrewarmSearchIndex({ visibility = 'visible', deviceMemory = undefined, saveData = false } = {}) {
-  if (visibility !== 'visible') return false;
-  if (saveData === true) return false;
-  const memory = Number(deviceMemory);
-  if (Number.isFinite(memory) && memory > 0 && memory <= 2) return false;
-  return true;
-}
-
-export function createSearchIndex(vocabulary, progressMap = {}, favorites = new Set(), archivedIds = new Set()) {
-  const favoriteIds = favorites && typeof favorites.has === 'function' ? favorites : new Set(Array.isArray(favorites) ? favorites : []);
-  const archived = archivedIds && typeof archivedIds.has === 'function' ? archivedIds : new Set();
-  return (Array.isArray(vocabulary) ? vocabulary : []).map(entry => ({
-    entry,
-    word: entry.word,
-    wordLower: normalize(entry.word),
-    searchLower: searchText(entry),
-    posLower: normalize(entry.pos),
-    state: progressMap?.[entry.id]?.state || STATES.NEW,
-    progress: progressMap?.[entry.id],
-    favorite: favoriteIds.has(entry.id),
-    archived: archived.has(entry.id)
-  }));
-}
-
-// Keeps the cached search index in step with a favorite toggle so a view can
-// redraw its own results without rebuilding the shell and losing its query.
-export function updateSearchFavorite(index, id, favorite) {
-  const item = Array.isArray(index) ? index.find(candidate => candidate?.entry?.id === id) : null;
-  if (!item) return false;
-  item.favorite = Boolean(favorite);
-  return true;
-}
-
-// Code-point comparison instead of localeCompare: the deck holds thousands of
-// rows and a keystroke sorts the whole match set, where localeCompare cost ~10x
-// more. Every headword is ASCII English, so the order learners see is unchanged.
-export function compareWordKey(a, b) {
-  if (a.wordLower === b.wordLower) return 0;
-  return a.wordLower < b.wordLower ? -1 : 1;
-}
-
-export function searchVocabulary(index = [], query = '', filters = {}, now = Date.now()) {
-  const normalizedQuery = normalize(query);
-  const safeFilters = filters && typeof filters === 'object' ? filters : {};
-  const state = safeFilters.state || 'all';
-  const pos = safeFilters.pos || 'all';
-  const posLower = pos === 'all' ? 'all' : normalize(pos);
-  const sort = safeFilters.sort || 'az';
-  let results = (Array.isArray(index) ? index : []).filter(item => {
-    if (!item || !item.entry) return false;
-    if (state === 'due' && !isDue(item.progress, now)) return false;
-    if (state === 'favorites' && !item.favorite) return false;
-    if (state === 'archived' && !item.archived) return false;
-    if (VALID_STATES.has(state) && item.state !== state) return false;
-    if (pos !== 'all' && item.posLower !== posLower) return false;
-    return !normalizedQuery || item.searchLower.includes(normalizedQuery);
-  });
-  if (normalizedQuery) {
-    results = results.map(item => ({ ...item, score: item.wordLower === normalizedQuery ? 100 : item.wordLower.startsWith(normalizedQuery) ? 80 : item.searchLower.includes(normalizedQuery) ? 50 : 0 }))
-      .sort((a, b) => b.score - a.score || compareWordKey(a, b));
-  } else {
-    results = sortResults(results, sort);
-  }
-  return results;
-}
-
-export function sortResults(results, sort = 'az') {
-  const copy = [...results];
-  const numeric = value => Number.isFinite(value) ? value : 0;
-  if (sort === 'za') copy.sort((a, b) => compareWordKey(b, a));
-  else if (sort === 'difficulty') copy.sort((a, b) => numeric(b.progress?.difficulty) - numeric(a.progress?.difficulty));
-  else if (sort === 'mostWrong') copy.sort((a, b) => numeric(b.progress?.wrongCount) - numeric(a.progress?.wrongCount));
-  else if (sort === 'dueSoon') copy.sort((a, b) => numeric(a.progress?.nextReview) - numeric(b.progress?.nextReview));
-  else copy.sort(compareWordKey);
-  return copy;
-}
-
-export function loadPrefs(storage = memorySafeStorage()) {
-  const value = readJson(storage, STORAGE_KEYS.prefs, {});
-  return {
-    ...DEFAULT_PREFS,
-    ...(value && typeof value === 'object' ? value : {}),
-    sessionSize: [10, 20, 30, 50].includes(Number(value?.sessionSize)) ? Number(value.sessionSize) : DEFAULT_PREFS.sessionSize,
-    keyboardShortcuts: value?.keyboardShortcuts !== false,
-    darkMode: value?.darkMode === true,
-    lookupCefrNarrow: value?.lookupCefrNarrow === true
-  };
-}
-
-export function savePrefs(prefs, storage = memorySafeStorage()) {
-  return writeJson(storage, STORAGE_KEYS.prefs, { ...DEFAULT_PREFS, ...prefs });
-}
-
-export function loadFavorites(storage = memorySafeStorage()) {
-  const value = readJson(storage, STORAGE_KEYS.favorites, []);
-  return new Set(Array.isArray(value) ? value.filter(id => typeof id === 'string') : []);
-}
-
-export function saveFavorites(favorites, storage = memorySafeStorage()) {
-  const values = favorites && typeof favorites[Symbol.iterator] === 'function' ? [...favorites] : [];
-  return writeJson(storage, STORAGE_KEYS.favorites, values.filter(id => typeof id === 'string'));
-}
-
-export function sanitizeHistoryEntry(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const numericKeys = ['total', 'correct', 'wrong', 'accuracy', 'durationSec'];
-  if (typeof value.date !== 'string' || !value.date || Number.isNaN(Date.parse(value.date))) return null;
-  if (typeof value.mode !== 'string' || !value.mode || value.mode.length > 80) return null;
-  if (numericKeys.some(key => !Number.isFinite(value[key]) || value[key] < 0)) return null;
-  return {
-    date: value.date,
-    total: Math.floor(value.total),
-    correct: Math.floor(value.correct),
-    wrong: Math.floor(value.wrong),
-    accuracy: Math.min(100, Math.floor(value.accuracy)),
-    mode: value.mode,
-    durationSec: Math.floor(value.durationSec)
-  };
-}
-
-export function loadHistory(storage = memorySafeStorage()) {
-  const value = readJson(storage, STORAGE_KEYS.history, []);
-  if (!Array.isArray(value)) return [];
-  return value.map(sanitizeHistoryEntry).filter(Boolean).slice(-HISTORY_LIMIT);
-}
-
-export function saveHistory(history, storage = memorySafeStorage()) {
-  const entries = Array.isArray(history) ? history.map(sanitizeHistoryEntry).filter(Boolean) : [];
-  return writeJson(storage, STORAGE_KEYS.history, entries.slice(-HISTORY_LIMIT));
-}
-
-export function sanitizeStreak(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  if (![value.current, value.longest].every(number => Number.isFinite(number) && number >= 0)) return null;
-  const lastDate = value.lastDate ?? null;
-  if (lastDate !== null && (typeof lastDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(lastDate))) return null;
-  return {
-    current: Math.floor(value.current),
-    longest: Math.floor(value.longest),
-    lastDate
-  };
-}
-
-export function loadStreak(storage = memorySafeStorage()) {
-  const value = readJson(storage, STORAGE_KEYS.streak, {});
-  return sanitizeStreak(value) || { current: 0, longest: 0, lastDate: null };
-}
-
-export function saveStreak(streak, storage = memorySafeStorage()) {
-  return writeJson(storage, STORAGE_KEYS.streak, sanitizeStreak(streak) || { current: 0, longest: 0, lastDate: null });
-}
-
-// The v1 shape is kept byte-compatible: every new field below is optional, so
-// an older build can still import a new file and a v1 file still imports here.
-// Progress, prefs, favorites, history and streak keep their exact meaning.
-export function exportProgressBundle({
-  progress, prefs, favorites, history, streak,
-  study = null, flagged = null, achievements = null, phrases = null
-}) {
-  const bundle = {
-    app: 'chuyen-anh-flashcard',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    progress,
-    prefs,
-    favorites: [...favorites],
-    history,
-    streak,
-    study: sanitizeStudyConfig(study),
-    flagged: [...(flagged && typeof flagged[Symbol.iterator] === 'function' ? flagged : [])].filter(id => typeof id === 'string'),
-    achievements: {
-      seenBadges: [...(achievements?.seenBadges && typeof achievements.seenBadges[Symbol.iterator] === 'function'
-        ? achievements.seenBadges : [])].filter(id => typeof id === 'string')
-    }
-  };
-  // Phrase practice is an optional block so a v1 file written before the phrase
-  // bank still validates, and an older app ignores it instead of failing. An
-  // empty block is omitted: exporting must not invent a store the device never had.
-  const phraseBlock = phrases && typeof phrases === 'object' ? sanitizePhraseProgress(phrases) : {};
-  if (Object.keys(phraseBlock).length) bundle.phrases = phraseBlock;
-  return bundle;
-}
-
-export function validateImportPayload(payload, validIds = null) {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Tệp sao lưu phải là một đối tượng JSON.');
-  // Same bound as the UI import path, enforced here for non-UI callers that
-  // hand the validator an already-parsed (potentially huge) object: the payload
-  // is rejected before any per-word validation work allocates on top of it.
-  if (new TextEncoder().encode(JSON.stringify(payload)).length > PROGRESS_BACKUP_MAX_BYTES) {
-    throw new Error('Tệp sao lưu quá lớn (giới hạn 4 MiB).');
-  }
-  if (payload.app !== 'chuyen-anh-flashcard' || payload.version !== 1) throw new Error('Tệp sao lưu không đúng phiên bản của Chuyên Anh.');
-  if (!payload.progress || typeof payload.progress !== 'object' || Array.isArray(payload.progress)) throw new Error('Bản sao lưu thiếu tiến độ học hợp lệ.');
-  // DEF-01: an entry for a word that is no longer in the deck is not part of
-  // what will be restored, so it is skipped and counted before it is validated.
-  // Entries for current words keep the full fail-closed check below.
-  const progress = {};
-  let skippedUnknownIds = 0;
-  for (const [id, value] of Object.entries(payload.progress)) {
-    if (validIds && !validIds.has(id)) { skippedUnknownIds += 1; continue; }
-    if (!value || typeof value !== 'object' || !VALID_STATES.has(value.state)) throw new Error(`Tiến độ của từ ${id} không hợp lệ.`);
-    const sanitized = sanitizeProgress(value, id);
-    if (!sanitized) throw new Error(`Tiến độ của từ ${id} không hợp lệ.`);
-    progress[id] = sanitized;
-  }
-  if (!Array.isArray(payload.favorites) || payload.favorites.some(id => typeof id !== 'string')) throw new Error('Danh sách yêu thích phải là một mảng chuỗi.');
-  if (!Array.isArray(payload.history)) throw new Error('Lịch sử phiên học không hợp lệ.');
-  const history = payload.history.map(sanitizeHistoryEntry);
-  if (history.some(item => !item)) throw new Error('Lịch sử phiên học không hợp lệ.');
-  if (!payload.streak || typeof payload.streak !== 'object' || Array.isArray(payload.streak)) throw new Error('Chuỗi ngày học liên tiếp không hợp lệ.');
-  const streak = sanitizeStreak(payload.streak);
-  if (!streak) throw new Error('Chuỗi ngày học liên tiếp không hợp lệ.');
-  if (payload.prefs !== undefined && (!payload.prefs || typeof payload.prefs !== 'object' || Array.isArray(payload.prefs))) throw new Error('Cài đặt không hợp lệ.');
-  const importedPrefs = { ...DEFAULT_PREFS, ...(payload.prefs || {}) };
-  if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
-    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
-  }
-  if (payload.study !== undefined && (!payload.study || typeof payload.study !== 'object' || Array.isArray(payload.study))) {
-    throw new Error('Cài đặt phiên học không hợp lệ.');
-  }
-  if (payload.flagged !== undefined && (!Array.isArray(payload.flagged) || payload.flagged.some(id => typeof id !== 'string'))) {
-    throw new Error('Danh sách từ khó không hợp lệ.');
-  }
-  if (payload.phrases !== undefined && (!payload.phrases || typeof payload.phrases !== 'object' || Array.isArray(payload.phrases))) {
-    throw new Error('Tiến độ cụm từ không hợp lệ.');
-  }
-  if (payload.achievements !== undefined && (!payload.achievements || typeof payload.achievements !== 'object'
-    || Array.isArray(payload.achievements)
-    || (payload.achievements.seenBadges !== undefined && (!Array.isArray(payload.achievements.seenBadges)
-      || payload.achievements.seenBadges.some(id => typeof id !== 'string'))))) {
-    throw new Error('Huy hiệu đã đạt không hợp lệ.');
-  }
-  const flaggedIds = Array.isArray(payload.flagged) ? payload.flagged : [];
-  const seenBadges = Array.isArray(payload.achievements?.seenBadges) ? payload.achievements.seenBadges : [];
-  // A v1 file cannot express the beta5 blocks. `null` means "this backup has no
-  // opinion", so restoring it keeps the device's own hard-word list, study
-  // configuration and unlocked badges instead of silently wiping them.
-  return {
-    progress,
-    skippedUnknownIds,
-    prefs: { ...importedPrefs, sessionSize: Number(importedPrefs.sessionSize) },
-    favorites: new Set(validIds ? payload.favorites.filter(id => validIds.has(id)) : payload.favorites),
-    history: history.slice(-HISTORY_LIMIT),
-    streak,
-    study: payload.study === undefined ? null : sanitizeStudyConfig(payload.study),
-    flagged: payload.flagged === undefined ? null
-      : new Set(validIds ? flaggedIds.filter(id => validIds.has(id)) : flaggedIds),
-    seenBadges: payload.achievements?.seenBadges === undefined ? null : new Set(seenBadges),
-    phrases: payload.phrases === undefined ? null : sanitizePhraseProgress(payload.phrases)
-  };
-}
-
-export function fingerprint(text) {
-  // A small deterministic fingerprint avoids a generated build step while making the displayed version data-derived.
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `${text.length.toString(16)}-${(hash >>> 0).toString(16).padStart(8, '0')}`;
-}
-
-export function validateRuntimeEntry(entry, index) {
-  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return `Entry ${index + 1} phải là object.`;
-  if (typeof entry.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(entry.id.trim())) return `Entry ${index + 1} có id không hợp lệ.`;
-  for (const field of ['word', 'pos', 'meaning']) {
-    if (typeof entry[field] !== 'string' || !entry[field].trim()) return `Entry ${index + 1} thiếu ${field}.`;
-  }
-  if (entry.examples !== undefined) {
-    if (!Array.isArray(entry.examples)) return `Entry ${index + 1} có examples không hợp lệ.`;
-    if (entry.examples.some(example => !example || typeof example !== 'object' || Array.isArray(example)
-      || typeof example.en !== 'string' || !example.en.trim()
-      || typeof example.vi !== 'string' || !example.vi.trim())) {
-      return `Entry ${index + 1} có example không hợp lệ.`;
-    }
-  }
-  if (entry.tags !== undefined && (!Array.isArray(entry.tags)
-    || entry.tags.some(tag => typeof tag !== 'string' || !tag.trim()))) return `Entry ${index + 1} có tags không hợp lệ.`;
-  for (const field of ['wordFamily', 'register', 'connotation', 'notes']) {
-    if (typeof entry[field] !== 'string') return `Entry ${index + 1} có ${field} không hợp lệ.`;
-  }
-  if (entry.familyHead !== undefined && (typeof entry.familyHead !== 'string' || !entry.familyHead.trim())) {
-    return `Entry ${index + 1} có familyHead không hợp lệ.`;
-  }
-  for (const field of ['synonyms', 'antonyms', 'collocations']) {
-    if (!Array.isArray(entry[field]) || entry[field].some(value => typeof value !== 'string' || !value.trim())) {
-      return `Entry ${index + 1} có ${field} không hợp lệ.`;
-    }
-  }
-  if (entry.difficulty !== undefined && (typeof entry.difficulty !== 'number'
-    || !Number.isFinite(entry.difficulty) || entry.difficulty < 0 || entry.difficulty > 5)) return `Entry ${index + 1} có difficulty không hợp lệ.`;
-  return null;
-}
-
-export async function loadVocabulary(rawText) {
-  let raw = rawText;
-  if (raw === undefined) {
-    raw = typeof document !== 'undefined'
-      ? document.getElementById('vocabulary-data')?.textContent
-      : undefined;
-  }
-  if (typeof raw !== 'string' || !raw.trim()) throw new Error('Không tìm thấy dữ liệu từ vựng được nhúng trong HTML.');
-  raw = raw.trim();
-  let data;
-  try { data = JSON.parse(raw); } catch (error) { throw new Error(`Dữ liệu từ vựng JSON không hợp lệ: ${error.message}`); }
-  if (!Array.isArray(data) || data.length === 0) throw new Error('Vocabulary phải là một mảng không rỗng.');
-  const ids = new Set();
-  const words = new Set();
-  for (const [index, entry] of data.entries()) {
-    const validationError = validateRuntimeEntry(entry, index);
-    if (validationError) throw new Error(validationError);
-    const id = entry.id.trim().toLowerCase();
-    const word = normalize(entry.word);
-    if (ids.has(id)) throw new Error(`Trùng ID trong dữ liệu: ${entry.id}`);
-    if (words.has(word)) throw new Error(`Trùng word trong dữ liệu: ${entry.word}`);
-    ids.add(id); words.add(word);
-  }
-  // The fingerprint walks every character of the embedded JSON (~35 ms on the
-  // 5.5 MB vocabulary payload). Nothing before the Settings screen needs it, so
-  // it is computed on first read and cached.
-  let version = null;
-  return {
-    data,
-    get version() {
-      if (version === null) version = fingerprint(raw);
-      return version;
-    }
-  };
-}
-
-// Commits a validated learner-data import as one all-or-nothing storage step.
-//
-// The importer validates the file and updates memory first (validateImportPayload, then the
-// in-memory state). This module owns the one part that can lose data: writing every changed
-// key to storage. Writes are staged, then committed together; a failed write or commit leaves
-// the stored values as they were, and the caller reloads memory from storage.
-//
-// Extracted from the createApp closure so the commit and its rollback can be tested in Node
-// with a fake storage (tests/learner-import.test.mjs). The write order and the staging are the
-// same as before the extraction.
-
-// `state` holds the values to write. `writePhrases` is false when the file had no phrase
-// block, so the stored phrase progress is left alone.
-//
-// Returns { persisted, committed }:
-//   persisted  - every key was accepted by the staging layer (false: nothing was committed)
-//   committed  - the staged set was written to storage (true), or the commit reported
-//                'rollback-failed' / false. Only `persisted && committed === true` is success.
-export function commitLearnerImport(realStorage, state) {
-  const staged = createWriteStaging(realStorage);
-  if (state.writePhrases) savePhraseProgress(state.phraseProgress, staged.storage);
-  saveStudyConfig(state.studyConfig, staged.storage);
-  saveFlagged(state.flagged, staged.storage);
-  saveSeenBadges(state.seenBadges, staged.storage);
-  const persisted = [
-    saveProgress(state.progress, staged.storage),
-    savePrefs(state.prefs, staged.storage),
-    saveFavorites(state.favorites, staged.storage),
-    saveHistory(state.history, staged.storage),
-    saveStreak(state.streak, staged.storage),
-  ].every(Boolean);
-  if (!persisted) return { persisted: false, committed: false };
-  const committed = staged.commit();
-  return { persisted: true, committed };
-}
-
-export function importSucceeded(outcome) {
-  return outcome.persisted === true && outcome.committed === true;
-}
 
 /* ---------------------------------------------------------------------
  * Phrase bank
@@ -6496,6 +6236,416 @@ export function recordPhraseAttempt(phraseProgress = {}, id, correct, now = Date
   return base;
 }
 
+export function loadPrefs(storage = memorySafeStorage()) {
+  const value = readJson(storage, STORAGE_KEYS.prefs, {});
+  return {
+    ...DEFAULT_PREFS,
+    ...(value && typeof value === 'object' ? value : {}),
+    sessionSize: [10, 20, 30, 50].includes(Number(value?.sessionSize)) ? Number(value.sessionSize) : DEFAULT_PREFS.sessionSize,
+    keyboardShortcuts: value?.keyboardShortcuts !== false,
+    darkMode: value?.darkMode === true,
+    lookupCefrNarrow: value?.lookupCefrNarrow === true
+  };
+}
+
+export function savePrefs(prefs, storage = memorySafeStorage()) {
+  return writeJson(storage, STORAGE_KEYS.prefs, { ...DEFAULT_PREFS, ...prefs });
+}
+
+export function loadFavorites(storage = memorySafeStorage()) {
+  const value = readJson(storage, STORAGE_KEYS.favorites, []);
+  return new Set(Array.isArray(value) ? value.filter(id => typeof id === 'string') : []);
+}
+
+export function saveFavorites(favorites, storage = memorySafeStorage()) {
+  const values = favorites && typeof favorites[Symbol.iterator] === 'function' ? [...favorites] : [];
+  return writeJson(storage, STORAGE_KEYS.favorites, values.filter(id => typeof id === 'string'));
+}
+
+export function sanitizeHistoryEntry(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const numericKeys = ['total', 'correct', 'wrong', 'accuracy', 'durationSec'];
+  if (typeof value.date !== 'string' || !value.date || Number.isNaN(Date.parse(value.date))) return null;
+  if (typeof value.mode !== 'string' || !value.mode || value.mode.length > 80) return null;
+  if (numericKeys.some(key => !Number.isFinite(value[key]) || value[key] < 0)) return null;
+  return {
+    date: value.date,
+    total: Math.floor(value.total),
+    correct: Math.floor(value.correct),
+    wrong: Math.floor(value.wrong),
+    accuracy: Math.min(100, Math.floor(value.accuracy)),
+    mode: value.mode,
+    durationSec: Math.floor(value.durationSec)
+  };
+}
+
+export function loadHistory(storage = memorySafeStorage()) {
+  const value = readJson(storage, STORAGE_KEYS.history, []);
+  if (!Array.isArray(value)) return [];
+  return value.map(sanitizeHistoryEntry).filter(Boolean).slice(-HISTORY_LIMIT);
+}
+
+export function saveHistory(history, storage = memorySafeStorage()) {
+  const entries = Array.isArray(history) ? history.map(sanitizeHistoryEntry).filter(Boolean) : [];
+  return writeJson(storage, STORAGE_KEYS.history, entries.slice(-HISTORY_LIMIT));
+}
+
+export function sanitizeStreak(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (![value.current, value.longest].every(number => Number.isFinite(number) && number >= 0)) return null;
+  const lastDate = value.lastDate ?? null;
+  if (lastDate !== null && (typeof lastDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(lastDate))) return null;
+  return {
+    current: Math.floor(value.current),
+    longest: Math.floor(value.longest),
+    lastDate
+  };
+}
+
+export function loadStreak(storage = memorySafeStorage()) {
+  const value = readJson(storage, STORAGE_KEYS.streak, {});
+  return sanitizeStreak(value) || { current: 0, longest: 0, lastDate: null };
+}
+
+export function saveStreak(streak, storage = memorySafeStorage()) {
+  return writeJson(storage, STORAGE_KEYS.streak, sanitizeStreak(streak) || { current: 0, longest: 0, lastDate: null });
+}
+
+// The v1 shape is kept byte-compatible: every new field below is optional, so
+// an older build can still import a new file and a v1 file still imports here.
+// Progress, prefs, favorites, history and streak keep their exact meaning.
+export function exportProgressBundle({
+  progress, prefs, favorites, history, streak,
+  study = null, flagged = null, achievements = null, phrases = null
+}) {
+  const bundle = {
+    app: 'chuyen-anh-flashcard',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    progress,
+    prefs,
+    favorites: [...favorites],
+    history,
+    streak,
+    study: sanitizeStudyConfig(study),
+    flagged: [...(flagged && typeof flagged[Symbol.iterator] === 'function' ? flagged : [])].filter(id => typeof id === 'string'),
+    achievements: {
+      seenBadges: [...(achievements?.seenBadges && typeof achievements.seenBadges[Symbol.iterator] === 'function'
+        ? achievements.seenBadges : [])].filter(id => typeof id === 'string')
+    }
+  };
+  // Phrase practice is an optional block so a v1 file written before the phrase
+  // bank still validates, and an older app ignores it instead of failing. An
+  // empty block is omitted: exporting must not invent a store the device never had.
+  const phraseBlock = phrases && typeof phrases === 'object' ? sanitizePhraseProgress(phrases) : {};
+  if (Object.keys(phraseBlock).length) bundle.phrases = phraseBlock;
+  return bundle;
+}
+
+export function validateImportPayload(payload, validIds = null) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Tệp sao lưu phải là một đối tượng JSON.');
+  // Same bound as the UI import path, enforced here for non-UI callers that
+  // hand the validator an already-parsed (potentially huge) object: the payload
+  // is rejected before any per-word validation work allocates on top of it.
+  if (new TextEncoder().encode(JSON.stringify(payload)).length > PROGRESS_BACKUP_MAX_BYTES) {
+    throw new Error('Tệp sao lưu quá lớn (giới hạn 4 MiB).');
+  }
+  if (payload.app !== 'chuyen-anh-flashcard' || payload.version !== 1) throw new Error('Tệp sao lưu không đúng phiên bản của Chuyên Anh.');
+  if (!payload.progress || typeof payload.progress !== 'object' || Array.isArray(payload.progress)) throw new Error('Bản sao lưu thiếu tiến độ học hợp lệ.');
+  // DEF-01: an entry for a word that is no longer in the deck is not part of
+  // what will be restored, so it is skipped and counted before it is validated.
+  // Entries for current words keep the full fail-closed check below.
+  const progress = {};
+  let skippedUnknownIds = 0;
+  for (const [id, value] of Object.entries(payload.progress)) {
+    if (validIds && !validIds.has(id)) { skippedUnknownIds += 1; continue; }
+    if (!value || typeof value !== 'object' || !VALID_STATES.has(value.state)) throw new Error(`Tiến độ của từ ${id} không hợp lệ.`);
+    const sanitized = sanitizeProgress(value, id);
+    if (!sanitized) throw new Error(`Tiến độ của từ ${id} không hợp lệ.`);
+    progress[id] = sanitized;
+  }
+  if (!Array.isArray(payload.favorites) || payload.favorites.some(id => typeof id !== 'string')) throw new Error('Danh sách yêu thích phải là một mảng chuỗi.');
+  if (!Array.isArray(payload.history)) throw new Error('Lịch sử phiên học không hợp lệ.');
+  const history = payload.history.map(sanitizeHistoryEntry);
+  if (history.some(item => !item)) throw new Error('Lịch sử phiên học không hợp lệ.');
+  if (!payload.streak || typeof payload.streak !== 'object' || Array.isArray(payload.streak)) throw new Error('Chuỗi ngày học liên tiếp không hợp lệ.');
+  const streak = sanitizeStreak(payload.streak);
+  if (!streak) throw new Error('Chuỗi ngày học liên tiếp không hợp lệ.');
+  if (payload.prefs !== undefined && (!payload.prefs || typeof payload.prefs !== 'object' || Array.isArray(payload.prefs))) throw new Error('Cài đặt không hợp lệ.');
+  const importedPrefs = { ...DEFAULT_PREFS, ...(payload.prefs || {}) };
+  if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
+    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
+  }
+  if (payload.study !== undefined && (!payload.study || typeof payload.study !== 'object' || Array.isArray(payload.study))) {
+    throw new Error('Cài đặt phiên học không hợp lệ.');
+  }
+  if (payload.flagged !== undefined && (!Array.isArray(payload.flagged) || payload.flagged.some(id => typeof id !== 'string'))) {
+    throw new Error('Danh sách từ khó không hợp lệ.');
+  }
+  if (payload.phrases !== undefined && (!payload.phrases || typeof payload.phrases !== 'object' || Array.isArray(payload.phrases))) {
+    throw new Error('Tiến độ cụm từ không hợp lệ.');
+  }
+  if (payload.achievements !== undefined && (!payload.achievements || typeof payload.achievements !== 'object'
+    || Array.isArray(payload.achievements)
+    || (payload.achievements.seenBadges !== undefined && (!Array.isArray(payload.achievements.seenBadges)
+      || payload.achievements.seenBadges.some(id => typeof id !== 'string'))))) {
+    throw new Error('Huy hiệu đã đạt không hợp lệ.');
+  }
+  const flaggedIds = Array.isArray(payload.flagged) ? payload.flagged : [];
+  const seenBadges = Array.isArray(payload.achievements?.seenBadges) ? payload.achievements.seenBadges : [];
+  // A v1 file cannot express the beta5 blocks. `null` means "this backup has no
+  // opinion", so restoring it keeps the device's own hard-word list, study
+  // configuration and unlocked badges instead of silently wiping them.
+  return {
+    progress,
+    skippedUnknownIds,
+    prefs: { ...importedPrefs, sessionSize: Number(importedPrefs.sessionSize) },
+    favorites: new Set(validIds ? payload.favorites.filter(id => validIds.has(id)) : payload.favorites),
+    history: history.slice(-HISTORY_LIMIT),
+    streak,
+    study: payload.study === undefined ? null : sanitizeStudyConfig(payload.study),
+    flagged: payload.flagged === undefined ? null
+      : new Set(validIds ? flaggedIds.filter(id => validIds.has(id)) : flaggedIds),
+    seenBadges: payload.achievements?.seenBadges === undefined ? null : new Set(seenBadges),
+    phrases: payload.phrases === undefined ? null : sanitizePhraseProgress(payload.phrases)
+  };
+}
+
+// `fingerprint` now lives in core/text-fingerprint.js (a leaf module), because domain/phrases.js
+// needs it and importing it from here closed an import cycle. Re-exported so the Settings screen
+// and the tests keep the same name.
+// fingerprint: declared once in text-fingerprint.js; nothing to forward in the flattened scope
+
+export function validateRuntimeEntry(entry, index) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return `Entry ${index + 1} phải là object.`;
+  if (typeof entry.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(entry.id.trim())) return `Entry ${index + 1} có id không hợp lệ.`;
+  for (const field of ['word', 'pos', 'meaning']) {
+    if (typeof entry[field] !== 'string' || !entry[field].trim()) return `Entry ${index + 1} thiếu ${field}.`;
+  }
+  if (entry.examples !== undefined) {
+    if (!Array.isArray(entry.examples)) return `Entry ${index + 1} có examples không hợp lệ.`;
+    if (entry.examples.some(example => !example || typeof example !== 'object' || Array.isArray(example)
+      || typeof example.en !== 'string' || !example.en.trim()
+      || typeof example.vi !== 'string' || !example.vi.trim())) {
+      return `Entry ${index + 1} có example không hợp lệ.`;
+    }
+  }
+  if (entry.tags !== undefined && (!Array.isArray(entry.tags)
+    || entry.tags.some(tag => typeof tag !== 'string' || !tag.trim()))) return `Entry ${index + 1} có tags không hợp lệ.`;
+  for (const field of ['wordFamily', 'register', 'connotation', 'notes']) {
+    if (typeof entry[field] !== 'string') return `Entry ${index + 1} có ${field} không hợp lệ.`;
+  }
+  if (entry.familyHead !== undefined && (typeof entry.familyHead !== 'string' || !entry.familyHead.trim())) {
+    return `Entry ${index + 1} có familyHead không hợp lệ.`;
+  }
+  for (const field of ['synonyms', 'antonyms', 'collocations']) {
+    if (!Array.isArray(entry[field]) || entry[field].some(value => typeof value !== 'string' || !value.trim())) {
+      return `Entry ${index + 1} có ${field} không hợp lệ.`;
+    }
+  }
+  if (entry.difficulty !== undefined && (typeof entry.difficulty !== 'number'
+    || !Number.isFinite(entry.difficulty) || entry.difficulty < 0 || entry.difficulty > 5)) return `Entry ${index + 1} có difficulty không hợp lệ.`;
+  return null;
+}
+
+export async function loadVocabulary(rawText) {
+  let raw = rawText;
+  if (raw === undefined) {
+    raw = typeof document !== 'undefined'
+      ? document.getElementById('vocabulary-data')?.textContent
+      : undefined;
+  }
+  if (typeof raw !== 'string' || !raw.trim()) throw new Error('Không tìm thấy dữ liệu từ vựng được nhúng trong HTML.');
+  raw = raw.trim();
+  let data;
+  try { data = JSON.parse(raw); } catch (error) { throw new Error(`Dữ liệu từ vựng JSON không hợp lệ: ${error.message}`); }
+  if (!Array.isArray(data) || data.length === 0) throw new Error('Vocabulary phải là một mảng không rỗng.');
+  const ids = new Set();
+  const words = new Set();
+  for (const [index, entry] of data.entries()) {
+    const validationError = validateRuntimeEntry(entry, index);
+    if (validationError) throw new Error(validationError);
+    const id = entry.id.trim().toLowerCase();
+    const word = normalize(entry.word);
+    if (ids.has(id)) throw new Error(`Trùng ID trong dữ liệu: ${entry.id}`);
+    if (words.has(word)) throw new Error(`Trùng word trong dữ liệu: ${entry.word}`);
+    ids.add(id); words.add(word);
+  }
+  // The fingerprint walks every character of the embedded JSON (~35 ms on the
+  // 5.5 MB vocabulary payload). Nothing before the Settings screen needs it, so
+  // it is computed on first read and cached.
+  let version = null;
+  return {
+    data,
+    get version() {
+      if (version === null) version = fingerprint(raw);
+      return version;
+    }
+  };
+}
+
+// Facade for the answer-leakage layer.
+//
+// This module used to hold every guard *and* import domain/grading.js and
+// domain/question-builder.js while both of them imported it back, so each pair was a real
+// import cycle. The bodies now live in dependency-ordered modules:
+//   * domain/masks.js        - token masking, gloss prompts, cloze selection, generateQuestion;
+//   * domain/search-text.js  - the Tra cứu search string of one row;
+//   * domain/archive-tags.js - the curation:archived marker.
+// This facade keeps every previous import site and the single-file build working. Re-export
+// lines are real ES re-exports; scripts/build_app.py expands them into local forwarding
+// declarations, because the build shares one scope and a bare `export {x} from` would emit the
+// imported local name instead of the module that declares it.
+// ANSWER_MASK: declared once in masks.js; nothing to forward in the flattened scope
+// answerSequenceIndexes: declared once in masks.js; nothing to forward in the flattened scope
+// applySpanMask: declared once in masks.js; nothing to forward in the flattened scope
+// clozeBlankPrompt: declared once in masks.js; nothing to forward in the flattened scope
+// clozeExampleCache: declared once in masks.js; nothing to forward in the flattened scope
+// englishForms: declared once in masks.js; nothing to forward in the flattened scope
+// generateQuestion: declared once in masks.js; nothing to forward in the flattened scope
+// glossEqualsWord: declared once in masks.js; nothing to forward in the flattened scope
+// glossPrompt: declared once in masks.js; nothing to forward in the flattened scope
+// glossPromptCache: declared once in masks.js; nothing to forward in the flattened scope
+// glossPromptRecord: declared once in masks.js; nothing to forward in the flattened scope
+// glossPromptUsable: declared once in masks.js; nothing to forward in the flattened scope
+// glossSegmentEqualsWord: declared once in masks.js; nothing to forward in the flattened scope
+// isAsciiToken: declared once in masks.js; nothing to forward in the flattened scope
+// maskAnswerInPrompt: declared once in masks.js; nothing to forward in the flattened scope
+// promptStillUsable: declared once in masks.js; nothing to forward in the flattened scope
+// promptTokenSpans: declared once in masks.js; nothing to forward in the flattened scope
+// sharesLongStem: declared once in masks.js; nothing to forward in the flattened scope
+// usableClozeExample: declared once in masks.js; nothing to forward in the flattened scope
+// handOffForDisplay: declared once in masks.js; nothing to forward in the flattened scope
+// searchText: declared once in search-text.js; nothing to forward in the flattened scope
+// ARCHIVED_TAG: declared once in archive-tags.js; nothing to forward in the flattened scope
+// isArchivedEntry: declared once in archive-tags.js; nothing to forward in the flattened scope
+// gradeAnswer: declared once in grading.js; nothing to forward in the flattened scope
+// checkAnswer: declared once in grading.js; nothing to forward in the flattened scope
+
+// Whether the app may build the search index before the learner opens Tra cứu.
+// The index is built on demand anyway; warming it during idle time only moves the
+// cost (~60 ms on this data) off the first click. It is skipped where that trade is
+// wrong: a hidden tab (nobody is waiting), a low-memory device (the index is the
+// largest extra allocation the page makes) and a metered/save-data connection.
+// `deviceMemory` is Chromium-only, so an absent value is treated as "unknown, go
+// ahead" rather than "low".
+export function shouldPrewarmSearchIndex({ visibility = 'visible', deviceMemory = undefined, saveData = false } = {}) {
+  if (visibility !== 'visible') return false;
+  if (saveData === true) return false;
+  const memory = Number(deviceMemory);
+  if (Number.isFinite(memory) && memory > 0 && memory <= 2) return false;
+  return true;
+}
+
+export function createSearchIndex(vocabulary, progressMap = {}, favorites = new Set(), archivedIds = new Set()) {
+  const favoriteIds = favorites && typeof favorites.has === 'function' ? favorites : new Set(Array.isArray(favorites) ? favorites : []);
+  const archived = archivedIds && typeof archivedIds.has === 'function' ? archivedIds : new Set();
+  return (Array.isArray(vocabulary) ? vocabulary : []).map(entry => ({
+    entry,
+    word: entry.word,
+    wordLower: normalize(entry.word),
+    searchLower: searchText(entry),
+    posLower: normalize(entry.pos),
+    state: progressMap?.[entry.id]?.state || STATES.NEW,
+    progress: progressMap?.[entry.id],
+    favorite: favoriteIds.has(entry.id),
+    archived: archived.has(entry.id)
+  }));
+}
+
+// Keeps the cached search index in step with a favorite toggle so a view can
+// redraw its own results without rebuilding the shell and losing its query.
+export function updateSearchFavorite(index, id, favorite) {
+  const item = Array.isArray(index) ? index.find(candidate => candidate?.entry?.id === id) : null;
+  if (!item) return false;
+  item.favorite = Boolean(favorite);
+  return true;
+}
+
+// Code-point comparison instead of localeCompare: the deck holds thousands of
+// rows and a keystroke sorts the whole match set, where localeCompare cost ~10x
+// more. Every headword is ASCII English, so the order learners see is unchanged.
+export function compareWordKey(a, b) {
+  if (a.wordLower === b.wordLower) return 0;
+  return a.wordLower < b.wordLower ? -1 : 1;
+}
+
+export function searchVocabulary(index = [], query = '', filters = {}, now = Date.now()) {
+  const normalizedQuery = normalize(query);
+  const safeFilters = filters && typeof filters === 'object' ? filters : {};
+  const state = safeFilters.state || 'all';
+  const pos = safeFilters.pos || 'all';
+  const posLower = pos === 'all' ? 'all' : normalize(pos);
+  const sort = safeFilters.sort || 'az';
+  let results = (Array.isArray(index) ? index : []).filter(item => {
+    if (!item || !item.entry) return false;
+    if (state === 'due' && !isDue(item.progress, now)) return false;
+    if (state === 'favorites' && !item.favorite) return false;
+    if (state === 'archived' && !item.archived) return false;
+    if (VALID_STATES.has(state) && item.state !== state) return false;
+    if (pos !== 'all' && item.posLower !== posLower) return false;
+    return !normalizedQuery || item.searchLower.includes(normalizedQuery);
+  });
+  if (normalizedQuery) {
+    results = results.map(item => ({ ...item, score: item.wordLower === normalizedQuery ? 100 : item.wordLower.startsWith(normalizedQuery) ? 80 : item.searchLower.includes(normalizedQuery) ? 50 : 0 }))
+      .sort((a, b) => b.score - a.score || compareWordKey(a, b));
+  } else {
+    results = sortResults(results, sort);
+  }
+  return results;
+}
+
+export function sortResults(results, sort = 'az') {
+  const copy = [...results];
+  const numeric = value => Number.isFinite(value) ? value : 0;
+  if (sort === 'za') copy.sort((a, b) => compareWordKey(b, a));
+  else if (sort === 'difficulty') copy.sort((a, b) => numeric(b.progress?.difficulty) - numeric(a.progress?.difficulty));
+  else if (sort === 'mostWrong') copy.sort((a, b) => numeric(b.progress?.wrongCount) - numeric(a.progress?.wrongCount));
+  else if (sort === 'dueSoon') copy.sort((a, b) => numeric(a.progress?.nextReview) - numeric(b.progress?.nextReview));
+  else copy.sort(compareWordKey);
+  return copy;
+}
+
+// Commits a validated learner-data import as one all-or-nothing storage step.
+//
+// The importer validates the file and updates memory first (validateImportPayload, then the
+// in-memory state). This module owns the one part that can lose data: writing every changed
+// key to storage. Writes are staged, then committed together; a failed write or commit leaves
+// the stored values as they were, and the caller reloads memory from storage.
+//
+// Extracted from the createApp closure so the commit and its rollback can be tested in Node
+// with a fake storage (tests/learner-import.test.mjs). The write order and the staging are the
+// same as before the extraction.
+
+// `state` holds the values to write. `writePhrases` is false when the file had no phrase
+// block, so the stored phrase progress is left alone.
+//
+// Returns { persisted, committed }:
+//   persisted  - every key was accepted by the staging layer (false: nothing was committed)
+//   committed  - the staged set was written to storage (true), or the commit reported
+//                'rollback-failed' / false. Only `persisted && committed === true` is success.
+export function commitLearnerImport(realStorage, state) {
+  const staged = createWriteStaging(realStorage);
+  if (state.writePhrases) savePhraseProgress(state.phraseProgress, staged.storage);
+  saveStudyConfig(state.studyConfig, staged.storage);
+  saveFlagged(state.flagged, staged.storage);
+  saveSeenBadges(state.seenBadges, staged.storage);
+  const persisted = [
+    saveProgress(state.progress, staged.storage),
+    savePrefs(state.prefs, staged.storage),
+    saveFavorites(state.favorites, staged.storage),
+    saveHistory(state.history, staged.storage),
+    saveStreak(state.streak, staged.storage),
+  ].every(Boolean);
+  if (!persisted) return { persisted: false, committed: false };
+  const committed = staged.commit();
+  return { persisted: true, committed };
+}
+
+export function importSucceeded(outcome) {
+  return outcome.persisted === true && outcome.committed === true;
+}
+
 export function formatDate(value, language = 'vi') {
   try { return new Date(value).toLocaleDateString(language === 'en' ? 'en-GB' : 'vi-VN'); } catch { return ''; }
 }
@@ -6629,6 +6779,18 @@ export function launchConfetti() {
     else canvas.remove();
   };
   requestAnimationFrame(frame);
+}
+
+// The exam answer-text contract, as a leaf module.
+//
+// `examNormalizeText` used to live in exam/rubric-grading.js, which imports exam/answer-keys.js,
+// which imported the function back: a real import cycle. The rule itself depends on nothing, so it
+// lives here and both callers import it directly. rubric-grading.js re-exports it, so the existing
+// import sites and the single-file build keep the same name.
+export function examNormalizeText(value, contract) {
+  let text = String(value ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (contract === 'case-whitespace-punctuation') text = text.replace(/[.,;:!?'"“”‘’()\-–—]/g, '').replace(/\s+/g, ' ').trim();
+  return text;
 }
 
 export const EXAM_HISTORY_KEY = 'chuyen-anh.exam-history.v1';
@@ -8260,11 +8422,8 @@ export function extractExamAnswerKeys(markdown, questions, record = {}) {
 }
 export function extractExamAnswerEntries(markdown) { return examAnswerEntries(markdown); }
 
-export function examNormalizeText(value, contract) {
-  let text = String(value ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
-  if (contract === 'case-whitespace-punctuation') text = text.replace(/[.,;:!?'"“”‘’()\-–—]/g, '').replace(/\s+/g, ' ').trim();
-  return text;
-}
+// The text contract lives in exam/exam-text.js; re-exported here for every existing import site.
+// examNormalizeText: declared once in exam-text.js; nothing to forward in the flattened scope
 export function examResponseValues(question, response) {
   if (question.responseType === 'multiple') return Array.isArray(response) ? response : [];
   return typeof response === 'string' ? [response] : [];
@@ -10566,6 +10725,12 @@ export function buildInitialAppState({ rows, phraseBank, phraseBankError = '', s
 //   clock         () => Date, used by updateStreak; defaults to the real clock
 export const LEARNER_STORE_FAILURE_MESSAGE = 'Không thể lưu dữ liệu trên thiết bị này.';
 
+// One place that reports a failed save and returns the shared refusal value.
+function fail(notifyFailure) {
+  notifyFailure(LEARNER_STORE_FAILURE_MESSAGE);
+  return false;
+}
+
 export function createLearnerStores({
   storage,
   state,
@@ -10575,6 +10740,30 @@ export function createLearnerStores({
   clock = () => new Date()
 }) {
   const { familyHeadOf, validIds } = derived;
+
+  // The values this tab last read for the five stores it writes. It starts at the snapshot the
+  // boot load took and is refreshed after every reload and every successful commit, so the
+  // compare in persist() answers "has anything changed since I read this?" rather than "has
+  // anything changed since a moment ago". localStorage offers no compare-and-set, so this is
+  // optimistic concurrency: the window between the compare and the first write is narrowed,
+  // not closed, and no code here calls it atomic.
+  const PERSISTED_KEYS = [STORAGE_KEYS.progress, STORAGE_KEYS.prefs, STORAGE_KEYS.favorites,
+    STORAGE_KEYS.history, STORAGE_KEYS.streak];
+  const baseline = new Map();
+  // The same record is registered against the live storage, so the single-store writes made
+  // elsewhere (theme, presentation, a favourite, a history entry, the streak) advance it too. Without
+  // that, this tab's own earlier write looked like another tab's change and the next routine save
+  // refused, dropping the answer the learner had just given. See registerStorageBaseline/writeJson.
+  registerStorageBaseline(storage, baseline);
+  let baselineReadable = true;
+  function remember() {
+    baselineReadable = true;
+    for (const key of PERSISTED_KEYS) {
+      try { baseline.set(key, storage ? storage.getItem(key) : null); }
+      catch { baselineReadable = false; baseline.set(key, null); }
+    }
+  }
+  remember();
 
   // Cross-tab safety (RT-01): the in-memory snapshots were taken at boot, and
   // persist() writes whole maps. When another tab grades, imports or resets, the
@@ -10595,21 +10784,63 @@ export function createLearnerStores({
     state.phraseProgress = loadPhraseProgress(storage);
     reloadExams();
     state.language = loadLanguage(storage);
+    remember();
   }
 
-  // Returns whether every store was written; callers that report success must check
-  // it. `target` lets the importer stage the same five writes into a transaction
-  // instead of the live store. A failed save is reported once, through notifyFailure.
-  function persist(target = storage) {
-    const ok = [
+  // The five stores one persist() writes, staged the same way an import is staged: the save
+  // functions run against a recording proxy first, so the exact payloads are known before a
+  // single real key changes. Keeping one list here means the live write and an import can never
+  // drift apart.
+  function stageAll(target) {
+    return [
       saveProgress(state.progress, target),
       savePrefs(state.prefs, target),
       saveFavorites(state.favorites, target),
       saveHistory(state.history, target),
       saveStreak(state.streak, target)
-    ].every(Boolean);
-    if (!ok) notifyFailure(LEARNER_STORE_FAILURE_MESSAGE);
-    return ok;
+    ];
+  }
+
+  // Returns whether every store was written; callers that report success must check it.
+  //
+  // A routine save used to be five independent setItem calls, so a quota refusal or a write
+  // from another tab could land between them and leave a mixed store behind while the caller
+  // was told the save had failed (or, worse, succeeded). It now goes through the same staged
+  // commit an import uses: the payloads are recorded first, `commitStagedWrites` compares every
+  // key with the value this tab last read, refuses ('conflict', nothing written) when another
+  // tab changed one, preflights the quota, writes the shrinking keys first and rolls every key
+  // back if a write still fails. That is optimistic concurrency over a store with no
+  // transaction primitive - the window between the compare and the first write is narrowed,
+  // not closed, and nothing here claims otherwise.
+  //
+  // `target` is either the live store or a storage the caller commits itself (the importer).
+  function persist(target = storage) {
+    if (!target) return fail(notifyFailure);
+    if (target !== storage) {
+      // A different storage is the importer's own staging object: it records these writes and
+      // commits them as part of the import transaction, so the live-store conflict check would
+      // compare the wrong keys.
+      const ok = stageAll(target).every(Boolean);
+      if (!ok) notifyFailure(LEARNER_STORE_FAILURE_MESSAGE);
+      return ok;
+    }
+    if (!baselineReadable) return fail(notifyFailure);
+    const writes = new Map();
+    const recorder = {
+      getItem: key => (storage ? storage.getItem(key) : null),
+      setItem: (key, value) => { writes.set(key, String(value)); },
+      removeItem: key => { writes.set(key, null); }
+    };
+    if (stageAll(recorder).every(Boolean) === false) return fail(notifyFailure);
+    const committed = commitStagedWrites(storage, writes, baseline);
+    if (committed === true) {
+      remember();
+      return true;
+    }
+    // 'conflict' means another tab changed a store after this tab read it. Adopt that tab's
+    // data and report the failure, rather than overwriting it or claiming a save happened.
+    if (committed === 'conflict') reload();
+    return fail(notifyFailure);
   }
 
   // Advances the streak once per calendar day. The in-memory value is updated even

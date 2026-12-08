@@ -19,7 +19,14 @@ on:
       - "scripts/validate_module_graph.py"
       - "scripts/check_app_modules.mjs"
       - "scripts/graph_checks/**"
+      # The mutation runner is the harness the M-series evidence and the skip/stale checks depend
+      # on: changing it without re-running the checks would leave the evidence describing a
+      # harness that no longer exists. (Recorded as a CodeRabbit outside-diff finding on #103.)
       - "scripts/mutation_critical_paths.mjs"
+      # The browser suite runner and its generated shards: a change here must trigger the job that
+      # runs the suites (including the A5 two-tab suite added in this batch), not only the static job.
+      - "tests/run-browser-suites.sh"
+      - "tests/.shards/**"
       # Evidence generators and their outputs: a change here must re-run the manifest checks.
       - "scripts/perf_protocol.mjs"
       - "scripts/perf_trace_startup.mjs"
@@ -201,7 +208,7 @@ jobs:
       # (exam hash completeness + vocabulary structured pairs) whose regression
       # controls fail when the audited checks are removed.
       - name: Run static app logic, scoring and single-file tests
-        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-view-controller.test.mjs tests/learner-import.test.mjs tests/confetti.test.mjs tests/storage-fault-matrix.test.mjs tests/sec01-static-interpolations.test.mjs tests/critical-path-invariants.test.js tests/sec01-html-escaping.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs tests/app-initial-state.test.mjs tests/learner-stores.test.mjs tests/presentation-controller.test.mjs tests/shell-view.test.mjs tests/study-config-view.test.mjs tests/session-controller.test.mjs tests/learn-view.test.mjs tests/dashboard-view.test.mjs tests/search-view.test.mjs tests/phrase-view.test.mjs tests/settings-view.test.mjs tests/file-actions.test.mjs tests/app-composition.test.mjs tests/sec01-stem-leakage.test.mjs tests/storage-multitab-conflict.test.mjs
+        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-view-controller.test.mjs tests/learner-import.test.mjs tests/confetti.test.mjs tests/storage-fault-matrix.test.mjs tests/sec01-static-interpolations.test.mjs tests/critical-path-invariants.test.js tests/sec01-html-escaping.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs tests/app-initial-state.test.mjs tests/learner-stores.test.mjs tests/presentation-controller.test.mjs tests/shell-view.test.mjs tests/study-config-view.test.mjs tests/session-controller.test.mjs tests/learn-view.test.mjs tests/dashboard-view.test.mjs tests/search-view.test.mjs tests/phrase-view.test.mjs tests/settings-view.test.mjs tests/file-actions.test.mjs tests/app-composition.test.mjs tests/sec01-stem-leakage.test.mjs tests/storage-multitab-conflict.test.mjs tests/mutation-harness-controls.test.mjs
 
       # The readiness check runs the archive conversion suite with this same interpreter
       # (`sys.executable`), so the exam pipeline's dependencies must be installed into it.
@@ -399,7 +406,7 @@ jobs:
       # were only 11-61 s; the learning suite was the critical path. Here the
       # learning assertions themselves are partitioned at checked scenario
       # boundaries, and the five shards run concurrently on independent runners.
-      # Part 5 also runs browser-exams.cjs, browser-hostile-input.cjs, browser-exam-hostile.cjs, browser-sec01-learn-hostile.cjs, browser-sec01-ambiguous-hostile.cjs, browser-sec01-dashboard-hostile.cjs, browser-sec01-phrase-hostile.cjs, browser-sec01-match-hostile.cjs, browser-sec01-exam-error-hostile.cjs and browser-sec01-stem-option-hostile.cjs, once per engine. Measurements and the
+      # Part 5 also runs browser-exams.cjs, browser-hostile-input.cjs, browser-exam-hostile.cjs, browser-sec01-learn-hostile.cjs, browser-sec01-ambiguous-hostile.cjs, browser-sec01-dashboard-hostile.cjs, browser-sec01-phrase-hostile.cjs, browser-sec01-match-hostile.cjs, browser-sec01-exam-error-hostile.cjs, browser-sec01-stem-option-hostile.cjs and browser-a5-two-tab-save.cjs, once per engine. Measurements and the
       # decision are recorded in audit-evidence/round9/actions/OPTIMIZATION_REPORT.md.
       #
       # Both suites write failure screenshots into a scratch directory that

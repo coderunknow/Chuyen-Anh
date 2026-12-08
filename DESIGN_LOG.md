@@ -3137,3 +3137,37 @@ and all work landed on top of it.
 - **Rejected:** writing the measured count without the checklist-reading tests. That is the 357 row that the reading tests correctly rejected. Also rejected: lowering the gate or skipping the archive suite.
 - **Verified locally:** `--check` exit 0 on repeated runs (venv); `discover` 360 OK; the system-interpreter failure reproduced (`No module named fitz`) and explained. Hosted verification is recorded in `AGENTS_LOG.md`.
 - **Not verified:** hosted `checks` job at the final head; the earlier local `checks.sh` `build_check` 0 result is not reproduced (the index was stale when checked again), so the current pass is the only evidence.
+
+## 2026-12-07 — Module graph is a DAG; staged saves get a live baseline
+
+**Decision: no reviewed import cycles.** `scripts/validate_module_graph.py` used to carry a
+`KNOWN_CYCLES` set with a comment for each "reviewed" cycle. A4 removed all seven, and the last two
+in this pass were real two-way imports, not build-order accidents: `domain/phrases.js` needed
+`fingerprint` from `storage/learner-data.js`, which needed the phrase sanitizer back, and
+`exam/answer-keys.js` needed `examNormalizeText` from `exam/rubric-grading.js`, which needed the parsed
+keys back. Each shared rule moved to a leaf module (`core/text-fingerprint.js`, `exam/exam-text.js`) that
+both callers import directly; the old homes re-export for their existing import sites. `KNOWN_CYCLES` is
+now empty on purpose: an entry appearing again is a regression, and the validator fails. `modules.json`
+was also reordered into a real topological order so the flattened single-file build cannot depend on a
+top-level value that is initialised later. `tests/test_module_graph_is_dag.py` pins all of it, including
+the two negative controls that show the validator can say no.
+
+**Decision: a save's conflict baseline belongs to the storage, not to one function.** The first version of
+the staged commit compared each key against a record that only `persist()` refreshed. Nine other call
+sites write one of those five keys directly (theme, presentation, favourites, history, streak), which
+moved the store ahead of the record; the next routine save then saw a "changed" key, refused, and the
+graded answer was lost while a failure toast appeared. The record is now registered against the live
+storage object and advanced by `commitStagedWrites` and by `writeJson` (the single writer every store
+uses). A write by another tab is still detected, because this tab never read that text. The lesson
+recorded for future work: a concurrency check that only one of several writers maintains is worse than
+no check, because it converts a real write into a false conflict. `docs/phase-a/PHASE_A_REPORT.md` §33.4
+has the reproduction and the four regression tests.
+
+**Decision: measure the frame, not the handler.** `scripts/perf_interaction_latency.mjs` exists because
+every earlier number was a DOM-state proxy. Two design points matter and are now documented in the file:
+the observer must watch `document.body` (the app replaces `#content`, and an observer on a replaced node
+stops firing exactly when the measured render happens), and the clock stops on the first animation frame
+*after* a mutation, with the same click's dispatch time reported alongside so the two can never be
+confused. The first version of the protocol reported all five interactions as incomplete for the second
+reason; that is recorded rather than quietly fixed, because it is the failure mode a reader should expect
+if the observation target is ever narrowed again.

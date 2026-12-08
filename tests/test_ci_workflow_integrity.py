@@ -247,9 +247,25 @@ class BrowserShardMatrixTests(unittest.TestCase):
     def test_exam_suite_runs_once_per_engine_outside_the_learning_partition(self) -> None:
         script = (ROOT / "tests" / "run-browser-suites.sh").read_text(encoding="utf-8")
         self.assertIn('if [ "$PART" = "5" ]; then', script)
-        self.assertIn('suites+=("tests/browser-exams.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs" "tests/browser-sec01-phrase-hostile.cjs" "tests/browser-sec01-match-hostile.cjs" "tests/browser-sec01-exam-error-hostile.cjs\" \"tests/browser-sec01-stem-option-hostile.cjs")', script)
-        self.assertIn('suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs" "tests/browser-sec01-phrase-hostile.cjs" "tests/browser-sec01-match-hostile.cjs" "tests/browser-sec01-exam-error-hostile.cjs\" \"tests/browser-sec01-stem-option-hostile.cjs")', script,
-                      "PART unset must preserve the full, unsharded local path")
+        # The set of suites that run once per engine, spelled once and checked as a set so adding a
+        # suite to the wrapper cannot silently leave one of the two paths behind.
+        per_engine = [
+            "tests/browser-exams.cjs", "tests/browser-hostile-input.cjs", "tests/browser-exam-hostile.cjs",
+            "tests/browser-sec01-learn-hostile.cjs", "tests/browser-sec01-ambiguous-hostile.cjs",
+            "tests/browser-sec01-dashboard-hostile.cjs", "tests/browser-sec01-phrase-hostile.cjs",
+            "tests/browser-sec01-match-hostile.cjs", "tests/browser-sec01-exam-error-hostile.cjs",
+            "tests/browser-sec01-stem-option-hostile.cjs", "tests/browser-a5-two-tab-save.cjs",
+        ]
+        for suite in per_engine:
+            self.assertIn(f'"{suite}"', script, f"{suite} is in the suite lists")
+        part5 = re.search(r'if \[ "\$PART" = "5" \]; then\n\s+suites\+=\((.*?)\)', script)
+        self.assertIsNotNone(part5, "the part 5 branch exists")
+        self.assertEqual(re.findall(r'"([^"]+)"', part5.group(1)), per_engine,
+                         "part 5 runs exactly the per-engine suites, in that order")
+        full = re.search(r'\n  suites=\("tests/browser-learning\.cjs"(.*?)\)\n', script)
+        self.assertIsNotNone(full, "PART unset keeps the full, unsharded local path")
+        self.assertEqual(re.findall(r'"([^"]+)"', full.group(0)), ["tests/browser-learning.cjs", *per_engine],
+                         "the unsharded path runs the learning suite and then the same per-engine suites")
 
 
 class FailureArtifactTests(unittest.TestCase):

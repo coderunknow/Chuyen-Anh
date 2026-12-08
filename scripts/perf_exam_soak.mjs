@@ -21,6 +21,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { cpus, platform, release, totalmem, arch } from 'node:os';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -61,8 +62,10 @@ function slope(points) {
   return den === 0 ? null : round(num / den);
 }
 
+const htmlBytes = await readFile(path.join(ROOT, 'index.html'));
+
 async function serve() {
-  const html = await readFile(path.join(ROOT, 'index.html'));
+  const html = htmlBytes;
   const server = createServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html); });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return server;
@@ -305,6 +308,13 @@ async function main() {
   page.on('pageerror', error => pageErrors.push(error.message));
   const cdp = await context.newCDPSession(page);
   const report = {
+    // Provenance: the exact build the numbers describe, so the artifact can never be attributed to
+    // a different index.html than the one measured.
+    build: {
+      path: 'index.html',
+      bytes: Buffer.byteLength(htmlBytes),
+      sha256: createHash('sha256').update(htmlBytes).digest('hex')
+    },
     environment: {
       browser: `Chromium ${browser.version()}`, node: process.version, platform: platform(), release: release(), arch: arch(),
       cpu: cpus()[0]?.model ?? 'unknown', cpus: cpus().length, totalMemoryMb: Math.round(totalmem() / 1048576),

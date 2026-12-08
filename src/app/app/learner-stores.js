@@ -1,4 +1,4 @@
-import { loadLanguage } from '../core/state-and-storage.js';
+import { STORAGE_KEYS, commitStagedWrites, loadLanguage, registerStorageBaseline } from '../core/state-and-storage.js';
 import { loadCefrSelection } from '../domain/cefr.js';
 import { loadPhraseProgress } from '../domain/phrases.js';
 import { ensureProgress, foldFamilyIds, foldFamilyProgress, loadProgress, saveProgress } from '../domain/scheduler.js';
@@ -26,6 +26,12 @@ import { dateKey } from '../ui/format.js';
 //   clock         () => Date, used by updateStreak; defaults to the real clock
 export const LEARNER_STORE_FAILURE_MESSAGE = 'Không thể lưu dữ liệu trên thiết bị này.';
 
+// One place that reports a failed save and returns the shared refusal value.
+function fail(notifyFailure) {
+  notifyFailure(LEARNER_STORE_FAILURE_MESSAGE);
+  return false;
+}
+
 export function createLearnerStores({
   storage,
   state,
@@ -35,6 +41,30 @@ export function createLearnerStores({
   clock = () => new Date()
 }) {
   const { familyHeadOf, validIds } = derived;
+
+  // The values this tab last read for the five stores it writes. It starts at the snapshot the
+  // boot load took and is refreshed after every reload and every successful commit, so the
+  // compare in persist() answers "has anything changed since I read this?" rather than "has
+  // anything changed since a moment ago". localStorage offers no compare-and-set, so this is
+  // optimistic concurrency: the window between the compare and the first write is narrowed,
+  // not closed, and no code here calls it atomic.
+  const PERSISTED_KEYS = [STORAGE_KEYS.progress, STORAGE_KEYS.prefs, STORAGE_KEYS.favorites,
+    STORAGE_KEYS.history, STORAGE_KEYS.streak];
+  const baseline = new Map();
+  // The same record is registered against the live storage, so the single-store writes made
+  // elsewhere (theme, presentation, a favourite, a history entry, the streak) advance it too. Without
+  // that, this tab's own earlier write looked like another tab's change and the next routine save
+  // refused, dropping the answer the learner had just given. See registerStorageBaseline/writeJson.
+  registerStorageBaseline(storage, baseline);
+  let baselineReadable = true;
+  function remember() {
+    baselineReadable = true;
+    for (const key of PERSISTED_KEYS) {
+      try { baseline.set(key, storage ? storage.getItem(key) : null); }
+      catch { baselineReadable = false; baseline.set(key, null); }
+    }
+  }
+  remember();
 
   // Cross-tab safety (RT-01): the in-memory snapshots were taken at boot, and
   // persist() writes whole maps. When another tab grades, imports or resets, the
@@ -55,21 +85,63 @@ export function createLearnerStores({
     state.phraseProgress = loadPhraseProgress(storage);
     reloadExams();
     state.language = loadLanguage(storage);
+    remember();
   }
 
-  // Returns whether every store was written; callers that report success must check
-  // it. `target` lets the importer stage the same five writes into a transaction
-  // instead of the live store. A failed save is reported once, through notifyFailure.
-  function persist(target = storage) {
-    const ok = [
+  // The five stores one persist() writes, staged the same way an import is staged: the save
+  // functions run against a recording proxy first, so the exact payloads are known before a
+  // single real key changes. Keeping one list here means the live write and an import can never
+  // drift apart.
+  function stageAll(target) {
+    return [
       saveProgress(state.progress, target),
       savePrefs(state.prefs, target),
       saveFavorites(state.favorites, target),
       saveHistory(state.history, target),
       saveStreak(state.streak, target)
-    ].every(Boolean);
-    if (!ok) notifyFailure(LEARNER_STORE_FAILURE_MESSAGE);
-    return ok;
+    ];
+  }
+
+  // Returns whether every store was written; callers that report success must check it.
+  //
+  // A routine save used to be five independent setItem calls, so a quota refusal or a write
+  // from another tab could land between them and leave a mixed store behind while the caller
+  // was told the save had failed (or, worse, succeeded). It now goes through the same staged
+  // commit an import uses: the payloads are recorded first, `commitStagedWrites` compares every
+  // key with the value this tab last read, refuses ('conflict', nothing written) when another
+  // tab changed one, preflights the quota, writes the shrinking keys first and rolls every key
+  // back if a write still fails. That is optimistic concurrency over a store with no
+  // transaction primitive - the window between the compare and the first write is narrowed,
+  // not closed, and nothing here claims otherwise.
+  //
+  // `target` is either the live store or a storage the caller commits itself (the importer).
+  function persist(target = storage) {
+    if (!target) return fail(notifyFailure);
+    if (target !== storage) {
+      // A different storage is the importer's own staging object: it records these writes and
+      // commits them as part of the import transaction, so the live-store conflict check would
+      // compare the wrong keys.
+      const ok = stageAll(target).every(Boolean);
+      if (!ok) notifyFailure(LEARNER_STORE_FAILURE_MESSAGE);
+      return ok;
+    }
+    if (!baselineReadable) return fail(notifyFailure);
+    const writes = new Map();
+    const recorder = {
+      getItem: key => (storage ? storage.getItem(key) : null),
+      setItem: (key, value) => { writes.set(key, String(value)); },
+      removeItem: key => { writes.set(key, null); }
+    };
+    if (stageAll(recorder).every(Boolean) === false) return fail(notifyFailure);
+    const committed = commitStagedWrites(storage, writes, baseline);
+    if (committed === true) {
+      remember();
+      return true;
+    }
+    // 'conflict' means another tab changed a store after this tab read it. Adopt that tab's
+    // data and report the failure, rather than overwriting it or claiming a save happened.
+    if (committed === 'conflict') reload();
+    return fail(notifyFailure);
   }
 
   // Advances the streak once per calendar day. The in-memory value is updated even

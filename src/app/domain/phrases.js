@@ -1,10 +1,10 @@
 import { STATES } from '../core/constants.js';
 import { LANGUAGE_STORAGE_KEY, STORAGE_KEYS, memorySafeStorage, normalize, readJson, writeJson } from '../core/state-and-storage.js';
-import { maskAnswerInPrompt } from './answer-guards.js';
+import { maskAnswerInPrompt } from './masks.js';
 import { filterPhrasesByCefr } from './cefr.js';
 import { shuffle } from './scheduler.js';
 import { STUDY_STORAGE_KEYS } from './study-config.js';
-import { fingerprint } from '../storage/learner-data.js';
+import { fingerprint } from '../core/text-fingerprint.js';
 import { PRESENTATION_STORAGE_KEY } from '../storage/study-settings.js';
 
 /* ---------------------------------------------------------------------

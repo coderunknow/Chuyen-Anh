@@ -37,6 +37,12 @@ APP = ROOT / "src" / "app"
 MANIFEST = APP / "modules.json"
 
 IMPORT_RE = re.compile(r"^import \{([^}]*)\} from '([^']+)';$")
+# `export { ... } from '...'` and `export * from '...'`: a real ES module re-export, and an
+# import edge like any other. build_app.py expands these into the flattened output (the build
+# cannot rely on a name being listed in a module's export set the way a real loader can), so the
+# validator resolves them against the target module instead of treating the names as implicit.
+EXPORT_FROM_RE = re.compile(r"^export \{([^}]*)\} from '([^']+)';$")
+EXPORT_STAR_RE = re.compile(r"^export \* from '([^']+)';$")
 EXPORT_DECL_RE = re.compile(r"^export (?:async )?(function|const|let|var|class) ([A-Za-z_$][\w$]*)")
 TOP_DECL_RE = re.compile(r"^(?:export )?(?:async )?(?:function\*?|const|let|var|class) ([A-Za-z_$][\w$]*)")
 IDENT_RE = re.compile(r"(?<![\w$.])([A-Za-z_$][\w$]*)(?![\w$])")
@@ -75,6 +81,8 @@ def parse_module(path: Path) -> dict:
     text = path.read_text(encoding="utf-8")
     lines = text.split("\n")
     imports = []  # (names, target_spec, line_no)
+    reexports = []  # (names, target_spec, line_no)
+    star_exports = []  # target_spec: `export * from`
     exports: set[str] = set()
     declared: dict[str, int] = {}  # top-level declared names -> line
     for number, line in enumerate(lines, 1):
@@ -85,32 +93,54 @@ def parse_module(path: Path) -> dict:
                 continue
             names = [name.strip() for name in match.group(1).split(",") if name.strip()]
             imports.append((names, match.group(2), number))
+        match = EXPORT_FROM_RE.match(line)
+        if match:
+            names = [name.strip() for name in match.group(1).split(",") if name.strip()]
+            reexports.append((names, match.group(2), number))
+            imports.append((names, match.group(2), number))
+            # A re-export is this module's public surface: build_app.py forwards it.
+            for exported in names:
+                exports.add(exported.split(" as ")[-1].strip())
+        match = EXPORT_STAR_RE.match(line)
+        if match:
+            star_exports.append(match.group(1))
+            imports.append(([], match.group(1), number))
         match = EXPORT_DECL_RE.match(line)
         if match:
             exports.add(match.group(2))
         match = TOP_DECL_RE.match(line)
         if match:
             declared.setdefault(match.group(1), number)
+    # Re-export lines stay in the scanned code: they name identifiers, and the scan must see them
+    # as imported-with-a-target rather than as implicit cross-module references.
     code = strip_comments_and_strings("\n".join(l for l in lines if not l.startswith("import ")))
-    return {"path": path, "imports": imports, "exports": exports, "declared": declared, "code": code}
+    return {"path": path, "imports": imports, "exports": exports, "declared": declared, "code": code,
+            "reexports": reexports, "starExports": star_exports}
 
 
-# Import cycles that exist today. Each was checked by hand (grep of top-level
-# value reads) and by scripts/check_app_modules.mjs, which links and evaluates every
-# module as a real ES module without a TDZ error. The cycles involve function
-# declarations and frozen tables that are read only inside functions, so the current
-# manifest order is correct. A NEW cycle, or a cycle whose top-level value reads change,
-# fails the build until it is reviewed and added here. Reducing this list is tracked as
-# technical debt (see docs/phase-a/PHASE_A_REPORT.md, module graph).
-KNOWN_CYCLES = frozenset({
-    frozenset({"domain/answer-guards.js", "domain/grading.js"}),
-    frozenset({"domain/answer-guards.js", "domain/question-builder.js"}),
-    frozenset({"domain/answer-guards.js", "domain/study-plan.js"}),
-    frozenset({"domain/grading.js", "domain/question-builder.js"}),
-    frozenset({"domain/question-builder.js", "domain/study-plan.js"}),
-    frozenset({"domain/phrases.js", "storage/learner-data.js"}),
-    frozenset({"exam/answer-keys.js", "exam/rubric-grading.js"}),
-})
+# Import cycles that exist today: NONE.
+#
+# Phase A A4 removed all seven the module graph used to carry. They were real cycles, not
+# build-order accidents: the learning domain was a
+# `answer-guards` <-> `grading` <-> `question-builder` <-> `study-plan` tetrahedron, `phrases`
+# and `learner-data` called each other's helpers, and `answer-keys` and `rubric-grading` did too.
+# Each was broken at its cause, by moving the shared rule into a leaf module the callers may
+# import instead of re-importing each other:
+#   core/typed-text.js          normalizeTyped / meaningSegments / TYPED_TRIM_EDGES
+#   domain/typed-headword.js    isTypableHeadword
+#   domain/masks.js             the masking, gloss-prompt and cloze layer + generateQuestion
+#   domain/search-text.js       searchText
+#   domain/archive-tags.js      ARCHIVED_TAG / isArchivedEntry
+#   core/text-fingerprint.js    fingerprint
+#   exam/exam-text.js           examNormalizeText
+# Function declarations keep one home (`gradeAnswer`/`checkAnswer` in grading.js, the matching
+# board invariant in study-plan.js) and the old modules forward them for their import sites.
+#
+# The set is deliberately EMPTY and must stay empty. A new cycle fails the build here, and
+# scripts/check_app_modules.mjs links and evaluates every module as a real ES module, so a
+# build-order dependency on a top-level value would fail there rather than in production.
+# There is nothing to shrink, so an entry appearing here is a regression and needs a reason.
+KNOWN_CYCLES: frozenset = frozenset()
 
 
 def find_cycles(modules: dict) -> set[frozenset]:
@@ -203,6 +233,10 @@ def main() -> int:
                 if imported not in modules[target_name]["exports"]:
                     findings.append(f"{name}:{number}: '{imported}' is not exported by {target_name}")
         # 4. implicit references: a name owned by another module must be imported here.
+        # A re-export makes the name available in this module's scope too (`export {x} from`).
+        for reexported_names, _spec, _number in module["reexports"]:
+            for reexported in reexported_names:
+                imported_here.add(reexported.split(" as ")[0].strip())
         local = set(module["declared"])
         for match in IDENT_RE.finditer(module["code"]):
             ident = match.group(1)

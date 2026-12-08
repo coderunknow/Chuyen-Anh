@@ -1,5 +1,6 @@
 import { APP_VERSION, EXAM_RESULT_SCHEMA_VERSION } from '../core/constants.js';
 import { EXAM_ESSAY_RUBRIC_THRESHOLDS, examAlignQuestionEntries, examAnswerEntries, examCleanAnswerValue, examEssayRubricSpec, examIsEssayItem, examKeyCandidates, examUnusableKeyRecord, extractExamTranscript, gradeExamEssayRubric } from './answer-keys.js';
+import { examNormalizeText } from './exam-text.js';
 import { EXAM_ANSWER_STATUSES, EXAM_CONFIDENCE_LEVELS, EXAM_HAS_IMAGE_REF, EXAM_HISTORY_SCHEMA_VERSION, EXAM_RESULT_HISTORY_LIMIT, EXAM_SCORING_RULE_VERSION, EXAM_SOURCE_STATUSES, examStableHash, examStimulusState } from './archive.js';
 
 // Standalone rubric fallback used only when grading an isolated essay question
@@ -164,11 +165,8 @@ export function extractExamAnswerKeys(markdown, questions, record = {}) {
 }
 export function extractExamAnswerEntries(markdown) { return examAnswerEntries(markdown); }
 
-export function examNormalizeText(value, contract) {
-  let text = String(value ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
-  if (contract === 'case-whitespace-punctuation') text = text.replace(/[.,;:!?'"“”‘’()\-–—]/g, '').replace(/\s+/g, ' ').trim();
-  return text;
-}
+// The text contract lives in exam/exam-text.js; re-exported here for every existing import site.
+export { examNormalizeText } from './exam-text.js';
 export function examResponseValues(question, response) {
   if (question.responseType === 'multiple') return Array.isArray(response) ? response : [];
   return typeof response === 'string' ? [response] : [];

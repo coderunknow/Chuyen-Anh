@@ -11,7 +11,8 @@
 // references to `state.X` and `actions.X`.
 import { MODES, shouldHandOffImmediately } from '../core/constants.js';
 import { HISTORY_LIMIT } from '../core/state-and-storage.js';
-import { generateQuestion, gradeAnswer } from '../domain/answer-guards.js';
+import { generateQuestion } from '../domain/masks.js';
+import { gradeAnswer } from '../domain/grading.js';
 import { streakCountsAnswer } from '../domain/grading.js';
 import { bringSessionCardToFront } from '../domain/question-builder.js';
 import { updateProgress } from '../domain/scheduler.js';

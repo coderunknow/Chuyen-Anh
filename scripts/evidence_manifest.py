@@ -43,6 +43,9 @@ ARTIFACTS = [
      "inputs": ["scripts/perf_protocol.mjs"], "bound": True},
     {"path": "docs/perf/PERF_TRACE_STARTUP_PHASE_A.json", "generator": "scripts/perf_trace_startup.mjs",
      "inputs": ["scripts/perf_trace_startup.mjs"], "bound": True},
+    # A3.1: rendered end-to-end interaction latency (real input, frame after the DOM changed).
+    {"path": "docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json", "generator": "scripts/perf_interaction_latency.mjs",
+     "inputs": ["scripts/perf_interaction_latency.mjs"], "bound": True},
     # Bound: re-run for 30 minutes against the build recorded here (index.html 23,872,487 bytes, see
     # docs/phase-a/PHASE_A_REPORT.md §31.3). Re-bind after any src/ or index.html change: re-run the
     # soak, then `evidence_manifest.py --write`. Do not re-record a binding for an artifact not re-run.

@@ -29,14 +29,44 @@ platform, CPU model and count, memory, browser version, and the app byte size.
 | `learnStep` | Each Learn interaction click (intro, answer, flip, next) to the next valid control, timed in-page; 10 per run | DOM-state proxy; excludes Playwright round-trips. |
 | `heapMb` | `performance.memory.usedJSHeapSize` after warm load | Chromium only. |
 
+## Rendered interaction latency (A3.1)
+
+`perf_protocol.mjs` stops at the DOM going quiet or the next control becoming visible: that is
+dispatch and DOM time, not what the learner sees. `scripts/perf_interaction_latency.mjs` measures the
+rendered result:
+
+```bash
+BROWSER_EXECUTABLE=/path/to/chromium node scripts/perf_interaction_latency.mjs --runs 10 \
+  --json docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json
+```
+
+Each interaction is a real mouse click or a keystroke through the browser's input pipeline. In-page, the
+clock starts at the trusted input event and stops on the **first animation frame after the DOM changed**
+(the observer watches `<body>` with `subtree: true`, because the app replaces `#content` and `#app` on
+render, so an observer on a content node would be detached by the very render it is measuring). The same
+click's dispatch time is reported next to it, so the two are never confused.
+
+Per interaction the artifact reports `n`, median, p95, min and max of the rendered latency, the dispatch
+time, and the time to the first DOM mutation. Guards: a click that produces no mutation within 5 s is
+counted `incomplete` and never averaged in; a run whose watched region screenshots byte-identically before
+and after the interaction is flagged in `noPaintingChange` so a no-op cannot read as fast.
+
+Budgets are provisional and split by class: a localized update (keystroke filtering a list, next card) vs
+a **full-shell** rebuild (the interface switch, which rebuilds every view's markup and recomputes the study
+plan). Both are reported against and never enforced. One headless Chromium in this sandbox; not a device
+measurement, and DP-04 remains unknown.
+
 ## Not measured (recorded as limitations, not estimated)
 
 - **Android and low-end devices.** DP-04 (device details) is unknown. No
   Android conformance is claimed and no device figures are invented.
-- **Exam next-question latency** is not measured in the soak run (0 turns; see
-  `PERF_EXAM_SOAK_PHASE_A.json`). Exam answer latency is measured (below). Learn
-  per-interaction latency and session open are measured in `perf_protocol.mjs`,
-  but only for new-card sessions and only as in-page DOM-state proxies.
+- **Exam next-question and answer latency** are measured by `perf_exam_soak.mjs` with real mouse input
+  (dispatch and first frame after dispatch, per paper). Learn per-interaction latency and session open are
+  measured in `perf_protocol.mjs` as DOM-state proxies and, rendered, in `perf_interaction_latency.mjs`.
+  Every perf artifact records the `index.html` sha256 it measured (the startup trace was missing it and now
+  carries it too), so a number can never be quoted against a build it was not taken on. `perf_protocol.mjs`
+  also accepts `--index <path>` and `--variant <label>` to measure an alternate build of the same app
+  (used by the A3.4 embedded-data A/B, which is why `build.variant` exists).
 - **Long-session memory** is measured once (30 min, sandbox Chromium). The
   result shows an upward trend that is not explained; see the soak section.
 - **Browser process cold start** (launching the browser binary). Only the
@@ -96,6 +126,14 @@ sandbox (not a device; DP-04). Single runs.
 - **Exam latency** (real mouse input, `page.mouse`; three papers, 191 next-question turns and 191 answer turns): handler dispatch median 1.1 ms (next question) and 0.6-6.5 ms (answer, by paper); first animation frame after the click median 20.6-23.1 ms. The frame figure is mostly display cadence, not handler cost. Previous record (synchronous 4.8 ms, two frames 10.4 ms) used the pre-rewrite script and is not comparable.
 - **Soak** (12.0 min, 665 cycles, 0 action failures, 0 page errors): heap slope +0.23 MB/min. DOM nodes 3,448 to 326,779 and listeners 170 to 50,837 across the run, sampled without a forced GC before each read, so these include uncollected garbage. Forced-GC probes return to baseline (1,924 nodes, 111 listeners for navigation; 1,277 nodes, 123 listeners for the exam cycle).
 - **Open memory finding:** the minute-11 snapshot still shows 46,366 detached DOM nodes (8.2 MB), about 205 copies of the search shell. One retainer chain ends at a V8 `DevTools console` global handle. Whether old search shells also chain to one another inside the page is not established. The learn-session workload has not been tested with forced GC. This is open, not a leak diagnosis and not a pass.
+- **30-minute soak on the final build** (`index.html` sha256 `cd259fef19f4…`, 23,888,551 B; 30.0 min,
+  60 s samples, 1,743 cycles, 1,743 actions — 1,743 exam navigations, 951 exam answers, 581 searches, 581
+  learn sessions, 580 exits, 9 options — 0 action failures, 0 page errors): post-GC heap 42.41 MB first,
+  39.90 MB last, 39.32–42.41 MB overall. Global slope −0.0007 MB/min; after a warm-up cut it is +0.016
+  (≥3 min), +0.0149 (≥5 min) and +0.0126 (≥10 min) MB/min. The global figure is NOT used as flatness
+  evidence, because the fit includes the warm-up; the two are reported separately. DOM 1,179–3,588 nodes,
+  102–266 listeners. The harness-retention finding above is unchanged and remains **unexplained**, not
+  passed.
 - **30-minute soak from the pre-rewrite script** (1,858 cycles, +0.29 MB/min): retained under `supersedes` in the JSON for traceability only.
 - Latency is measured in-page with `performance.now()` around a real `click()`;
   it is a proxy for interaction cost, not a rendered-frame trace on a device.
