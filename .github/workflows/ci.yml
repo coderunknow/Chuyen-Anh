@@ -289,15 +289,29 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-1.55.1-${{ runner.os }}-chromium
 
+      # Same resilience as the browser matrix below: the download is the only network-dependent step,
+      # and a slow one must not decide whether the accessibility gate ran.
       - name: Install Chromium for Playwright
-        timeout-minutes: 5
+        timeout-minutes: 12
         env:
           INSTALL_LOG: ${{ runner.temp }}/install-a11y-chromium.log
         run: |
           set -o pipefail
           : > "$INSTALL_LOG"
-          echo "install started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=chromium job=a11y" | tee -a "$INSTALL_LOG"
-          npx --yes playwright@1.55.1 install --with-deps chromium 2>&1 | tee -a "$INSTALL_LOG"
+          installed=0
+          for attempt in 1 2 3; do
+            echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=chromium job=a11y" | tee -a "$INSTALL_LOG"
+            if timeout 200 npx --yes playwright@1.55.1 install --with-deps chromium 2>&1 | tee -a "$INSTALL_LOG"; then
+              installed=1
+              break
+            fi
+            echo "install attempt $attempt failed or exceeded 200s" | tee -a "$INSTALL_LOG"
+            sleep 10
+          done
+          if [ "$installed" -ne 1 ]; then
+            echo "::error::could not install chromium after 3 attempts; see the install log artifact"
+            exit 1
+          fi
           echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$INSTALL_LOG"
 
       - name: Upload Chromium install log (accessibility)
@@ -375,15 +389,33 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-1.55.1-${{ runner.os }}-${{ matrix.browser }}
 
+      # The install is the one step that depends on a network nobody here controls. Run 48094557066
+      # lost five shards (firefox 1 and 5, webkit 2 and 3, chromium 3) to this step hitting its
+      # 5-minute bound while the other ten installed in seconds; the tests never ran, so the run said
+      # nothing about the code. Each attempt now gets its own bound and the step retries twice before
+      # failing, which keeps the "fail with a log instead of an unexplained cancellation" property and
+      # stops a single slow download from reddening a matrix.
       - name: Install ${{ matrix.browser }} for Playwright
-        timeout-minutes: 5
+        timeout-minutes: 12
         env:
           INSTALL_LOG: ${{ runner.temp }}/install-${{ matrix.browser }}.log
         run: |
           set -o pipefail
           : > "$INSTALL_LOG"
-          echo "install started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=${{ matrix.browser }} part=${{ matrix.part }}" | tee -a "$INSTALL_LOG"
-          npx --yes playwright@1.55.1 install --with-deps ${{ matrix.browser }} 2>&1 | tee -a "$INSTALL_LOG"
+          installed=0
+          for attempt in 1 2 3; do
+            echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=${{ matrix.browser }} part=${{ matrix.part }}" | tee -a "$INSTALL_LOG"
+            if timeout 200 npx --yes playwright@1.55.1 install --with-deps ${{ matrix.browser }} 2>&1 | tee -a "$INSTALL_LOG"; then
+              installed=1
+              break
+            fi
+            echo "install attempt $attempt failed or exceeded 200s" | tee -a "$INSTALL_LOG"
+            sleep 10
+          done
+          if [ "$installed" -ne 1 ]; then
+            echo "::error::could not install ${{ matrix.browser }} after 3 attempts; see the install log artifact"
+            exit 1
+          fi
           echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$INSTALL_LOG"
 
       - name: Upload install log (${{ matrix.browser }} part ${{ matrix.part }})

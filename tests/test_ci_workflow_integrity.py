@@ -193,6 +193,38 @@ class BrowserMatrixTests(unittest.TestCase):
         self.assertIn("fail-fast: false", job,
                       "one engine failing must not cancel the others' verdicts")
 
+    def test_a_playwright_install_is_retried_before_it_can_fail_the_job(self) -> None:
+        """The install is the only network-dependent step; a slow download must not decide a verdict.
+
+        Run 48094557066 lost five shards (firefox 1 and 5, webkit 2 and 3, chromium 3) because
+        "Install <engine> for Playwright" hit its five-minute bound while the other ten shards
+        installed in seconds. The tests never ran, so the run said nothing about the code. Each
+        attempt now has its own bound and the step retries; this pins that, because the resilience is
+        invisible until the day the network is slow again.
+        """
+        job = self.browser_job()
+        install = next(line for line in job.splitlines() if "Install ${{ matrix.browser }} for Playwright" in line)
+        self.assertIn("for attempt in 1 2 3", job,
+                      "the install step must retry, not fail on the first slow download")
+        self.assertIn("timeout 200", job,
+                      "each attempt needs its own bound so the retries fit inside the step timeout")
+        # The step timeout must allow all three attempts plus the pauses.
+        match = re.search(r"name: Install \$\{\{ matrix\.browser \}\} for Playwright\n        timeout-minutes: (\d+)", job)
+        self.assertIsNotNone(match, install)
+        self.assertGreaterEqual(int(match.group(1)), 11,
+                                "3 attempts of 200s plus pauses do not fit in less than 11 minutes")
+        self.assertIn("::error::could not install", job,
+                      "exhausting the retries must still fail the step with a message")
+
+    def test_the_accessibility_install_is_retried_the_same_way(self) -> None:
+        lines = uncommented(ci_text())
+        start = next(i for i, line in enumerate(lines)
+                     if "name: Install Chromium for Playwright" in line)
+        end = next(i for i in range(start + 1, len(lines)) if "- name:" in lines[i])
+        install = "\n".join(lines[start:end])
+        self.assertIn("for attempt in 1 2 3", install)
+        self.assertIn("timeout 200", install)
+
     def test_the_runner_script_accepts_a_single_suite(self) -> None:
         """Explicit suite paths remain available for focused local reproduction."""
         script = (ROOT / "tests" / "run-browser-suites.sh").read_text(encoding="utf-8")
