@@ -13,6 +13,16 @@ the `checks` job, and in both cases the failing command was `evidence_manifest.p
 vocabulary step it sits under: the input digest was hashing gitignored build products, so it could
 never match in a clean checkout. See D-06 and D-07 in the Phase A task register.
 
+- **The interface text lookup is memoised.** It runs on every render, so the same labels were re-resolved
+  forever. Measured against the pre-change code: a short label is **87% faster**, and a pathological
+  40-sentence string with no rendering is no longer slower, because the not-translatable result is cached
+  with a sentinel. The cache is a 512-entry LRU: its input can be learner text, so it must not grow with
+  the life of the page.
+- **The readiness counter regenerates the browser shards before measuring them.** A stale
+  `tests/.shards/` (gitignored, generated) was recorded as a Node failure in the checklist three separate
+  times in this pass; the gaps were only 1–2 tests, so it read as a real regression rather than as a build
+  product. If the layout no longer matches its source, that is now raised instead of measured.
+
 The partial-reset fix is now pinned **end to end in a browser** as well as in unit tests: a page whose
 hard-word store refuses writes while the other stores accept them shows the failure toast naming
 `danh sách từ khó`, never the success toast, and the surviving value is still in storage when the

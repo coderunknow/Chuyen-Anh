@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -127,8 +128,40 @@ def run_unit_tests(only_meta: bool = False) -> dict:
             "failed_ids": [t.id() for t, _ in result.failures + result.errors]}
 
 
+SHARD_DIR = ROOT / "tests" / ".shards"
+SHARD_GENERATOR = ROOT / "scripts" / "shard_browser_suite.mjs"
+
+
+def refresh_shards() -> None:
+    """Regenerate the browser shards, or leave none behind, before the Node suites run.
+
+    tests/.shards/ is a gitignored build product that CI generates and this checkout may not. When it
+    is present but stale, the shard layout test checks generated files against a different
+    browser-learning.cjs and fails, which used to be recorded as a Node failure in the checklist -
+    twice, and both times it read as a real test failure. The layout is cheap to regenerate and the
+    generator itself validates it, so the measured state is always freshly derived. If the generator
+    is unavailable, the stale directory is removed rather than measured.
+    """
+    if not SHARD_GENERATOR.exists():
+        if SHARD_DIR.exists():
+            shutil.rmtree(SHARD_DIR, ignore_errors=True)
+        return
+    result = subprocess.run(
+        ["node", str(SHARD_GENERATOR), "--write", str(SHARD_DIR)],
+        cwd=ROOT, capture_output=True, text=True, timeout=300,
+    )
+    if result.returncode != 0:
+        # A layout that no longer matches its source is a real defect; do not measure stale shards.
+        shutil.rmtree(SHARD_DIR, ignore_errors=True)
+        raise SystemExit(
+            "readiness_counts: shard generation failed, so the shard tests cannot be measured:\n"
+            + (result.stdout + result.stderr).strip()
+        )
+
+
 def measure() -> dict:
     """Run every counted suite and return the measured totals."""
+    refresh_shards()
     node = {name: run_node_suite(name) for name in node_suite_files()}
     measured_unit = run_unit_tests()
     # The checklist-reading tests count as passing only when they pass against the file; the
