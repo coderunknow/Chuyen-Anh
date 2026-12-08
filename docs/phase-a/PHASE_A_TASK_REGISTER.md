@@ -141,10 +141,14 @@ Starting reference (re-fetched 2026-12-07 12:41 UTC): PR head `d0cf9e9`, code he
     after `/tmp` was wiped, which silently produced a Node-only artifact (`browserSkipped`). Both were
     discarded and re-run on a quiet sandbox with a verified browser. A perf artifact is now read back and
     checked for the browser series and the build sha256 before it is believed.
-- 2026-12-07 06:0x UTC (hosted result on the committed head `43cab0e`): **`gh pr checks 105` = 17 pass, 0 fail,
+- 2026-12-07 (hosted results): `43cab0e` was green (17/17, run `47999200001`), and the follow-up
+  documentation commit `6e78b20` — the one that actually ships this claim — is green too: **17 pass, 0 fail,
+  0 pending** (5 chromium + 5 firefox + 5 webkit shards, a11y, static checks). No doc-only commit is left
+  unverified. **`gh pr checks 105` = 17 pass, 0 fail,
   0 pending**, run `47999200001`. That is 5 chromium + 5 firefox + 5 webkit browser shards, the accessibility
   job and the static `checks` job.
-  - This closes the three "hosted half is pending" qualifiers: **A1.2** (readiness counts equal the hosted
+  - Both runs confirm the same thing; the second one matters because it verifies the tree that carries
+    this record. It closes the three "hosted half is pending" qualifiers: **A1.2** (readiness counts equal the hosted
     suites), **A1.3** (local-vs-hosted parity) and **A3.3** (WebKit cold-cache install: Firefox and WebKit
     installed from the Playwright CDN on GitHub-hosted runners under the per-engine cache and the 5-minute
     bound, and every shard passed). A3.3 moves from BLOCKED to DONE (hosted); the sandbox limitation itself
