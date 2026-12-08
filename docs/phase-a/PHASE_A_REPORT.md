@@ -89,11 +89,45 @@ Two assertions were corrected after the first run, both about my own assumptions
 
 Budgets are **provisional** and reported, not enforced; all six are within their limits on this machine.
 
+**A/B benchmark of this branch's change (`scripts/perf_ab_node_parse.mjs`).** The `node` series below measures
+ten imports inside one process, so its samples mix a cold first parse (~40 ms) with JIT-warm repeats (~1.7 ms)
+and its median is not comparable between runs; comparing two builds with two invocations then attributes
+machine drift to the change (it produced +11.8% for a build 4,316 bytes larger). The A/B harness makes each
+sample a cold process, alternates the builds per sample, and reports a 95% interval per side. Results at
+31 samples per side: before median 39.1 ms, after 40.26 ms, **shift +0.96%, intervals overlap,
+`distinguishableFromNoise: false`**; A/A control +0.50%, also overlapping. The change is
+**performance-neutral** on this path, and 35 of its 58 added lines are comments. The browser-visible series
+(`coldReady`, `warmReady`, `searchCold`, `searchWarm`) shift by ≤2.2% with opposite signs across repeats,
+which is the same noise; nothing here is claimed as an improvement. Evidence:
+`docs/perf/PERF_AB_NODE_PARSE_PHASE_A.json`.
+
 **Limitations (recorded, not invented):**
 - **Android and low-end devices: not measured.** DP-04 (device details) is unknown. No Android conformance is claimed.
 - **Exam latency: measured** (real mouse input, sandbox Chromium, 191 next-question and 191 answer turns): handler dispatch median 1.1 ms (next question) and 0.6-6.5 ms (answer); first frame after the click median 20.6-23.1 ms, which is mostly display cadence. Learn per-interaction latency and session open are measured in-page (new-card sessions only, DOM-state proxies). Learn figures are in `docs/perf/PERF_BASELINE_PHASE_A.json`; exam and soak figures in `docs/perf/PERF_EXAM_SOAK_PHASE_A.json`.
 - **Memory growth: CLOSED — bounded, and the earlier finding was retracted.** §12.2's "46,366 detached nodes / 205 copies of the search shell" came from a snapshot taken **without a forced GC**, so it counted uncollected garbage as retention. Re-measured with `HeapProfiler.collectGarbage` before every snapshot (A3.2): two independent 30-minute soaks on the final build (`cd259fef19f4…`, 23,888,551 B) — 1,743 and 1,920 cycles, 60 s samples, **0 action failures and 0 page errors in both** — hold post-GC heap at 39.21–42.41 MB, end below start (42.31 → 39.82 MB), global slope +0.0004 and −0.0007 MB/min, and 0.0138–0.0169 MB/min after a warm-up cut (reported separately because the global fit includes the warm-up). Detached DOM **falls** 2,586 → 1,179 nodes and listeners 119 → 102 across the run; snapshots at minutes 1/10/30 show 62 → 65 → 48 detached nodes and 701 → 725 → 441 listeners, i.e. no monotonic growth.
-  The one thing that *does* grow is 110,451 **native** objects, top three all `blink::MediaQuery*`, 32 B each. `scripts/heap_snapshot_diff.mjs` now separates this: over minutes 1 → 30 the **JavaScript heap grew 40.02 KB with 1 object**. These objects are Chromium-mediated CSS, not V8 heap; they stay at **14** in the app across eight controlled probes (300 view switches, 6 papers × 25 question clicks, 60 s of CDP sampling — `documents=1 nodes=2443 listeners=361` identical at every sample), reset to 14 on reload, and the app creates no `<style>`, `<link>` or `insertRule`. They are therefore an artifact of the soak's never-reloaded document, and their production mechanism inside Chromium is recorded as an **open engine question**, not claimed. Evidence: `docs/perf/PERF_EXAM_SOAK_PHASE_A.json` (soak) and the `.heapsnapshot` pairs behind it.
+  The one thing that *does* grow is native. `scripts/heap_snapshot_diff.mjs` now separates the two, and both totals are summed over **every** aggregated row, not the truncated display list:
+
+  | Window | JavaScript heap | Native (Chromium-mediated) |
+  | --- | ---: | ---: |
+  | minute 1 → 10 | −5.46 KB / −280 objects | +1,462.33 KB / +34,332 objects |
+  | minute 10 → 30 | +10.82 KB / −1,801 objects | +611.23 KB / +49,216 objects |
+  | **minute 1 → 30** | **+5.36 KB / −2,081 objects** | **+2,073.56 KB / +83,548 objects** |
+
+  A **second, independent 30-minute soak on the build that ships this change** (`6874ede8…`, 23,891,618 B,
+  1,870 cycles, 0 action failures, 0 page errors, heap 42.53 → 40.00 MB, DOM nodes 2,586 → 1,548) reproduces
+  the shape and is stronger in the same direction:
+
+  | Window | JavaScript heap | Native |
+  | --- | ---: | ---: |
+  | minute 1 → 10 | −1.57 KB / −22 objects | +1,439.72 KB / +33,144 objects |
+  | minute 10 → 30 | −21.24 KB / −1,456 objects | +1,917.56 KB / +60,579 objects |
+  | **minute 1 → 30** | **−22.81 KB / −1,478 objects** | **+3,357.29 KB / +93,723 objects** |
+
+  In both runs the JavaScript heap **loses** objects and all growth is native; in both, the two halves
+  reconcile with the run's total object delta exactly (+81,467 and +92,245), which is what proves the totals
+  are exhaustive.
+
+  The JavaScript heap therefore **loses** objects across the run and moves by single-digit kilobytes; it does not grow. The top native growers are all `blink::MediaQuery*`, 32 B each, and the two totals reconcile exactly with the run's total object delta (+81,467), which is what proves both are exhaustive. (An earlier draft of this row cited +40.02 KB / 1 object and +4,482 KB / 110,451 objects; those were sums of the truncated top-25 display list and are corrected here.) These objects are Chromium-mediated CSS, not V8 heap; they stay at **14** in the app across eight controlled probes (300 view switches, 6 papers × 25 question clicks, 60 s of CDP sampling — `documents=1 nodes=2443 listeners=361` identical at every sample), reset to 14 on reload, and the app creates no `<style>`, `<link>` or `insertRule`. They are therefore an artifact of the soak's never-reloaded document, and their production mechanism inside Chromium is recorded as an **open engine question**, not claimed. Evidence: `docs/perf/PERF_EXAM_SOAK_PHASE_A.json` (soak) and the `.heapsnapshot` pairs behind it.
 - **Browser process cold start:** not measured; only the per-context cold load is.
 - **Firefox and WebKit: not measured.**
 - Ready and search times are DOM-settled proxies, not rendered-frame TTI. Search times include the 50 ms quiet period, so they are not comparable with the earlier 3 ms draft.

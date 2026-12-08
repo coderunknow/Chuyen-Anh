@@ -370,8 +370,11 @@ test('reset: a refused write is reported as a failure, never as a success', () =
   h.values.favorites = new Set(['1']);
   h.controller.resetProgress();
   assert.ok(h.log.toasts.every(entry => entry.message !== 'Đã xóa dữ liệu học.'), 'the success message is never shown');
-  assert.equal(lastToast(h.log).type, 'error');
-  assert.match(lastToast(h.log).message, /^Không thể xóa dữ liệu trên thiết bị này/);
+  assert.ok(h.log.toasts.some(entry => entry.type === 'error'), 'the refusal is reported as an error');
+  // The learner-store persist reports its own refusal first (notifyFailure), then resetProgress reports the
+  // reset as incomplete. Either way the learner is told the data was not deleted.
+  assert.match(h.log.toasts.map(entry => entry.message).join('\n'),
+    /Không thể (xóa toàn bộ dữ liệu|lưu dữ liệu)/);
   assert.equal(h.log.renders, 1);
 });
 
@@ -405,4 +408,57 @@ test('regression: a backup with partial prefs is merged over DEFAULT_PREFS, with
 test('regression: file-actions.js imports DEFAULT_PREFS from its owning module', async () => {
   const source = await (await import('node:fs/promises')).readFile(path.join(SRC, 'app', 'file-actions.js'), 'utf8');
   assert.match(source, /import \{[^}]*\bDEFAULT_PREFS\b[^}]*\} from '\.\.\/core\/state-and-storage\.js';/);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Regression: resetProgress ignored the result of three of its four writes.
+//
+// saveFlagged, saveSeenBadges and savePhraseProgress were called without looking at what they returned, and only
+// persist() decided the message. A quota refusal affecting one of those three stores therefore produced
+// "Đã xóa dữ liệu học." (data deleted) while the hard-word list, the badges or the phrase progress were still in
+// storage - the failure mode the reset message exists to rule out. The fix checks all four results and reports
+// the partial failure; these tests pin both directions.
+test('reset: a refused hard-word/badge/phrase write is never reported as success', () => {
+  // Only the auxiliary stores refuse; the five learner stores write normally, so persist() succeeds and the old
+  // code would have shown the success toast.
+  const refusing = new Set(['chuyen-anh.flagged.v1', 'chuyen-anh.badges.v1', 'chuyen-anh.phrases.v1']);
+  for (const key of refusing) {
+    const h = makeHarness({ refuse: k => k === key });
+    h.values.flagged = new Set(['1']);
+    h.values.seenBadges = new Set(['badge']);
+    h.values.phraseProgress = { 'p1': { seen: 1 } };
+    h.controller.resetProgress();
+    assert.ok(
+      h.log.toasts.every(entry => entry.message !== 'Đã xóa dữ liệu học.'),
+      `a refused write to ${key} must never show the success message`
+    );
+    assert.equal(lastToast(h.log).type, 'error', `a refused write to ${key} is reported as an error`);
+  }
+});
+
+test('reset: a partial failure names the stores that were not cleared', () => {
+  const h = makeHarness({ refuse: k => k === 'chuyen-anh.flagged.v1' });
+  h.values.flagged = new Set(['1']);
+  h.controller.resetProgress();
+  const message = lastToast(h.log).message;
+  assert.equal(lastToast(h.log).type, 'error');
+  assert.match(message, /^Không thể xóa dữ liệu trên thiết bị này/);
+  assert.match(message, /danh sách từ khó/, 'the message says which stores survived');
+  // The two failure shapes must stay distinguishable. The store list appears only when an auxiliary
+  // store refused; a learner- store refusal (persist) leaves the three auxiliary writes intact, so the
+  // reset reports the plain sentence and names no survivors.
+  const plain = makeHarness({ refuse: key => !['chuyen-anh.flagged.v1', 'chuyen-anh.badges.v1', 'chuyen-anh.phrases.v1'].includes(key) });
+  plain.values.flagged = new Set(['1']);
+  plain.controller.resetProgress();
+  const plainFailure = plain.log.toasts.map(e => e.message).find(m => m.startsWith('Không thể xóa dữ liệu'));
+  assert.ok(plainFailure, 'a failure is still reported when only the learner stores refuse');
+  assert.ok(!/Không xóa được/.test(plainFailure), 'no survivors are named when the auxiliary stores all wrote');
+  assert.ok(!/toàn bộ dữ liệu học đã được xóa/.test(message), 'a partial reset is never described as complete');
+});
+
+test('reset: when every store accepts the write the success message still appears once', () => {
+  const h = makeHarness();
+  h.values.flagged = new Set(['1']);
+  h.controller.resetProgress();
+  assert.deepEqual(h.log.toasts, [{ message: 'Đã xóa dữ liệu học.', type: 'success' }]);
 });

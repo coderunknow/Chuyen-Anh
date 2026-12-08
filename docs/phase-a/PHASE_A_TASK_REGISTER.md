@@ -4,6 +4,25 @@ Statuses: `DONE` (acceptance criterion directly verified), `PARTIAL` (measurable
 `BLOCKED` (an external dependency prevents completion; a STOP AUDIT is required), `NOT STARTED`,
 `ACCEPTED-BLOCKED` (only where the original specification explicitly permits it). Nothing is upgraded without new evidence.
 
+## Defects found and fixed in the self-review pass (2026-12-08)
+
+Every row here was found by reading the code and the artefacts against each other, not by a failing CI run.
+Each fix has a test that fails against the previous code.
+
+| # | Defect | Where | Pinned by |
+|---|---|---|---|
+| D-01 | A reset whose auxiliary write was refused still said "data deleted" — the hard-word list, badges or phrase progress could survive it, because only the five learner stores' result was checked | `src/app/app/file-actions.js` | 3 cases in `tests/file-actions.test.mjs`; mutants M34/M35 (killed) |
+| D-02 | The JS/native heap split was summed from the truncated top-N display list, so the A3.2 figures quoted in three documents were wrong (+40.02 KB / 1 object and +4,482 KB / 110,451 objects instead of +5.36 KB / −2,081 and +2,073.56 KB / +83,548) | `scripts/heap_snapshot_diff.mjs` | `tests/heap-snapshot-diff.test.mjs` (7 cases; 2 fail against the old code) + an exhaustiveness assertion in the script |
+| D-03 | A `src/`-only mutant could not be seen by the unit tests, because the harness symlinked `src/` from the repository — a false negative in the mutation score | `scripts/mutation_critical_paths.mjs` | M34/M35 survive without the fix |
+| D-04 | The previous commit left `evidence_manifest.py --check` failing in hosted CI (stale `inputsSha256` on the mutation evidence) while all 16 browser shards and every other check passed | `docs/evidence/MANIFEST.json` | `evidence_manifest.py --check` in the CI `checks` job |
+| D-05 | Two brittle static assertions: a fixed 120-character proximity window in the reset test, and a reset-shaped string that a correct fix invalidated | `tests/static-app.test.js` | the suite itself |
+
+**Correction to A3.2 as committed at `335adae`:** the *conclusion* stands and is stronger — the JavaScript
+heap does not grow, it loses objects — but the two numbers in that commit message and in the documents it
+touched were truncated sums. They are corrected in place, and the corrected text names the old numbers so a
+reader comparing the two commits is not misled. The soak itself was not re-run to fix this: the error was in
+the reporting, not the measurement.
+
 ## Status summary (this pass, 2026-12-08)
 
 **21 rows.** `DONE` 18 · `BLOCKED` 3 · `PARTIAL` 0 · `NOT STARTED` 0.

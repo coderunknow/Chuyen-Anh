@@ -132,10 +132,25 @@ sandbox (not a device; DP-04). Single runs.
   current `--snapshot-minutes` path), detached DOM never exceeds ~65 nodes across 30 minutes and *falls* over
   the run (62 → 48). The same two soaks show the top grower is `blink::MediaQuery*` — **Chromium's mediated
   CSS objects, not V8 heap**: `heap_snapshot_diff.mjs` now reports `jsHeapGrowth` and `nativeGrowth`
-  separately, and over minutes 1 → 30 the JavaScript heap grew **40 KB / 1 object** while 110,451 native
-  objects appeared. The app never exceeds 14 such objects in eight controlled probes and creates no
+  separately. Over minutes 1 → 30 the JavaScript heap moved **+5.36 KB and LOST 2,081 objects**, while
+  **83,548 native objects (+2.08 MB)** appeared. (`jsHeapGrowth` + `nativeGrowth` reconciles exactly with
+  the run's total object delta of +81,467; both totals are summed over every aggregated row, not the
+  truncated top-N list — the script's earlier truncated sums read +40 KB / +110,451 and were wrong.) The app never exceeds 14 such objects in eight controlled probes and creates no
   `<style>`/`<link>`/`insertRule`, and the soak never reloads the page; a reload resets them to 14. Recorded
   as an open *engine* question, not an app leak.
+- **The `node` series is a harness artefact and must not be compared across runs.** `scripts/perf_protocol.mjs`
+  imports the app module ten times **in one process**. V8 reuses the compiled code and optimised functions
+  after the first import, so sample 1 is ~40 ms and samples 2–10 are ~1.7 ms (measured directly). Whatever
+  median that produces is a property of how many repeats happened to run, not of the build — and comparing
+  two builds with two separate invocations compounds it with machine drift. On this repository that
+  produced an 11.8% "regression" for a build that is 4,316 bytes larger, then 5–10% "improvements" for the
+  same pair in another session. Neither was the build.
+  **Use `scripts/perf_ab_node_parse.mjs` for any A/B on this path.** It makes every sample its own process
+  (cold V8, as a browser parses once on load), alternates the two builds sample by sample, and reports a
+  95% interval for each side plus a `distinguishableFromNoise` flag. A/A control (a file compared with
+  itself): +0.50%, intervals overlap. Before vs after this branch's change at 31 samples: **+0.96%,
+  intervals overlap, not distinguishable** — the change is performance-neutral on this path, and the
+  3.1 KB it adds is comments (35 of 58 added lines). Evidence: `docs/perf/PERF_AB_NODE_PARSE_PHASE_A.json`.
 - **30-minute soak on the final build, run twice** (`index.html` sha256 `cd259fef19f4…`, 23,888,551 B;
   60 s samples; 1,743 and 1,920 cycles; 0 action failures, 0 page errors in both): post-GC heap 42.31 MB
   first → 39.82/39.90 MB last, 39.21–42.41 MB overall. Global slope 0.0004 / −0.0007 MB/min; after a warm-up

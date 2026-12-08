@@ -46,11 +46,17 @@ ARTIFACTS = [
     # A3.1: rendered end-to-end interaction latency (real input, frame after the DOM changed).
     {"path": "docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json", "generator": "scripts/perf_interaction_latency.mjs",
      "inputs": ["scripts/perf_interaction_latency.mjs"], "bound": True},
-    # Bound: re-run for 30 minutes against the build recorded here (index.html 23,872,487 bytes, see
-    # docs/phase-a/PHASE_A_REPORT.md §31.3). Re-bind after any src/ or index.html change: re-run the
-    # soak, then `evidence_manifest.py --write`. Do not re-record a binding for an artifact not re-run.
+    # Bound: re-run for 30 minutes against the build recorded here. Re-bind after any src/ or
+    # index.html change: re-run the soak, then `evidence_manifest.py --write`. Do not re-record a
+    # binding for an artifact not re-run. (The size is in the record itself; a size written into this
+    # comment went stale twice, so it is no longer repeated here.)
     {"path": "docs/perf/PERF_EXAM_SOAK_PHASE_A.json", "generator": "scripts/perf_exam_soak.mjs",
      "inputs": ["scripts/perf_exam_soak.mjs", "scripts/heap_snapshot_diff.mjs"], "bound": True},
+    # A/B on the Node parse+evaluate path. Compares two builds, so it has no single buildSha256 input
+    # beyond the shipped page: the compared build is index.html (bound above) and the base build hash
+    # is recorded inside the artifact.
+    {"path": "docs/perf/PERF_AB_NODE_PARSE_PHASE_A.json", "generator": "scripts/perf_ab_node_parse.mjs",
+     "inputs": ["scripts/perf_ab_node_parse.mjs"], "bound": True},
     {"path": "docs/phase-a/evidence/a11y-wcag22-chromium.json", "generator": "tests/a11y-wcag22-gate.cjs",
      "inputs": ["tests/a11y-wcag22-gate.cjs", "tests/a11y-rendered-contrast.cjs"], "bound": True},
     # The matrix's results depend on the mutated files (index.html, bound above) and on the

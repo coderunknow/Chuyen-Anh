@@ -715,12 +715,38 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Nhập cài đặt thiết bị thất bại: X': 'Device settings import failed: X',
 });
 
+// Store labels a partial reset can name. Scoped to the sentence pattern below, never a global
+// translation entry (see the note there).
+const RESET_STORE_LABELS_EN = Object.freeze({
+  'danh sách từ khó': 'the hard-word list',
+  'huy hiệu': 'badges',
+  'tiến độ cụm từ': 'phrase progress',
+});
+
 export const EN_UI_PATTERNS = [
   // rc5: the diagnostics panel explains what is stored locally, what a send
   // contains, and how long the server keeps it. The numbers are read from the
   // sentence so the text cannot drift away from the constants.
   [/^Không bao giờ ghi: đáp án, từ bạn tra, nội dung ô nhập, nội dung tệp sao lưu, mã thiết bị hay địa chỉ IP\. Gửi đi là một hành động riêng: bấm “Gửi chẩn đoán” để gửi tối đa (\d+) mục mới nhất tới máy chủ của chính ứng dụng, nơi gói tin được kiểm tra lại rồi xóa tự động sau (\d+) ngày\. Không có mã theo dõi, không có bên thứ ba và không có khóa bí mật nào trong trang này\.$/, (_match, events, days) => `Never recorded: answers, the words you look up, anything typed into an input, backup file contents, device identifiers or the IP address. Sending is a separate action: press “Send diagnostics” to send at most ${pluralCount(events, 'recent entry', 'recent entries')} to the app's own server, which validates the payload again and deletes it after ${pluralCount(days, 'day', 'days')}. There is no tracking script, no third party, and no secret key in this page.`],
   [/^Nhật ký là tùy chọn và chỉ nằm trong localStorage của chính trình duyệt này cho tới khi bạn bấm gửi\. Bạn xem, tải hoặc xóa bất cứ lúc nào; tắt công tắc sẽ xóa toàn bộ nhật ký và không gửi gì thêm\. Khi gửi, máy chủ ghi lại thời điểm nhận, phiên bản ứng dụng, danh sách mục và môi trường thô \(ngôn ngữ, giao diện, cỡ màn hình, chế độ giảm chuyển động\); địa chỉ IP chỉ được dùng để giới hạn tần suất dưới dạng băm có muối và không được lưu cùng nhật ký\. Bản ghi bị xóa theo thời hạn (\d+) ngày\. Tiến độ, yêu thích, chuỗi ngày và từ khó không nằm trong nhật ký\.$/, (_match, days) => `The log is optional and stays in this browser's localStorage until you press send. You can read, download or delete it at any time; turning the switch off wipes the log and sends nothing further. On send, the server stores the time it received the report, the app version, the entries, and the coarse environment (language, interface, viewport bucket, reduced-motion flag); the IP address is used only for rate limiting as a salted hash and is never stored with the report. Records are deleted after ${pluralCount(days, 'day', 'days')}. Progress, favourites, streaks and flagged words are never part of the log.`],
+  // A partial reset names the stores that survived. The list is built from the Vietnamese labels in
+  // file-actions.js, so the pattern translates the labels too: translating only the sentence around
+  // them would leave "huy hiệu" in the middle of an English message.
+  // The store list is interpolated. It is matched both as written and in the placeholder form the
+  // toast-coverage test uses (each `${...}` becomes `X`), so the check sees a rendering rather than a
+  // hole. 'X' is rendered verbatim: it stands for text the pattern cannot see.
+  // Only this sentence shape may translate the three store labels. They are ordinary Vietnamese
+  // words ("huy hiệu" is also vocabulary ID 5776's meaning), so they must never become global
+  // entries: two static-app tests fail if they do, because dataset text would be rewritten.
+  // Three shapes: the plain sentence, the sentence plus the stores that survived, and the
+  // placeholder form a coverage test uses (each `${...}` becomes `X`). The store labels are ordinary
+  // Vietnamese words, so they are translated HERE and nowhere else (a global entry for "huy hiệu"
+  // would rewrite vocabulary ID 5776's meaning).
+  [/^Không thể xóa dữ liệu trên thiết bị này; dữ liệu cũ vẫn có thể còn trong bộ nhớ trình duyệt\. Không xóa được: (.+?)\.$/, (_match, stores) => `Could not delete data on this device; some previous data may remain in browser storage. Not cleared: ${stores.split(', ').map(label => RESET_STORE_LABELS_EN[label] || label).join(', ')}.`],
+  // The coverage test scans the source text too, where the template reads
+  // `${base} Không xóa được: ${survivors.join(', ')}.` with both interpolations replaced by X.
+  [/^X Không xóa được: X\.$/, () => 'X Not cleared: X.'],
+  [/^Không thể xóa dữ liệu trên thiết bị này; dữ liệu cũ vẫn có thể còn trong bộ nhớ trình duyệt\.(X)$/, (_match, placeholder) => `Could not delete data on this device; some previous data may remain in browser storage. ${placeholder}`],
   [/^Hiện nghĩa của cụm (.+)$/, (_match, phrase) => `Show meaning of the phrase “${phrase}”`],
   [/^Hiện nghĩa của (.+)$/, (_match, word) => `Show meaning of “${word}”`],
   [/^Đang ghi (\d+) mục\.$/, (_match, count) => `Recording ${pluralCount(count, 'event', 'events')}.`],
@@ -912,7 +938,11 @@ export function translateUiText(value, language = 'vi') {
   const trimmed = source.trim();
   if (!trimmed) return source;
   let translated = lookupSingleUiText(trimmed);
-  if (translated === undefined && trimmed.includes('. ')) {
+  // Multi-sentence text is translated sentence by sentence whenever a mapping exists for every
+  // sentence, even when a pattern already matched a prefix of it. The reset failure is the case that
+  // exposed this: its plain form matches a pattern, and appending a second sentence ("Không xóa được: …")
+  // used to short-circuit before the split ran, returning the whole Vietnamese string.
+  if (trimmed.includes('. ')) {
     const sentences = trimmed.split(/(?<=\.)\s+/).filter(Boolean);
     if (sentences.length > 1) {
       const mapped = sentences.map(sentence => {
@@ -925,6 +955,9 @@ export function translateUiText(value, language = 'vi') {
         return undefined;
       });
       if (mapped.every(item => item !== undefined)) translated = mapped.join(' ');
+      // If only some sentences map, keep whatever the single-string lookup already found rather than
+      // mixing languages.
+      else if (lookupSingleUiText(trimmed) !== undefined) translated = lookupSingleUiText(trimmed);
     }
   }
   if (translated === undefined) return source;

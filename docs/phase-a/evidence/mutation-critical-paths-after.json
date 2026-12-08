@@ -1,7 +1,7 @@
 {
   "generatedBy": "scripts/mutation_critical_paths.mjs",
-  "total": 29,
-  "killed": 29,
+  "total": 31,
+  "killed": 31,
   "survived": 0,
   "inconclusive": 0,
   "rows": [
@@ -316,6 +316,36 @@
       ],
       "killedBy": [
         "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M34",
+      "area": "persistence",
+      "file": "index.html",
+      "attacks": "reset ignores a refused auxiliary-store write and reports success (the partial reset)",
+      "killers": [
+        "tests/critical-path-invariants.test.js",
+        "tests/exam-persistence.test.js",
+        "tests/file-actions.test.mjs"
+      ],
+      "killedBy": [
+        "tests/file-actions.test.mjs"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M35",
+      "area": "persistence",
+      "file": "index.html",
+      "attacks": "a partial reset is described as a complete one",
+      "killers": [
+        "tests/critical-path-invariants.test.js",
+        "tests/exam-persistence.test.js",
+        "tests/file-actions.test.mjs"
+      ],
+      "killedBy": [
+        "tests/file-actions.test.mjs"
       ],
       "status": "killed"
     },

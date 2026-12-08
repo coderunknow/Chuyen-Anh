@@ -121,8 +121,14 @@ for (const [key, a] of after.byKey) {
 for (const [key, b] of before.byKey) {
   if (!after.byKey.has(key)) rows.push({ type: b.type, name: b.name, countBefore: b.count, countAfter: 0, countDelta: -b.count, sizeDeltaBytes: -b.size });
 }
-const bySize = [...rows].sort((x, y) => y.sizeDeltaBytes - x.sizeDeltaBytes).slice(0, TOP);
+const bySizeAll = [...rows].sort((x, y) => y.sizeDeltaBytes - x.sizeDeltaBytes);
 const byCount = [...rows].sort((x, y) => y.countDelta - x.countDelta).slice(0, TOP);
+// The split is computed over EVERY aggregated row, never over the truncated display list: summing
+// the top-N rows and calling the result a heap total under-reports it, and the whole point of this
+// pair is that the two totals are read as the answer (see the comment on jsHeapGrowth below).
+const jsRows = bySizeAll.filter(r => isJs(r.type));
+const nativeRows = bySizeAll.filter(r => !isJs(r.type));
+const bySize = bySizeAll.slice(0, TOP);
 const summary = {
   files: files.map(f => f),
   liveObjects: { before: before.total.count, after: after.total.count, delta: after.total.count - before.total.count },
@@ -137,8 +143,8 @@ const summary = {
   // growth as a JavaScript leak is the exact mistake this split exists to prevent - it cost a
   // diagnosis on the Phase A soak, where `blink::MediaQuery` looked like a 0.67 MB leak and turned
   // out to be Chromium's mediated CSS objects, 32 B each, that the app never created.
-  jsHeapGrowth: rank(bySize.filter(r => isJs(r.type)), round),
-  nativeGrowth: rank(bySize.filter(r => !isJs(r.type)), round),
+  jsHeapGrowth: rank(jsRows, round),
+  nativeGrowth: rank(nativeRows, round),
   topSelfSizeGrowth: bySize.map(fmt),
   topCountGrowth: byCount.map(fmt),
 };
@@ -150,13 +156,27 @@ function fmt(r) { return { type: r.type, name: r.name, countBefore: r.countBefor
 function isJs(type) {
   return type !== 'native';
 }
+// Totals here are exhaustive over every row of that kind, not just the reported `top`. `shares`
+// says how many distinct (type, name) rows the totals were summed from, so a reader can tell an
+// exhaustive total from a truncated one.
 function rank(rows, roundFn) {
-  const top = rows.slice(0, 5).map(fmt);
   return {
     selfSizeDeltaKB: roundFn(rows.reduce((s, r) => s + r.sizeDeltaBytes, 0) / 1024),
     countDelta: rows.reduce((s, r) => s + r.countDelta, 0),
-    top,
+    rows: rows.length,
+    top: rows.slice(0, 5).map(fmt),
   };
+}
+// Exhaustiveness invariant. Every aggregated row falls in exactly one of the two buckets, so the
+// two totals must reproduce the overall delta exactly. If this ever trips, a bucket is truncated or
+// a row landed in neither - and a truncated "heap total" is how this report once published the
+// wrong number. Fail loudly instead of printing a plausible-looking summary.
+const splitCount = summary.jsHeapGrowth.countDelta + summary.nativeGrowth.countDelta;
+if (splitCount !== summary.liveObjects.delta) {
+  throw new Error(
+    `jsHeapGrowth + nativeGrowth countDelta (${splitCount}) must equal liveObjects.delta ` +
+    `(${summary.liveObjects.delta}); the split is not exhaustive`
+  );
 }
 const text = JSON.stringify(summary, null, 2);
 if (JSON_OUT) await writeFile(JSON_OUT, `${text}\n`, 'utf8');

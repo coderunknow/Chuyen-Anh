@@ -36,6 +36,9 @@ const PERSIST = 'tests/exam-persistence.test.js';
 const STATIC = 'tests/static-app.test.js';
 const TELEMETRY_API = 'tests/telemetry-api.test.js';
 const TELEMETRY_ENTRY = 'tests/telemetry-entrypoint.test.js';
+// The file-action controller (backup export/import, device settings, reset). It runs in Node against the
+// real src/app modules, so it pins the reset toast and the import commit without a browser.
+const FILE_ACTIONS = 'tests/file-actions.test.mjs';
 
 // `from` must occur exactly once in the target file. `killers` lists the test
 // files that must fail for the mutant to count as killed.
@@ -90,6 +93,17 @@ export const MUTANTS = [
     from: 'const probeSize = netNeed + 4096 + Math.ceil(netNeed / 2);', to: 'const probeSize = netNeed;', killers: [CRITICAL, PERSIST] },
   { id: 'M33', area: 'persistence', file: 'index.html', attacks: 'a failed commit no longer rolls back the keys already written (store left half-written)',
     from: 'const rolledBack = restore(entries.map(entry => entry.key).reverse());', to: 'const rolledBack = true;', killers: [CRITICAL, PERSIST] },
+  { id: 'M34', area: 'persistence', file: 'index.html', attacks: 'reset ignores a refused auxiliary-store write and reports success (the partial reset)',
+    // The reset-toast bug: the three auxiliary saves must count. Dropping them from `survivors` puts the
+    // success toast back on a store that refused.
+    from: "const survivors = Object.keys(cleared).filter(name => !cleared[name]);",
+    to: "const survivors = [];", source: 'src/app/app/file-actions.js', killers: [CRITICAL, PERSIST, FILE_ACTIONS] },
+  { id: 'M35', area: 'persistence', file: 'index.html', attacks: 'a partial reset is described as a complete one',
+    // The branch that appends the surviving stores. Replacing it with the bare sentence makes a partial
+    // reset read exactly like a full one, which is the defect this mutant attacks.
+    from: "? `${base} Không xóa được: ${survivors.join(', ')}.`",
+    to: "? base",
+    source: 'src/app/app/file-actions.js', killers: [CRITICAL, PERSIST, FILE_ACTIONS] },
 
   // ---- Telemetry: consent, client filter, server contract (index.html + api/telemetry.js)
   { id: 'M40', area: 'telemetry', file: 'index.html', attacks: 'consent enabled without a recorded decision',
@@ -115,7 +129,11 @@ function copyWorkspace() {
   // symlink to the repository, so the tests see the same sources as CI without
   // duplicating ~40 MB of data for every mutant.
   const root = mkdtempSync(join(tmpdir(), 'chuyen-mutant-'));
-  const copied = new Set(['index.html', 'api', 'tests']);
+  // `src` is copied too: tests/file-actions.test.mjs and the other unit tests import the real modules,
+  // so a mutant applied only to the bundled index.html would be invisible to them and would survive as a
+  // false negative. Mutants that name a src/ file edit it; index.html mutants still edit the bundle, and
+  // the two are kept consistent by applying the same edit to both where a mutant names both.
+  const copied = new Set(['index.html', 'api', 'tests', 'src']);
   for (const entry of readdirSync(REPO)) {
     if (entry === '.git') continue;
     if (copied.has(entry)) continue;
@@ -124,6 +142,7 @@ function copyWorkspace() {
   cpSync(join(REPO, 'index.html'), join(root, 'index.html'));
   cpSync(join(REPO, 'api'), join(root, 'api'), { recursive: true });
   cpSync(join(REPO, 'tests'), join(root, 'tests'), { recursive: true });
+  cpSync(join(REPO, 'src'), join(root, 'src'), { recursive: true });
   return root;
 }
 
@@ -160,13 +179,22 @@ export function runKillers(root, killers, runner = spawnSync) {
   return { failing, loadFailures };
 }
 
+// Applies the mutant to `mutant.file`, and to `mutant.source` as well when the mutant names one
+// (a module whose text is also bundled into index.html). Both files must contain the anchor exactly
+// once: if the module drifted from the bundle, the mutant would silently attack only one of them and
+// the unit tests and the browser tests would disagree about what was being measured.
 function applyMutant(root, mutant) {
-  const target = join(root, mutant.file);
-  const original = readFileSync(join(REPO, mutant.file), 'utf8');
+  const targets = [mutant.file, ...(mutant.source ? [mutant.source] : [])];
+  for (const way of targets) writeMutant(root, mutant, way);
+}
+
+function writeMutant(root, mutant, way) {
+  const target = join(root, way);
+  const original = readFileSync(join(REPO, way), 'utf8');
   const occurrences = original.split(mutant.from).length - 1;
-  if (occurrences !== 1) throw new Error(`${mutant.id}: anchor must occur exactly once in ${mutant.file}, found ${occurrences}`);
+  if (occurrences !== 1) throw new Error(`${mutant.id}: anchor must occur exactly once in ${way}, found ${occurrences}`);
   const mutated = original.replace(mutant.from, mutant.to);
-  if (mutated === original) throw new Error(`${mutant.id}: mutation did not change the file`);
+  if (mutated === original) throw new Error(`${mutant.id}: mutation did not change ${way}`);
   // Replace the symlink/copy with a real file so the mutant never touches the repository.
   rmSync(target, { force: true });
   writeFileSync(target, mutated);

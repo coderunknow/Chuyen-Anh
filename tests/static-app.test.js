@@ -843,7 +843,9 @@ test('a failed write is reported instead of being followed by a success message'
   // prefix of the success message is pinned; both variants come after the guard.
   for (const [name, body, successToast, guardNeedle] of [
     ['import', importBody, 'Đã khôi phục tiến độ', 'if (!importSucceeded(outcome))'],
-    ['reset', resetBody, "toast('Đã xóa dữ liệu học.', 'success')", 'if (!persist())']
+    // The reset guard covers two things: the five learner stores (persist) and the three
+    // auxiliary stores (hard words, badges, phrase progress), whose results used to be dropped.
+    ['reset', resetBody, "toast('Đã xóa dữ liệu học.', 'success')", 'if (!learnerStoresSaved || survivors.length)']
   ]) {
     const guard = body.indexOf(guardNeedle);
     assert.ok(guard >= 0, `${name} must check the persistence result`);
@@ -854,6 +856,15 @@ test('a failed write is reported instead of being followed by a success message'
     }
     assert.ok(body.indexOf(successToast) > guard, `${name} must not toast success before the write is confirmed`);
   }
+  // Regression: the three auxiliary saves in a reset must be checked. They were called for their side
+  // effect alone, so a per-key quota refusal still ended in the success toast (see the file-actions suite).
+  assert.match(resetBody, /const cleared = \{/, 'every auxiliary save result is captured');
+  for (const save of ['saveFlagged(state.flagged, storage)', 'saveSeenBadges(state.seenBadges, storage)', 'savePhraseProgress(state.phraseProgress, storage)']) {
+    assert.match(resetBody, new RegExp(`: ${save.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), `${save} must feed the reset outcome`);
+  }
+  assert.match(resetBody, /const survivors = Object\.keys\(cleared\)\.filter\(name => !cleared\[name\]\)/);
+  assert.match(resetBody, /Không xóa được:/, 'a partial reset names the stores that survived');
+  assert.match(resetBody, /Không thể xóa dữ liệu trên thiết bị này/, 'the failure sentence is the one the browser suite expects');
   // The theme is its own namespaced store; a failed write is reported, never
   // followed by a success message.
   // The header toggle and the settings control live in the presentation controller and
@@ -3062,8 +3073,16 @@ test('the phrase bank is wired into the shell, reset and localisation', () => {
   assert.match(appSource, /else if \(view === 'phrase-practice'\) renderPhrasePractice\(content\)/);
   assert.match(appSource, /phraseProgress = loadPhraseProgress\(storage\)/);
   assert.match(appSource, /phrases: state\.phraseProgress/, 'the backup exports phrase progress');
-  assert.match(appSource, /state\.phraseProgress = \{\};[\s\S]{0,120}savePhraseProgress\(state\.phraseProgress, storage\)/,
-    'resetting the profile clears the phrase store too');
+  // Order-based, not proximity-based: the old form allowed exactly 120 characters between the two,
+  // so adding a comment inside the reset broke a test that was not about formatting.
+  {
+    const resetAt = appSource.indexOf('function resetProgress()');
+    assert.ok(resetAt >= 0, 'the reset must exist');
+    const resetBody = appSource.slice(resetAt, appSource.indexOf('document.addEventListener(', resetAt));
+    const clear = resetBody.indexOf('state.phraseProgress = {};');
+    const save = resetBody.indexOf('savePhraseProgress(state.phraseProgress, storage)');
+    assert.ok(clear >= 0 && save > clear, 'resetting the profile clears the phrase store too, after emptying it in memory');
+  }
   assert.match(appSource, /if \(!savePhraseProgress\(phraseProgress, storage\)\) toast\('Không thể lưu tiến độ cụm từ trên thiết bị này\.', 'error'\)/,
     'a failed phrase write is reported, never followed by a success toast');
   assert.match(appSource, /await loadPhrases\(\)[\s\S]{0,200}phraseBankError/,

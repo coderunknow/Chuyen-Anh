@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased — bug fixes found by self-review, and the tests that now pin them
+
+Three real defects, each with a regression test that fails against the code that shipped before it.
+
+- **A partial reset was reported as a complete one.** `resetProgress` called `saveFlagged`,
+  `saveSeenBadges` and `savePhraseProgress` for their side effect and checked only `persist()`, which writes
+  five *different* storage keys. A quota refusal scoped to one of the three therefore produced "Đã xóa dữ liệu
+  học." (data deleted) while the hard-word list, the badges or the phrase progress were still on the device.
+  All four results are now checked together, and the failure message names the stores that survived (further
+  translated through a pattern scoped to that one sentence, because "huy hiệu" is also vocabulary ID 5776's
+  meaning and a global translation entry would rewrite dataset text — two static-app tests catch that).
+  Three new cases in `tests/file-actions.test.mjs`, two new mutation mutants (M34/M35, both killed).
+- **`heap_snapshot_diff.mjs` published truncated sums as heap totals.** The JavaScript/native split was
+  computed from the top-N display list, so the committed A3.2 figures were wrong (see the entry above). The
+  totals are now summed over every aggregated row, with an exhaustiveness assertion that the two halves
+  reproduce the overall object delta exactly, and `tests/heap-snapshot-diff.test.mjs` (7 cases) fails
+  against the old code.
+- **The mutation harness could not see `src/` mutants.** `copyWorkspace()` symlinked `src/` from the
+  repository, so a mutant applied only to `src/app/...` never reached the unit tests that import those modules,
+  and a bundle-only mutant was invisible to them. `src/` is copied, and a mutant may name a `source:` path so
+  the same edit lands on the module and on the bundle; both must contain the anchor exactly once.
+- **Two brittle assertions replaced.** A static-app test allowed exactly 120 characters between
+  `state.phraseProgress = {}` and its save (a comment inside the reset broke it); it now checks order within
+  the reset body. And the CI failure that this batch's predecessor left behind — a stale `inputsSha256` in the
+  evidence manifest, so `evidence_manifest.py --check` failed in CI while every other gate passed — is
+  regenerated.
+
 ## Unreleased — Phase A memory investigation (A3.2) closed
 
 - **The "unexplained memory growth" finding is withdrawn as a defect and replaced by a measured result.**
@@ -9,8 +36,23 @@
   +0.0169 MB/min, reported separately and never averaged into a flatness claim. Detached DOM falls 2,586 →
   1,179 nodes and listeners 119 → 102 over the run.
 - **`scripts/heap_snapshot_diff.mjs` now separates JavaScript heap from native objects** (`jsHeapGrowth` /
-  `nativeGrowth`). This is what settles the question: minutes 1 → 30 grow the **JS heap by 40.02 KB with 1
-  object**, while 110,451 **native** objects appear — top three all `blink::MediaQuery*`, 32 B each.
+  `nativeGrowth`). This is what settles the question. The split is summed over **every** aggregated row,
+  never over the truncated display list:
+
+  | Window | JavaScript heap | Native (Chromium-mediated) |
+  | --- | ---: | ---: |
+  | minute 1 → 10 | −5.46 KB / −280 objects | +1,462.33 KB / +34,332 objects |
+  | minute 10 → 30 | +10.82 KB / −1,801 objects | +611.23 KB / +49,216 objects |
+  | **minute 1 → 30** | **+5.36 KB / −2,081 objects** | **+2,073.56 KB / +83,548 objects** |
+
+  A second, independent 30-minute soak on the build that ships this change (`6874ede8…`, 1,870 cycles, 0
+  failures, heap 42.53 → 40.00 MB) reproduces it and is stronger in the same direction: JS **−22.81 KB /
+  −1,478 objects**, native **+3,357.29 KB / +93,723 objects** over minutes 1 → 30.
+
+  So the JavaScript heap **shrinks in object count** across the whole run and moves by single-digit
+  kilobytes either way, while all of the growth is native. Top native growers are all `blink::MediaQuery*`,
+  32 B each. (`jsHeapGrowth` + `nativeGrowth` reconciles exactly with the run's total object delta of
+  +81,467, which is how the exhaustiveness of both totals is checked.)
 - **The earlier "46,366 detached nodes / 205 copies of the search shell" number is retracted.** It was
   sampled without a forced GC before the snapshot, so it counted uncollected garbage. The current path calls
   `HeapProfiler.collectGarbage` first; the same page then never exceeds ~65 detached nodes.

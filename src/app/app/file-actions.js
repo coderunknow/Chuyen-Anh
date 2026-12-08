@@ -212,13 +212,31 @@ export function createFileActionsController({
     state.flagged = new Set(); state.seenBadges = new Set();
     state.phraseProgress = {};
     resetPhraseSession();
-    saveFlagged(state.flagged, storage);
-    saveSeenBadges(state.seenBadges, storage);
-    savePhraseProgress(state.phraseProgress, storage);
-    if (!persist()) {
+    // Every write's result matters. These three used to be called and ignored, so a
+    // refusal that hit only one of them (a quota refusal is per key) still ended in
+    // the success toast while the hard-word list, the badges or the phrase progress
+    // were left in storage. Persist() below succeeds independently of them because
+    // the five learner stores are separate keys, so it could not have caught this.
+    const cleared = {
+      'danh sách từ khó': saveFlagged(state.flagged, storage),
+      'huy hiệu': saveSeenBadges(state.seenBadges, storage),
+      'tiến độ cụm từ': savePhraseProgress(state.phraseProgress, storage)
+    };
+    const survivors = Object.keys(cleared).filter(name => !cleared[name]);
+    const learnerStoresSaved = persist();
+    if (!learnerStoresSaved || survivors.length) {
       // Writes are attempted store by store and may partially succeed, so the old
-      // values can still be in storage: report the failure instead of a success.
-      toast('Không thể xóa dữ liệu trên thiết bị này; dữ liệu cũ vẫn có thể còn trong bộ nhớ trình duyệt.', 'error');
+      // values can still be in storage: report what failed instead of a success.
+      // Two whole sentences, not one with a spliced fragment: translateUiText matches
+      // complete strings, and each variant has an English rendering of its own.
+      // The same sentence the reset has always used for a failure, so the promise it makes ("nothing
+      // was deleted") is unchanged, plus which stores survived when only some did. The store names are
+      // translated by the one pattern that matches this shape; a global entry for "huy hiệu" would
+      // rewrite vocabulary ID 5776's meaning elsewhere in the app.
+      const base = 'Không thể xóa dữ liệu trên thiết bị này; dữ liệu cũ vẫn có thể còn trong bộ nhớ trình duyệt.';
+      toast(survivors.length
+        ? `${base} Không xóa được: ${survivors.join(', ')}.`
+        : base, 'error');
       renderShell();
       return;
     }
