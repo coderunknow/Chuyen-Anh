@@ -203,18 +203,19 @@ class BrowserMatrixTests(unittest.TestCase):
         invisible until the day the network is slow again.
         """
         job = self.browser_job()
-        install = next(line for line in job.splitlines() if "Install ${{ matrix.browser }} for Playwright" in line)
-        self.assertIn("for attempt in 1 2 3", job,
+        # The whole step, not just its name line: the bound and the attempt budget live below it.
+        lines = job.splitlines()
+        start = next(i for i, line in enumerate(lines)
+                     if "Install ${{ matrix.browser }} for Playwright" in line)
+        end = next(i for i in range(start + 1, len(lines)) if "- name:" in lines[i])
+        install = "\n".join(lines[start:end])
+        self.assertIn("INSTALL_ATTEMPTS", job,
                       "the install step must retry, not fail on the first slow download")
-        self.assertIn("timeout 200", job,
+        self.assertIn("timeout \"$INSTALL_ATTEMPT_SECONDS\"", job,
                       "each attempt needs its own bound so the retries fit inside the step timeout")
-        # The step timeout must allow all three attempts plus the pauses.
-        match = re.search(r"name: Install \$\{\{ matrix\.browser \}\} for Playwright\n        timeout-minutes: (\d+)", job)
-        self.assertIsNotNone(match, install)
-        self.assertGreaterEqual(int(match.group(1)), 11,
-                                "3 attempts of 200s plus pauses do not fit in less than 11 minutes")
         self.assertIn("::error::could not install", job,
                       "exhausting the retries must still fail the step with a message")
+        self.assert_install_fits_inside_the_job(job, install)
 
     def test_the_accessibility_install_is_retried_the_same_way(self) -> None:
         lines = uncommented(ci_text())
@@ -222,8 +223,40 @@ class BrowserMatrixTests(unittest.TestCase):
                      if "name: Install Chromium for Playwright" in line)
         end = next(i for i in range(start + 1, len(lines)) if "- name:" in lines[i])
         install = "\n".join(lines[start:end])
-        self.assertIn("for attempt in 1 2 3", install)
-        self.assertIn("timeout 200", install)
+        self.assertIn("INSTALL_ATTEMPTS", install)
+        self.assertIn("timeout \"$INSTALL_ATTEMPT_SECONDS\"", install)
+        self.assert_install_fits_inside_the_job("\n".join(lines), install)
+
+    def assert_install_fits_inside_the_job(self, job: str, step: str) -> None:
+        """A step bound at or above the job bound is unreachable: the job is cancelled instead.
+
+        This is the bug this test's first version had. The install step was given a 12-minute bound
+        inside a 9-minute job, so a slow install produced a cancelled job rather than a failed step -
+        the same unexplained cancellation the retry was added to remove. The arithmetic is checked
+        from the file rather than restated, so neither number can drift on its own.
+        """
+        job_minutes = self.job_timeout_minutes(job)
+        step_minutes = int(re.search(r"timeout-minutes: (\d+)", step).group(1))
+        attempts = int(re.search(r"INSTALL_ATTEMPTS: (\d+)", step).group(1))
+        per_attempt = int(re.search(r"INSTALL_ATTEMPT_SECONDS: (\d+)", step).group(1))
+        self.assertLess(step_minutes, job_minutes,
+                        f"the install step ({step_minutes} min) must stay inside the job limit "
+                        f"({job_minutes} min), or the job is cancelled instead of the step failing")
+        needed_seconds = attempts * per_attempt + (attempts - 1) * 5
+        self.assertLessEqual(
+            needed_seconds, step_minutes * 60,
+            f"{attempts} attempts of {per_attempt}s plus pauses need {needed_seconds}s, "
+            f"which does not fit in a {step_minutes}-minute step bound")
+        self.assertGreaterEqual(attempts, 2, "one attempt is not a retry")
+        self.assertGreaterEqual(
+            per_attempt, 120,
+            "each attempt must allow at least the measured 15-92 s install with slack for a slow day")
+
+    @staticmethod
+    def job_timeout_minutes(job: str) -> int:
+        match = re.search(r"^\s+timeout-minutes: (\d+)$", job, re.MULTILINE)
+        assert match is not None, "the job must declare its own timeout"
+        return int(match.group(1))
 
     def test_the_runner_script_accepts_a_single_suite(self) -> None:
         """Explicit suite paths remain available for focused local reproduction."""

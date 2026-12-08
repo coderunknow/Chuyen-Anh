@@ -289,27 +289,29 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-1.55.1-${{ runner.os }}-chromium
 
-      # Same resilience as the browser matrix below: the download is the only network-dependent step,
-      # and a slow one must not decide whether the accessibility gate ran.
+      # Same resilience as the browser matrix below, and the same rule: the step bound must stay
+      # below the job limit (15 minutes here), or the job is cancelled instead of the step failing.
       - name: Install Chromium for Playwright
-        timeout-minutes: 12
+        timeout-minutes: 8
         env:
           INSTALL_LOG: ${{ runner.temp }}/install-a11y-chromium.log
+          INSTALL_ATTEMPTS: 2
+          INSTALL_ATTEMPT_SECONDS: 180
         run: |
           set -o pipefail
           : > "$INSTALL_LOG"
           installed=0
-          for attempt in 1 2 3; do
+          for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
             echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=chromium job=a11y" | tee -a "$INSTALL_LOG"
-            if timeout 200 npx --yes playwright@1.55.1 install --with-deps chromium 2>&1 | tee -a "$INSTALL_LOG"; then
+            if timeout "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps chromium 2>&1 | tee -a "$INSTALL_LOG"; then
               installed=1
               break
             fi
-            echo "install attempt $attempt failed or exceeded 200s" | tee -a "$INSTALL_LOG"
-            sleep 10
+            echo "install attempt $attempt failed or exceeded ${INSTALL_ATTEMPT_SECONDS}s" | tee -a "$INSTALL_LOG"
+            sleep 5
           done
           if [ "$installed" -ne 1 ]; then
-            echo "::error::could not install chromium after 3 attempts; see the install log artifact"
+            echo "::error::could not install chromium in $INSTALL_ATTEMPTS attempts; see the install log artifact"
             exit 1
           fi
           echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$INSTALL_LOG"
@@ -392,28 +394,35 @@ jobs:
       # The install is the one step that depends on a network nobody here controls. Run 48094557066
       # lost five shards (firefox 1 and 5, webkit 2 and 3, chromium 3) to this step hitting its
       # 5-minute bound while the other ten installed in seconds; the tests never ran, so the run said
-      # nothing about the code. Each attempt now gets its own bound and the step retries twice before
-      # failing, which keeps the "fail with a log instead of an unexplained cancellation" property and
-      # stops a single slow download from reddening a matrix.
+      # nothing about the code. A slow download must not decide a verdict.
+      #
+      # The budget is derived from the job limit, not hand-tuned. The job is bounded at 9 minutes
+      # (below the 600-second runtime target), and a step bound at or above it is unreachable: the
+      # first version of this retry said 12 and the matrix was killed by the job limit instead, which
+      # is exactly the unexplained cancellation this is meant to remove. The installs measured in
+      # docs/phase-a/DEF04_INSTALL_TIMINGS.md take 15-92 s, so two attempts of 135 s leave room for
+      # the shard itself, and a second attempt only happens when the first failed.
       - name: Install ${{ matrix.browser }} for Playwright
-        timeout-minutes: 12
+        timeout-minutes: 6
         env:
           INSTALL_LOG: ${{ runner.temp }}/install-${{ matrix.browser }}.log
+          INSTALL_ATTEMPTS: 2
+          INSTALL_ATTEMPT_SECONDS: 135
         run: |
           set -o pipefail
           : > "$INSTALL_LOG"
           installed=0
-          for attempt in 1 2 3; do
+          for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
             echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=${{ matrix.browser }} part=${{ matrix.part }}" | tee -a "$INSTALL_LOG"
-            if timeout 200 npx --yes playwright@1.55.1 install --with-deps ${{ matrix.browser }} 2>&1 | tee -a "$INSTALL_LOG"; then
+            if timeout "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps ${{ matrix.browser }} 2>&1 | tee -a "$INSTALL_LOG"; then
               installed=1
               break
             fi
-            echo "install attempt $attempt failed or exceeded 200s" | tee -a "$INSTALL_LOG"
-            sleep 10
+            echo "install attempt $attempt failed or exceeded ${INSTALL_ATTEMPT_SECONDS}s" | tee -a "$INSTALL_LOG"
+            sleep 5
           done
           if [ "$installed" -ne 1 ]; then
-            echo "::error::could not install ${{ matrix.browser }} after 3 attempts; see the install log artifact"
+            echo "::error::could not install ${{ matrix.browser }} in $INSTALL_ATTEMPTS attempts; see the install log artifact"
             exit 1
           fi
           echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$INSTALL_LOG"

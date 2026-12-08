@@ -15,8 +15,11 @@ never match in a clean checkout. See D-06 and D-07 in the Phase A task register.
 
 - **The Playwright install retries.** Run 48094557066 lost five of fifteen browser shards to the install
   step's five-minute bound while the other ten installed in seconds; the tests never ran. Each attempt now
-  has its own 200 s bound and the step retries three times before failing, so a slow download cannot decide
-  a verdict. Still no `continue-on-error` — exhausting the retries fails the step with a message.
+  has its own bound and the step retries twice before failing, so a slow download cannot decide a verdict.
+  Still no `continue-on-error` — exhausting the retries fails the step with a message. The first version of
+  this fix was itself a bug: a 12-minute step inside the 9-minute browser job, which turned a slow install
+  into a *cancelled* job (run 48101032113, five cells). The test now derives the arithmetic from the
+  workflow file and asserts the step bound fits inside the job bound, so neither number can drift alone.
 - **The interface text lookup is memoised.** It runs on every render, so the same labels were re-resolved
   forever. Measured against the pre-change code: a short label is **87% faster**, and a pathological
   40-sentence string with no rendering is no longer slower, because the not-translatable result is cached
