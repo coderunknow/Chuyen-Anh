@@ -2,6 +2,9 @@
 
 ## Unreleased — hosted CI is green on the fixed tree
 
+Run **48195468673** on `2c85a71`: **17/17 jobs success**, with no cancelled job — the bounded install
+holds, and webkit shard 4, which had been killed at 6m13, passed in 5 minutes.
+
 Run **48077307491** on `12e350a`: **17/17 jobs success**, on the head that carries the browser-level
 partial-reset case. (The first attempt on that head, run 48074582356, was 15/17: webkit shards 1 and 4
 were *cancelled* after ten minutes, not failed, and the immediate re-run was fully green — runner

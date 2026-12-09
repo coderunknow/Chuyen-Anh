@@ -14,6 +14,9 @@ next to.
 
 | Run | Head | Result |
 |---|---|---|
+| 48195468673 | `2c85a71` | **17/17 success** — the install fix holds: no job cancelled, webkit shard 4 (the one killed at 6m13 in 48107584148) passed in 5 m |
+| 48107584148 | `c9659dc` | 8/17; all nine failures and cancellations in `Install <engine> for Playwright`. `timeout … | tee` does not bound the attempt — the `apt-get` from `--with-deps` keeps the pipe open — so webkit shard 4 ran a 135 s attempt into the step's 6 m bound and was killed at 6m13 (D-11, second round) |
+| 48101032113 | `e5778cf` | 12/17; five **cancelled** in a 9 m job that had been given a 12 m install step (D-11, first round) |
 | 48077307491 | `12e350a` | **17/17 success** |
 | 48074582356 | `12e350a` | 15/17 success; webkit shards 1 and 4 **cancelled** after 10+ min. Shard 5, which carries the new partial-reset case, passed on webkit. The same shard boundaries were green on `4ec8984`, and the immediate re-run was 17/17, so this was runner contention, not a WebKit regression. Recorded because "cancelled" and "failed" are not the same thing, and neither is a pass |
 | 48059957697 | `4ec8984` | **17/17 success** |
