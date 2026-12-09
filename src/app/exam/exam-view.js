@@ -5,7 +5,7 @@
 // redraw. Extracted from the createApp closure without behaviour change.
 import { escapeHtml } from '../core/state-and-storage.js';
 import { examEssayRubricSpec, examIsEssayItem, extractExamTranscript, parseExamQuestions, renderExamMarkdown } from './answer-keys.js';
-import { filterExamArchive, loadExamArchive, loadExamCatalogue } from './archive.js';
+import { filterExamArchive, loadExamArchive, loadExamCatalogue, sortExamArchive } from './archive.js';
 import { loadExamHistory, saveExamHistory } from './attempts.js';
 import { applyExamKeyCorrection, clearExamResultHistory, deleteExamResult, examCorrectionValidation, exportExamResultHistory, loadExamResultHistory } from './corrections.js';
 import { importExamResultHistory, persistExamResultHistory } from './history.js';
@@ -417,9 +417,14 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     const review = /HTML|OCR|cần-soát/i.test(record.quality);
     const questions = examQuestionsFor(record);
     const practiceSession = examPracticeSessions.get(record.id) || null;
-    const currentPaperIndex = examRecords.findIndex(item => item.id === record.id);
-    const previousPaper = currentPaperIndex > 0 ? examRecords[currentPaperIndex - 1] : null;
-    const nextPaper = currentPaperIndex >= 0 && currentPaperIndex < examRecords.length - 1 ? examRecords[currentPaperIndex + 1] : null;
+    // Walk the same order the exam list shows. The archive block is stored oldest-first, so
+    // indexing it directly used to make "Bài sau" jump to a paper that is not the neighbour of this
+    // card in the list (10 of 212 buttons on the shipped data), and the last-opened card could even
+    // get a dead "next". Sorting here keeps the buttons honest whatever order the block is in.
+    const paperOrder = sortExamArchive(examRecords);
+    const currentPaperIndex = paperOrder.findIndex(item => item.id === record.id);
+    const previousPaper = currentPaperIndex > 0 ? paperOrder[currentPaperIndex - 1] : null;
+    const nextPaper = currentPaperIndex >= 0 && currentPaperIndex < paperOrder.length - 1 ? paperOrder[currentPaperIndex + 1] : null;
     container.innerHTML = `
       <div class="page-header exam-page-header"><div><span class="eyebrow">${record.year}–${record.year + 1} · ${escapeHtml(record.province)}</span><h1>${escapeHtml(record.unitLabel)}</h1><p>${isEnglish() ? 'Stored transcription; completeness against the original is unverified.' : 'Bản chép hiện có; chưa xác minh tính đầy đủ so với nguồn gốc.'}</p></div><button class="btn" id="exam-detail-back">← ${isEnglish() ? 'Archive' : 'Về kho đề'}</button></div>
       <nav class="exam-paper-nav" aria-label="${isEnglish() ? 'Navigate between papers' : 'Điều hướng giữa các bản chép'}"><button class="btn" id="exam-paper-previous" data-paper-id="${escapeHtml(previousPaper?.id || '')}" ${previousPaper ? '' : 'disabled'}>← ${previousPaper ? `${escapeHtml(previousPaper.province)} · ${previousPaper.year}` : (isEnglish() ? 'Previous' : 'Bài trước')}</button><button class="btn" id="exam-paper-next" data-paper-id="${escapeHtml(nextPaper?.id || '')}" ${nextPaper ? '' : 'disabled'}>${nextPaper ? `${escapeHtml(nextPaper.province)} · ${nextPaper.year}` : (isEnglish() ? 'Next' : 'Bài sau')} →</button></nav>

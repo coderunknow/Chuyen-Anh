@@ -6998,6 +6998,17 @@ export function loadExamCatalogue(rawText) {
   return catalogue;
 }
 
+// The archive's canonical reading order: newest first, then province, then id. The exam list and
+// the paper "previous/next" buttons both sort through this one comparator, so the button can never
+// point at a paper that is not the neighbour of the current card on screen.
+function compareExamRecords(a, b) {
+  return b.year - a.year || a.province.localeCompare(b.province, 'vi') || a.id.localeCompare(b.id);
+}
+
+export function sortExamArchive(records) {
+  return [...(Array.isArray(records) ? records : [])].sort(compareExamRecords);
+}
+
 export function filterExamArchive(records, { query = '', year = 'all', province = 'all', format = 'all', unit = 'all' } = {}) {
   const needle = normalize(query);
   return (Array.isArray(records) ? records : []).filter(record => {
@@ -7006,8 +7017,11 @@ export function filterExamArchive(records, { query = '', year = 'all', province 
     if (unit === 'department' && record.unit !== 'so') return false;
     if (unit === 'school' && record.unit === 'so') return false;
     if (format === 'needs-review' && !/HTML|OCR|cần-soát/i.test(record.quality)) return false;
-    if (format === 'pdf' && !record.assets.some(asset => asset.type === 'pdf')) return false;
-    if (format === 'docx' && !record.assets.some(asset => asset.type === 'docx')) return false;
+    // A record without an asset list can satisfy no format filter. Reading .some() off undefined
+    // would throw inside the list render, so the filter answers "no match" instead.
+    const assets = Array.isArray(record.assets) ? record.assets : [];
+    if (format === 'pdf' && !assets.some(asset => asset.type === 'pdf')) return false;
+    if (format === 'docx' && !assets.some(asset => asset.type === 'docx')) return false;
     if (needle) {
       const haystack = normalize([
         record.year, record.province, record.unitLabel, record.quality,
@@ -7016,7 +7030,7 @@ export function filterExamArchive(records, { query = '', year = 'all', province 
       if (!haystack.includes(needle)) return false;
     }
     return true;
-  }).sort((a, b) => b.year - a.year || a.province.localeCompare(b.province, 'vi') || a.id.localeCompare(b.id));
+  }).sort(compareExamRecords);
 }
 
 export const EXAM_ANSWER_STATUSES = Object.freeze({
@@ -10606,9 +10620,14 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     const review = /HTML|OCR|cần-soát/i.test(record.quality);
     const questions = examQuestionsFor(record);
     const practiceSession = examPracticeSessions.get(record.id) || null;
-    const currentPaperIndex = examRecords.findIndex(item => item.id === record.id);
-    const previousPaper = currentPaperIndex > 0 ? examRecords[currentPaperIndex - 1] : null;
-    const nextPaper = currentPaperIndex >= 0 && currentPaperIndex < examRecords.length - 1 ? examRecords[currentPaperIndex + 1] : null;
+    // Walk the same order the exam list shows. The archive block is stored oldest-first, so
+    // indexing it directly used to make "Bài sau" jump to a paper that is not the neighbour of this
+    // card in the list (10 of 212 buttons on the shipped data), and the last-opened card could even
+    // get a dead "next". Sorting here keeps the buttons honest whatever order the block is in.
+    const paperOrder = sortExamArchive(examRecords);
+    const currentPaperIndex = paperOrder.findIndex(item => item.id === record.id);
+    const previousPaper = currentPaperIndex > 0 ? paperOrder[currentPaperIndex - 1] : null;
+    const nextPaper = currentPaperIndex >= 0 && currentPaperIndex < paperOrder.length - 1 ? paperOrder[currentPaperIndex + 1] : null;
     container.innerHTML = `
       <div class="page-header exam-page-header"><div><span class="eyebrow">${record.year}–${record.year + 1} · ${escapeHtml(record.province)}</span><h1>${escapeHtml(record.unitLabel)}</h1><p>${isEnglish() ? 'Stored transcription; completeness against the original is unverified.' : 'Bản chép hiện có; chưa xác minh tính đầy đủ so với nguồn gốc.'}</p></div><button class="btn" id="exam-detail-back">← ${isEnglish() ? 'Archive' : 'Về kho đề'}</button></div>
       <nav class="exam-paper-nav" aria-label="${isEnglish() ? 'Navigate between papers' : 'Điều hướng giữa các bản chép'}"><button class="btn" id="exam-paper-previous" data-paper-id="${escapeHtml(previousPaper?.id || '')}" ${previousPaper ? '' : 'disabled'}>← ${previousPaper ? `${escapeHtml(previousPaper.province)} · ${previousPaper.year}` : (isEnglish() ? 'Previous' : 'Bài trước')}</button><button class="btn" id="exam-paper-next" data-paper-id="${escapeHtml(nextPaper?.id || '')}" ${nextPaper ? '' : 'disabled'}>${nextPaper ? `${escapeHtml(nextPaper.province)} · ${nextPaper.year}` : (isEnglish() ? 'Next' : 'Bài sau')} →</button></nav>

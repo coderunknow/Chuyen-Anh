@@ -297,6 +297,47 @@ async function main() {
       console.log(`    exam table headers: ${sweep.length} papers, ${tables} tables, ${headers} headers, 0 nameless`);
     }
 
+    // ---- Paper navigation must walk the list's order (PR #105).
+    // The archive block ships oldest-first while the list sorts newest-first, and the detail view
+    // used to index the block directly. On the shipped data that made 10 of 212 "previous/next"
+    // buttons skip to a paper that is not the neighbour of the card just opened, and slot 21 of
+    // page 1 (2026 Vinh Long) got a DISABLED "next" while a real next card sat right beside it.
+    // The assertion reads the buttons the user actually clicks, not the sorting helper.
+    {
+      await page.locator('button[data-view="exams"]').click();
+      await page.locator('#exam-search').fill('');
+      await page.waitForSelector('[data-exam-open]');
+      const cards = await page.$$eval('[data-exam-open]', els => els.map(el => el.dataset.examOpen));
+      assert.ok(cards.length > 1, 'the first list page must render more than one card');
+      let checked = 0;
+      // Walk the whole first page: every card's next/previous button must match its list neighbour.
+      for (let slot = 0; slot < cards.length; slot++) {
+        const expectNext = cards[slot + 1] || null;
+        await page.evaluate(id => document.querySelector(`[data-exam-open="${id}"]`).click(), cards[slot]);
+        await page.waitForSelector('.exam-document');
+        const nav = await page.evaluate(() => {
+          const next = document.querySelector('#exam-paper-next');
+          const previous = document.querySelector('#exam-paper-previous');
+          return { nextDisabled: next.disabled, nextId: next.dataset.paperId || null, prevDisabled: previous.disabled };
+        });
+        if (expectNext === null && slot === cards.length - 1) {
+          // Only the final card of the final page may have no "next"; page 1 has more pages.
+          assert.equal(nav.nextDisabled, false,
+            `${cards[slot]}: last card on page 1 must still offer a "next" (more pages follow)`);
+        } else if (expectNext) {
+          assert.equal(nav.nextId, expectNext,
+            `${cards[slot]}: "next" points at ${nav.nextDisabled ? 'DISABLED' : nav.nextId}, but the next card is ${expectNext}`);
+          assert.equal(nav.nextDisabled, false, `${cards[slot]}: "next" must be enabled when a next card exists`);
+        }
+        assert.equal(nav.prevDisabled, slot === 0, `${cards[slot]}: "previous" must be disabled only on the first card`);
+        checked += 1;
+        await page.locator('#exam-detail-back').click();
+        await page.waitForSelector('[data-exam-open]');
+      }
+      assert.ok(checked >= 20, `expected to check the whole first page, checked ${checked}`);
+      console.log(`    paper navigation: ${checked} cards on page 1, next/prev match list order`);
+    }
+
     await page.locator('[data-view="settings"]').click();
     await page.locator('#language-setting').selectOption('vi');
     await page.locator('[data-interface="classic"]').first().click();

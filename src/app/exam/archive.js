@@ -91,6 +91,17 @@ export function loadExamCatalogue(rawText) {
   return catalogue;
 }
 
+// The archive's canonical reading order: newest first, then province, then id. The exam list and
+// the paper "previous/next" buttons both sort through this one comparator, so the button can never
+// point at a paper that is not the neighbour of the current card on screen.
+function compareExamRecords(a, b) {
+  return b.year - a.year || a.province.localeCompare(b.province, 'vi') || a.id.localeCompare(b.id);
+}
+
+export function sortExamArchive(records) {
+  return [...(Array.isArray(records) ? records : [])].sort(compareExamRecords);
+}
+
 export function filterExamArchive(records, { query = '', year = 'all', province = 'all', format = 'all', unit = 'all' } = {}) {
   const needle = normalize(query);
   return (Array.isArray(records) ? records : []).filter(record => {
@@ -99,8 +110,11 @@ export function filterExamArchive(records, { query = '', year = 'all', province 
     if (unit === 'department' && record.unit !== 'so') return false;
     if (unit === 'school' && record.unit === 'so') return false;
     if (format === 'needs-review' && !/HTML|OCR|cần-soát/i.test(record.quality)) return false;
-    if (format === 'pdf' && !record.assets.some(asset => asset.type === 'pdf')) return false;
-    if (format === 'docx' && !record.assets.some(asset => asset.type === 'docx')) return false;
+    // A record without an asset list can satisfy no format filter. Reading .some() off undefined
+    // would throw inside the list render, so the filter answers "no match" instead.
+    const assets = Array.isArray(record.assets) ? record.assets : [];
+    if (format === 'pdf' && !assets.some(asset => asset.type === 'pdf')) return false;
+    if (format === 'docx' && !assets.some(asset => asset.type === 'docx')) return false;
     if (needle) {
       const haystack = normalize([
         record.year, record.province, record.unitLabel, record.quality,
@@ -109,7 +123,7 @@ export function filterExamArchive(records, { query = '', year = 'all', province 
       if (!haystack.includes(needle)) return false;
     }
     return true;
-  }).sort((a, b) => b.year - a.year || a.province.localeCompare(b.province, 'vi') || a.id.localeCompare(b.id));
+  }).sort(compareExamRecords);
 }
 
 export const EXAM_ANSWER_STATUSES = Object.freeze({
