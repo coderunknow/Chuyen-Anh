@@ -5,7 +5,7 @@
 // redraw. Extracted from the createApp closure without behaviour change.
 import { escapeHtml } from '../core/state-and-storage.js';
 import { examEssayRubricSpec, examIsEssayItem, extractExamTranscript, parseExamQuestions, renderExamMarkdown } from './answer-keys.js';
-import { filterExamArchive, loadExamArchive } from './archive.js';
+import { filterExamArchive, loadExamArchive, loadExamCatalogue } from './archive.js';
 import { loadExamHistory, saveExamHistory } from './attempts.js';
 import { applyExamKeyCorrection, clearExamResultHistory, deleteExamResult, examCorrectionValidation, exportExamResultHistory, loadExamResultHistory } from './corrections.js';
 import { importExamResultHistory, persistExamResultHistory } from './history.js';
@@ -20,8 +20,14 @@ export function downloadExamJson(filename, value) {
 }
 
 export function createExamController({ storage, isEnglish, isView, toast, navigate, redraw }) {
+  // Two tiers. The catalogue is the 106 records minus markdown and answerKey: everything the list
+  // renders, at 0.4 MB of heap instead of 16.1 MB, because those two fields are 98.9% of the
+  // archive's bytes. Whole records are parsed only when a paper is opened, and the paper list keeps
+  // using the catalogue so that opening a paper does not silently change what it navigates over.
+  let examCatalogue = null;
   let examRecords = null;
-  let examArchivePromise = null;
+  let examCataloguePromise = null;
+  let examRecordsPromise = null;
   let examAttempts = loadExamHistory(storage);
   let examResults = loadExamResultHistory(storage);
   let selectedExamId = null;
@@ -30,28 +36,53 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
   const examPracticeSessions = new Map();
   const examQuestionCache = new Map();
 
-  async function ensureExamArchive() {
-    if (examRecords) return examRecords;
-    if (!examArchivePromise) {
-      examArchivePromise = Promise.resolve().then(() => {
-        examRecords = loadExamArchive();
-        const ids = new Set(examRecords.map(record => record.id));
-        const validAttempts = examAttempts.filter(attempt => ids.has(attempt.examId));
-        if (validAttempts.length !== examAttempts.length) {
-          examAttempts = validAttempts;
-          saveExamHistory(examAttempts, storage);
-        }
-        return examRecords;
+  function pruneExamAttempts(records) {
+    const ids = new Set(records.map(record => record.id));
+    const validAttempts = examAttempts.filter(attempt => ids.has(attempt.examId));
+    if (validAttempts.length !== examAttempts.length) {
+      examAttempts = validAttempts;
+      saveExamHistory(examAttempts, storage);
+    }
+  }
+
+  // The catalogue: metadata for all 106 papers. This is what the exam list renders.
+  async function ensureExamCatalogue() {
+    if (examCatalogue) return examCatalogue;
+    if (!examCataloguePromise) {
+      examCataloguePromise = Promise.resolve().then(() => {
+        examCatalogue = loadExamCatalogue();
+        pruneExamAttempts(examCatalogue);
+        return examCatalogue;
       }).catch(error => {
-        examArchivePromise = null;
+        examCataloguePromise = null;
         throw error;
       });
     }
-    return examArchivePromise;
+    return examCataloguePromise;
   }
 
+  // Whole records, with transcripts and answer keys. Parsed on first need only; the list never
+  // needs them, so opening the exam tab no longer pays for 10.7 MB it will not read.
+  async function ensureExamRecords() {
+    if (examRecords) return examRecords;
+    if (!examRecordsPromise) {
+      examRecordsPromise = Promise.resolve().then(() => {
+        examRecords = loadExamArchive();
+        pruneExamAttempts(examRecords);
+        return examRecords;
+      }).catch(error => {
+        examRecordsPromise = null;
+        throw error;
+      });
+    }
+    return examRecordsPromise;
+  }
+
+  // Lookups use whichever tier is loaded; the catalogue has every id, so a paper can be found
+  // before its transcript has been parsed.
   function findExam(id) {
-    return examRecords?.find(record => record.id === id) || null;
+    const records = examRecords || examCatalogue;
+    return records?.find(record => record.id === id) || null;
   }
 
   function examAnswerLabel(record) {
@@ -64,7 +95,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     container.innerHTML = '<div class="loading" role="status" aria-live="polite"><p>Đang mở kho đề offline…</p></div>';
     let records;
     try {
-      records = await ensureExamArchive();
+      records = await ensureExamCatalogue();
     } catch (error) {
       if (container.isConnected && isView('exams')) container.innerHTML = `<section class="exam-warning" role="alert"><h1>Không thể mở kho đề</h1><p>${escapeHtml(error.message)}</p><p>Dữ liệu từ vựng vẫn hoạt động bình thường. Hãy kiểm tra lại tệp HTML độc lập.</p></section>`;
       return;
@@ -362,7 +393,20 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     return `<section class="exam-practice panel" aria-labelledby="exam-practice-title"><h2 class="panel-heading" id="exam-practice-title" tabindex="-1">${L('Luyện tập & chấm điểm toàn đề', 'Full-paper scored practice')}</h2><div class="panel-body">${ocrBanner}${figureBanner}${note}${body}</div></section>`;
   }
 
-  function renderExamDetail(container) {
+  async function renderExamDetail(container) {
+    // A paper needs its transcript. The list has already told us the paper exists, so a failure
+    // here is a data problem worth reporting rather than a silent empty page.
+    if (!examRecords) {
+      container.innerHTML = '<div class="loading" role="status" aria-live="polite"><p>Đang mở bản chép…</p></div>';
+      try {
+        await ensureExamRecords();
+      } catch (error) {
+        if (!container.isConnected || !isView('exam-detail')) return;
+        container.innerHTML = `<section class="exam-warning" role="alert"><h1>Không thể mở bản chép</h1><p>${escapeHtml(error.message)}</p><p>Kho đề và dữ liệu từ vựng vẫn hoạt động bình thường.</p></section>`;
+        return;
+      }
+      if (!container.isConnected || !isView('exam-detail')) return;
+    }
     const record = findExam(selectedExamId);
     if (!record) {
       container.innerHTML = `<div class="empty"><strong>${isEnglish() ? 'Exam not found' : 'Không tìm thấy bản chép'}</strong><button class="btn primary" id="exam-detail-back">${isEnglish() ? 'Back to archive' : 'Về kho đề'}</button></div>`;
@@ -533,7 +577,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     container.querySelectorAll('[data-exam-history-open]').forEach(button => button.addEventListener('click', async () => {
       const attempt = examResults.attempts.find(a => a.id === button.dataset.examHistoryOpen); const paper = examResults.papers[attempt?.paperKey];
       if (!attempt || !paper) return;
-      try { await ensureExamArchive(); } catch { toast('Không thể mở kho đề để xem lịch sử.', 'error'); return; }
+      try { await ensureExamCatalogue(); } catch { toast('Không thể mở kho đề để xem lịch sử.', 'error'); return; }
       if (!findExam(attempt.examId)) { toast('Bản đề của kết quả này không còn trong kho.', 'error'); return; }
       examPracticeSessions.set(attempt.examId, { id: attempt.examId, examId: attempt.examId, questions: paper.questions, responses: attempt.responses, status: 'submitted', view: 'summary', currentIndex: 0, submittedAt: attempt.submittedAt, startedAt: attempt.startedAt, attemptId: attempt.id, resultSaved: true });
       openExamDetail(attempt.examId);
@@ -541,7 +585,8 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
   }
 
   return {
-    ensureArchive: ensureExamArchive,
+    ensureArchive: ensureExamCatalogue,
+    ensureRecords: ensureExamRecords,
     findExam,
     // Cross-tab sync and restore: re-read both stores so the controller never shows
     // a stale attempt list next to fresh results.

@@ -148,6 +148,22 @@ def exam_block() -> str:
     return embed_archive.serialize_payload(embed_archive.build_payload())
 
 
+def exam_catalogue_block() -> str:
+    """The exam records without their transcripts and answer keys, for the exam list.
+
+    The list renders years, provinces, units, quality flags and counts; it never reads `markdown`
+    or `answerKey`, which are 98.9% of the archive (10.7 MB of 10.8 MB). Parsing the whole block to
+    show a list of titles costs ~45 ms and 16.1 MB of heap every time the exam tab opens; this block
+    is 113 KB, parses in ~0.3 ms and holds 0.4 MB.
+
+    It is derived from the same payload exam_block() writes, so the two cannot disagree, and
+    `tests/exam-archive-tiers.test.mjs` pins that relationship against the shipped page.
+    """
+    data = json.loads(exam_block())
+    head = [{k: v for k, v in record.items() if k not in EXAM_RECORD_HEAVY_FIELDS} for record in data]
+    return json.dumps(head, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+
+
 def embedded_json(path: Path) -> str:
     """Canonical compact serialization of a data file, as the app reads it.
 
@@ -159,6 +175,11 @@ def embedded_json(path: Path) -> str:
     """
     data = json.loads(read(path))
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+
+
+# The two exam fields the catalogue omits. Named here, not in the app, so the build and the loader
+# cannot drift: tests/exam-archive-tiers.test.mjs compares both lists against the shipped page.
+EXAM_RECORD_HEAVY_FIELDS = ("markdown", "answerKey")
 
 
 # ---- fields the runtime never reads out of the embedded vocabulary ----------
@@ -324,6 +345,7 @@ def build() -> str:
         "VOCAB": "\n" + embedded_vocabulary() + "\n",
         "PHRASES": "\n" + embedded_json(PHRASES) + "\n",
         "EXAMS": "\n" + exam_block() + "\n",
+        "EXAM_CATALOGUE": "\n" + exam_catalogue_block() + "\n",
         "APP": app_source(),
     }
     text = read(SHELL)
@@ -332,7 +354,7 @@ def build() -> str:
         if text.count(token) != 1:
             raise SystemExit(f"{SHELL.relative_to(ROOT)}: placeholder {token} must appear exactly once")
         text = text.replace(token, value, 1)
-    leftover = [t for t in ("{{CSS}}", "{{VOCAB}}", "{{PHRASES}}", "{{EXAMS}}", "{{APP}}") if t in text]
+    leftover = [t for t in ("{{CSS}}", "{{VOCAB}}", "{{PHRASES}}", "{{EXAMS}}", "{{EXAM_CATALOGUE}}", "{{APP}}") if t in text]
     if leftover:
         raise SystemExit(f"unfilled placeholders: {leftover}")
     return text

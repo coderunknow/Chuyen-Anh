@@ -497,7 +497,9 @@ test('unreviewed corpus uses conservative transcript-only parsing and unlocks OC
   assert.match(appScript[1], /unverified.{0,20}may be incomplete/i);
   assert.match(appScript[1], /không có đồng hồ, kiểm tra đúng\/sai, điểm số hoặc xếp hạng/);
   const examUiStart = appScript[1].indexOf('async function renderExams(container)');
-  const examUiEnd = appScript[1].indexOf('    ensureArchive: ensureExamArchive,');
+  // Bound the exam controller by the end of its returned surface, not by one line of it: the
+  // controller's internals were split into two archive tiers and the exact line moved with it.
+  const examUiEnd = appScript[1].indexOf('    renderDetail: renderExamDetail,', examUiStart);
   assert.ok(examUiStart >= 0 && examUiEnd > examUiStart, 'the exam reader must be locatable');
   assert.doesNotMatch(appScript[1].slice(examUiStart, examUiEnd), /name="exam-timer-mode"|id="exam-start"|id="exam-duration"|role="timer"|class="exam-outline"/,
     'transcript practice is ungraded and untimed; the study-session timer is a separate view');
@@ -789,7 +791,7 @@ test('answer choices are a named button group rather than a radio group', () => 
   assert.doesNotMatch(appScript[1].slice(optionRendererStart, optionRendererEnd), /type="radio"/);
   // Transcript-derived practice is ungraded and untimed; OCR-only records retain a read-only fallback.
   const examViewStart = appScript[1].indexOf('async function renderExams(container)');
-  const examViewEnd = appScript[1].indexOf('    ensureArchive: ensureExamArchive,');
+  const examViewEnd = appScript[1].indexOf('    renderDetail: renderExamDetail,', examViewStart);
   assert.doesNotMatch(appScript[1].slice(examViewStart, examViewEnd), /name="exam-timer-mode"|id="exam-start"|id="exam-duration"|role="timer"|class="exam-outline"/);
   assert.match(appScript[1], /id="exam-submit"/);
   assert.match(appScript[1], /function parseExamQuestions\(markdown, examId/);

@@ -1,71 +1,71 @@
 {
   "files": {
-    "before": "/tmp/base_index.html",
+    "before": "/tmp/base_1144867.html",
     "after": "index.html"
   },
   "samplesPerSide": 31,
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 37.91,
-      "after": 20.61
+      "before": 19.69,
+      "after": 19.99
     },
     "parseMs": {
-      "before": 114.97,
-      "after": 66.4
+      "before": 54.54,
+      "after": 55.18
     },
     "bootMs": {
-      "before": 146.59,
-      "after": 108.35
+      "before": 91.95,
+      "after": 92.71
     }
   },
   "payload": {
-    "beforeVocabBytes": 11398831,
-    "afterVocabBytes": 2852300,
-    "beforePageBytes": 23551963,
-    "afterPageBytes": 15008183,
-    "vocabBytesRemoved": 8546531,
-    "pageBytesRemoved": 8543780,
+    "beforeVocabBytes": 2920195,
+    "afterVocabBytes": 2920195,
+    "beforePageBytes": 15305411,
+    "afterPageBytes": 15432424,
+    "vocabBytesRemoved": 0,
+    "pageBytesRemoved": -127013,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 300.58,
-    "meanMs": 308.71,
-    "sdMs": 19,
-    "p95Ms": 349.89,
+    "medianMs": 165.38,
+    "meanMs": 165.78,
+    "sdMs": 10.36,
+    "p95Ms": 182.82,
     "ci95Ms": [
-      296.3,
-      304.85
+      163.04,
+      167.71
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 197.13,
-    "meanMs": 201.25,
-    "sdMs": 13.44,
-    "p95Ms": 230.32,
+    "medianMs": 167.32,
+    "meanMs": 166.22,
+    "sdMs": 8.21,
+    "p95Ms": 180.34,
     "ci95Ms": [
-      194.1,
-      200.15
+      165.47,
+      169.16
     ]
   },
-  "medianShiftPct": -34.42,
-  "distinguishableFromNoise": true,
-  "reading": "the two 95% intervals do not overlap; the decrease is measurable at this sample size",
+  "medianShiftPct": 1.17,
+  "distinguishableFromNoise": false,
+  "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",
   "note": "perf_ab_node_parse.mjs measures only the inline app module and is blind to the data blocks; read this harness for payload or boot changes.",
   "failures": [],
   "baseline": {
-    "commit": "d9acc730df4f0c1c983348fca6d544c895382292",
-    "role": "the immediately preceding verified run (CI run 48220099267, 17/17 green)",
-    "file": "GitHub Pages build of that commit, extracted from git, not rebuilt",
-    "sha256": "d82650c7d45ce66a8d3610f38b211ca6b826511784ff4a1dd2e1af9d892e5822",
-    "frozenAt": "2026-12-09T04:25:24Z"
+    "commit": "11448675881e3574f0ef0c0185e05e0114ecccd0",
+    "role": "the immediately preceding verified run (CI run 48238268854, 17/17 green)",
+    "file": "the index.html of that commit, extracted from git, not rebuilt",
+    "sha256": "c448dc0b0ab57c2a41aa8695e3ce0929700b51f88f510a9fd359a3ca13ed3d80",
+    "frozenAt": "2026-12-09T06:04:33Z"
   },
   "candidate": {
     "file": "index.html",
-    "sha256": "c448dc0b0ab57c2a41aa8695e3ce0929700b51f88f510a9fd359a3ca13ed3d80"
+    "sha256": "0beeaf81302691409429b6f44843fbef5af616ef9973ac1acb0b1b0e5d9bb2b3"
   }
 }

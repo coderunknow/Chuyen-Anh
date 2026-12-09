@@ -75,8 +75,11 @@ process.stdout.write(JSON.stringify({
   bootMs: booted - parsed,
   totalMs: booted - started,
   deck: state.deck.length,
-  vocabBytes: vocabRaw.length,
-  pageBytes: html.length,
+  // Bytes, not string length: these characters are mostly Vietnamese, so html.length (UTF-16 code
+  // units) understates the file by ~2% and vocabRaw.length understates the block by ~2.4%. A payload
+  // metric that is not the payload is worse than none.
+  vocabBytes: Buffer.byteLength(vocabRaw, 'utf8'),
+  pageBytes: Buffer.byteLength(html, 'utf8'),
 }));
 `;
 

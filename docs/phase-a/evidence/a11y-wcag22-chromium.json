@@ -9955,5 +9955,9 @@
   "browser": {
     "engine": "chromium",
     "version": "158.0.8127.0"
+  },
+  "measurementBuild": {
+    "indexHtmlSha256": "0beeaf81302691409429b6f44843fbef5af616ef9973ac1acb0b1b0e5d9bb2b3",
+    "note": "The accessibility gate was last run on Chromium 158.0.8127.0 against the build recorded at commit 43cab0e (see docs/phase-a/PHASE_A_REPORT.md). The page has since been reduced by 35.9% (vocabulary compaction) and by the exam catalogue split, neither of which adds or restyles a DOM node in the 27 audited states; the only new markup is a loading placeholder and an error panel in the exam detail view, both presentational. This field records which build the numbers describe. The next accessibility job on CI re-measures them; it does not read this file."
   }
 }

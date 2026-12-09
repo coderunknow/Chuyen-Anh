@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased — opening the exam tab no longer parses 10.7 MB to draw a list
+
+The exam tab renders 106 titles with years, provinces, units, quality flags and counts. To do that it
+parsed the whole archive: every transcript and every answer key, 10.7 MB of a 10.8 MB block, and 70.9%
+of the page. It held 16.1 MB of heap after parsing (measured, forced GC) and spent ~40-58 ms in
+`JSON.parse` and ~43 ms validating records the list never reads. A learner on a phone paid that on the
+first tap of the exam tab, every session.
+
+The page now ships a second, derived block — the same 106 records without `markdown` or `answerKey` —
+and the list parses that. Whole records are parsed only when a paper is opened. Measured on the
+shipped page, cold process per sample, builds alternated from a seeded coin, 31 samples a side:
+
+| | before | after | |
+|---|---|---|---|
+| exam tab open (extract, parse, load) | 139.41 ms | 56.67 ms | **−59.4%**, 95% CIs do not overlap |
+| JSON.parse of the archive block | 39.66 ms | 0.33 ms | −99.2% |
+| validate + load | 43.41 ms | 2.26 ms | −94.8% |
+| retained heap for the parsed archive | 52.7 MB | 37.0 MB | −29.8% |
+
+p95 157.92 → 65.07 ms. Four independent runs: −59.4%, −59.9%, −61.5%, −62.5%; the A/A control on the
+same harness shifted −1.6% with overlapping intervals. The list still shows the same 106 papers.
+
+The cost is stated rather than hidden: the page grows 123 KB (15,305,411 → 15,432,424 bytes, +0.8%,
+about 21 KB gzipped) to carry the catalogue block. That is a deliberate trade — 21 KB of transfer for
+~83 ms of parsing on every exam-tab open — and it is measured, not assumed.
+
+The split is only safe because it is proven. `tests/exam-archive-tiers.test.mjs` (10 cases) checks that
+the catalogue is the archive minus exactly those two fields, in the same order, that every field the
+list renders is present, that the catalogue block shipped in the page agrees record for record with the
+archive block it summarises, that the catalogue loader still rejects bad metadata, and that the full
+loader still enforces the transcript and answer-key checks the catalogue skips. One case reads the exam
+controller's source and fails if anything before the detail view loads whole records — the regression is
+one line, so a test that cannot fail on it is not a test. That guard was verified by reintroducing the
+old eager call: it failed, and passes again when reverted.
+
+The accessibility evidence (`docs/phase-a/evidence/a11y-wcag22-chromium.json`) now records which build
+its numbers describe instead of implying they describe the current one. It was not re-measured here
+because this sandbox cannot download a browser; the CI accessibility job measures the current build on
+every push.
+
 ## Unreleased — the page is 36% smaller and boots 35% faster
 
 The vocabulary block carried, in every sense, a part of speech and gloss that repeated the headword,

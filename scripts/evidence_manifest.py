@@ -62,6 +62,10 @@ ARTIFACTS = [
     # node-parse artefact; its baseline and candidate hashes are recorded inside the artifact.
     {"path": "docs/perf/PERF_AB_PAGE_BOOT_PHASE_A.json", "generator": "scripts/perf_ab_page_boot.mjs",
      "inputs": ["scripts/perf_ab_page_boot.mjs"], "bound": True},
+    # The exam-tab A/B: extraction, JSON.parse, archive load and retained heap, measured through the
+    # build's own loader. Same shape as the other A/B artifacts; both hashes are inside the file.
+    {"path": "docs/perf/PERF_AB_EXAM_OPEN_PHASE_A.json", "generator": "scripts/perf_ab_exam_open.mjs",
+     "inputs": ["scripts/perf_ab_exam_open.mjs"], "bound": True},
     {"path": "docs/phase-a/evidence/a11y-wcag22-chromium.json", "generator": "tests/a11y-wcag22-gate.cjs",
      "inputs": ["tests/a11y-wcag22-gate.cjs", "tests/a11y-rendered-contrast.cjs"], "bound": True},
     # The matrix's results depend on the mutated files (index.html, bound above) and on the

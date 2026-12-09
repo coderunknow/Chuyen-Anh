@@ -1,20 +1,19 @@
 {
   "schema": "sec01-innerhtml-register/2",
-  "count": 31,
+  "count": 33,
   "sites": [
     {
       "id": 15,
       "file": "src/app/app/dashboard-view.js",
-      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tổng quan</h1><p>Tiến độ học trên",
       "classification": "escaped",
       "sources": "dashboard: badge descriptions, history rows, metric values and stored counters escaped; the mode label comes from a fixed table with a string-only fallback",
       "trust": "learner-storage",
-      "verification": "runtime: tests/browser-sec01-dashboard-hostile.cjs seeds hostile stored history entries (HTML as mode, date, total and accuracy) and drives the dashboard. Two layers protect the sink: loadHistory runs sanitizeHistoryEntry (numeric counters, parsed date), and the row template escapes every stored value it prints. tests/dashboard-view.test.mjs covers hostile streak, progress, history and deck values at the unit level. Negative control: the served copy skips the sanitizer on load and removes the escape on the history total; the suite must fail with 'a payload executed'."
+      "verification": "runtime: tests/browser-sec01-dashboard-hostile.cjs seeds hostile stored history entries (HTML as mode, date, total and accuracy) and drives the dashboard. Two layers protect the sink: loadHistory runs sanitizeHistoryEntry (numeric counters, parsed date), and the row template escapes every stored value it prints. tests/dashboard-view.test.mjs covers hostile streak, progress, history and deck values at the unit level. Negative control: the served copy skips the sanitizer on load and removes the escape on the history total; the suite must fail with 'a payload executed'.",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tổng quan</h1><p>Tiến độ học trên"
     },
     {
-      "id": 6,
+      "id": 31,
       "file": "src/app/app/learn-view.js",
-      "anchor": "container.innerHTML = `",
       "classification": "escaped",
       "sources": "learn home: sessionCard and scopeChipsMarkup escape; suggestion text constant; counts numeric",
       "trust": "shipped-data",
@@ -108,22 +107,22 @@
         "escapeHtml(title)",
         "escapeHtml(description)"
       ],
-      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)",
+      "anchor": "container.innerHTML = `"
     },
     {
-      "id": 7,
+      "id": 34,
       "file": "src/app/app/learn-view.js",
-      "anchor": "container.innerHTML = `",
       "classification": "escaped",
       "sources": "learn question view: word/meaning/state labels escaped; timer and counts numeric",
       "trust": "shipped-data",
       "verification": "runtime: browser-sec01-learn-hostile.cjs (new-word introduction card: hostile shipped meaning asserted as text and inert before the quiz starts; negative control fails)",
-      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)",
+      "anchor": "container.innerHTML = `"
     },
     {
       "id": 8,
       "file": "src/app/app/learn-view.js",
-      "anchor": "questionArea.innerHTML = `<div class=\"spelling\"><input id=\"spelling-input\" data-input=\"${v",
       "classification": "constant",
       "sources": "spelling input: label and placeholder are fixed strings chosen by mode",
       "trust": "constant",
@@ -136,63 +135,63 @@
         "escapeHtml(state.question.hint)",
         "vietnamese ? '<div class=\"input-note\">Chấp nhận cách viết đã ghi trong từ điển của ứng dụng, kể cả từng nghĩa khi mục có nhiều nghĩa.</div>' : `<div style=\"margin-top:8px;color:var(--muted);font-size:.75rem\">Gợi ý: <span class=\"code\">${escapeHtml(state.question.hint)}</span></div>`"
       ],
-      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)",
+      "anchor": "questionArea.innerHTML = `<div class=\"spelling\"><input id=\"spelling-input\" data-input=\"${v"
     },
     {
       "id": 9,
       "file": "src/app/app/learn-view.js",
-      "anchor": "questionArea.innerHTML = '';",
       "classification": "constant",
       "sources": "empty string",
       "trust": "constant",
       "verification": "static: empty string",
       "interpolations": [],
-      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)",
+      "anchor": "questionArea.innerHTML = '';"
     },
     {
       "id": 10,
       "file": "src/app/app/learn-view.js",
-      "anchor": "questionArea.innerHTML = `<div class=\"options\" role=\"group\" aria-label=\"${optionsLabel}\">$",
       "classification": "escaped",
       "sources": "answer options: option.id and option.text escaped",
       "trust": "shipped-data",
       "verification": "runtime: browser-sec01-learn-hostile.cjs (multiple-choice option labels carry a hostile shipped meaning as text; no element, handler or dialog; negative control fails)",
-      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)",
+      "anchor": "questionArea.innerHTML = `<div class=\"options\" role=\"group\" aria-label=\"${optionsLabel}\">$"
     },
     {
       "id": 11,
       "file": "src/app/app/learn-view.js",
-      "anchor": "area.innerHTML = ambiguousPanelMarkup(state.answerResult.given);",
       "classification": "escaped",
       "sources": "ambiguousPanelMarkup: learner text escaped",
       "trust": "learner-typed",
       "verification": "runtime: browser-sec01-ambiguous-hostile.cjs (learner-typed hostile text reaches the ambiguity panel through the typed-answer path and is shown as text; negative control fails)",
-      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)",
+      "anchor": "area.innerHTML = ambiguousPanelMarkup(state.answerResult.given);"
     },
     {
       "id": 12,
       "file": "src/app/app/learn-view.js",
-      "anchor": "container.querySelector('#feedback-area').innerHTML = `<div class=\"feedback ${correct ? 'c",
       "classification": "escaped",
       "sources": "feedback: word, meaning, answer, examples via exampleHtml and metadata (escaped)",
       "trust": "shipped-data",
       "verification": "runtime: browser-sec01-learn-hostile.cjs (feedback quotes a hostile shipped answer as text; negative control fails)",
-      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)",
+      "anchor": "container.querySelector('#feedback-area').innerHTML = `<div class=\"feedback ${correct ? 'c"
     },
     {
       "id": 13,
       "file": "src/app/app/learn-view.js",
-      "anchor": "container.querySelector('#feedback-area').innerHTML = `<div class=\"feedback ${result.corre",
       "classification": "escaped",
       "sources": "matching result rows: word and meaning escaped",
       "trust": "shipped-data",
       "verification": "runtime: tests/browser-sec01-match-hostile.cjs builds a four-pair board (the real isUnambiguousMatchGroup predicate selects it) with a hostile B2 meaning, pairs every tile, and reads the feedback rows. Negative control: escapeHtml disabled in the served copy; the suite fails with 'a payload executed'.",
-      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)",
+      "anchor": "container.querySelector('#feedback-area').innerHTML = `<div class=\"feedback ${result.corre"
     },
     {
       "id": 14,
       "file": "src/app/app/learn-view.js",
-      "anchor": "container.innerHTML = `<div class=\"summary\">",
       "classification": "escaped",
       "sources": "session summary: mode label escaped; badges escaped; counts numeric",
       "trust": "constant",
@@ -229,36 +228,36 @@
         "exerciseRows",
         "exerciseRows ? `<details class=\"summary-breakdown\"><summary>Dạng bài trong phiên</summary><ul>${exerciseRows}</ul></details>` : ''"
       ],
-      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)"
+      "note": "Moved from src/app/app/main.js to src/app/app/learn-view.js (createLearnView)",
+      "anchor": "container.innerHTML = `<div class=\"summary\">"
     },
     {
       "id": 1,
       "file": "src/app/app/main.js",
-      "anchor": "root.innerHTML = `<main class=\"layout\" style=\"display:block\"><div class=\"error\"><strong>Kh",
       "classification": "escaped",
       "sources": "error.message (escaped)",
       "trust": "constant",
       "verification": "static: shell constants, icons and counts; no data string interpolated",
       "interpolations": [
         "escapeHtml(error.message)"
-      ]
+      ],
+      "anchor": "root.innerHTML = `<main class=\"layout\" style=\"display:block\"><div class=\"error\"><strong>Kh"
     },
     {
       "id": 18,
       "file": "src/app/app/phrase-view.js",
-      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Kho cụm từ nằm tron",
       "classification": "escaped",
       "sources": "phrase bank error text escaped",
       "trust": "constant",
       "verification": "static: fixed copy; counts numeric",
       "interpolations": [
         "escapeHtml(data.bankError)"
-      ]
+      ],
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Kho cụm từ nằm tron"
     },
     {
       "id": 19,
       "file": "src/app/app/phrase-view.js",
-      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Phrasal verbs, thàn",
       "classification": "escaped",
       "sources": "phrase page: type and level labels escaped; mini-stats numeric",
       "trust": "constant",
@@ -285,21 +284,21 @@
         "escapeHtml(selectedCefrLevels(cefrSelection).length ? (language === 'en' ? `CEFR filter: ${selectedCefrLevels(cefrSelection).join(', ')} · ${cefrPool.length}/${phrases.length} phrases in scope${cefrHidden ? ` · ${cefrHidden} hidden by the level filter` : ''}. Each phrase uses its own level, never the level of a word inside it.` : `Bộ lọc CEFR: ${selectedCefrLevels(cefrSelection).join(', ')} · ${cefrPool.length}/${phrases.length} cụm trong phạm vi${cefrHidden ? ` · ${cefrHidden} cụm bị bộ lọc mức ẩn` : ''}. Mỗi cụm dùng đúng mức của chính nó, không lấy mức của một từ bên trong.`) : format.phraseCefrEmptyMessage())",
         "value",
         "label"
-      ]
+      ],
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cụm từ</h1><p>Phrasal verbs, thàn"
     },
     {
       "id": 20,
       "file": "src/app/app/phrase-view.js",
-      "anchor": "results.innerHTML = found.length",
       "classification": "escaped",
       "sources": "phrase results: phrase, type, meaning, state escaped",
       "trust": "shipped-data",
-      "verification": "runtime: tests/browser-sec01-phrase-hostile.cjs serves a copy whose B2 phrase P004 has hostile text in phrase, meaning, usage and pattern, drives the phrase search results, and checks the payload is inert and quoted as text. The same suite covers sinks 22 and 23 with the same fixture; its negative control (escapeHtml disabled) fails with 'a payload executed'."
+      "verification": "runtime: tests/browser-sec01-phrase-hostile.cjs serves a copy whose B2 phrase P004 has hostile text in phrase, meaning, usage and pattern, drives the phrase search results, and checks the payload is inert and quoted as text. The same suite covers sinks 22 and 23 with the same fixture; its negative control (escapeHtml disabled) fails with 'a payload executed'.",
+      "anchor": "results.innerHTML = found.length"
     },
     {
       "id": 21,
       "file": "src/app/app/phrase-view.js",
-      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Kết thúc luyện cụm từ</h1><p>Chỉ ",
       "classification": "numeric",
       "sources": "phrase practice summary: counts and percentages only",
       "trust": "numeric",
@@ -313,30 +312,30 @@
         "miniStat(phraseStats(live.progress, data.phrases).practiced, 'Cụm đã từng luyện')",
         "value",
         "label"
-      ]
-    },
-    {
-      "id": 22,
-      "file": "src/app/app/phrase-view.js",
-      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Luyện cụm từ</h1><p><span class=\"",
-      "classification": "escaped",
-      "sources": "phrase learn view: type, tag, phrase, meaning, usage, pattern escaped",
-      "trust": "shipped-data",
-      "verification": "runtime: tests/browser-sec01-phrase-hostile.cjs serves a copy with a hostile B2 phrase (P004) and drives the phrase search results. Negative control: escapeHtml disabled in the served copy; the suite fails with 'a payload executed'."
+      ],
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Kết thúc luyện cụm từ</h1><p>Chỉ "
     },
     {
       "id": 23,
       "file": "src/app/app/phrase-view.js",
-      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Luyện cụm từ</h1><p><span class=\"",
+      "classification": "escaped",
+      "sources": "phrase learn view: type, tag, phrase, meaning, usage, pattern escaped",
+      "trust": "shipped-data",
+      "verification": "runtime: tests/browser-sec01-phrase-hostile.cjs serves a copy with a hostile B2 phrase (P004) and drives the phrase search results. Negative control: escapeHtml disabled in the served copy; the suite fails with 'a payload executed'.",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Luyện cụm từ</h1><p><span class=\""
+    },
+    {
+      "id": 35,
+      "file": "src/app/app/phrase-view.js",
       "classification": "escaped",
       "sources": "phrase recall: prompt, options, answer, metadata escaped",
       "trust": "shipped-data",
-      "verification": "runtime: tests/browser-sec01-phrase-hostile.cjs drives the phrase practice start (first look and recall) with the same hostile phrase; every other phrase is seeded as practised so the session is deterministic. Covered by the same negative control."
+      "verification": "runtime: tests/browser-sec01-phrase-hostile.cjs drives the phrase practice start (first look and recall) with the same hostile phrase; every other phrase is seeded as practised so the session is deterministic. Covered by the same negative control.",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Luyện cụm từ</h1><p><span class=\""
     },
     {
       "id": 16,
       "file": "src/app/app/search-view.js",
-      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tra cứu từ vựng</h1><p>Tìm theo t",
       "classification": "escaped",
       "sources": "lookup page: fixed copy, counts, CEFR labels, positions escaped; the view moved to search-view.js, where the stable collections and live bindings are read through data and live",
       "trust": "constant",
@@ -355,30 +354,30 @@
         "positions.map(pos => `<option value=\"${escapeHtml(pos)}\">${escapeHtml(pos)}</option>`).join('')",
         "live.prefs.lookupCefrNarrow ? 'checked' : ''",
         "live.language === 'en' ? 'Narrow to selected CEFR levels' : 'Chỉ hiện các mức CEFR đang chọn'"
-      ]
+      ],
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tra cứu từ vựng</h1><p>Tìm theo t"
     },
     {
       "id": 17,
       "file": "src/app/app/search-view.js",
-      "anchor": "results.innerHTML = matches.length ? `<p class=\"results-meta\" role=\"status\" aria-live=\"pol",
       "classification": "escaped",
       "sources": "lookup results: highlightMatch escapes each segment; gloss via cefrBadgeHtml escaped",
       "trust": "shipped-data",
-      "verification": "runtime: browser-hostile-input.cjs (vocabulary search, hostile shipped meaning and seven hostile queries; negative control fails)"
+      "verification": "runtime: browser-hostile-input.cjs (vocabulary search, hostile shipped meaning and seven hostile queries; negative control fails)",
+      "anchor": "results.innerHTML = matches.length ? `<p class=\"results-meta\" role=\"status\" aria-live=\"pol"
     },
     {
       "id": 24,
       "file": "src/app/app/settings-view.js",
-      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ ",
       "classification": "escaped",
       "sources": "settings: entry word/pos/meaning/id escaped; theme and session options constant",
       "trust": "shipped-data",
-      "verification": "runtime: browser-sec01-learn-hostile.cjs (settings flagged-word list carries a hostile shipped meaning as text; negative control fails)"
+      "verification": "runtime: browser-sec01-learn-hostile.cjs (settings flagged-word list carries a hostile shipped meaning as text; negative control fails)",
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ "
     },
     {
       "id": 2,
       "file": "src/app/app/shell-view.js",
-      "anchor": "root.innerHTML = `",
       "classification": "constant",
       "sources": "shell markup: icon/nav constants, counts (numbers), booleans",
       "trust": "constant",
@@ -423,12 +422,12 @@
         "count === null ? '' : `<span class=\"nav-count\">${count}</span>`",
         "value"
       ],
-      "note": "Moved from src/app/app/main.js to src/app/app/shell-view.js (renderShellView). The id is kept for cross-references; the array follows the inventory order (app files, then exam files)."
+      "note": "Moved from src/app/app/main.js to src/app/app/shell-view.js (renderShellView). The id is kept for cross-references; the array follows the inventory order (app files, then exam files).",
+      "anchor": "root.innerHTML = `"
     },
     {
       "id": 3,
       "file": "src/app/app/study-config-view.js",
-      "anchor": "if (configHost) configHost.innerHTML = studyConfigMarkup({ prefix });",
       "classification": "escaped",
       "sources": "studyConfigMarkup: group labels (escaped), counts, fixed prefix",
       "trust": "constant",
@@ -460,12 +459,12 @@
         "minutes",
         "compact ? '' : ''"
       ],
-      "note": "Moved from src/app/app/main.js to src/app/app/study-config-view.js (createStudyConfigView). The id is kept for cross-references; the site is unchanged apart from its file and position."
+      "note": "Moved from src/app/app/main.js to src/app/app/study-config-view.js (createStudyConfigView). The id is kept for cross-references; the site is unchanged apart from its file and position.",
+      "anchor": "if (configHost) configHost.innerHTML = studyConfigMarkup({ prefix });"
     },
     {
       "id": 4,
       "file": "src/app/app/study-config-view.js",
-      "anchor": "if (effectiveHost) effectiveHost.innerHTML = configEffectiveMarkup();",
       "classification": "escaped",
       "sources": "configEffectiveMarkup: labels escaped, counts, formatted clock",
       "trust": "constant",
@@ -479,12 +478,12 @@
         "formatClock(sessionTimeLimit(state.studyConfig.size, state.studyConfig))",
         "state.studyConfig.timed ? `Bấm giờ · ${formatClock(sessionTimeLimit(state.studyConfig.size, state.studyConfig))}` : 'Không bấm giờ'"
       ],
-      "note": "Moved from src/app/app/main.js to src/app/app/study-config-view.js (createStudyConfigView). The id is kept for cross-references; the site is unchanged apart from its file and position."
+      "note": "Moved from src/app/app/main.js to src/app/app/study-config-view.js (createStudyConfigView). The id is kept for cross-references; the site is unchanged apart from its file and position.",
+      "anchor": "if (effectiveHost) effectiveHost.innerHTML = configEffectiveMarkup();"
     },
     {
       "id": 5,
       "file": "src/app/app/study-config-view.js",
-      "anchor": "summaryHost.innerHTML = summary.html;",
       "classification": "escaped",
       "sources": "prioritySummaryMarkup.html: cefrEmptyMessage escaped; other fields numeric or constant",
       "trust": "numeric",
@@ -504,50 +503,50 @@
         "formatClock(limit)",
         "config.timed ? `<span>Giới hạn ${formatClock(limit)}</span>` : ''"
       ],
-      "note": "Moved from src/app/app/main.js to src/app/app/study-config-view.js (createStudyConfigView). The id is kept for cross-references; the site is unchanged apart from its file and position."
+      "note": "Moved from src/app/app/main.js to src/app/app/study-config-view.js (createStudyConfigView). The id is kept for cross-references; the site is unchanged apart from its file and position.",
+      "anchor": "summaryHost.innerHTML = summary.html;"
     },
     {
       "id": 25,
       "file": "src/app/exam/exam-view.js",
-      "anchor": "container.innerHTML = '<div class=\"loading\" role=\"status\" aria-live=\"polite\"><p>Đang mở kh",
       "classification": "constant",
       "sources": "loading message",
       "trust": "constant",
       "verification": "static: loading message",
-      "interpolations": []
+      "interpolations": [],
+      "anchor": "container.innerHTML = '<div class=\"loading\" role=\"status\" aria-live=\"polite\"><p>Đang mở kh"
     },
     {
       "id": 26,
       "file": "src/app/exam/exam-view.js",
-      "anchor": "if (container.isConnected && isView('exams')) container.innerHTML = `<section class=\"exam-",
       "classification": "escaped",
       "sources": "exam load error: error.message escaped",
       "note": "anchor rewritten by the exam-view extraction (view/language guard now isView()/isEnglish()); classification re-read 2026-12-04, unchanged",
       "trust": "error-message",
-      "verification": "runtime: tests/browser-sec01-exam-error-hostile.cjs serves a copy whose last paper id contains HTML. The loader's id check (archive.js) rejects it with a fixed message and the warning renders inert. Negative control: the id check is removed and escapeHtml disabled in the served copy; the suite fails with 'a payload executed'."
+      "verification": "runtime: tests/browser-sec01-exam-error-hostile.cjs serves a copy whose last paper id contains HTML. The loader's id check (archive.js) rejects it with a fixed message and the warning renders inert. Negative control: the id check is removed and escapeHtml disabled in the served copy; the suite fails with 'a payload executed'.",
+      "anchor": "if (container.isConnected && isView('exams')) container.innerHTML = `<section class=\"exam-"
     },
     {
-      "id": 27,
+      "id": 36,
       "file": "src/app/exam/exam-view.js",
-      "anchor": "container.innerHTML = `",
       "classification": "escaped",
       "sources": "exam archive shell: province escaped; years numeric; fixed copy",
       "trust": "shipped-data",
-      "verification": "runtime: browser-exam-hostile.cjs (province select option carries an attribute-breakout payload; negative control fails)"
+      "verification": "runtime: browser-exam-hostile.cjs (province select option carries an attribute-breakout payload; negative control fails)",
+      "anchor": "container.innerHTML = `"
     },
     {
       "id": 28,
       "file": "src/app/exam/exam-view.js",
-      "anchor": "list.innerHTML = visible.length ? visible.map(record => {",
       "classification": "escaped",
       "sources": "exam card list: province, unit, answer label, quality, id escaped",
       "trust": "shipped-data",
-      "verification": "runtime: browser-exam-hostile.cjs (card list: unit label, note and answer text carry payloads; negative control fails)"
+      "verification": "runtime: browser-exam-hostile.cjs (card list: unit label, note and answer text carry payloads; negative control fails)",
+      "anchor": "list.innerHTML = visible.length ? visible.map(record => {"
     },
     {
       "id": 29,
       "file": "src/app/exam/exam-view.js",
-      "anchor": "pagination.innerHTML = pages > 1 ? `<button class=\"btn small\" data-exam-page=\"${page - 1}\"",
       "classification": "numeric",
       "sources": "pagination: page numbers and fixed labels",
       "trust": "numeric",
@@ -559,30 +558,261 @@
         "pages",
         "page + 1",
         "page >= pages ? 'disabled' : ''"
-      ]
+      ],
+      "anchor": "pagination.innerHTML = pages > 1 ? `<button class=\"btn small\" data-exam-page=\"${page - 1}\""
     },
     {
-      "id": 30,
+      "id": 37,
       "file": "src/app/exam/exam-view.js",
-      "anchor": "container.innerHTML = `<div class=\"empty\"><strong>${isEnglish() ? 'Exam not found' : 'Khôn",
       "classification": "constant",
       "sources": "not-found message (fixed copy)",
       "note": "anchor rewritten by the exam-view extraction (view/language guard now isView()/isEnglish()); classification re-read 2026-12-04, unchanged",
       "trust": "constant",
       "verification": "static: fixed copy",
-      "interpolations": [
-        "isEnglish() ? 'Exam not found' : 'Không tìm thấy bản chép'",
-        "isEnglish() ? 'Back to archive' : 'Về kho đề'"
-      ]
+      "interpolations": [],
+      "anchor": "container.innerHTML = '<div class=\"loading\" role=\"status\" aria-live=\"polite\"><p>Đang mở bả"
     },
     {
-      "id": 31,
       "file": "src/app/exam/exam-view.js",
-      "anchor": "container.innerHTML = `",
+      "classification": "constant",
+      "sources": "exam detail loading placeholder: a single-quoted string literal with no interpolation at all",
+      "trust": "constant-literal",
+      "verification": "static: literal contains no ${} expression, so no data can reach the parser",
+      "id": 38,
+      "interpolations": [
+        "escapeHtml(error.message)"
+      ],
+      "anchor": "container.innerHTML = `<section class=\"exam-warning\" role=\"alert\"><h1>Không thể mở bản ché"
+    },
+    {
+      "id": 30,
+      "file": "src/app/exam/exam-view.js",
       "classification": "escaped",
       "sources": "exam detail: record metadata escaped; Markdown via renderExamMarkdown (escapes text, code, inline); practice panel numeric/constant",
       "trust": "shipped-data",
-      "verification": "runtime: browser-exam-hostile.cjs (detail Markdown carries HTML, image, and javascript: link payloads; negative control fails)"
+      "verification": "runtime: browser-exam-hostile.cjs (detail Markdown carries HTML, image, and javascript: link payloads; negative control fails)",
+      "anchor": "container.innerHTML = `<div class=\"empty\"><strong>${isEnglish() ? 'Exam not found' : 'Khôn"
+    },
+    {
+      "file": "src/app/exam/exam-view.js",
+      "classification": "escaped",
+      "sources": "exam detail load failure: the only interpolation is escapeHtml(error.message); the surrounding headings and explanation are literals",
+      "trust": "constant-literal",
+      "verification": "static: message is an escapeHtml() result, the same treatment the sibling catalogue-failure site above uses; no raw data reaches the markup",
+      "id": 39,
+      "interpolations": [
+        "record.year",
+        "record.year + 1",
+        "escapeHtml(record.province)",
+        "escapeHtml(record.unitLabel)",
+        "isEnglish() ? 'Stored transcription; completeness against the original is unverified.' : 'Bản chép hiện có; chưa xác minh tính đầy đủ so với nguồn gốc.'",
+        "isEnglish() ? 'Archive' : 'Về kho đề'",
+        "isEnglish() ? 'Navigate between papers' : 'Điều hướng giữa các bản chép'",
+        "escapeHtml(previousPaper?.id || '')",
+        "previousPaper ? '' : 'disabled'",
+        "escapeHtml(previousPaper.province)",
+        "previousPaper.year",
+        "previousPaper ? `${escapeHtml(previousPaper.province)} · ${previousPaper.year}` : (isEnglish() ? 'Previous' : 'Bài trước')",
+        "escapeHtml(nextPaper?.id || '')",
+        "nextPaper ? '' : 'disabled'",
+        "escapeHtml(nextPaper.province)",
+        "nextPaper.year",
+        "nextPaper ? `${escapeHtml(nextPaper.province)} · ${nextPaper.year}` : (isEnglish() ? 'Next' : 'Bài sau')",
+        "isEnglish() ? 'Transcription limitations' : 'Giới hạn của bản chép'",
+        "escapeHtml(record.note)",
+        "isEnglish() ? 'The reader preserves the stored Markdown. Source answer material may be present. Listening audio is not embedded.' : 'Trang đọc giữ nguyên Markdown đã lưu. Nguồn có thể chứa đáp án. Audio nghe không được nhúng.'",
+        "renderExamPractice(record, questions, practiceSession, review)",
+        "isEnglish() ? 'Source & data state' : 'Nguồn và trạng thái dữ liệu'",
+        "review ? 'exam-pill-warning' : 'exam-pill-neutral'",
+        "escapeHtml(record.quality)",
+        "escapeHtml(record.answers)",
+        "escapeHtml(record.source)",
+        "isEnglish() ? 'Open reposted source (network required)' : 'Mở trang đăng lại (cần kết nối mạng)'",
+        "escapeHtml(asset.label || asset.type.toUpperCase())",
+        "escapeHtml(asset.sha256)",
+        "record.assets.map(asset => `<li>${escapeHtml(asset.label || asset.type.toUpperCase())} · SHA-256 <code>${escapeHtml(asset.sha256)}</code></li>`).join('')",
+        "isEnglish() ? 'Full stored transcription (may contain source answers)' : 'Bản chép lưu trữ đầy đủ hiện có (có thể chứa đáp án nguồn)'",
+        "isEnglish() ? 'Exam transcription' : 'Bản chép đề thi'",
+        "rendered.html",
+        "L('Chỉ chấm những câu thực sự chấm được', 'Only items that can actually be scored are scored')",
+        "L(noteVi, noteEn)",
+        "L('Cảnh báo nguồn HTML/OCR:', 'HTML/OCR source caution:')",
+        "L('Đề này được phục dựng từ nguồn HTML/OCR nên có thể còn nhiễu định dạng; các câu có khóa dùng được vẫn chấm được kèm nhãn độ tin cậy LOW / VERY_LOW, các câu còn lại chỉ đọc và tự đánh giá.', 'Reconstructed from HTML/OCR source with potential layout noise; items with a usable key are still scored with LOW / VERY_LOW confidence, the rest are read-and-self-assess only.')",
+        "L('Lưu ý thiếu hình/biểu đồ gốc:', 'Missing original figure/diagram:')",
+        "L('Bản lưu trữ không có tệp hình nào. Các câu cần hình/biểu đồ được gắn nhãn \"không chấm\" kèm lý do và không bị chấm đoán.', 'The archive holds no image files. Items that need a picture/diagram are labelled \"not scored\" with the reason and are never graded by guessing.')",
+        "L('Không phát hiện cấu trúc câu hỏi đủ tin cậy', 'No reliable question structure detected')",
+        "L('Văn bản đã lưu vẫn đọc được bên dưới; không đoán ranh giới câu hỏi.', 'The stored text remains readable below; question boundaries are not guessed.')",
+        "scorableCount",
+        "questions.length",
+        "L('câu chấm được trên đề này (trắc nghiệm, tự luận ngắn, biến đổi câu và nghe qua transcript). ' + (ungradeableCount ? ungradeableCount + ' câu còn lại được miễn tính vào mẫu số điểm khách quan (tự luận mở kèm Rubric 4 tiêu chí tham khảo, thiếu hình/audio gốc hoặc khuyết cấu trúc OCR).' : ''), 'of this paper\\'s items can be scored (choices, short answers, sentence transformations and transcript listening). ' + (ungradeableCount ? ungradeableCount + ' remaining items are formally exempt from the objective score denominator (open-ended essays with advisory 4-criterion rubrics, missing picture/audio or OCR structural defects).' : ''))",
+        "L('Không bấm giờ · Điểm ứng dụng tạm tính, không phải điểm chính thức', 'Untimed · Provisional app score, not official')",
+        "L('Bắt đầu luyện có chấm điểm', 'Start scored practice')",
+        "s.percentage",
+        "s.scale10",
+        "s.gradedPercentage",
+        "L('Kết quả luyện đề (tạm tính)', 'Provisional practice result')",
+        "s.earnedPoints",
+        "s.denominator",
+        "pct",
+        "L('Thang 10', 'Scale 10')",
+        "scale10",
+        "L(`điểm trên ${s.denominator} câu chấm được — <b>${pct}</b> (${L('Thang 10', 'Scale 10')}: <b>${scale10}</b>)`, `points over ${s.denominator} scorable items — <b>${pct}</b> (scale 10: <b>${scale10}</b>)`)",
+        "s.scorableTotal",
+        "s.total",
+        "s.coveragePercentage === null ? '—' : s.coveragePercentage + '%'",
+        "s.ungradeable",
+        "L(`Tỷ lệ chấm được của đề: ${s.scorableTotal}/${s.total} câu (${s.coveragePercentage === null ? '—' : s.coveragePercentage + '%'}); ${s.ungradeable} câu không chấm được.`, `Paper scorable rate: ${s.scorableTotal}/${s.total} items (${s.coveragePercentage === null ? '—' : s.coveragePercentage + '%'}); ${s.ungradeable} items cannot be scored.`)",
+        "s.answered",
+        "s.answeredScorable",
+        "s.answeredUngradeable",
+        "s.completionPercentage === null ? '—' : s.completionPercentage + '%'",
+        "L(`Đã trả lời ${s.answered} câu (${s.answeredScorable} câu chấm được · ${s.answeredUngradeable} câu không chấm được); đã hoàn thành ${s.answeredScorable}/${s.scorableTotal} câu chấm được (${s.completionPercentage === null ? '—' : s.completionPercentage + '%'}).`, `Answered ${s.answered} items (${s.answeredScorable} scorable · ${s.answeredUngradeable} not scorable); completed ${s.answeredScorable}/${s.scorableTotal} scorable items (${s.completionPercentage === null ? '—' : s.completionPercentage + '%'}).`)",
+        "s.invalidResponses",
+        "s.invalidResponses ? L(`${s.invalidResponses} phản hồi không đọc được (sai dạng dữ liệu) nên không được chấm; hãy chọn lại đáp án cho câu đó. `, `${s.invalidResponses} responses could not be read (wrong data shape) and were not graded; re-select those answers. `) : ''",
+        "s.graded",
+        "ansPct",
+        "s.correct",
+        "s.partial",
+        "s.incorrect",
+        "s.incorrectInferred",
+        "L(`Chấm điểm trên ${s.graded} câu đã chấm: ${s.earnedPoints}/${s.graded} — ${ansPct} (đúng ${s.correct} · đạt một phần ${s.partial} · sai ${s.incorrect}, trong đó ${s.incorrectInferred} câu chỉ khác đáp án suy luận).`, `Graded ${s.graded} items: ${s.earnedPoints}/${s.graded} — ${ansPct} (${s.correct} correct · ${s.partial} partial · ${s.incorrect} incorrect, ${s.incorrectInferred} of them differing from an inferred key only).`)",
+        "status",
+        "L('Điểm ứng dụng tạm tính, KHÔNG phải điểm thi chính thức.', 'Provisional application score, NOT an official exam score.')",
+        "session.resultSaved === false ? L('Chưa lưu được vào thiết bị; hãy xuất kết quả trước khi đóng trang.', 'Could not save to this device; export before closing.') : L('Đã lưu trong lịch sử luyện đề trên thiết bị.', 'Saved in on-device exam history.')",
+        "id",
+        "v",
+        "label",
+        "[[s.denominator, L('Mẫu số (câu chấm được)', 'Denominator (scorable)'), 'exam-practice-denominator-count'], [s.total, L('Tổng mục', 'Total items'), 'exam-practice-total-count'], [s.ungradeable, L('Không chấm được', 'Not scorable'), 'exam-practice-ungradeable-count'], [s.answered, L('Đã trả lời', 'Answered'), 'exam-practice-answered-count'], [s.answeredScorable, L('Trả lời câu chấm được', 'Answered scorable'), 'exam-practice-answered-scorable-count'], [s.answeredUngradeable, L('Trả lời câu không chấm được', 'Answered ungradeable'), 'exam-practice-answered-ungradeable-count'], [s.graded, L('Đã chấm phản hồi', 'Graded responses'), 'exam-practice-graded-count'], [s.correct, L('Đúng', 'Correct'), 'exam-practice-correct-count'], [s.partial, L('Đạt một phần', 'Partial'), 'exam-practice-partial-count'], [s.incorrect, L('Sai', 'Incorrect'), 'exam-practice-incorrect-count'], [s.incorrectInferred, L('Sai so với đáp án suy luận', 'Incorrect vs inferred key'), 'exam-practice-incorrect-inferred-count'], [s.provisional, L('Tạm tính', 'Provisional'), 'exam-practice-provisional-count'], [s.unanswered, L('Chưa trả lời (câu chấm được)', 'Unanswered (scorable)'), 'exam-practice-unanswered-count'], [s.unanswerable, L('Không thể trả lời (thiếu ngữ liệu/khóa)', 'Not answerable (no stimulus/key)'), 'exam-practice-unanswerable-count']].map(([v, label, id]) => `<div class=\"exam-practice-summary-card\"><strong id=\"${id}\">${v}</strong><span>${label}</span></div>`).join('')",
+        "s.confidence?.HIGH || 0",
+        "s.confidence?.MEDIUM || 0",
+        "s.confidence?.LOW || 0",
+        "s.confidence?.VERY_LOW || 0",
+        "L('Miễn chấm — Tự luận mở', 'Exempt — Open-ended essay')",
+        "s.exemptionCategories?.open_ended_writing_or_speaking || 0",
+        "L('Miễn chấm — Thiếu hình/audio', 'Exempt — Missing stimulus')",
+        "s.exemptionCategories?.missing_stimulus || 0",
+        "L('Miễn chấm — Khuyết cấu trúc OCR', 'Exempt — OCR structural defect')",
+        "s.exemptionCategories?.structural_transcription_defect || 0",
+        "s.ungradeable > 0 ? `<div class=\"exam-breakdown-strip\" id=\"exam-exemption-breakdown\"><span class=\"exam-confidence-badge exam-confidence-LOW\">${L('Miễn chấm — Tự luận mở', 'Exempt — Open-ended essay')}: ${s.exemptionCategories?.open_ended_writing_or_speaking || 0}</span><span class=\"exam-confidence-badge exam-confidence-LOW\">${L('Miễn chấm — Thiếu hình/audio', 'Exempt — Missing stimulus')}: ${s.exemptionCategories?.missing_stimulus || 0}</span><span class=\"exam-confidence-badge exam-confidence-VERY_LOW\">${L('Miễn chấm — Khuyết cấu trúc OCR', 'Exempt — OCR structural defect')}: ${s.exemptionCategories?.structural_transcription_defect || 0}</span></div>` : ''",
+        "L('Xem lại từng câu & độ tin cậy', 'Review items & confidence')",
+        "L('Tải kết quả JSON', 'Download result JSON')",
+        "L('Làm lại', 'Restart')",
+        "examVerdictLabel(grade, question)",
+        "grade.earnedCredit",
+        "grade.confidence",
+        "examSourceStatusLabel(grade.sourceStatus)",
+        "examCandidateLabel(question, key)",
+        "key.confidence || 'LOW'",
+        "examSourceStatusLabel(key.sourceStatus)",
+        "index",
+        "L('Câu', 'Q')",
+        "question.number",
+        "escapeHtml(question.section || '')",
+        "escapeHtml(response)",
+        "escapeHtml(prov)",
+        "pill === 'correct' ? 'exam-pill-success' : pill === 'partial' || pill === 'provisional' ? 'exam-pill-warning' : pill === 'incorrect' ? 'exam-pill-danger' : 'exam-pill-neutral'",
+        "escapeHtml(pillText)",
+        "submitted ? L('Xem lại bài nộp & độ tin cậy từng câu', 'Review submission & item confidence') : L('Xem lại trước khi nộp', 'Review before submitting')",
+        "L('Đáp án cụ thể chỉ hiển thị sau khi nộp bài.', 'Exact answer keys are shown only after submission.')",
+        "rows",
+        "submitted ? L('Về tóm tắt', 'Back to summary') : L('Về câu hỏi', 'Back to question')",
+        "L('Nộp bài', 'Submit Exam')",
+        "submitted ? '' : `<button class=\"btn primary\" id=\"exam-submit\">${L('Nộp bài', 'Submit Exam')}</button>`",
+        "L('Mở Transcript bài nghe (Fallback thay thế tệp âm thanh gốc)', 'Open listening transcript (audio fallback)')",
+        "L('Kho đề offline không kèm tệp âm thanh MP3 gốc; dùng transcript nguồn bên dưới để trả lời (độ tin cậy chấm điểm giảm xuống LOW).', 'Audio is not bundled offline; use the source transcript below (scoring confidence capped at LOW).')",
+        "escapeHtml(transcript)",
+        "L('Đề gốc không kèm tệp âm thanh lẫn transcript gỡ băng. Câu này gắn nhãn incomplete_stimulus (VERY_LOW) và được miễn chấm điểm khách quan (không đoán đáp án).', 'Neither audio nor transcript is bundled. Labeled incomplete_stimulus (VERY_LOW) and formally exempt from objective scoring (no answer is guessed).')",
+        "L('Không tính vào mẫu số điểm:', 'Excluded from score denominator:')",
+        "escapeHtml(ungradeableReasons[key?.ungradeableReason || grade?.ungradeableReason] || L('Không có đáp án dùng được cho câu này.', 'No usable answer for this item.'))",
+        "spec.minWords",
+        "spec.maxWords",
+        "L(`Miễn tính vào mẫu số điểm khách quan · Bảng tự đánh giá tham khảo theo Rubric 4 tiêu chí (${spec.minWords}–${spec.maxWords} từ): Đáp ứng yêu cầu đề (30%) · Bố cục & mạch lạc (25%) · Từ vựng (25%) · Ngữ pháp (20%).`, `Formally exempt from objective score denominator · Advisory 4-criterion self-review rubric (${spec.minWords}–${spec.maxWords} words): Task (30%) · Coherence (25%) · Lexis (25%) · Grammar (20%).`)",
+        "L('Lựa chọn từ bản chép', 'Choices from the transcription')",
+        "escapeHtml(option.id)",
+        "selected",
+        "submitted ? 'disabled' : ''",
+        "escapeHtml(option.label)",
+        "escapeHtml(option.text)",
+        "question.options.map(option => { const selected = question.responseType === 'multiple' ? Array.isArray(response) && response.includes(option.id) : response === option.id; return `<button class=\"exam-practice-option\" data-practice-choice=\"${escapeHtml(option.id)}\" aria-pressed=\"${selected}\" ${submitted ? 'disabled' : ''}><span class=\"exam-practice-option-label\">${escapeHtml(option.label)}.</span><span class=\"exam-question-source\">${escapeHtml(option.text)}</span></button>`; }).join('')",
+        "L('Câu trả lời của bạn', 'Your answer')",
+        "examIsEssayItem(question, key) ? 7 : 3",
+        "escapeHtml(typeof response === 'string' ? response : '')",
+        "grade.rubricEvaluation.wordCount",
+        "escapeHtml(L(`Tiêu chí Rubric (${grade.rubricEvaluation.wordCount} từ)`, `Rubric criterion (${grade.rubricEvaluation.wordCount} words)`))",
+        "escapeHtml(L('Điểm tạm tính', 'Provisional credit'))",
+        "escapeHtml(isEnglish() ? cs.labelEn : cs.labelVi)",
+        "cs.earned",
+        "cs.max",
+        "grade.rubricEvaluation.criteriaScores.map(cs => `<tr><td>${escapeHtml(isEnglish() ? cs.labelEn : cs.labelVi)}</td><td>${cs.earned} / ${cs.max}</td></tr>`).join('')",
+        "L('Đáp án tham chiếu của câu này là <strong>suy luận</strong>, chưa đối chiếu nguồn chính thức. Câu trả lời khác đáp án suy luận nên <strong>không được coi là sai chắc chắn</strong>; hãy dùng ô hiệu chỉnh bên dưới nếu bạn có căn cứ khác.', 'This item\\'s reference answer is an <strong>inference</strong> with no official cross-check. A response that differs from it is <strong>not a proven mistake</strong>; use the override field below if you have better evidence.')",
+        "inferredNote",
+        "examStatusLabel(grade.verificationStatus)",
+        "L('Tạm tính — không phải khóa chính thức', 'Provisional — not an official key')",
+        "grade.provisional ? ` · ${L('Tạm tính — không phải khóa chính thức', 'Provisional — not an official key')}` : ''",
+        "L('cần người chấm xem lại', 'needs human review')",
+        "grade.needsReview ? ` · ${L('cần người chấm xem lại', 'needs human review')}` : ''",
+        "examConfidenceBadgeMarkup(grade.confidence, grade.sourceStatus)",
+        "L('Đáp án / Rubric đối chiếu', 'Key / Rubric')",
+        "escapeHtml(examCandidateLabel(question, key))",
+        "L('Cơ sở & suy luận', 'Reasoning basis')",
+        "escapeHtml(grade.reasoning)",
+        "grade.reasoning ? `<p>${L('Cơ sở & suy luận', 'Reasoning basis')}: ${escapeHtml(grade.reasoning)}</p>` : ''",
+        "rubricTable",
+        "L('Nguồn định vị', 'Source locator')",
+        "escapeHtml(key?.sources?.[0]?.locator || record.id)",
+        "L('dòng', 'line')",
+        "question.sourceLine",
+        "escapeHtml(x)",
+        "(key?.limitations || []).map(x => `<p class=\"config-hint\">${escapeHtml(x)}</p>`).join('')",
+        "L('Xác nhận hoặc hiệu chỉnh đáp án / điểm câu này', 'Confirm or override key / credit')",
+        "corrLabel",
+        "escapeHtml(corrInputVal)",
+        "L('Tối đa 1000 ký tự cho mỗi đáp án hiệu chỉnh.', 'At most 1000 characters per corrected answer.')",
+        "L('Ghi chú nguồn/lý do', 'Source/reason note')",
+        "L('Hiệu chỉnh là do người học cung cấp trên máy này, không phải xác minh chính thức.', 'A correction is user-provided on this device, not official verification.')",
+        "escapeHtml(question.id)",
+        "L('Lưu hiệu chỉnh & tính lại', 'Save correction & recalculate')",
+        "L('Đáp án và đúng/sai chỉ hiển thị sau khi nộp.', 'Key and correctness feedback appear only after submission.')",
+        "i === index ? 'is-current' : ''",
+        "examPracticeQuestionAnswered(session, item) ? 'is-answered' : ''",
+        "i",
+        "item.number",
+        "i === index ? 'aria-current=\"step\"' : ''",
+        "summary.answered",
+        "L('đã trả lời', 'answered')",
+        "summary.unanswered",
+        "L('chưa trả lời', 'unanswered')",
+        "summary.total",
+        "L('mục', 'items')",
+        "L('chấm được (mẫu số)', 'scorable (denominator)')",
+        "ungradeableCount",
+        "L('miễn chấm / ngoài mẫu số', 'exempt / not scorable')",
+        "L('Câu nguồn', 'Source Q')",
+        "index + 1",
+        "examConfidenceBadgeMarkup(key?.confidence, key?.sourceStatus)",
+        "escapeHtml(question.prompt)",
+        "escapeHtml(question.instruction)",
+        "question.instruction ? `<p class=\"exam-question-instruction\">${escapeHtml(question.instruction)}</p>` : ''",
+        "notScorableMarkup",
+        "listeningFallbackMarkup",
+        "rubricHintMarkup",
+        "options",
+        "feedback",
+        "questionButtons",
+        "index === 0 ? 'disabled' : ''",
+        "L('Câu trước', 'Previous')",
+        "index >= questions.length - 1 ? 'disabled' : ''",
+        "L('Câu sau', 'Next')",
+        "L('Về tóm tắt', 'Back to summary')",
+        "L('Xem lại', 'Review')",
+        "submitted ? `<button class=\"btn\" id=\"exam-practice-back\">${L('Về tóm tắt', 'Back to summary')}</button>` : `<button class=\"btn\" id=\"exam-review-answers\">${L('Xem lại', 'Review')}</button><button class=\"btn primary\" id=\"exam-submit\">${L('Nộp bài', 'Submit Exam')}</button>`",
+        "L('Luyện tập & chấm điểm toàn đề', 'Full-paper scored practice')",
+        "ocrBanner",
+        "figureBanner",
+        "note",
+        "body"
+      ],
+      "anchor": "container.innerHTML = `"
     }
   ],
   "otherSinks": [
@@ -596,11 +826,11 @@
     }
   ],
   "verificationSummary": {
-    "innerHtmlSites": 31,
+    "innerHtmlSites": 33,
     "otherSinks": 1,
     "runtimeVerified": 16,
     "staticNotRuntime": 0,
-    "staticReasoned": 16,
-    "note": "runtimeVerified counts 15 innerHTML sites plus the 1 other sink (outerHTML): a browser test drives each with a hostile payload and checks inertness and text. Site 20 (phrase search results) is covered by the same phrase fixture as 22/23. staticReasoned (16): constant, numeric, or fixed-copy markup with no learner or stored text in it; these are NOT claimed as runtime-covered. staticNotRuntime (0): no data-derived sink is left unverified. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
+    "staticReasoned": 18,
+    "note": "runtimeVerified counts 15 innerHTML sites plus the 1 other sink (outerHTML): a browser test drives each with a hostile payload and checks inertness and text. staticReasoned (18): constant, numeric, or fixed-copy markup with no learner or stored text in it; these are NOT claimed as runtime-covered. The two newest static sites are the exam-detail loading placeholder (a literal with no interpolation) and the exam-detail load failure (whose only interpolation is escapeHtml(error.message)). staticNotRuntime (0): no data-derived sink is left unverified. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
   }
 }
