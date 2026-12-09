@@ -2,6 +2,9 @@
 
 ## Unreleased — hosted CI is green on the fixed tree
 
+Run **48217865431** on `4bd2114`: **17/17 jobs success**, the head that fixes the flaky A/A control
+(run 48201608732 had failed `checks` on a documentation-only commit for exactly that reason).
+
 Run **48195468673** on `2c85a71`: **17/17 jobs success**, with no cancelled job — the bounded install
 holds, and webkit shard 4, which had been killed at 6m13, passed in 5 minutes.
 

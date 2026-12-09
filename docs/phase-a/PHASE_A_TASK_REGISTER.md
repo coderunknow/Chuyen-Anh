@@ -14,6 +14,8 @@ next to.
 
 | Run | Head | Result |
 |---|---|---|
+| 48217865431 | `4bd2114` | **17/17 success** — the A/A flake fix; `checks` 7 m |
+| 48201608732 | `ca927fc` | `checks` failed on a documentation-only commit: the readiness gate re-measures every Node suite, and the A/A control in `perf-ab-node-parse.test.mjs` was flaky (D-13). The only red job in the run |
 | 48195468673 | `2c85a71` | **17/17 success** — the install fix holds: no job cancelled, webkit shard 4 (the one killed at 6m13 in 48107584148) passed in 5 m |
 | 48107584148 | `c9659dc` | 8/17; all nine failures and cancellations in `Install <engine> for Playwright`. `timeout … | tee` does not bound the attempt — the `apt-get` from `--with-deps` keeps the pipe open — so webkit shard 4 ran a 135 s attempt into the step's 6 m bound and was killed at 6m13 (D-11, second round) |
 | 48101032113 | `e5778cf` | 12/17; five **cancelled** in a 9 m job that had been given a 12 m install step (D-11, first round) |
