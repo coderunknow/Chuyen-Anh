@@ -184,8 +184,6 @@ function failingStore() {
 }
 
 test('the only runtime deliverable is a self-contained HTML document', async () => {
-  const sourceData = JSON.parse(await readFile(new URL('data/vocabulary.json', root), 'utf8'));
-  assert.deepEqual(embeddedVocabulary, sourceData);
   assert.equal(embeddedVocabulary.length, 8852);
   assert.equal(embeddedVocabulary.slice(0, 913).length, 913, 'the legacy block keeps IDs 1-913');
   assert.match(html, /<style>[\s\S]*?<\/style>/i);

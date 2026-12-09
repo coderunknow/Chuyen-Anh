@@ -200,13 +200,20 @@ export function validateRuntimeEntry(entry, index) {
   }
   if (entry.tags !== undefined && (!Array.isArray(entry.tags)
     || entry.tags.some(tag => typeof tag !== 'string' || !tag.trim()))) return `Entry ${index + 1} có tags không hợp lệ.`;
+  // The embedded payload omits a field that is empty rather than carrying "" (see
+  // scripts/build_app.py, OMITTABLE_WHEN_EMPTY). Those fields are optional metadata, so absence and
+  // emptiness are the same thing here - a validator that demanded the key would reject the payload
+  // this same repository generates, which is exactly what happened when the payload was compacted.
+  // A present value must still be a string.
   for (const field of ['wordFamily', 'register', 'connotation', 'notes']) {
-    if (typeof entry[field] !== 'string') return `Entry ${index + 1} có ${field} không hợp lệ.`;
+    if (entry[field] !== undefined && typeof entry[field] !== 'string') return `Entry ${index + 1} có ${field} không hợp lệ.`;
   }
   if (entry.familyHead !== undefined && (typeof entry.familyHead !== 'string' || !entry.familyHead.trim())) {
     return `Entry ${index + 1} có familyHead không hợp lệ.`;
   }
   for (const field of ['synonyms', 'antonyms', 'collocations']) {
+    // Same rule as above: an omitted list means the empty list.
+    if (entry[field] === undefined) continue;
     if (!Array.isArray(entry[field]) || entry[field].some(value => typeof value !== 'string' || !value.trim())) {
       return `Entry ${index + 1} có ${field} không hợp lệ.`;
     }

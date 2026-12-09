@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased — the page is 36% smaller and boots 35% faster
+
+The vocabulary block carried, in every sense, a part of speech and gloss that repeated the headword,
+a confidence that its evidence already implied, and two provenance fields (`sources`, `rationale`,
+3.2 MB and 1.2 MB) that no runtime code has ever read. Those repetitions were 8.5 MB of an 11.4 MB
+block.
+
+The build now emits only what differs from the default, and the loader restores the rest. Measured on
+the shipped page, same machine, cold process per sample, builds alternated from a seeded coin, 31
+samples a side:
+
+| | before | after | |
+|---|---|---|---|
+| page bytes | 23,894,490 | 15,305,411 | **−8,589,079 (−35.9%)** |
+| vocabulary block | 11,398,831 | 2,920,195 | **−8,478,636 (−74.4%)** |
+| boot (extract + parse + boot) | 297.87 ms | 191.47 ms | **−35.7%**, 95% CIs do not overlap |
+| — extract the data blocks | 36.52 ms | 19.63 ms | −46.2% |
+| — JSON.parse all three blocks | 111.77 ms | 64.54 ms | −42.3% |
+| — boot over the vocabulary | 148.32 ms | 104.97 ms | −29.2% |
+
+Four independent runs of the total: −34.7%, −34.8%, −35.7%, −35.7%, all with non-overlapping
+intervals; the A/A control on the same harness shifted −2.35% with overlapping intervals, so the
+effect is roughly fifteen times the noise floor. The deck is identical (6,841 headwords) and every
+CEFR count matches the recorded v1.0.0 snapshot exactly.
+
+The trade is only safe because it is proven: `tests/vocabulary_payload.test.mjs` restores the embedded
+document through the shipped code and compares all 8,928 senses field for field against
+`data/vocabulary.json`, and it checks the field allow-list against the data rather than a memory of
+the schema — which is how it caught `needsIndependentValidation` being dropped (True for 64
+source-supported and 35 disputed senses, so it is not derivable from the evidence). A second case
+caught an empty `tags` list being dropped, and the runtime validator rejected the compacted payload
+until it honoured the same "absent means empty" rule the readers already used.
+
+The existing `perf_ab_node_parse.mjs` harness measured this change as neutral (+1%, intervals
+overlapping) because it parses only the inline app module and is blind to 94% of the page. That is
+now stated in its own output, and `scripts/perf_ab_page_boot.mjs` measures what a learner waits for.
+
 ## Unreleased — hosted CI is green on the fixed tree
 
 Run **48217865431** on `4bd2114`: **17/17 jobs success**, the head that fixes the flaky A/A control

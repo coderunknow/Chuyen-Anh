@@ -99,6 +99,46 @@ export function cefrSelectionIsActive(selection) {
 export const entrySensesCache = new WeakMap();
 export const senseViewCache = new WeakMap();
 
+// ---- sense fields carried only when they say something ---------------------
+// Every sense in the generated vocabulary repeats its headword's part of speech and gloss, and its
+// provenance repeats a value shared by thousands of senses. Carried in full, those repetitions are
+// 7.4 MB of the 23.9 MB page - 31% of the payload, and 7.4 MB of JSON the browser must parse before
+// the first card appears. Measured breakdown of the vocabulary block: `senses` 6.27 MB, of which
+// `sources` 3.21 MB, `rationale` 1.18 MB and `evidence` 0.14 MB.
+//
+// The build therefore emits a sense field only when it differs from its default, and this table
+// restores the default on the way in. The rule is a fallback, not a rewrite: an absent or empty field
+// resolves to exactly what the full form carried.
+//
+// Two defaults are not the empty string:
+//   * `meaning` falls back to the headword's gloss and `pos` to the headword's part of speech.
+//   * `confidence` is fully determined by `evidence` for every generated sense except 39 editorial
+//     estimates, which say LOW. Those keep the field; the other 8,889 senses omit it.
+export const SENSE_EVIDENCE_CONFIDENCE = {
+  source_supported: 'HIGH',
+  cross_validated: 'HIGH',
+  disputed: 'MEDIUM',
+  editorial_estimate: 'MEDIUM',
+};
+
+// `evidence` is a whole-document default when one value covers an entire payload; otherwise the build
+// cannot omit it and every sense keeps its own. The loader sets this before anything reads a sense,
+// and `null` means "no document default".
+export const senseFieldDefaults = { evidence: null };
+
+// Restores the derived fields a stripped sense left out. The input is the object entrySenses() is
+// already building, so this adds a string property at most once per sense and never copies a sense.
+function restoreSenseDefaults(sense) {
+  if (sense.evidence === 'legacy_fallback' && senseFieldDefaults.evidence) {
+    sense.evidence = senseFieldDefaults.evidence;
+  }
+  if (sense.confidence === '' && sense.evidence !== 'legacy_fallback') {
+    const derived = SENSE_EVIDENCE_CONFIDENCE[sense.evidence];
+    if (derived) sense.confidence = derived;
+  }
+  return sense;
+}
+
 export function entrySenses(entry) {
   if (entry && typeof entry === 'object') {
     const cached = entrySensesCache.get(entry);
@@ -108,7 +148,7 @@ export function entrySenses(entry) {
   const built = senses.length
     ? senses.map((sense, index) => {
         const raw = String(sense.cefr ?? '').toUpperCase();
-        return {
+        return restoreSenseDefaults({
           senseId: typeof sense.senseId === 'string' && sense.senseId ? sense.senseId : `${entry?.id ?? '?'}-s${index + 1}`,
           label: typeof sense.label === 'string' ? sense.label : '',
           meaning: typeof sense.meaning === 'string' && sense.meaning ? sense.meaning : String(entry?.meaning ?? ''),
@@ -116,7 +156,7 @@ export function entrySenses(entry) {
           cefr: CEFR_LEVELS.includes(raw) ? raw : CEFR_UNCLASSIFIED,
           evidence: typeof sense.evidence === 'string' ? sense.evidence : 'legacy_fallback',
           confidence: typeof sense.confidence === 'string' ? sense.confidence : ''
-        };
+        });
       })
     : [{
         senseId: `${entry?.id ?? '?'}-s1`,

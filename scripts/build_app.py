@@ -161,12 +161,157 @@ def embedded_json(path: Path) -> str:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
+# ---- fields the runtime never reads out of the embedded vocabulary ----------
+# The vocabulary block is 48% of the page. Three groups of fields account for most of it, and none of
+# them is read before the first card is rendered:
+#
+#   * per-sense `sources` (3.21 MB) and `rationale` (1.18 MB), the citation and the prose justification
+#     for each CEFR level, and the per-entry `sources` (2.39 MB), the provenance record;
+#   * sense fields that repeat their headword (`pos`, `meaning`) or a value shared by thousands of
+#     senses (`confidence`, derived from `evidence`);
+#   * `evidence` when one value covers the whole payload, and empty containers.
+#
+# Dropping them is not a lossy edit: `src/app/domain/cefr.js` restores every one of them from the
+# headword and from the evidence table, and `tests/vocabulary_payload.test.mjs` proves the restored
+# document equals the source rows field for field. The audit trail stays in `data/vocabulary.json`,
+# which is the source of truth and is not touched.
+VOCABULARY_FIELDS = (
+    "id", "word", "pos", "meaning", "examples", "tags", "difficulty", "createdAt",
+    "wordFamily", "synonyms", "antonyms", "collocations", "register", "connotation", "notes",
+    "familyHead", "senses",
+)
+# The complete sense schema of data/vocabulary.json. A field outside this tuple is a build failure, not
+# a silent drop: `needsIndependentValidation` was lost once in this change precisely because an
+# allow-list was written from memory instead of from the data.
+SENSE_FIELDS = (
+    "senseId", "label", "meaning", "pos", "cefr", "evidence", "confidence",
+    "sources", "rationale", "needsIndependentValidation",
+)
+# Sense fields the runtime never reads, and why each is safe to drop. The audit trail stays in
+# data/vocabulary.json, which is the source of truth and is not modified by the build.
+SENSE_FIELDS_DROPPED = {
+    "sources": "the citation for a CEFR level; no runtime reader (verified: no reference in src/)",
+    "rationale": "the prose justification for a level; no runtime reader",
+}
+# The confidence implied by each evidence value; a sense that repeats it can omit it.
+EVIDENCE_CONFIDENCE = {
+    "source_supported": "HIGH",
+    "cross_validated": "HIGH",
+    "disputed": "MEDIUM",
+    "editorial_estimate": "MEDIUM",
+}
+# Fields whose empty value can be omitted because every reader treats absence and emptiness alike.
+OMITTABLE_WHEN_EMPTY = {
+    "examples", "tags", "synonyms", "antonyms", "collocations",
+    "wordFamily", "register", "connotation", "notes", "familyHead",
+    "label", "senseId", "sources", "rationale",
+}
+
+
+def _may_omit(key: str, value) -> bool:
+    """True when dropping `value` cannot change what a reader sees."""
+    return key in OMITTABLE_WHEN_EMPTY and value in ("", None, [], {})
+
+
+def compact_vocabulary(rows: list) -> list:
+    """Return the runtime form of the vocabulary rows.
+
+    Removed: the per-sense and per-entry citation trail (`sources`, `rationale`), a sense's `pos` and
+    `meaning` when they repeat the headword, `confidence` when `evidence` already implies it, and
+    empty values of the optional string and list fields.
+
+    Kept, always: `cefr`, `evidence` and `needsIndependentValidation` (which is True for senses whose
+    evidence is not editorial_estimate, so it cannot be derived from `evidence` alone), plus every
+    field the runtime reads.
+    """
+    found = set()
+    for row in rows:
+        found.update(row.keys())
+        for sense in row.get("senses") or []:
+            found.update(sense.keys())
+    unexpected = found - set(VOCABULARY_FIELDS) - set(SENSE_FIELDS)
+    if unexpected:
+        raise SystemExit(f"build_app: vocabulary has fields the compactor does not know: {sorted(unexpected)}")
+
+    out = []
+    for row in rows:
+        entry = {}
+        for key in VOCABULARY_FIELDS:
+            if key == "senses" or key not in row:
+                continue
+            value = row[key]
+            if _may_omit(key, value):
+                continue
+            entry[key] = value
+        senses = []
+        for sense in row.get("senses") or []:
+            built = {}
+            for key in SENSE_FIELDS:
+                if key in SENSE_FIELDS_DROPPED or key not in sense:
+                    continue
+                value = sense[key]
+                if key == "pos" and value == row.get("pos"):
+                    continue
+                if key == "meaning" and value == row.get("meaning"):
+                    continue
+                if key == "confidence" and value == EVIDENCE_CONFIDENCE.get(sense.get("evidence")):
+                    continue
+                if _may_omit(key, value):
+                    continue
+                built[key] = value
+            senses.append(built)
+        if senses:
+            entry["senses"] = senses
+        out.append(entry)
+    return out
+
+
+def embedded_vocabulary() -> str:
+    """The vocabulary block: compacted, then serialised with every key in one fixed order.
+
+    `JSON.stringify(value, keys)` uses the same array as an allow-list at every level, so the sense
+    allow-list is a subset of the vocabulary one. Repeating both key lists is what puts the sense keys
+    in the same order in every object instead of depending on insertion order; the alternative - a
+    columnar encoding - was measured and rejected because the runtime has to rebuild the same objects
+    case by case, and the array index indirection doubles the parse cost for a payload this size.
+    """
+    rows = json.loads(read(VOCAB))
+    compacted = compact_vocabulary(rows)
+    return embedded_json_value(compacted, VOCABULARY_FIELDS)
+
+
+def embedded_json_value(data, key_order) -> str:
+    """Compact JSON with a fixed key order and `<` escaped so it cannot close its <script>."""
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    if key_order:
+        # Python has no equivalent of the JS key-list replacer; a round-trip through an ordered
+        # rebuild keeps the output byte-stable and independent of dict insertion order.
+        text = json.dumps(_ordered(data, key_order), ensure_ascii=False, separators=(",", ":"))
+    return text.replace("<", "\\u003c")
+
+
+def _ordered(value, key_order):
+    """Rebuild `value` with object keys in `key_order` first, then any other key in its own order."""
+    if isinstance(value, list):
+        return [_ordered(item, key_order) for item in value]
+    if not isinstance(value, dict):
+        return value
+    out = {}
+    for key in key_order:
+        if key in value:
+            out[key] = _ordered(value[key], key_order)
+    for key, item in value.items():
+        if key not in out:
+            out[key] = _ordered(item, key_order)
+    return out
+
+
 def build() -> str:
     # Inner text of each data script is "\n" + payload + "\n", matching the
     # convention embed_archive.update_html uses, so the output stays byte-stable.
     fills = {
         "CSS": read(CSS),
-        "VOCAB": "\n" + embedded_json(VOCAB) + "\n",
+        "VOCAB": "\n" + embedded_vocabulary() + "\n",
         "PHRASES": "\n" + embedded_json(PHRASES) + "\n",
         "EXAMS": "\n" + exam_block() + "\n",
         "APP": app_source(),

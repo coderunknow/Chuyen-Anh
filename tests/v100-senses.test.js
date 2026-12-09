@@ -16,6 +16,9 @@ const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const appSource = html.match(/<script type="module" id="app-script">([\s\S]*?)<\/script>/)[1];
 const app = await import(`data:text/javascript;base64,${Buffer.from(appSource).toString('base64')}`);
 const vocabulary = JSON.parse(html.match(/<script id="vocabulary-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+// The citation trail (`sources`, `rationale`) is audit data: the build drops it from the runtime
+// payload because no reader uses it, so a test about provenance reads data/vocabulary.json instead.
+const sourceVocabulary = JSON.parse(await readFile(new URL('../data/vocabulary.json', import.meta.url), 'utf8'));
 
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const selectionOf = (levels, unclassified = false) => app.sanitizeCefrSelection({ version: 1, levels, unclassified });
@@ -124,7 +127,8 @@ test('v1.0.0: the scope example is classified from evidence, not inherited', () 
   // the engine records the disagreement (disputed) and resolves by the
   // documented hierarchy (Oxford sense-level > CEFR-J > Octanove > Oxford
   // word-level) to B1; both published votes stay in the record.
-  const raw = scope.senses[0];
+  const sourceScope = sourceVocabulary.find(e => e.word.toLowerCase() === 'scope');
+  const raw = sourceScope.senses[0];
   const s = senses[0];
   assert.equal(s.cefr, 'B1');
   assert.equal(s.evidence, 'disputed');

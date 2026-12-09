@@ -136,7 +136,9 @@ const summary = {
     : 'the two 95% intervals overlap; this sample size does not separate the change from noise',
   scope: 'Node cold parse + evaluate of the app module; no browser, no layout',
   note: 'perf_protocol.mjs imports the module repeatedly in ONE process, which shares V8 JIT state; ' +
-    'its later samples are ~1.7 ms against ~40 ms for the first, so its `node` median is not comparable across runs.',
+    'its later samples are ~1.7 ms against ~40 ms for the first, so its `node` median is not comparable across runs. ' +
+    'This harness measures the inline app module only: it is blind to the vocabulary and exam data blocks, which are ' +
+    'most of the page and most of the boot. For a payload or boot change, use scripts/perf_ab_page_boot.mjs.',
 };
 const text = JSON.stringify(summary, null, 2);
 if (JSON_OUT) await writeFile(JSON_OUT, `${text}\n`, 'utf8');

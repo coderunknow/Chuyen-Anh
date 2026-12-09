@@ -58,6 +58,10 @@ ARTIFACTS = [
     # is recorded inside the artifact.
     {"path": "docs/perf/PERF_AB_NODE_PARSE_PHASE_A.json", "generator": "scripts/perf_ab_node_parse.mjs",
      "inputs": ["scripts/perf_ab_node_parse.mjs"], "bound": True},
+    # The page-level A/B: extraction, JSON.parse of all three data blocks, and boot. Same shape as the
+    # node-parse artefact; its baseline and candidate hashes are recorded inside the artifact.
+    {"path": "docs/perf/PERF_AB_PAGE_BOOT_PHASE_A.json", "generator": "scripts/perf_ab_page_boot.mjs",
+     "inputs": ["scripts/perf_ab_page_boot.mjs"], "bound": True},
     {"path": "docs/phase-a/evidence/a11y-wcag22-chromium.json", "generator": "tests/a11y-wcag22-gate.cjs",
      "inputs": ["tests/a11y-wcag22-gate.cjs", "tests/a11y-rendered-contrast.cjs"], "bound": True},
     # The matrix's results depend on the mutated files (index.html, bound above) and on the
