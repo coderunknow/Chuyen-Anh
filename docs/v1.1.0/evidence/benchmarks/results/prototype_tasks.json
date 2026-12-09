@@ -1,0 +1,135 @@
+{
+  "protocolVersion": 1,
+  "generatedAt": "2026-12-03T06:08:19.926Z",
+  "browser": "158.0.8127.0",
+  "axeCore": "4.14.0",
+  "note": "Structural measurements only; n=1 per prototype, viewport and task. Not a user study. Not a timing benchmark. Manual keyboard and screen-reader checks are NOT covered here.",
+  "taskDefinitions": {
+    "T1": {
+      "desc": "Start a mock by skill and difficulty with the timer off (profile left at default)",
+      "goal": {
+        "mode": "skill"
+      }
+    },
+    "T2": {
+      "desc": "Start an authentic-structure IELTS Academic mock with the default timer",
+      "goal": {
+        "profile": "ielts-academic",
+        "mode": "authentic"
+      }
+    }
+  },
+  "results": {
+    "proto-a-stacked.html": {
+      "axeWcag22AaViolations": [],
+      "viewports": {
+        "mobile-390x844": {
+          "T1": {
+            "interactions": 3,
+            "startedAfterMouse": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 7,
+            "keyboardOnlyCompletes": true
+          },
+          "T2": {
+            "interactions": 3,
+            "startedAfterMouse": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 8,
+            "keyboardOnlyCompletes": true
+          }
+        },
+        "desktop-1280x800": {
+          "T1": {
+            "interactions": 3,
+            "startedAfterMouse": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 7,
+            "keyboardOnlyCompletes": true
+          },
+          "T2": {
+            "interactions": 3,
+            "startedAfterMouse": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 8,
+            "keyboardOnlyCompletes": true
+          }
+        }
+      }
+    },
+    "proto-b-two-column.html": {
+      "axeWcag22AaViolations": [],
+      "viewports": {
+        "mobile-390x844": {
+          "T1": {
+            "interactions": 3,
+            "startedAfterMouse": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 10,
+            "keyboardOnlyCompletes": true
+          },
+          "T2": {
+            "interactions": 3,
+            "startedAfterMouse": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 11,
+            "keyboardOnlyCompletes": true
+          }
+        },
+        "desktop-1280x800": {
+          "T1": {
+            "interactions": 3,
+            "startedAfterMouse": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 10,
+            "keyboardOnlyCompletes": true
+          },
+          "T2": {
+            "interactions": 3,
+            "startedAfterMouse": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 11,
+            "keyboardOnlyCompletes": true
+          }
+        }
+      }
+    },
+    "proto-c-wizard.html": {
+      "axeWcag22AaViolations": [],
+      "viewports": {
+        "mobile-390x844": {
+          "T1": {
+            "interactions": 6,
+            "startedAfterMouse": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 16,
+            "keyboardOnlyCompletes": true
+          },
+          "T2": {
+            "interactions": 6,
+            "startedAfterMouse": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 17,
+            "keyboardOnlyCompletes": true
+          }
+        },
+        "desktop-1280x800": {
+          "T1": {
+            "interactions": 6,
+            "startedAfterMouse": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 16,
+            "keyboardOnlyCompletes": true
+          },
+          "T2": {
+            "interactions": 6,
+            "startedAfterMouse": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 17,
+            "keyboardOnlyCompletes": true
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,213 @@
+{
+  "schema": "perf-trace-startup/1",
+  "html": {
+    "path": "/home/user/Chuyen-Anh/index.html",
+    "bytes": 23888551,
+    "sha256": "cd259fef19f4f92a1e038f76eb3666b9ff0d0ec095fc332fc43e3667de456c14"
+  },
+  "runsRequested": 5,
+  "runsAnalysed": 5,
+  "failures": [],
+  "environment": {
+    "platform": "linux",
+    "release": "6.1.158+",
+    "arch": "x64",
+    "cpus": 2,
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "totalMemMb": 3940,
+    "node": "v22.22.3",
+    "browser": "158.0.8127.0"
+  },
+  "window": {
+    "note": "navigationStart to harness mark perf-trace-ready (search view visible), trace clock",
+    "ms": {
+      "n": 5,
+      "median": 1014.9,
+      "p95": 1070
+    }
+  },
+  "busy": {
+    "n": 5,
+    "median": 916.8,
+    "p95": 1003.9
+  },
+  "idle": {
+    "n": 5,
+    "median": 85.8,
+    "p95": 112.2
+  },
+  "perEvent": {
+    "ParseHTML": {
+      "inclusive": {
+        "n": 5,
+        "median": 292,
+        "p95": 297.3
+      },
+      "exclusive": {
+        "n": 5,
+        "median": 281.5,
+        "p95": 284.9
+      }
+    },
+    "EvaluateScript": {
+      "inclusive": {
+        "n": 5,
+        "median": 9.5,
+        "p95": 15.6
+      },
+      "exclusive": {
+        "n": 5,
+        "median": 9.5,
+        "p95": 15.4
+      }
+    },
+    "FunctionCall": {
+      "inclusive": {
+        "n": 5,
+        "median": 59.2,
+        "p95": 74.4
+      },
+      "exclusive": {
+        "n": 5,
+        "median": 44.2,
+        "p95": 47.7
+      }
+    },
+    "v8.compileModule": {
+      "inclusive": {
+        "n": 5,
+        "median": 11.4,
+        "p95": 13
+      },
+      "exclusive": {
+        "n": 5,
+        "median": 11.4,
+        "p95": 13
+      }
+    },
+    "UpdateLayoutTree": {
+      "inclusive": {
+        "n": 5,
+        "median": 5.9,
+        "p95": 6.1
+      },
+      "exclusive": {
+        "n": 5,
+        "median": 5.9,
+        "p95": 6.1
+      }
+    },
+    "Layout": {
+      "inclusive": {
+        "n": 5,
+        "median": 27.8,
+        "p95": 37.6
+      },
+      "exclusive": {
+        "n": 5,
+        "median": 27.8,
+        "p95": 37.6
+      }
+    },
+    "Paint": {
+      "inclusive": {
+        "n": 5,
+        "median": 3.8,
+        "p95": 4.2
+      },
+      "exclusive": {
+        "n": 5,
+        "median": 2.2,
+        "p95": 2.4
+      }
+    },
+    "MinorGC": {
+      "inclusive": {
+        "n": 5,
+        "median": 49.8,
+        "p95": 60.2
+      },
+      "exclusive": {
+        "n": 5,
+        "median": 0.8,
+        "p95": 1.6
+      }
+    },
+    "RunTask": {
+      "inclusive": {
+        "n": 5,
+        "median": 916.8,
+        "p95": 1003.9
+      },
+      "exclusive": {
+        "n": 5,
+        "median": 113.9,
+        "p95": 128.8
+      }
+    },
+    "EventDispatch": {
+      "inclusive": {
+        "n": 5,
+        "median": 0.1,
+        "p95": 0.1
+      },
+      "exclusive": {
+        "n": 5,
+        "median": 0.1,
+        "p95": 0.1
+      }
+    },
+    "other": {
+      "inclusive": {
+        "n": 5,
+        "median": 0,
+        "p95": 0
+      },
+      "exclusive": {
+        "n": 5,
+        "median": 405.4,
+        "p95": 486.8
+      }
+    },
+    "MajorGC": {
+      "inclusive": {
+        "n": 5,
+        "median": 0,
+        "p95": 13.1
+      },
+      "exclusive": {
+        "n": 5,
+        "median": 0,
+        "p95": 0.1
+      }
+    }
+  },
+  "samples": {
+    "windowMs": [
+      1029,
+      1070,
+      1014.9,
+      937.2,
+      923.4
+    ],
+    "busyMs": [
+      916.8,
+      1003.9,
+      947.3,
+      851.4,
+      832.4
+    ],
+    "parseHtmlSelfMs": [
+      283.2,
+      281.5,
+      278.6,
+      284.9,
+      278.3
+    ]
+  },
+  "caveats": [
+    "Inclusive values overlap (a FunctionCall contains EvaluateScript); do not add them up.",
+    "Exclusive values partition the busy time of the window.",
+    "Single headless Chromium on this host. Not a device measurement (DP-04)."
+  ]
+}

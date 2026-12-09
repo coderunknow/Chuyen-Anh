@@ -199,17 +199,17 @@ test('rc10: the counters a study surface promises come from the filtered pool, n
   assert.match(source, /function studyPoolIds\(\) \{ return new Set\(cefrDeck\(\)\.map\(entry => entry\.id\)\); \}/);
   assert.match(source, /function studyStats\(\) \{ return poolStats\(studyPoolIds\(\)\); \}/);
   // The learn screen, the shell header and the dashboard all read it.
-  assert.match(source, /function renderLearn\(container\) \{[\s\S]{0,400}const currentStats = studyStats\(\);/);
+  assert.match(source, /function renderLearn\(container\) \{[\s\S]{0,400}const currentStats = data\.studyStats\(\);/);
   assert.match(source, /function renderShell\(\) \{[\s\S]{0,200}const currentStats = studyStats\(\);/);
-  assert.match(source, /function renderDashboard\(container\) \{[\s\S]{0,400}const currentStats = studyStats\(\);/);
+  assert.match(source, /function renderDashboard\(container\) \{[\s\S]{0,400}const currentStats = data.studyStats\(\);/);
   // Lifetime figures stay on the whole-deck history: a filter may not rewrite it.
-  assert.match(source, /const lifetime = stats\(\);/);
+  assert.match(source, /const lifetime = data.lifetimeStats\(\);/);
   assert.match(source, /lifetime\.accuracy/);
   // The random card and the favourites card count what a session can draw.
   assert.equal(/sessionCard\('random'[^`]*`\$\{formatCount\(deck\.length\)\} từ trọng tâm`/.test(source), false,
     'the random card must not advertise the whole deck');
-  assert.match(source, /sessionCard\('random', 'shuffle'[^\n]*formatCount\(cefrDeck\(\)\.length\)/);
-  assert.match(source, /const eligibleFavorites = \[\.\.\.favorites\]\.filter\(id => cefrPoolIds\.has\(id\)\)/);
+  assert.match(source, /sessionCard\('random', 'shuffle'[^\n]*formatCount\(data\.cefrDeck\(\)\.length\)/);
+  assert.match(source, /const eligibleFavorites = \[\.\.\.state\.favorites\]\.filter\(id => cefrPoolIds\.has\(id\)\)/);
   assert.match(source, /sessionCard\('favorites'[^\n]*formatCount\(eligibleFavorites\.length\)/);
 });
 
@@ -217,12 +217,12 @@ test('rc10: no study mode bypasses the level filter any more', () => {
   const source = appSource;
   assert.equal(source.includes("const pool = mode === 'favorites' ? deck : cefrDeck();"), false,
     'the favourites exemption is gone');
-  assert.match(source, /const pool = cefrDeck\(\);\n\s+const selected = selectSession\(pool, progress, \{ size, mode, favorites \}\);/);
+  assert.match(source, /const pool = actions\.cefrDeck\(\);\n\s+const selected = selectSession\(pool, state\.progress, \{ size, mode, favorites: state\.favorites \}\);/);
   // An empty outcome explains the level filter instead of silently widening.
   assert.match(source, /Các từ yêu thích của bạn đều nằm ngoài mức CEFR đang chọn/);
   // A queue built under an older selection is pruned when the selection changes.
   assert.match(source, /function enforceStudyPool\(\{ silent = false \} = \{\}\) \{/);
-  assert.match(source, /const allowed = studyPoolIds\(\);/);
+  assert.match(source, /const allowed = actions\.studyPoolIds\(\);/);
   assert.match(source, /enforceStudyPool\(\);\n\s+applyTheme\(\);/);
 });
 
@@ -250,8 +250,8 @@ test('rc10: the study scope is visible on the study home, not buried in the adva
   const source = appSource;
   // The study home (the screen a learner lands on) renders its own scope row,
   // outside the collapsed "Điều chỉnh…" details panel.
-  assert.match(source, /<div class="scope-bar">\s*<span class="scope-bar-label">Nguồn từ<\/span>\s*\$\{scopeChipsMarkup\(\{ id: 'learn-scope' \}\)\}/);
-  assert.match(source, /bindStudyScope\(container, \{ onChanged: \(\) => renderShell\(\) \}\)/);
+  assert.match(source, /<div class="scope-bar">\s*<span class="scope-bar-label">Nguồn từ<\/span>\s*\$\{data\.studyPanel\.scopeChipsMarkup\(\{ id: 'learn-scope' \}\)\}/);
+  assert.match(source, /data\.studyPanel\.bindStudyScope\(container, \{ onChanged: \(\) => actions\.renderShell\(\) \}\)/);
   // Settings keeps the same control, and the panel keeps its copy.
   assert.match(source, /\$\{scopeChipsMarkup\(\{ id: `\$\{prefix\}-scope` \}\)\}/);
   assert.match(source, /bindStudyConfig\(container, \{ prefix: 'settings' \}\)/);
@@ -259,7 +259,7 @@ test('rc10: the study scope is visible on the study home, not buried in the adva
   assert.match(source, /function setStudyScope\(scope\) \{/);
   assert.equal(source.match(/function setStudyScope\(/g).length, 1);
   // The row states the consequence in text, not only in a title attribute.
-  assert.match(source, /<p class="config-hint" id="learn-scope-help">\$\{scopeHelpText\(\)\}<\/p>/);
+  assert.match(source, /<p class="config-hint" id="learn-scope-help">\$\{data\.studyPanel\.scopeHelpText\(\)\}<\/p>/);
 });
 
 test('rc10: words-only refuses phrase practice without deleting a single phrase', () => {

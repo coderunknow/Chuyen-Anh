@@ -1,0 +1,277 @@
+{
+  "files": [
+    "/tmp/work/snap_fixed/minute-1.heapsnapshot",
+    "/tmp/work/snap_fixed/minute-11.heapsnapshot"
+  ],
+  "liveObjects": {
+    "before": 843353,
+    "after": 883837,
+    "delta": 40484
+  },
+  "selfSizeMB": {
+    "before": 65.12,
+    "after": 66.79,
+    "delta": 1.67
+  },
+  "detachedDom": {
+    "before": {
+      "count": 64,
+      "sizeKB": 10.93
+    },
+    "after": {
+      "count": 65,
+      "sizeKB": 11.03
+    },
+    "topNamesAfter": [
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"1\" aria-label=\"Câu 17\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"0\" aria-label=\"Câu 16\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav is-current is-answered\" data-question-index=\"13\" aria-label=\"Câu 29\" aria-current=\"step\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"14\" aria-label=\"Câu 30\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"15\" aria-label=\"Câu 31\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"16\" aria-label=\"Câu 32\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"17\" aria-label=\"Câu 33\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"18\" aria-label=\"Câu 34\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"19\" aria-label=\"Câu 35\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"20\" aria-label=\"Câu 36\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"21\" aria-label=\"Câu 37\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"22\" aria-label=\"Câu 38\">",
+        1
+      ],
+      [
+        "<section class=\"exam-practice panel\" aria-labelledby=\"exam-practice-title\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"8\" aria-label=\"Câu 24\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"9\" aria-label=\"Câu 25\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"10\" aria-label=\"Câu 26\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"11\" aria-label=\"Câu 27\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"12\" aria-label=\"Câu 28\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"2\" aria-label=\"Câu 18\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"3\" aria-label=\"Câu 19\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"4\" aria-label=\"Câu 20\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"5\" aria-label=\"Câu 21\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"6\" aria-label=\"Câu 22\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"7\" aria-label=\"Câu 23\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"43\" aria-label=\"Câu 79\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  is-answered\" data-question-index=\"44\" aria-label=\"Câu 80\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"45\" aria-label=\"Câu 81\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"46\" aria-label=\"Câu 82\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"47\" aria-label=\"Câu 83\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"48\" aria-label=\"Câu 84\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"49\" aria-label=\"Câu 85\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"50\" aria-label=\"Câu 86\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"51\" aria-label=\"Câu 87\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"52\" aria-label=\"Câu 88\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"53\" aria-label=\"Câu 89\">",
+        1
+      ],
+      [
+        "<button class=\"exam-question-nav  \" data-question-index=\"54\" aria-label=\"Câu 90\">",
+        1
+      ],
+      [
+        "<button class=\"exam-practice-option\" data-practice-choice=\"choice-A\" aria-pressed=\"true\">",
+        1
+      ],
+      [
+        "<button class=\"exam-practice-option\" data-practice-choice=\"choice-B\" aria-pressed=\"false\">",
+        1
+      ],
+      [
+        "<button class=\"exam-practice-option\" data-practice-choice=\"choice-C\" aria-pressed=\"false\">",
+        1
+      ],
+      [
+        "<button class=\"exam-practice-option\" data-practice-choice=\"choice-D\" aria-pressed=\"false\">",
+        1
+      ]
+    ]
+  },
+  "retainerPathToDetached": null,
+  "listenerLikeObjects": {
+    "before": 713,
+    "after": 725
+  },
+  "topSelfSizeGrowth": [
+    {
+      "type": "native",
+      "name": "blink::MediaQueryFeatureExpNode",
+      "countBefore": 1025,
+      "countAfter": 10925,
+      "countDelta": 9900,
+      "sizeDeltaKB": 773.44
+    },
+    {
+      "type": "native",
+      "name": "blink::MediaQuery",
+      "countBefore": 1026,
+      "countAfter": 10926,
+      "countDelta": 9900,
+      "sizeDeltaKB": 309.38
+    },
+    {
+      "type": "native",
+      "name": "blink::MediaQuerySet",
+      "countBefore": 1026,
+      "countAfter": 10926,
+      "countDelta": 9900,
+      "sizeDeltaKB": 232.03
+    },
+    {
+      "type": "native",
+      "name": "blink::HeapVectorBacking<cppgc::internal::BasicMember<const blink::MediaQuery, cppgc::internal::StrongMemberTag, cppgc::",
+      "countBefore": 1026,
+      "countAfter": 10926,
+      "countDelta": 9900,
+      "sizeDeltaKB": 232.03
+    },
+    {
+      "type": "native",
+      "name": "system / DoubleStringCache",
+      "countBefore": 1,
+      "countAfter": 1,
+      "countDelta": 0,
+      "sizeDeltaKB": 46.5
+    }
+  ],
+  "topCountGrowth": [
+    {
+      "type": "native",
+      "name": "blink::MediaQuerySet",
+      "countBefore": 1026,
+      "countAfter": 10926,
+      "countDelta": 9900,
+      "sizeDeltaKB": 232.03
+    },
+    {
+      "type": "native",
+      "name": "blink::HeapVectorBacking<cppgc::internal::BasicMember<const blink::MediaQuery, cppgc::internal::StrongMemberTag, cppgc::",
+      "countBefore": 1026,
+      "countAfter": 10926,
+      "countDelta": 9900,
+      "sizeDeltaKB": 232.03
+    },
+    {
+      "type": "native",
+      "name": "blink::MediaQueryFeatureExpNode",
+      "countBefore": 1025,
+      "countAfter": 10925,
+      "countDelta": 9900,
+      "sizeDeltaKB": 773.44
+    },
+    {
+      "type": "native",
+      "name": "blink::MediaQuery",
+      "countBefore": 1026,
+      "countAfter": 10926,
+      "countDelta": 9900,
+      "sizeDeltaKB": 309.38
+    },
+    {
+      "type": "native",
+      "name": "PerformanceLongTaskTiming",
+      "countBefore": 48,
+      "countAfter": 200,
+      "countDelta": 152,
+      "sizeDeltaKB": 15.44
+    }
+  ]
+}

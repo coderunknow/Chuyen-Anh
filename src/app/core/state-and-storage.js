@@ -1,0 +1,295 @@
+import { STATES } from './constants.js';
+
+export const VALID_STATES = new Set(Object.values(STATES));
+// Some records keep a previous-app gloss in `notes` behind this internal marker.
+// It is historical metadata, not the current definition, so it must never be
+// printed as ordinary learner-facing text.
+export const PREVIOUS_APP_DEFINITION_PREFIX = 'Previous app definition (data/vocabulary.json): ';
+export const STORAGE_KEYS = Object.freeze({
+  progress: 'chuyen-anh.progress.v1',
+  prefs: 'chuyen-anh.prefs.v1',
+  favorites: 'chuyen-anh.favorites.v1',
+  history: 'chuyen-anh.history.v1',
+  streak: 'chuyen-anh.streak.v1'
+});
+// UI language is intentionally stored outside prefs and the v1 backup contract.
+export const LANGUAGE_STORAGE_KEY = 'chuyen-anh.language.v1';
+
+// Session history retention. Memory, storage, the exported backup and the importer
+// all keep the same last-N window: otherwise a session could hold more entries
+// than the importer accepts and a backup/restore round trip would drop the oldest
+// sessions without telling anyone.
+export const HISTORY_LIMIT = 50;
+
+export const DEFAULT_PREFS = Object.freeze({
+  sessionSize: 20,
+  keyboardShortcuts: true,
+  darkMode: false,
+  lookupCefrNarrow: false
+});
+
+// Precomputed once: the ASCII test is the hot path, because every English
+// headword is ASCII and NFD + mark stripping costs ~15 µs per call.
+export const ASCII_ONLY_RE = /^[\x00-\x7F]*$/;
+
+export function normalize(value) {
+  const text = String(value ?? '');
+  if (ASCII_ONLY_RE.test(text)) return text.toLowerCase().trim().replace(/\s+/g, ' ');
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+export function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+}
+
+// The search view marks the matches in a row and then inserts the row as HTML.
+// Marking the *escaped* string matches entity names ("amp", "lt", "#39") and
+// splits the entity, so the raw text is marked first and every piece is escaped
+// afterwards. Highlighting therefore never changes the text the learner reads.
+export function highlightMatch(text, query) {
+  const source = String(text ?? '');
+  const needle = String(query ?? '').trim();
+  if (!needle) return escapeHtml(source);
+  // Each segment is escaped on its own and the markers are added between the
+  // escaped segments. No sentinel character is used, so stored text containing
+  // control characters cannot create a stray <mark> or </mark>.
+  try {
+    const pattern = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    let out = '';
+    let last = 0;
+    let found = false;
+    // V8 compiles a RegExp body lazily, so the constructor can succeed and the
+    // first use still throw: a query with tens of thousands of atoms (the search
+    // field has no length cap) overflows the engine's own matcher. The catch
+    // below is the constructor-failure contract: plain escaped text, no <mark>.
+    for (const match of source.matchAll(pattern)) {
+      if (!match[0]) continue;
+      found = true;
+      out += escapeHtml(source.slice(last, match.index)) + '<mark>' + escapeHtml(match[0]) + '</mark>';
+      last = match.index + match[0].length;
+    }
+    if (!found) return escapeHtml(source);
+    return out + escapeHtml(source.slice(last));
+  } catch {
+    return escapeHtml(source);
+  }
+}
+
+export function memorySafeStorage() {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readJson(storage, key, fallback) {
+  try {
+    const raw = storage?.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+// Baselines belong to a browser tab's live store, so they are registered against the storage object
+// once, wherever the storage came from (a test's memory store or the page's localStorage). A write
+// then advances the record without every save function having to take an extra parameter.
+const storageBaselines = new WeakMap();
+
+export function registerStorageBaseline(storage, base) {
+  if (storage && base) storageBaselines.set(storage, base);
+  return storage;
+}
+
+export function writeJson(storage, key, value) {
+  if (!storage) return false;
+  let text;
+  try {
+    text = JSON.stringify(value);
+    storage.setItem(key, text);
+  } catch {
+    return false;
+  }
+  // Keep a live tab's concurrency record current: a direct single-store write must not make the
+  // next staged save look like another tab's change (see registerStorageBaseline).
+  const base = storageBaselines.get(storage);
+  if (base) base.set(key, text);
+  return true;
+}
+
+// Staged all-or-nothing writes for the importer: the save functions run against
+// a recording proxy first, so the exact payloads are known before a single real
+// key changes (RT-07). commit() preflights the quota, writes the shrinking keys
+// first and rolls every key back to its snapshot if any write still fails, so a
+// failed import never leaves a half-written store behind and a successful one
+// never reports success with a block missing.
+//
+// `base` is the original snapshot: the stored value of each key at the moment it
+// was first staged. Another tab can change a key after that point. commit()
+// compares every staged key with its base and refuses ('conflict') if any of
+// them changed, so a newer value written by another tab is never overwritten
+// silently. This is an optimistic conflict check, not an atomic compare-and-set:
+// localStorage has no such primitive, so a change landing between the check and
+// the first write is not excluded. The check narrows that window; it does not
+// close it.
+export function createWriteStaging(realStorage) {
+  const writes = new Map();
+  const base = new Map();
+  const capture = key => {
+    if (base.has(key)) return;
+    try { base.set(key, realStorage ? realStorage.getItem(key) : null); }
+    catch { base.set(key, UNREADABLE_BASE); }
+  };
+  const stagedStorage = {
+    getItem: key => (realStorage ? realStorage.getItem(key) : null),
+    setItem: (key, value) => { capture(key); writes.set(key, String(value)); },
+    removeItem: key => { capture(key); writes.set(key, null); }
+  };
+  return {
+    storage: stagedStorage,
+    writes,
+    base,
+    commit: () => commitStagedWrites(realStorage, writes, base)
+  };
+}
+
+// Marks a key whose snapshot could not be read. Such a key cannot be checked for
+// conflicts, so the commit refuses rather than write blind.
+const UNREADABLE_BASE = Symbol('unreadable-base');
+
+const IMPORT_PROBE_KEY = '__chuyen-anh.import.probe';
+
+// First probe name that is empty, or null when none is usable. A failed read
+// refuses the probe: whether the key holds a value is then unknown.
+function chooseEmptyProbeKey(realStorage) {
+  for (let i = 0; i < 8; i += 1) {
+    const key = i === 0 ? IMPORT_PROBE_KEY : `${IMPORT_PROBE_KEY}.${i}`;
+    let existing;
+    try { existing = realStorage.getItem(key); } catch { return null; }
+    if (existing === null || existing === undefined) return key;
+  }
+  return null;
+}
+
+// Returns true (committed), false (refused, store unchanged), 'conflict' (a staged
+// key changed after its snapshot; nothing written) or 'rollback-failed'.
+// `base` is optional: without it the commit behaves as it always has. With it, `base` is the caller's record of the values it last read (see learner-stores.js). When it is
+// supplied this is an OPTIMISTIC-CONCURRENCY check: a key whose stored text no longer equals what
+// the caller last saw belongs to another tab, and the commit refuses instead of overwriting it.
+//
+// On success the caller owns the new values, so the same `base` is advanced here rather than left
+// stale. That matters because a caller persists through more than one path (the learner store's
+// routine save, a single-store write, an import); if only one of those refreshed the record, the
+// next routine save would compare against an old value, see its own earlier write as a foreign
+// change, and refuse a save the learner just made. That was a real data-loss bug: the graded
+// answer was dropped and the learner was told the write failed.
+export function commitStagedWrites(realStorage, writes, base = null) {
+  if (!realStorage) return false;
+  if (!writes || writes.size === 0) return true;
+  if (base) {
+    for (const key of writes.keys()) {
+      const seen = base.get(key);
+      if (seen === undefined || seen === UNREADABLE_BASE) return false;
+      let now;
+      try { now = realStorage.getItem(key); } catch { return false; }
+      if ((now ?? null) !== (seen ?? null)) return 'conflict';
+    }
+  }
+  const snapshot = new Map();
+  try {
+    for (const key of writes.keys()) snapshot.set(key, realStorage.getItem(key));
+  } catch {
+    return false;
+  }
+  const byteLength = value => new TextEncoder().encode(String(value)).length;
+  const restore = order => {
+    let ok = true;
+    for (const key of order) {
+      const value = snapshot.get(key);
+      try {
+        if (value === null || value === undefined) realStorage.removeItem(key);
+        else realStorage.setItem(key, value);
+      } catch {
+        ok = false;
+      }
+    }
+    return ok;
+  };
+  // Byte deltas, shrinking keys first: while the whole set fits, every prefix
+  // of this order also fits, so progress can free its space before phrases
+  // consumes theirs.
+  const entries = [...writes.entries()].map(([key, value]) => {
+    const before = snapshot.get(key);
+    const delta = (value === null ? 0 : byteLength(value))
+      - (before === null || before === undefined ? 0 : byteLength(before));
+    return { key, value, delta };
+  }).sort((a, b) => a.delta - b.delta);
+  const netNeed = entries.reduce((sum, entry) => sum + entry.delta, 0);
+  if (netNeed > 0) {
+    // Probe with the net growth plus a safety margin before touching any real
+    // key; a short store must fail cleanly, not halfway through the set.
+    // The probe never writes onto a key that already holds a value: a value
+    // under the documented probe name belongs to whoever stored it, and no
+    // restore path can be trusted to put it back once the store has shrunk.
+    // Each candidate is read first and used only when it is empty, so the
+    // probe's own cleanup can only ever remove a key the probe created.
+    const probeKey = chooseEmptyProbeKey(realStorage);
+    if (!probeKey) return false;
+    const probeSize = netNeed + 4096 + Math.ceil(netNeed / 2);
+    let fits = false;
+    try {
+      realStorage.setItem(probeKey, 'x'.repeat(probeSize));
+      fits = true;
+    } catch {
+      // The probe value never landed; the store refused the write itself.
+    } finally {
+      // The key was empty before the probe, so removing it restores the
+      // pre-probe state exactly. If even that removal fails, only app-owned
+      // scratch text remains under the probe name; no user value is touched.
+      try { realStorage.removeItem(probeKey); } catch { /* app-owned residue */ }
+    }
+    if (!fits) return false;
+  }
+  try {
+    for (const entry of entries) {
+      if (entry.value === null) realStorage.removeItem(entry.key);
+      else realStorage.setItem(entry.key, entry.value);
+    }
+    // This caller now owns these values: record them as what it last read, so its next commit
+    // compares against reality instead of flagging its own write as another tab's change.
+    if (base) for (const entry of entries) base.set(entry.key, entry.value);
+    return true;
+  } catch {
+    // Roll back in reverse commit order: keys that grew give their space back
+    // first (they return to their smaller originals), so a shrunken key can put
+    // its larger original back without tripping the quota again. Either way the
+    // commit itself failed — but if the rollback also fails the store is half
+    // written, so report that distinctly instead of a plain false.
+    const rolledBack = restore(entries.map(entry => entry.key).reverse());
+    return rolledBack ? false : 'rollback-failed';
+  }
+}
+
+export function loadLanguage(storage = memorySafeStorage()) {
+  try { return storage?.getItem(LANGUAGE_STORAGE_KEY) === 'en' ? 'en' : 'vi'; }
+  catch { return 'vi'; }
+}
+
+export function saveLanguage(language, storage = memorySafeStorage()) {
+  if (!['vi', 'en'].includes(language) || !storage) return false;
+  try {
+    storage.setItem(LANGUAGE_STORAGE_KEY, language);
+    return true;
+  } catch {
+    return false;
+  }
+}

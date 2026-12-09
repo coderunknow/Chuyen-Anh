@@ -1,0 +1,1 @@
+{"variant":"evaluate","cycles":60,"baseHeapMb":27.18,"samples":[{"cycle":20,"heapAfterGcMb":27.55,"docNodes":1818,"listeners":138},{"cycle":40,"heapAfterGcMb":27.59,"docNodes":1818,"listeners":138},{"cycle":60,"heapAfterGcMb":27.61,"docNodes":1818,"listeners":138}]}

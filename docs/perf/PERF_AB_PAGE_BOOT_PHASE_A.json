@@ -1,0 +1,71 @@
+{
+  "files": {
+    "before": "/tmp/base_1144867.html",
+    "after": "index.html"
+  },
+  "samplesPerSide": 31,
+  "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
+  "stages": {
+    "extractMs": {
+      "before": 19.69,
+      "after": 19.99
+    },
+    "parseMs": {
+      "before": 54.54,
+      "after": 55.18
+    },
+    "bootMs": {
+      "before": 91.95,
+      "after": 92.71
+    }
+  },
+  "payload": {
+    "beforeVocabBytes": 2920195,
+    "afterVocabBytes": 2920195,
+    "beforePageBytes": 15305411,
+    "afterPageBytes": 15432424,
+    "vocabBytesRemoved": 0,
+    "pageBytesRemoved": -127013,
+    "deckBefore": 6841,
+    "deckAfter": 6841
+  },
+  "before": {
+    "n": 31,
+    "medianMs": 165.38,
+    "meanMs": 165.78,
+    "sdMs": 10.36,
+    "p95Ms": 182.82,
+    "ci95Ms": [
+      163.04,
+      167.71
+    ]
+  },
+  "after": {
+    "n": 31,
+    "medianMs": 167.32,
+    "meanMs": 166.22,
+    "sdMs": 8.21,
+    "p95Ms": 180.34,
+    "ci95Ms": [
+      165.47,
+      169.16
+    ]
+  },
+  "medianShiftPct": 1.17,
+  "distinguishableFromNoise": false,
+  "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
+  "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",
+  "note": "perf_ab_node_parse.mjs measures only the inline app module and is blind to the data blocks; read this harness for payload or boot changes.",
+  "failures": [],
+  "baseline": {
+    "commit": "11448675881e3574f0ef0c0185e05e0114ecccd0",
+    "role": "the immediately preceding verified run (CI run 48238268854, 17/17 green)",
+    "file": "the index.html of that commit, extracted from git, not rebuilt",
+    "sha256": "c448dc0b0ab57c2a41aa8695e3ce0929700b51f88f510a9fd359a3ca13ed3d80",
+    "frozenAt": "2026-12-09T06:04:33Z"
+  },
+  "candidate": {
+    "file": "index.html",
+    "sha256": "0beeaf81302691409429b6f44843fbef5af616ef9973ac1acb0b1b0e5d9bb2b3"
+  }
+}

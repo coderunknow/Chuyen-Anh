@@ -62,12 +62,12 @@ elif [ -n "${PART:-}" ]; then
   node scripts/shard_browser_suite.mjs --write tests/.shards
   suites=("tests/.shards/browser-learning.part${PART}.cjs")
   # The full suite's five source regions cover all learning scenarios; the
-  # independent exam suite still runs once per engine, alongside the last part.
+  # independent exam and hostile-input suites still run once per engine, alongside the last part.
   if [ "$PART" = "5" ]; then
-    suites+=("tests/browser-exams.cjs")
+    suites+=("tests/browser-exams.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs" "tests/browser-sec01-phrase-hostile.cjs" "tests/browser-sec01-match-hostile.cjs" "tests/browser-sec01-exam-error-hostile.cjs" "tests/browser-sec01-stem-option-hostile.cjs" "tests/browser-a5-two-tab-save.cjs")
   fi
 else
-  suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs")
+  suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs" "tests/browser-sec01-phrase-hostile.cjs" "tests/browser-sec01-match-hostile.cjs" "tests/browser-sec01-exam-error-hostile.cjs" "tests/browser-sec01-stem-option-hostile.cjs" "tests/browser-a5-two-tab-save.cjs")
 fi
 
 # Every requested suite must exist: a typo in a CI matrix value must fail the

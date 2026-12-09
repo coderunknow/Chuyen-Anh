@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="Flashcard từ vựng Chuyên Anh và kho bản chép đề offline 2022–2026">
+  <title>Chuyên Anh · Flashcard & kho đề</title>
+  <style>{{CSS}}</style>
+</head>
+<body>
+  <a class="skip-link" href="#content">Bỏ qua tới nội dung</a>
+  <div id="app" class="app-shell">
+    <div class="loading" role="status" aria-live="polite">
+      <div class="brand-mark">CA</div>
+      <p>Đang tải kho từ vựng…</p>
+    </div>
+  </div>
+  <noscript>
+    <div class="noscript">Ứng dụng cần JavaScript để chạy flashcard. Hãy bật JavaScript rồi tải lại trang.</div>
+  </noscript>
+  <script id="vocabulary-data" type="application/json">{{VOCAB}}</script>
+  <script id="phrase-data" type="application/json">{{PHRASES}}</script>
+  <script id="exam-data" type="application/json">{{EXAMS}}</script>
+  <script id="exam-catalogue" type="application/json">{{EXAM_CATALOGUE}}</script>
+  <script type="module" id="app-script">{{APP}}</script>
+</body>
+</html>

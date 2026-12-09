@@ -39,60 +39,60 @@ const SUITE = path.join(root, 'tests/browser-learning.cjs');
 // Line ranges are 1-based and inclusive, and are asserted below against the
 // source text so a future edit fails loudly instead of silently mis-slicing.
 export const LAYOUT = {
-  moduleHeadEnd: 88,      // everything before `async function main() {`
-  mainOpen: 90,           // `async function main() {`
-  prologueStart: 91,
-  // Line 89 is the blank line closing `main() {`'s indentation block; it is kept
+  moduleHeadEnd: 138,      // everything before the blank line above `async function main() {`
+  mainOpen: 140,           // `async function main() {`
+  prologueStart: 141,
+  // Line 112 is the blank line closing `main() {`'s indentation block; it is kept
   // as part of the prologue so nothing between the opener and scenario 1 is lost.
   // The prologue also carries the first navigation and the "all CEFR levels"
-  // init script (lines 109-124). Every shard needs both: a page that has loaded
+  // init script (lines 132-147). Every shard needs both: a page that has loaded
   // the app, and a device profile whose study filter does not hide the legacy
   // ids the suite drives. They are setup, not scenarios, so they run per shard.
-  prologueEnd: 124,
-  // Lines 125-205 are the homepage + timed-practice scenarios, which happen to
-  // sit before the helper block; 206 is the blank separator line. The helper
-  // declarations themselves are 207-291. Those leading scenarios belong to
+  prologueEnd: 174,
+  // Lines 148-228 are the homepage + timed-practice scenarios, which happen to
+  // sit before the helper block; 229 is the blank separator line. The helper
+  // declarations themselves are 230-291. Those leading scenarios belong to
   // shard 1, and crucially they still run *first*, because a shard is emitted as
   // prologue -> leading scenarios -> helpers -> its own scenarios. Scenario order
   // inside a shard is therefore the same order as the full suite.
-  helpersStart: 207,
-  helpersEnd: 291,        // key/read/seed/next/.../startQuizFromIntroduction
+  helpersStart: 257,
+  helpersEnd: 341,        // key/read/seed/next/.../startQuizFromIntroduction
   // The five scenario ranges include each phase marker with the scenario it
-  // names: search/favorite (960-961), blank spelling (1554-1555), RC2
-  // remediation (2348-2349), and the WCAG axe block (2926-2927). The leading
+  // names: search/favorite (983-984), blank spelling (1577-1578), RC2
+  // remediation (2371-2372), and the WCAG axe block (2949-2950). The leading
   // homepage/timed-practice scenarios
   // remain first in shard 1, before the shared helper declarations.
   // Boundaries are scenario banners. They are chosen for *balance*, because the
   // largest shard sets the job's duration and WebKit has historically run up to
   // 2.5x slower than Chromium on this suite. Measured Chromium costs per region
   // (Round 9 phase timings) guided the split:
-  //   125-959   2.1 + 63.2 + 69.6  ≈ 135s  (the timed-practice scenario waits a
+  //   148-982   2.1 + 63.2 + 69.6  ≈ 135s  (the timed-practice scenario waits a
   //                                       real minute by design; it cannot be cut)
-  //   960-1553                      ≈  62s
-  //   1554-2347                     ≈  78s
-  //   2348-2925 9.4 + 44.6 + 35.6   ≈ 101s before the capture-helper refactor
-  //   2926-3414 75.8 + 34.7         ≈ 121s before the capture-helper refactor
+  //   983-1576                      ≈  62s
+  //   1577-2370                     ≈  78s
+  //   2371-2948 9.4 + 44.6 + 35.6   ≈ 101s before the capture-helper refactor
+  //   2949-3437 75.8 + 34.7         ≈ 121s before the capture-helper refactor
   shards: [
-    { name: '1', start: 292, end: 959 },
-    { name: '2', start: 960, end: 1553 },
-    { name: '3', start: 1554, end: 2347 },
-    { name: '4', start: 2348, end: 2925 },
-    { name: '5', start: 2926, end: 3414 }
+    { name: '1', start: 342, end: 1009 },
+    { name: '2', start: 1010, end: 1603 },
+    { name: '3', start: 1604, end: 2397 },
+    { name: '4', start: 2398, end: 2975 },
+    { name: '5', start: 2976, end: 3506 }
   ],
   // Scenarios that run before the helper declarations and need no helpers.
-  leading: { start: 125, end: 205 },
+  leading: { start: 175, end: 255 },
   // Blank structural separators: counted by the partition, never emitted.
   separators: [
-    { name: 'main/prologue separator', line: 89 },
-    { name: 'helper separator', line: 206 }
+    { name: 'main/prologue separator', line: 139 },
+    { name: 'helper separator', line: 256 }
   ],
   // Fixture wiring established in earlier scenarios is restored by the prelude
   // in later shards, so they do not depend on another shard's execution.
-  dialogPolicyLine: 1008,   // page.on('dialog', …accept()) installed by the reset scenario
-  backupExport: { download: 1022, bytes: 1024 },  // activeBackup = the app's own export
-  phaseReportLine: 3412,  // full-suite diagnostics call; generated shards report their own phase timings
-  errorAssertLine: 3411,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
-  mainCloseStart: 3415    // `} catch (error) {` ... end of file
+  dialogPolicyLine: 1054,   // page.on('dialog', …accept()) installed by the reset scenario
+  backupExport: { download: 1068, bytes: 1070 },  // activeBackup = the app's own export
+  phaseReportLine: 3504,  // full-suite diagnostics call; generated shards report their own phase timings
+  errorAssertLine: 3503,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
+  mainCloseStart: 3507    // `} catch (error) {` ... end of file
 };
 
 function readSuite() {

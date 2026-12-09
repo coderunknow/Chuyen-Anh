@@ -1,0 +1,123 @@
+{
+  "protocolVersion": 1,
+  "generatedAt": "2026-12-05T14:12:00.208Z",
+  "runs": 10,
+  "environment": {
+    "node": "v22.22.3",
+    "platform": "linux",
+    "release": "6.1.158+",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cpuCount": 2,
+    "totalMemMb": 3940,
+    "browser": "158.0.8127.0",
+    "deviceProfile": "desktop Linux sandbox; Android/low-end device NOT measured (DP-04 unknown)",
+    "appBytes": 28279108
+  },
+  "series": {
+    "node": {
+      "n": 10,
+      "median": 29,
+      "p95": 32.1,
+      "min": 28.3,
+      "max": 32.1,
+      "heapUsedMb": 131.9,
+      "unit": "ms",
+      "scope": "Node parse + evaluate of the app module; no browser"
+    },
+    "engineVersion": "158.0.8127.0",
+    "coldReady": {
+      "n": 10,
+      "median": 778.5,
+      "p95": 848,
+      "min": 752,
+      "max": 848,
+      "unit": "ms",
+      "scope": "navigation start to the app shell nav button ([data-view=\"search\"]) visible, new context"
+    },
+    "warmReady": {
+      "n": 10,
+      "median": 731,
+      "p95": 819,
+      "min": 693,
+      "max": 819,
+      "unit": "ms",
+      "scope": "reload in the same context"
+    },
+    "searchCold": {
+      "n": 10,
+      "median": 67.8,
+      "p95": 71.1,
+      "min": 65.6,
+      "max": 71.1,
+      "unit": "ms",
+      "scope": "first query after load, input event to DOM settled"
+    },
+    "searchWarm": {
+      "n": 30,
+      "median": 62.2,
+      "p95": 66.3,
+      "min": 61.1,
+      "max": 70.4,
+      "unit": "ms",
+      "scope": "subsequent queries on the same page, input event to DOM settled"
+    },
+    "searchIncomplete": 0,
+    "learnSessionOpen": {
+      "n": 10,
+      "median": 24.7,
+      "p95": 59.5,
+      "min": 19.2,
+      "max": 59.5,
+      "unit": "ms",
+      "scope": "click starting a new Learn session to the first actionable control, in-page"
+    },
+    "learnStep": {
+      "n": 100,
+      "median": 10.6,
+      "p95": 25.5,
+      "min": 4.4,
+      "max": 48.3,
+      "unit": "ms",
+      "scope": "per interaction (10 clicks per run: intro, answer, flip, next): click to the next valid control, in-page"
+    },
+    "learnErrors": [],
+    "heapMb": {
+      "n": 10,
+      "median": 77.6,
+      "p95": 98.2,
+      "min": 68.9,
+      "max": 98.2,
+      "unit": "MB",
+      "scope": "performance.memory.usedJSHeapSize after warm load (Chromium only)"
+    }
+  },
+  "budgets": {
+    "nodeParseMedianMs": 400,
+    "browserColdReadyMedianMs": 4000,
+    "browserWarmReadyMedianMs": 2000,
+    "searchMedianMs": 300,
+    "searchP95Ms": 800,
+    "browserHeapMedianMb": 250,
+    "learnStepMedianMs": 300,
+    "learnStepP95Ms": 800,
+    "learnSessionOpenMedianMs": 1000
+  },
+  "budgetStatus": {
+    "nodeParseMedian": "within",
+    "browserColdReadyMedian": "within",
+    "browserWarmReadyMedian": "within",
+    "searchWarmMedian": "within",
+    "searchWarmP95": "within",
+    "learnStepMedian": "within",
+    "learnStepP95": "within",
+    "learnSessionOpenMedian": "within",
+    "heapMedian": "within"
+  },
+  "limitations": [
+    "Provisional budgets: reported, not enforced.",
+    "Desktop Chromium in a Linux sandbox only; no Android conformance is claimed.",
+    "Learn per-interaction latency and session open are in-page DOM-state proxies over new-card sessions only; Exam turns and 30-minute memory growth are not measured.",
+    "Search and ready times are DOM-settled proxies, not rendered-frame timings."
+  ]
+}
