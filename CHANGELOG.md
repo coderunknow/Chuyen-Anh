@@ -43,23 +43,34 @@ every push.
 ### What the browser suite caught that the unit tests did not
 
 The first CI run on this change went red on `browser (firefox shard 5)` and `browser (webkit shard 5)`
-(six further browser jobs failed earlier, at *installing* the browser: a CDN problem, not this change).
-The failure was `tests/browser-exam-hostile.cjs`: *"the hostile unit label is shown as text"*.
+(six further browser jobs failed earlier, at *installing* the browser from Playwright's CDN — a network
+problem, not this change). A second run, after a first fix, took out `chromium shard 5` too. Both
+failures had the same root cause as the change they broke:
 
-That suite rewrites one record of a served copy and asserts the hostile text appears on the exam card.
-It planted the payload in `#exam-data` — the archive — but the card is now rendered from
-`#exam-catalogue`, so the payload never reached the card and the assertion was checking a page where
-nothing hostile had been placed. Two lessons, both now pinned:
+* `tests/browser-exam-hostile.cjs` plants a hostile `unitLabel`/`province` in `#exam-data` and asserts
+  the text appears on the exam card and in the province select. Both surfaces now render from
+  `#exam-catalogue`, so the payload never arrived and the assertion inspected a page where nothing
+  hostile had been placed. It failed on the *positive* check ("shown as text"); its inertness check
+  would have passed vacuously, which is the worse problem — the suite had stopped testing anything.
+* `tests/browser-sec01-exam-error-hostile.cjs` corrupts a record to force the loader's error panel and
+  then waits for `.exam-warning[role="alert"]`. Corrupting `#exam-data` alone left the *catalogue*
+  valid, so the list loaded fine and the panel never appeared: a 15 s timeout on all three engines.
 
-* every one of the ten tier tests passed while the browser suite was red, because they test the
-  *application* and this was a *fixture* built on an assumption the change invalidated. A fixture that
-  plants data is only a test if the data lands where the assertion looks.
-* `assertInert` alone would have passed vacuously. The suite's positive assertion is what caught it.
+Every one of the eleven Node tier tests passed while both suites were broken, because they test the
+application and the application was correct. The fixtures were built on an assumption the change
+invalidated — a test that plants data is only a test if the data lands where the assertion looks.
 
-The fixture now mutates both blocks in step, so the served page stays a page the build could have
-produced, and `tests/exam-archive-tiers.test.mjs` gained a case that reads the suite's source and fails
-if either the catalogue rewrite or one of the paired field mutations goes missing (verified: it fails
-against the old fixture, passes against the new one).
+Both fixtures now mutate the block the view reads (`#exam-catalogue`, and the archive keeps the same
+change so the served page stays self-consistent). `tests/exam-archive-tiers.test.mjs` gained a case that
+reads each suite's source and fails if either rewrite disappears, or if the five paired field mutations
+stop being paired; it was verified to fail against the old fixtures and pass against the new ones.
+
+The reproduction is worth recording because the previous rounds ran the suites only in CI. A browser
+*can* be had in a minimal Linux sandbox from npm — `@sparticuz/chromium@133.0.0` ships a Chromium and an
+`al2023.tar.br` of the shared libraries it needs (Chromium 133.0.6943.0 launches once that is inflated
+and `LD_LIBRARY_PATH` points at it). With `playwright-core@1.55.1` and `axe-core@4.14.0` from the same
+registry, all twelve part-5 suites were then run locally against the shipped page and pass, and each
+negative control still fails. That is what turned these two guesses into a diagnosis.
 
 `tests/exam-detail-loading.test.mjs` (5 cases) also covers the view side that had no test at all: the
 detail view paints a loading placeholder before the records exist, a stale render does not overwrite a

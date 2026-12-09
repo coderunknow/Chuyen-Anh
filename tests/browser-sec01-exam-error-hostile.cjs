@@ -58,6 +58,20 @@ function servedHtml({ negativeControl }) {
   // Only the answer-key check (which interpolates the id) can fail after the id guard is removed.
   last.answerKeySchemaVersion = 2;
   html = html.replace(tag, (_all, open, _body, close) => open + JSON.stringify(records) + close);
+  // The exam tab parses #exam-catalogue, not #exam-data; the archive is read only when a paper is
+  // opened. Corrupting the archive alone therefore left the list loading fine and this suite timed
+  // out waiting for the error panel (run 48253494568, chromium/firefox/webkit shard 5). The same
+  // hostile id goes into the block the list actually reads, and the archive keeps it too so the
+  // served page stays consistent with itself.
+  const catalogueTag = /(<script id="exam-catalogue" type="application\/json">)([\s\S]*?)(<\/script>)/;
+  const catalogueMatch = html.match(catalogueTag);
+  assert.ok(catalogueMatch, 'the exam-catalogue block exists in the built page');
+  const catalogue = JSON.parse(catalogueMatch[2]);
+  assert.equal(catalogue.length, 106, 'the catalogue holds the same 106 papers');
+  const lastListed = catalogue[catalogue.length - 1];
+  lastListed.id = HOSTILE_ID;
+  lastListed.answerKeySchemaVersion = 2;
+  html = html.replace(catalogueTag, (_all, open, _body, close) => open + JSON.stringify(catalogue) + close);
   assert.equal(html.split(ID_CHECK).length - 1, 1, 'the record id check appears exactly once');
   if (negativeControl) {
     html = html.replace(ID_CHECK, 'false');

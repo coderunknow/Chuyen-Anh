@@ -165,4 +165,13 @@ test('a browser fixture that plants exam text must plant it in the block the vie
   // And the suite must keep a positive assertion that the payload is shown, not only that no
   // payload executed: an inertness-only check passes when the payload never arrives at all.
   assert.match(suite, /shown as text/, 'the fixture must assert the payload renders as text');
+
+  // Second case, same class: a suite that corrupts a record to force the loader's error panel must
+  // corrupt the block the list parses, or the list renders happily and the error never appears.
+  // tests/browser-sec01-exam-error-hostile.cjs timed out on `.exam-warning[role="alert"]` on every
+  // engine when it still mutated only #exam-data (run 48253494568).
+  const errorSuite = readFileSync(new URL('./browser-sec01-exam-error-hostile.cjs', import.meta.url), 'utf8');
+  assert.match(errorSuite, /id="exam-catalogue"/,
+    'the error-panel fixture must corrupt the catalogue block, which is what the list parses');
+  assert.match(errorSuite, /\.exam-warning\[role="alert"\]/, 'and it must still wait for the error panel');
 });
