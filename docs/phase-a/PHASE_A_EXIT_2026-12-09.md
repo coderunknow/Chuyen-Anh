@@ -14,6 +14,41 @@ this environment it is marked **BLOCKED** with the reason, never asserted.
 | DEF-07 | `runFreshWorldScenario` had no time bound; a stuck wait consumed the shard budget with no named cause (the shape of run `47028583473`'s 111 s shard 4). | `boundedScenario()` races each scenario against `FRESH_WORLD_DEADLINE_MS` (120 s), clears its timer, throws a named error. | 2 cases in `tests/shard-browser-suite.test.mjs` (5 pass / 2 fail before, 7/7 after). Shard 4 still passes at 139.3 s. |
 | DEF-08 | `readiness_counts.py` named each Node suite by its *pass* count, not its declared size (20 vs 22 for `workflow-injection-scan.test.mjs`), and stated 368 Python tests where `discover` collects 378. `--check` was red on `main`. | Suite size = `pass + skipped + fail` (`total`); the Python row states the collected total and counts every collected test that did not fail. | `readiness_counts.py --check` green; `test_the_python_total_in_the_report_matches_the_discovered_suite` passes. |
 | DEF-09 | `test_ci_workflow_integrity.py` pinned the *old* wrapper call — the one with no deadline — so the gate that exists to protect the wrapper had no behavioural assertion left. | Asserts the wrapper call shape, `boundedScenario`, `Promise.race` and the named constant. | The test itself, plus the pre-fix negative control above. |
+| DEF-10 | Five raw `getItem` probes in the boot path threw on a store that denies access, aborting the boot. | Guarded `probe()`; an unreadable store answers "no" and the app boots on documented defaults. | 3 cases in `tests/app-initial-state.test.mjs` (read/write/both throw) — fail before, pass after. |
+| DEF-11 | The recovery panel's focus was a no-op (no `tabindex`), its only background was `color-mix()`, the spinner stayed announced behind it, and its hint lost to the body rule. | `tabindex="-1"`; opaque background fallback first; `aria-hidden` on the splash; hint out-specifies the body rule. | 5 assertions across the browser cases; each reverted individually and the suite fails (verified). |
+
+### DEF-10 — A blocked storage handle aborted the boot (fixed)
+
+Found by auditing the boot path rather than by a failing test. `buildInitialAppState` read its
+versioned records through `readJson`, which catches, but five raw `getItem` probes that decide
+whether a one-time repair write is needed sat directly in the boot path with no `try`. A browser
+that denies site data entirely (Safari "Block All Cookies", a partitioned third-party frame,
+`dom.storage.enabled=false`) throws on the *first* read, so the boot escaped before anything
+rendered — the same permanent-splash class as DEF-06, one layer down, and it would have defeated
+the shell's recovery panel only in the sense that it would have had to be shown for a fault that
+is trivially survivable.
+
+Fix: a single guarded `probe()` reads the three keys; an unreadable store answers "no" to every
+repair question and the app boots on the documented defaults. Three tests in
+`tests/app-initial-state.test.mjs` (throws on read, on write, on both) — **fail before, pass
+after**.
+
+### DEF-11 — The recovery panel's focus and contrast were claims, not facts (fixed)
+
+Found by auditing this branch's own fix, and the reason the audit was worth doing:
+
+- `focus()` was called on a plain `<div>`. Without `tabindex="-1"` that is a silent no-op, so the
+  "keyboard reachable" comment described behaviour the code did not have. Fixed; the test now
+  asserts `document.activeElement` **is** the panel.
+- The overlay's only background was `color-mix()`. A browser that lacks it drops the declaration
+  whole, leaving a transparent fixed overlay with the live spinner animating through the panel.
+  An opaque fallback is declared first; a static test requires both declarations.
+- The spinner stayed a live `role="status"` behind the panel, so a screen reader could keep
+  announcing a load that would never finish. It is `aria-hidden` once the panel shows.
+- While cleaning up an `!important` pair, the hint silently became identical to the body text
+  (measured 14.4 px `rgb(15,27,51)` for both). It now out-specifies the body rule on purpose
+  (13.12 px `rgb(77,91,117)`), and each browser case asserts the hint is smaller *and* lighter,
+  with no horizontal overflow at 390 px.
 
 Also fixed while validating: `tests/boot-recovery.test.mjs` declared four browser cases inside a
 `for` loop, which the readiness generator counts at column zero and therefore could not see; they
@@ -49,6 +84,8 @@ the deadline makes the next occurrence name itself instead of vanishing.
 | `tests/evidence_manifest_controls.py` | 10 tests OK |
 | Browser shard 4 (Chromium 133) | PASS 139.3 s |
 | Mutation matrix | **33/33 killed, 0 survived, 0 inconclusive** |
+| Paired boot A/B (25/side) | cold +23.7 ms (CI −20.9…+80.0), warm +1.5 ms (CI −42.3…+42.0) — **no measurable change** |
+| Readiness counts | Python 383/383 and Node 874/874 stated, both regenerated from a measured run |
 | WCAG 2.2 AA axe gate | 27 states, 44 non-text contrast measurements, **486 painted-pixel text runs, 0 failing** |
 | Planning package checker | 0 errors, 1 pre-existing warning |
 
@@ -59,8 +96,25 @@ Baseline frozen **before** any edit, from `51d49eb`'s built page
 record in `docs/v1.1.0/evidence/benchmarks/results/BASELINE_FROZEN_2026-12-09.md`, per-metric
 reference values from `baseline_perf_protocol_51d49eb.json` (best verified value per metric).
 
+**Paired boot A/B, 25 samples a side** (`benchmarks/boot_ab.mjs`, fresh browser per sample, the
+two builds alternated from a seeded coin, paired bootstrap CI on the difference — the two builds
+differ only by this branch's shell/storage change; 0 of 25 samples discarded):
+
+| | before (median) | after (median) | median shift | paired mean diff | 95% CI (paired) | after faster in |
+|---|---:|---:|---:|---:|---|---:|
+| cold boot | 1062 ms | 1085 ms | +2.17% | +23.7 ms | **−20.9 … +80.0 ms** | 8/25 |
+| warm reload | 1037 ms | 1057 ms | +1.93% | +1.5 ms | **−42.3 … +42.0 ms** | 11/25 |
+
+Both intervals contain zero and the "after faster" counts are coin flips (8/25, 11/25). That is
+the honest verdict: **this branch does not measurably change boot time in either direction.** It
+costs 8,088 bytes of page and the change is a watcher that runs on failure, not on boot.
+
+This harness exists because `perf_protocol.mjs` measures one build per run, and its `warmReady`
+figure moved between −0.9% and +10.3% across four runs of the *same page* — larger than anything
+this change could plausibly cause. The paired measurement is the one that answers the question.
+
 **A/B against this branch's own base build** (cold process per sample, builds alternated from a
-seeded coin, idle machine — the two builds differ only by the boot-recovery fix):
+seeded coin, idle machine):
 
 | Harness | Samples/side | before | after | shift | separated? |
 |---|---|---|---|---|---|

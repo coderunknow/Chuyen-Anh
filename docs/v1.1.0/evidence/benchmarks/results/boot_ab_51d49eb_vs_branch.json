@@ -1,0 +1,63 @@
+{
+  "harness": "docs/v1.1.0/evidence/benchmarks/boot_ab.mjs",
+  "files": {
+    "before": "/tmp/baseline_51d49eb.html",
+    "after": "index.html"
+  },
+  "bytes": {
+    "before": 15441355,
+    "after": 15449443
+  },
+  "samplesPerSide": 25,
+  "usableSamples": 25,
+  "discarded": 0,
+  "method": "one fresh browser per sample, two builds alternated sample by sample from a seeded coin; navigation start -> [data-session=\"priority\"] exists (cold), reload -> same (warm)",
+  "cold": {
+    "n": 25,
+    "before": {
+      "medianMs": 1062,
+      "meanMs": 1074.72,
+      "p95Ms": 1243
+    },
+    "after": {
+      "medianMs": 1085,
+      "meanMs": 1098.44,
+      "p95Ms": 1213
+    },
+    "pairedMeanDiffMs": 23.72,
+    "pairedDiffCi95Ms": [
+      -20.92,
+      80.04
+    ],
+    "medianShiftPct": 2.17,
+    "afterFasterIn": 8,
+    "separatedFromZero": false
+  },
+  "warm": {
+    "n": 25,
+    "before": {
+      "medianMs": 1037,
+      "meanMs": 1058.56,
+      "p95Ms": 1228
+    },
+    "after": {
+      "medianMs": 1057,
+      "meanMs": 1060.04,
+      "p95Ms": 1241
+    },
+    "pairedMeanDiffMs": 1.48,
+    "pairedDiffCi95Ms": [
+      -42.28,
+      41.96
+    ],
+    "medianShiftPct": 1.93,
+    "afterFasterIn": 11,
+    "separatedFromZero": false
+  },
+  "environment": {
+    "chromium": "133.0.6943.0",
+    "cpus": 2,
+    "platform": "linux"
+  },
+  "note": "Paired differences share a machine and a minute; the CI is on the paired difference, not on either side. An interval that contains zero does not prove the two builds are equal, it proves this sample size cannot separate them."
+}

@@ -37,13 +37,18 @@ Four gate defects that let this class of failure through are fixed with it:
   readiness row and total. They are declared one by one now and skip *with a reason*, never
   silently, when no browser is present.
 
-The boot fix costs 6,136 bytes (15,441,355 → 15,447,491). Measured against this branch's own base
-build, cold page boot is unchanged within noise: **page boot +1.54%** (31 samples a side,
-overlapping CIs), **Node cold parse −1.07%**, **exam archive open −0.56%**, retained heap for the
-parsed archive unchanged. The 10-run protocol on an idle machine reads cold ready **−6.2%**
-(847.0 → 794.5 ms), heap flat at 57.5 MB, and every budget `within`. The `node` series reads +12%
-for the reason its own artifact documents: it imports the module repeatedly in one process and is
-therefore not comparable across runs; the cold-process harness above is the one to read.
+The change costs 8,088 bytes (15,441,355 → 15,449,443) and does not measurably change boot time.
+That is measured, not assumed: a **paired boot A/B, 25 samples a side**, fresh browser per sample,
+the two builds alternated from a seeded coin, gave a cold median of 1062 → 1085 ms with a paired
+95% CI of **−20.9 … +80.0 ms**, and a warm reload of 1037 → 1057 ms with **−42.3 … +42.0 ms**. Both
+intervals contain zero, and each side was faster in roughly half the samples (8/25, 11/25).
+
+The paired harness exists because the single-build protocol cannot answer this: its `warmReady`
+moved between −0.9% and +10.3% across four runs of the *same page*. Two clean 10-run protocols are
+reported in `PHASE_A_EXIT_2026-12-09.md` with that spread visible rather than a chosen number.
+Retained heap is flat (57.5 MB), every budget reports `within`, and the three cold-process A/B
+harnesses read `node_parse` −1.41%, `page_boot` +1.44% and `exam_open` −0.46% — all with overlapping
+intervals.
 
 Every build-bound evidence artifact was re-generated against the new page rather than re-bound
 (the manifest's own rule), so the evidence gate is green with fresh measurements: mutation matrix
