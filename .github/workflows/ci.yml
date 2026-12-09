@@ -302,20 +302,27 @@ jobs:
           : > "$INSTALL_LOG"
           installed=0
           for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
-            echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=chromium job=a11y" | tee -a "$INSTALL_LOG"
-            if timeout "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps chromium 2>&1 | tee -a "$INSTALL_LOG"; then
+            echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=chromium job=a11y" >> "$INSTALL_LOG"
+            # No pipe, and -k for the kill grace. `timeout 135 npx ... | tee` does not bound this:
+            # the signal reaches npx, and the apt-get that --with-deps starts inherits the write end
+            # of the pipe and keeps it open, so the pipeline waits forever. Run 48107584148 (webkit
+            # shard 4) showed it - a 135-second attempt ran into the step's 6-minute bound and the
+            # step was killed at 6m13. The log is written to a file and printed after the loop, so
+            # nothing is lost without the pipe. Verified locally against a process that ignores TERM:
+            # the attempt is cut at INSTALL_ATTEMPT_SECONDS plus the 5-second kill grace.
+            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps chromium >> "$INSTALL_LOG" 2>&1; then
               installed=1
               break
             fi
-            echo "install attempt $attempt failed or exceeded ${INSTALL_ATTEMPT_SECONDS}s" | tee -a "$INSTALL_LOG"
+            echo "install attempt $attempt failed or exceeded ${INSTALL_ATTEMPT_SECONDS}s" >> "$INSTALL_LOG"
             sleep 5
           done
+          cat "$INSTALL_LOG"
           if [ "$installed" -ne 1 ]; then
             echo "::error::could not install chromium in $INSTALL_ATTEMPTS attempts; see the install log artifact"
             exit 1
           fi
-          echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$INSTALL_LOG"
-
+          echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$INSTALL_LOG"
       - name: Upload Chromium install log (accessibility)
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -413,20 +420,27 @@ jobs:
           : > "$INSTALL_LOG"
           installed=0
           for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
-            echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=${{ matrix.browser }} part=${{ matrix.part }}" | tee -a "$INSTALL_LOG"
-            if timeout "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps ${{ matrix.browser }} 2>&1 | tee -a "$INSTALL_LOG"; then
+            echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=${{ matrix.browser }} part=${{ matrix.part }}" >> "$INSTALL_LOG"
+            # No pipe, and -k for the kill grace. `timeout 135 npx ... | tee` does not bound this:
+            # the signal reaches npx, and the apt-get that --with-deps starts inherits the write end
+            # of the pipe and keeps it open, so the pipeline waits forever. Run 48107584148 (webkit
+            # shard 4) showed it - a 135-second attempt ran into the step's 6-minute bound and the
+            # step was killed at 6m13. The log is written to a file and printed after the loop, so
+            # nothing is lost without the pipe. Verified locally against a process that ignores TERM:
+            # the attempt is cut at INSTALL_ATTEMPT_SECONDS plus the 5-second kill grace.
+            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps ${{ matrix.browser }} >> "$INSTALL_LOG" 2>&1; then
               installed=1
               break
             fi
-            echo "install attempt $attempt failed or exceeded ${INSTALL_ATTEMPT_SECONDS}s" | tee -a "$INSTALL_LOG"
+            echo "install attempt $attempt failed or exceeded ${INSTALL_ATTEMPT_SECONDS}s" >> "$INSTALL_LOG"
             sleep 5
           done
+          cat "$INSTALL_LOG"
           if [ "$installed" -ne 1 ]; then
             echo "::error::could not install ${{ matrix.browser }} in $INSTALL_ATTEMPTS attempts; see the install log artifact"
             exit 1
           fi
-          echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$INSTALL_LOG"
-
+          echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$INSTALL_LOG"
       - name: Upload install log (${{ matrix.browser }} part ${{ matrix.part }})
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

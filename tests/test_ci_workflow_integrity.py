@@ -211,8 +211,9 @@ class BrowserMatrixTests(unittest.TestCase):
         install = "\n".join(lines[start:end])
         self.assertIn("INSTALL_ATTEMPTS", job,
                       "the install step must retry, not fail on the first slow download")
-        self.assertIn("timeout \"$INSTALL_ATTEMPT_SECONDS\"", job,
-                      "each attempt needs its own bound so the retries fit inside the step timeout")
+        self.assertIn("timeout -k", job,
+                      "each attempt needs its own bound, with a kill grace for a process that ignores TERM")
+        self.assert_install_is_not_piped(job)
         self.assertIn("::error::could not install", job,
                       "exhausting the retries must still fail the step with a message")
         self.assert_install_fits_inside_the_job(job, install)
@@ -224,8 +225,30 @@ class BrowserMatrixTests(unittest.TestCase):
         end = next(i for i in range(start + 1, len(lines)) if "- name:" in lines[i])
         install = "\n".join(lines[start:end])
         self.assertIn("INSTALL_ATTEMPTS", install)
-        self.assertIn("timeout \"$INSTALL_ATTEMPT_SECONDS\"", install)
+        self.assertIn("timeout -k", install)
+        self.assert_install_is_not_piped(install)
         self.assert_install_fits_inside_the_job("\n".join(lines), install)
+
+    def assert_install_is_not_piped(self, step: str) -> None:
+        """`timeout ... | tee` does not bound the install, and this shipped once already.
+
+        Run 48107584148 (webkit shard 4) was given a 135-second attempt inside a 6-minute step and
+        the step was killed at 6m13. The cause is structural: the timeout signal reaches `npx`, but
+        the `apt-get` that `--with-deps` starts inherits the write end of the pipe and keeps it open,
+        so the pipeline never returns. The log is written to a file and printed after the loop, so
+        there is nothing to stream; a pipe here is a bound that silently does not bound.
+        """
+        for line in step.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("#") or "timeout -k" not in stripped:
+                continue
+            self.assertNotIn("|", stripped,
+                             "the bounded install must not be piped: the pipeline stays open after "
+                             "the timeout fires, so the attempt is not bounded at all")
+        self.assertIn('>> "$INSTALL_LOG"', step,
+                      "the install output must go to the log file, not a pipe")
+        self.assertIn('cat "$INSTALL_LOG"', step,
+                      "the log must still be visible: print it after the loop")
 
     def assert_install_fits_inside_the_job(self, job: str, step: str) -> None:
         """A step bound at or above the job bound is unreachable: the job is cancelled instead.

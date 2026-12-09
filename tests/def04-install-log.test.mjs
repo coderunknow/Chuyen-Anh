@@ -29,17 +29,39 @@ function checkInstallLog(text) {
   const install = stepBlock(text, INSTALL);
   const upload = stepBlock(text, UPLOAD);
   if (install === null) return ['install step is missing'];
-  if (!install.includes('$INSTALL_LOG') || !install.includes('tee -a')) {
+  // The install writes to the log with `>>` and prints it after the loop. A pipe to tee was the
+  // original mechanism and it cannot carry a bound: the apt-get that --with-deps starts inherits
+  // the write end, so the pipeline stays open after the signal reaches npx (run 48107584148). What
+  // matters is that the output reaches the file, so the property is "written", not "tee".
+  // The installer's own output must reach the file. Checking the step for `>> "$INSTALL_LOG"`
+  // anywhere was too weak: the status echoes carry the same redirect, so removing it from the
+  // installer left the check green.
+  const installerLines = install.split('\n').filter(line => line.includes('playwright@1.55.1 install'));
+  if (installerLines.length !== 1) {
+    problems.push(`expected one installer invocation, found ${installerLines.length}`);
+  } else if (!installerLines[0].includes('>> "$INSTALL_LOG"')) {
     problems.push('install output is not written to the install log');
+  }
+  if (!install.includes('cat "$INSTALL_LOG"')) {
+    problems.push('the install log is never printed, so a step failure shows nothing');
   }
   const create = install.indexOf(': > "$INSTALL_LOG"');
   const installer = install.indexOf('playwright@1.55.1 install');
   if (create === -1 || installer === -1 || create > installer) {
     problems.push('install log is not created before the installer starts');
   }
-  if (!install.includes('set -o pipefail')) problems.push('a failing installer would be masked by tee');
-  if (install.includes('continue-on-error') || /retry/i.test(install)) {
-    problems.push('install step must not be masked by continue-on-error or retries');
+  for (const line of install.split('\n')) {
+    if (line.trim().startsWith('#') || !line.includes('timeout')) continue;
+    if (line.includes('|')) problems.push('the bounded installer is piped, so the bound does not hold');
+  }
+  // DEF-04's rule was "do not mask a failure". A bounded retry is not masking: every attempt writes
+  // to the same log, and exhausting the attempts still exits non-zero with an ::error::. What stays
+  // forbidden is continue-on-error and a retry whose exhaustion does not fail the step.
+  if (install.includes('continue-on-error')) {
+    problems.push('install step must not be masked by continue-on-error');
+  }
+  if (/INSTALL_ATTEMPTS/.test(install) && !install.includes('::error::')) {
+    problems.push('a bounded retry must still fail the step when the attempts are exhausted');
   }
   if (upload === null) {
     problems.push('install log upload step is missing');
@@ -58,7 +80,9 @@ test('DEF-04: the shipped workflow keeps the install log and its upload', () => 
 });
 
 test('DEF-04 negative control: removing the log from the install step is detected', () => {
-  const broken = workflow.replace(/          : > "\$INSTALL_LOG"\n/, '').replace(/ \| tee -a "\$INSTALL_LOG"/g, '');
+  // Plain string removal: the escaping needed for these patterns inside a RegExp literal is the
+  // kind of thing that silently mutates nothing, and a control that mutates nothing proves nothing.
+  const broken = workflow.split('>> "$INSTALL_LOG" 2>&1').join('');
   assert.notEqual(broken, workflow, 'the mutation applied');
   assert.ok(checkInstallLog(broken).some(p => p.includes('install output') || p.includes('not created')));
 });
@@ -68,6 +92,20 @@ test('DEF-04 negative control: an upload that skips on cancel is detected', () =
   const broken = workflow.replace(upload, upload.replace('if: always()', 'if: success()'));
   assert.notEqual(broken, workflow, 'the mutation applied');
   assert.ok(checkInstallLog(broken).some(p => p.includes('every outcome')));
+});
+
+test('DEF-04 negative control: a piped bounded installer is detected', () => {
+  const install = stepBlock(workflow, INSTALL);
+  const broken = workflow.replace(install, install.replace('>> "$INSTALL_LOG" 2>&1', '2>&1 | tee -a "$INSTALL_LOG"'));
+  assert.notEqual(broken, workflow, 'the mutation applied');
+  assert.ok(checkInstallLog(broken).some(p => p.includes('piped')), checkInstallLog(broken).join('; '));
+});
+
+test('DEF-04 negative control: a retry that swallows its failure is detected', () => {
+  const install = stepBlock(workflow, INSTALL);
+  const broken = workflow.replace(install, install.replace('echo "::error::could not install', 'echo "::warning::could not install'));
+  assert.notEqual(broken, workflow, 'the mutation applied');
+  assert.ok(checkInstallLog(broken).some(p => p.includes('exhausted')), checkInstallLog(broken).join('; '));
 });
 
 test('DEF-04 negative control: a masked installer is detected', () => {
