@@ -2365,3 +2365,62 @@ and unmerged. Everything below was run on this branch; nothing is inherited as D
    screen-reader and touch sessions: explicitly not required for this gate, recorded as unperformed), A3.3
    (WebKit/Firefox install and hosted logs unreachable from the sandbox). No device measurement is claimed
    anywhere; every perf figure is one headless Chromium in this sandbox.
+
+## 2026-12-09 — Phase A exit: boot-failure disclosure, unbounded scenario, stale gate totals
+
+Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730f429204e`
+(verified; PR #105 inspected, `HEAD` clean). Version stays `1.0.0`; no release, no tag.
+
+1. **Reconciliation before any edit.** Re-read the v1.1.0 roadmap (Phase B §9, register §15), the two
+   Phase A reports, the stop audits and PR #105. Three documents disagreed with the code: PHASE_A_REPORT
+   §A1 called the RT-04 shard line source text (it is generated, and the mapping is now proven in
+   `RT04_ROOT_CAUSE.md`), the readiness checklist claimed `PASS (371/374)` for a suite that fails on
+   `main`, and the Node row named suites by pass count. All three were fixed rather than restated.
+
+2. **DEF-06 boot failure (priority).** Pre-fix, a synthetic throw in `renderShell` left
+   `contentChildren=0`, `loading=true` after 3 s and no way out. The shell now carries
+   `#boot-recovery` (outside `#app`, `role="alert"`, reload link) revealed by a classic-script watcher on
+   `error` / `unhandledrejection` / `chuyen-anh:boot-failed` and a 15 s stall timer, hidden by
+   `chuyen-anh:boot-ready`. `src/app/app/main.js` dispatches both. No storage read, no user data.
+   `tests/boot-recovery.test.mjs`: 4 static + 4 real-browser cases, **0/8 pre-fix, 8/8 after**, no env vars.
+
+3. **DEF-07 unbounded fresh-world scenario.** Added `boundedScenario` / `FRESH_WORLD_DEADLINE_MS = 120000`
+   in `tests/browser-learning.cjs`; the scenario — not the world factory — is what races the deadline; the
+   timer is cleared in `finally`; the error names the bound. Shard 4 re-ran green (139.3 s instrumented,
+   RT-04 phase 29.2 s). Shard layout re-anchored and `shard_browser_suite.mjs --check` passes. Two new
+   cases in `tests/shard-browser-suite.test.mjs` fail on the pre-fix source (5 pass / 2 fail → 7/7).
+
+4. **DEF-08/DEF-09 gate totals.** `readiness_counts.py` now records each suite's declared size
+   (`pass + skipped + fail`) instead of its pass count, and states the Python *collected* total, so the
+   row and `discover` agree (378). `test_ci_workflow_integrity.py` now asserts the bounded-wrapper shape
+   instead of the pre-fix call. `tests/boot-recovery.test.mjs` declares its four browser cases one by one
+   (they were invisible to the column-zero counter) and resolves its browser the same way the suites do,
+   so it runs instead of skipping when `@sparticuz/chromium` is present.
+
+5. **Baseline frozen before measurement.** `/tmp/perf-before.json` (this session's pre-edit 8-run
+   protocol) frozen to `results/baseline_perf_protocol_51d49eb.json`; record
+   `BASELINE_FROZEN_2026-12-09.md` names the commit, the page sha256, the environment and the
+   per-metric rule. A later first re-measurement was **discarded** because it ran concurrently with the
+   mutation matrix (+11.8%/+24.5% on cold/warm ready); the reported figures are a quiet-machine re-run.
+
+6. **Phase B6 executed (not merely planned).** `architecture_benchmark.mjs` ran 4 candidates × 15 samples
+   in rotated order with an equivalence fingerprint (nav/sessions/hero + vocab/phrase/catalogue/exam
+   counts) that was stable 15/15 and equal to A for every candidate. Candidate B required a new
+   `build_app.py --classic-script` mode (which strips `export`, or the page throws at boot — observed);
+   candidate D needed the `text/plain` holder construction. Decision in `ARCHITECTURE_DECISION.md`.
+
+7. **Evidence re-generated, not re-bound.** The boot fix changes `index.html`, which staled 9 artifacts
+   bound by `scripts/evidence_manifest.py`. Per the manifest's own rule every generator was re-run on the
+   new page: protocol (10 runs), trace startup, interaction latency, the three `perf_ab_*` harnesses, the
+   30-minute exam soak, the WCAG gate (27 states, 486 painted-pixel runs, 0 failing) and the mutation
+   matrix (**33/33 killed, 0 survived**). Manifest written after those runs; `--check` and its controls
+   pass.
+
+8. **Gates on this branch.** Python `discover`: 378 OK (9 skipped). Node: 866 pass, 0 fail, 2 skipped
+   across 48 suites. `build_app.py --check`: 51 modules / 511 names / 0 cycles, 15,447,491 B.
+   `readiness_counts.py --check` green (was red on `main`). `evidence_manifest.py --check` 0 failures.
+   Browser shard 4 PASS.
+
+9. **Blocked, stated, not simulated.** Real Firefox (CDN TLS failure; npm stub), the hosted log/artifact
+   for run `47028583473`, manual NVDA (no Windows/NVDA here), Android devices, and a real network profile
+   for candidate D. Android and NVDA are recorded **BLOCKED**; no result is claimed for either.

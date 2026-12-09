@@ -1,0 +1,510 @@
+{
+  "protocolVersion": 1,
+  "generatedAt": "2026-12-09T13:34:40.003Z",
+  "finishedAt": "2026-12-09T13:37:22.851Z",
+  "samplesPerCandidate": 15,
+  "environment": {
+    "node": "v22.22.3",
+    "platform": "linux",
+    "release": "6.1.158+",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+    "cpuCount": 2,
+    "totalMemMb": 3940,
+    "browser": "133.0.6943.0",
+    "playwright": "1.55.1",
+    "executable": "/tmp/chromium"
+  },
+  "workload": {
+    "viewport": "1280x900",
+    "deviceProfile": "desktop",
+    "steps": [
+      "cold navigation to Learn home (priority button present)",
+      "warm reload",
+      "offline launch (candidate C only, after one warm-up navigation)"
+    ],
+    "seeding": "CEFR selection with every level + unclassified, written before page scripts run",
+    "ordering": "candidates rotated per sample to cancel position and drift effects"
+  },
+  "candidates": {
+    "a": {
+      "name": "single-file (baseline)",
+      "description": "the shipped index.html: three inline JSON blocks + one inline module script",
+      "shellSha256": "5e93a5e8c9c71a8c07f3f7213d88d9e1dd24e7d5da868acd60dad6f15e89e306",
+      "bootBytes": 15447491,
+      "samples": 15,
+      "coldReadyMs": {
+        "median": 1000,
+        "p95": 1122,
+        "min": 915,
+        "max": 1122,
+        "values": [
+          1027,
+          1004,
+          982,
+          1034,
+          1005,
+          994,
+          1014,
+          1052,
+          1000,
+          915,
+          987,
+          977,
+          942,
+          975,
+          1122
+        ]
+      },
+      "warmReadyMs": {
+        "median": 1006,
+        "p95": 1062,
+        "min": 920,
+        "max": 1062,
+        "values": [
+          974,
+          1062,
+          1016,
+          1006,
+          1035,
+          972,
+          1026,
+          941,
+          957,
+          1008,
+          990,
+          1017,
+          982,
+          920,
+          1025
+        ]
+      },
+      "offlineReadyMs": null,
+      "heapMb": {
+        "median": 33.5,
+        "values": [
+          35.6,
+          31.6,
+          31.6,
+          35.6,
+          33.5,
+          31.6,
+          23.4,
+          35.6,
+          31.6,
+          33.5,
+          31.6,
+          33.5,
+          31.6,
+          35.6,
+          35.6
+        ]
+      },
+      "bytesServed": {
+        "median": 30894982,
+        "values": [
+          30894982,
+          30894982,
+          30894982,
+          30894982,
+          30894982,
+          30894982,
+          30894982,
+          30894982,
+          30894982,
+          30894982,
+          30894982,
+          30894982,
+          30894982,
+          30894982,
+          30894982
+        ]
+      },
+      "coldReadyMsPerMb": 67.88002012754045,
+      "appFingerprint": {
+        "navCount": 6,
+        "sessionKeys": "due,favorites,flagged,new,priority,quick10,quick10,quick20,quick30,random,sprint,weak",
+        "hero": "0 Đến hạn 0% Chính xác 0 Ngày liên tiếp 0 XP · cấp 1",
+        "brand": "Flashcard · 6.841 từ trọng tâm · kho đề offline",
+        "prioritySummary": "6841 từ đủ điều kiện 20 từ trong phiên 20 lượt 20 từ mới",
+        "vocabularyCount": 8852,
+        "phraseCount": 1094,
+        "examCatalogueCount": 106,
+        "examRecordCount": 106
+      },
+      "appFingerprintStable": true,
+      "matchesBaselineFingerprint": true
+    },
+    "b": {
+      "name": "modular source, one classic script",
+      "description": "same sources, module boundary flattened into one classic <script> (no type=\"module\")",
+      "shellSha256": "e18a5c8eb342d8e5c6c8243a8ba8cd36b7203659486c1d0a612dfb927a16fcae",
+      "bootBytes": 15444549,
+      "samples": 15,
+      "coldReadyMs": {
+        "median": 1108,
+        "p95": 1168,
+        "min": 976,
+        "max": 1168,
+        "values": [
+          1108,
+          976,
+          1133,
+          1168,
+          1070,
+          986,
+          1135,
+          1108,
+          1154,
+          1108,
+          1049,
+          1165,
+          1054,
+          1137,
+          1080
+        ]
+      },
+      "warmReadyMs": {
+        "median": 1032,
+        "p95": 1141,
+        "min": 912,
+        "max": 1141,
+        "values": [
+          1087,
+          1008,
+          1055,
+          1141,
+          1128,
+          957,
+          1027,
+          1009,
+          1054,
+          1006,
+          1024,
+          1032,
+          1033,
+          912,
+          1059
+        ]
+      },
+      "offlineReadyMs": null,
+      "heapMb": {
+        "median": 35.6,
+        "values": [
+          28,
+          35.6,
+          29.8,
+          35.6,
+          35.6,
+          33.5,
+          35.6,
+          35.6,
+          35.6,
+          33.5,
+          35.6,
+          35.6,
+          26.3,
+          35.6,
+          35.6
+        ]
+      },
+      "bytesServed": {
+        "median": 30889098,
+        "values": [
+          30889098,
+          30889098,
+          30889098,
+          30889098,
+          30889098,
+          30889098,
+          30889098,
+          30889098,
+          30889098,
+          30889098,
+          30889098,
+          30889098,
+          30889098,
+          30889098,
+          30889098
+        ]
+      },
+      "coldReadyMsPerMb": 75.22538910006372,
+      "appFingerprint": {
+        "navCount": 6,
+        "sessionKeys": "due,favorites,flagged,new,priority,quick10,quick10,quick20,quick30,random,sprint,weak",
+        "hero": "0 Đến hạn 0% Chính xác 0 Ngày liên tiếp 0 XP · cấp 1",
+        "brand": "Flashcard · 6.841 từ trọng tâm · kho đề offline",
+        "prioritySummary": "6841 từ đủ điều kiện 20 từ trong phiên 20 lượt 20 từ mới",
+        "vocabularyCount": 8852,
+        "phraseCount": 1094,
+        "examCatalogueCount": 106,
+        "examRecordCount": 106
+      },
+      "appFingerprintStable": true,
+      "matchesBaselineFingerprint": true,
+      "relativeToBaseline": {
+        "coldReadyPct": 10.8,
+        "warmReadyPct": 2.584493041749503,
+        "bytesPct": -0.019045164033434297
+      }
+    },
+    "c": {
+      "name": "single file + PWA assets",
+      "description": "the single file plus manifest.webmanifest and a pre-caching service worker (B3 shape)",
+      "shellSha256": "a31e5b54cf582ddbe628bc2e05ca98733e2360e6ae2ad81469eb88056ef5500b",
+      "bootBytes": 15448537,
+      "samples": 15,
+      "coldReadyMs": {
+        "median": 998,
+        "p95": 1174,
+        "min": 928,
+        "max": 1174,
+        "values": [
+          1009,
+          1043,
+          1005,
+          1174,
+          1002,
+          981,
+          1007,
+          939,
+          1062,
+          961,
+          928,
+          930,
+          934,
+          963,
+          998
+        ]
+      },
+      "warmReadyMs": {
+        "median": 958,
+        "p95": 1170,
+        "min": 818,
+        "max": 1170,
+        "values": [
+          881,
+          994,
+          984,
+          1170,
+          961,
+          971,
+          871,
+          893,
+          1005,
+          952,
+          818,
+          958,
+          878,
+          834,
+          973
+        ]
+      },
+      "offlineReadyMs": {
+        "median": 1052,
+        "p95": 1230,
+        "min": 978,
+        "max": 1230,
+        "values": [
+          1052,
+          1107,
+          1230,
+          1134,
+          1087,
+          1038,
+          1028,
+          1146,
+          1223,
+          1030,
+          983,
+          978,
+          986,
+          1035,
+          1108
+        ]
+      },
+      "heapMb": {
+        "median": 31.6,
+        "values": [
+          26.3,
+          35.6,
+          31.6,
+          31.6,
+          24.8,
+          31.6,
+          26.3,
+          35.6,
+          33.5,
+          31.6,
+          26.3,
+          33.5,
+          26.3,
+          35.6,
+          33.5
+        ]
+      },
+      "bytesServed": {
+        "median": 46343847,
+        "values": [
+          30896192,
+          30896192,
+          46343847,
+          46343847,
+          46343847,
+          46343847,
+          30896192,
+          30896192,
+          46343847,
+          46343847,
+          30896192,
+          46343847,
+          30896192,
+          30896192,
+          46343847
+        ]
+      },
+      "coldReadyMsPerMb": 67.73967321306866,
+      "appFingerprint": {
+        "navCount": 6,
+        "sessionKeys": "due,favorites,flagged,new,priority,quick10,quick10,quick20,quick30,random,sprint,weak",
+        "hero": "0 Đến hạn 0% Chính xác 0 Ngày liên tiếp 0 XP · cấp 1",
+        "brand": "Flashcard · 6.841 từ trọng tâm · kho đề offline",
+        "prioritySummary": "6841 từ đủ điều kiện 20 từ trong phiên 20 lượt 20 từ mới",
+        "vocabularyCount": 8852,
+        "phraseCount": 1094,
+        "examCatalogueCount": 106,
+        "examRecordCount": 106
+      },
+      "appFingerprintStable": true,
+      "matchesBaselineFingerprint": true,
+      "relativeToBaseline": {
+        "coldReadyPct": -0.2,
+        "warmReadyPct": -4.7713717693836974,
+        "bytesPct": 0.0067713261655242265
+      }
+    },
+    "d": {
+      "name": "data-delivery: fetch at boot",
+      "description": "page without inline data; the four JSON blocks are fetched from ./data/ before the app script boots (DP-12 lazy-data option)",
+      "shellSha256": "2d895a55d6d265d351fd7ac97947bedb436b7fac3bc0b7b7ebaa0cc40a26febf",
+      "bootBytes": 15465317,
+      "samples": 15,
+      "coldReadyMs": {
+        "median": 947,
+        "p95": 1220,
+        "min": 881,
+        "max": 1220,
+        "values": [
+          969,
+          947,
+          1220,
+          989,
+          919,
+          942,
+          1020,
+          944,
+          963,
+          927,
+          917,
+          881,
+          904,
+          950,
+          981
+        ]
+      },
+      "warmReadyMs": {
+        "median": 894,
+        "p95": 1336,
+        "min": 812,
+        "max": 1336,
+        "values": [
+          916,
+          889,
+          1042,
+          914,
+          892,
+          893,
+          904,
+          872,
+          894,
+          812,
+          952,
+          835,
+          945,
+          875,
+          1336
+        ]
+      },
+      "offlineReadyMs": null,
+      "heapMb": {
+        "median": 61,
+        "values": [
+          57.5,
+          61,
+          61,
+          61,
+          57.5,
+          61,
+          61,
+          57.5,
+          48.1,
+          61,
+          61,
+          61,
+          61,
+          61,
+          61
+        ]
+      },
+      "bytesServed": {
+        "median": 30930634,
+        "values": [
+          30930634,
+          30930634,
+          30930634,
+          30930634,
+          30930634,
+          30930634,
+          30930634,
+          30930634,
+          30930634,
+          30930634,
+          30930634,
+          30930634,
+          30930634,
+          30930634,
+          30930634
+        ]
+      },
+      "coldReadyMsPerMb": 64.20828438240225,
+      "appFingerprint": {
+        "navCount": 6,
+        "sessionKeys": "due,favorites,flagged,new,priority,quick10,quick10,quick20,quick30,random,sprint,weak",
+        "hero": "0 Đến hạn 0% Chính xác 0 Ngày liên tiếp 0 XP · cấp 1",
+        "brand": "Flashcard · 6.841 từ trọng tâm · kho đề offline",
+        "prioritySummary": "6841 từ đủ điều kiện 20 từ trong phiên 20 lượt 20 từ mới",
+        "vocabularyCount": 8852,
+        "phraseCount": 1094,
+        "examCatalogueCount": 106,
+        "examRecordCount": 106
+      },
+      "appFingerprintStable": true,
+      "matchesBaselineFingerprint": true,
+      "relativeToBaseline": {
+        "coldReadyPct": -5.3,
+        "warmReadyPct": -11.133200795228628,
+        "bytesPct": 0.11539738071380005
+      }
+    }
+  },
+  "decision": {
+    "note": "Numbers only. The decision record is docs/v1.1.0/evidence/ARCHITECTURE_DECISION.md and must cite this file by sha256."
+  },
+  "limitations": [
+    "Desktop headless Chromium only; no Android/low-end device measurement (DP-04 details are not supplied).",
+    "Service-worker results are Chromium-only; Firefox and WebKit paths are not measured here.",
+    "Candidate D changes the single-file contract and must be judged on packaging and offline behaviour, not only startup.",
+    "TypeScript (TS-01) is not a runtime candidate: it compiles to the same JavaScript, so its cost is build and migration cost, recorded in the decision record.",
+    "n is the sample count above; median and nearest-rank p95 are reported, not means, and min/max are shown so a bimodal run is visible."
+  ]
+}

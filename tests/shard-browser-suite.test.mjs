@@ -75,3 +75,41 @@ test('a non-blank separator line is rejected by the partition check', () => {
   assert.ok(mutated.invalid.some(message => message.includes(`line ${separator}`)),
     `a non-blank line 78 must be rejected, got: ${mutated.invalid.join('; ')}`);
 });
+
+// DEF-04 / RT-04: a fresh-world scenario must be bounded in time.
+//
+// Run 47028583473 lost firefox shard 4 after 111 s — shorter than a passing shard on the
+// same code (5 m 40 s). That shape is an early exit on one wait, and nothing in the suite
+// bounded how long a scenario could spend inside waits, so a slow engine consumed the job
+// budget and the job ended without a named cause. The suite now wraps every fresh-world
+// scenario in a deadline (tests/browser-learning.cjs, `boundedScenario`). These cases pin
+// the mechanism rather than the historical log, which this environment cannot download.
+test('every fresh-world scenario is run through the time-bounded wrapper', () => {
+  const source = suiteLines.join('\n');
+  const calls = (source.match(/runFreshWorldScenario\(/g) || []).length;
+  assert.ok(calls >= 5, `expected several fresh-world scenarios, found ${calls}`);
+  // The wrapper must be defined in terms of withFreshWorldScenario and boundedScenario:
+  //   const runFreshWorldScenario = scenario => withFreshWorldScenario(async () => {…}, boundedScenario(scenario), …)
+  assert.match(source, /const runFreshWorldScenario = scenario => withFreshWorldScenario\(/,
+    'the scenario runner is defined in one place');
+  assert.match(source, /boundedScenario\(scenario\)/,
+    'the scenario (not the world factory) is what gets the deadline');
+  // And the deadline must be a real timer with a named, finite bound.
+  const deadline = source.match(/const FRESH_WORLD_DEADLINE_MS = (\d+);/);
+  assert.ok(deadline, 'the deadline is a named constant, not a literal in the middle of a call');
+  const ms = Number(deadline[1]);
+  assert.ok(ms >= 60000 && ms <= 300000,
+    `the deadline must sit between the measured cost (RT-04 is 32 s on the reference Chromium) and the job limit; got ${ms} ms`);
+  assert.match(source, /Promise\.race\(\[scenario\(world\), deadline\]\)/,
+    'the scenario races the deadline instead of running unbounded');
+  assert.match(source, /clearTimeout\(timer\)/,
+    'a settled scenario must not leave a live timer behind');
+});
+
+test('the failure message names the deadline so a log alone is enough', () => {
+  const source = suiteLines.join('\n');
+  assert.match(source, /fresh-world scenario exceeded its \$\{FRESH_WORLD_DEADLINE_MS\} ms deadline/,
+    'the thrown error must say the scenario exceeded its deadline');
+  assert.match(source, /instead of consuming the shard's budget/,
+    'the message must explain why the shard stopped');
+});

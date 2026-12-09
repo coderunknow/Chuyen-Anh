@@ -312,7 +312,12 @@ class BrowserShardMatrixTests(unittest.TestCase):
         self.assertIn("const runFreshWorldScenario = scenario => withFreshWorldScenario(", learning)
         self.assertEqual(learning.count("await runFreshWorldScenario(async world => {"), 8,
                          "every fresh-world scenario must exercise the tested capture-before-close helper")
-        self.assertIn("}, scenario, captureFailureScreenshot);", learning)
+        # The deadline is part of the helper now (DEF-04 / RT-04): the scenario is what must be
+        # cut off, not the world factory, so the bounding wrapper is the second argument.
+        self.assertIn("}, boundedScenario(scenario), captureFailureScreenshot);", learning)
+        self.assertIn("const boundedScenario = scenario => async world => {", learning)
+        self.assertIn("Promise.race([scenario(world), deadline])", learning)
+        self.assertIn("const FRESH_WORLD_DEADLINE_MS = 120000;", learning)
 
     def test_failure_capture_tracks_each_suite_scenario_page_before_cleanup(self) -> None:
         learning = (ROOT / "tests" / "browser-learning.cjs").read_text(encoding="utf-8")

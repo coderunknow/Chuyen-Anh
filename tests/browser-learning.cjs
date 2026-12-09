@@ -2407,6 +2407,37 @@ async function main() {
       exercises: { mc_en_vi: true, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: false, match: false, flashcard: false },
       size: 10, timed: false, timerMinutes: 1
     };
+    // A fresh-world scenario is bounded in time (DEF-04 / RT-04).
+    //
+    // Why: this scenario class launches its own browser and runs real timed-practice
+    // waits (a 60-second session by design). On a slow engine one stuck wait can consume
+    // the shard's whole budget, and the job then ends with no named cause — the
+    // 111-second early exit of run 47028583473 has that shape (a passing Firefox shard 4
+    // takes 5+ minutes). A deadline turns it into a failure that names the scenario and
+    // says how long it ran, so the next occurrence is diagnosable from the log alone.
+    //
+    // The bound is generous on purpose: RT-04's whole phase is 32 s on the local
+    // reference Chromium and each scenario here is a subset of that, so 120 s is about 4x
+    // the measured cost. A scenario that legitimately needs more must raise this number
+    // in a commit that says why. The timer is unref'd so it can never keep the process
+    // alive after the scenario settles.
+    const FRESH_WORLD_DEADLINE_MS = 120000;
+    const boundedScenario = scenario => async world => {
+      const startedAt = Date.now();
+      let timer;
+      const deadline = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(
+          `fresh-world scenario exceeded its ${FRESH_WORLD_DEADLINE_MS} ms deadline `
+          + `(ran ${Date.now() - startedAt} ms); failing here instead of consuming the shard's budget`
+        )), FRESH_WORLD_DEADLINE_MS);
+        if (typeof timer.unref === 'function') timer.unref();
+      });
+      try {
+        return await Promise.race([scenario(world), deadline]);
+      } finally {
+        clearTimeout(timer);
+      }
+    };
     const runFreshWorldScenario = scenario => withFreshWorldScenario(async () => {
       const { browser: ownBrowser } = await launchSelectedBrowser();
       const ownErrors = [];
@@ -2480,7 +2511,7 @@ async function main() {
         } catch { return null; }
       }, id);
       return { ownBrowser, ownContext, ownErrors, openTab, seedRace, startRaceSession, gradeRace, raceRec };
-    }, scenario, captureFailureScreenshot);
+    }, boundedScenario(scenario), captureFailureScreenshot);
 
     // RT-01 core: B skips id2, A grades id2, B grades id3 — id2 must survive.
     {

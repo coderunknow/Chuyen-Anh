@@ -37,6 +37,18 @@ export function deriveVocabularyViews(rows) {
 //
 // Returns a fresh object. Nothing here is shared with a caller after return, so the
 // caller decides which values become mutable bindings.
+// A storage handle that throws is a supported state, not a fault to propagate: the browser
+// can deny site data entirely (Safari "Block All Cookies", a partitioned third-party frame,
+// `dom.storage.enabled=false`) and then even reading a property throws. The record loaders
+// already fall back through `readJson`; these probes decide whether a one-time repair write is
+// needed, and an unreadable store answers "no" to every question. Without this, the boot path
+// itself threw before anything was rendered, which is exactly the permanent-splash class
+// DEF-06 fixed at the shell level - the shell can now disclose it, but it should not happen.
+const probe = (storage, key) => {
+  try { return storage?.getItem?.(key) ?? null; }
+  catch { return null; }
+};
+
 export function buildInitialAppState({ rows, phraseBank, phraseBankError = '', storage }) {
   const views = deriveVocabularyViews(rows);
   const { familyHeadOf, vocabulary, validIds } = views;
@@ -54,10 +66,10 @@ export function buildInitialAppState({ rows, phraseBank, phraseBankError = '', s
   // The CEFR study filter is loaded beside the study config and written back
   // once, so a reload restores exactly the levels the learner chose.
   const cefrSelection = loadCefrSelection(storage);
-  if (storage?.getItem?.(STUDY_STORAGE_KEYS.cefr) === null) {
+  if (probe(storage, STUDY_STORAGE_KEYS.cefr) === null) {
     saveCefrSelection(cefrSelection, storage);
   }
-  if (!storage?.getItem?.(STUDY_STORAGE_KEYS.study) && SESSION_SIZES.includes(prefs.sessionSize)) {
+  if (!probe(storage, STUDY_STORAGE_KEYS.study) && SESSION_SIZES.includes(prefs.sessionSize)) {
     // A profile created before beta5 has only the v1 session-size preference;
     // adopt it instead of resetting the learner to the new default of 20.
     studyConfig = sanitizeStudyConfig({ ...studyConfig, size: prefs.sessionSize });
@@ -65,11 +77,11 @@ export function buildInitialAppState({ rows, phraseBank, phraseBankError = '', s
   // Write the resolved configuration once, so a reload restores exactly what the
   // last session used and a wiped profile starts from an explicit stored value
   // instead of an implicit default. A storage failure must not block booting.
-  if (storage?.getItem?.(STUDY_STORAGE_KEYS.study) !== JSON.stringify(studyConfig)) {
+  if (probe(storage, STUDY_STORAGE_KEYS.study) !== JSON.stringify(studyConfig)) {
     saveStudyConfig(studyConfig, storage);
   }
   const flagged = new Set([...foldFamilyIds(loadFlagged(storage), familyHeadOf)].filter(id => validIds.has(id)));
-  if (storage?.getItem?.(STUDY_STORAGE_KEYS.flagged) === null) {
+  if (probe(storage, STUDY_STORAGE_KEYS.flagged) === null) {
     // An explicit empty list keeps "no hard words yet" distinguishable from
     // "this browser cannot store the list", and keeps a restored device's
     // storage shape identical to a device that never had one.
@@ -89,7 +101,7 @@ export function buildInitialAppState({ rows, phraseBank, phraseBankError = '', s
   // Store the repaired record once, so a damaged value is corrected on disk
   // instead of being re-sanitised at every boot (the same rule the study
   // configuration follows). A storage failure must not block the app.
-  if (storage?.getItem?.(PRESENTATION_STORAGE_KEY) !== JSON.stringify(presentation)) {
+  if (probe(storage, PRESENTATION_STORAGE_KEY) !== JSON.stringify(presentation)) {
     savePresentation(presentation, storage);
   }
   // Opt-in diagnostics. Nothing is read, written or timed before consent, and a

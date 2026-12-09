@@ -1,5 +1,55 @@
 # Changelog
 
+## Unreleased — a boot that fails now says so, and the gates that missed it are fixed
+
+The page had no failure surface of its own. `createApp` replaces `#app`'s children only after the
+vocabulary has loaded, so any error thrown between the first module statement and `renderShell()`
+left the learner on `Đang tải kho từ vựng…` for as long as the tab stayed open: empty `#content`,
+a spinner, and a `console.error` nobody sees. The shell now carries a recovery panel *outside*
+`#app` — so application code cannot hide it — with a classic-script watcher that needs no module
+to run. `error`, `unhandledrejection` and a `chuyen-anh:boot-failed` event reveal it; a
+`chuyen-anh:boot-ready` event hides it; a 15 s stalled-boot timer catches a boot that neither
+finishes nor throws. The panel names the reason and links a reload. It reads no storage and
+carries no user data.
+
+Proven end to end rather than asserted: `tests/boot-recovery.test.mjs` injects three real failure
+classes and one stalled boot into the shipped page and drives them in a real browser — **0/8 on
+the pre-fix build, 8/8 after**, with no environment variables needed. The fix also disclosed a
+real defect while it was being built: a benchmark candidate that emitted `export` into a classic
+script threw `SyntaxError: Unexpected token 'export'`, and the panel showed that message instead
+of a second silent splash.
+
+Four gate defects that let this class of failure through are fixed with it:
+
+- **A browser scenario had no time bound.** Shard 4 of run `47028583473` ended after 111 s while
+  a *passing* shard on the same commit takes 5 m 40 s — an early exit on one wait with no named
+  cause. Every fresh-world scenario now races a named `FRESH_WORLD_DEADLINE_MS` (120 s, ≈4× the
+  measured cost of the phase) and throws an error that says so. Shard 4 still passes (139.3 s).
+- **The readiness generator understated two totals.** It named each Node suite by its pass count
+  instead of its declared size, so `workflow-injection-scan.test.mjs` read 20 where it declares
+  22 (it skips two parsed-walk cases without PyYAML, which is how CI runs it), and the Python row
+  added four tests to its numerator but not to its stated total (368 vs 378 collected).
+  `readiness_counts.py --check` was red on `main`; it is green now.
+- **A CI-integrity test pinned a string and lost its guard.** It asserted the old wrapper call,
+  which is exactly the call that had no deadline. It now asserts the wrapper shape, the bounding
+  helper, the `Promise.race` and the named constant, so removing any one fails the gate.
+- **A browser suite declared its cases in a loop.** Four real browser cases were invisible to the
+  readiness row and total. They are declared one by one now and skip *with a reason*, never
+  silently, when no browser is present.
+
+The boot fix costs 6,136 bytes (15,441,355 → 15,447,491). Measured against this branch's own base
+build, cold page boot is unchanged within noise: **page boot +1.54%** (31 samples a side,
+overlapping CIs), **Node cold parse −1.07%**, **exam archive open −0.56%**, retained heap for the
+parsed archive unchanged. The 10-run protocol on an idle machine reads cold ready **−6.2%**
+(847.0 → 794.5 ms), heap flat at 57.5 MB, and every budget `within`. The `node` series reads +12%
+for the reason its own artifact documents: it imports the module repeatedly in one process and is
+therefore not comparable across runs; the cold-process harness above is the one to read.
+
+Every build-bound evidence artifact was re-generated against the new page rather than re-bound
+(the manifest's own rule), so the evidence gate is green with fresh measurements: mutation matrix
+**33/33 killed**, WCAG gate **27 states, 486 painted-pixel text runs, 0 failing**, and the perf
+artifacts above.
+
 ## Unreleased — opening the exam tab no longer parses 10.7 MB to draw a list
 
 The exam tab renders 106 titles with years, provinces, units, quality flags and counts. To do that it

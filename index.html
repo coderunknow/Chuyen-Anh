@@ -106,6 +106,18 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .loading p { margin: 0; }
 .brand-mark { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 16px; background: linear-gradient(145deg, var(--primary), var(--primary-strong)); color: #fff; font-size: 1.1rem; font-weight: 850; letter-spacing: -.05em; box-shadow: var(--shadow-sm); }
 .noscript { max-width: 680px; margin: 4rem auto; padding: 1rem; border: 1px solid var(--danger); color: var(--danger); background: var(--danger-soft); border-radius: var(--radius-sm); }
+/* Boot-failure recovery (src/shell/index.html). Sits above the loading splash so a
+   stalled or failed boot is a visible, actionable panel instead of an empty page.
+   Plain system-font stack and no variables beyond the documented ones: it must read
+   correctly even if the theme has not been applied yet. */
+.boot-recovery { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--surface, #fff) 88%, transparent); backdrop-filter: blur(4px); }
+.boot-recovery[hidden] { display: none; }
+.boot-recovery:focus-visible { outline: 3px solid var(--primary, #2563eb); outline-offset: -3px; }
+.boot-recovery-panel { max-width: 520px; width: 100%; padding: 24px; border-radius: var(--radius, 14px); border: 1px solid var(--border, #d7dce6); background: var(--surface, #fff); box-shadow: var(--shadow-lg, 0 18px 40px rgba(15, 23, 42, .18)); }
+.boot-recovery-panel strong { display: block; font-size: 1.05rem; color: var(--danger, #b42318); margin-bottom: 8px; }
+.boot-recovery-panel p { margin: 0 0 10px; color: var(--text, #111827); font-size: .9rem; }
+.boot-recovery-hint { color: var(--muted, #4b5563) !important; font-size: .82rem !important; }
+.boot-recovery-panel .btn { margin-top: 8px; }
 
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(12px); }
@@ -1735,11 +1747,93 @@ html[data-ui="modern"] .ui-switch-option, html[data-ui="modern"] .seg { transiti
 <body>
   <a class="skip-link" href="#content">Bỏ qua tới nội dung</a>
   <div id="app" class="app-shell">
-    <div class="loading" role="status" aria-live="polite">
+    <div class="loading" id="boot-status" role="status" aria-live="polite">
       <div class="brand-mark">CA</div>
       <p>Đang tải kho từ vựng…</p>
     </div>
   </div>
+  <!--
+    Boot-failure recovery. `createApp` replaces #app's contents only once the
+    vocabulary has loaded; before that the loading panel is the whole page. If
+    anything between the first module statement and the shell render throws, the
+    learner used to be left on an indefinite "Đang tải kho từ vựng…" splash with
+    an empty document as the only explanation (measured: a synthetic throw in
+    renderShell leaves the splash up for as long as the tab stays open). This
+    block is static markup outside #app, so no application code has to succeed
+    for it to be shown: the boot-stall watcher below reveals it when the shell
+    has not rendered in time, and both handlers reveal it with the failure
+    message when a boot error is reported.
+
+    The reload link is a real anchor, not a script-dependent button, so it works
+    when the application script itself failed to parse or execute.
+  -->
+  <div class="boot-recovery" id="boot-recovery" hidden role="alert" aria-labelledby="boot-recovery-title" tabindex="-1">
+    <div class="boot-recovery-panel">
+      <strong id="boot-recovery-title">Không thể khởi động ứng dụng</strong>
+      <p id="boot-recovery-detail">Ứng dụng chưa hiển thị xong. Dữ liệu học của bạn vẫn nằm trên thiết bị này.</p>
+      <p class="boot-recovery-hint">Thử tải lại trang. Nếu lỗi lặp lại, hãy sao lưu dữ liệu bằng bản HTML đang dùng được trước khi thay đổi tệp.</p>
+      <a class="btn primary" href="" id="boot-recovery-reload">Tải lại trang</a>
+    </div>
+  </div>
+  <script>
+  // Boot-stall recovery. Deliberately written as a plain classic script that only
+  // touches the DOM: it must keep working when the module below fails to parse,
+  // throws before rendering, or never runs at all. It never reads or writes
+  // learner storage.
+  (function () {
+    var RECOVERY = document.getElementById('boot-recovery');
+    var DETAIL = document.getElementById('boot-recovery-detail');
+    var RELOAD = document.getElementById('boot-recovery-reload');
+    if (!RECOVERY) return;
+    // The reload link works without JavaScript: the href is set here only so the
+    // markup needs no URL literal.
+    RELOAD.href = location.href;
+    var shown = false;
+    function reveal(reason) {
+      if (shown) return;
+      shown = true;
+      if (reason) {
+        DETAIL.textContent = reason + ' Dữ liệu học của bạn vẫn nằm trên thiết bị này.';
+      }
+      RECOVERY.hidden = false;
+      // Keep the failure reachable by keyboard and screen readers. The panel has
+      // tabindex="-1" so it can take focus programmatically: without it focus()
+      // is a silent no-op on a plain div and the assertion in the test below
+      // would have been false. The alert role announces it either way.
+      RECOVERY.focus();
+      // Move the page behind the dialog out of the way as well: the splash is
+      // role="status" with aria-live, and a screen reader would otherwise still
+      // be watching a spinner the learner can never leave.
+      var status = document.getElementById('boot-status');
+      if (status) status.setAttribute('aria-hidden', 'true');
+    }
+    // Any boot error reported by the application (pageerror) or by the module's
+    // own catch in main.js shows the panel immediately.
+    window.addEventListener('error', function (event) {
+      // Resource errors bubble with no message; only script errors are boot failures.
+      if (!event || !event.message) return;
+      reveal('Lỗi khi khởi động: ' + String(event.message).slice(0, 200));
+    });
+    window.addEventListener('unhandledrejection', function (event) {
+      var reason = event && event.reason;
+      reveal('Lỗi khi khởi động: ' + String(reason && (reason.message || reason)).slice(0, 200));
+    });
+    window.addEventListener('chuyen-anh:boot-failed', function (event) {
+      reveal('Lỗi khi khởi động: ' + String((event && event.detail) || '').slice(0, 200));
+    });
+    // The application dispatches this once the shell has rendered, so the watcher
+    // below can no longer fire on a slow device.
+    window.addEventListener('chuyen-anh:boot-ready', function () {
+      shown = true;
+      RECOVERY.hidden = true;
+    }, { once: true });
+    // Stall watcher. A boot that neither renders the shell nor throws would be a
+    // silent hang; 15 s is several times the slowest measured cold boot (~1.1 s
+    // on the reference desktop) and well past a slow phone, so it can only fire
+    // when something is genuinely stuck.
+    setTimeout(function () { reveal(''); }, 15000);
+  })();
+  </script>
   <noscript>
     <div class="noscript">Ứng dụng cần JavaScript để chạy flashcard. Hãy bật JavaScript rồi tải lại trang.</div>
   </noscript>
@@ -10841,6 +10935,18 @@ export function deriveVocabularyViews(rows) {
 //
 // Returns a fresh object. Nothing here is shared with a caller after return, so the
 // caller decides which values become mutable bindings.
+// A storage handle that throws is a supported state, not a fault to propagate: the browser
+// can deny site data entirely (Safari "Block All Cookies", a partitioned third-party frame,
+// `dom.storage.enabled=false`) and then even reading a property throws. The record loaders
+// already fall back through `readJson`; these probes decide whether a one-time repair write is
+// needed, and an unreadable store answers "no" to every question. Without this, the boot path
+// itself threw before anything was rendered, which is exactly the permanent-splash class
+// DEF-06 fixed at the shell level - the shell can now disclose it, but it should not happen.
+const probe = (storage, key) => {
+  try { return storage?.getItem?.(key) ?? null; }
+  catch { return null; }
+};
+
 export function buildInitialAppState({ rows, phraseBank, phraseBankError = '', storage }) {
   const views = deriveVocabularyViews(rows);
   const { familyHeadOf, vocabulary, validIds } = views;
@@ -10858,10 +10964,10 @@ export function buildInitialAppState({ rows, phraseBank, phraseBankError = '', s
   // The CEFR study filter is loaded beside the study config and written back
   // once, so a reload restores exactly the levels the learner chose.
   const cefrSelection = loadCefrSelection(storage);
-  if (storage?.getItem?.(STUDY_STORAGE_KEYS.cefr) === null) {
+  if (probe(storage, STUDY_STORAGE_KEYS.cefr) === null) {
     saveCefrSelection(cefrSelection, storage);
   }
-  if (!storage?.getItem?.(STUDY_STORAGE_KEYS.study) && SESSION_SIZES.includes(prefs.sessionSize)) {
+  if (!probe(storage, STUDY_STORAGE_KEYS.study) && SESSION_SIZES.includes(prefs.sessionSize)) {
     // A profile created before beta5 has only the v1 session-size preference;
     // adopt it instead of resetting the learner to the new default of 20.
     studyConfig = sanitizeStudyConfig({ ...studyConfig, size: prefs.sessionSize });
@@ -10869,11 +10975,11 @@ export function buildInitialAppState({ rows, phraseBank, phraseBankError = '', s
   // Write the resolved configuration once, so a reload restores exactly what the
   // last session used and a wiped profile starts from an explicit stored value
   // instead of an implicit default. A storage failure must not block booting.
-  if (storage?.getItem?.(STUDY_STORAGE_KEYS.study) !== JSON.stringify(studyConfig)) {
+  if (probe(storage, STUDY_STORAGE_KEYS.study) !== JSON.stringify(studyConfig)) {
     saveStudyConfig(studyConfig, storage);
   }
   const flagged = new Set([...foldFamilyIds(loadFlagged(storage), familyHeadOf)].filter(id => validIds.has(id)));
-  if (storage?.getItem?.(STUDY_STORAGE_KEYS.flagged) === null) {
+  if (probe(storage, STUDY_STORAGE_KEYS.flagged) === null) {
     // An explicit empty list keeps "no hard words yet" distinguishable from
     // "this browser cannot store the list", and keeps a restored device's
     // storage shape identical to a device that never had one.
@@ -10893,7 +10999,7 @@ export function buildInitialAppState({ rows, phraseBank, phraseBankError = '', s
   // Store the repaired record once, so a damaged value is corrected on disk
   // instead of being re-sanitised at every boot (the same rule the study
   // configuration follows). A storage failure must not block the app.
-  if (storage?.getItem?.(PRESENTATION_STORAGE_KEY) !== JSON.stringify(presentation)) {
+  if (probe(storage, PRESENTATION_STORAGE_KEY) !== JSON.stringify(presentation)) {
     savePresentation(presentation, storage);
   }
   // Opt-in diagnostics. Nothing is read, written or timed before consent, and a
@@ -14744,9 +14850,23 @@ export async function createApp(root) {
 
 if (typeof document !== 'undefined') {
   const root = document.getElementById('app');
-  if (root) createApp(root).catch(error => console.error(error));
+  if (root) {
+    // A boot that fails after the vocabulary has loaded leaves the shell unwritten:
+    // the learner sees the loading splash for ever and the console is the only place
+    // that says why. Both outcomes are announced so the static recovery panel in the
+    // shell (src/shell/index.html) can show, or stand down, on its own terms. The
+    // events carry no learner data: only the error message, which the recovery panel
+    // truncates and displays.
+    createApp(root)
+      .then(() => window.dispatchEvent(new CustomEvent('chuyen-anh:boot-ready')))
+      .catch(error => {
+        console.error(error);
+        window.dispatchEvent(new CustomEvent('chuyen-anh:boot-failed', {
+          detail: error && (error.message || String(error))
+        }));
+      });
+  }
 }
-  
 </script>
 </body>
 </html>
