@@ -73,14 +73,14 @@
     },
     {
       "path": "docs/perf/PERF_AB_NODE_PARSE_PHASE_A.json",
-      "sha256": "25adf760a1ba1942a494a07a9d2e8d565fdd2113f45b0035fd5a3fa7a6a474fd",
-      "bytes": 1350,
+      "sha256": "2960ff8facb4fa5f91dd74e2a2a74df55b6a70dd7a5e04a44ce5a39854c48b91",
+      "bytes": 979,
       "generator": "scripts/perf_ab_node_parse.mjs",
-      "generatorSha256": "4eca66180c07de1ed30fc9e77140dda9e67e82e9af8700536a5c377086f22f2a",
+      "generatorSha256": "40dd20bac8ec54b992848222b93a063c2ff407ca1b129fa9371c3b16bba3af24",
       "inputs": [
         "scripts/perf_ab_node_parse.mjs"
       ],
-      "inputsSha256": "9edaa3ae4a530be0994e58dcd6e05290aec16b3be054570c8e92cc7f36453580",
+      "inputsSha256": "de7566e02ad27afe0e4a2c7f27da245c8fad9028a5284466dc988a36f6fa362b",
       "buildSha256": "d82650c7d45ce66a8d3610f38b211ca6b826511784ff4a1dd2e1af9d892e5822",
       "buildBytes": 23894490
     },
@@ -109,7 +109,7 @@
         "tests",
         "api"
       ],
-      "inputsSha256": "0f88366cea709e6dd628cd817d77d9bd515ad839fe693b2db948ec69a97b35c5",
+      "inputsSha256": "1e2d5ca6c6d6d21a85e7761fe0df452e7dcd5478fcc77dd5741f192788f573cd",
       "buildSha256": "d82650c7d45ce66a8d3610f38b211ca6b826511784ff4a1dd2e1af9d892e5822",
       "buildBytes": 23894490
     }

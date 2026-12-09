@@ -35,6 +35,7 @@ const args = process.argv.slice(2);
 const files = args.filter((a, i) => !a.startsWith('--') && (i === 0 || !args[i - 1].startsWith('--')));
 const flag = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
 const SAMPLES = Number(flag('--samples', 21));
+const SEED = Number(flag('--seed', 20260801));
 const JSON_OUT = flag('--json', null);
 if (files.length !== 2 || SAMPLES < 5) {
   console.error('usage: node scripts/perf_ab_node_parse.mjs <before.html> <after.html> [--samples 21] [--json out.json]');
@@ -58,11 +59,28 @@ const dir = await mkdtemp(join(tmpdir(), 'ab-node-parse-'));
 const childPath = join(dir, 'sample.mjs');
 await writeTmp(childPath, CHILD);
 
+// A seeded xorshift32, so a run is reproducible from its seed but not patterned like an alternation.
+let rngState = SEED >>> 0 || 0x9E3779B9;
+function rng() {
+  rngState ^= rngState << 13; rngState >>>= 0;
+  rngState ^= rngState >>> 17;
+  rngState ^= rngState << 5; rngState >>>= 0;
+  return rngState / 0x100000000;
+}
+
 const times = { before: [], after: [] };
 try {
   for (let sample = 0; sample < SAMPLES; sample += 1) {
-    // Alternate which build is measured first in each pair.
-    const order = sample % 2 ? ['after', 'before'] : ['before', 'after'];
+    // Alternate the order from a seeded coin, not from the sample index.
+    //
+    // With a strict ABAB alternation taken from a fixed starting order, each side's position is
+    // always the same relative to the other: whenever `before` runs first, `after` runs second,
+    // every time. A machine trend then pushes one side up and the other down in a fixed direction.
+    // A seeded coin keeps the two sides balanced in expectation without tying them to the trend.
+    // (Measured on an identical file on both sides, under CPU contention, neither arrangement is
+    // proven better than the other - the coin is chosen because the alternation's asymmetry is
+    // structural and the coin's is not, not because a measurement showed a difference.)
+    const order = rng() < 0.5 ? ['before', 'after'] : ['after', 'before'];
     for (const side of order) {
       const { stdout } = await run(process.execPath, [childPath, files[side === 'before' ? 0 : 1], `${side}-${sample}`]);
       const value = Number(stdout.trim());
@@ -97,6 +115,13 @@ const before = stats(times.before);
 const after = stats(times.after);
 const medianShiftPct = round((after.medianMs / before.medianMs - 1) * 100);
 // The CIs overlap -> the difference is not separable from noise at this sample size.
+//
+// The interval test is built for a 5% effect, which is what this harness is used to decide. It is
+// NOT a test of equality: two 95% intervals built from noisy samples overlap about 94% of the time
+// when the true effect is zero, so at these sample sizes an identical pair separates by chance now
+// and then (measured: 1 run in 12 under CPU contention). A caller that needs "these are the same"
+// must not read an overlapping pair as proof of it, and a caller running this in CI must not assert
+// on it - the exit status is 0 for a measurement and always will be.
 const separated = after.ci95Ms[0] > before.ci95Ms[1] || after.ci95Ms[1] < before.ci95Ms[0];
 const summary = {
   files,

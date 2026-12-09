@@ -7,34 +7,29 @@
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample",
   "before": {
     "n": 31,
-    "medianMs": 41.02,
-    "meanMs": 41.62,
-    "sdMs": 4.59,
-    "p95Ms": 49.52,
+    "medianMs": 32.58,
+    "meanMs": 32.49,
+    "sdMs": 1.19,
+    "p95Ms": 34,
     "ci95Ms": [
-      39.99,
-      42.05
+      32.31,
+      32.84
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 41.85,
-    "meanMs": 42.34,
-    "sdMs": 3.92,
-    "p95Ms": 49.51,
+    "medianMs": 33.09,
+    "meanMs": 32.88,
+    "sdMs": 1.37,
+    "p95Ms": 35.09,
     "ci95Ms": [
-      40.97,
-      42.73
+      32.78,
+      33.4
     ]
   },
-  "medianShiftPct": 2.02,
+  "medianShiftPct": 1.57,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "Node cold parse + evaluate of the app module; no browser, no layout",
-  "note": "perf_protocol.mjs imports the module repeatedly in ONE process, which shares V8 JIT state; its later samples are ~1.7 ms against ~40 ms for the first, so its `node` median is not comparable across runs. The cache added for the memoised interface lookup is included in the compared build; the shift stays inside the noise band, as it should for a change that touches a per-render lookup rather than the parse path.",
-  "comparedBuild": {
-    "path": "index.html",
-    "bytes": 23894490,
-    "sha256": "d82650c7d45ce66a8d3610f38b211ca6b826511784ff4a1dd2e1af9d892e5822"
-  }
+  "note": "perf_protocol.mjs imports the module repeatedly in ONE process, which shares V8 JIT state; its later samples are ~1.7 ms against ~40 ms for the first, so its `node` median is not comparable across runs."
 }

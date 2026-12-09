@@ -24,6 +24,14 @@ never match in a clean checkout. See D-06 and D-07 in the Phase A task register.
   9-minute browser job (a slow install became a *cancelled* job, run 48101032113), and `timeout … | tee`,
   which does not bound anything because the `apt-get` from `--with-deps` keeps the pipe open (run
   48107584148). The install writes to a file with no pipe, and six mutants are caught.
+- **A flaky perf test, found by CI, fixed at the root.** The A/A control in the A/B harness asserted that
+  a file compared with itself never reports a separated interval. That flag is built for a 5% effect and
+  is not a test of equality: under CPU contention it separated 1 run in 12, and the flake reddened a CI run
+  on a documentation-only commit. Timing thresholds cannot fix it — an identical pair's median shift was
+  measured from 0.1% to 445% — so the control now asserts only the deterministic layer (sample counts, each
+  median inside its own interval, a 5× sanity band) and never a timing threshold. 0 failures in 40 runs
+  under three busy loops on two cores, where the timed versions failed 4–6 in 20.
+
 - **The interface text lookup is memoised.** It runs on every render, so the same labels were re-resolved
   forever. Measured against the pre-change code: a short label is **87% faster**, and a pathological
   40-sentence string with no rendering is no longer slower, because the not-translatable result is cached
