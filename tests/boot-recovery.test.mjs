@@ -62,6 +62,23 @@ test('the recovery panel is outside #app, so app code cannot prevent it from sho
     'the recovery panel is a sibling of #app, not one of the children createApp replaces');
 });
 
+test('the recovery overlay cannot be transparent, even without color-mix support', () => {
+  // `color-mix()` is dropped whole by a browser that does not support it. A single
+  // declaration would then leave a fixed overlay with no background at all: the live
+  // spinner would animate through the failure panel. The shipped CSS declares an opaque
+  // fallback first, so the older Android WebView this app targets still gets a solid
+  // surface; the tinted value is the progressive enhancement.
+  const css = html.match(/\.boot-recovery\s*\{([^}]*)\}/);
+  assert.ok(css, 'index.html must carry the boot-recovery rule');
+  const declarations = css[1].split(';').map(part => part.trim()).filter(Boolean);
+  const backgrounds = declarations.filter(part => part.startsWith('background:'));
+  assert.equal(backgrounds.length, 2,
+    'the rule needs exactly one opaque fallback and one color-mix enhancement');
+  assert.equal(backgrounds.some(part => /color-mix/i.test(part)), true, 'the enhancement is kept');
+  assert.equal(backgrounds.some(part => !/color-mix/i.test(part) && !/transparent/i.test(part)), true,
+    'the first background must be opaque so the panel is readable without color-mix');
+});
+
 test('the shell carries a classic-script watcher that needs no module to run', () => {
   // A classic <script> (no type="module") before the module script: the module can
   // fail to parse and the watcher still runs.

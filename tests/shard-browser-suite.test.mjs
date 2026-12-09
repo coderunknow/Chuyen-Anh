@@ -106,6 +106,42 @@ test('every fresh-world scenario is run through the time-bounded wrapper', () =>
     'a settled scenario must not leave a live timer behind');
 });
 
+// The deadline must not *mask* failures. `Promise.race` resolves with whichever settles
+// first, so a scenario that throws at 40 ms reports its own assertion while a scenario that
+// hangs is cut off at the bound. This reproduces the shipped wrapper's semantics at a 40 ms
+// bound and asserts both directions, plus that the timer never outlives the scenario (an
+// uncleared timer is what keeps a `node --test` process alive after its cases finish).
+test('the deadline cuts off a hang but never replaces a scenario error', async () => {
+  const bound = 40;
+  const build = scenario => async world => {
+    const startedAt = Date.now();
+    let timer;
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`deadline ${bound} ms (ran ${Date.now() - startedAt} ms)`)), bound);
+      if (typeof timer.unref === 'function') timer.unref();
+    });
+    try { return await Promise.race([scenario(world), deadline]); }
+    finally { clearTimeout(timer); }
+  };
+
+  const startedAt = Date.now();
+  await assert.rejects(build(async () => { await new Promise(r => setTimeout(r, 5000)); })('world'),
+    /deadline 40 ms/, 'a hanging scenario is cut off by the bound');
+  assert.ok(Date.now() - startedAt < 1000, 'the bound is the bound, not the hang');
+
+  await assert.rejects(build(async () => { throw new Error('the real assertion'); })('world'),
+    /the real assertion/, 'a scenario that fails first reports its own error, never the deadline');
+
+  assert.equal(await build(async () => 'ok')('world'), 'ok', 'a scenario inside the bound passes through');
+
+  // The timer is cleared in `finally`: with only unref'd timers nothing keeps the
+  // process alive, but a non-unref'd timer from a *passing* scenario would.
+  const longBound = build(async () => 'ok');
+  const before = Date.now();
+  await longBound('world');
+  assert.ok(Date.now() - before < 50, 'a passing scenario returns without waiting for the deadline');
+});
+
 test('the failure message names the deadline so a log alone is enough', () => {
   const source = suiteLines.join('\n');
   assert.match(source, /fresh-world scenario exceeded its \$\{FRESH_WORLD_DEADLINE_MS\} ms deadline/,

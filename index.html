@@ -110,7 +110,11 @@ button:disabled { cursor: not-allowed; opacity: .65; }
    stalled or failed boot is a visible, actionable panel instead of an empty page.
    Plain system-font stack and no variables beyond the documented ones: it must read
    correctly even if the theme has not been applied yet. */
-.boot-recovery { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--surface, #fff) 88%, transparent); backdrop-filter: blur(4px); }
+/* Two background declarations on purpose: `color-mix` is dropped whole by a browser that
+   does not support it, which would leave the overlay fully transparent with a live spinner
+   animating through it. The opaque fallback is what an older Android WebView (B3's target)
+   gets; the tinted one is a progressive enhancement. */
+.boot-recovery { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: var(--surface, #fff); background: color-mix(in srgb, var(--surface, #fff) 96%, transparent); }
 .boot-recovery[hidden] { display: none; }
 .boot-recovery:focus-visible { outline: 3px solid var(--primary, #2563eb); outline-offset: -3px; }
 .boot-recovery-panel { max-width: 520px; width: 100%; padding: 24px; border-radius: var(--radius, 14px); border: 1px solid var(--border, #d7dce6); background: var(--surface, #fff); box-shadow: var(--shadow-lg, 0 18px 40px rgba(15, 23, 42, .18)); }
