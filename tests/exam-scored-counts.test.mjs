@@ -65,10 +65,11 @@ test('the archive total the learner reads is a real, non-zero rate', () => {
 });
 
 test('the list view sums the counts rather than printing them undefined', async () => {
-  // Guard the rendering contract itself: the view reads these exact field names.
+  // Guard the rendering contract itself: the view must read the counts off the records. `|| 0` is
+  // what turns a missing field back into the "0/0" sentence, so its absence is the defect.
   const view = readFileSync(new URL('../src/app/exam/exam-view.js', import.meta.url), 'utf8');
-  assert.match(view, /record\.questionCount/);
-  assert.match(view, /record\.scoredCount/);
+  assert.match(view, /\(record\.questionCount \|\| 0\)/);
+  assert.match(view, /\(record\.scoredCount \|\| 0\)/);
   const result = { total: 0, scorable: 0 };
   for (const record of catalogue) { result.total += record.questionCount || 0; result.scorable += record.scoredCount || 0; }
   assert.notEqual(result.total, 0, 'summing the catalogue yields no items — the sentence would read 0/0');

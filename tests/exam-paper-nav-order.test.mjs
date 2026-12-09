@@ -44,6 +44,20 @@ test('the paper walk order is the list order for every card', () => {
   assert.ok(checked >= 200, `expected to check every button, checked ${checked}`);
 });
 
+test('the detail view builds its paper walk through the shared order, not the stored archive', () => {
+  // The tests above pin the comparator. That is not enough: the original defect was that the *view*
+  // indexed `examRecords` (stored oldest-first) instead of sorting. Assert the view's own source, so
+  // reverting it to `examRecords` fails this suite even while sortExamArchive stays correct.
+  const view = readFileSync(new URL('../src/app/exam/exam-view.js', import.meta.url), 'utf8');
+  assert.match(view, /const paperOrder = sortExamArchive\(examRecords\);/,
+    'the detail view must walk the list order');
+  assert.doesNotMatch(view, /examRecords\.findIndex\(/,
+    'the detail view must not index the stored archive order directly');
+  // And the order it walks is the order the list renders.
+  const walk = sortExamArchive(catalogue);
+  assert.deepEqual(walk.map(record => record.id), shown.map(record => record.id));
+});
+
 test('the ends of the walk are the ends of the list', () => {
   const walk = sortExamArchive(catalogue);
   assert.equal(walk[0].id, shown[0].id, 'the first card must not offer a "previous"');

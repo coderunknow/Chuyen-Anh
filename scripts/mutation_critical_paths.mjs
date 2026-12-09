@@ -34,6 +34,8 @@ const CRITICAL = 'tests/critical-path-invariants.test.js';
 const SCORING = 'tests/exam-scoring.test.js';
 const PERSIST = 'tests/exam-persistence.test.js';
 const STATIC = 'tests/static-app.test.js';
+const PAPER_NAV = 'tests/exam-paper-nav-order.test.mjs';
+const SCORED_COUNTS = 'tests/exam-scored-counts.test.mjs';
 const TELEMETRY_API = 'tests/telemetry-api.test.js';
 const TELEMETRY_ENTRY = 'tests/telemetry-entrypoint.test.js';
 // The file-action controller (backup export/import, device settings, reset). It runs in Node against the
@@ -82,6 +84,21 @@ export const MUTANTS = [
     from: "const notAnAnswer = evaluated.verdict === 'template_not_assessable' || evaluated.verdict === 'gibberish' || evaluated.verdict === 'empty';", to: "const notAnAnswer = evaluated.verdict === 'template_not_assessable' || evaluated.verdict === 'empty';", killers: [SCORING, CRITICAL] },
   { id: 'M24', area: 'scoring', file: 'index.html', attacks: 'multi-select answer accepted when only some values are valid options',
     from: 'const valid = values.every(v => question.options.some(o => o.id === v));', to: 'const valid = values.some(v => question.options.some(o => o.id === v));', killers: [SCORING, CRITICAL] },
+
+  // ---- Exam archive navigation and the stats sentence it feeds (index.html)
+  // The paper walk must sort with the list's comparator. Reverting to the archive's stored order is
+  // exactly the bug PR #105 fixed: 10 of 212 buttons pointed at a paper that is not the card's
+  // neighbour, and the last card offered a dead "next".
+  // `source` is mandatory here: the guard reads src/app/exam/exam-view.js, so mutating only the
+  // bundle would leave the guard looking at the unmutated module and the mutant would survive.
+  { id: 'M25', area: 'exam-archive', file: 'index.html', source: 'src/app/exam/exam-view.js',
+    attacks: 'paper walk indexes the stored archive order instead of the list order',
+    from: 'const paperOrder = sortExamArchive(examRecords);', to: 'const paperOrder = examRecords;', killers: [PAPER_NAV] },
+  // The stats sentence sums questionCount/scoredCount; reading 0 for scoredCount is how it
+  // printed "0/0 (0%)" to every learner.
+  { id: 'M26', area: 'exam-archive', file: 'index.html', source: 'src/app/exam/exam-view.js',
+    attacks: 'catalogue drops the scored counts the list sums',
+    from: 'record.scoredCount || 0', to: '0', killers: [SCORED_COUNTS] },
 
   // ---- Persistence, storage failure and staged writes (index.html)
   { id: 'M30', area: 'persistence', file: 'index.html', attacks: 'a failed write is reported as success',

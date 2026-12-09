@@ -1,7 +1,7 @@
 {
   "generatedBy": "scripts/mutation_critical_paths.mjs",
-  "total": 31,
-  "killed": 31,
+  "total": 33,
+  "killed": 33,
   "survived": 0,
   "inconclusive": 0,
   "rows": [
@@ -258,6 +258,32 @@
       ],
       "killedBy": [
         "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M25",
+      "area": "exam-archive",
+      "file": "index.html",
+      "attacks": "paper walk indexes the stored archive order instead of the list order",
+      "killers": [
+        "tests/exam-paper-nav-order.test.mjs"
+      ],
+      "killedBy": [
+        "tests/exam-paper-nav-order.test.mjs"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M26",
+      "area": "exam-archive",
+      "file": "index.html",
+      "attacks": "catalogue drops the scored counts the list sums",
+      "killers": [
+        "tests/exam-scored-counts.test.mjs"
+      ],
+      "killedBy": [
+        "tests/exam-scored-counts.test.mjs"
       ],
       "status": "killed"
     },

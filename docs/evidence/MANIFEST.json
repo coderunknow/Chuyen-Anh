@@ -126,16 +126,16 @@
     },
     {
       "path": "docs/phase-a/evidence/mutation-critical-paths-after.json",
-      "sha256": "780fbae67595d8d0ef47f3c04293f87b52e5befee4775890890595165ab3daba",
-      "bytes": 12496,
+      "sha256": "b62bbd6e2edf8c060ded4c47fd23a545fcfc9ec5c42c39c4b4a5ea946a2d514b",
+      "bytes": 13178,
       "generator": "scripts/mutation_critical_paths.mjs",
-      "generatorSha256": "f688a79348c1578438795d349d0b5db48c91a0307b7f9ac727095595ab5e2dc8",
+      "generatorSha256": "d1eb49c674560d7ff91e7d7f0a3d7b317f2eb6679ee36d470d1a0d7c9dd100b3",
       "inputs": [
         "scripts/mutation_critical_paths.mjs",
         "tests",
         "api"
       ],
-      "inputsSha256": "4b2a487d837a8456bf4c67f10cf663fbf918519dd20e2101020167c5e644005d",
+      "inputsSha256": "4ddb549487cd659fd8805559d7c5b19b96b341a17aa8e88597ebdcb0f7379b3a",
       "buildSha256": "adf3248236cb0dd42e3d1fc020fd8c11ea7c074fea46028f0f429b271b1bdd81",
       "buildBytes": 15441355
     }
