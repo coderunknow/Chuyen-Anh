@@ -141,3 +141,28 @@ test('the catalogue block is small enough to be worth a second parse', () => {
   assert.doesNotMatch(catalogueRaw, /"markdown"/, 'the catalogue block must not carry transcripts');
   assert.doesNotMatch(catalogueRaw, /"answerKey"/, 'the catalogue block must not carry answer keys');
 });
+
+test('a browser fixture that plants exam text must plant it in the block the view reads', () => {
+  // The browser suites rewrite one record in a served copy and then assert the payload appears as
+  // text. That only proves something if the payload reaches the surface being checked: the card and
+  // the province select are built from the catalogue, and only an opened paper reads the archive.
+  // When the catalogue was introduced, tests/browser-exam-hostile.cjs kept planting its unitLabel
+  // and province payload in #exam-data alone, so those assertions tested nothing and firefox/webkit
+  // shard 5 went red on 'the hostile unit label is shown as text' (run 48246036816). A browser suite
+  // cannot run in this environment, so the invariant is pinned by reading the suite's source: every
+  // exam suite that rewrites #exam-data must also rewrite #exam-catalogue, unless it only touches
+  // fields the catalogue does not carry.
+  const suite = readFileSync(new URL('./browser-exam-hostile.cjs', import.meta.url), 'utf8');
+  assert.match(suite, /<script id="exam-data" type="application\/json">/, 'the archive block is still rewritten');
+  assert.match(suite, /<script id="exam-catalogue" type="application\/json">/,
+    'the same fixture must rewrite the catalogue block, or its card and province assertions are vacuous');
+  // The two mutations must agree, or the served page is not a page the build could produce.
+  for (const field of ['unitLabel', 'province', 'quality', 'answers', 'note']) {
+    const assignments = suite.match(new RegExp(`\\.${field} = `, 'g')) || [];
+    assert.ok(assignments.length >= 2,
+      `${field} must be mutated on both the archive and catalogue records, saw ${assignments.length} assignment(s)`);
+  }
+  // And the suite must keep a positive assertion that the payload is shown, not only that no
+  // payload executed: an inertness-only check passes when the payload never arrives at all.
+  assert.match(suite, /shown as text/, 'the fixture must assert the payload renders as text');
+});

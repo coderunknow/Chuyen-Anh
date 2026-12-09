@@ -4,11 +4,20 @@
 // the exam Markdown renderer, and the learner-typed exam practice response. The archive is shipped data, but its text fields are
 // data-derived and reach innerHTML, so this suite treats them as untrusted text.
 //
-// Method: the served copy's exam-data block is rebuilt with one record's text fields
-// (unitLabel, quality, answers, note) and its Markdown body replaced by hostile
-// payloads. The page then renders that record through the real code path. The checks are
-// the same as the vocabulary suite: no injected element, no handler, no javascript: URL,
-// no dialog, no page error, and the payload is shown as text.
+// Method: the served copy is rebuilt with one record's text fields (unitLabel, quality,
+// answers, note) and its Markdown body replaced by hostile payloads. The page then renders
+// that record through the real code path. The checks are the same as the vocabulary suite:
+// no injected element, no handler, no javascript: URL, no dialog, no page error, and the
+// payload is shown as text.
+//
+// The page ships two exam blocks: #exam-data (the whole archive) and #exam-catalogue (the
+// same records minus markdown and answerKey). The list and the province select read the
+// catalogue; only an opened paper reads the archive. A payload planted in #exam-data alone
+// therefore never reaches the card or the select, and the assertions below would pass
+// without testing anything - which is exactly what happened when the catalogue was added
+// and firefox/webkit shard 5 went red on 'the hostile unit label is shown as text'
+// (run 48246036816). Both blocks are mutated here, in step, so the served page stays a
+// valid build and the payload reaches the surface each check names.
 //
 // Negative control (EXAM_HOSTILE_NEGATIVE_CONTROL=1): escapeHtml is disabled in the served
 // copy. The suite must then fail with 'a payload executed'. A passing run without the
@@ -34,6 +43,22 @@ async function launchSelectedBrowser() {
   return { browser, engineName };
 }
 
+// The catalogue block is the archive minus markdown and answerKey. It is rebuilt from the
+// document the page actually ships, exactly like the archive block above, so a change to the
+// build's catalogue derivation fails here instead of silently serving a page where the card
+// payload never lands.
+function rewriteCatalogue(html, mutate) {
+  const open = '<script id="exam-catalogue" type="application/json">';
+  const start = html.indexOf(open);
+  assert.ok(start >= 0, 'the exam-catalogue block exists in the built page');
+  assert.equal(html.indexOf(open, start + 1), -1, 'the exam-catalogue block is unique');
+  const bodyStart = start + open.length;
+  const bodyEnd = html.indexOf('</script>', bodyStart);
+  const catalogue = JSON.parse(html.slice(bodyStart, bodyEnd));
+  const serialized = JSON.stringify(mutate(catalogue)).replace(/</g, '\\u003c');
+  return html.slice(0, bodyStart) + '\n' + serialized + '\n' + html.slice(bodyEnd);
+}
+
 // Rebuilds the exam-data block with the hostile record. Replacing the whole block (not one
 // byte range) keeps the test independent of the build's serialization.
 function servedHtml({ negativeControl }) {
@@ -49,8 +74,9 @@ function servedHtml({ negativeControl }) {
   const target = records.find(record => record.id === TARGET_ID);
   assert.ok(target, `the shipped archive contains ${TARGET_ID}`);
   target.unitLabel = `${PAYLOAD_TEXT} ${PAYLOAD_LINK}`;
-  // The province select in the archive shell is built from every record's province. A second
-  // record carries the attribute-breakout payload there, so the select option is tested.
+  // The province select in the archive shell is built from every record's province, read from
+  // the catalogue block. A second record carries the attribute-breakout payload there, so the
+  // select option is tested.
   const provinceRecord = records.find(record => record.id === '2025/bac-giang/so');
   assert.ok(provinceRecord, 'the shipped archive contains 2025/bac-giang/so');
   provinceRecord.province = PAYLOAD_ATTR;
@@ -61,6 +87,21 @@ function servedHtml({ negativeControl }) {
   // Serialize like the build does: '<' escaped so the payload cannot close the script element.
   const serialized = JSON.stringify(records).replace(/</g, '\\u003c');
   html = html.slice(0, bodyStart) + '\n' + serialized + '\n' + html.slice(bodyEnd);
+  // The same fields on the catalogue record, so the card and the province select - which read
+  // that block - carry the payload the assertions look for. markdown/answerKey are not in the
+  // catalogue, which is what keeps this a faithful build rather than a hand-made page.
+  html = rewriteCatalogue(html, catalogue => {
+    const listed = catalogue.find(record => record.id === TARGET_ID);
+    assert.ok(listed, `the shipped catalogue contains ${TARGET_ID}`);
+    listed.unitLabel = `${PAYLOAD_TEXT} ${PAYLOAD_LINK}`;
+    const listedProvince = catalogue.find(record => record.id === '2025/bac-giang/so');
+    assert.ok(listedProvince, 'the shipped catalogue contains 2025/bac-giang/so');
+    listedProvince.province = PAYLOAD_ATTR;
+    listed.quality = PAYLOAD_TEXT;
+    listed.answers = `${PAYLOAD_ATTR} ${PAYLOAD_TEXT}`;
+    listed.note = `${PAYLOAD_LINK} ${PAYLOAD_TEXT}`;
+    return catalogue;
+  });
   if (negativeControl) {
     const head = 'export function escapeHtml(value) {';
     assert.equal(html.split(head).length - 1, 1, 'escapeHtml is found once for the negative control');
@@ -144,7 +185,7 @@ async function main() {
       'the practice response keeps the typed text');
     await assertInert(page, 'exam practice response');
 
-    // The archive shell's province select (built from the second record).
+    // The archive shell's province select (built from the second record's catalogue entry).
     await page.locator('[data-view="exams"]').click();
     await page.waitForSelector('#exam-province', { timeout: 15_000 });
     await assertInert(page, 'exam archive shell (province select)');

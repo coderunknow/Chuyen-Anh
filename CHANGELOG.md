@@ -40,6 +40,33 @@ its numbers describe instead of implying they describe the current one. It was n
 because this sandbox cannot download a browser; the CI accessibility job measures the current build on
 every push.
 
+### What the browser suite caught that the unit tests did not
+
+The first CI run on this change went red on `browser (firefox shard 5)` and `browser (webkit shard 5)`
+(six further browser jobs failed earlier, at *installing* the browser: a CDN problem, not this change).
+The failure was `tests/browser-exam-hostile.cjs`: *"the hostile unit label is shown as text"*.
+
+That suite rewrites one record of a served copy and asserts the hostile text appears on the exam card.
+It planted the payload in `#exam-data` — the archive — but the card is now rendered from
+`#exam-catalogue`, so the payload never reached the card and the assertion was checking a page where
+nothing hostile had been placed. Two lessons, both now pinned:
+
+* every one of the ten tier tests passed while the browser suite was red, because they test the
+  *application* and this was a *fixture* built on an assumption the change invalidated. A fixture that
+  plants data is only a test if the data lands where the assertion looks.
+* `assertInert` alone would have passed vacuously. The suite's positive assertion is what caught it.
+
+The fixture now mutates both blocks in step, so the served page stays a page the build could have
+produced, and `tests/exam-archive-tiers.test.mjs` gained a case that reads the suite's source and fails
+if either the catalogue rewrite or one of the paired field mutations goes missing (verified: it fails
+against the old fixture, passes against the new one).
+
+`tests/exam-detail-loading.test.mjs` (5 cases) also covers the view side that had no test at all: the
+detail view paints a loading placeholder before the records exist, a stale render does not overwrite a
+page the learner has navigated away from, and the list never needs `markdown`/`answerKey`. Both of its
+guards were verified by mutation — removing the post-`await` view check or the placeholder turns the
+corresponding case red.
+
 ## Unreleased — the page is 36% smaller and boots 35% faster
 
 The vocabulary block carried, in every sense, a part of speech and gloss that repeated the headword,
