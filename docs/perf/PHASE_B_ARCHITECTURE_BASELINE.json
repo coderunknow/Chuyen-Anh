@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "frozenAtUtc": "2026-12-09T12:37:52Z",
+  "baselineCommit": "51d49eb49fc7227382872abfe8868730f429204e",
+  "baselineArtifact": {
+    "path": "index.html",
+    "sha256": "adf3248236cb0dd42e3d1fc020fd8c11ea7c074fea46028f0f429b271b1bdd81",
+    "bytes": 15441355
+  },
+  "environment": {
+    "node": "v22.22.3",
+    "python": "3.11.2",
+    "platform": "Linux sandbox; CPU and RAM not sampled for this byte inventory",
+    "browser": "Not measured"
+  },
+  "workload": "Static byte inventory of frozen production HTML and source files; no runtime architecture A/B workload",
+  "byteInventory": {
+    "sourceModules": {"count": 51, "bytes": 828716},
+    "inlineAppScript": {"bytes": 812666},
+    "stylesheetSource": {"bytes": 113856},
+    "vocabularyBlock": {"bytes": 2920195},
+    "phraseBlock": {"bytes": 617762},
+    "examCatalogueBlock": {"bytes": 126553},
+    "fullExamDataBlock": {"bytes": 10849195}
+  },
+  "existingComparableEvidence": {
+    "artifact": "docs/perf/PERF_AB_PAGE_BOOT_PHASE_A.json",
+    "candidate": "Phase A behavior change, not an architecture candidate",
+    "samplesPerSide": 31,
+    "medianShiftPct": 1.17,
+    "distinguishableFromNoise": false,
+    "baselineCommit": "11448675881e3574f0ef0c0185e05e0114ecccd0"
+  },
+  "architectureCandidates": [
+    {"id": "A", "name": "Standalone HTML", "runtimeMeasurements": "not run"},
+    {"id": "B", "name": "Modular source compiled to standalone HTML", "runtimeMeasurements": "not run"},
+    {"id": "C", "name": "Modular assets plus PWA caching and update/recovery", "runtimeMeasurements": "not run"}
+  ],
+  "decision": "No architecture selected. Static size inventory is not a performance comparison. Need identical browser/device workload, repeated samples, startup, CPU, memory, offline and update/recovery measurements for all three candidates."
+}
