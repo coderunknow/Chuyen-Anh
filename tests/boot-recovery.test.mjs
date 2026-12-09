@@ -199,6 +199,18 @@ async function runFailureCase(t, name, { find, replace }) {
         reloadHref: reload.getAttribute('href'),
         focusIsPanel: document.activeElement === panel,
         statusHidden: (document.getElementById('boot-status') || { getAttribute: () => null }).getAttribute('aria-hidden') === 'true',
+        hintIsQuieter: (() => {
+          const hint = document.querySelector('.boot-recovery-hint');
+          const body = document.querySelector('.boot-recovery-panel p');
+          if (!hint || !body) return false;
+          const size = el => parseFloat(getComputedStyle(el).fontSize);
+          const lum = el => {
+            const [r, g, b] = getComputedStyle(el).color.match(/[\d.]+/g).map(Number);
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          return size(hint) < size(body) && lum(hint) > lum(body);
+        })(),
+        overflows: document.documentElement.scrollWidth > window.innerWidth,
         // The splash may still be present behind the panel; the point is that the
         // learner is no longer told only "loading".
         loadingVisible: Boolean(document.querySelector('.loading'))
@@ -215,6 +227,12 @@ async function runFailureCase(t, name, { find, replace }) {
       `${name}: focus lands on the recovery panel (it needs tabindex="-1" to be focusable)`);
     assert.equal(state.statusHidden, true,
       `${name}: the spinner behind the panel is hidden from assistive tech`);
+    // The hint must be visibly quieter than the panel body. This was a real regression
+    // while cleaning up the CSS: removing an !important left the hint at the same
+    // colour and size as the body text, which no static assertion would have caught.
+    assert.equal(state.hintIsQuieter, true,
+      `${name}: the hint is smaller and lower-contrast than the panel body`);
+    assert.equal(state.overflows, false, `${name}: the panel fits the viewport without horizontal scroll`);
     assert.ok(state.reloadHref && state.reloadHref.startsWith('http'), `${name}: the reload anchor has a URL`);
   } finally {
     await browser.close();
