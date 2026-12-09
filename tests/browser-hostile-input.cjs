@@ -62,23 +62,31 @@ async function assertInert(page, label) {
 // data-derived text the search renders through highlightMatch().
 const HOSTILE_MEANING = '<img src=x onerror="window.__pwned=true"> & "quote"';
 
-function pickRecord() {
-  const rows = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/vocabulary.json'), 'utf8'));
+// The page does not embed data/vocabulary.json verbatim: the build emits only the fields the
+// runtime reads and the loader restores the rest (see scripts/build_app.py). So this test patches
+// the document the page actually ships, addressed by id, with the losslessness checks in
+// tests/helpers/page_data_block.cjs. That helper is unit-tested by the Node gate.
+const { readDataBlock, rewriteRecord } = require(path.join(__dirname, 'helpers/page_data_block.cjs'));
+
+function readPage() {
+  return { html: fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8') };
+}
+
+function pickRecord(rows) {
   const row = rows.find(entry => !entry.familyHead && (!Array.isArray(entry.senses) || entry.senses.length <= 1)
     && typeof entry.word === 'string' && /^[A-Za-z]{5,}$/.test(entry.word) && typeof entry.meaning === 'string');
-  assert.ok(row, 'a single-sense headword exists in the shipped data');
+  assert.ok(row, 'a single-sense headword exists in the embedded data');
   return row;
 }
 
-// Serves index.html with that one record's meaning replaced by the hostile text. The
-// record is located by its exact serialized form, so the substitution cannot hit another
-// row; the test fails if the record is not found exactly once.
+// Serves index.html with one record's meaning replaced by the hostile text. The record is addressed
+// by id inside the parsed document, so the substitution cannot hit another row; rewriteRecord fails
+// unless the hostile text ends up in exactly one record and the rest of the page is untouched.
 function servedHtml(record, { negativeControl }) {
-  let text = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-  const original = JSON.stringify(record);
-  const hostile = JSON.stringify({ ...record, meaning: HOSTILE_MEANING });
-  assert.equal(text.split(original).length - 1, 1, 'the target record appears exactly once in the built page');
-  text = text.replace(original, hostile);
+  const { html } = readPage();
+  let text = rewriteRecord(html, entry => entry.id === record.id,
+    entry => { entry.meaning = HOSTILE_MEANING; }, { label: 'browser-hostile-input' }).html;
+  assert.equal(text.split('__pwned').length - 1, 1, 'the hostile text landed in exactly one record');
   if (negativeControl) {
     // Negative control: switch the escaper off inside highlightMatch, the sink under test.
     const head = 'export function highlightMatch(text, query) {';
@@ -90,7 +98,7 @@ function servedHtml(record, { negativeControl }) {
 
 async function main() {
   const negativeControl = process.env.HOSTILE_NEGATIVE_CONTROL === '1';
-  const record = pickRecord();
+  const record = pickRecord(readDataBlock(readPage().html, 'browser-hostile-input').rows);
   const html = Buffer.from(servedHtml(record, { negativeControl }), 'utf8');
   const server = http.createServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html); });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

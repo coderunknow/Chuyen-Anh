@@ -266,6 +266,17 @@ def compact_vocabulary(rows: list) -> list:
     return out
 
 
+def vocabulary_block_text(rows: list) -> str:
+    """The exact text of the #vocabulary-data block for `rows`: compacted, keys in one fixed order.
+
+    This is the single definition of the block. scripts/embed_vocabulary.py imports it instead of
+    re-deriving the payload, because two definitions of "the embedded vocabulary" is how a --check
+    step comes to disagree with the build that wrote the file.
+    """
+    compacted = compact_vocabulary(rows)
+    return embedded_json_value(compacted, VOCABULARY_FIELDS)
+
+
 def embedded_vocabulary() -> str:
     """The vocabulary block: compacted, then serialised with every key in one fixed order.
 
@@ -276,8 +287,7 @@ def embedded_vocabulary() -> str:
     case by case, and the array index indirection doubles the parse cost for a payload this size.
     """
     rows = json.loads(read(VOCAB))
-    compacted = compact_vocabulary(rows)
-    return embedded_json_value(compacted, VOCABULARY_FIELDS)
+    return vocabulary_block_text(rows)
 
 
 def embedded_json_value(data, key_order) -> str:

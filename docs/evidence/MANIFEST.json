@@ -9,12 +9,12 @@
       "sha256": "c448dc0b0ab57c2a41aa8695e3ce0929700b51f88f510a9fd359a3ca13ed3d80",
       "bytes": 15305411,
       "generator": "scripts/build_app.py",
-      "generatorSha256": "164a00ea2c57a13619ad550e6c7184ac834f85066a46d2d6e8e1a125dfb3d308",
+      "generatorSha256": "5e4becdc5784e1c9c4546caf12d2f8fb22b2baee394649a318b24158b7377adf",
       "inputs": [
         "src",
         "scripts/build_app.py"
       ],
-      "inputsSha256": "c04603cf2c8270b6b0c1a34a3006b5b52243ffa79d896d876c683ec36487d543",
+      "inputsSha256": "30d7631e6e1667c57e7e2f171775031c7162d95e218fd1351fea901f8c90bf18",
       "buildSha256": "c448dc0b0ab57c2a41aa8695e3ce0929700b51f88f510a9fd359a3ca13ed3d80",
       "buildBytes": 15305411
     },
@@ -122,7 +122,7 @@
         "tests",
         "api"
       ],
-      "inputsSha256": "f8f3247420e83e57ac65cd762a6115d99bdcaaf84ea0ce90062221865712e881",
+      "inputsSha256": "96a1777453c43d91355006555456beb28259360da95f8dd7c46a4cfff6ccb4a1",
       "buildSha256": "c448dc0b0ab57c2a41aa8695e3ce0929700b51f88f510a9fd359a3ca13ed3d80",
       "buildBytes": 15305411
     }
