@@ -3364,7 +3364,7 @@ test('every counted English pattern agrees with a count of one', () => {
 // RC1 finding: two strings in the exam screen stayed Vietnamese in English mode.
 test('the exam archive scope panel is localised in English', () => {
   assert.equal(translateUiText('1 từ mới', 'en'), '1 new word');
-  const scope = 'Nguồn đăng lại; 22 bản HTML/OCR cần soát và chỉ đọc. Các mục trích xuất khác chưa được xác minh từng câu.';
+  const scope = 'Nguồn đăng lại; 22 bản HTML/OCR cần soát, vẫn mở luyện tập có chấm với khóa đáp án độ tin cậy thấp. Các mục trích xuất khác chưa được xác minh từng câu.';
   const translated = translateUiText(scope, 'en');
   assert.notEqual(translated, scope, 'the archive scope sentence must not stay Vietnamese');
   assert.match(translated, /Republished sources/);
