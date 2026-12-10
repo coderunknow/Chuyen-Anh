@@ -49,5 +49,6 @@
   "app/file-actions.js",
   "app/telemetry-controller.js",
   "app/session-flow.js",
-  "app/main.js"
+  "app/main.js",
+  "app/pwa-updates.js"
 ]

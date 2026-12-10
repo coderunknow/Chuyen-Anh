@@ -16,18 +16,31 @@ function embedded(id) {
   return match[1];
 }
 
-test('minified vocabulary and phrase blocks preserve canonical data exactly', () => {
-  for (const [id, file] of [
-    ['vocabulary-data', 'data/vocabulary.json'],
-    ['phrase-data', 'data/phrases.json']
-  ]) {
-    const raw = embedded(id);
+test('vocabulary block is the compact build payload; phrase block preserves canonical data exactly', () => {
+  // The vocabulary block is deliberately NOT a dump of data/vocabulary.json on the
+  // src/ build: build_app.py emits only the fields the runtime reads and restores
+  // the rest at load time. Field-level equivalence is pinned by
+  // tests/vocabulary_payload.test.mjs; the block == build output identity is pinned
+  // by `scripts/embed_vocabulary.py --check`. What this suite owns is the wire
+  // format: the block parses, keeps every row, and is smaller than the pretty
+  // canonical file. The phrase bank has no reduced tier, so it must still
+  // deep-equal its canonical file.
+  {
+    const raw = embedded('vocabulary-data');
     const value = JSON.parse(raw);
-    const canonicalText = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    const canonical = JSON.parse(canonicalText);
-    assert.ok(isDeepStrictEqual(value, canonical), `${id} deep-equals ${file}`);
+    const canonicalText = fs.readFileSync(path.join(ROOT, 'data/vocabulary.json'), 'utf8');
+    assert.equal(value.length, 8852, 'the vocabulary block keeps all 8852 rows');
     assert.ok(raw.length < canonicalText.length,
-      `${id} is compactly embedded (${raw.length} chars vs ${canonicalText.length} canonical)`);
+      `vocabulary-data is compactly embedded (${raw.length} chars vs ${canonicalText.length} canonical)`);
+  }
+  {
+    const raw = embedded('phrase-data');
+    const value = JSON.parse(raw);
+    const canonicalText = fs.readFileSync(path.join(ROOT, 'data/phrases.json'), 'utf8');
+    const canonical = JSON.parse(canonicalText);
+    assert.ok(isDeepStrictEqual(value, canonical), 'phrase-data deep-equals data/phrases.json');
+    assert.ok(raw.length < canonicalText.length,
+      `phrase-data is compactly embedded (${raw.length} chars vs ${canonicalText.length} canonical)`);
   }
 });
 

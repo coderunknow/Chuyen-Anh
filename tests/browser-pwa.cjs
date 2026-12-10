@@ -88,9 +88,11 @@ async function main() {
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
     await page.addInitScript(() => {
+      // main-schema prefs only (DEFAULT_PREFS: sessionSize, keyboardShortcuts,
+      // darkMode, lookupCefrNarrow). Unknown keys are not written: the runtime
+      // validates prefs, and a foreign key would test nothing the app reads.
       localStorage.setItem('chuyen-anh.prefs.v1', JSON.stringify({
-        sessionSize: 10,
-        exercises: { mc_en_vi: false, mc_vi_en: false, fill_vi: false, fill_en: false, cloze: false, match: false, flashcard: true }
+        sessionSize: 10
       }));
       window.__pwaUpdateMessageStates = [];
       navigator.serviceWorker.addEventListener('message', async event => {
@@ -126,7 +128,9 @@ async function main() {
     });
     assert.ok(cached.cacheNames.some(name => name === 'chuyen-anh-offline-v1.1.0-dev1'),
       `versioned PWA cache installed: ${cached.cacheNames.join(', ')}`);
-    assert.ok(cached.appBytes > 20_000_000, `full offline HTML cached (${cached.appBytes} bytes)`);
+    // The built page is ~15.5 MB; the SW's 503 fallback page is a few hundred
+    // bytes, so anything above 10 MB proves the real application was cached.
+    assert.ok(cached.appBytes > 10_000_000, `full offline HTML cached (${cached.appBytes} bytes)`);
     assert.equal(cached.manifest, true);
     assert.equal(cached.icon, true);
 
@@ -176,6 +180,8 @@ async function main() {
     assert.ok(await page.locator('.exam-document').innerText(), 'the offline exam transcript renders from the embedded archive');
     failureStage = 'offline flashcard practice flow';
     await page.locator('[data-view="learn"]').click();
+    // 'new' is the learn view's session card "Từ mới" (first-look flashcard first),
+    // the same entry point the learning suite drives in a fresh world.
     await page.locator('[data-session="new"]').click();
     await page.locator('.flashcard').waitFor();
     assert.ok(await page.locator('.flashcard').innerText(), 'offline flashcard practice renders a card');

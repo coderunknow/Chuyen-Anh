@@ -8,7 +8,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#f7f8fa",
-  "theme_color": "#17324d",
+  "theme_color": "#f5f7fb",
   "icons": [
     {
       "src": "./assets/pwa-icon.svg",
