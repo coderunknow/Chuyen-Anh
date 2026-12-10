@@ -355,7 +355,7 @@ cannot hide it) with a classic-script watcher that needs no module to execute: `
 hides it; a 15 s stalled-boot timer catches a boot that neither finishes nor throws. The app
 announces both outcomes with a message-only detail (no storage or user data in the panel).
 
-**Evidence.** `tests/boot-recovery.test.mjs`: 8 cases — 4 static assertions against the built
+**Evidence.** `tests/boot-recovery.test.mjs` at the 8-case revision: 8 cases — 4 static assertions against the built
 page, 4 real-browser injections (module-level throw, shell-render throw, rejected `createApp`,
 stalled boot). Fail-before: **0/8** against the pre-fix build; pass-after **8/8** with no
 environment variables. The fix's own end-to-end proof arrived by accident: a benchmark

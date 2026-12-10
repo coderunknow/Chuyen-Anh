@@ -351,6 +351,20 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # The boot-recovery browser cases need a real browser, and the `checks` job has none:
+      # it installs no playwright, so all four failure-injection cases skipped there while
+      # the static half passed - the suite looked green and proved only the markup (CodeRabbit,
+      # PR #107). They run here, where the same browser and the same resolve-the-binary
+      # sequence are already set up for the axe gate. Run in the same step order so a failure
+      # names which of the two gates broke.
+      - name: Run the boot-recovery browser cases
+        run: |
+          set -o pipefail
+          node -e "process.stdout.write(require('playwright-core').chromium.executablePath())" > /tmp/chromium-path
+          export BROWSER_ENGINE=chromium
+          export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
+          node tests/boot-recovery.test.mjs 2>&1 | tee /tmp/boot-recovery.log
+
   # Run five disjoint learning-suite regions on each engine. The generator's
   # exact-once partition check runs in `checks`; each matrix job regenerates the
   # ignored shards from the checked-in suite. PART unset still runs the original

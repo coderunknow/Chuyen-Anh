@@ -2,9 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { LAYOUT, buildShard, verifyPartition } from '../scripts/shard_browser_suite.mjs';
 
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// The deadline wrapper is CommonJS because the browser suite requires it.
+const require = createRequire(import.meta.url);
 const suiteLines = fs.readFileSync(
   path.join(path.dirname(fileURLToPath(import.meta.url)), 'browser-learning.cjs'), 'utf8'
 ).split('\n');
@@ -88,45 +92,40 @@ test('every fresh-world scenario is run through the time-bounded wrapper', () =>
   const source = suiteLines.join('\n');
   const calls = (source.match(/runFreshWorldScenario\(/g) || []).length;
   assert.ok(calls >= 5, `expected several fresh-world scenarios, found ${calls}`);
-  // The wrapper must be defined in terms of withFreshWorldScenario and boundedScenario:
-  //   const runFreshWorldScenario = scenario => withFreshWorldScenario(async () => {…}, boundedScenario(scenario), …)
+  // The wrapper is a shared module now: the suite binds it once, and the cases below run
+  // that same module rather than a copy of its logic (CodeRabbit, PR #107).
   assert.match(source, /const runFreshWorldScenario = scenario => withFreshWorldScenario\(/,
     'the scenario runner is defined in one place');
-  assert.match(source, /boundedScenario\(scenario\)/,
-    'the scenario (not the world factory) is what gets the deadline');
+  assert.match(source, /const boundedScenario = makeBoundedScenario\(FRESH_WORLD_DEADLINE_MS\);/,
+    'the suite must use the shared deadline wrapper, not an inline copy');
+  assert.match(source, /require\(path\.join\(__dirname, 'helpers\/bounded_scenario\.cjs'\)\)/,
+    'the wrapper comes from tests/helpers/bounded_scenario.cjs');
   // And the deadline must be a real timer with a named, finite bound.
   const deadline = source.match(/const FRESH_WORLD_DEADLINE_MS = (\d+);/);
   assert.ok(deadline, 'the deadline is a named constant, not a literal in the middle of a call');
   const ms = Number(deadline[1]);
   assert.ok(ms >= 60000 && ms <= 300000,
     `the deadline must sit between the measured cost (RT-04 is 32 s on the reference Chromium) and the job limit; got ${ms} ms`);
-  assert.match(source, /Promise\.race\(\[scenario\(world\), deadline\]\)/,
+  const helper = fs.readFileSync(path.join(ROOT, 'tests/helpers/bounded_scenario.cjs'), 'utf8');
+  assert.match(helper, /Promise\.race\(\[scenario\(world\), deadline\]\)/,
     'the scenario races the deadline instead of running unbounded');
-  assert.match(source, /clearTimeout\(timer\)/,
+  assert.match(helper, /clearTimeout\(timer\)/,
     'a settled scenario must not leave a live timer behind');
 });
 
-// The deadline must not *mask* failures. `Promise.race` resolves with whichever settles
-// first, so a scenario that throws at 40 ms reports its own assertion while a scenario that
-// hangs is cut off at the bound. This reproduces the shipped wrapper's semantics at a 40 ms
-// bound and asserts both directions, plus that the timer never outlives the scenario (an
-// uncleared timer is what keeps a `node --test` process alive after its cases finish).
+// The deadline must not *mask* failures. `Promise.race` settles with whichever comes first,
+// so a scenario that throws at ~0 ms reports its own assertion while a scenario that hangs is
+// cut off at the bound. These cases run the shipped wrapper (tests/helpers/bounded_scenario.cjs)
+// at a 40 ms bound - not a re-implementation of it, which could pass while the real one broke
+// (CodeRabbit, PR #107).
 test('the deadline cuts off a hang but never replaces a scenario error', async () => {
   const bound = 40;
-  const build = scenario => async world => {
-    const startedAt = Date.now();
-    let timer;
-    const deadline = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`deadline ${bound} ms (ran ${Date.now() - startedAt} ms)`)), bound);
-      if (typeof timer.unref === 'function') timer.unref();
-    });
-    try { return await Promise.race([scenario(world), deadline]); }
-    finally { clearTimeout(timer); }
-  };
+  const { makeBoundedScenario } = require('./helpers/bounded_scenario.cjs');
+  const build = makeBoundedScenario(bound);
 
   const startedAt = Date.now();
   await assert.rejects(build(async () => { await new Promise(r => setTimeout(r, 5000)); })('world'),
-    /deadline 40 ms/, 'a hanging scenario is cut off by the bound');
+    /exceeded its 40 ms deadline/, 'a hanging scenario is cut off by the bound');
   assert.ok(Date.now() - startedAt < 1000, 'the bound is the bound, not the hang');
 
   await assert.rejects(build(async () => { throw new Error('the real assertion'); })('world'),
@@ -134,18 +133,26 @@ test('the deadline cuts off a hang but never replaces a scenario error', async (
 
   assert.equal(await build(async () => 'ok')('world'), 'ok', 'a scenario inside the bound passes through');
 
-  // The timer is cleared in `finally`: with only unref'd timers nothing keeps the
-  // process alive, but a non-unref'd timer from a *passing* scenario would.
-  const longBound = build(async () => 'ok');
+  // The timer is cleared in `finally`: with only unref'd timers nothing keeps the process
+  // alive, but a non-unref'd timer from a *passing* scenario would.
   const before = Date.now();
-  await longBound('world');
+  await build(async () => 'ok')('world');
   assert.ok(Date.now() - before < 50, 'a passing scenario returns without waiting for the deadline');
+
+  // The world argument is forwarded unchanged - the wrapper must not reshape the fixture.
+  assert.deepEqual(await build(async world => world)({ marker: 1 }), { marker: 1 },
+    'the scenario receives the same world object');
 });
 
-test('the failure message names the deadline so a log alone is enough', () => {
-  const source = suiteLines.join('\n');
-  assert.match(source, /fresh-world scenario exceeded its \$\{FRESH_WORLD_DEADLINE_MS\} ms deadline/,
+test('the failure message names the deadline so a log alone is enough', async () => {
+  const helper = fs.readFileSync(path.join(ROOT, 'tests/helpers/bounded_scenario.cjs'), 'utf8');
+  assert.match(helper, /fresh-world scenario exceeded its \$\{deadlineMs\} ms deadline/,
     'the thrown error must say the scenario exceeded its deadline');
-  assert.match(source, /instead of consuming the shard's budget/,
+  assert.match(helper, /instead of consuming the shard's budget/,
     'the message must explain why the shard stopped');
+  // And the message that actually comes out of the shipped code carries the number.
+  const { makeBoundedScenario } = require('./helpers/bounded_scenario.cjs');
+  await assert.rejects(makeBoundedScenario(20)(async () => new Promise(() => {}))('w'),
+    error => /exceeded its 20 ms deadline/.test(error.message) && /ran \d+ ms/.test(error.message),
+    'the real error names the bound and the elapsed time');
 });

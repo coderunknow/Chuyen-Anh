@@ -191,11 +191,16 @@ def measure() -> dict:
             "fail": measured_unit["fail"],
             "skipped": measured_unit["skipped"], "exit": measured_unit["exit"],
             "collected": measured_unit["collected"], "failed_ids": measured_unit["failed_ids"]}
-    total_pass = sum(v["total"] for v in node.values())
+    # Two different numbers, deliberately: `declared` is what each suite holds (the per-suite
+    # listing and the PASS denominator), `passed` is what actually passed (the numerator).
+    # Summing declared totals into the numerator rendered "FAIL (10/11)" for 9 pass + 1 fail
+    # (CodeRabbit, PR #107) - a ratio that can never reach 100% and overstates a failure run.
+    total_declared = sum(v["total"] for v in node.values())
+    total_passed = sum(v["pass"] for v in node.values())
     total_fail = sum(v["fail"] for v in node.values())
     return {
         "node": node,
-        "node_total": {"pass": total_pass, "fail": total_fail,
+        "node_total": {"pass": total_passed, "declared": total_declared, "fail": total_fail,
                        "exit": {name: v["exit"] for name, v in node.items()}},
         "python": {"unit": unit, "archive": archive, "unit_files": py_files},
     }
@@ -227,7 +232,7 @@ def render(counts: dict) -> str:
         f"`[x] {py_status} ({py_pass}/{py_denominator})` |\n"
         f"| **Node test suites** | {parts} | "
         f"`node --test` on every `tests/*.test.js` and `tests/*.test.mjs` file named above | "
-        f"`[x] {node_status} ({total['pass']}/{total['pass'] + total['fail']})` |\n"
+        f"`[x] {node_status} ({total['pass']}/{total['declared']})` |\n"
         f"{END}"
     )
 

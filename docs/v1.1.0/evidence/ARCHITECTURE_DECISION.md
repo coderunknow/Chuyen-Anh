@@ -47,7 +47,7 @@ candidate that boots a different app is not a candidate; that is why the guard e
 |---|---|
 | Browser | Chromium 133.0.6943.0 (headless, `@sparticuz/chromium@133.0.0`) |
 | Driver | `playwright-core@1.55.1` |
-| Host | Linux x86_64, Intel Xeon @ 2.60 GHz, 2 vCPU visible to the benchmark, ~64 GB RAM |
+| Host | Linux x86_64, Intel Xeon @ 2.60 GHz, **2 vCPU and 3940 MB** exactly as the harness recorded (`cpuCount`, `totalMemMb`) |
 | Samples | **15 per candidate**, candidates rotated per sample so position and drift hit each equally |
 | Workload | cold navigation to the Learn home (`[data-session="priority"]` present) → warm reload in the same context → (C only) offline launch after one warm-up navigation |
 | Seeding | CEFR "all levels + unclassified" written before any page script runs, as the browser suites do |

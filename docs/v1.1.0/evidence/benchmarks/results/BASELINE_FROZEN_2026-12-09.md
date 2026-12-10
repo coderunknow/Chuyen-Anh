@@ -18,7 +18,7 @@ against exactly this tree.
 
 | Item | Value |
 |---|---|
-| Runner | Arena sandbox, Linux x86_64, 8 vCPU class, ~64 GB reported by `os.totalmem` |
+| Runner | Arena sandbox, Linux x86_64, Intel Xeon @ 2.60 GHz, **2 vCPU and 3940 MB** as recorded by the harness itself (`cpuCount`, `totalMemMb` in the result JSON). An earlier draft of this line said "8 vCPU class, ~64 GB": that is the host container's advertised size, not what the benchmark measured on, and it is corrected here rather than left to imply a roomier machine |
 | Node | v22.22.3 |
 | Python | 3.11.2 |
 | Browser | Chromium **133.0.6943.0** (`@sparticuz/chromium@133.0.0`, headless) — *not* the CI Playwright build; see "Environment limits" |
@@ -59,10 +59,17 @@ Every provisional budget in `budgetStatus` reports `within`. Raw JSON retained a
 
 ### Architecture benchmark (B6) baseline
 
-`docs/v1.1.0/evidence/benchmarks/architecture_benchmark.mjs` did not exist at this
-commit. Its baseline candidate (A) **is** the shipped `index.html` from this commit, and
-the harness records that file's sha256 in its output. That is why the B6 run can be made
-against this baseline without a separate pre-change measurement.
+`docs/v1.1.0/evidence/benchmarks/architecture_benchmark.mjs` did not exist at this commit.
+
+**Candidate A is not this file, and the difference matters.** The B6 run was executed *after*
+this branch's boot fix, so its candidate A is the **branch build** (15,447,491 bytes at the time
+of the run, sha256 prefix `5e93a5e8c9c71a8c`), not the frozen merge-base page (15,441,355 bytes,
+`adf3248236cb0dd4`). All four candidates were measured on the same page contents, which is what
+B6 needs - the comparison is between delivery formats of one app, not between two revisions of it.
+The frozen merge-base page remains the reference for the *before/after* comparison in this
+document and in `boot_ab_51d49eb_vs_branch.json`, where candidate A plays no part. Earlier
+wording here called candidate A "the shipped `index.html` from this commit"; it is not, and the
+byte and hash figures say so (CodeRabbit, PR #107).
 
 ## Reference rules used for every metric
 

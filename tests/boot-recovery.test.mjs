@@ -182,8 +182,13 @@ async function runFailureCase(t, name, { find, replace }) {
     res.end(body);
   });
   await new Promise(resolve => server.listen(0, '0.0.0.0', resolve));
-  const browser = await launchBrowser();
+  // The browser is launched INSIDE the try: if launch throws (a missing BROWSER_EXECUTABLE,
+  // a broken install), the finally below still closes the listening server. Launching
+  // before the try left the server open and the test process alive after the failure
+  // (CodeRabbit, PR #107).
+  let browser = null;
   try {
+    browser = await launchBrowser();
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     // The panel must appear on the error itself — not only after the 15 s watcher.
@@ -235,7 +240,7 @@ async function runFailureCase(t, name, { find, replace }) {
     assert.equal(state.overflows, false, `${name}: the panel fits the viewport without horizontal scroll`);
     assert.ok(state.reloadHref && state.reloadHref.startsWith('http'), `${name}: the reload anchor has a URL`);
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
     server.close();
   }
 }
@@ -275,8 +280,13 @@ const runtimeReady = !runtimeSkip;
     res.end(html);
   });
   await new Promise(resolve => server.listen(0, '0.0.0.0', resolve));
-  const browser = await launchBrowser();
+  // The browser is launched INSIDE the try: if launch throws (a missing BROWSER_EXECUTABLE,
+  // a broken install), the finally below still closes the listening server. Launching
+  // before the try left the server open and the test process alive after the failure
+  // (CodeRabbit, PR #107).
+  let browser = null;
   try {
+    browser = await launchBrowser();
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await page.locator('[data-session="new"]').first().waitFor({ timeout: 20000 });
@@ -294,7 +304,7 @@ const runtimeReady = !runtimeSkip;
       'the shell replaces the splash; a leftover #boot-status would keep announcing "loading"');
     assert.equal(state.activeIsMain, true, 'focus lands in the application, not on a hidden dialog');
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
     server.close();
   }
 });
@@ -311,8 +321,13 @@ const runtimeReady = !runtimeSkip;
     res.end(body);
   });
   await new Promise(resolve => server.listen(0, '0.0.0.0', resolve));
-  const browser = await launchBrowser();
+  // The browser is launched INSIDE the try: if launch throws (a missing BROWSER_EXECUTABLE,
+  // a broken install), the finally below still closes the listening server. Launching
+  // before the try left the server open and the test process alive after the failure
+  // (CodeRabbit, PR #107).
+  let browser = null;
   try {
+    browser = await launchBrowser();
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     // Before the watcher fires, the splash is what the learner sees; the panel is hidden.
@@ -322,7 +337,7 @@ const runtimeReady = !runtimeSkip;
     assert.equal(await page.locator('#boot-recovery-detail').innerText().then(t => t.length > 0), true,
       'the stalled boot is explained');
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
     server.close();
   }
 });

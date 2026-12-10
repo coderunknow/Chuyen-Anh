@@ -14,7 +14,7 @@ carries no user data.
 
 Proven end to end rather than asserted: `tests/boot-recovery.test.mjs` injects three real failure
 classes and one stalled boot into the shipped page and drives them in a real browser — **0/8 on
-the pre-fix build, 8/8 after**, with no environment variables needed. The fix also disclosed a
+the pre-fix build, 8/8 after** at the 8-case revision that measurement used; the file is 10 cases today, 10/10 passing, with no environment variables needed. The fix also disclosed a
 real defect while it was being built: a benchmark candidate that emitted `export` into a classic
 script threw `SyntaxError: Unexpected token 'export'`, and the panel showed that message instead
 of a second silent splash.
@@ -39,9 +39,17 @@ Four gate defects that let this class of failure through are fixed with it:
 
 The change costs 8,088 bytes (15,441,355 → 15,449,443) and does not measurably change boot time.
 That is measured, not assumed: a **paired boot A/B, 25 samples a side**, fresh browser per sample,
-the two builds alternated from a seeded coin, gave a cold median of 1062 → 1085 ms with a paired
-95% CI of **−20.9 … +80.0 ms**, and a warm reload of 1037 → 1057 ms with **−42.3 … +42.0 ms**. Both
-intervals contain zero, and each side was faster in roughly half the samples (8/25, 11/25).
+the two builds alternated from a seeded coin, gave a cold median of 1203 → 1206 ms with a paired
+95% CI of **−29.8 … +117.6 ms**, and a warm reload of 1158 → 1191 ms with **−22.6 … +90.9 ms**. Both
+intervals contain zero, and each side was faster in roughly half the samples (9/25, 10/25).
+
+That run used a corrected generator. The first harness seeded an LCG with `state * 1103515245 +
+12345`, whose product exceeds 2^53 for any state above about 8.2 million; JavaScript rounds the low
+bits away and the sequence repeats after roughly 15.8k values, which is not a sound basis for a
+bootstrap interval (CodeRabbit, PR #107). It is now mulberry32 with `Math.imul`, the run was repeated
+on the fixed code, and the table above is that repetition - not the earlier numbers relabelled. The
+absolute level moved with the sandbox (1203 ms baseline here vs 1062 ms there, on a rebuilt 2-vCPU
+container); only the paired difference is meant to be compared, which is why it is measured in pairs.
 
 The paired harness exists because the single-build protocol cannot answer this: its `warmReady`
 moved between −0.9% and +10.3% across four runs of the *same page*. Two clean 10-run protocols are

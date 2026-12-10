@@ -40,7 +40,7 @@ At the failing commit, generating it reproduces the exact artefact the CI job ra
 ```
 
 That is the RT-04 wait. The line maps to **source line 2760** of
-`tests/browser-learning.cjs` at `d564141`: the first `waitFor` inside the RT-04 *match*
+`tests/browser-learning.cjs` at `d564141e8adef7698dc377add897a11071c1aed4`: the first `waitFor` inside the RT-04 *match*
 scenario ("A failed match claim resolved later must not extend the streak either"), which
 runs in its own freshly launched browser (`runFreshWorldScenario` → `launchSelectedBrowser`,
 today lines 2410–2411). The earlier "unrelated favourites assertion" claim came from
@@ -84,7 +84,7 @@ failure recur without a readable cause.
 
 | Experiment | Result |
 |---|---|
-| Generate shard 4 at `d564141` | succeeds; line 628 is the RT-04 priority wait (mapping in §1) |
+| Generate shard 4 at `d564141e8adef7698dc377add897a11071c1aed4` | succeeds; line 628 is the RT-04 priority wait (mapping in §1) |
 | Run that generated shard 4 on local Chromium 133 (`PART=4 tests/run-browser-suites.sh`) | **passes** in 149.5 s; RT-04 phase 32.2 s |
 | Boot-time failure behaviour (pre-fix tree): synthetic throw in `renderShell` | **indefinite splash**, no `#content`, no priority button — the "blank main pane" the report describes, and it never recovers |
 | Same, post-fix | recovery panel appears with the reason and a reload control; `tests/boot-recovery.test.mjs` (8 cases, fail-before 0/8 on pre-fix build) |
@@ -120,8 +120,14 @@ failure recur without a readable cause.
 ## 5. Remaining work that is NOT blocked (and is done in this branch)
 
 * Add a bounded per-scenario deadline to the RT-04 fresh-world scenarios so a slow engine
-  fails with a named scenario and a readable state instead of consuming the job (§2). This
-  is independent of the historical log and directly targets the class of failure.
+  fails at the bound instead of consuming the job (§2). **Done.** What the thrown error
+  carries is the deadline and the elapsed time, not a scenario name or a state dump: the
+  suite has no scenario-name variable to hand to the wrapper (each scenario is an anonymous
+  thunk), and inventing one would have meant restructuring eight call sites. The failure
+  screenshot from `captureFailureScreenshot` still shows the page, and the phase-timing
+  report still says which phase was running, so the log plus the artifact identify the
+  scenario. Earlier wording here promised a "named scenario and a readable state"; that was
+  an overstatement and is corrected (CodeRabbit, PR #107).
 * Keep the boot-failure recovery as the general answer to "blank main pane": the learner —
   and the next CI reader — get a reason instead of a splash.
 

@@ -50,8 +50,11 @@
     var RELOAD = document.getElementById('boot-recovery-reload');
     if (!RECOVERY) return;
     // The reload link works without JavaScript: the href is set here only so the
-    // markup needs no URL literal.
-    RELOAD.href = location.href;
+    // markup needs no URL literal. The fragment is dropped on purpose - navigating to
+    // `page#content` from `page#content` is a same-document scroll, not a reload, so a
+    // learner who failed to boot from a deep link would tap the button and see nothing
+    // happen (CodeRabbit, PR #107). Path and query are kept.
+    RELOAD.href = location.href.split('#')[0];
     var shown = false;
     function reveal(reason) {
       if (shown) return;

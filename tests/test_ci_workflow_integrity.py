@@ -315,9 +315,16 @@ class BrowserShardMatrixTests(unittest.TestCase):
         # The deadline is part of the helper now (DEF-04 / RT-04): the scenario is what must be
         # cut off, not the world factory, so the bounding wrapper is the second argument.
         self.assertIn("}, boundedScenario(scenario), captureFailureScreenshot);", learning)
-        self.assertIn("const boundedScenario = scenario => async world => {", learning)
-        self.assertIn("Promise.race([scenario(world), deadline])", learning)
+        # The wrapper itself is a shared module so the deadline tests run *it* rather than a
+        # copy (CodeRabbit, PR #107); this suite binds it once and passes it as the second
+        # argument, and the mechanism assertions live against the module.
+        self.assertIn("const boundedScenario = makeBoundedScenario(FRESH_WORLD_DEADLINE_MS);", learning)
         self.assertIn("const FRESH_WORLD_DEADLINE_MS = 120000;", learning)
+        bounded = (ROOT / "tests" / "helpers" / "bounded_scenario.cjs").read_text(encoding="utf-8")
+        self.assertIn("Promise.race([scenario(world), deadline])", bounded,
+                      "the shared deadline wrapper must race the scenario against its bound")
+        self.assertIn("clearTimeout(timer)", bounded,
+                      "a settled scenario must not leave a live timer behind")
 
     def test_failure_capture_tracks_each_suite_scenario_page_before_cleanup(self) -> None:
         learning = (ROOT / "tests" / "browser-learning.cjs").read_text(encoding="utf-8")

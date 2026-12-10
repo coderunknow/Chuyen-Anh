@@ -44,11 +44,23 @@ const bytes = { before: Buffer.byteLength(pages.before), after: Buffer.byteLengt
 
 // A seeded coin, so the alternation is reproducible from the record and does not depend on
 // which side happened to be first.
-let seed = 20261209;
-const coin = () => {
-  seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-  return seed / 0x7fffffff;
-};
+//
+// mulberry32, not the usual `seed * 1103515245 + 12345 & 0x7fffffff`: that product exceeds
+// 2^53 for any state above about 8.2 million, so JavaScript rounds away the low bits and the
+// sequence repeats after roughly 15.8k values (measured). It is fine for a coin, but the
+// bootstrap below needs a generator with no short cycle, and using the same one for both
+// keeps the record reproducible from a single seed.
+function makeRandom(initial) {
+  let state = initial >>> 0;
+  return () => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const coin = makeRandom(20261209);
 
 async function launch() {
   const executablePath = process.env.BROWSER_EXECUTABLE || undefined;
@@ -111,7 +123,18 @@ for (let i = 0; i < SAMPLES; i += 1) {
   samples.push(row);
 }
 
-const usable = samples.filter(row => row.before && row.after && !row.before.error && !row.after.error);
+// A sample is usable only if both sides booted without an uncaught page error. `measureSide`
+// has always collected them; nothing used the list, so a build that threw during boot could
+// still contribute a timing as long as the priority button appeared (CodeRabbit, PR #107).
+// `discarded` now means something, and the discarded reasons are recorded so a run that
+// quietly lost half its samples cannot look like a clean 25.
+const pageErrorRows = samples.map(row => ({
+  sample: row.sample,
+  before: row.before && row.before.errors ? row.before.errors : [],
+  after: row.after && row.after.errors ? row.after.errors : []
+}));
+const usable = samples.filter(row => row.before && row.after && !row.before.error && !row.after.error
+  && row.before.errors.length === 0 && row.after.errors.length === 0);
 const series = key => ({
   before: usable.map(row => row.before[key]),
   after: usable.map(row => row.after[key])
@@ -126,11 +149,7 @@ const mean = values => Math.round(values.reduce((sum, v) => sum + v, 0) / values
 // Paired difference with a seeded bootstrap CI. Pairing is the point: the two sides of one
 // sample shared a machine, a minute and a browser start-up, so their difference is far less
 // noisy than either absolute number.
-let bootSeed = 987654321;
-const bootRandom = () => {
-  bootSeed = (bootSeed * 1103515245 + 12345) & 0x7fffffff;
-  return bootSeed / 0x7fffffff;
-};
+const bootRandom = makeRandom(987654321);
 const bootstrapCI = values => {
   const means = [];
   for (let i = 0; i < 4000; i += 1) {
@@ -165,6 +184,9 @@ const result = {
   samplesPerSide: SAMPLES,
   usableSamples: usable.length,
   discarded: samples.length - usable.length,
+  // Every sample's page errors, so "discarded: 0" is checkable and a nonzero count says why.
+  pageErrors: pageErrorRows.filter(row => row.before.length || row.after.length),
+  samplesFailedToBoot: samples.length - usable.length,
   method: 'one fresh browser per sample, two builds alternated sample by sample from a seeded coin; '
     + 'navigation start -> [data-session="priority"] exists (cold), reload -> same (warm)',
   cold: paired('coldMs'),

@@ -6,52 +6,54 @@
   },
   "bytes": {
     "before": 15441355,
-    "after": 15449443
+    "after": 15450323
   },
   "samplesPerSide": 25,
   "usableSamples": 25,
   "discarded": 0,
+  "pageErrors": [],
+  "samplesFailedToBoot": 0,
   "method": "one fresh browser per sample, two builds alternated sample by sample from a seeded coin; navigation start -> [data-session=\"priority\"] exists (cold), reload -> same (warm)",
   "cold": {
     "n": 25,
     "before": {
-      "medianMs": 1062,
-      "meanMs": 1074.72,
-      "p95Ms": 1243
+      "medianMs": 1203,
+      "meanMs": 1237.96,
+      "p95Ms": 1468
     },
     "after": {
-      "medianMs": 1085,
-      "meanMs": 1098.44,
-      "p95Ms": 1213
+      "medianMs": 1206,
+      "meanMs": 1281.08,
+      "p95Ms": 1794
     },
-    "pairedMeanDiffMs": 23.72,
+    "pairedMeanDiffMs": 43.12,
     "pairedDiffCi95Ms": [
-      -20.92,
-      80.04
+      -29.84,
+      117.64
     ],
-    "medianShiftPct": 2.17,
-    "afterFasterIn": 8,
+    "medianShiftPct": 0.25,
+    "afterFasterIn": 9,
     "separatedFromZero": false
   },
   "warm": {
     "n": 25,
     "before": {
-      "medianMs": 1037,
-      "meanMs": 1058.56,
-      "p95Ms": 1228
+      "medianMs": 1158,
+      "meanMs": 1210.36,
+      "p95Ms": 1424
     },
     "after": {
-      "medianMs": 1057,
-      "meanMs": 1060.04,
-      "p95Ms": 1241
+      "medianMs": 1191,
+      "meanMs": 1241.64,
+      "p95Ms": 1759
     },
-    "pairedMeanDiffMs": 1.48,
+    "pairedMeanDiffMs": 31.28,
     "pairedDiffCi95Ms": [
-      -42.28,
-      41.96
+      -22.56,
+      90.96
     ],
-    "medianShiftPct": 1.93,
-    "afterFasterIn": 11,
+    "medianShiftPct": 2.85,
+    "afterFasterIn": 10,
     "separatedFromZero": false
   },
   "environment": {

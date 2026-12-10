@@ -10,7 +10,7 @@ this environment it is marked **BLOCKED** with the reason, never asserted.
 
 | ID | Defect | Fix | Regression proof |
 |---|---|---|---|
-| DEF-06 | A boot error between module start and `renderShell()` left the learner on the loading splash forever, with an empty `#app` and only a `console.error`. | Recovery panel outside `#app` + classic-script watcher (`error`, `unhandledrejection`, `chuyen-anh:boot-failed`, 15 s stall timer). No storage access, no user data in the panel. | `tests/boot-recovery.test.mjs`: 8 cases. **0/8 on the pre-fix build, 8/8 after**, no env vars. |
+| DEF-06 | A boot error between module start and `renderShell()` left the learner on the loading splash forever, with an empty `#app` and only a `console.error`. | Recovery panel outside `#app` + classic-script watcher (`error`, `unhandledrejection`, `chuyen-anh:boot-failed`, 15 s stall timer). No storage access, no user data in the panel. | `tests/boot-recovery.test.mjs`: **5 static + 5 browser cases (10)**. The historical **0/8 pre-fix → 8/8 after** is quoted at the 8-case revision it was measured on; the current file is 10 cases, 10/10 passing. |
 | DEF-07 | `runFreshWorldScenario` had no time bound; a stuck wait consumed the shard budget with no named cause (the shape of run `47028583473`'s 111 s shard 4). | `boundedScenario()` races each scenario against `FRESH_WORLD_DEADLINE_MS` (120 s), clears its timer, throws a named error. | 2 cases in `tests/shard-browser-suite.test.mjs` (5 pass / 2 fail before, 7/7 after). Shard 4 still passes at 139.3 s. |
 | DEF-08 | `readiness_counts.py` named each Node suite by its *pass* count, not its declared size (20 vs 22 for `workflow-injection-scan.test.mjs`), and stated 368 Python tests where `discover` collects 378. `--check` was red on `main`. | Suite size = `pass + skipped + fail` (`total`); the Python row states the collected total and counts every collected test that did not fail. | `readiness_counts.py --check` green; `test_the_python_total_in_the_report_matches_the_discovered_suite` passes. |
 | DEF-09 | `test_ci_workflow_integrity.py` pinned the *old* wrapper call — the one with no deadline — so the gate that exists to protect the wrapper had no behavioural assertion left. | Asserts the wrapper call shape, `boundedScenario`, `Promise.race` and the named constant. | The test itself, plus the pre-fix negative control above. |
@@ -61,7 +61,7 @@ are declared one by one and skip *with a reason* when no browser is available.
 Established and recorded in `docs/phase-a/RT04_ROOT_CAUSE.md`:
 
 - shard 4's line 628 is a *generated* file, not a committed one; it maps to source line 2760 at
-  `d564141`, the RT-04 first-pass-streak scenario run through `runFreshWorldScenario`;
+  `d564141e8adef7698dc377add897a11071c1aed4`, the RT-04 first-pass-streak scenario run through `runFreshWorldScenario`;
 - 111 s for a shard whose passing time is 5 m 40 s is an **early exit**, not a crash;
 - no per-scenario deadline existed anywhere in the suite (DEF-07).
 
@@ -84,7 +84,7 @@ the deadline makes the next occurrence name itself instead of vanishing.
 | `tests/evidence_manifest_controls.py` | 10 tests OK |
 | Browser shard 4 (Chromium 133) | PASS 139.3 s |
 | Mutation matrix | **33/33 killed, 0 survived, 0 inconclusive** |
-| Paired boot A/B (25/side) | cold +23.7 ms (CI −20.9…+80.0), warm +1.5 ms (CI −42.3…+42.0) — **no measurable change** |
+| Paired boot A/B (25/side) | cold +43.1 ms (CI −29.8…+117.6), warm +31.3 ms (CI −22.6…+90.9) — **no measurable change** |
 | Readiness counts | Python 383/383 and Node 874/874 stated, both regenerated from a measured run |
 | WCAG 2.2 AA axe gate | 27 states, 44 non-text contrast measurements, **486 painted-pixel text runs, 0 failing** |
 | Planning package checker | 0 errors, 1 pre-existing warning |
@@ -102,12 +102,24 @@ differ only by this branch's shell/storage change; 0 of 25 samples discarded):
 
 | | before (median) | after (median) | median shift | paired mean diff | 95% CI (paired) | after faster in |
 |---|---:|---:|---:|---:|---|---:|
-| cold boot | 1062 ms | 1085 ms | +2.17% | +23.7 ms | **−20.9 … +80.0 ms** | 8/25 |
-| warm reload | 1037 ms | 1057 ms | +1.93% | +1.5 ms | **−42.3 … +42.0 ms** | 11/25 |
+| cold boot | 1203 ms | 1206 ms | +0.25% | +43.1 ms | **−29.8 … +117.6 ms** | 9/25 |
+| warm reload | 1158 ms | 1191 ms | +2.85% | +31.3 ms | **−22.6 … +90.9 ms** | 10/25 |
 
-Both intervals contain zero and the "after faster" counts are coin flips (8/25, 11/25). That is
+Both intervals contain zero and the "after faster" counts are coin flips (9/25, 10/25). That is
 the honest verdict: **this branch does not measurably change boot time in either direction.** It
 costs 8,088 bytes of page and the change is a watcher that runs on failure, not on boot.
+
+Two things about this run are worth stating rather than leaving to the JSON. First, the
+alternation and the bootstrap use the same generator, and it is mulberry32 with `Math.imul`, not
+`state * 1103515245 + 12345`: that product exceeds 2^53 for any state above about 8.2 million, so
+JavaScript rounds the low bits away and the sequence repeats after roughly 15.8k values (measured).
+A generator with a 15.8k cycle over a 25-sample space is not wrong enough to invert this verdict —
+the interval it produced before the fix also contained zero — but it is not a sound basis for a
+confidence interval, so the harness was corrected and this table is a fresh run on the corrected
+code, not the old one relabelled (CodeRabbit, PR #107). Second, the absolute times are higher than
+the previous run (1203 ms vs 1062 ms for the same baseline page): the sandbox was rebuilt between
+runs and is a 2-vCPU/3940 MB container, so the *level* is not comparable across sessions. The paired
+difference is, which is the whole point of measuring this way.
 
 This harness exists because `perf_protocol.mjs` measures one build per run, and its `warmReady`
 figure moved between −0.9% and +10.3% across four runs of the *same page* — larger than anything
@@ -164,6 +176,59 @@ the new page: `perf_protocol`, `perf_trace_startup`, `perf_interaction_latency`,
 `perf_ab_*` harnesses, `perf_exam_soak`, `tests/a11y-wcag22-gate.cjs` and
 `scripts/mutation_critical_paths.mjs`. The manifest was written *after* those runs, and
 `--check` plus the controls suite pass.
+
+## 5a. Review round: what the CodeRabbit pass found and what was fixed
+
+The PR review raised two Major and twelve Minor findings. They are listed here with their
+disposition, because the branch's own claim is that a gate is only evidence if it can fail.
+
+**Major — data loss on an unreadable store (fixed, with a fail-before test).** The boot's
+one-time repair treated "the read threw" as "the record is absent": `probe()` caught the error
+and returned `null`, the same value a genuinely missing key returns. Where `getItem` throws but
+`setItem` still works (a partitioned frame, a profile that lost storage access mid-session) that
+turned the repair into a **write over the learner's saved hard-word list, CEFR selection and
+presentation preference with the empty in-memory fallback** — silent, unrecoverable, and reported
+nowhere. Two things were also wrong underneath it: there were *two* consecutive presentation
+repair blocks, and the first compared through `readJson`, which reports an unreadable key as
+`null` and therefore always considered the record different and always wrote. Fix: an
+`UNREADABLE` sentinel distinct from `null`, `absent()`/`absentOrDifferent()` predicates that
+refuse to write when the record could not be read, and one consolidated presentation block. The
+regression test throws on read only and writes on `setItem`, then asserts the store is byte-identical
+after boot — and it fails against the old behaviour (verified by reverting the catch to `return null`).
+
+**Major — the paired sampler's generator was not sound (fixed, re-measured).** See §4: the
+bootstrap used an LCG whose `state * 1103515245` exceeds 2^53, so it repeated after ~15.8k values.
+It is now mulberry32 with `Math.imul`, and the A/B table in §4 is a fresh run on the corrected code.
+
+**Minors, all fixed:**
+- The boot-recovery **browser cases never ran in CI** — the `checks` job installs no playwright, so
+  five of ten cases skipped there while the static half passed. They now run in the `accessibility`
+  job, which already resolves a browser; verified 10/10 with 0 skipped in that environment.
+- The `checks` failure itself was **manifest staleness**: eleven artifacts still bound the
+  intermediate build. Rebound after the final rebuild (§5).
+- `readiness_counts.py` put the **declared** total in the numerator, rendering `FAIL (10/11)` for
+  9 passes and 1 failure. The node row now reports real passes over declared, and the audit test
+  that parses it no longer matches only `PASS` — it could not recover once a genuine failure wrote
+  `FAIL` into the checklist, which is how it errored here.
+- The **reload button kept the `#content` fragment**, so from a deep link the "reload" was a
+  same-document scroll and the panel stayed put. It now strips the fragment.
+- The RT-04 document abbreviated the head commit to seven characters in two places; it now carries the full `d564141e8adef7698dc377add897a11071c1aed4` everywhere, as the other documents do.
+- Several **overstated claims** were corrected rather than deleted: the deadline error carries the
+  bound and elapsed time but *not* a scenario name or state dump; `BASELINE_FROZEN` said "8 vCPU /
+  ~64 GB" where the harness records **2 vCPU / 3940 MB**; and B6's candidate A is the branch build,
+  not the frozen merge-base page, which the byte and hash figures already contradicted.
+- The **architecture benchmark's service-worker warm-up** waited only for `navigator.serviceWorker.ready`,
+  which resolves before the page is necessarily *controlled* — so the reload that followed could be
+  a network load with an active-but-not-yet-serving worker. It now waits for `controller` too.
+- The A/B harness collected **page errors and never used them**; a build that threw during boot could
+  still contribute a timing. Samples with uncaught errors are now discarded and counted, and the
+  recorded run reports `pageErrors: []` and `samplesFailedToBoot: 0`.
+- The boot-recovery **server leaked** when `launchBrowser()` threw before the `try`. The launch moved
+  inside it; verified the suite now fails in ~1 s on a bad `BROWSER_EXECUTABLE` instead of hanging.
+- The **deadline test exercised a copy** of the wrapper. The wrapper moved to
+  `tests/helpers/bounded_scenario.cjs`; the suite and the tests both use that file, and the 19
+  layout anchors in `shard_browser_suite.mjs` were recomputed (partition still exact: 3,171
+  scenario lines, every source line assigned once).
 
 ## 6. Blockers (not worked around, not claimed)
 

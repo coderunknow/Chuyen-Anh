@@ -317,7 +317,28 @@ async function measureOnce(candidate, sampleIndex) {
 
     if (candidate.serviceWorker) {
       // Warm-up is part of B3's definition: offline launch is verified after warm-up.
-      await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+      //
+      // `ready` alone is not enough to call this warm. It resolves as soon as *a* worker is
+      // active, which can be before it controls this page: a page loaded before the first
+      // worker activated is not controlled until the next navigation, and on that navigation
+      // the load itself may still come from the network. Waiting for `ready` and then
+      // reloading raced exactly there - the reload could be a network load with an active
+      // but not-yet-serving worker, and the offline measurement would then be measuring the
+      // network. Wait for `controller` to be non-null (delivering `controllerchange` if the
+      // activation lands late) so the reload that follows is genuinely served by the worker
+      // (CodeRabbit, PR #107).
+      await page.evaluate(async () => {
+        await navigator.serviceWorker.ready;
+        if (navigator.serviceWorker.controller) return;
+        await new Promise(resolve => {
+          const giveUp = setTimeout(resolve, 10000);
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            clearTimeout(giveUp);
+            resolve();
+          }, { once: true });
+        });
+      });
+      sample.serviceWorkerControlled = await page.evaluate(() => Boolean(navigator.serviceWorker.controller));
       await page.reload({ waitUntil: 'commit' });
       await page.locator('[data-session="priority"]').waitFor({ timeout: 60000 });
       await context.setOffline(true);
