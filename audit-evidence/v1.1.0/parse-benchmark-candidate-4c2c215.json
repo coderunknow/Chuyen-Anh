@@ -1,0 +1,448 @@
+{
+  "tool": "scripts/perf_parse_benchmark.cjs",
+  "node": "v22.22.3",
+  "explicitGcBetweenSamples": true,
+  "rounds": 21,
+  "inputHtml": "index.html",
+  "indexHtmlBytes": 23824313,
+  "canonicalFiles": [
+    "data/vocabulary.json",
+    "data/phrases.json",
+    "data/exam-answer-keys.json",
+    "data/exam-curated-keys.json"
+  ],
+  "embeddedBlocks": [
+    "vocabulary-data",
+    "phrase-data",
+    "exam-data"
+  ],
+  "canonicalFileParseMs": {
+    "canonical:data/vocabulary.json": {
+      "min": 53.731553,
+      "median": 56.663949,
+      "max": 63.906517
+    },
+    "canonical:data/phrases.json": {
+      "min": 2.227011,
+      "median": 2.307424,
+      "max": 4.439435
+    },
+    "canonical:data/exam-answer-keys.json": {
+      "min": 17.680645,
+      "median": 18.432207,
+      "max": 32.718714
+    },
+    "canonical:data/exam-curated-keys.json": {
+      "min": 3.322903,
+      "median": 3.411674,
+      "max": 5.816559
+    }
+  },
+  "canonicalFilesTotalParseMs": {
+    "min": 88.32568,
+    "median": 95.504645,
+    "max": 114.55357
+  },
+  "embeddedBlockParseMs": {
+    "embedded:vocabulary-data": {
+      "min": 52.188112,
+      "median": 54.534623,
+      "max": 79.128362
+    },
+    "embedded:phrase-data": {
+      "min": 2.142456,
+      "median": 2.253555,
+      "max": 3.139254
+    },
+    "embedded:exam-data": {
+      "min": 32.505113,
+      "median": 33.769675,
+      "max": 46.153366
+    }
+  },
+  "embeddedBlocksTotalParseMs": {
+    "min": 94.828906,
+    "median": 101.782093,
+    "max": 126.115049
+  },
+  "executionOrder": [
+    {
+      "round": 1,
+      "groupOrder": [
+        "canonical",
+        "embedded"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/vocabulary.json",
+        "canonical:data/phrases.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/exam-curated-keys.json"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:vocabulary-data",
+        "embedded:phrase-data",
+        "embedded:exam-data"
+      ]
+    },
+    {
+      "round": 2,
+      "groupOrder": [
+        "embedded",
+        "canonical"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:exam-data",
+        "embedded:phrase-data",
+        "embedded:vocabulary-data"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/exam-curated-keys.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/phrases.json",
+        "canonical:data/vocabulary.json"
+      ]
+    },
+    {
+      "round": 3,
+      "groupOrder": [
+        "canonical",
+        "embedded"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/vocabulary.json",
+        "canonical:data/phrases.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/exam-curated-keys.json"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:vocabulary-data",
+        "embedded:phrase-data",
+        "embedded:exam-data"
+      ]
+    },
+    {
+      "round": 4,
+      "groupOrder": [
+        "embedded",
+        "canonical"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:exam-data",
+        "embedded:phrase-data",
+        "embedded:vocabulary-data"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/exam-curated-keys.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/phrases.json",
+        "canonical:data/vocabulary.json"
+      ]
+    },
+    {
+      "round": 5,
+      "groupOrder": [
+        "canonical",
+        "embedded"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/vocabulary.json",
+        "canonical:data/phrases.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/exam-curated-keys.json"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:vocabulary-data",
+        "embedded:phrase-data",
+        "embedded:exam-data"
+      ]
+    },
+    {
+      "round": 6,
+      "groupOrder": [
+        "embedded",
+        "canonical"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:exam-data",
+        "embedded:phrase-data",
+        "embedded:vocabulary-data"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/exam-curated-keys.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/phrases.json",
+        "canonical:data/vocabulary.json"
+      ]
+    },
+    {
+      "round": 7,
+      "groupOrder": [
+        "canonical",
+        "embedded"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/vocabulary.json",
+        "canonical:data/phrases.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/exam-curated-keys.json"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:vocabulary-data",
+        "embedded:phrase-data",
+        "embedded:exam-data"
+      ]
+    },
+    {
+      "round": 8,
+      "groupOrder": [
+        "embedded",
+        "canonical"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:exam-data",
+        "embedded:phrase-data",
+        "embedded:vocabulary-data"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/exam-curated-keys.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/phrases.json",
+        "canonical:data/vocabulary.json"
+      ]
+    },
+    {
+      "round": 9,
+      "groupOrder": [
+        "canonical",
+        "embedded"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/vocabulary.json",
+        "canonical:data/phrases.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/exam-curated-keys.json"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:vocabulary-data",
+        "embedded:phrase-data",
+        "embedded:exam-data"
+      ]
+    },
+    {
+      "round": 10,
+      "groupOrder": [
+        "embedded",
+        "canonical"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:exam-data",
+        "embedded:phrase-data",
+        "embedded:vocabulary-data"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/exam-curated-keys.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/phrases.json",
+        "canonical:data/vocabulary.json"
+      ]
+    },
+    {
+      "round": 11,
+      "groupOrder": [
+        "canonical",
+        "embedded"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/vocabulary.json",
+        "canonical:data/phrases.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/exam-curated-keys.json"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:vocabulary-data",
+        "embedded:phrase-data",
+        "embedded:exam-data"
+      ]
+    },
+    {
+      "round": 12,
+      "groupOrder": [
+        "embedded",
+        "canonical"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:exam-data",
+        "embedded:phrase-data",
+        "embedded:vocabulary-data"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/exam-curated-keys.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/phrases.json",
+        "canonical:data/vocabulary.json"
+      ]
+    },
+    {
+      "round": 13,
+      "groupOrder": [
+        "canonical",
+        "embedded"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/vocabulary.json",
+        "canonical:data/phrases.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/exam-curated-keys.json"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:vocabulary-data",
+        "embedded:phrase-data",
+        "embedded:exam-data"
+      ]
+    },
+    {
+      "round": 14,
+      "groupOrder": [
+        "embedded",
+        "canonical"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:exam-data",
+        "embedded:phrase-data",
+        "embedded:vocabulary-data"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/exam-curated-keys.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/phrases.json",
+        "canonical:data/vocabulary.json"
+      ]
+    },
+    {
+      "round": 15,
+      "groupOrder": [
+        "canonical",
+        "embedded"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/vocabulary.json",
+        "canonical:data/phrases.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/exam-curated-keys.json"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:vocabulary-data",
+        "embedded:phrase-data",
+        "embedded:exam-data"
+      ]
+    },
+    {
+      "round": 16,
+      "groupOrder": [
+        "embedded",
+        "canonical"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:exam-data",
+        "embedded:phrase-data",
+        "embedded:vocabulary-data"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/exam-curated-keys.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/phrases.json",
+        "canonical:data/vocabulary.json"
+      ]
+    },
+    {
+      "round": 17,
+      "groupOrder": [
+        "canonical",
+        "embedded"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/vocabulary.json",
+        "canonical:data/phrases.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/exam-curated-keys.json"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:vocabulary-data",
+        "embedded:phrase-data",
+        "embedded:exam-data"
+      ]
+    },
+    {
+      "round": 18,
+      "groupOrder": [
+        "embedded",
+        "canonical"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:exam-data",
+        "embedded:phrase-data",
+        "embedded:vocabulary-data"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/exam-curated-keys.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/phrases.json",
+        "canonical:data/vocabulary.json"
+      ]
+    },
+    {
+      "round": 19,
+      "groupOrder": [
+        "canonical",
+        "embedded"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/vocabulary.json",
+        "canonical:data/phrases.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/exam-curated-keys.json"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:vocabulary-data",
+        "embedded:phrase-data",
+        "embedded:exam-data"
+      ]
+    },
+    {
+      "round": 20,
+      "groupOrder": [
+        "embedded",
+        "canonical"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:exam-data",
+        "embedded:phrase-data",
+        "embedded:vocabulary-data"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/exam-curated-keys.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/phrases.json",
+        "canonical:data/vocabulary.json"
+      ]
+    },
+    {
+      "round": 21,
+      "groupOrder": [
+        "canonical",
+        "embedded"
+      ],
+      "canonicalPayloadOrder": [
+        "canonical:data/vocabulary.json",
+        "canonical:data/phrases.json",
+        "canonical:data/exam-answer-keys.json",
+        "canonical:data/exam-curated-keys.json"
+      ],
+      "embeddedPayloadOrder": [
+        "embedded:vocabulary-data",
+        "embedded:phrase-data",
+        "embedded:exam-data"
+      ]
+    }
+  ]
+}

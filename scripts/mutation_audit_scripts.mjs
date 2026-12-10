@@ -143,15 +143,20 @@ const SWEEP_MUTANTS = [
 // --- F-03 mutants: the no-parser isolation flag and the fallback CR normalisation
 const WIS_TEST_FILE = 'tests/workflow-injection-scan.test.mjs';
 const SCANNER_FILE = 'scripts/scan_workflow_injection.mjs';
-// Use an isolated, empty HOME as well as removing NODE_PATH: hosted runners may
-// have packages under their real $HOME/.node_modules, which would silently turn
-// the CRLF fallback control into parsed-parser mode. Parsed-parity tests are
-// deliberately gated off for this fallback-only mutation.
+// Use an isolated, empty HOME and remove NODE_PATH: hosted runners may have
+// packages under their real home or NODE_PATH. For the CRLF fallback-only pair,
+// also disable Node's built-in global module search paths (including toolcache
+// prefixes) while retaining project-local resolution. Otherwise a runner-global
+// `yaml` package silently turns the fallback control into parsed-parser mode.
 const cleanHome = join(tmpdir(), `mutation-audit-clean-${process.pid}-${Date.now()}`);
 mkdirSync(cleanHome, { recursive: true });
 process.once('exit', () => rmSync(cleanHome, { recursive: true, force: true }));
 const CLEAN_ENV = { ...process.env, HOME: cleanHome };
 delete CLEAN_ENV.NODE_PATH;
+const FALLBACK_ENV = {
+  ...CLEAN_ENV,
+  NODE_OPTIONS: [CLEAN_ENV.NODE_OPTIONS, '--no-global-search-paths'].filter(Boolean).join(' ')
+};
 const WIS_MUTANTS = [
   {
     name: 'F-03: --no-global-search-paths removed from the no-parser child',
@@ -165,10 +170,10 @@ const WIS_MUTANTS = [
     to: "const lines = text.split('\\n');",
     testFile: WIS_TEST_FILE,
     namePattern: 'CRLF',
-    // Round-11 (CodeRabbit): the CRLF tests must run in the same clean
-    // environment as their baseline — under the stub HOME the parsed-parity
-    // guard would fail regardless of the mutation (a false kill).
-    env: CLEAN_ENV
+    // The CRLF tests run in the same fallback-only environment as their clean
+    // baseline; a globally installed parser would make parsed-parity tests run
+    // regardless of the mutation (a false kill).
+    env: FALLBACK_ENV
   }
 ];
 
@@ -218,7 +223,7 @@ console.log('clean tree: no-parser control passes with a stub yaml planted in $H
 // baseline must prove THOSE pass with the SAME environment the mutant uses
 // (the clean, dependency-free environment — under the stub HOME the parsed-
 // parity guard fails for reasons unrelated to any mutation).
-const crlfClean = runTest(WIS_TEST_FILE, 'CRLF', CLEAN_ENV);
+const crlfClean = runTest(WIS_TEST_FILE, 'CRLF', FALLBACK_ENV);
 if (crlfClean === 'infra') {
   rmSync(stubHome, { recursive: true, force: true });
   console.error('An infrastructure failure occurred on the clean CRLF control; cannot run mutation controls.');

@@ -360,7 +360,11 @@ test('mutation harness isolates the fallback baseline from runner-global yaml in
   assert.match(src, /const cleanHome = join\(tmpdir\(\), `mutation-audit-clean-/,
     'fallback controls need a fresh empty HOME rather than the hosted runner home');
   assert.match(src, /const CLEAN_ENV = \{ \.\.\.process\.env, HOME: cleanHome \};/,
-    'all fallback baselines and mutations must use the isolated module search path');
+    'mutation baselines must use the isolated home directory');
   assert.match(src, /delete CLEAN_ENV\.NODE_PATH;/,
     'an inherited NODE_PATH would load the parser and invalidate the fallback-only comparison');
+  assert.match(src, /const FALLBACK_ENV = \{[\s\S]*?--no-global-search-paths/,
+    'the CRLF fallback pair must also hide Node toolcache/global package paths, not just NODE_PATH');
+  assert.match(src, /runTest\(WIS_TEST_FILE, 'CRLF', FALLBACK_ENV\)/,
+    'the clean CRLF baseline must use the exact same parser-free environment as the mutant');
 });

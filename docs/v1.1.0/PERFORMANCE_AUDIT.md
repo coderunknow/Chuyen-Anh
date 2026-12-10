@@ -140,40 +140,45 @@ Phase A will establish a repeatable protocol so budgets are evidence-based, not 
 
 ---
 
-## 8. v1.1.0-dev1 implementation measurement (2026-12-10)
+## 8. v1.1.0 implementation-candidate measurement (2026-12-10)
 
 ### Change and frozen comparison
 
 The vocabulary and phrase JSON blocks in `index.html` were pretty-printed even though the application consumes them only via `JSON.parse`. `scripts/embed_vocabulary.py` and `scripts/embed_phrases.py` now serialize embedded payloads with compact separators; canonical `data/*.json` files remain pretty-printed. Exam archive serialization was already compact and was not changed.
 
 - **Frozen pre-change commit:** `c8f19fec3ba716415f1eda957eac69666b215e29`.
-- **Exact input:** pre-change HTML extracted from that commit (`git show <SHA>:index.html`); canonical data files at the same commit.
-- **Benchmark config:** `node --expose-gc scripts/perf_parse_benchmark.cjs --rounds 21 --html <baseline-index.html>` vs. same command on the candidate; Node v22.22.3; `global.gc()` before each measured parse; canonical and embedded groups alternate first on each round, with payload order reversed on alternating rounds; no concurrent benchmark process. All times are milliseconds. Canonical files (four) and actual embedded blocks (three) are reported in separate groups; the exam archive is named `embedded:exam-data` and is not incorrectly paired with the answer-key manifest file. This is a Node microbenchmark, not browser startup or renderer-memory performance.
+- **Measured candidate commit:** `4c2c215dc3ced94560456e23e9a1dbd6123d8251` (HTML SHA-256 `d99764a8aa7cc68e9145200c462256e01c000618d434e6c0a19c640f84132b44`). The extracted baseline HTML SHA-256 is `0fc13854569aea3565cd84a0152642885d9bad699a5291c5ec918f78c327d1f2`.
+- **Exact input:** pre-change HTML extracted from the frozen commit (`git show <SHA>:index.html`); canonical data files from that same SHA; candidate HTML and data files checked out at `4c2c215`.
+- **Benchmark config:** `node --expose-gc scripts/perf_parse_benchmark.cjs --rounds 21 --html <baseline-index.html>` vs. the same command on the candidate; Node v22.22.3; `global.gc()` before each measured parse; canonical and embedded groups alternate first on each round, with payload order reversed on alternating rounds; no concurrent benchmark process. All times are milliseconds. Canonical files (four) and actual embedded blocks (three) are reported in separate groups; the exam archive is named `embedded:exam-data` and is not incorrectly paired with the answer-key manifest file. This is a Node microbenchmark, not browser startup or renderer-memory performance.
+- **Raw run summaries:** [`parse-benchmark-baseline-c8f19fec.json`](../../audit-evidence/v1.1.0/parse-benchmark-baseline-c8f19fec.json) and [`parse-benchmark-candidate-4c2c215.json`](../../audit-evidence/v1.1.0/parse-benchmark-candidate-4c2c215.json) preserve the config, per-metric min/median/max, and round execution order.
 - **Correctness:** `node --test tests/embedded-data.test.cjs` deep-compares parsed embedded vocabulary and phrases with canonical data and verifies the app block set.
 
-| Metric | Baseline min / median / max | Changed min / median / max | Finding |
+| Metric | Baseline min / median / max | Candidate min / median / max | Finding |
 |---|---:|---:|---|
-| `index.html` bytes (lower is better) | 28,279,108 | 23,824,268 | **−4,454,840 bytes (−15.75%)** vs. baseline. |
-| Three embedded blocks, combined parse | 95.07 / 98.55 / 115.19 ms | 91.74 / 95.39 / 106.78 ms | Median −3.2%, but ranges overlap and order effects remain possible; treat as an unconfirmed signal, not a demonstrated performance win. |
-| `vocabulary-data` parse | 53.51 / 55.07 / 68.54 ms | 50.46 / 51.73 / 59.18 ms | Median lower, with overlapping ranges; no standalone speed claim. |
-| `phrase-data` parse | 2.27 / 2.32 / 2.96 ms | 2.17 / 2.21 / 2.58 ms | Small, noisy; no speed claim. |
-| `exam-data` parse | 31.12 / 32.24 / 47.17 ms | 30.91 / 32.39 / 36.52 ms | Median effectively unchanged; no speed claim. |
+| `index.html` bytes (lower is better) | 28,279,108 | 23,824,313 | **−4,454,795 bytes (−15.75%)** vs. baseline. |
+| Three embedded blocks, combined parse | 94.52 / 98.24 / 128.84 ms | 94.83 / 101.78 / 126.12 ms | Candidate median +3.61%; ranges overlap, so no parse-speed improvement is established. |
+| `vocabulary-data` parse | 53.02 / 54.35 / 84.39 ms | 52.19 / 54.53 / 79.13 ms | Medians nearly equal; ranges overlap, no speed claim. |
+| `phrase-data` parse | 2.20 / 2.26 / 3.21 ms | 2.14 / 2.25 / 3.14 ms | Small difference; ranges overlap, no speed claim. |
+| `exam-data` parse | 31.49 / 32.60 / 33.65 ms | 32.51 / 33.77 / 46.15 ms | Candidate median higher; ranges overlap, no speed claim. |
 
-**Interpretation:** the directly measured improvement is the 15.75% reduction in the final candidate `index.html` byte size. Parse medians are modestly lower but the ranges overlap; no parse-speed gain is established. Bundled Chromium was available for offline correctness E2E, but no comparable reference-device startup, browser-memory, or search-latency benchmark was run. These samples use the exact pre-change HTML at the frozen SHA and a counterbalanced 21-round protocol; this does not establish network-compressed transfer or lower peak browser memory.
+**Interpretation:** the directly measured improvement is the 15.75% reduction in candidate `index.html` byte size. The candidate's combined embedded-parse median is 3.61% higher in this run; all relevant ranges overlap, so the evidence supports neither a speedup nor a demonstrated regression. Bundled Chromium was available for offline correctness E2E, but no comparable reference-device startup, browser-memory, or search-latency benchmark was run. These samples use the exact pre-change HTML at the frozen SHA and a counterbalanced 21-round protocol; this does not establish network-compressed transfer or lower peak browser memory.
 
 **Reproduction:**
 
 ```sh
 BASELINE_SHA=c8f19fec3ba716415f1eda957eac69666b215e29
+CANDIDATE_SHA=4c2c215dc3ced94560456e23e9a1dbd6123d8251
+git diff --quiet "$BASELINE_SHA" "$CANDIDATE_SHA" -- data/vocabulary.json data/phrases.json data/exam-answer-keys.json data/exam-curated-keys.json
 git show "$BASELINE_SHA:index.html" > /tmp/baseline-index.html
+git show "$CANDIDATE_SHA:index.html" > /tmp/candidate-index.html
 node --expose-gc scripts/perf_parse_benchmark.cjs --rounds 21 --html /tmp/baseline-index.html
-node --expose-gc scripts/perf_parse_benchmark.cjs --rounds 21
+node --expose-gc scripts/perf_parse_benchmark.cjs --rounds 21 --html /tmp/candidate-index.html
 node --test tests/embedded-data.test.cjs
 ```
 
 For every latency metric the best observed baseline sample is the minimum (lower is better); minima, medians, and maxima are all retained above to avoid cherry-picking. The embedded parse ranges overlap, so the data do not establish a latency win. The baseline SHA remains frozen until a later valid, comparable benchmark run becomes the new baseline; never compare against an older or differently configured result.
 
-**Current worktree byte inventory after adding PWA support and review fixes (direct `wc -c`, not a timing benchmark):** `index.html` 23,824,268 B; `manifest.webmanifest` 481 B; `service-worker.js` 5,060 B; `assets/pwa-icon.svg` 495 B; total 23,830,304 B. Compared with the frozen pre-change `index.html` alone (28,279,108 B), the full current uncompressed set is 4,448,804 B (15.73%) smaller. This does not account for HTTP compression, transport, browser memory, or cache storage overhead.
+**Candidate byte inventory at `4c2c215` after PWA support and review fixes (direct `wc -c`, not a timing benchmark):** `index.html` 23,824,313 B; `manifest.webmanifest` 481 B; `service-worker.js` 5,060 B; `assets/pwa-icon.svg` 495 B; total 23,830,349 B. Compared with the frozen pre-change `index.html` alone (28,279,108 B), the full uncompressed set is 4,448,759 B (15.73%) smaller. This does not account for HTTP compression, transport, browser memory, or cache storage overhead.
 
 ---
 

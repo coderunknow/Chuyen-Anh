@@ -110,9 +110,17 @@ async function main() {
     assert.equal(cached.manifest, true);
     assert.equal(cached.icon, true);
 
-    failureStage = 'offline reload';
+    failureStage = 'set browser offline mode';
     await context.setOffline(true);
-    const offline = await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
+    failureStage = 'offline navigation reload';
+    let offline;
+    try {
+      offline = await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    } catch (error) {
+      console.error(`PWA_OFFLINE_RELOAD_ERROR=${error.name}: ${error.message}`);
+      throw error;
+    }
+    failureStage = 'verify offline response';
     assert.equal(offline.status(), 200, 'cached navigation returns a valid offline page');
     assert.equal(await page.title(), 'Chuyên Anh · Flashcard & kho đề');
     failureStage = 'offline exam transcript flow';
