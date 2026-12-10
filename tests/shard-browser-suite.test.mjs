@@ -156,3 +156,39 @@ test('the failure message names the deadline so a log alone is enough', async ()
     error => /exceeded its 20 ms deadline/.test(error.message) && /ran \d+ ms/.test(error.message),
     'the real error names the bound and the elapsed time');
 });
+
+// A generated shard must be able to load the helpers it requires.
+//
+// This is the failure PR #107 shipped and CI caught, and the layout check did not: buildShard
+// rewrote the one helper path it named by hand, so when tests/helpers/bounded_scenario.cjs was
+// added the shard asked for `tests/.shards/helpers/bounded_scenario.cjs`, which does not exist.
+// All fifteen browser jobs died with MODULE_NOT_FOUND while `--check` reported the partition OK.
+//
+// The assertion walks every shard and every helper it requires, resolved the way Node will
+// resolve it from the shard's real location, so adding a helper cannot silently miss again.
+test('every helper a generated shard requires exists on disk', () => {
+  const required = new Set();
+  for (const shard of LAYOUT.shards) {
+    const text = buildShard(suiteLines, shard, 1); // depth 1: as written into tests/.shards/
+    const targets = [...text.matchAll(/require\(path\.join\(__dirname, '([^']+)'\)\)/g)]
+      .map(match => match[1]);
+    assert.ok(targets.length > 0, `shard ${shard.name} should require at least one helper`);
+    for (const relative of targets) {
+      const resolved = path.resolve(ROOT, 'tests/.shards', relative);
+      assert.ok(fs.existsSync(resolved),
+        `shard ${shard.name} requires ${relative}, which resolves to ${resolved}, which is not a file`);
+      required.add(relative);
+    }
+  }
+  assert.ok(required.has('../helpers/fresh_world.cjs'), 'the fresh-world helper is required');
+  assert.ok(required.has('../helpers/bounded_scenario.cjs'), 'the deadline helper is required');
+});
+
+test('the generator rewrites helper requires by pattern, not by known name', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'scripts', 'shard_browser_suite.mjs'), 'utf8');
+  // A hard-coded list of helper names is exactly what broke, so the rewrite must match the shape.
+  assert.ok(source.includes("helpers\\/([^']+)"),
+    'the helper rewrite must capture any helper name');
+  assert.ok(!source.includes("helpers\\/fresh_world\\.cjs'"),
+    'no single helper name may be the only thing the rewrite knows about');
+});

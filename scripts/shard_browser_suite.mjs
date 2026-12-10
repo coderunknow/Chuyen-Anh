@@ -108,7 +108,24 @@ function assertLayout(lines) {
   if (!/console\.log\(`PASS: \$\{engineLabel\}/.test(at(LAYOUT.shards.at(-1).end))) problems.push(`line ${LAYOUT.shards.at(-1).end}: expected the PASS log line`);
   if (!/^\s*\} catch \(error\) \{$/.test(at(LAYOUT.mainCloseStart))) problems.push(`line ${LAYOUT.mainCloseStart}: expected the catch block`);
   if (!/^\s*reportPhaseTimings\(engineLabel\);$/.test(at(LAYOUT.phaseReportLine))) problems.push(`line ${LAYOUT.phaseReportLine}: expected the phase timing report`);
+
   if (!/assert\.deepEqual\(errors, \[\]\)/.test(at(LAYOUT.errorAssertLine))) problems.push(`line ${LAYOUT.errorAssertLine}: expected the page-errors assertion`);
+
+  // Every helper the suite requires must exist, and must be reachable from a generated shard.
+  //
+  // This check was missing when a second helper was added (tests/helpers/bounded_scenario.cjs,
+  // PR #107): buildShard rewrote the one helper it named, generated shards pointed at
+  // tests/.shards/helpers/bounded_scenario.cjs, and all fifteen browser jobs died with
+  // MODULE_NOT_FOUND while this layout check stayed green. A require target is part of the
+  // layout, so it is checked here rather than discovered in CI.
+  const suiteDir = path.dirname(SUITE);
+  for (const [index, line] of lines.entries()) {
+    if (!/^\s*const .*= require\(path\.join\(__dirname, '([^']+)'\)\)/.test(line)) continue;
+    const relative = /path\.join\(__dirname, '([^']+)'\)/.exec(line)[1];
+    if (!fs.existsSync(path.join(suiteDir, relative))) {
+      problems.push(`line ${index + 1}: requires ${relative}, which does not exist next to the suite`);
+    }
+  }
   for (const [index, shard] of LAYOUT.shards.entries()) {
     if (!/^\s*markPhase\(/.test(at(shard.start))) {
       problems.push(`shard ${shard.name} must start with its scenario's phase marker at line ${shard.start}`);
@@ -204,11 +221,19 @@ export function buildShard(lines, shard, depth) {
   ];
   const text = [...head, ...mainOpen, ...prologue, ...banner, ...leading, '', ...helpers, ...prelude, '', ...body, ...summary, ...teardown].join('\n');
   if (depth === 0) return text;
-  // Only the asset path is relative to the suite's own directory; nothing else
-  // in the file depends on where it sits, so this single rewrite is sufficient.
+  // Only the asset paths are relative to the suite's own directory; nothing else in the file
+  // depends on where it sits.
+  //
+  // The helper rewrite is a pattern rather than one literal per file. It used to name
+  // `helpers/fresh_world.cjs` explicitly, so when a second helper was added
+  // (`helpers/bounded_scenario.cjs`, PR #107) the generated shard pointed at
+  // `tests/.shards/helpers/bounded_scenario.cjs`, which does not exist - every browser shard
+  // died with MODULE_NOT_FOUND while the layout check stayed green, because a shard's
+  // `require` targets were never part of that check. Matching the shape means a new helper
+  // cannot break the generated shards silently.
   return text
     .replace(/path\.join\(__dirname, '\.\.\/index\.html'\)/g, `path.join(__dirname, '${up}../index.html')`)
-    .replace(/path\.join\(__dirname, 'helpers\/fresh_world\.cjs'\)/g, `path.join(__dirname, '${up}helpers/fresh_world.cjs')`);
+    .replace(/path\.join\(__dirname, 'helpers\/([^']+)'\)/g, `path.join(__dirname, '${up}helpers/$1')`);
 }
 
 export function verifyPartition(lineCount, layout, lines = null) {
