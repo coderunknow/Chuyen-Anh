@@ -2424,3 +2424,49 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
 9. **Blocked, stated, not simulated.** Real Firefox (CDN TLS failure; npm stub), the hosted log/artifact
    for run `47028583473`, manual NVDA (no Windows/NVDA here), Android devices, and a real network profile
    for candidate D. Android and NVDA are recorded **BLOCKED**; no result is claimed for either.
+
+## PR #107 merged to `main` — final state (2026-12-10 05:40 UTC, merge commit `747660e`)
+
+10. **Review round closed.** CodeRabbit raised 2 Major and 12 Minor findings; all 14 were fixed on the
+    branch before merge, with a fail-before proof for each behavioural one. The two Majors were real:
+    the boot's repair write could overwrite a learner's hard-word list / CEFR / presentation record
+    when `getItem` threw but `setItem` worked (`UNREADABLE` sentinel + `absent()`/`absentOrDifferent()`,
+    plus a regression test that fails against the old behaviour), and the paired A/B's bootstrap used
+    an LCG whose product exceeded 2^53 (repeated after ~15.8k values) — replaced with mulberry32 and
+    the A/B re-measured rather than relabelled.
+
+11. **Three CI failures found and fixed by reproducing them locally**, since the Actions log host is
+    unreachable from the sandbox:
+    - `checks` failed on manifest staleness — every bound artifact was re-run on the final build and the
+      manifest written after the last one (0 failures, 0 unbound, controls OK).
+    - `checks` then failed at readiness counts: the numerator was environment-dependent (876/876 with a
+      browser and PyYAML, 869/876 without), so a checklist written here could not pass in CI. The row
+      now reports the declared total when green and real passes when red, and the archive count states
+      the suite's size (5) rather than what ran (3). Verified in a clean clone.
+    - **All 15 browser jobs failed** after the deadline wrapper moved into a second helper:
+      `buildShard` rewrote only `helpers/fresh_world.cjs` by name, so shards required a path that did
+      not exist and died on `require` before any assertion. The rewrite is a pattern now, `assertLayout`
+      checks that required helpers exist, and two tests resolve every helper from every generated shard
+      (fail-before: 8 pass / 2 fail on the old code).
+
+12. **Final gates on the merged commit** (all green, and all green in CI on `318cee6` with 17/17 jobs):
+    Python `discover` 378 OK + archive 5 OK = **383/383**; Node **878/878**; `build_app.py --check`
+    51 modules / 515 names / 0 cycles, **15,450,626 B**; shard partition exact (3,171 scenario lines);
+    `readiness_counts.py --check` ok; `evidence_manifest.py --check` 0 failures; controls OK; WCAG gate
+    27 states / 44 non-text / 486 painted-pixel runs / 0 failing; mutation **33/33 killed**; scanner
+    22/22; all five Chromium shards PASS locally.
+
+13. **Paired boot A/B, corrected generator, 25 samples a side**: cold 1203 → 1206 ms (+0.25%, paired CI
+    −29.8…+117.6), warm 1158 → 1191 ms (+2.85%, CI −22.6…+90.9), 0 discarded, 0 page errors. Both
+    intervals contain zero → **no measurable boot-time change**. The change costs 8,088 bytes.
+
+14. **Soak: one failure, then a clean run, both on the record.** The first 30-minute soak on the final
+    build died with `Target page, context or browser has been closed` (empty soak section,
+    `pageErrors: []`); its cause was never established and it did not reproduce. The re-run completed:
+    **1,601 cycles, 0 action failures, 0 page errors**, heap 30.53–33.46 MB, slope 0.00 MB/min,
+    DOM 1,179–3,614. The manifest binds the second run.
+
+15. **Post-merge:** `main` at `747660e`; post-merge "Static checks" **success**, "Deploy Flashcard"
+    **success** but with the Pages publish steps **held by `deploy_gate.py`** — unchanged from the B3
+    blockage: the deploy ships only `index.html`, so B3 stays blocked until B2 and the owner decision.
+    DP-17 (the B2 token-cost decision) is still not made, so B2 remains gated to tokens.
