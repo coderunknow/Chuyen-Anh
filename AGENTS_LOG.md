@@ -2137,3 +2137,11 @@ Final state, stated precisely to avoid a self-referential chase:
 
 - Latest complete local gates: Python 362 OK / 9 skip; configured Node CI test command 322/322; focused Pages/workflow/deploy tests 41/41. Generated audit/embed checks and diff whitespace checks pass.
 - Regression discovered/fixed: service-worker registration initially introduced `import.meta` and an unguarded `navigator` in the Node VM exam verifier; now uses a guarded `location.href` base. Full Node suite passes. Browser E2E still awaits hosted CI; do not claim PWA acceptance until then.
+
+## 2026-12-10 — Phase A A5 storage design, CodeRabbit round, stack merges
+
+- Baseline `6919c853` all green locally (Python 365/365 with deps, 365 OK/9 skip without; archive 5/5; Node primary 331/331 before the new test; telemetry 23/23; scanner/shard 31/31; mutation 10/10 + 14/14; 21 data `--check` gates). All five CodeRabbit 08:06Z findings on #108 verified already fixed at head; 20/20 threads resolved.
+- Added `docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md` (Phase A A5 exit criterion: 17 persistent keys, backup contracts, RT-07 staged import rollback, failure matrix, rollback runbook) and `tests/storage-inventory.test.cjs` (4 tests; independent key sweep, `SYNCED_STORAGE_KEYS` resolved from source, removal control fails 2 tests); wired into `ci.yml`; counts 331→335 refreshed in CHANGELOG/ROADMAP.
+- PR #109: CodeRabbit review 11:09Z → 5 Minors, all fixed in `d17775e` with evidence replies; CI 16/16 green on both heads; merged 11:30:21Z (`65285210`). PR #108 marked ready, checks 17/17 at new head, merged 11:36:58Z (`1106966d`).
+- CD: no main push occurred; stable deploy on push-to-main is held by design (`STABLE_DEPLOY_AUTHORIZED` is dispatch-only) — verified in `deploy.yml`/`app_release_gate.py` plus a local `deploy=false` probe. No tag, no release, no production change.
+- Blockers: PR #102 CONFLICTING with `main` (owner branch needs rebase; not pushable from this session); DP-01/DP-02/DP-04 owner decisions; Phases B1/B2 UX redesign and C–E open. Not tested: device-scale quota behavior, packaged-desktop storage, manual accessibility sessions.
