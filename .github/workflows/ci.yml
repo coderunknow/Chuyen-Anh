@@ -186,8 +186,19 @@ jobs:
         # The mutation harnesses edit shared source fixtures; run serially in this
         # one job, and the lock fails closed if another local audit overlaps.
         run: |
-          node scripts/mutation_audit_scripts.mjs
-          node scripts/mutation_cr_scrub.mjs
+          set +e
+          node scripts/mutation_audit_scripts.mjs 2>&1 | tee /tmp/mutation-audit.log
+          audit_status=${PIPESTATUS[0]}
+          if [ "$audit_status" -ne 0 ]; then
+            grep -Ei 'INFRA-FAILURE|LOAD-FAILURE|infrastructure failure|regression tests do not pass|regressions do not pass|control does not pass|mutant.*surviv|fixture missing|error:' /tmp/mutation-audit.log | tail -n 8 | sed -E 's/%/%25/g; s/\r/%0D/g; s/::/%3A%3A/g; s/^/::error title=Mutation audit diagnostic::/'
+            exit "$audit_status"
+          fi
+          node scripts/mutation_cr_scrub.mjs 2>&1 | tee /tmp/mutation-scrub.log
+          scrub_status=${PIPESTATUS[0]}
+          if [ "$scrub_status" -ne 0 ]; then
+            grep -Ei 'INFRA-FAILURE|LOAD-FAILURE|infrastructure failure|regression tests do not pass|regressions do not pass|control does not pass|mutant.*surviv|fixture missing|error:' /tmp/mutation-scrub.log | tail -n 8 | sed -E 's/%/%25/g; s/\r/%0D/g; s/::/%3A%3A/g; s/^/::error title=Mutation scrub diagnostic::/'
+            exit "$scrub_status"
+          fi
 
       - name: Verify browser shard partition, failure capture and workflow-injection scanning
         run: |
@@ -270,7 +281,8 @@ jobs:
           bash tests/run-browser-suites.sh 2>&1 | tee /tmp/browser.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            tail -n 60 /tmp/browser.log | sed 's/^/::error::/'
+            grep -Ei 'AssertionError|TimeoutError|timed out|Error:|expected|received|failed|not found' /tmp/browser.log | tail -n 8 | sed -E 's/%/%25/g; s/\r/%0D/g; s/::/%3A%3A/g; s/^/::error title=Browser failure diagnostic::/'
+            tail -n 3 /tmp/browser.log | sed -E 's/%/%25/g; s/\r/%0D/g; s/::/%3A%3A/g; s/^/::error title=Browser log tail::/'
             exit "$status"
           fi
 

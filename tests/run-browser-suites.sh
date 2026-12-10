@@ -83,10 +83,18 @@ for suite in "${suites[@]}"; do
   echo "---- $suite ($BROWSER_ENGINE)"
   if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
     echo "::group::$suite ($BROWSER_ENGINE)"
-    node --trace-deprecation "$suite"
-    echo "::endgroup::"
+  fi
+  if node --trace-deprecation "$suite"; then
+    status=0
   else
-    node --trace-deprecation "$suite"
+    status=$?
+  fi
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    echo "::endgroup::"
+  fi
+  if [ "$status" -ne 0 ]; then
+    echo "::error title=Browser suite failure::$suite failed on $BROWSER_ENGINE (exit code $status)"
+    exit "$status"
   fi
 done
 
