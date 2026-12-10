@@ -3,8 +3,8 @@
 **Product:** Chuyên Anh — offline flashcard & grade-10 specialized English entrance-exam practice
 **Repository:** `https://github.com/coderunknow/Chuyen-Anh`
 **Baseline commit:** `main` = `2035df8` (`APP_VERSION = 'v1.0.0'`, `index.html` 28,279,108 bytes)
-**Branch:** `arena/f399620a-chuyen-anh` (PR #102 open, unmerged)
-**Status:** Phase 1 planning only. No production code changes in this phase.
+**Audit baseline:** `arena/f399620a-chuyen-anh` / PR #102 (planning snapshot; PR #102 remains the parent of implementation PR #108).
+**Current status (2026-12-10):** remediation is underway on `arena/d87cffde-chuyen-anh`; candidate fixes and tests are documented in the implementation tracking section of `ROADMAP_V1.1.0.md`. This audit's baseline observations remain historical unless explicitly updated below.
 
 This is a prioritized, evidence-based inventory of verified technical debt, defects, architectural limitations, and obsolete/contradictory items. Each entry states: evidence (repository path / test / commit), impact, recommended remediation, implementation cost, regression risk, and rollback strategy.
 
@@ -16,7 +16,7 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 - **Priority buckets:** `Release-critical` (must be fixed before v1.1.0 ships), `High` (Phase A/B), `Deferrable` (Phase C or post-v1.1.0), `Out of scope` (explicitly excluded).
 - **Verification status:** `verified` (checked against the current checkout/tests/GitHub), `partially verified`, or `unverified` (marked explicitly).
-- No entry here authorizes a production change. Remediation is gated on the roadmap approval and on regression tests.
+- This audit records debt and recommendations; remediation must be delivered through reviewed implementation PRs with regression tests. It is not release or deployment authorization.
 
 ---
 
@@ -263,3 +263,14 @@ These produce the baseline against which any future remediation is compared. No 
 ---
 
 **End of technical debt audit.** Related: `PERFORMANCE_AUDIT.md` (measurement plan for TD-05), `UX_ACCESSIBILITY_AUDIT.md` (TD-02), `ROADMAP_V1.1.0.md` (phase placement).
+
+---
+
+## Implementation update — 2026-12-10 (not final release closure)
+
+- **TD-02 automated gate:** existing axe scans on learning views and exam practice now include axe-core `wcag22aa` in addition to WCAG 2.0/2.1 A/AA tags. The axe 4.14.0 distribution contains that tag. This remains an automated subset, not a claim of full WCAG conformance; browser CI and manual keyboard/screen-reader/reflow checks remain pending.
+- **TD-04 handoff:** the historical handoff is marked superseded at its top; old release/branch facts remain preserved below.
+- **TD-05 measurement:** `scripts/perf_parse_benchmark.cjs` now compares canonical and embedded parse costs; exact pre-change SHA/config and 21-round A/B results are in `PERFORMANCE_AUDIT.md`. The measured 15.77% HTML-byte reduction is supported; parse-time improvement is not established.
+- **TD-06 PWA:** manifest, SVG icon, service worker, staging/deploy workflow support, static contract exception, Node checks, Pages asset probes, and a real-browser offline-launch test were added. Browser CI is required before calling this debt closed; cache quota/recovery behavior is implemented but not locally exercised in a browser.
+- **TD-01:** canonical embed regression tests and CI coverage were added. A broad critical-path mutation campaign is not yet complete.
+- **TD-10:** diagnostics collection is stored locally and is opt-in; when the learner explicitly chooses Send, the app posts the bounded, scrubbed diagnostic report to the telemetry endpoint. No telemetry scope or automatic transmission was added in this change. The storage-integrity/rollback half of A5 is now documented in `docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md` with a code-drift guard (`tests/storage-inventory.test.cjs`); the telemetry scope audit itself remains open as stated.

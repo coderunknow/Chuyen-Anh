@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0 implementation candidate — PR #108 (2026-12-10)
+
+- Compact embedded vocabulary/phrase JSON; canonical source files are unchanged. At the frozen A/B baseline (`c8f19fec3ba716415f1eda957eac69666b215e29`, Node v22.22.3, 21 counterbalanced `--expose-gc` rounds), candidate HTML is **15.75% smaller** (28,279,108 → 23,824,313 bytes). Parse-time ranges overlap, so no speed improvement is claimed. Full methodology and per-block results: [`docs/v1.1.0/PERFORMANCE_AUDIT.md`](docs/v1.1.0/PERFORMANCE_AUDIT.md).
+- Harden the Pages release gate to verify all four runtime asset hashes; repair partial offline caches; register service-worker cache writes synchronously without delaying navigation; add mutation-audit serialization and browser/smoke regression coverage, including an in-session worker-update prompt regression.
+- **Local verification:** Python `unittest` discovers 365 tests: dependency-free run **356 pass, 9 skip** (PyYAML-dependent telemetry workflow gates); with `tests/requirements.txt` installed, **365/365 pass**. Exam archive conversion **5/5**; primary Node command after the additional regression tests **335/335**; telemetry **23/23**; workflow/shard scanner **31/31**; mutation audits **10/10 + 14/14**. The benchmark correction and comparison are documented with two order-reversed 21-round trials; size reduction is measured, no parse-speed gain is claimed.
+- **Hosted verification:** implementation/test head `397247771df7764431b3e1ddb0a43ce9d366aff4` passed Static checks, all 15 browser cells (Chromium/Firefox/WebKit, including the deterministic early-message update-prompt regression), and the Pages probe in runs `48512343763` / `48512343795`. The combined local Node suite passed **354/354**, Python passed **365/365** with declared test dependencies, archive conversion passed **5/5**, and the PWA race passed six consecutive local Chromium runs; removing the `updatefound` listener makes that regression fail as expected. All verified CodeRabbit threads are resolved; its current review check is skipped on this stacked PR. PR #108 remains open and draft; do not merge, change the release hold, tag, release, or deploy without authorization.
+
 ## v1.0.0 stable — PUBLISHED and DEPLOYED (2026-12-01)
 
 `v1.0.0` is released and live. Full evidence: [`audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md`](audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md).
@@ -206,14 +213,14 @@ The earlier `browser × suite` job split remains reverted. This follow-up tackle
 its measured bottleneck inside the learning suite: `scripts/shard_browser_suite.mjs`
 partitions the original source at five scenario boundaries, with a guard against
 missing or overlapping lines. All five shards run on Chromium, Firefox, and WebKit;
-part 5 also runs the complete exam suite once per engine. `tests/run-browser-suites.sh`
-with `PART` unset still runs the complete unsharded learning suite followed by exams.
+part 5 also runs the complete exam and PWA offline-launch suites once per engine. `tests/run-browser-suites.sh`
+with `PART` unset still runs the complete unsharded learning suite followed by exams and PWA checks.
 This is still PR-only work: no merge, tag, release, or deployment. Cross-engine
 measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.md`.
 
-- **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **360 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
+- **Current follow-up totals** (recounted on 2026-12-10). Python `unittest` **365 discovered**: dependency-free invocation **356 pass, 9 skipped** because PyYAML is absent for the telemetry-smoke YAML gates; after installing `tests/requirements.txt`, all **365 pass**. CI installs that requirement before discovery. Archive conversion **5/5 pass**. Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`27`) + `embedded-data.test.cjs` (`4`) + `mutation-lock.test.mjs` (`4`) + `service-worker.test.cjs` (`3`) = **354 pass / 0 fail** across configured Node commands (331 in the primary CI command + 23 telemetry tests).
 - **Focused closeout checks.** Provenance test **4/4**; audit-document count tests
-  **5/5**; workflow-integrity tests **26/26**; exact-once/shard/lifecycle Node tests
+  **5/5**; workflow-integrity tests **27/27**; exact-once/shard/lifecycle Node tests
   **9/9**; `rc4_vocabulary_audit.py --check` reports **8,852 rows, 0 in general
   review**. CI failure screenshots and upload remain unverified on a failing run;
   green runs skip the screenshot-upload step. The PR #86 body records the exact-head

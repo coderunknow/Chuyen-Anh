@@ -219,7 +219,7 @@ class DeployWorkflowContractTests(unittest.TestCase):
         self.assertIn('ref: main', text[checkout:checkout + 180],
                       'release-triggered dispatches must deploy main, not an older tag ref')
         self.assertIn("if: steps.gate.outputs.deploy == 'true'", text)
-        for step in ('Stage standalone HTML', 'Configure Pages', 'Upload Pages artifact', 'Deploy'):
+        for step in ('Stage web app and PWA assets', 'Configure Pages', 'Upload Pages artifact', 'Deploy'):
             marker = f'- name: {step}'
             index = text.index(marker)
             self.assertIn("if: steps.gate.outputs.deploy == 'true'", text[index:index + 200],
@@ -231,7 +231,15 @@ class DeployWorkflowContractTests(unittest.TestCase):
         self.assertIn('DEPLOY_HOLD', text)
         self.assertIn('scripts/deploy_gate.py', text)
         # Tests run before the gate can skip publishing, so a held merge still verifies content.
-        self.assertLess(text.index('Run Python unit tests'), text.index('Stage standalone HTML'))
+        self.assertLess(text.index('Run Python unit tests'), text.index('Stage web app and PWA assets'))
+
+    def test_pages_artifact_contains_the_complete_pwa_support_set(self):
+        text = (ROOT / '.github' / 'workflows' / 'deploy.yml').read_text(encoding='utf-8')
+        stage = text.split('- name: Stage web app and PWA assets', 1)[1].split('- name: Configure Pages', 1)[0]
+        for required in ('index.html', 'manifest.webmanifest', 'service-worker.js', 'assets/pwa-icon.svg'):
+            self.assertIn(required, stage, f'the Pages artifact includes {required}')
+        self.assertIn('"$(find _site -type f | wc -l)" -eq 4', stage,
+                      'staging fails if a PWA runtime file is missing or unexpected output is added')
 
     def test_static_checks_cover_the_release_and_gate_scripts(self):
         text = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')

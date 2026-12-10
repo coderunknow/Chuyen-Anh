@@ -5,10 +5,16 @@ on:
     branches: [main]
     paths:
       - "index.html"
+      - "manifest.webmanifest"
+      - "service-worker.js"
+      - "assets/**"
       - "Learned_Vocabulary_List.md"
       - "data/**"
       - "scripts/build_vocabulary.py"
       - "scripts/embed_vocabulary.py"
+      - "scripts/build_phrases.py"
+      - "scripts/validate_phrases.py"
+      - "scripts/embed_phrases.py"
       - "scripts/learned_vocabulary.py"
       - "scripts/validate_vocab.py"
       - "scripts/expand_vocabulary.py"
@@ -115,6 +121,9 @@ jobs:
           python scripts/sense_integrity_audit.py --check
           python scripts/validate_vocab.py
           python scripts/embed_vocabulary.py --check
+          python scripts/build_phrases.py --check
+          python scripts/validate_phrases.py
+          python scripts/embed_phrases.py --check
           node scripts/exams/build_answer_keys.mjs --check
           node scripts/exams/verify_curated_keys.mjs
           node scripts/exams/audit_rendering.mjs --check
@@ -138,16 +147,18 @@ jobs:
       # audit-scripts.test.mjs is the round-10 audit-script regression suite; running
       # it here too keeps main-branch pushes on parity with the PR checks job.
       - name: Run static app logic, scoring and single-file tests
-        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/telemetry-api.test.js tests/telemetry-entrypoint.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs
+        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/telemetry-api.test.js tests/telemetry-entrypoint.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs tests/embedded-data.test.cjs tests/mutation-lock.test.mjs tests/service-worker.test.cjs
 
-      # Publish only the fully self-contained application file.
-      - name: Stage standalone HTML
+      # Publish the self-contained HTML and the explicit PWA support assets.
+      - name: Stage web app and PWA assets
         if: steps.gate.outputs.deploy == 'true' && steps.app_release.outputs.deploy == 'true'
         run: |
           rm -rf _site
           mkdir -p _site
-          cp index.html _site/index.html
-          test "$(find _site -maxdepth 1 -type f | wc -l)" -eq 1
+          cp index.html manifest.webmanifest service-worker.js _site/
+          mkdir -p _site/assets
+          cp assets/pwa-icon.svg _site/assets/
+          test "$(find _site -type f | wc -l)" -eq 4
 
       # Pages must be enabled once in Settings → Pages with GitHub Actions.
       # Do not use enablement: true here: GITHUB_TOKEN cannot create a Pages site.

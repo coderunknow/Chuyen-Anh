@@ -7,7 +7,7 @@
 **Current stable release:** `v1.0.0` — tag `ed5057472f0f9a92e087db61617ba5f359f1ca08` → commit `d9731a2`, published as stable GitHub Release #463461055 (2026-11-30), deployed to GitHub Pages (deployment `8185529764`), live at `https://coderunknow.github.io/Chuyen-Anh/`
 **Working tree:** clean; only `docs/v1.1.0/` modified relative to `main`
 
-**Status of this document:** Phase 1 planning only. **No production code, data, tag, release, or deployment is changed by this document.** PR #102 is **merge-ready but intentionally unmerged** until the user explicitly approves the roadmap.
+**Document origin:** Phase 1 planning package, delivered on PR #102. Its planning-only status and baseline tables below are historical snapshots; implementation is now proceeding on stacked PR #108 (`arena/d87cffde-chuyen-anh`). The roadmap itself authorizes no release, tag, or production deployment.
 
 ---
 
@@ -35,12 +35,12 @@ The package lives in `docs/v1.1.0/` and cross-links rather than duplicating cont
 
 ## 2. Readiness levels (planning vs. implementation vs. release)
 
-This document establishes **planning readiness** only. Three distinct readiness levels are used throughout the roadmap so that a documentation-only PR is not held to production implementation standards:
+The roadmap package establishes **planning readiness**; implementation and release readiness are tracked separately and may progress via later PRs. The readiness levels below distinguish those states:
 
 | Readiness level | Meaning | What this PR provides |
 |---|---|---|
 | **Planning readiness** | Documentation is complete, consistent, evidence-backed, and implementation-ready. | ✅ Provided by this PR (#102). |
-| **Implementation readiness** | Production changes for a phase have passed their phase gate (tests green, behavior verified). | Not yet; gated on user approval of this roadmap. |
+| **Implementation readiness** | Production changes for a phase have passed their phase gate (tests green, behavior verified). | In progress on PR #108; Phase A/B items and hosted cross-browser checks remain open. |
 | **Release readiness** | The complete v1.1.0 product satisfies all release-critical acceptance criteria across all phases. | Not yet; requires Phases A–E implementation and verification. |
 
 **Consequence:** This documentation PR does **not** require APK/AAB builds, `.exe` builds, WCAG 2.2 AA sign-off, completed content audits, or any production implementation to be merge-ready as a *planning* artifact. Those are implementation/release gates for later phases.
@@ -361,3 +361,17 @@ Phase A (reliability foundation)
 ---
 
 **End of roadmap.** Related: `ARCHITECTURE_PROPOSAL_V1.1.0.md`, `DECISIONS_PENDING.md`, `RISK_REGISTER.md`.
+
+---
+
+## Implementation tracking — 2026-12-10 (work in progress)
+
+This status supersedes the planning-only state above; the original baseline/evidence tables remain historical snapshots.
+
+- **Phase A progress:** compacted embedded vocabulary/phrase payloads and added canonical-data regressions; added a frozen, counterbalanced Node parse benchmark; introduced a serialized mutation-audit lock and wired mutation controls into CI; repaired release-gate asset identity, redirect-aware smoke URL handling, theme/update assertions, and diagnostics wording. Python discovery counts **365 tests**: dependency-free **356 pass / 9 skipped** (PyYAML-dependent telemetry workflow gates), and with `tests/requirements.txt` installed **365/365 pass**; separate archive suite **5/5**. Local primary Node CI command **335/335**; telemetry **23/23**; scanner/shard/fresh-world gates **31/31**; mutation audits killed **10/10** and **14/14** mutants. CodeRabbit identified a stale-reclamation race, benchmark total contamination by GC, and additional PWA/smoke-test edge cases; fixes, regression tests, and corrected benchmark evidence have passed the latest hosted checks. The bot's current check is skipped on this stacked PR, so no fresh review verdict is claimed.
+- **Phase B progress:** manifest, SVG icon, service worker, explicit update-consent prompt, partial-cache repair, network-first navigation, and cached offline fallback are implemented. Cache writes are registered synchronously with `waitUntil` but do not gate the returned navigation response; the response clone is now made before the first asynchronous cache operation. The offline harness stops its local origin before navigation reload rather than using WebKit's failing `BrowserContext.setOffline` path. The PWA browser suite now also covers a newly discovered worker whose install message arrives before its `installed` state, verifying the open page still offers the update. At hosted implementation/test head `397247771df7764431b3e1ddb0a43ce9d366aff4`, all **15/15** browser cells passed, including WebKit shard 5 and the deterministic early-message update-prompt regression; local Chromium reproduced the race six times, and removing the `updatefound` listener caused the regression to fail. The larger UX redesign and manual accessibility checks remain open.
+- **Reproducible size/parse comparison:** frozen baseline `c8f19fec3ba716415f1eda957eac69666b215e29`; Node v22.22.3, `--expose-gc`, two reverse-order trials of 21 rounds each, with GC excluded from parse totals. Candidate HTML at `acf46f7571038364eb2fdefa8cf1aad2b8659100` is 23,824,313 B vs. 28,279,108 B (−4,454,795 B, −15.75%). Parse medians vary materially by trial order and observed ranges overlap; no speed improvement or regression is claimed. Full protocol and raw summaries are in `PERFORMANCE_AUDIT.md`.
+- **Hosted verification:** implementation/test head `397247771df7764431b3e1ddb0a43ce9d366aff4` passed Static checks, all 15 browser cells across Chromium, Firefox, and WebKit, and the Pages content smoke test in runs `48512343763` / `48512343795`. Coverage includes the parallel stale-lock reclamation race and deterministic in-session service-worker update prompt; local combined Node tests passed 354/354, Python 365/365 with dependencies, and archive conversion 5/5. The PWA update race passed six consecutive local Chromium runs; removing `updatefound` caused the regression to fail. All verified CodeRabbit threads are resolved, though its current check is skipped on the stacked PR. PR remains open/draft; keep `APP_VERSION` and `DEPLOY_HOLD` unchanged, and do not merge, tag, release, or deploy without authorization.
+- **Phases C–E:** content provenance/listening, Android/Windows builds and migrations, and optional personalization have not been completed in this implementation pass. DP-02/DP-04 remain owner inputs for signing/device-specific acceptance; work not requiring those inputs should continue.
+- **Release identity:** `APP_VERSION` and `DEPLOY_HOLD` have not been changed; no release, tag or Pages deployment is authorized by this worktree change alone.
+- **Storage integrity & rollback design (Phase A A5 exit criterion, 2026-12-10):** `docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md` documents all 17 persistent `localStorage` keys (contract/optional/device/exam/telemetry classes, including the telemetry-consent flag and the separate `exam-history` store), the transient `__chuyen-anh.import.probe` with its best-effort restoration, the `HISTORY_LIMIT = 50` round-trip invariant, read/write failure semantics, the 14-of-17 cross-tab sync scope, both backup contracts (export always-ship vs. import-required blocks distinguished: only `progress`/`favorites`/`history`/`streak` are import-required; `prefs` falls back to `DEFAULT_PREFS`), the RT-07 staged all-or-nothing import with snapshot rollback, a failure-mode matrix, and the learner/app rollback runbook limited to the blocks a file actually contains; design-only items are labelled as Phase D3 scope. New `tests/storage-inventory.test.cjs` (4 tests) pins the document to `index.html` by sweeping every `'chuyen-anh.*.v1'` literal independently of the constant groups, resolving `SYNCED_STORAGE_KEYS` from its defining expression, and checking backup columns against `exportProgressBundle`/`validateImportPayload`, plus `HISTORY_LIMIT` and the probe key — with a verified removal control (deleting an inventory row fails 2 tests). CodeRabbit's five Minor findings on PR #109 were verified against the code and fixed before merge. It is wired into the `ci.yml` primary Node command (primary command now **335/335**).

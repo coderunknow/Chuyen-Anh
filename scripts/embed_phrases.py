@@ -27,7 +27,10 @@ ANCHOR = re.compile(
 
 
 def replace_embedded_data(html: str, data: object) -> str:
-    payload = json.dumps(data, ensure_ascii=False, indent=2).replace("<", "\\u003c")
+    # Minified embed (same separators as scripts/exams/embed_archive.py): the
+    # HTML block is machine-read via JSON.parse, so pretty-printing only adds
+    # bytes and parse time. data/phrases.json stays the pretty canonical file.
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     matches = list(BLOCK.finditer(html))
     if len(matches) > 1:
         raise ValueError(f"Expected at most one #phrase-data block; found {len(matches)}")

@@ -183,13 +183,15 @@ function failingStore() {
   };
 }
 
-test('the only runtime deliverable is a self-contained HTML document', async () => {
+test('the app stays self-contained; only the explicit PWA manifest is linked', async () => {
   const sourceData = JSON.parse(await readFile(new URL('data/vocabulary.json', root), 'utf8'));
   assert.deepEqual(embeddedVocabulary, sourceData);
   assert.equal(embeddedVocabulary.length, 8852);
   assert.equal(embeddedVocabulary.slice(0, 913).length, 913, 'the legacy block keeps IDs 1-913');
   assert.match(html, /<style>[\s\S]*?<\/style>/i);
-  assert.doesNotMatch(html, /<link\b/i);
+  assert.equal((html.match(/<link\b/gi) || []).length, 1,
+    'the manifest is the sole external link allowed by the single-file runtime contract');
+  assert.match(html, /<link rel="manifest" href="\.\/manifest\.webmanifest">/);
   assert.doesNotMatch(html, /<script\b[^>]*\bsrc\s*=/i);
   assert.doesNotMatch(appScript[1], /^\s*import\s/m);
   assert.doesNotMatch(appScript[1], /\bfetch\s*\(/);

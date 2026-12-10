@@ -135,6 +135,13 @@ class AnchorAliasTests(unittest.TestCase):
 class WorkflowFileCoverageTests(unittest.TestCase):
     # Every workflow that can change what CI verifies. A workflow edit that no
     # trigger watches ships unchecked; these must be named by ci.yml's path filter.
+    def test_pwa_runtime_assets_trigger_ci_and_deploy(self) -> None:
+        anchor = ci_text()[ci_text().index("paths: &ci-paths"):ci_text().index("concurrency:")]
+        deploy_paths = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8").split("concurrency:", 1)[0]
+        for asset in ("manifest.webmanifest", "service-worker.js", "assets/**"):
+            self.assertIn(asset, anchor)
+            self.assertIn(asset, deploy_paths)
+
     def test_every_workflow_file_is_watched_by_ci(self) -> None:
         covered = set(re.findall(r'"\.github/workflows/([\w.-]+)"', ci_text()))
         present = {path.name for path in WORKFLOWS.glob("*.yml")}
@@ -180,7 +187,7 @@ class BrowserMatrixTests(unittest.TestCase):
         """The wrapper keeps both full-suite fallback and the exam shard path."""
         job = self.browser_job()
         script = (ROOT / "tests" / "run-browser-suites.sh").read_text(encoding="utf-8")
-        for suite in ("tests/browser-learning.cjs", "tests/browser-exams.cjs"):
+        for suite in ("tests/browser-learning.cjs", "tests/browser-exams.cjs", "tests/browser-pwa.cjs"):
             self.assertIn(suite, script,
                           f"the default suite list must include {suite}")
         self.assertIn("run-browser-suites.sh", job,
@@ -247,8 +254,8 @@ class BrowserShardMatrixTests(unittest.TestCase):
     def test_exam_suite_runs_once_per_engine_outside_the_learning_partition(self) -> None:
         script = (ROOT / "tests" / "run-browser-suites.sh").read_text(encoding="utf-8")
         self.assertIn('if [ "$PART" = "5" ]; then', script)
-        self.assertIn('suites+=("tests/browser-exams.cjs")', script)
-        self.assertIn('suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs")', script,
+        self.assertIn('suites+=("tests/browser-exams.cjs" "tests/browser-pwa.cjs")', script)
+        self.assertIn('suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs" "tests/browser-pwa.cjs")', script,
                       "PART unset must preserve the full, unsharded local path")
 
 

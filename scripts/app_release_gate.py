@@ -105,6 +105,50 @@ def deployed_commit() -> str:
     return head if COMMIT.fullmatch(head) else ''
 
 
+RUNTIME_ASSETS = ('index.html', 'service-worker.js', 'manifest.webmanifest', 'assets/pwa-icon.svg')
+
+
+def deployed_runtime_assets() -> dict[str, str]:
+    """Git object IDs for every public runtime asset, or {} if any is unverifiable."""
+    objects: dict[str, str] = {}
+    for relative in RUNTIME_ASSETS:
+        path = ROOT / relative
+        if not path.is_file():
+            return {}
+        try:
+            result = subprocess.run(['git', 'hash-object', str(path)], cwd=ROOT, text=True,
+                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                    check=True, timeout=TIMEOUT)
+        except (OSError, subprocess.SubprocessError):
+            return {}
+        object_id = result.stdout.strip()
+        if not re.fullmatch(r'[0-9a-f]{40}(?:[0-9a-f]{24})?', object_id):
+            return {}
+        objects[relative] = object_id
+    return objects
+
+
+def release_runtime_assets(repo: str, version: str) -> dict[str, str]:
+    """GitHub object IDs for all runtime assets at a stable release tag, or {}."""
+    if not VERSION.fullmatch(version or '') or '-' in version:
+        return {}
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo or ''):
+        return {}
+    objects: dict[str, str] = {}
+    for relative in RUNTIME_ASSETS:
+        try:
+            result = subprocess.run(['gh', 'api', f'repos/{repo}/contents/{relative}?ref={version}', '--jq', '.sha'],
+                                    text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                    check=False, timeout=TIMEOUT)
+        except (OSError, subprocess.TimeoutExpired):
+            return {}
+        object_id = result.stdout.strip()
+        if result.returncode != 0 or not re.fullmatch(r'[0-9a-f]{40}(?:[0-9a-f]{24})?', object_id):
+            return {}
+        objects[relative] = object_id
+    return objects
+
+
 def deployed_application() -> str:
     """True object id of the application this job would publish, or ''.
 
@@ -162,9 +206,12 @@ def stable_tag_matches_deployment(version: str, repo: str, deployed: str) -> boo
         return False
     if stable_tag_matches_main(version, repo, deployed):
         return True
-    tag_app = release_application_sha(repo, version)
-    deployed_app = deployed_application()
-    return bool(tag_app) and tag_app == deployed_app
+    tag_assets = release_runtime_assets(repo, version)
+    deployed_assets = deployed_runtime_assets()
+    # A non-app commit on main is deployable only if every byte staged for Pages
+    # is exactly the corresponding stable-tag asset. Matching index.html alone
+    # cannot authorize an untagged worker, manifest or icon.
+    return bool(tag_assets) and tag_assets == deployed_assets
 
 
 def main() -> int:

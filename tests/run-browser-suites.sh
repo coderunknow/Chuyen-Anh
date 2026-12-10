@@ -62,12 +62,12 @@ elif [ -n "${PART:-}" ]; then
   node scripts/shard_browser_suite.mjs --write tests/.shards
   suites=("tests/.shards/browser-learning.part${PART}.cjs")
   # The full suite's five source regions cover all learning scenarios; the
-  # independent exam suite still runs once per engine, alongside the last part.
+  # exam and PWA acceptance suites each run once per engine, with the last part.
   if [ "$PART" = "5" ]; then
-    suites+=("tests/browser-exams.cjs")
+    suites+=("tests/browser-exams.cjs" "tests/browser-pwa.cjs")
   fi
 else
-  suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs")
+  suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs" "tests/browser-pwa.cjs")
 fi
 
 # Every requested suite must exist: a typo in a CI matrix value must fail the
@@ -83,10 +83,18 @@ for suite in "${suites[@]}"; do
   echo "---- $suite ($BROWSER_ENGINE)"
   if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
     echo "::group::$suite ($BROWSER_ENGINE)"
-    node --trace-deprecation "$suite"
-    echo "::endgroup::"
+  fi
+  if node --trace-deprecation "$suite"; then
+    status=0
   else
-    node --trace-deprecation "$suite"
+    status=$?
+  fi
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    echo "::endgroup::"
+  fi
+  if [ "$status" -ne 0 ]; then
+    echo "::error title=Browser suite failure::$suite failed on $BROWSER_ENGINE (exit code $status)"
+    exit "$status"
   fi
 done
 
