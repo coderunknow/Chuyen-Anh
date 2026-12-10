@@ -1,0 +1,121 @@
+# Storage Integrity & Rollback Design — v1.1.0 Phase A (A5)
+
+**Status:** implemented mechanisms documented below are live in `index.html`; §9 lists what remains design-only (Phase D3 scope). This document closes the Phase A exit criterion *"storage-integrity/rollback design documented"* and is guarded against drift by `tests/storage-inventory.test.cjs` (wired into the CI `checks` job).
+
+**Verified against:** `index.html` at session base `6919c853db3e249c28dab03d8877da9ccf90dce8` (baseline `6919c853`: Python 365 OK / 9 skip, Node primary 331/331; after this change Node primary 335/335, Python unchanged).
+
+**Related:** `ROADMAP_V1.1.0.md` §9 (A5, D3), `ARCHITECTURE_PROPOSAL_V1.1.0.md` (recovery & rollback), `TECHNICAL_DEBT_AUDIT.md` TD-10, `PRIVACY.md` (telemetry scope).
+
+---
+
+## 1. Scope and non-goals
+
+- **In scope:** every persistent store the web application writes in browser `localStorage`, the v1 progress-backup contract, the device-settings backup, cross-tab synchronization, quota/corruption failure behavior, and the import rollback procedure.
+- **Out of scope:** the embedded exam/vocabulary/phrase data (read-only files inside `index.html`, not storage); the service-worker Cache Storage (application-code cache only, see `service-worker.js`); cloud synchronization (deferred beyond v1.1.0, DP-05); telemetry transmission (opt-in, one-shot, documented in `PRIVACY.md`).
+- **No automatic backup exists.** Backups are learner-initiated exports (§5). Nothing is transmitted unless the learner clicks Send (telemetry only).
+
+## 2. Store inventory
+
+Every persistent key is version-suffixed `.v1`. Classes: `v1-contract` (required progress-backup block), `v1-optional` (optional progress-backup block), `device-settings` (per-device UI state, separate export), `exam-local` (exam attempt history), `telemetry-local` (opt-in diagnostics log).
+
+<!-- inventory:start -->
+| Key | Defined by | Store class | In v1 progress backup |
+|---|---|---|---|
+| `chuyen-anh.progress.v1` | `STORAGE_KEYS.progress` | v1-contract | required |
+| `chuyen-anh.prefs.v1` | `STORAGE_KEYS.prefs` | v1-contract | required |
+| `chuyen-anh.favorites.v1` | `STORAGE_KEYS.favorites` | v1-contract | required |
+| `chuyen-anh.history.v1` | `STORAGE_KEYS.history` | v1-contract | required |
+| `chuyen-anh.streak.v1` | `STORAGE_KEYS.streak` | v1-contract | required |
+| `chuyen-anh.study.v1` | `STUDY_STORAGE_KEYS.study` | v1-optional | optional |
+| `chuyen-anh.flagged.v1` | `STUDY_STORAGE_KEYS.flagged` | v1-optional | optional |
+| `chuyen-anh.badges.v1` | `STUDY_STORAGE_KEYS.badges` | v1-optional | optional |
+| `chuyen-anh.phrases.v1` | `PHRASE_STORAGE_KEY` | v1-optional | optional |
+| `chuyen-anh.theme.v1` | `STUDY_STORAGE_KEYS.theme` | device-settings | no |
+| `chuyen-anh.cefr.v1` | `STUDY_STORAGE_KEYS.cefr` | device-settings | no |
+| `chuyen-anh.language.v1` | `LANGUAGE_STORAGE_KEY` | device-settings | no |
+| `chuyen-anh.presentation.v1` | `PRESENTATION_STORAGE_KEY` | device-settings | no |
+| `chuyen-anh.exam-results.v1` | `EXAM_RESULTS_KEY` | exam-local | no |
+| `chuyen-anh.telemetry.v1` | `TELEMETRY_LOG_KEY` | telemetry-local | no |
+<!-- inventory:end -->
+
+**Transient key:** `__chuyen-anh.import.probe` — quota-preflight probe written only for the duration of an import commit (§6). Its pre-existing value (if any) is read first and restored afterwards, on success and on failure alike; if the pre-read fails, the commit refuses without touching anything.
+
+**History retention:** `HISTORY_LIMIT = 50` — the same last-50 window applies to in-memory state, the `chuyen-anh.history.v1` store, the exported backup, and the importer, so a backup/restore round trip can never silently drop the oldest sessions (comment at `STORAGE_KEYS` in `index.html`).
+
+## 3. Read/write primitives (corruption & failure behavior)
+
+- `readJson(storage, key, fallback)` — `getItem` + `JSON.parse` inside `try/catch`; **any** unreadable value (corrupt JSON, throwing storage) yields `fallback`, never an exception. A corrupted store therefore degrades to defaults for that key only; other keys are untouched.
+- `writeJson(storage, key, value)` — `setItem` inside `try/catch`; returns `false` on quota/security errors instead of throwing, so a failed single-key save (e.g. history append) cannot crash a session. The in-memory state remains authoritative until reload.
+- `memorySafeStorage()` — returns `null` when `localStorage` is unavailable (private mode, blocked storage); all writers null-guard (`if (!storage) return false`), so the app boots and runs session-only rather than failing.
+
+## 4. Cross-tab synchronization
+
+A `storage` event listener refreshes in-memory state when another tab writes. Membership is explicit: `isSyncedStorageKey(key)` accepts `key === null` (the payload of `localStorage.clear()` — treated as "everything changed") and every key in `SYNCED_STORAGE_KEYS`, which resolves to **all 15 keys except `chuyen-anh.telemetry.v1`** (the diagnostics log is per-tab local state and is never reloaded from, or written to, another tab's view).
+
+## 5. Backup contracts
+
+### 5.1 v1 progress backup (JSON file, learner-exported)
+
+- **Required blocks (the v1 contract):** the five `STORAGE_KEYS` — progress, prefs, favorites, history, streak.
+- **Optional blocks:** `study`, `flagged` (hard words), `badges`, `phrases`. An older v1 file without them still imports (copy in the settings UI states this explicitly).
+- **Excluded, by design:**
+  - device settings (`theme`, `cefr`, `language`, `presentation`) — per-device UI state, exported separately (§5.2);
+  - `exam-results` — exam attempt history is not part of the progress backup (it has its own result-JSON download per attempt);
+  - `telemetry` — local opt-in diagnostics, never exported with progress;
+  - the offline exam archive — embedded in the HTML file, not storage.
+
+### 5.2 Device-settings backup (separate JSON file)
+
+`exportDeviceSettings` / `importDeviceSettings` cover exactly the four device keys (`cefr`, `theme`, `language`, `presentation`), applied through `applyDeviceSettings` (§6). This keeps the progress backup portable across devices while device-specific UI choices stay out of it.
+
+## 6. Import: staged all-or-nothing commit (RT-07)
+
+Both the progress import (`importFile`) and the device-settings import (`applyDeviceSettings`) route every write through `createWriteStaging` + `commitStagedWrites`:
+
+1. **Stage:** savers write into a recording proxy first — no real key changes while payloads are being built.
+2. **Refuse-invalid:** `applyDeviceSettings` requires every expected key to have been staged; a saver that refused an invalid value makes the whole operation return `write-failed` instead of applying a partial set dressed as success.
+3. **Snapshot:** every target key's current value is snapshotted before any write; a failing snapshot aborts the commit (`false`) with nothing touched.
+4. **Quota preflight:** net byte growth is probed via `__chuyen-anh.import.probe` (net + 4096 B + 50% margin). If the pre-read of a pre-existing probe value fails, the commit refuses outright — a probe must never overwrite a value it could not restore.
+5. **Shrink-first order:** keys are written smallest-delta first, so the large stores free space before the smaller ones consume it; while the whole set fits, every prefix of the order also fits.
+6. **Rollback:** any write failure restores every key from the snapshot (remove if it did not exist before). Success → `true`; clean refusal (nothing written / fully rolled back) → retry-safe failure; incomplete rollback → `'rollback-failed'`, and the UI says the device may be inconsistent instead of promising that a reload fixes it.
+7. **Memory re-sync:** on failure `reloadLearnerStores()` re-reads storage so memory matches what the store really holds.
+
+**Invariants:** a failed import never reports success with a block missing; a successful import is all-or-nothing; rollback order mirrors the write order.
+
+## 7. Failure-mode matrix
+
+| Failure | Behavior | Recovery |
+|---|---|---|
+| Corrupt JSON in one key | `readJson` → that key's fallback; other keys unaffected | Re-learn/re-sync from next save; re-import backup to restore |
+| Quota exceeded on a normal save | `writeJson` returns `false`; session continues in memory | Free space (other sites/origins), then re-save or re-import |
+| `localStorage` unavailable | App boots session-only (`memorySafeStorage()` → `null`) | Leave private mode / allow storage, then reload |
+| Import exceeds quota | Preflight probe fails → nothing written (clean refusal) | Free space, retry import |
+| Import write fails mid-commit | Snapshot rollback; `'rollback-failed'` if restore incomplete | Honest toast; reload re-reads store; re-import |
+| Another tab writes / `localStorage.clear()` | `storage` event with synced key (or `null`) refreshes memory | Automatic re-sync |
+| Older backup file | Optional blocks absent → defaults kept for those blocks; required blocks validated | Re-import a complete backup if needed |
+| App update leaves stale code | Service-worker network-first navigation + explicit update prompt (`service-worker.js`) | Learner accepts update; `localStorage` untouched by updates |
+
+## 8. Rollback runbook
+
+- **Learner data:** import the previously exported v1 JSON (or device-settings file). Imports are all-or-nothing (§6), so re-importing an older backup is a safe, complete rollback of learner state. `resetProgress` (settings UI) is the destructive alternative and requires the learner's own action.
+- **Application:** redeploy the previous `index.html` blob byte-for-byte (the documented release rollback path in `PERFORMANCE_AUDIT.md` § rollback). `localStorage` keys are `.v1`-suffixed and untouched by application rollback; a future incompatible schema must introduce a new key suffix plus a migration, never a silent rewrite of `.v1` data.
+- **Telemetry:** revoking consent deletes the local log (`chuyen-anh.telemetry.v1`); nothing was transmitted without an explicit click.
+
+## 9. Design-only (not yet implemented — Phase D3 scope)
+
+- Versioned export format beyond v1 (schema negotiation, forward/backward migration rules) and duplicate/conflict detection on import.
+- Round-trip migration test web ↔ desktop and per-store coverage of every `localStorage` store in a packaged-app context (blocked on Phase D platform work; DP-02/DP-04 are owner inputs).
+- Automatic/background backup (explicitly **not** designed: backups stay learner-initiated to avoid silent data movement).
+
+## 10. Verification
+
+```bash
+node --test tests/storage-inventory.test.cjs   # doc ↔ code inventory drift guard
+node --test tests/static-app.test.js           # RT-07 staging/rollback regressions
+node --test tests/exam-scoring.test.js         # rollback-failed tracing
+python -m unittest discover -s tests -p 'test_*.py'
+```
+
+- `tests/static-app.test.js` pins `createWriteStaging`/`commitStagedWrites` (quota probe, shrink-first order, rollback of failed writes, null-storage refusal) — the RT-01/RT-07 red-team regressions.
+- `tests/storage-inventory.test.cjs` fails if `index.html` gains/loses/renames a persistent key without this document being updated, if backup-contract columns drift from `STORAGE_KEYS`/`importFile`, if the sync scope drifts, or if `HISTORY_LIMIT`/the probe key are undocumented.
+- **Not tested here:** real-browser quota pressure at device scale (needs a reference device — DP-04) and packaged-desktop storage (Phase D).
