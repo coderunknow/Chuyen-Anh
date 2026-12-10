@@ -234,12 +234,12 @@ async function main() {
     await page.evaluate(axeSource);
     const examAxeViolations = await page.evaluate(async () => {
       const result = await axe.run(document, {
-        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
         resultTypes: ['violations']
       });
       return result.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(n => n.target.join(' ')).slice(0, 4) }));
     });
-    assert.deepEqual(examAxeViolations, [], `exam view WCAG 2.1 AA axe violations: ${JSON.stringify(examAxeViolations)}`);
+    assert.deepEqual(examAxeViolations, [], `exam view WCAG 2.2 AA axe violations: ${JSON.stringify(examAxeViolations)}`);
 
     // Verify 2022/hai-phong/so rawUnsafeHtml (<studying ...>) is escaped inert text in live DOM.
     await page.locator('#exam-detail-back').click();

@@ -2914,3 +2914,19 @@ and all work landed on top of it.
   globally installed `yaml` (`$HOME/.node_modules` walk).
 - Data unchanged: APP_VERSION `v1.0.0`, DEPLOY_HOLD `v1.0.0-rc11`, no schema,
   scoring, grading or data-format changes in this round.
+
+## 2026-12-10 — v1.1.0-dev1 implementation started: compact embeds, measured baseline, PWA groundwork
+
+- Prompt rated **A**; current request explicitly authorizes implementation despite the earlier planning-only roadmap status. Frozen pre-change commit: `c8f19fec3ba716415f1eda957eac69666b215e29`.
+- `scripts/embed_vocabulary.py` and `scripts/embed_phrases.py` now serialize embedded payloads compactly while canonical JSON stays pretty-printed. The embedded vocabulary and phrase arrays were checked against canonical sources; the generated vocabulary audit's recorded embedded byte count was regenerated to match the actual artifact.
+- Exact SHA/config and A/B measurements (21 rounds, Node v22.22.3, same pre-change HTML extracted from frozen SHA vs current HTML) are recorded in `docs/v1.1.0/PERFORMANCE_AUDIT.md`: HTML 28,279,108 → 23,820,264 bytes (−4,458,844 / −15.77%). Combined embedded parse median 88.76 → 89.34 ms; ranges overlap, so **no parse-speed gain is claimed**.
+- Added `scripts/perf_parse_benchmark.cjs` and `tests/embedded-data.test.cjs`; CI/deploy run the test. Added PWA manifest/service worker/icon and explicit user-approved update activation, with quota/install failure cleanup and offline navigation fallback. Deploy packaging and Pages smoke tests now include the support assets; browser offline test is wired into Chromium/Firefox/WebKit CI. axe tests now include WCAG 2.2 AA.
+- Verified at this checkpoint: Python 360 tests pass (9 skip); configured Node suites 321/321; embedded-data checks 3/3; phrase/vocabulary embed checks pass; generated audit `--check` passes; targeted Pages-smoke/CI-workflow integrity tests 37/37 pass; `git diff --check` pass. No browser executable is available locally; browser E2E awaits CI.
+- Not complete: remaining roadmap phases/UX/content/platform scope, broad mutation testing, manual accessibility, and CI/CodeRabbit review. No release identity change, merge, or production deployment.
+
+## 2026-12-10 — v1.1.0-dev1 verification update: count drift fixed, Node-VM compatibility regression caught
+
+- The additional PWA/CI regression tests exposed stale readiness/changelog test totals: actual Python discovery rose from 360 to 362. Updated the v1.0 readiness count and the constrained PR #86 changelog section; the existing count-integrity tests now pass.
+- Node full configured command initially caught that `import.meta.url` in the PWA registration could not be parsed by the exam `vm` verifier, then a second pass caught the `navigator` reference in that same Node context. Replaced the base URL with `location.href` and guarded the optional PWA path with `typeof navigator !== 'undefined'`; the exact curated-exam regression now passes, and the full configured Node run is 322/322.
+- Latest full Python run: 362 OK / 9 skip. The earlier Python count failure (360 vs 362) is fixed; a subsequent complete run is green. Focused workflow/deploy/Pages subset: 41/41.
+- Browser suite includes offline app+asset install and exercises offline exam reading + flashcard UI; not run locally because this sandbox has no browser executable/Playwright. Requires CI Chromium/Firefox/WebKit results before PWA closure.

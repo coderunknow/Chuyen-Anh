@@ -206,14 +206,14 @@ The earlier `browser × suite` job split remains reverted. This follow-up tackle
 its measured bottleneck inside the learning suite: `scripts/shard_browser_suite.mjs`
 partitions the original source at five scenario boundaries, with a guard against
 missing or overlapping lines. All five shards run on Chromium, Firefox, and WebKit;
-part 5 also runs the complete exam suite once per engine. `tests/run-browser-suites.sh`
-with `PART` unset still runs the complete unsharded learning suite followed by exams.
+part 5 also runs the complete exam and PWA offline-launch suites once per engine. `tests/run-browser-suites.sh`
+with `PART` unset still runs the complete unsharded learning suite followed by exams and PWA checks.
 This is still PR-only work: no merge, tag, release, or deployment. Cross-engine
 measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.md`.
 
-- **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **360 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
+- **Current follow-up totals** (recounted on 2026-12-10). Python `unittest` **362 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`) + `embedded-data.test.cjs` (`3`) = **345 pass / 0 fail** (configured CI node command: 322/322 pass; telemetry suites add 23).
 - **Focused closeout checks.** Provenance test **4/4**; audit-document count tests
-  **5/5**; workflow-integrity tests **26/26**; exact-once/shard/lifecycle Node tests
+  **5/5**; workflow-integrity tests **27/27**; exact-once/shard/lifecycle Node tests
   **9/9**; `rc4_vocabulary_audit.py --check` reports **8,852 rows, 0 in general
   review**. CI failure screenshots and upload remain unverified on a failing run;
   green runs skip the screenshot-upload step. The PR #86 body records the exact-head

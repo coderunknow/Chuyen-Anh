@@ -2126,3 +2126,14 @@ Final state, stated precisely to avoid a self-referential chase:
 4. **Deliberately not done:** no `rerun-failed-jobs` (403 here), no assertion loosened, no test removed, no
    `continue-on-error`. The honest next step is a third run on a head that cannot affect the suite, and a fix in
    the harness only if the failure reproduces.
+
+## 2026-12-10 — v1.1.0-dev1 implementation work in progress
+
+- Started from frozen `c8f19fec3ba716415f1eda957eac69666b215e29`; documented compact vocabulary/phrase embeds, verified A/B byte reduction, and corrected generated audit bytes.
+- Added WCAG 2.2 axe tags, PWA manifest/worker/icon, failure-aware cache behavior, deployment packaging, smoke validation, and a real-browser offline test. Browser CI and CodeRabbit review are not yet complete; no release/merge/deploy.
+- Latest verified gates at this checkpoint: Python 360 OK / 9 skip; Node 321/321; focused pages-smoke/workflow tests 37/37; embed generation checks green. Re-run after subsequent PWA changes.
+
+## 2026-12-10 — Verification follow-up
+
+- Latest complete local gates: Python 362 OK / 9 skip; configured Node CI test command 322/322; focused Pages/workflow/deploy tests 41/41. Generated audit/embed checks and diff whitespace checks pass.
+- Regression discovered/fixed: service-worker registration initially introduced `import.meta` and an unguarded `navigator` in the Node VM exam verifier; now uses a guarded `location.href` base. Full Node suite passes. Browser E2E still awaits hosted CI; do not claim PWA acceptance until then.

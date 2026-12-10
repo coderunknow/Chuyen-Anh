@@ -135,7 +135,7 @@ async function main() {
     });
     assert.equal(contentOutline.style === 'none' || contentOutline.width === '0px', true,
       `programmatic focus does not draw a frame around the whole page (outline ${JSON.stringify(contentOutline)})`);
-    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#f5f7fb', 'the browser chrome starts in the light theme');
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#17324d', 'the browser chrome uses the branded PWA theme color');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.themeChoice), 'system',
       'a fresh profile follows prefers-color-scheme until the learner chooses a theme');
     await page.setViewportSize({ width: 375, height: 812 });
@@ -2923,8 +2923,8 @@ async function main() {
       });
     }
 
-    markPhase("RT-03: WCAG 2.1 A/AA, light and dark, on every view.");
-    // ---- RT-03: WCAG 2.1 A/AA, light and dark, on every view.
+    markPhase("RT-03: WCAG 2.2 AA, light and dark, on every view.");
+    // ---- RT-03: WCAG 2.2 AA (plus 2.0/2.1 A/AA), light and dark, on every view.
     // RC2 flagged a label mismatch on the brand/export controls (their
     // accessible names hid the visible text) and 2.77:1 locked-badge text.
     //
@@ -2937,7 +2937,7 @@ async function main() {
     // read as a pass: the same runner must report three known-bad nodes.
     {
       const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-      const WCAG = { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] };
+      const WCAG = { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] };
       const runAxe = () => page.evaluate(async (runOnly) => {
         const result = await axe.run(document, { runOnly, resultTypes: ['violations'] });
         return result.violations.map(v => ({

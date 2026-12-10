@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Chuyên Anh — Flashcard & Luyện đề",
+  "short_name": "Chuyên Anh",
+  "description": "Ôn từ vựng và luyện đề tiếng Anh chuyên offline.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f8fa",
+  "theme_color": "#17324d",
+  "icons": [
+    {
+      "src": "./assets/pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

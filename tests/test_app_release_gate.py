@@ -191,7 +191,7 @@ class AppReleaseGateTests(unittest.TestCase):
         self.assertIn('python3 scripts/app_release_gate.py', text)
         self.assertIn('STABLE_DEPLOY_AUTHORIZED:', text)
         self.assertIn('inputs.stable_deploy_authorized == true', text)
-        for step in ('Stage standalone HTML', 'Configure Pages', 'Upload Pages artifact', 'Deploy'):
+        for step in ('Stage web app and PWA assets', 'Configure Pages', 'Upload Pages artifact', 'Deploy'):
             snippet = text.split(f'- name: {step}', 1)[1][:250]
             self.assertIn("steps.gate.outputs.deploy == 'true'", snippet)
             self.assertIn("steps.app_release.outputs.deploy == 'true'", snippet)

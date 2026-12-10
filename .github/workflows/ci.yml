@@ -8,7 +8,11 @@ on:
     paths: &ci-paths
       - ".github/workflows/**"
       - "scripts/scan_workflow_injection.mjs"
+      - "scripts/perf_parse_benchmark.cjs"
       - "index.html"
+      - "manifest.webmanifest"
+      - "service-worker.js"
+      - "assets/**"
       - "Learned_Vocabulary_List.md"
       - "Learned_Phrase_List.md"
       - "data/**"
@@ -173,7 +177,7 @@ jobs:
       # (exam hash completeness + vocabulary structured pairs) whose regression
       # controls fail when the audited checks are removed.
       - name: Run static app logic, scoring and single-file tests
-        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs
+        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs tests/embedded-data.test.cjs
 
       - name: Verify browser shard partition, failure capture and workflow-injection scanning
         run: |

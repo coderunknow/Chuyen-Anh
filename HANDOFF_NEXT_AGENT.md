@@ -1,5 +1,7 @@
 # Engineering Handoff for Next Agent — `coderunknow/Chuyen-Anh`
 
+> **SUPERSEDED historical handoff.** Its 2026-11-08 rc10-era refs, release/deployment state, and branch-specific instructions do not describe the current repository. Current implementation baseline: branch `arena/d87cffde-chuyen-anh`, starting commit `c8f19fec3ba716415f1eda957eac69666b215e29`, `APP_VERSION = 'v1.0.0'`, `DEPLOY_HOLD = 'v1.0.0'`. v1.1.0-dev1 work is in progress; see `docs/v1.1.0/ROADMAP_V1.1.0.md` and current `DESIGN_LOG.md`. Historical text below is retained for audit and must not be treated as current operational guidance.
+
 - **Prepared:** `2026-11-08` (UTC)
 - **Repository:** `coderunknow/Chuyen-Anh`
 - **Prepared From Session Branch:** `arena/2a533bbc-chuyen-anh` (Draft PR **#83** -> `main`)

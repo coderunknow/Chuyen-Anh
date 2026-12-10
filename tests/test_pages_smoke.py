@@ -41,7 +41,7 @@ def held_version() -> str:
 
 def modern_page(version: str) -> str:
     return (
-        "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>"
+        "<!doctype html><html><head><meta charset=\"utf-8\"><link rel=\"manifest\" href=\"./manifest.webmanifest\"></head><body>"
         '<script id="vocabulary-data" type="application/json">[]</script>'
         '<script id="phrase-data" type="application/json">[]</script>'
         '<script id="exam-data" type="application/json">[]</script>'
@@ -86,14 +86,27 @@ def masked_page(version: str) -> str:
 class Fixture:
     def __init__(self, body: str):
         payload = body.encode("utf-8")
+        assets = {
+            "/manifest.webmanifest": (b'{"scope": "./"}', "application/manifest+json"),
+            "/service-worker.js": (b"OFFLINE_UPDATE_READY", "text/javascript"),
+            "/assets/pwa-icon.svg": (b"<svg></svg>", "image/svg+xml"),
+        }
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):  # noqa: N802 - http.server API
+                if self.path == "/":
+                    response, content_type = payload, "text/html; charset=utf-8"
+                else:
+                    response, content_type = assets.get(self.path, (b"not found", "text/plain"))
+                    if self.path not in assets:
+                        self.send_response(404)
+                        self.end_headers()
+                        return
                 self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(response)))
                 self.end_headers()
-                self.wfile.write(payload)
+                self.wfile.write(response)
 
             def log_message(self, *args):  # keep the test output clean
                 return

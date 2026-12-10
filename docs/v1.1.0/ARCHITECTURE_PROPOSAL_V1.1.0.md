@@ -4,7 +4,7 @@
 **Repository:** `https://github.com/coderunknow/Chuyen-Anh`
 **Baseline commit:** `main` = `2035df8` (`APP_VERSION = 'v1.0.0'`)
 **Branch:** `arena/f399620a-chuyen-anh` (PR #102 open, unmerged)
-**Status:** Phase 1 planning only. No production code changes in this phase.
+**Status:** Original document was planning-only; v1.1.0-dev1 implementation is now in progress on `arena/d87cffde-chuyen-anh`. The first PWA support assets and installation/offline lifecycle are implemented in the worktree; browser and deployment acceptance remain pending.
 
 This document describes the current architecture, evaluates alternatives, and recommends a target architecture for v1.1.0. It is implementation-ready: module boundaries, data flow, offline model, PWA design, cloud-sync design, and migration considerations are specified.
 
@@ -196,11 +196,7 @@ The application logic remains in `index.html`. A PWA requires three supporting s
 - `service-worker.js` — service worker for caching and offline recovery.
 - Icon files (PNG/SVG) referenced by the manifest.
 
-**Static-app constraint:** the existing `static-app` tests prohibit certain HTML constructs (notably `<link>` tags for external assets, per `branding/README.md`). Therefore:
-
-- The PWA manifest and service worker must be wired without adding forbidden `<link>`/`<script>` external references to `index.html` unless the static-app validation rules are explicitly updated to permit them.
-- **Recommended approach:** update the static-app validation rules to allow the specific, necessary PWA supporting assets (manifest, service worker, icons) as an explicit exception to the single-file rule, while keeping all application logic in `index.html`. Do **not** use an unverified data-URI workaround and do **not** silently weaken existing tests.
-- Document that a PWA deployment requires supporting static assets even though the application logic remains single-file.
+**Static-app constraint and implemented exception:** the app's static contract now allows exactly one linked PWA manifest (`./manifest.webmanifest`); all UI, learning/exam logic and data remain in `index.html`. The service worker and SVG icon are explicit supporting assets, not imported application modules. The contract is pinned by `tests/static-app.test.js` and `tests/embedded-data.test.cjs`; deploy staging and Pages smoke checks require the complete support set. This is a narrowly tested exception, not a general relaxation of the single-file rule.
 
 **Service worker requirements (cache the complete application, not a shell):**
 

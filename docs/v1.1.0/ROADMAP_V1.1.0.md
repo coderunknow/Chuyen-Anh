@@ -361,3 +361,14 @@ Phase A (reliability foundation)
 ---
 
 **End of roadmap.** Related: `ARCHITECTURE_PROPOSAL_V1.1.0.md`, `DECISIONS_PENDING.md`, `RISK_REGISTER.md`.
+
+---
+
+## Implementation tracking — 2026-12-10 (work in progress)
+
+This section supersedes the planning-only status above for current implementation work; the original baseline/evidence tables remain historical snapshots.
+
+- **Phase A progress:** minified embedded vocabulary/phrase JSON and added canonical-data regression tests; added a Node parse benchmark and a frozen, comparable pre-change measurement in `PERFORMANCE_AUDIT.md`; refreshed generated vocabulary payload-byte evidence; added an embedded-data test to CI/deploy; extended axe runs to WCAG 2.2 AA; added PWA/asset checks to Pages smoke. Latest local results: Python 362/362 pass (9 skipped); configured Node CI command 322/322 pass; focused CI-workflow/deploy/Pages tests 41/41 pass; data/embed checks pass. Browser/E2E has not yet run locally (no browser executable/Playwright installation); CI result remains pending.
+- **Phase B progress:** manifest, SVG icon, service worker, explicit update-consent prompt, cache cleanup/versioning, quota/failure cleanup, network-first navigation and cached offline fallback are implemented. The deploy artifact now stages the support files and a browser offline-launch test is included in the three-engine suite. Until that CI/browser test passes, Phase B offline acceptance is **not closed**. The larger UX redesign of learn/exam/settings and the manual accessibility checks are still open.
+- **Phases C–E:** content provenance/listening, Android/Windows builds and migrations, and optional personalization have not been completed in this implementation pass. DP-02/DP-04 remain owner inputs for signing/device-specific acceptance; work not requiring those inputs should continue.
+- **Release identity:** `APP_VERSION` and `DEPLOY_HOLD` have not been changed; no release, tag or Pages deployment is authorized by this worktree change alone.
