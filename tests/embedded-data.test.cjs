@@ -67,6 +67,10 @@ test('PWA manifest and worker are scoped, versioned, and preserve the previous c
   assert.match(app, /navigator\.serviceWorker\.register/);
   assert.match(app, /registration\.addEventListener\('updatefound'/,
     'updates discovered while the app is open are observed until installed');
+  assert.match(app, /if \(worker\.state === 'installed'\) offerUpdate\(worker\)/,
+    'the installed worker itself is offered even if registration.waiting has not updated yet');
+  assert.match(app, /worker\.state !== 'installed'\) return/,
+    'an early OFFLINE_UPDATE_READY message cannot prompt before installation completes');
   assert.match(app, /showOfflineSetupNotice/);
   assert.match(app, /\[data-theme="dark"\] \.pwa-offline-notice button \{ color: #101a18; \}/);
   assert.match(app, /html\[data-ui="modern"\]\[data-theme="dark"\] \.pwa-offline-notice button \{ color: #1b1913; \}/);

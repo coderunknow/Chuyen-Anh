@@ -13207,7 +13207,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location
     .then(registration => {
       let updatePromptOpen = false;
       const offerUpdate = worker => {
-        if (!navigator.serviceWorker.controller || updatePromptOpen || !worker) return;
+        if (!navigator.serviceWorker.controller || updatePromptOpen || !worker || worker.state !== 'installed') return;
         updatePromptOpen = true;
         const accepted = confirm('Đã có bản cập nhật. Tải lại trang để cài đặt ngay?');
         if (accepted) {
@@ -13218,13 +13218,13 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location
         }
       };
       navigator.serviceWorker.addEventListener('message', event => {
-        if (event.data?.type === 'OFFLINE_UPDATE_READY') offerUpdate(registration.waiting);
+        if (event.data?.type === 'OFFLINE_UPDATE_READY') offerUpdate(registration.waiting || registration.installing);
         if (event.data?.type === 'OFFLINE_SETUP_FAILED') showOfflineSetupNotice();
       });
       const watchInstalling = worker => {
         if (!worker) return;
         worker.addEventListener('statechange', () => {
-          if (worker.state === 'installed') offerUpdate(registration.waiting);
+          if (worker.state === 'installed') offerUpdate(worker);
         });
       };
       registration.addEventListener('updatefound', () => watchInstalling(registration.installing));

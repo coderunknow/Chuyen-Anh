@@ -143,12 +143,14 @@ const SWEEP_MUTANTS = [
 // --- F-03 mutants: the no-parser isolation flag and the fallback CR normalisation
 const WIS_TEST_FILE = 'tests/workflow-injection-scan.test.mjs';
 const SCANNER_FILE = 'scripts/scan_workflow_injection.mjs';
-// The dependency-free environment (no NODE_PATH, real HOME): the workflow-
-// injection suite's parsed-parity tests are gated on a resolvable yaml parser,
-// so under the planted stub they would RUN and fail for reasons unrelated to
-// any mutation. The CRLF tests exercise the in-process fallback and must be
-// baselined AND mutated in this clean environment.
-const CLEAN_ENV = { ...process.env };
+// Use an isolated, empty HOME as well as removing NODE_PATH: hosted runners may
+// have packages under their real $HOME/.node_modules, which would silently turn
+// the CRLF fallback control into parsed-parser mode. Parsed-parity tests are
+// deliberately gated off for this fallback-only mutation.
+const cleanHome = join(tmpdir(), `mutation-audit-clean-${process.pid}-${Date.now()}`);
+mkdirSync(cleanHome, { recursive: true });
+process.once('exit', () => rmSync(cleanHome, { recursive: true, force: true }));
+const CLEAN_ENV = { ...process.env, HOME: cleanHome };
 delete CLEAN_ENV.NODE_PATH;
 const WIS_MUTANTS = [
   {

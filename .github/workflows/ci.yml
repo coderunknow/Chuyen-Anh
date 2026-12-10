@@ -281,7 +281,7 @@ jobs:
           bash tests/run-browser-suites.sh 2>&1 | tee /tmp/browser.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            grep -Ei 'AssertionError|TimeoutError|timed out|Error:|expected|received|failed|not found' /tmp/browser.log | tail -n 8 | sed -E 's/%/%25/g; s/\r/%0D/g; s/::/%3A%3A/g; s/^/::error title=Browser failure diagnostic::/'
+            grep -Ei 'PWA_FAILURE_STAGE|AssertionError|TimeoutError|timed out|Error:|expected|received|failed|not found' /tmp/browser.log | tail -n 8 | sed -E 's/%/%25/g; s/\r/%0D/g; s/::/%3A%3A/g; s/^/::error title=Browser failure diagnostic::/'
             tail -n 3 /tmp/browser.log | sed -E 's/%/%25/g; s/\r/%0D/g; s/::/%3A%3A/g; s/^/::error title=Browser log tail::/'
             exit "$status"
           fi

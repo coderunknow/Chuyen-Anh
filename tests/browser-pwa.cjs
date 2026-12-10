@@ -13,6 +13,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.webmanifest': 'application/manifest+json; charset=utf-8'
 };
+let failureStage = 'startup';
 
 async function main() {
   const engineName = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
@@ -68,7 +69,9 @@ async function main() {
   });
   let browser;
   try {
+    failureStage = 'browser launch';
     browser = await browserType.launch(launch);
+    failureStage = 'browser context and page setup';
     const context = await browser.newContext();
     const page = await context.newPage();
     const pageErrors = [];
@@ -80,11 +83,14 @@ async function main() {
       }));
     });
     const origin = `http://127.0.0.1:${server.address().port}/preview/`;
+    failureStage = 'online app navigation';
     const response = await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 120000 });
     assert.equal(response.status(), 200);
+    failureStage = 'service-worker installation and control';
     await page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 60000 });
     await page.evaluate(() => navigator.serviceWorker.ready);
 
+    failureStage = 'offline cache contents';
     const cached = await page.evaluate(async () => {
       const names = await caches.keys();
       const cache = await caches.open(names.find(name => name.startsWith('chuyen-anh-offline-')));
@@ -104,15 +110,18 @@ async function main() {
     assert.equal(cached.manifest, true);
     assert.equal(cached.icon, true);
 
+    failureStage = 'offline reload';
     await context.setOffline(true);
     const offline = await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
     assert.equal(offline.status(), 200, 'cached navigation returns a valid offline page');
     assert.equal(await page.title(), 'Chuyên Anh · Flashcard & kho đề');
+    failureStage = 'offline exam transcript flow';
     await page.locator('[data-view="exams"]').click();
     await page.locator('#exam-search').fill('thai nguyen');
     await page.locator('[data-exam-open="2025/thai-nguyen/so"]').click();
     await page.locator('.exam-document').waitFor();
     assert.ok(await page.locator('.exam-document').innerText(), 'the offline exam transcript renders from the embedded archive');
+    failureStage = 'offline flashcard practice flow';
     await page.locator('[data-view="learn"]').click();
     await page.locator('[data-session="new"]').click();
     await page.locator('.flashcard').waitFor();
@@ -127,6 +136,7 @@ async function main() {
 }
 
 main().catch(error => {
+  console.error(`PWA_FAILURE_STAGE=${failureStage}; engine=${process.env.BROWSER_ENGINE || 'chromium'}`);
   console.error(error);
   process.exitCode = 1;
 });
