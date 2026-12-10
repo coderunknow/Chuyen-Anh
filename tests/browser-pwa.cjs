@@ -14,6 +14,7 @@ const MIME = {
   '.webmanifest': 'application/manifest+json; charset=utf-8'
 };
 let failureStage = 'startup';
+let serveUpdatedWorker = false;
 
 async function main() {
   const engineName = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
@@ -53,6 +54,9 @@ async function main() {
       if (error) {
         res.writeHead(error.code === 'ENOENT' ? 404 : 500).end('not found');
         return;
+      }
+      if (relative === 'service-worker.js' && serveUpdatedWorker) {
+        body = Buffer.from(body.toString('utf8').replace('v1.1.0-dev1', 'v1.1.0-dev2'));
       }
       res.writeHead(200, {
         'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
@@ -110,6 +114,22 @@ async function main() {
     assert.ok(cached.appBytes > 20_000_000, `full offline HTML cached (${cached.appBytes} bytes)`);
     assert.equal(cached.manifest, true);
     assert.equal(cached.icon, true);
+
+    failureStage = 'in-page update prompt for a worker discovered during this session';
+    serveUpdatedWorker = true;
+    const updatePrompt = page.waitForEvent('dialog', { timeout: 30000 });
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      await registration.update();
+    });
+    const dialog = await updatePrompt;
+    assert.match(dialog.message(), /cập nhật/i, 'a newly installed worker prompts the open page to update');
+    await dialog.dismiss();
+    const waitingUpdate = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      return registration.waiting?.state || null;
+    });
+    assert.equal(waitingUpdate, 'installed', 'declining preserves the update in the waiting state');
 
     // WebKit's BrowserContext.setOffline currently crashes internally during
     // page.reload. Simulate the same network failure at the origin instead:
