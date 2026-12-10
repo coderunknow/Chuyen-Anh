@@ -1,0 +1,602 @@
+// Card-flow controller: starting sessions, grading turns, skip and return, the
+// session summary, and the timer/matching board (through session-controller.js).
+//
+// What this module owns: every function that starts, advances or ends a session.
+// It holds no session data of its own. Session values are read and written through
+// `state` (accessors over createApp's live bindings), and every screen update or
+// shared side effect goes through `actions`. Pure helpers are imported directly.
+//
+// The learning algorithm is unchanged: the bodies below are the functions that
+// were inline in createApp, moved verbatim except for the rewrite of free
+// references to `state.X` and `actions.X`.
+import { MODES, shouldHandOffImmediately } from '../core/constants.js';
+import { HISTORY_LIMIT } from '../core/state-and-storage.js';
+import { generateQuestion } from '../domain/masks.js';
+import { gradeAnswer } from '../domain/grading.js';
+import { streakCountsAnswer } from '../domain/grading.js';
+import { bringSessionCardToFront } from '../domain/question-builder.js';
+import { updateProgress } from '../domain/scheduler.js';
+import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintRetrievalDemand } from '../domain/session-plan.js';
+import { EXERCISE_TYPES } from '../domain/study-config.js';
+import { buildExercisePlan, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
+import { calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadges } from '../domain/timer-and-progress.js';
+import { translateUiText } from '../i18n/english-ui.js';
+import { saveHistory } from '../storage/learner-data.js';
+import { saveSeenBadges } from '../storage/study-settings.js';
+import { launchConfetti } from '../ui/confetti.js';
+import { createSessionController } from './session-controller.js';
+export function createSessionFlow({ state, derived, actions }) {
+  const { root, deck, storage } = derived;
+
+  // The countdown and the matching board of the current turn.
+  const sessionCtl = createSessionController({
+    state,
+    actions: {
+      showTime: (seconds, timeLimit) => updateTimerDom(seconds, timeLimit),
+      finish: options => finishSession(options),
+      renderCard: container => actions.renderFlashcard(container),
+      updateStreak: () => actions.updateStreak(),
+      persist: () => actions.persist()
+    }
+  });
+
+  // A queue is built once, under one CEFR selection. If that selection changes
+  // while the queue is still open — a chip click, an import, a reset or another
+  // tab — the remaining cards must be re-checked against the new pool instead of
+  // being served because they were queued earlier.
+  function enforceStudyPool({ silent = false } = {}) {
+    if (!state.session?.length) return 0;
+    const allowed = actions.studyPoolIds();
+    const before = state.session.length;
+    const kept = state.session.filter(item => item?.vocab && allowed.has(item.vocab.id));
+    const removed = before - kept.length;
+    if (!removed) return 0;
+    state.session = kept;
+    if (state.sessionStats) state.sessionStats.total = Math.max(0, (state.sessionStats.total || 0) - removed);
+    // A card that was mid-turn no longer exists, so its pending state is dropped.
+    sessionCtl.clearMatch();
+    state.question = null;
+    state.answered = false;
+    state.revealed = false;
+    state.answerResult = null;
+    if (!state.session.length) {
+      if (!silent) actions.toast('Bộ lọc CEFR vừa thay đổi và không còn thẻ nào trong phiên. Hãy bắt đầu phiên mới trong mục Học.', 'error');
+      finishSession();
+      return removed;
+    }
+    if (!silent) actions.toast(`Bộ lọc CEFR vừa thay đổi: đã bỏ ${removed} thẻ nằm ngoài mức đang chọn khỏi phiên.`, 'success');
+    actions.renderShell();
+    return removed;
+  }
+
+  function clearActiveSession() {
+    sessionCtl.stopTimer();
+    state.lastAnswer = null;
+    state.session = null;
+    state.question = null;
+    state.questionStarted = 0;
+    state.answered = false;
+    state.revealed = false;
+    state.answerResult = null;
+    state.firstLook = false;
+    state.sessionStats = null;
+    state.sessionSummary = null;
+    state.skippedIds = new Set();
+    sessionCtl.clearMatch();
+  }
+
+  function startPrioritySession({ poolIds = null, mode = 'priority' } = {}) {
+    const config = state.studyConfig;
+    const selection = selectPrioritySession(actions.cefrDeck(), state.progress, {
+      groups: config.groups,
+      focus: config.focus,
+      size: config.size,
+      poolIds
+    });
+    if (!selection.items.length) {
+      actions.toast(poolIds
+        ? 'Chưa có từ khó nào được đánh dấu trong các mức CEFR đang chọn. Hãy đánh dấu từ hoặc mở thêm mức CEFR.'
+        : actions.cefrEmptyMessage());
+      root.querySelector('#priority-summary')?.focus({ preventScroll: true });
+      return;
+    }
+    const plan = buildExercisePlan(selection.items, { exercises: config.exercises, vocabulary: actions.cefrDeck() });
+    if (!plan.turns.length) {
+      actions.toast('Dạng bài đang bật chưa có dữ liệu phù hợp với các từ đã chọn. Hãy bật thêm một dạng bài khác.');
+      return;
+    }
+    const turns = plan.turns.map(turn => {
+      if (turn.type === EXERCISE_TYPES.MATCH) {
+        const pairs = turn.items.map(item => ({
+          vocab: item.vocab,
+          progress: item.progress,
+          resolved: false,
+          missed: false
+        }));
+        return {
+          vocab: pairs[0].vocab,
+          progress: pairs[0].progress,
+          match: true,
+          exercise: EXERCISE_TYPES.MATCH,
+          pairs,
+          practice: false,
+          consolidation: false,
+          exercisePlanned: true
+        };
+      }
+      return {
+        vocab: turn.item.vocab,
+        progress: turn.item.progress,
+        exercise: turn.type,
+        practice: false,
+        consolidation: false,
+        exercisePlanned: true
+      };
+    });
+    const words = turns.reduce((total, turn) => total + (turn.match ? turn.pairs.length : 1), 0);
+    state.session = turns;
+    state.skippedIds = new Set();
+    state.sessionBadges = [];
+    sessionCtl.clearMatch();
+    state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
+    state.sessionStats = {
+      total: words,
+      correct: 0,
+      wrong: 0,
+      practiceTotal: 0,
+      practiceCorrect: 0,
+      practiceWrong: 0,
+      consolidationTotal: 0,
+      consolidationCorrect: 0,
+      consolidationWrong: 0,
+      completedTurns: 0,
+      turnSeq: 0,
+      startedAt: Date.now(),
+      mode,
+      queued: selection.items.length,
+      plannedTurns: turns.length,
+      exerciseCounts: plan.counts,
+      dropped: plan.dropped.length,
+      poolCounts: selection.counts,
+      focus: selection.focus,
+      groups: selection.groups,
+      timed: config.timed,
+      timeLimit: sessionTimeLimit(words, config)
+    };
+    state.sessionSummary = null;
+    // A session is only useful where it is rendered: starting one from Settings
+    // (or anywhere else) must move the learner to the study view instead of
+    // leaving an invisible session and a hidden timer behind.
+    state.view = 'learn';
+    nextQuestion();
+    sessionCtl.startTimer(state.sessionStats.timeLimit);
+    actions.renderShell();
+  }
+
+  function updateTimerDom(secondsLeft, limit) {
+    const node = document.querySelector('#session-timer');
+    if (!node) return;
+    node.textContent = formatClock(secondsLeft);
+    node.classList.toggle('is-low', secondsLeft <= 30);
+    // The localizer only sees inserted nodes, and this label is rewritten every
+    // tick, so it is translated where it is written.
+    node.setAttribute('aria-label', translateUiText(`Thời gian còn lại ${formatClock(secondsLeft)}`, state.language));
+    const bar = document.querySelector('#session-timer-bar');
+    if (bar && limit > 0) {
+      bar.style.width = `${Math.max(0, Math.min(100, secondsLeft / limit * 100))}%`;
+    }
+  }
+
+  function celebrateIfEarned() {
+    const currentStats = actions.stats();
+    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const badges = evaluateBadges({ stats: currentStats, streak: state.streak, xp, seen: state.seenBadges });
+    const fresh = unseenBadges(badges, state.seenBadges);
+    if (!fresh.length) return [];
+    for (const id of fresh) state.seenBadges.add(id);
+    saveSeenBadges(state.seenBadges, storage);
+    const labels = badges.filter(badge => fresh.includes(badge.id)).map(badge => badge.label);
+    for (const id of fresh) if (!state.sessionBadges.includes(id)) state.sessionBadges.push(id);
+    actions.toast(`Huy hiệu mới: ${labels.join(' · ')}`, 'success');
+    launchConfetti();
+    return fresh;
+  }
+
+  function startSession(type) {
+    state.lastAnswer = null;
+    if (type === 'sprint') {
+      // The sprint honours the configured session-size target and the whole pool;
+      // it never falls back to a fixed, smaller lesson.
+      const selected = selectSprintSession(actions.cefrDeck(), state.progress, { size: state.prefs.sessionSize });
+      if (!selected.length) { actions.toast('Chưa có từ phù hợp cho phiên cấp tốc. Hãy thử chế độ khác.'); return; }
+      state.session = selected;
+      state.sessionBadges = [];
+      // Session-scoped state from an earlier session must not leak into this one.
+      state.skippedIds = new Set();
+      sessionCtl.clearMatch();
+      state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
+      state.sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode: 'sprint', queued: selected.length, timed: state.studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, state.studyConfig) };
+      state.sessionSummary = null;
+      state.view = 'learn';
+      nextQuestion();
+      sessionCtl.startTimer(state.sessionStats.timeLimit);
+      actions.renderShell();
+      return;
+    }
+    const sizes = { quick10: 10, quick20: 20, quick30: 30 };
+    // Quick sessions fill spare slots after due cards; the explicit due session never does.
+    const mode = type.startsWith('quick') ? 'mixed' : type;
+    const size = sizes[type] || state.prefs.sessionSize;
+    // Every study session draws from the same filtered pool, favourites
+    // included (rc10). A starred word outside the selected levels was the last
+    // path that could put a deselected level in front of the learner.
+    const pool = actions.cefrDeck();
+    const selected = selectSession(pool, state.progress, { size, mode, favorites: state.favorites });
+    if (!selected.length) {
+      actions.toast(type === 'favorites'
+        ? (state.favorites.size
+          ? 'Các từ yêu thích của bạn đều nằm ngoài mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.'
+          : 'Bạn chưa đánh dấu từ yêu thích nào. Hãy bấm ngôi sao ở Tra cứu hoặc trong phiên học.')
+        : (type.startsWith('quick') || type === 'due' || type === 'new' || type === 'weak')
+          ? actions.cefrEmptyMessage()
+          : 'Chưa có từ phù hợp cho phiên này. Hãy thử chế độ khác.');
+      return;
+    }
+    state.session = selected;
+    state.sessionBadges = [];
+    state.skippedIds = new Set();
+    sessionCtl.clearMatch();
+    // The XP baseline belongs to this session: without it the summary reports
+    // the whole lifetime total as if it had been earned in this one session.
+    state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
+    state.sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode, queued: selected.length, timed: state.studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, state.studyConfig) };
+    state.sessionSummary = null;
+    state.view = 'learn';
+    nextQuestion();
+    sessionCtl.startTimer(state.sessionStats.timeLimit);
+    actions.renderShell();
+  }
+
+  function nextQuestion() {
+    if (!state.session?.length) return finishSession();
+    const item = state.session[0];
+    item.progress = state.progress[item.vocab.id];
+    if (state.sessionStats) state.sessionStats.turnSeq = (state.sessionStats.turnSeq || 0) + 1;
+    state.answered = false;
+    state.revealed = false;
+    state.answerResult = null;
+    sessionCtl.clearMatch();
+    // A matching board is one turn that grades four words; it is rebuilt only
+    // when the turn starts, so re-rendering never resets a half-solved board.
+    // A board holding never-studied words is introduced first, like any other
+    // new card: the board is built only after the introduction is confirmed.
+    if (item.match) {
+      state.firstLook = previewStageVisible(state.presentation, item);
+      state.question = null;
+      // rc5: with meanings hidden the introduction is skipped, not masked, so
+      // the board is playable at once. Its pairs still count as introduced.
+      if (!state.firstLook) markIntroduced(item);
+      sessionCtl.startTurn(item, state.firstLook);
+      state.questionStarted = Date.now();
+      return;
+    }
+    // Never-studied words get an introduction first; the timer starts with the quiz.
+    state.firstLook = previewStageVisible(state.presentation, item);
+    if (!state.firstLook) markIntroduced(item);
+    // Options and cloze blanks come from the same pool the session was drawn
+    // from, so a level the learner excluded cannot reappear as a distractor.
+    state.question = state.firstLook ? null : generateQuestion(item, actions.cefrDeck(), questionModeFor(item));
+    if (state.question?.unavailable) {
+      // A question that cannot be built (for example a four-option turn
+      // without three distinct distractors) is counted and skipped ungraded;
+      // it is never shown short and never scored.
+      if (state.sessionStats) {
+        state.sessionStats.dropped = (state.sessionStats.dropped || 0) + 1;
+        state.sessionStats.total = Math.max(0, (state.sessionStats.total || 0) - 1);
+      }
+      state.session.shift();
+      return nextQuestion();
+    }
+    state.questionStarted = Date.now();
+  }
+
+  // Sprint turns take their retrieval level from the learner's own record, and a
+  // consolidation keeps the level chosen when it was queued. Every other session
+  // keeps the existing rotation, so their behaviour is unchanged.
+  function questionModeFor(item) {
+    if (item.match) return null;
+    if (item.practice) return MODES.SPELLING;
+    if (item.consolidation) return item.demand || MODES.RECALL;
+    // A planned priority turn owns its exercise type; the classic sessions keep
+    // the rotation they were verified with.
+    if (item.exercisePlanned) return item.exercise;
+    if (state.sessionStats?.mode === 'sprint') return sprintRetrievalDemand(item.progress);
+    return null;
+  }
+
+  // The preference can change mid-session, so a card whose introduction was
+  // skipped is marked introduced: switching "show meanings" back on must not
+  // re-open an introduction for a card the learner has already been asked about.
+  // Nothing here is persisted — `taught` lives on the session item.
+  function markIntroduced(item) {
+    if (!item) return;
+    if (item.match) for (const pair of matchFirstLookPairs(item)) pair.taught = true;
+    item.taught = true;
+  }
+
+  function startFirstLookQuiz() {
+    if (!state.firstLook || !state.session?.length) return;
+    const item = state.session[0];
+    if (item.match) {
+      for (const pair of matchFirstLookPairs(item)) pair.taught = true;
+    }
+    item.taught = true; // Introduction is shown once per card per session.
+    nextQuestion();
+    actions.renderFlashcard(root.querySelector('#content'));
+  }
+
+  function currentConsolidationGap(item) {
+    if (!item?.consolidation) return SPRINT_CONSOLIDATION_GAP;
+    if (Number.isInteger(item.firstPassTurn) && Number.isInteger(state.sessionStats?.completedTurns)) {
+      return Math.max(0, state.sessionStats.completedTurns - item.firstPassTurn - 1);
+    }
+    return Number.isFinite(item.scheduledAfter) ? item.scheduledAfter : SPRINT_CONSOLIDATION_GAP;
+  }
+
+  function pendingTurnWords(list) {
+    return (list || []).reduce((total, turn) => total + (turn.match
+      ? turn.pairs.filter(pair => !pair.resolved).length
+      : 1), 0);
+  }
+
+  function handleAnswer(answer, forced = null) {
+    // A graded turn stays graded: re-activating a self-assessment button must not
+    // grade the same answer twice or advance the schedule twice.
+    if (state.answered) return;
+    if (!canGradeBySelection({ answered: state.answered, revealed: state.revealed, hasQuestion: Boolean(state.question) }) && forced === null) return;
+    if (!state.session?.length) return;
+    if (forced === null && !hasSubmissionAnswer(state.question, answer)) {
+      actions.toast('Hãy nhập câu trả lời trước khi xác nhận.');
+      return;
+    }
+    const item = state.session[0];
+    let grade = null;
+    let correct;
+    if (forced !== null) {
+      correct = Boolean(forced);
+    } else {
+      grade = gradeAnswer(state.question, answer, { vocabulary: deck });
+      if (grade.status === 'ambiguous') {
+        // The dataset contains this answer for another word: it is evidence, not
+        // a mistake, so nothing is graded until the learner decides.
+        state.answerResult = { pendingSelfAssessment: true, ambiguous: true, given: String(answer ?? ''), grade };
+        actions.renderFlashcard(root.querySelector('#content'));
+        root.querySelector('#ambiguous-correct')?.focus({ preventScroll: true });
+        return;
+      }
+      correct = grade.correct;
+    }
+    const firstPass = !item.practice && !item.consolidation;
+    // The demand this question was actually asked at, read before the answer
+    // changes the stored state. A consolidation carries the level it was queued at.
+    const demand = item.demand || (firstPass && state.sessionStats.mode === 'sprint'
+      ? sprintRetrievalDemand(item.progress) : null);
+    const turnIndex = state.sessionStats.completedTurns || 0;
+    const actualGap = item.consolidation ? currentConsolidationGap(item) : null;
+    // Immediate post-feedback retrieval and delayed consolidation are session
+    // practice turns, not scheduled reviews: neither may alter progress or streak.
+    if (firstPass) {
+      const updated = updateProgress(state.progress[item.vocab.id], correct, Date.now() - state.questionStarted);
+      state.progress[item.vocab.id] = updated;
+      item.progress = updated;
+      if (!correct && queuePractice(state.session, item)) state.sessionStats.practiceTotal += 1;
+      if (state.sessionStats.mode === 'sprint'
+        && needsConsolidationTurn({ correct, demand })
+        && queueConsolidation(state.session, item, consolidationDemand({ correct, demand }), SPRINT_CONSOLIDATION_GAP, turnIndex)) {
+        state.sessionStats.consolidationTotal += 1;
+      }
+      if (streakCountsAnswer({ firstPass, correct })) actions.updateStreak();
+      actions.persist();
+      celebrateIfEarned();
+    }
+    // Whatever kind of turn this was, it graded: the pending-skip marker (if a
+    // practice retry was skipped while it waited) no longer describes the word.
+    state.skippedIds.delete(item.vocab.id);
+    state.sessionStats.completedTurns = turnIndex + 1;
+    state.answered = true;
+    state.answerResult = {
+      correct,
+      selected: answer,
+      revealed: state.revealed,
+      consolidation: item.consolidation === true,
+      actualGap,
+      grade,
+      selfAssessed: forced !== null,
+      alias: grade?.status === 'alias'
+    };
+    if (item.practice) {
+      if (correct) state.sessionStats.practiceCorrect += 1; else state.sessionStats.practiceWrong += 1;
+    } else if (item.consolidation) {
+      if (correct) state.sessionStats.consolidationCorrect += 1; else state.sessionStats.consolidationWrong += 1;
+    } else {
+      if (correct) state.sessionStats.correct += 1; else state.sessionStats.wrong += 1;
+    }
+    if (shouldHandOffImmediately({
+      mode: state.sessionStats.mode, correct, practice: item.practice,
+      consolidation: item.consolidation, revealed: state.revealed
+    })) {
+      state.lastAnswer = { correct, word: item.vocab.word, meaning: item.vocab.meaning };
+      advanceCard();
+      return;
+    }
+    state.lastAnswer = null;
+    actions.renderFlashcard(root.querySelector('#content'));
+  }
+
+  function advanceCard() {
+    if (!state.answered || !state.session?.length) return;
+    state.session.shift();
+    if (!state.session.length) return finishSession();
+    nextQuestion();
+    actions.renderShell();
+  }
+
+  function skipCard() {
+    if (!state.session?.length || state.answered || state.revealed) return;
+    if (state.session[0].consolidation || state.session[0].match) return;
+    // A skipped card stays unanswered: it is remembered here so the summary can
+    // count it as pending rather than as a wrong answer, and it can be reopened.
+    state.skippedIds.add(state.session[0].vocab.id);
+    state.lastAnswer = null;
+    skipSessionCard(state.session, state.sessionStats?.completedTurns || 0, SPRINT_CONSOLIDATION_GAP);
+    nextQuestion();
+    actions.renderFlashcard(root.querySelector('#content'));
+  }
+
+  function returnToSkipped(id) {
+    if (!state.session?.length || !id) return;
+    if (!bringSessionCardToFront(state.session, id)) return;
+    state.skippedIds.delete(id);
+    state.lastAnswer = null;
+    state.answered = false;
+    nextQuestion();
+    actions.renderFlashcard(root.querySelector('#content'));
+    root.querySelector('#content')?.focus({ preventScroll: true });
+  }
+
+  // A full shell re-render loses whatever the learner already typed. When a card
+  // is on screen the star/flag buttons are the only things that changed, so they
+  // are refreshed in place.
+  function refreshCardToggles(id = null) {
+    // Only the card on screen can be refreshed in place; from any other view the
+    // surrounding list is what changed.
+    if (state.view !== 'learn') return false;
+    const item = state.session?.[0];
+    if (!item) return false;
+    if (id !== null && item.vocab.id !== id) return false;
+    const fav = document.querySelector('#favorite-card');
+    if (fav) {
+      const on = state.favorites.has(item.vocab.id);
+      fav.classList.toggle('active', on);
+      // Same structure as the first render: a hidden glyph and a visually
+      // hidden name. A bare aria-label over visible glyph text is reported by
+      // axe as label-content-name-mismatch.
+      const glyph = document.createElement('span');
+      glyph.setAttribute('aria-hidden', 'true');
+      glyph.textContent = on ? '★' : '☆';
+      const name = document.createElement('span');
+      name.className = 'visually-hidden';
+      name.textContent = translateUiText(on ? 'Bỏ yêu thích' : 'Thêm yêu thích', state.language);
+      fav.replaceChildren(glyph, name);
+      fav.removeAttribute('aria-label');
+      fav.setAttribute('aria-pressed', String(on));
+    }
+    const flag = document.querySelector('#flag-card');
+    if (flag) {
+      const on = state.flagged.has(item.vocab.id);
+      flag.classList.toggle('active', on);
+      flag.setAttribute('aria-pressed', String(on));
+      flag.setAttribute('aria-label', translateUiText(on ? 'Bỏ đánh dấu từ khó' : 'Đánh dấu từ khó', state.language));
+    }
+    return true;
+  }
+
+  function repeatCurrent() {
+    if (!state.answered || !state.session?.length) return;
+    // A consolidation turn is already the second retrieval; it does not spawn a
+    // third one, and it never becomes a first-pass practice retry.
+    if (state.session[0].consolidation) return;
+    if (queuePractice(state.session, state.session[0])) {
+      state.sessionStats.practiceTotal += 1;
+      actions.toast('Đã xếp một lượt luyện sau các thẻ còn lại, không đổi lịch ôn.');
+    }
+    advanceCard();
+  }
+
+  function finishSession({ expired = false } = {}) {
+    if (!state.sessionStats) { actions.renderShell(); return; }
+    sessionCtl.stopTimer();
+    const total = state.sessionStats.total;
+    const accuracy = total ? Math.round(state.sessionStats.correct / total * 100) : 0;
+    // A question that was skipped or ran out of time was never answered: it is
+    // reported as pending, and it is not part of correct/wrong.
+    const stillQueued = state.session ? pendingTurnWords(state.session) : 0;
+    const unanswered = expired
+      ? Math.max(state.sessionStats.unanswered || 0, stillQueued)
+      : state.skippedIds.size;
+    const duration = Math.max(1, Math.round((Date.now() - state.sessionStats.startedAt) / 1000));
+    // Only a session with at least one graded answer is a learning event. An
+    // all-skipped or timed-out session is reported in the summary, but it must
+    // not enter the accuracy history or earn the completed-session XP bonus.
+    const gradedAnswers = state.sessionStats.correct + state.sessionStats.wrong;
+    if (gradedAnswers > 0) {
+      state.history.push({
+        date: new Date().toISOString(),
+        total,
+        correct: state.sessionStats.correct,
+        wrong: state.sessionStats.wrong,
+        accuracy,
+        mode: state.sessionStats.mode,
+        durationSec: duration
+      });
+      // Trim in memory too, so the dashboard count, what is stored and what an
+      // export contains all describe the same retention window.
+      state.history = state.history.slice(-HISTORY_LIMIT);
+      saveHistory(state.history, storage);
+    }
+    const xpNow = calculateXp({ progressMap: state.progress, history: state.history });
+    const badges = evaluateBadges({ stats: actions.stats(), streak: state.streak, xp: xpNow, seen: state.seenBadges });
+    // A perfect session of at least five graded words is a real milestone; a
+    // single answer or a reopened summary is not.
+    if (!expired && total >= 5 && accuracy === 100) launchConfetti();
+    state.sessionSummary = {
+      ...state.sessionStats,
+      accuracy,
+      duration,
+      unanswered,
+      expired,
+      xpGained: Math.max(0, xpNow - state.sessionXpStart),
+      xpTotal: xpNow,
+      badges: badges.filter(badge => badge.earned),
+      newBadges: [...state.sessionBadges],
+      dropped: state.sessionStats.dropped || 0,
+      plannedTurns: state.sessionStats.plannedTurns || total
+    };
+    // Counters only: what was asked and how it went, never which words.
+    actions.recordTelemetry('session-end', expired ? 'expired' : 'completed', {
+      turns: total, correct: state.sessionStats.correct, wrong: state.sessionStats.wrong,
+      unanswered, graded: gradedAnswers
+    });
+    state.session = null;
+    state.question = null;
+    state.answered = false;
+    state.firstLook = false;
+    state.lastAnswer = null;
+    sessionCtl.clearMatch();
+    state.skippedIds = new Set();
+    actions.renderShell();
+  }
+
+  return {
+    sessionCtl,
+    enforceStudyPool,
+    updateTimerDom,
+    startPrioritySession,
+    celebrateIfEarned,
+    startSession,
+    nextQuestion,
+    questionModeFor,
+    markIntroduced,
+    startFirstLookQuiz,
+    currentConsolidationGap,
+    pendingTurnWords,
+    handleAnswer,
+    advanceCard,
+    skipCard,
+    returnToSkipped,
+    refreshCardToggles,
+    repeatCurrent,
+    finishSession,
+    clearActiveSession,
+  };
+}

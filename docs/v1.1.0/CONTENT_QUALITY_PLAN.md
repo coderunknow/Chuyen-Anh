@@ -4,7 +4,7 @@
 **Repository:** `https://github.com/coderunknow/Chuyen-Anh`
 **Baseline commit:** `main` = `2035df8` (`APP_VERSION = 'v1.0.0'`)
 **Branch:** `arena/f399620a-chuyen-anh` (PR #102 open, unmerged)
-**Status:** Phase 1 planning only. No vocabulary, phrase, exam, or answer-key data is modified by this document.
+**Status:** planning only (revision 2). No vocabulary, phrase, exam, or answer-key data changes in this document.
 
 This plan covers exam-content provenance/coverage, assessment reliability, listening, answer explanations, vocabulary quality, translation audit, CEFR, phrase-bank improvements, copyright, and the content-validation workflow.
 
@@ -65,8 +65,8 @@ Per the mandate:
 | Content | v1.1.0 treatment | Rationale |
 |---|---|---|
 | Grade-10 specialized entrance exams (2020+) | Core focus; reorganize existing 106 papers where they add value | Directly serves the primary audience |
-| IELTS Academic / General Training | Feasibility study only; **deferred beyond v1.1.0** | Audience-relevant, but content rights & quality are open |
-| TOEFL / VSTEP | Investigate; **deferred beyond v1.1.0** | Lower audience fit, higher rights risk |
+| IELTS Academic / General Training | **In v1.1.0 scope, gated:** feasibility (C7) first; four skills and simulation mode (answer 56); legal content only, otherwise metadata and links (answer 57) | Audience-relevant; rights and quality are open (DP-09, DP-09a) |
+| TOEFL / VSTEP | **In v1.1.0 scope, gated:** investigate (C7); profile per exam (C8); VSTEP sources are institution-published (no official ministry set located) | Lower audience fit, higher rights risk (answers 55, 59) |
 | Listening module | Build; audio only where licensed | Mandate priority; transcript fallback is not a complete experience |
 | IELTS Writing | Feasibility study; exclude if unreliable | Mandate explicitly permits exclusion |
 | Vocabulary headwords | No additions | Mandate: no new headwords |
@@ -89,6 +89,7 @@ Every exam item must carry these fields (make them mandatory and complete):
 | `publisher` | Issuing organization where known | "Sở GD&ĐT An Giang" |
 | `year` | Exam year | 2022 |
 | `region` | Province/region | An Giang |
+| `school` (optional proposal, DP-26) | School, where the source states it; otherwise absent or `unknown`. Not a required field; no school filter unless the metadata exists | Origin of the school requirement not traced to an owner answer |
 | `retrievalDate` | When captured | 2026-11-08 |
 | `sourceReliability` | `official` / `repost` / `unknown` | `repost` |
 | `copyrightStatus` | Redistribution status | `cleared` / `not-cleared` / `unknown`/`pending` (`reposted` describes source provenance, not redistribution permission) |
@@ -177,12 +178,15 @@ Per the mandate: **do not add new vocabulary headwords.** Prioritize quality:
 - Audit CEFR per sense (8,928 senses across 8,852 entries; 75 multi-sense; UNCLASSIFIED = 0, unresolved = 0).
 - Evidence levels: `source_supported` 3,174 · `cross_validated` 1,670 · `disputed` 2,238 · `editorial_estimate` 1,846 (all 1,846 editorial estimates flagged `needsIndependentValidation: true`).
 - 4,844/4,844 source-backed senses verified against pinned reference snapshots (CEFR-J 1.5, Octanove, Oxford 3000/5000, Cambridge EVP).
-- **Recommendation:** default learning levels B2 + C1 (the specialized-entrance-exam band), C2 optional, "Chưa phân loại" never auto-on. This is the agent's evidence-based recommendation (user-delegated). Confirm via this plan review.
+- **Status:** B2 + C1 is the current shipped default. It is NOT an owner-approved final decision. Answer 67 delegates CEFR analysis to the agent.
+- **Corpus evidence (probe `evidence/audit/audit_probe_results.json`, 8,928 senses):** source_supported 3,174; disputed 2,238; editorial_estimate 1,846; cross_validated 1,670. 1,945 senses need independent validation. CEFR counts: B2 2,230; B1 1,930; C1 1,478; C2 1,188; A2 1,160; A1 942.
+- **Recommendation (pending evidence):** keep B2 + C1 for the baseline only until the 2,238 disputed and 1,846 editorial senses are reviewed (TASK CQ-01). Any default change needs a written evidence report first.
 
 ### 6.2 English-definition style
 - Comprehensible to the intended learner (grade-10 specialized-entrance audience, Vietnamese L1).
 - Precise, consistent, useful for distinguishing senses.
 - Adopt a **learner's-dictionary style**: concise, precise, level-appropriate English definitions that distinguish senses; one consistent style applied to new/edited definitions; legacy definitions audited for consistency without deleting valid headwords over a single defective gloss.
+- Each sense carries two English fields (owner answer 65): a **simple definition** and an **advanced usage note** (register, collocations, common learner errors, exam relevance). Usage notes are sourced or labelled editorial; no unverified claims.
 
 ### 6.3 Vietnamese translation audit (mandatory policy)
 For every suspicious translation:
@@ -238,6 +242,16 @@ Required rules (defined before implementation):
 | Authenticity labeling | Labeled "tự tổng hợp từ các bản chép" / "assembled from practice papers — not an official paper" |
 | Provenance display | Provenance fields shown for each source item |
 
+**Composition modes (owner answer 60; all three required):**
+
+| Mode | Rule |
+|---|---|
+| Random across papers | Questions drawn at random from multiple source papers, subject to the duplicate-prevention and provenance rules above |
+| By skill and difficulty | Composition constrained by skill and difficulty targets; targets recorded in the mock's metadata |
+| Authentic structure | Preserves the section structure and item ratios of a chosen real exam profile (C8) |
+
+Each mode records its source question IDs and its composition parameters, so the mock can be reproduced. Mode, profile and timer settings are stored with the result.
+
 All mock examinations must be labeled as assembled practice material, never official papers.
 
 ---
@@ -258,7 +272,7 @@ All mock examinations must be labeled as assembled practice material, never offi
 
 1. **Ingest:** new/existing papers get front matter + SHA-256 content hash; provenance fields mandatory.
 2. **Parse:** `parseExamQuestions` / `extractExamAnswerKeys` (protected) extract items; boundaries automatic and marked unverified. **These protected functions are not modified unless an objectively demonstrated defect justifies a separately approved change.**
-3. **Key assignment:** curated keys SHA-256 bound; fail-closed verification via `verify_curated_keys.mjs`.
+3. **Key assignment:** curated keys SHA-256 bound; fail-closed verification via `scripts/exams/verify_curated_keys.mjs`.
 4. **Provenance review:** each item's source/reliability/verification/copyright recorded (three separate properties).
 5. **Explanation review:** editorial/source-backed only; AI drafts human-reviewed and labeled.
 6. **Vocabulary/phrase review:** CEFR + translation audit logged; no invented glosses; no headword additions.
@@ -267,13 +281,33 @@ All mock examinations must be labeled as assembled practice material, never offi
 
 ---
 
-## 12. IELTS scope decision (feasibility)
+## 12. External examinations (in v1.1.0 scope, gated)
 
-Investigate IELTS Academic, IELTS General Training, TOEFL, VSTEP. Recommend realistic scope based on audience relevance, content availability, legal redistribution rights, assessment quality, implementation complexity, maintenance cost.
+**Approved scope (owner answers 55–59):** IELTS Academic and IELTS General Training (four skills; simulation mode); research into TOEFL, VSTEP and similar exams; one profile per exam system; Exam Engine as in DP-16.
 
-**IELTS Writing:** feasibility study. If reliable scoring/feedback cannot be justified (assessment validity, copyright, implementation cost), exclude and document the exact reason. Do not present automated writing scores as authoritative.
+**Candidate sources and rights position (research, accessed 2026-12-03; DP-09a):**
 
-**IELTS, TOEFL, VSTEP are deferred beyond v1.1.0** (not implementation commitments). This decision is recorded in `DECISIONS_PENDING.md` (DP-09).
+| Exam | Candidate source | Official? | Distribution position in this plan |
+|---|---|---|---|
+| IELTS | ielts.org sample test questions (Academic and General Training; Listening, Reading, Writing, Speaking; answer keys, transcripts, Writing samples with examiner comments) | Yes | Link and metadata. Redistribution terms not verified. |
+| IELTS | British Council IELTS familiarisation test (no booking needed); IELTS Ready free account | Yes | Link only |
+| IELTS | Cambridge IELTS sample papers | Publisher | Link only |
+| TOEFL | ETS TOEFL iBT free practice test (full test with past questions), practice sets, paper-edition test zip | Yes | Link only; ETS terms not verified |
+| VSTEP | University sample tests (Cần Thơ University; Hà Nội University of Languages and International Studies; Đồng Tháp University) | Institution-published | Link only until each institution's terms are confirmed |
+| VSTEP | Commercial mock-test collections | Publisher | Not used (copyright and provenance unclear) |
+
+Only sources the owner holds or is permitted to use may be embedded in a package (DP-09a). Everything else is link-only. The agent does not seek permission and does not buy materials.
+
+**Gate C7: feasibility report.** Must cover: content availability and redistribution rights per source; assessment validity; scoring reliability; feedback quality; copyright; implementation cost; maintenance. Written before any external item is added.
+
+**Delivery rules:**
+- Four IELTS skills plus a simulation mode (answer 56).
+- Where redistribution is not permitted, store and show metadata and source links only (answer 57). Never fabricate papers or questions.
+- Each external profile is separate in the Exam Engine (answer 59; DP-16).
+- **IELTS Writing** is excluded unless reliable scoring or feedback can be justified. The C7 report records the reason in these terms: validity, reliability, feedback quality, copyright, cost. An alternative learning experience is offered: official sample responses and examiner comments as labelled reference, and guided self-review against published criteria, labelled as self-assessment. Automated writing scores are never presented as authoritative.
+- Items from an external source carry the same provenance fields as Chuyên Anh items (§3).
+
+**Decision point:** C7 report, before any external-exam content is added. Release class: mandatory-gated (roadmap §7).
 
 ---
 

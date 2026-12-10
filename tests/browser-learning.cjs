@@ -8,6 +8,7 @@ const http = require('node:http');
 const path = require('node:path');
 const playwright = require('playwright-core');
 const { withFreshWorldScenario } = require(path.join(__dirname, 'helpers/fresh_world.cjs'));
+const { makeBoundedScenario } = require(path.join(__dirname, 'helpers/bounded_scenario.cjs'));
 async function launchSelectedBrowser() {
   const engineName = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
   const browserType = playwright[engineName];
@@ -38,19 +39,69 @@ async function launchSelectedBrowser() {
 // it is needed (CodeRabbit, PR #86).
 let failedPage = null;
 
+// The failure hook used to exit silently in three cases - no directory, no page, or no browser -
+// so an empty artifact was ambiguous: it could mean "nothing to capture" or "the hook did not run".
+// That ambiguity cost a whole diagnosis on run 47028583473, where firefox shard 4 produced a 96 KB
+// screenshot while every passing shard produced a ~0.7 KB log, and the shard's cause could not be
+// separated from a crash. Each outcome is now named in the log, and the reason is written to the
+// artifact directory as well, so the uploaded artifact always states what happened.
 async function captureFailureScreenshot() {
   const dir = process.env.BROWSER_SCREENSHOT_DIR;
-  if (!dir || !failedPage) return;
+  if (!dir) {
+    console.error('failure screenshot skipped: BROWSER_SCREENSHOT_DIR is not set');
+    return;
+  }
+  const engine = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
+  let note = null;
+  if (!failedPage) {
+    // A load-time crash (the page never opened, or never reached the first navigation) is the
+    // case most likely to fail this way, and it is exactly the case where a screenshot matters.
+    note = 'no page was opened before the failure: this is a crash or setup failure, not an '
+      + 'assertion on rendered content, so there is nothing to photograph';
+  } else if (typeof failedPage.isClosed === 'function' && failedPage.isClosed()) {
+    note = 'the page was already closed when the failure was captured';
+  }
   try {
     fs.mkdirSync(dir, { recursive: true });
-    const engine = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
+    if (note) {
+      fs.writeFileSync(path.join(dir, `learning-${engine}-no-screenshot.txt`), `${note}\n`);
+      console.error(`failure screenshot skipped: ${note}`);
+      return;
+    }
     await failedPage.screenshot({ path: path.join(dir, `learning-${engine}-failure.png`), fullPage: true });
     console.error(`failure screenshot written to ${dir}`);
   } catch (shotError) {
     // A screenshot that cannot be taken must never mask the real failure.
     console.error(`could not capture a failure screenshot: ${shotError.message}`);
+    try {
+      fs.writeFileSync(path.join(dir, `learning-${engine}-no-screenshot.txt`),
+        `screenshot attempt failed: ${shotError.message}\n`);
+    } catch { /* the log line above already carries the reason */ }
   }
 }
+
+// DEF-04 diagnostics. Waits for the priority session exactly as before (same
+// default timeout, same error); only on failure does it record the state that
+// decides whether the session is offered, then rethrow. Without this the
+// historical Firefox failure reported a bare timeout with no state.
+async function waitForPrioritySession(page, label) {
+  try {
+    await page.locator('[data-session="priority"]').waitFor();
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      url: location.pathname + location.search,
+      study: localStorage.getItem('chuyen-anh.study.v1'),
+      cefr: localStorage.getItem('chuyen-anh.cefr.v1'),
+      favorites: localStorage.getItem('chuyen-anh.favorites.v1'),
+      sessionKeys: [...document.querySelectorAll('[data-session]')].map(el => el.getAttribute('data-session')),
+      exerciseChips: [...document.querySelectorAll('.chip--exercise')].map(el => el.textContent.replace(/\s+/g, ' ').trim()).slice(0, 12),
+      priorityText: (document.querySelector('#priority-config') || document.querySelector('.priority-head') || document.querySelector('#content') || { innerText: '' }).innerText.replace(/\s+/g, ' ').slice(0, 400)
+    })).catch(evalError => ({ evalError: String(evalError) }));
+    console.error(`DIAG priority-session wait failed (${label}): ${JSON.stringify(state)}`);
+    throw error;
+  }
+}
+
 
 // Phase timings. R9-20 established that the suite's total time drifts by minutes
 // between runs on identical code, and that a slow run could not say *which*
@@ -2357,6 +2408,12 @@ async function main() {
       exercises: { mc_en_vi: true, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: false, match: false, flashcard: false },
       size: 10, timed: false, timerMinutes: 1
     };
+    // A fresh-world scenario is bounded in time (DEF-07 / RT-04). The wrapper lives in
+    // tests/helpers/bounded_scenario.cjs so the unit tests exercise this exact code rather
+    // than a copy of it; the reasoning for the bound is documented there and in
+    // docs/phase-a/RT04_ROOT_CAUSE.md.
+    const FRESH_WORLD_DEADLINE_MS = 120000;
+    const boundedScenario = makeBoundedScenario(FRESH_WORLD_DEADLINE_MS);
     const runFreshWorldScenario = scenario => withFreshWorldScenario(async () => {
       const { browser: ownBrowser } = await launchSelectedBrowser();
       const ownErrors = [];
@@ -2430,7 +2487,7 @@ async function main() {
         } catch { return null; }
       }, id);
       return { ownBrowser, ownContext, ownErrors, openTab, seedRace, startRaceSession, gradeRace, raceRec };
-    }, scenario, captureFailureScreenshot);
+    }, boundedScenario(scenario), captureFailureScreenshot);
 
     // RT-01 core: B skips id2, A grades id2, B grades id3 — id2 must survive.
     {
@@ -2662,7 +2719,7 @@ async function main() {
         await seedStreak();
         await seedStudy({ mc_en_vi: false, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: true, cloze: false, match: false, flashcard: false });
         await page.reload();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await startPrioritySession();
         await page.locator('#spelling-input').fill('definitely not the word');
         await page.locator('#spelling-input').press('Enter');
@@ -2673,7 +2730,7 @@ async function main() {
         // control: a first-pass correct answer in a fresh session extends it
         // (the queued practice turn after the miss is not a first pass).
         await page.locator('#exit-session').click();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await startPrioritySession();
         await page.locator('#spelling-input').fill(await page.evaluate(() => {
           const prompt = (document.querySelector('.prompt')?.innerText || '').trim();
@@ -2691,7 +2748,7 @@ async function main() {
         await seedStreak();
         await seedStudy({ mc_en_vi: true, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: false, match: false, flashcard: false });
         await page.reload();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await startPrioritySession();
         const wrongId = await promptWordId();
         const wrongOption = await page.evaluate(id => {
@@ -2705,7 +2762,7 @@ async function main() {
         assert.deepEqual(streak, { current: 1, longest: 9, lastDate: yesterdayKey() },
           `RT-04 wrong first selection must not extend the streak (saw ${JSON.stringify(streak)})`);
         await page.locator('#exit-session').click();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await startPrioritySession();
         const mcId = await promptWordId();
         await page.locator(`[data-option="${mcId}"]`).click();
@@ -2717,7 +2774,7 @@ async function main() {
         await seedStreak();
         await seedStudy({ mc_en_vi: false, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: false, match: false, flashcard: true });
         await page.reload();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await startPrioritySession();
         // A flashcard flips first, then offers the self-assessment buttons.
         await page.locator('#flip-card').click();
@@ -2727,7 +2784,7 @@ async function main() {
         assert.deepEqual(streak, { current: 1, longest: 9, lastDate: yesterdayKey() },
           `RT-04 self-assessed wrong must not extend the streak (saw ${JSON.stringify(streak)})`);
         await page.locator('#exit-session').click();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await startPrioritySession();
         await page.locator('#flip-card').click();
         await page.locator('#reveal-correct').click();
@@ -2757,7 +2814,7 @@ async function main() {
           }));
         });
         await page.reload();
-        await page.locator('[data-session="priority"]').waitFor();
+        await waitForPrioritySession(page, 'RT-04');
         await page.locator('[data-session="priority"]').click();
         await page.locator('#start-quiz').waitFor();
         await page.locator('#start-quiz').click();
@@ -3241,6 +3298,48 @@ async function main() {
     await failing.locator('#reset-setting').click();
     await failing.locator('.toast').filter({ hasText: 'Không thể xóa dữ liệu' }).waitFor();
     assert.equal(await failing.locator('.toast').filter({ hasText: 'Đã xóa dữ liệu học' }).count(), 0, 'a failed wipe is not reported as success');
+    // A partial refusal is reported as partial, never as success. Only the hard-word store refuses
+    // here, so the five learner stores really are cleared: the old code showed the success toast
+    // because it only consulted persist(), which writes those five keys and not this one.
+    // A context of its own: the seeding page below must share its localStorage, and this
+    // Playwright build does not allow newPage() on a browser that already has an implicit context.
+    const partialContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    const partial = await partialContext.newPage();
+    const partialErrors = [];
+    partial.on('pageerror', error => partialErrors.push(error.message));
+    partial.on('dialog', dialog => dialog.accept());
+    await partial.addInitScript(() => {
+      const realSet = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (String(key) === 'chuyen-anh.flagged.v1') throw new Error('quota exceeded');
+        return realSet.call(this, key, value);
+      };
+    });
+    // Seed the hard word in a page WITHOUT the override, and with the same origin storage.
+    // addInitScript runs on every navigation of `partial`, so the seeding page must be a different
+    // page; and this Playwright build gives each browser.newPage() its own context, so the seeding
+    // page is created from `partial`'s context to share its localStorage.
+    const seedPage = await partialContext.newPage();
+    await seedPage.goto(`http://127.0.0.1:${server.address().port}`);
+    await seedPage.evaluate(() => localStorage.setItem('chuyen-anh.flagged.v1', JSON.stringify(['1'])));
+    await seedPage.close();
+    await partial.goto(`http://127.0.0.1:${server.address().port}`);
+    await partial.locator('[data-session="new"]').waitFor();
+    await partial.locator('[data-session="new"]').waitFor();
+    await partial.locator('[data-view="settings"]').click();
+    await partial.locator('#reset-setting').click();
+    const partialToast = partial.locator('.toast').filter({ hasText: 'Không thể xóa dữ liệu' });
+    await partialToast.waitFor();
+    assert.equal(await partial.locator('.toast').filter({ hasText: 'Đã xóa dữ liệu học' }).count(), 0,
+      'a reset that only partly cleared is not reported as success');
+    const partialText = await partialToast.innerText();
+    assert.match(partialText, /Không xóa được: danh sách từ khó/,
+      'the failure names the store that survived');
+    assert.equal(await partial.evaluate(() => localStorage.getItem('chuyen-anh.flagged.v1')), JSON.stringify(['1']),
+      'the surviving store really is still there, which is why the message must not claim a wipe');
+    assert.deepEqual(partialErrors, [], 'a refused write raises no page error');
+    await partialContext.close();
+
     await failing.locator('#import-setting').setInputFiles({ name: 'active.json', mimeType: 'application/json', buffer: activeBackup });
     await failing.locator('.toast').filter({ hasText: 'Không thể lưu dữ liệu vừa nhập' }).waitFor();
     assert.equal(await failing.locator('.toast').filter({ hasText: 'Đã khôi phục tiến độ' }).count(), 0, 'a failed import is not reported as success');

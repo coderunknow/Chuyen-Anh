@@ -1,0 +1,876 @@
+import { sessionModeLabel, stateLabel } from '../core/constants.js';
+import { escapeHtml, memorySafeStorage } from '../core/state-and-storage.js';
+import { countSensesByCefr, countVocabularyByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
+import { buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, recordPhraseAttempt, savePhraseProgress, selectPhraseSession } from '../domain/phrases.js';
+import { calculateStats } from '../domain/scheduler.js';
+import { shouldPrewarmSearchIndex } from '../domain/search.js';
+import { STUDY_SCOPES } from '../domain/study-config.js';
+import { meaningConcealed } from '../domain/study-plan.js';
+import { createExamController } from '../exam/exam-view.js';
+import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/english-ui.js';
+import { sendTelemetryReport } from '../services/telemetry.js';
+import { loadVocabulary, saveFavorites, savePrefs } from '../storage/learner-data.js';
+import { INTERFACE_MODES, MEANING_MODES, sanitizeStudyConfig, saveFlagged, savePresentation, saveStudyConfig } from '../storage/study-settings.js';
+import { formatDate } from '../ui/format.js';
+import { buildInitialAppState } from './initial-state.js';
+import { createLearnerStores } from './learner-stores.js';
+import { createPresentationController } from './presentation-controller.js';
+import { createSessionFlow } from './session-flow.js';
+import { createTelemetryController } from './telemetry-controller.js';
+import { createStudyConfigView } from './study-config-view.js';
+import { createLearnView } from './learn-view.js';
+import { createDashboardView } from './dashboard-view.js';
+import { createSearchView } from './search-view.js';
+import { createPhraseView } from './phrase-view.js';
+import { createSettingsView } from './settings-view.js';
+import { createFileActionsController } from './file-actions.js';
+import { renderShellView } from './shell-view.js';
+
+export async function createApp(root) {
+  let loaded;
+  try {
+    loaded = await loadVocabulary();
+  } catch (error) {
+    root.innerHTML = `<main class="layout" style="display:block"><div class="error"><strong>Không thể đọc dữ liệu từ vựng</strong><span>${escapeHtml(error.message)}</span><br><button class="btn primary" id="retry" style="margin-top:14px">Tải lại trang</button><p style="margin:12px 0 0;font-size:.75rem">Dữ liệu nằm trong chính file HTML. Hãy tải lại trang; nếu lỗi vẫn còn, cần khôi phục bản HTML hợp lệ.</p></div></main>`;
+    root.querySelector('#retry')?.addEventListener('click', () => location.reload());
+    return;
+  }
+
+  let phraseBank = { data: [], version: '' };
+  let phraseBankError = '';
+  try {
+    phraseBank = await loadPhrases();
+  } catch (error) {
+    phraseBankError = error.message;
+  }
+  const storage = memorySafeStorage();
+  // Boot-time derived views and persisted stores: see app/initial-state.js.
+  const initial = buildInitialAppState({ rows: loaded.data, phraseBank, phraseBankError, storage });
+  const { familyHeadOf, vocabulary, archivedIds, deck, deckIds, validIds, phrases } = initial;
+  // Mutable bindings: the handlers below reassign these after boot.
+  let { language, progress, prefs, favorites, history, streak, studyConfig, cefrSelection, flagged, theme, seenBadges, presentation, telemetryConsent, telemetryLog, phraseProgress } = initial;
+  // Every learning consumer draws from this view. The CEFR filter only narrows
+  // which rows a session may pick; it never edits a row, a progress record or a
+  // schedule, so switching levels back restores exactly the previous pool.
+  // v1.0.0: the view is sense-level — each in-scope entry carries only its
+  // in-scope senses, so prompts, options, distractors, answers and badges all
+  // use the sense-specific CEFR context and an excluded level cannot leak.
+  const cefrDeck = () => filterVocabularySensesByCefr(deck, cefrSelection);
+  const cefrLevelCounts = () => countVocabularyByCefr(deck);
+  const cefrSenseCounts = () => countSensesByCefr(deck);
+
+  // Telemetry: consent, the bounded local log and the diagnostics report (telemetry-controller.js).
+  const telemetryState = {
+    get telemetryConsent() { return telemetryConsent; },
+    set telemetryConsent(value) { telemetryConsent = value; },
+    get telemetryLog() { return telemetryLog; },
+    set telemetryLog(value) { telemetryLog = value; },
+    get language() { return language; },
+    set language(value) { language = value; },
+    get theme() { return theme; },
+    set theme(value) { theme = value; },
+    get presentation() { return presentation; },
+    set presentation(value) { presentation = value; }
+  };
+  const { recordTelemetry, setTelemetryConsent, clearDiagnostics, telemetryReport, telemetryEnvironment } =
+    createTelemetryController({ state: telemetryState, storage });
+  // Phrase practice state: its own key, its own counters. It never reads or
+  // writes the word progress above.
+  let phraseSession = null;
+  let phraseFilters = { type: 'all', level: 'all' };
+
+  // The learner-store controller (learner-stores.js) owns reload, persist and the
+  // streak. The live values stay in the bindings above and are reached through
+  // these accessors, so the reads in this function are unchanged.
+  // Live state shared by the learner-store and presentation controllers. The values
+  // stay in the bindings above; these accessors are the only route the controllers have.
+  const liveState = {
+      get progress() { return progress; },
+      set progress(value) { progress = value; },
+      get prefs() { return prefs; },
+      set prefs(value) { prefs = value; },
+      get favorites() { return favorites; },
+      set favorites(value) { favorites = value; },
+      get history() { return history; },
+      set history(value) { history = value; },
+      get streak() { return streak; },
+      set streak(value) { streak = value; },
+      get studyConfig() { return studyConfig; },
+      set studyConfig(value) { studyConfig = value; },
+      get cefrSelection() { return cefrSelection; },
+      set cefrSelection(value) { cefrSelection = value; },
+      get flagged() { return flagged; },
+      set flagged(value) { flagged = value; },
+      get theme() { return theme; },
+      set theme(value) { theme = value; },
+      get seenBadges() { return seenBadges; },
+      set seenBadges(value) { seenBadges = value; },
+      get presentation() { return presentation; },
+      set presentation(value) { presentation = value; },
+      get phraseProgress() { return phraseProgress; },
+      set phraseProgress(value) { phraseProgress = value; },
+      get language() { return language; },
+      set language(value) { language = value; }
+  };
+
+  const learnerStores = createLearnerStores({
+    storage,
+    derived: { familyHeadOf, vocabulary, validIds },
+    state: liveState,
+    reloadExams: () => exams.reloadResults(),
+    notifyFailure: message => toast(message, 'error'),
+  });
+
+  // File actions (progress backup, device settings, reset) live in file-actions.js.
+  // They read and write the same live values through liveState.
+  const fileActions = createFileActionsController({
+    storage,
+    state: liveState,
+    derived: { validIds, vocabulary, phrases },
+    actions: {
+      toast, renderShell, recordTelemetry, reloadLearnerStores,
+      enforceStudyPool: options => enforceStudyPool(options),
+      applyTheme, applyInterface,
+      clearActiveSession: () => clearActiveSession(),
+      resetPhraseSession: () => { phraseSession = null; },
+      persist
+    }
+  });
+
+  // Cross-tab safety (RT-01): the snapshots were taken at boot, and persist() writes
+  // whole maps. Reloading on the `storage` event keeps the next write from carrying
+  // this tab's stale data. The logic lives in learner-stores.js.
+  function reloadLearnerStores() {
+    learnerStores.reload();
+  }
+
+  window.addEventListener('storage', event => {
+    if (event.storageArea && storage && event.storageArea !== storage) return;
+    if (!isSyncedStorageKey(event.key)) return;
+    reloadLearnerStores();
+    // The selection can change in another tab while a session is open here.
+    enforceStudyPool();
+    applyTheme();
+    applyInterface();
+    renderShell();
+  });
+
+  // Session-scoped state: the bindings below are the single copy of the live session. The card flow
+  // (session-flow.js) and its countdown/board (session-controller.js) reach them through sessionState.
+  let skippedIds = new Set();
+  let sessionXpStart = 0;
+  let sessionBadges = [];
+  let view = 'learn';
+  let session = null;
+  let question = null;
+  let questionStarted = 0;
+  let answered = false;
+  let revealed = false;
+  let answerResult = null;
+  let sessionStats = null;
+  let sessionSummary = null;
+  let firstLook = false;
+  // The answer shown as a strip on the card that replaced it (sprint hand-off).
+  let lastAnswer = null;
+  // The card flow: starting, grading, skipping and finishing sessions (session-flow.js). It owns the
+  // countdown and the matching board through sessionCtl, and only reads these bindings through sessionState.
+  const sessionState = {
+    get session() { return session; },
+    set session(value) { session = value; },
+    get question() { return question; },
+    set question(value) { question = value; },
+    get questionStarted() { return questionStarted; },
+    set questionStarted(value) { questionStarted = value; },
+    get answered() { return answered; },
+    set answered(value) { answered = value; },
+    get revealed() { return revealed; },
+    set revealed(value) { revealed = value; },
+    get answerResult() { return answerResult; },
+    set answerResult(value) { answerResult = value; },
+    get sessionStats() { return sessionStats; },
+    set sessionStats(value) { sessionStats = value; },
+    get sessionSummary() { return sessionSummary; },
+    set sessionSummary(value) { sessionSummary = value; },
+    get firstLook() { return firstLook; },
+    set firstLook(value) { firstLook = value; },
+    get lastAnswer() { return lastAnswer; },
+    set lastAnswer(value) { lastAnswer = value; },
+    get skippedIds() { return skippedIds; },
+    set skippedIds(value) { skippedIds = value; },
+    get sessionXpStart() { return sessionXpStart; },
+    set sessionXpStart(value) { sessionXpStart = value; },
+    get sessionBadges() { return sessionBadges; },
+    set sessionBadges(value) { sessionBadges = value; },
+    get view() { return view; },
+    set view(value) { view = value; },
+    get progress() { return progress; },
+    set progress(value) { progress = value; },
+    get history() { return history; },
+    set history(value) { history = value; },
+    get streak() { return streak; },
+    set streak(value) { streak = value; },
+    get prefs() { return prefs; },
+    set prefs(value) { prefs = value; },
+    get favorites() { return favorites; },
+    set favorites(value) { favorites = value; },
+    get presentation() { return presentation; },
+    set presentation(value) { presentation = value; },
+    get studyConfig() { return studyConfig; },
+    set studyConfig(value) { studyConfig = value; },
+    get seenBadges() { return seenBadges; },
+    set seenBadges(value) { seenBadges = value; },
+    get language() { return language; },
+    set language(value) { language = value; },
+    get flagged() { return flagged; },
+    set flagged(value) { flagged = value; }
+  };
+  const sessionFlow = createSessionFlow({
+    state: sessionState,
+    derived: { root, deck, storage },
+    actions: {
+      toast, renderShell,
+      renderFlashcard: container => renderFlashcard(container),
+      updateStreak: () => updateStreak(),
+      persist: target => persist(target),
+      recordTelemetry: (...args) => recordTelemetry(...args),
+      stats: () => stats(),
+      cefrDeck: () => cefrDeck(),
+      cefrEmptyMessage: () => cefrEmptyMessage(),
+      studyPoolIds: () => studyPoolIds()
+    }
+  });
+  const {
+    sessionCtl, enforceStudyPool, updateTimerDom, startPrioritySession, startSession,
+    startFirstLookQuiz, currentConsolidationGap, pendingTurnWords, handleAnswer,
+    advanceCard, skipCard, returnToSkipped, refreshCardToggles, repeatCurrent, clearActiveSession
+  } = sessionFlow;
+  // The exam library, practice and history are a self-contained view with its own
+  // state; see src/app/exam/exam-view.js.
+  const exams = createExamController({
+    storage,
+    isEnglish: () => language === 'en',
+    toast,
+    isView: name => view === name,
+    navigate: nextView => { view = nextView; renderShell(); },
+    redraw: () => renderShell(),
+  });
+
+  function renderLearn(container) { learnView.renderLearn(container); }
+  function renderFlashcard(container) { learnView.renderFlashcard(container); }
+
+  // Language, localization and theme (presentation-controller.js). The start-up
+  // sequence (document metadata, the MutationObserver, the first pass, the system
+  // colour-scheme listener) runs once here, as it did before the extraction.
+  const presentationCtl = createPresentationController({
+    root,
+    storage,
+    state: liveState,
+    notify: (message, type) => toast(message, type),
+    redraw: () => renderShell(),
+    redrawSurface: () => redrawPreservingInput(),
+  });
+  presentationCtl.start();
+
+  const studyConfigView = createStudyConfigView({
+    storage,
+    state: liveState,
+    data: { cefrDeck, cefrLevelCounts, cefrSenseCounts, deck, phrases },
+    actions: { toast, setStudyScope: scope => setStudyScope(scope) },
+  });
+
+  // The Learn and session views (learn-view.js) render; the transitions and the grading stay here.
+  // `state` is the live binding set they read and write; `data` holds the derived values; `actions`
+  // holds the transitions. Nothing is copied, so a render always sees the current session.
+  const learnView = createLearnView({
+    state: {
+      get session() { return session; }, set session(value) { session = value; },
+      get sessionStats() { return sessionStats; }, set sessionStats(value) { sessionStats = value; },
+      get question() { return question; }, set question(value) { question = value; },
+      get answered() { return answered; }, set answered(value) { answered = value; },
+      get answerResult() { return answerResult; }, set answerResult(value) { answerResult = value; },
+      get revealed() { return revealed; }, set revealed(value) { revealed = value; },
+      get firstLook() { return firstLook; }, set firstLook(value) { firstLook = value; },
+      get lastAnswer() { return lastAnswer; }, set lastAnswer(value) { lastAnswer = value; },
+      get sessionSummary() { return sessionSummary; }, set sessionSummary(value) { sessionSummary = value; },
+      get skippedIds() { return skippedIds; }, set skippedIds(value) { skippedIds = value; },
+      get view() { return view; }, set view(value) { view = value; },
+      get favorites() { return favorites; }, set favorites(value) { favorites = value; },
+      get flagged() { return flagged; }, set flagged(value) { flagged = value; },
+      get progress() { return progress; }, set progress(value) { progress = value; },
+      get history() { return history; }, set history(value) { history = value; },
+      get streak() { return streak; }, set streak(value) { streak = value; },
+      get prefs() { return prefs; }, set prefs(value) { prefs = value; },
+      get language() { return language; }, set language(value) { language = value; },
+      get cefrSelection() { return cefrSelection; }, set cefrSelection(value) { cefrSelection = value; }
+    },
+    data: {
+      deck,
+      vocabulary,
+      cefrDeck,
+      poolStats,
+      studyStats,
+      meaningsHidden,
+      pendingTurnWords,
+      consolidationGap: item => currentConsolidationGap(item),
+      sessionControl: sessionCtl,
+      studyPanel: studyConfigView
+    },
+    actions: {
+      advanceCard, clearActiveSession, handleAnswer, renderShell, returnToSkipped, setMeanings, skipCard,
+      startFirstLookQuiz, startPrioritySession, startSession, toggleFavorite, toggleFlagged, updateTimerDom
+    }
+  });
+
+  // The dashboard (dashboard-view.js) renders from the same live bindings. Stored values are read through
+  // `state`, the study-pool and deck figures through `data`, and the one transition through `actions`.
+  const dashboardView = createDashboardView({
+    state: {
+      get progress() { return progress; },
+      get history() { return history; },
+      get streak() { return streak; },
+      get seenBadges() { return seenBadges; },
+      get language() { return language; }
+    },
+    data: { deck, studyStats, lifetimeStats: stats, studyPoolIds },
+    format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
+    actions: { startSession }
+  });
+
+  // Tra cứu (search-view.js) reads the live bindings through `live`, the stable collections through `data`,
+  // and the three transitions through `actions`.
+  const searchView = createSearchView({
+    live: {
+      get progress() { return progress; },
+      get favorites() { return favorites; },
+      get prefs() { return prefs; },
+      get language() { return language; },
+      get presentation() { return presentation; },
+      get cefrSelection() { return cefrSelection; }
+    },
+    data: { vocabulary, archivedIds, deck, cefrDeck },
+    actions: { recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage) }
+  });
+
+  // Phrase bank views. The session transitions stay here; the view only reads
+  // state through `live` and asks for changes through `actions`.
+  const phraseView = createPhraseView({
+    live: {
+      get progress() { return phraseProgress; },
+      get filters() { return phraseFilters; },
+      get session() { return phraseSession; },
+      get presentation() { return presentation; },
+      get language() { return language; },
+      get cefrSelection() { return cefrSelection; }
+    },
+    data: { phrases, bankError: phraseBankError },
+    format: { passiveGloss, phraseCefrEmptyMessage },
+    actions: {
+      exitPractice() { phraseSession = null; view = 'phrases'; renderShell(); },
+      startPractice: () => startPhrasePractice(),
+      answer: value => answerPhrase(value),
+      answerOption(id) { phraseSession.givenIds = new Set([id]); answerPhrase(id); },
+      introduce(id) { phraseSession.taught.add(id); renderShell(); },
+      markTaught(id) { phraseSession.taught.add(id); },
+      next: () => nextPhrase(),
+      currentPhrase: () => currentPhrase(),
+      setFilters(value) { phraseFilters = value; }
+    }
+  });
+
+  // Settings page (settings-view.js). Reads state through live getters; every write,
+  // storage call and session start stays here as an action.
+  const settingsView = createSettingsView({
+    live: {
+      get flagged() { return flagged; },
+      get theme() { return theme; },
+      get language() { return language; },
+      get prefs() { return prefs; },
+      get presentation() { return presentation; },
+      get telemetryConsent() { return telemetryConsent; },
+      get telemetryLog() { return telemetryLog; }
+    },
+    data: {
+      deck, archivedIds, familyHeadOf, phrases, root,
+      get loaded() { return loaded; }
+    },
+    format: {
+      meaningSwitchMarkup,
+      passiveGlossSegment,
+      studyConfigMarkup,
+      prioritySummaryMarkup,
+      examHistoryMarkup: () => exams.historyMarkup()
+    },
+    actions: {
+      renderShell,
+      toast,
+      setLanguage: value => presentationCtl.setLanguage(value),
+      setTheme: value => presentationCtl.setThemeChoice(value),
+      setKeyboardShortcuts(checked) { prefs.keyboardShortcuts = checked; persist(); },
+      setSessionSize(size) {
+        prefs.sessionSize = size;
+        studyConfig = sanitizeStudyConfig({ ...studyConfig, size });
+        if (!saveStudyConfig(studyConfig, storage)) toast('Không thể lưu cấu hình phiên học.', 'error');
+        persist();
+      },
+      unflag(id) {
+        flagged.delete(id);
+        if (!saveFlagged(flagged, storage)) toast('Không thể lưu danh sách từ khó.', 'error');
+      },
+      bindStudyConfig,
+      bindExamHistory: container => exams.bindHistory(container),
+      startPrioritySession,
+      exportDownload: fileActions.exportDownload,
+      importFile: fileActions.importFile,
+      exportDeviceSettingsFile: fileActions.exportDeviceSettingsFile,
+      importDeviceSettingsFile: fileActions.importDeviceSettingsFile,
+      resetProgress: fileActions.resetProgress,
+      setTelemetryConsent,
+      clearDiagnostics,
+      telemetryReport,
+      telemetryEnvironment,
+      sendTelemetryReport: request => sendTelemetryReport(request),
+      recordTelemetry
+    }
+  });
+
+
+  // Everything that belongs to a running session: the queue, the current question,
+  // the first-look state, the answer/reveal state and the session statistics.
+  // `session` owns the practice queue and each card's `practice`/`taught` marks.
+  /* ---------------------------------------------------------------------
+   * Meaning visibility: a presentation preference, never a scoring rule.
+   * ------------------------------------------------------------------- */
+
+  function meaningsHidden() {
+    return presentationCtl.meaningsHidden();
+  }
+
+  // A gloss on a *passive* surface — a list row, a search result, a phrase card.
+  // It is printed while meanings are visible and omitted outright while they are
+  // hidden: no mask, no placeholder, no per-row reveal control. The caller owns
+  // the separator so a hidden gloss cannot leave a dangling "·" behind.
+  function passiveGloss(entry, { className = 'vocab-meaning', content = null } = {}) {
+    if (!entry || meaningConcealed(presentation)) return '';
+    return `<span class="${className}">${content ?? escapeHtml(entry.meaning)}</span>`;
+  }
+
+  function passiveGlossSegment(entry, { className = 'vocab-meaning', content = null, separator = ' · ' } = {}) {
+    const gloss = passiveGloss(entry, { className, content });
+    return gloss ? `${separator}${gloss}` : '';
+  }
+
+  // A mode change must not discard what the learner has typed into a spelling
+  // or meaning field, and must not drop them somewhere else in the page.
+  function redrawPreservingInput() {
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    const input = root.querySelector('#spelling-input');
+    const typed = input ? { value: input.value, start: input.selectionStart, end: input.selectionEnd } : null;
+    const focusedId = active && active.id && active.id !== 'spelling-input' ? active.id : null;
+    renderShell();
+    if (typed) {
+      const next = root.querySelector('#spelling-input');
+      if (next) {
+        next.value = typed.value;
+        try { next.setSelectionRange(typed.start, typed.end); } catch { /* type="email" and friends */ }
+      }
+    }
+    if (focusedId && typeof CSS !== 'undefined' && CSS.escape) {
+      root.querySelector(`#${CSS.escape(focusedId)}`)?.focus({ preventScroll: true });
+    }
+  }
+
+  function setMeanings(next, options) {
+    return presentationCtl.setMeanings(next, options);
+  }
+
+  function applyInterface() {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.dataset.ui = presentation.interface;
+    }
+  }
+
+  function setInterface(next) {
+    const wanted = Object.values(INTERFACE_MODES).includes(next) ? next : INTERFACE_MODES.CLASSIC;
+    if (wanted === presentation.interface) return true;
+    const candidate = { ...presentation, interface: wanted };
+    if (!savePresentation(candidate, storage)) {
+      toast('Không thể lưu kiểu giao diện trên thiết bị này.', 'error');
+      return false;
+    }
+    presentation = candidate;
+    applyInterface();
+    redrawPreservingInput();
+    toast(wanted === INTERFACE_MODES.MODERN ? 'Đã chuyển sang giao diện Modern.' : 'Đã chuyển sang giao diện Classic.', 'success');
+    return true;
+  }
+
+  // Returns whether every store was written (see learner-stores.js).
+  function persist(target = storage) {
+    return learnerStores.persist(target);
+  }
+
+  function updateStreak() {
+    learnerStores.updateStreak();
+  }
+
+  function toast(message, type = 'info') {
+    document.querySelector('.toast')?.remove();
+    const node = document.createElement('div');
+    node.className = `toast toast-${type}`;
+    node.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    node.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+    node.setAttribute('aria-atomic', 'true');
+    const prefix = type === 'error' ? (language === 'en' ? 'Error: ' : 'Lỗi: ')
+      : type === 'success' ? (language === 'en' ? 'Done: ' : 'Đã xong: ') : '';
+    node.textContent = `${prefix}${translateUiText(message, language)}`;
+    document.body.append(node);
+    setTimeout(() => node.remove(), 3200);
+  }
+
+
+
+  function applyTheme() {
+    presentationCtl.applyTheme();
+  }
+
+  function poolStats(poolIds) {
+    // Archived rows keep their progress record but never move a count.
+    const visible = {};
+    for (const [id, record] of Object.entries(progress)) {
+      if (poolIds.has(id)) visible[id] = record;
+    }
+    return calculateStats(visible);
+  }
+  function stats() { return poolStats(deckIds); }
+
+  // The active study pool is the single authoritative population for every
+  // number a study surface promises (due, weak, new, mastery, session size).
+  // Lifetime figures — XP, streak, first-pass accuracy, badges, history — stay
+  // on `stats()`, because a level filter must never rewrite what already
+  // happened. Before rc10 the cards, the header and the dashboard all read
+  // `stats()`, so a C1-only learner was told "Từ mới 3,841 từ" while the
+  // session could only ever draw 1,833.
+  function studyPoolIds() { return new Set(cefrDeck().map(entry => entry.id)); }
+  function studyStats() { return poolStats(studyPoolIds()); }
+  function wordsOnlyStudy() { return studyConfig.scope === 'words'; }
+
+
+  function renderShell() {
+    applyTheme();
+    applyInterface();
+    const currentStats = studyStats();
+    renderShellView({
+      root,
+      view,
+      prefs,
+      streak,
+      presentation,
+      stats: currentStats,
+      deckSize: studyPoolIds().size,
+      renderView,
+      handlers: {
+        onNavigate: id => { view = id; sessionSummary = null; renderShell(); },
+        onHome: () => { view = 'learn'; sessionSummary = null; renderShell(); },
+        onToggleTheme: () => { presentationCtl.toggleTheme(); renderShell(); },
+        onExport: fileActions.exportDownload,
+        onInterface: mode => setInterface(mode),
+        onMeanings: mode => setMeanings(mode)
+      }
+    });
+  }
+
+  function meaningSwitchMarkup(prefix) {
+    const hide = meaningsHidden();
+    const option = (mode, label) => `<button type="button" class="seg ${(mode === MEANING_MODES.HIDE) === hide ? 'is-on' : ''}" id="${prefix}-${mode}" data-meanings="${mode}" aria-pressed="${(mode === MEANING_MODES.HIDE) === hide}">${label}</button>`;
+    return `<div class="segmented segmented--setting" role="group" aria-label="Nghĩa tiếng Việt trước khi trả lời: hiện ngay hoặc chỉ sau khi trả lời">${option(MEANING_MODES.SHOW, 'Hiện ngay')}${option(MEANING_MODES.HIDE, 'Chỉ sau khi trả lời')}</div>`;
+  }
+
+  function renderView() {
+    const content = root.querySelector('#content');
+    if (!content) return;
+    if (view === 'learn') renderLearn(content);
+    else if (view === 'dashboard') renderDashboard(content);
+    else if (view === 'search') renderSearch(content);
+    else if (view === 'phrases') renderPhrases(content);
+    else if (view === 'phrase-practice') renderPhrasePractice(content);
+    else if (view === 'exams') exams.renderList(content);
+    else if (view === 'exam-detail') exams.renderDetail(content);
+    else renderSettings(content);
+    content.focus({ preventScroll: true });
+  }
+
+  /* ---------------------------------------------------------------------
+   * Priority session: configuration, live eligibility, and start.
+   * ------------------------------------------------------------------- */
+
+  // Study configuration and priority summary (study-config-view.js). The functions below keep
+  // their names and call shapes so the rest of createApp, and the source guards, are unchanged.
+
+  function cefrEmptyMessage() { return studyConfigView.cefrEmptyMessage(); }
+
+  function studyConfigMarkup(options) { return studyConfigView.studyConfigMarkup(options); }
+
+  function prioritySummaryMarkup() { return studyConfigView.prioritySummaryMarkup(); }
+
+
+
+
+
+  function bindStudyConfig(container, options) { studyConfigView.bindStudyConfig(container, options); }
+
+
+
+
+
+
+
+
+
+
+
+
+
+  // Returns true when the scope actually changed, so callers can decide how much
+  // to re-render and whether to move focus.
+  function setStudyScope(scope) {
+    if (!STUDY_SCOPES.includes(scope) || scope === studyConfig.scope) return false;
+    studyConfig = sanitizeStudyConfig({ ...studyConfig, scope });
+    if (!saveStudyConfig(studyConfig, storage)) toast('Không thể lưu cấu hình phiên học.', 'error');
+    // A running phrase session cannot survive a switch that removes its source.
+    // Word and phrase progress are untouched in both directions.
+    if (scope === 'words' && phraseSession) {
+      phraseSession = null;
+      toast('Đã chuyển sang chỉ từ vựng: phiên cụm từ đang mở đã kết thúc, tiến độ cụm từ vẫn được giữ.', 'success');
+    }
+    return true;
+  }
+
+
+
+  /* ---------------------------------------------------------------------
+   * Timed sessions: the countdown, the matching board and its resolution live in
+   * session-controller.js. This part only paints the countdown figures.
+   * ------------------------------------------------------------------- */
+
+  /* ---------------------------------------------------------------------
+   * Milestone feedback: confetti only for achievements, never per click.
+   * ------------------------------------------------------------------- */
+
+
+
+
+
+
+
+
+
+
+
+
+  function toggleFlagged(id) {
+    if (!validIds.has(id)) return;
+    const removing = flagged.has(id);
+    if (removing) flagged.delete(id); else flagged.add(id);
+    if (!saveFlagged(flagged, storage)) {
+      if (removing) flagged.add(id); else flagged.delete(id);
+      toast('Không thể lưu danh sách từ khó trên thiết bị này.', 'error');
+      return;
+    }
+    toast(removing ? 'Đã bỏ đánh dấu từ khó.' : 'Đã đánh dấu từ khó.', removing ? 'info' : 'success');
+    if (!refreshCardToggles(id)) renderShell();
+  }
+
+
+
+
+  // `rerender: false` lets the search view redraw only its own result list, which
+  // keeps the active query, filters, sort order, page and visible results.
+  function toggleFavorite(id, rerender = true) {
+    const removing = favorites.has(id);
+    if (removing) favorites.delete(id); else favorites.add(id);
+    if (saveFavorites(favorites, storage)) {
+      toast(removing ? 'Đã bỏ yêu thích.' : 'Đã thêm vào yêu thích.', removing ? 'info' : 'success');
+    } else {
+      toast('Không thể lưu danh sách yêu thích trên thiết bị này.', 'error');
+    }
+    if (rerender && !refreshCardToggles(id)) renderShell();
+  }
+
+
+
+  function renderDashboard(container) { dashboardView.renderDashboard(container); }
+
+
+  // Tra cứu rendering and its search index live in search-view.js. renderSearch stays here as the
+  // router's entry point; the index is built on the first visit or by the idle prewarm below.
+  function renderSearch(container) { searchView.renderSearch(container); }
+
+  /* ---------------------------------------------------------------------
+   * Phrase bank views
+   * ------------------------------------------------------------------- */
+
+  // Why the phrase list/practice queue can be empty, without ever changing the
+  // learner's level choice for them.
+  function phraseCefrEmptyMessage() {
+    const selected = selectedCefrLevels(cefrSelection);
+    if (!selected.length) {
+      return language === 'en'
+        ? 'Every CEFR level is switched off, so no phrase can enter a session. Switch one back on in Study.'
+        : 'Mọi mức CEFR đang tắt nên không cụm từ nào vào phiên. Hãy bật lại một mức trong mục Học.';
+    }
+    return language === 'en'
+      ? `No phrase belongs to the CEFR levels you selected (${selected.join(', ')}). Open one more level in Study; each phrase keeps its own level.`
+      : `Không cụm từ nào thuộc các mức CEFR đang chọn (${selected.join(', ')}). Hãy mở thêm một mức trong mục Học; mỗi cụm giữ đúng mức của chính nó.`;
+  }
+
+  function startPhrasePractice() {
+    if (wordsOnlyStudy()) {
+      toast('Cấu hình đang là “Chỉ từ vựng” nên kho cụm từ không vào phiên học. Đổi lại thành “Từ + cụm từ” trong mục Học nếu bạn muốn luyện cụm từ.', 'error');
+      return;
+    }
+    const items = selectPhraseSession(phrases, phraseProgress, {
+      size: 10,
+      type: phraseFilters.type,
+      level: phraseFilters.level,
+      cefrSelection
+    });
+    if (!items.length) {
+      // The message names the level filter when that is the reason, so the
+      // learner is never told only that "no phrase matches".
+      toast(selectedCefrLevels(cefrSelection).length
+        ? phraseCefrEmptyMessage()
+        : 'Mọi mức CEFR đang tắt nên không cụm từ nào vào phiên. Hãy bật lại một mức trong mục Học.', 'error');
+      return;
+    }
+    phraseSession = { items, index: 0, asked: 0, correct: 0, answered: false, result: null, finished: false, taught: new Set() };
+    view = 'phrase-practice';
+    renderShell();
+  }
+
+  function currentPhrase() {
+    if (!phraseSession || phraseSession.finished) return null;
+    const entry = phraseSession.items[phraseSession.index];
+    if (!entry) return null;
+    return { entry, question: buildPhraseQuestion(entry, phrases, { phraseProgress }) };
+  }
+
+  function answerPhrase(value) {
+    const current = currentPhrase();
+    if (!current || phraseSession.answered) return;
+    // An unseen phrase is introduced before it can be graded.
+    if (needsPhraseFirstLook(current.entry, phraseProgress, phraseSession.taught)) return;
+    const result = gradePhraseAnswer(current.question, value);
+    if (result.status === 'empty') {
+      toast('Hãy nhập câu trả lời trước khi chấm.', 'error');
+      return;
+    }
+    phraseSession.answered = true;
+    phraseSession.asked += 1;
+    phraseSession.result = result;
+    if (result.correct) phraseSession.correct += 1;
+    phraseProgress = recordPhraseAttempt(phraseProgress, current.entry.id, result.correct);
+    if (!savePhraseProgress(phraseProgress, storage)) toast('Không thể lưu tiến độ cụm từ trên thiết bị này.', 'error');
+    renderShell();
+  }
+
+  function nextPhrase() {
+    if (!phraseSession?.answered) return;
+    if (phraseSession.index + 1 >= phraseSession.items.length) {
+      phraseSession.finished = true;
+      phraseSession.answered = false;
+      phraseSession.result = null;
+      renderShell();
+      return;
+    }
+    phraseSession.index += 1;
+    phraseSession.answered = false;
+    phraseSession.result = null;
+    renderShell();
+  }
+
+  function renderPhrases(container) { phraseView.renderPhrases(container); }
+
+  function renderPhrasePractice(container) { phraseView.renderPhrasePractice(container); }
+
+
+  function renderSettings(container) { settingsView.renderSettings(container); }
+
+  document.addEventListener('keydown', event => {
+    // Shortcuts belong to the visible flashcard: from another view they would grade
+    // or replace the hidden session (and wipe, for example, an active search).
+    if (!prefs.keyboardShortcuts || view !== 'learn' || !session?.length) return;
+    if (!acceptsShortcutKey(event)) return;
+    const tag = event.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
+    if (event.defaultPrevented || (tag === 'BUTTON' && [' ', 'Enter'].includes(event.key))) return;
+    if (event.key >= '1' && event.key <= '4' && !answered && !revealed && question?.options) {
+      event.preventDefault();
+      const button = root.querySelectorAll('[data-option]')[Number(event.key) - 1];
+      button?.click();
+    } else if (event.key === ' ') {
+      event.preventDefault();
+      if (answered) advanceCard();
+      else if (firstLook) startFirstLookQuiz();
+      else if (!revealed) { revealed = true; renderFlashcard(root.querySelector('#content')); }
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (answered) advanceCard();
+      else if (firstLook) startFirstLookQuiz();
+      else root.querySelector('#submit-answer')?.click();
+    } else if (event.key.toLowerCase() === 'r') {
+      event.preventDefault();
+      repeatCurrent();
+    } else if (event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      if (session[0] && !session[0].match) toggleFlagged(session[0].vocab.id);
+    }
+  });
+
+  applyInterface();
+  renderShell();
+  recordTelemetry('boot', 'app-boot', { focusWords: deck.length, archived: archivedIds.size, phrases: phrases.length });
+
+  // Uncaught failures are the reason the log exists. The message is reduced to
+  // its kind by scrubTelemetryText, so a learner's text cannot be captured.
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('error', event => recordTelemetry('error', 'uncaught', null, event?.message));
+    window.addEventListener('unhandledrejection', event => recordTelemetry('error', 'unhandled-rejection', null,
+      event?.reason && (event.reason.message || String(event.reason))));
+  }
+
+  // Tra cứu owns the only expensive cold path left (a search index over every
+  // row, ~60 ms). Building it while the browser is idle moves that cost off the
+  // first click on the nav entry; a failure here is irrelevant, because
+  // renderSearch rebuilds the cache lazily if it is still missing.
+  if (!searchView.isSearchIndexBuilt()) {
+    const prewarm = () => { try { searchView.currentSearchIndex(); } catch { /* rebuilt on demand */ } };
+    const eligible = shouldPrewarmSearchIndex({
+      visibility: document.visibilityState,
+      deviceMemory: navigator.deviceMemory,
+      saveData: navigator.connection?.saveData === true
+    });
+    // Not eligible: the index is simply built on the first visit to Tra cứu.
+    if (eligible && typeof requestIdleCallback === 'function') requestIdleCallback(prewarm, { timeout: 3000 });
+    else if (eligible) setTimeout(prewarm, 1200);
+  }
+}
+
+if (typeof document !== 'undefined') {
+  const root = document.getElementById('app');
+  if (root) {
+    // A boot that fails after the vocabulary has loaded leaves the shell unwritten:
+    // the learner sees the loading splash for ever and the console is the only place
+    // that says why. Both outcomes are announced so the static recovery panel in the
+    // shell (src/shell/index.html) can show, or stand down, on its own terms. The
+    // events carry no learner data: only the error message, which the recovery panel
+    // truncates and displays.
+    createApp(root)
+      .then(() => window.dispatchEvent(new CustomEvent('chuyen-anh:boot-ready')))
+      .catch(error => {
+        console.error(error);
+        window.dispatchEvent(new CustomEvent('chuyen-anh:boot-failed', {
+          detail: error && (error.message || String(error))
+        }));
+      });
+  }
+}

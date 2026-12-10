@@ -4,7 +4,7 @@
 **Repository:** `https://github.com/coderunknow/Chuyen-Anh`
 **Baseline commit:** `main` = `2035df8` (`APP_VERSION = 'v1.0.0'`, `index.html` 28,279,108 bytes)
 **Branch:** `arena/f399620a-chuyen-anh` (PR #102 open, unmerged)
-**Status:** v1.1.0 implementation in progress on `arena/d87cffde-chuyen-anh`; the embed-minification change is measured below. This audit distinguishes reproducible Node parse measurements from unavailable browser/device measurements.
+**Status:** planning only (revision 2). No production code changes changes in this document.
 
 Performance is a stated product requirement (memory usage and avoiding RAM exhaustion on lower-end devices). The user has not specified numeric budgets; this document establishes a **measured baseline** and proposes **realistic, evidence-derived budgets** for validation. All unverified figures are marked.
 
@@ -43,7 +43,15 @@ Method: `process.hrtime.bigint()` around each `JSON.parse`; single run on the sa
 
 **Do not claim** that the Node RSS (~127 MB) equals browser RSS. Browser RSS will be higher (renderer process + DOM + Blink + V8). The browser baseline is unmeasured.
 
-### 1.3 Browser-based measurements (historical, NOT re-verified on current build)
+### 1.3 Browser-based measurements
+
+**Current browser baseline (Phase A protocol, committed).** `docs/perf/PERF_BASELINE_PHASE_A.json` (protocol v1, 10 runs, reload in the same context): cold ready median 832 ms, p95 945 ms; warm ready median 784.5 ms, p95 844 ms. Environment: Chromium 158.0.8127.0; Node v22.22.3; Linux x64 sandbox, 2 vCPU, 3.9 GB RAM. **Device: desktop Linux sandbox only; no Android or low-end device was measured (DP-04).** The PR #103 description reports a different earlier run (cold ready median 1121.5 ms, p95 1262). Environments differ, so the two runs are not averaged and the spread is a measurement caveat.
+
+**Budgets are provisional** (`budgets` in the baseline: cold 4000 ms, warm 2000 ms median) and are reported, not enforced as a gate (DP-11).
+
+**Payload breakdown** (`evidence/benchmarks/results/payload_breakdown.json`, 10 runs): vocabulary JSON.parse median 27.9 ms (p95 31.7); exam JSON.parse median 19.0 ms (p95 21.3). These are desktop measurements.
+
+**Historical figures** (rc9-era harness, Chromium 133, 5 runs per build; kept for reference, not re-verified on the current build):
 
 The following figures come from README.md (rc9-era harness, Chromium 133, local HTTP, 5 runs/build). They are **historical reference only**; they were not re-measured on the current `main` (`2035df8`) and the README itself notes several were "within noise of the machine."
 
@@ -56,7 +64,7 @@ The following figures come from README.md (rc9-era harness, Chromium 133, local 
 | Sprint session (10 words, 21 turns) | 20.984 ms median / 999 ms per turn | Historical |
 | Sprint vs normal session cost | sprint −21.5% per turn, +49.7% per session | Historical |
 
-**No current browser-based baseline exists.** A browser executable/automation tool was not available in this sandbox for the current build (per AGENTS_LOG.md precedent). Re-measuring these in a real browser (Chromium, on a reference low-end device) is a required step of Phase A (see §4).
+The Phase A protocol above supersedes these for the current build. A low-end device measurement is still required (DP-04); re-measuring these metrics on that device is a required step of Phase A (see §4).
 
 ---
 
@@ -135,51 +143,8 @@ Phase A will establish a repeatable protocol so budgets are evidence-based, not 
 - `data/vocabulary.json` 15,759,348 B (8,852 entries); `data/phrases.json` 829,281 B (1,094 entries); `data/exam-answer-keys.json` 9,179,482 B (106 records).
 - Node parse baseline: vocabulary 146.7 ms, phrases 6.6 ms, exams 70.9 ms; combined heapUsed 80.1 MB / RSS 127.3 MB (measured on this checkout; Node only, not browser).
 - Historical browser figures: README.md (rc9 harness, Chromium 133) — marked historical, unverified current.
-- The baseline audit did not have a comparable browser-performance run. A bundled Chromium executable is now available for correctness E2E in this implementation pass, but no reference-device startup, RSS, or latency benchmark has been established; those remain Phase A measurements.
+- No browser automation available in this sandbox for current build (AGENTS_LOG.md precedent) — browser baseline is a Phase A to-measure item.
 - `DEPLOY_HOLD = v1.0.0`; `APP_VERSION = 'v1.0.0'` — unchanged by performance work.
-
----
-
-## 8. v1.1.0 implementation-candidate measurement (2026-12-10)
-
-### Change and frozen comparison
-
-The vocabulary and phrase JSON blocks in `index.html` were pretty-printed even though the application consumes them only via `JSON.parse`. `scripts/embed_vocabulary.py` and `scripts/embed_phrases.py` now serialize embedded payloads with compact separators; canonical `data/*.json` files remain pretty-printed. Exam archive serialization was already compact and was not changed.
-
-- **Frozen pre-change input:** commit `c8f19fec3ba716415f1eda957eac69666b215e29`; HTML SHA-256 `0fc13854569aea3565cd84a0152642885d9bad699a5291c5ec918f78c327d1f2`.
-- **Latest candidate input:** commit `acf46f7571038364eb2fdefa8cf1aad2b8659100` (same `index.html` blob as measured `4c2c215`); HTML SHA-256 `d99764a8aa7cc68e9145200c462256e01c000618d434e6c0a19c640f84132b44`. Canonical JSON sources are byte-identical between the baseline and candidate commits.
-- **Benchmark source:** corrected `scripts/perf_parse_benchmark.cjs` at `acf46f7571038364eb2fdefa8cf1aad2b8659100`, SHA-256 `014c01d180d568f751aa35e94cd42c5855505da6c2fc776076118c78143fb626`. Per-round group totals now sum only individual `JSON.parse` intervals; forced-GC and harness elapsed time are excluded. Each result records exact input/source commit IDs, input hashes, canonical-file hashes, per-round totals and execution order.
-- **Configuration:** Node v22.22.3; `--expose-gc`; 21 rounds for each input per trial; `global.gc()` between samples; canonical and embedded groups alternate first, and each group's payload order reverses on alternating rounds. Trial 1 measured baseline then candidate; trial 2 reversed that order to expose process/order sensitivity. These are separate Node processes with no intentional concurrent benchmark. Canonical files (four, including the curated-key manifest) and actual embedded blocks (three) are reported separately; only the latter is browser-embedded. This is not a browser startup or renderer-memory benchmark.
-- **Raw evidence:** baseline/candidate trial 1: [`parse-benchmark-baseline-c8f19fec.json`](../../audit-evidence/v1.1.0/parse-benchmark-baseline-c8f19fec.json), [`parse-benchmark-candidate-4c2c215.json`](../../audit-evidence/v1.1.0/parse-benchmark-candidate-4c2c215.json); reverse-order trial 2: [`parse-benchmark-baseline-c8f19fec-repeat2.json`](../../audit-evidence/v1.1.0/parse-benchmark-baseline-c8f19fec-repeat2.json), [`parse-benchmark-candidate-4c2c215-repeat2.json`](../../audit-evidence/v1.1.0/parse-benchmark-candidate-4c2c215-repeat2.json).
-- **Correctness:** `node --test tests/embedded-data.test.cjs` deep-compares parsed embedded vocabulary and phrases with canonical data, checks the three-block inventory, and asserts group totals exclude forced-GC pauses.
-
-| Metric | Trial 1 baseline min / median / max | Trial 1 candidate min / median / max | Trial 2 baseline min / median / max | Trial 2 candidate min / median / max |
-|---|---:|---:|---:|---:|
-| `index.html` bytes (lower is better) | 28,279,108 | 23,824,313 | 28,279,108 | 23,824,313 |
-| Three embedded blocks, combined parse (ms) | 110.83 / 145.13 / 217.62 | 89.05 / 94.99 / 172.70 | 87.39 / 95.81 / 148.44 | 86.17 / 89.27 / 109.65 |
-| `vocabulary-data` median parse (ms) | 86.39 | 57.88 | 59.28 | 53.32 |
-| `phrase-data` median parse (ms) | 3.68 | 2.27 | 2.36 | 2.24 |
-| `exam-data` median parse (ms) | 52.76 | 34.75 | 34.69 | 33.42 |
-
-**Interpretation:** the verified size reduction is **4,454,795 bytes (15.75%)** for `index.html`. Parse timing is visibly order-sensitive: the combined median differences vary substantially between the two reverse-order trials, and all per-trial ranges overlap. The smallest observed combined latency is 87.39 ms for baseline and 86.17 ms for candidate; these minima are not a reliable performance comparison. No speed improvement or regression is claimed. The compact embed reduced measured bytes, but these Node samples do not establish compressed transfer, browser startup, peak renderer memory, or search latency.
-
-**Reproduction:**
-
-```sh
-BASELINE_SHA=c8f19fec3ba716415f1eda957eac69666b215e29
-CANDIDATE_SHA=acf46f7571038364eb2fdefa8cf1aad2b8659100
-git diff --quiet "$BASELINE_SHA" "$CANDIDATE_SHA" -- data/vocabulary.json data/phrases.json data/exam-answer-keys.json data/exam-curated-keys.json
-git show "$BASELINE_SHA:index.html" > /tmp/baseline-index.html
-git show "$CANDIDATE_SHA:index.html" > /tmp/candidate-index.html
-node --expose-gc scripts/perf_parse_benchmark.cjs --rounds 21 --html /tmp/baseline-index.html --input-commit "$BASELINE_SHA" --benchmark-commit "$CANDIDATE_SHA"
-node --expose-gc scripts/perf_parse_benchmark.cjs --rounds 21 --html /tmp/candidate-index.html --input-commit "$CANDIDATE_SHA" --benchmark-commit "$CANDIDATE_SHA"
-# Repeat in reverse order to reveal process/order sensitivity.
-node --test tests/embedded-data.test.cjs
-```
-
-For lower-is-better metrics the minimum is the best observed value, and all minima, medians, maxima, and both run orders are retained rather than selecting one favorable trial. The baseline remains the exact pre-change commit above until a later comparable run is explicitly established as the new baseline.
-
-**Candidate byte inventory at `acf46f7571038364eb2fdefa8cf1aad2b8659100` after PWA support and review fixes (direct `wc -c`, not a timing benchmark):** `index.html` 23,824,313 B; `manifest.webmanifest` 481 B; `service-worker.js` 5,097 B; `assets/pwa-icon.svg` 495 B; total **23,830,386 B**. Compared with the frozen pre-change `index.html` alone, this support-asset-inclusive set is 4,448,722 B (15.73%) smaller. This is uncompressed size and does not imply lower HTTP transfer after compression, browser memory, or cache-storage overhead.
 
 ---
 

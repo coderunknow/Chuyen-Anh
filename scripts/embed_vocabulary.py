@@ -18,13 +18,16 @@ BLOCK = re.compile(
 
 
 def replace_embedded_data(html: str, data: object) -> str:
+    # The block is not a straight dump of the source rows: the build emits only the fields the runtime
+    # reads and restores the rest at load time (see scripts/build_app.py). This script asks the build
+    # for the exact text, so `--check` and `build_app.py --check` can never disagree about what the
+    # embedded vocabulary should be. `data` is accepted for the API's sake and used by the build.
     matches = list(BLOCK.finditer(html))
     if len(matches) != 1:
         raise ValueError(f"Expected exactly one #vocabulary-data block; found {len(matches)}")
-    # Minified embed (same separators as scripts/exams/embed_archive.py): the
-    # HTML block is machine-read via JSON.parse, so pretty-printing only adds
-    # bytes and parse time. data/vocabulary.json stays the pretty canonical file.
-    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    from build_app import vocabulary_block_text
+
+    payload = vocabulary_block_text(data)
     match = matches[0]
     replacement = f"{match.group(1)}\n{payload}\n{match.group(3)}"
     return html[: match.start()] + replacement + html[match.end() :]

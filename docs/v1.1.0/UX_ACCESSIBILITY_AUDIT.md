@@ -4,7 +4,7 @@
 **Repository:** `https://github.com/coderunknow/Chuyen-Anh`
 **Baseline commit:** `main` = `2035df8` (`APP_VERSION = 'v1.0.0'`, `index.html` 28,279,108 bytes)
 **Branch:** `arena/f399620a-chuyen-anh` (PR #102 open, unmerged)
-**Status:** Phase 1 planning only. No production code changes in this phase.
+**Status:** planning only (revision 2). No production code changes changes in this document.
 
 Target: **WCAG 2.2 AA** for core flows (learn, exam practice, settings). This audit reports current findings, the Classic/Studio redesign direction, responsive behavior, interaction design, visual direction, animation principles, and a WCAG 2.2 AA gap analysis.
 
@@ -51,13 +51,13 @@ The user considers the existing UI unsatisfactory, **particularly examination pr
 | UX-03 | No dedicated, polished listening experience | `listening-audio-unavailable` flag; no embedded audio; transcript fallback only | Listening module incomplete (mandate priority) |
 | UX-04 | Favicon / `og:`/`twitter:` metadata not wired | branding/README: "NO favicon or meta wiring exists in index.html yet"; static-app test forbids `<link>` | Poor tab/bookmark/social identity; deferred, owner decision needed |
 | UX-05 | Animation/reduced-motion regressions possible | Historical: reduced-motion regressions reproduced and fixed | Motion-sensitivity a11y risk |
-| UX-06 | WCAG 2.2 AA not verified | CI now gates configured browser flows with axe; manual and reference-device assessment remains incomplete | Compliance unknown |
+| UX-06 | WCAG 2.2 AA not verified | No automated a11y release gate; axe used in browser suites but not as a gate | Compliance unknown |
 
 ---
 
 ## 3. Accessibility gap analysis (WCAG 2.2 AA)
 
-Method: document review of `index.html` markup/ARIA patterns plus browser-suite axe checks. At the original audit baseline, no current-build browser run was available; the v1.1.0 implementation pass subsequently ran bundled Chromium E2E and axe checks on configured flows. This is still **not** a full manual or cross-device conformance assessment; automated results alone do not establish WCAG compliance.
+Method: document review of `index.html` markup/ARIA patterns plus the browser suites' axe usage. **Not** a full automated scan (no browser automation available in this sandbox for the current build); automated-only results are explicitly not claimed as compliance.
 
 ### 3.1 WCAG 2.2 AA success criteria — status (assessed by inspection)
 
@@ -150,6 +150,39 @@ Both modes are retained as distinct experiences unless evidence shows a compelli
 | A6 | Screen-reader spot check (NVDA/VoiceOver) on one learn + one exam flow | State, errors, progress announced |
 
 Unverified items are marked; none are claimed as passing until the above is executed. Automated scanning alone does not establish conformance.
+
+---
+
+### 6.5 UX prototypes and verification layers (owner answers 69, 75)
+
+**Prototypes (built; answer 69; DP-17).** Three static prototypes exist in `docs/v1.1.0/evidence/prototypes/` (A: stacked controls; B: two-column; C: wizard). They are outside production code and are not deployed. They were built to the same content and tasks, and measured with `evidence/benchmarks/prototype_tasks.mjs` (results in `evidence/benchmarks/results/prototype_tasks.json`).
+
+**Measured results (structural, n = 1 per prototype and viewport; not a user study; no timing):**
+
+| Measure | A stacked | B two-column | C wizard |
+|---|---|---|---|
+| axe-core WCAG 2.2 AA violations | 0 | 0 | 0 |
+| Interactions to start a mock exam | 3 | 3 | 6 |
+| Keyboard presses to complete the task | 7–8 | 10–11 | 16–17 |
+| Scroll needed to reach the target (after equalising content) | 0 px | 0 px | 0 px |
+| Keyboard-only completion | yes | yes | yes |
+
+**What these results do not show:** no usability study with learners; no screen-reader test; no timing data; no low-end device. They do not select a winner. A is the fewest-step design in this harness. The owner decides (DP-17); the recommendation (prototype A) is a recommendation, not an approved design.
+
+**Comparison criteria (applied to all prototypes):**
+- scroll depth to reach the primary action on a phone-width and a desktop-width viewport;
+- number of steps to start a mock exam with the three modes and the timer settings (answers 60–61);
+- keyboard and screen-reader path length through the setup form;
+- automated and manual accessibility results (below).
+
+The owner chooses one direction (or a combination) before roadmap workstream B2 is implemented. Manual keyboard and screen-reader layers are not yet run on any prototype.
+
+**WCAG 2.2 AA verification uses three layers, all required (answer 75):**
+1. **Automated:** axe-core WCAG 2.2 AA rules on core flows (a gate in CI). Already partly in place on PR #103 for a fixed state set.
+2. **Manual keyboard and accessibility testing:** full keyboard path, visible focus, focus order, reflow at 320 CSS px, text scaling, touch-target size (24×24 CSS px minimum; 44×44 preferred for mobile).
+3. **Manual screen-reader testing:** at least one desktop and one mobile screen reader on the core flows; announcements of state, errors and session progress are recorded.
+
+Automated scanning alone is not sufficient, and no conformance claim is made until all three layers are recorded in the repository. Manual results are recorded with the tester, the device or browser, the screen reader and version, and the date.
 
 ---
 

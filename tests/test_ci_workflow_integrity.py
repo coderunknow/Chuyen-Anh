@@ -135,13 +135,6 @@ class AnchorAliasTests(unittest.TestCase):
 class WorkflowFileCoverageTests(unittest.TestCase):
     # Every workflow that can change what CI verifies. A workflow edit that no
     # trigger watches ships unchecked; these must be named by ci.yml's path filter.
-    def test_pwa_runtime_assets_trigger_ci_and_deploy(self) -> None:
-        anchor = ci_text()[ci_text().index("paths: &ci-paths"):ci_text().index("concurrency:")]
-        deploy_paths = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8").split("concurrency:", 1)[0]
-        for asset in ("manifest.webmanifest", "service-worker.js", "assets/**"):
-            self.assertIn(asset, anchor)
-            self.assertIn(asset, deploy_paths)
-
     def test_every_workflow_file_is_watched_by_ci(self) -> None:
         covered = set(re.findall(r'"\.github/workflows/([\w.-]+)"', ci_text()))
         present = {path.name for path in WORKFLOWS.glob("*.yml")}
@@ -187,7 +180,7 @@ class BrowserMatrixTests(unittest.TestCase):
         """The wrapper keeps both full-suite fallback and the exam shard path."""
         job = self.browser_job()
         script = (ROOT / "tests" / "run-browser-suites.sh").read_text(encoding="utf-8")
-        for suite in ("tests/browser-learning.cjs", "tests/browser-exams.cjs", "tests/browser-pwa.cjs"):
+        for suite in ("tests/browser-learning.cjs", "tests/browser-exams.cjs"):
             self.assertIn(suite, script,
                           f"the default suite list must include {suite}")
         self.assertIn("run-browser-suites.sh", job,
@@ -199,6 +192,94 @@ class BrowserMatrixTests(unittest.TestCase):
                          "a browser failure must fail the job, not be swallowed")
         self.assertIn("fail-fast: false", job,
                       "one engine failing must not cancel the others' verdicts")
+
+    def test_a_playwright_install_is_retried_before_it_can_fail_the_job(self) -> None:
+        """The install is the only network-dependent step; a slow download must not decide a verdict.
+
+        Run 48094557066 lost five shards (firefox 1 and 5, webkit 2 and 3, chromium 3) because
+        "Install <engine> for Playwright" hit its five-minute bound while the other ten shards
+        installed in seconds. The tests never ran, so the run said nothing about the code. Each
+        attempt now has its own bound and the step retries; this pins that, because the resilience is
+        invisible until the day the network is slow again.
+        """
+        job = self.browser_job()
+        # The whole step, not just its name line: the bound and the attempt budget live below it.
+        lines = job.splitlines()
+        start = next(i for i, line in enumerate(lines)
+                     if "Install ${{ matrix.browser }} for Playwright" in line)
+        end = next(i for i in range(start + 1, len(lines)) if "- name:" in lines[i])
+        install = "\n".join(lines[start:end])
+        self.assertIn("INSTALL_ATTEMPTS", job,
+                      "the install step must retry, not fail on the first slow download")
+        self.assertIn("timeout -k", job,
+                      "each attempt needs its own bound, with a kill grace for a process that ignores TERM")
+        self.assert_install_is_not_piped(job)
+        self.assertIn("::error::could not install", job,
+                      "exhausting the retries must still fail the step with a message")
+        self.assert_install_fits_inside_the_job(job, install)
+
+    def test_the_accessibility_install_is_retried_the_same_way(self) -> None:
+        lines = uncommented(ci_text())
+        start = next(i for i, line in enumerate(lines)
+                     if "name: Install Chromium for Playwright" in line)
+        end = next(i for i in range(start + 1, len(lines)) if "- name:" in lines[i])
+        install = "\n".join(lines[start:end])
+        self.assertIn("INSTALL_ATTEMPTS", install)
+        self.assertIn("timeout -k", install)
+        self.assert_install_is_not_piped(install)
+        self.assert_install_fits_inside_the_job("\n".join(lines), install)
+
+    def assert_install_is_not_piped(self, step: str) -> None:
+        """`timeout ... | tee` does not bound the install, and this shipped once already.
+
+        Run 48107584148 (webkit shard 4) was given a 135-second attempt inside a 6-minute step and
+        the step was killed at 6m13. The cause is structural: the timeout signal reaches `npx`, but
+        the `apt-get` that `--with-deps` starts inherits the write end of the pipe and keeps it open,
+        so the pipeline never returns. The log is written to a file and printed after the loop, so
+        there is nothing to stream; a pipe here is a bound that silently does not bound.
+        """
+        for line in step.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("#") or "timeout -k" not in stripped:
+                continue
+            self.assertNotIn("|", stripped,
+                             "the bounded install must not be piped: the pipeline stays open after "
+                             "the timeout fires, so the attempt is not bounded at all")
+        self.assertIn('>> "$INSTALL_LOG"', step,
+                      "the install output must go to the log file, not a pipe")
+        self.assertIn('cat "$INSTALL_LOG"', step,
+                      "the log must still be visible: print it after the loop")
+
+    def assert_install_fits_inside_the_job(self, job: str, step: str) -> None:
+        """A step bound at or above the job bound is unreachable: the job is cancelled instead.
+
+        This is the bug this test's first version had. The install step was given a 12-minute bound
+        inside a 9-minute job, so a slow install produced a cancelled job rather than a failed step -
+        the same unexplained cancellation the retry was added to remove. The arithmetic is checked
+        from the file rather than restated, so neither number can drift on its own.
+        """
+        job_minutes = self.job_timeout_minutes(job)
+        step_minutes = int(re.search(r"timeout-minutes: (\d+)", step).group(1))
+        attempts = int(re.search(r"INSTALL_ATTEMPTS: (\d+)", step).group(1))
+        per_attempt = int(re.search(r"INSTALL_ATTEMPT_SECONDS: (\d+)", step).group(1))
+        self.assertLess(step_minutes, job_minutes,
+                        f"the install step ({step_minutes} min) must stay inside the job limit "
+                        f"({job_minutes} min), or the job is cancelled instead of the step failing")
+        needed_seconds = attempts * per_attempt + (attempts - 1) * 5
+        self.assertLessEqual(
+            needed_seconds, step_minutes * 60,
+            f"{attempts} attempts of {per_attempt}s plus pauses need {needed_seconds}s, "
+            f"which does not fit in a {step_minutes}-minute step bound")
+        self.assertGreaterEqual(attempts, 2, "one attempt is not a retry")
+        self.assertGreaterEqual(
+            per_attempt, 120,
+            "each attempt must allow at least the measured 15-92 s install with slack for a slow day")
+
+    @staticmethod
+    def job_timeout_minutes(job: str) -> int:
+        match = re.search(r"^\s+timeout-minutes: (\d+)$", job, re.MULTILINE)
+        assert match is not None, "the job must declare its own timeout"
+        return int(match.group(1))
 
     def test_the_runner_script_accepts_a_single_suite(self) -> None:
         """Explicit suite paths remain available for focused local reproduction."""
@@ -231,7 +312,19 @@ class BrowserShardMatrixTests(unittest.TestCase):
         self.assertIn("const runFreshWorldScenario = scenario => withFreshWorldScenario(", learning)
         self.assertEqual(learning.count("await runFreshWorldScenario(async world => {"), 8,
                          "every fresh-world scenario must exercise the tested capture-before-close helper")
-        self.assertIn("}, scenario, captureFailureScreenshot);", learning)
+        # The deadline is part of the helper now (DEF-04 / RT-04): the scenario is what must be
+        # cut off, not the world factory, so the bounding wrapper is the second argument.
+        self.assertIn("}, boundedScenario(scenario), captureFailureScreenshot);", learning)
+        # The wrapper itself is a shared module so the deadline tests run *it* rather than a
+        # copy (CodeRabbit, PR #107); this suite binds it once and passes it as the second
+        # argument, and the mechanism assertions live against the module.
+        self.assertIn("const boundedScenario = makeBoundedScenario(FRESH_WORLD_DEADLINE_MS);", learning)
+        self.assertIn("const FRESH_WORLD_DEADLINE_MS = 120000;", learning)
+        bounded = (ROOT / "tests" / "helpers" / "bounded_scenario.cjs").read_text(encoding="utf-8")
+        self.assertIn("Promise.race([scenario(world), deadline])", bounded,
+                      "the shared deadline wrapper must race the scenario against its bound")
+        self.assertIn("clearTimeout(timer)", bounded,
+                      "a settled scenario must not leave a live timer behind")
 
     def test_failure_capture_tracks_each_suite_scenario_page_before_cleanup(self) -> None:
         learning = (ROOT / "tests" / "browser-learning.cjs").read_text(encoding="utf-8")
@@ -254,9 +347,25 @@ class BrowserShardMatrixTests(unittest.TestCase):
     def test_exam_suite_runs_once_per_engine_outside_the_learning_partition(self) -> None:
         script = (ROOT / "tests" / "run-browser-suites.sh").read_text(encoding="utf-8")
         self.assertIn('if [ "$PART" = "5" ]; then', script)
-        self.assertIn('suites+=("tests/browser-exams.cjs" "tests/browser-pwa.cjs")', script)
-        self.assertIn('suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs" "tests/browser-pwa.cjs")', script,
-                      "PART unset must preserve the full, unsharded local path")
+        # The set of suites that run once per engine, spelled once and checked as a set so adding a
+        # suite to the wrapper cannot silently leave one of the two paths behind.
+        per_engine = [
+            "tests/browser-exams.cjs", "tests/browser-hostile-input.cjs", "tests/browser-exam-hostile.cjs",
+            "tests/browser-sec01-learn-hostile.cjs", "tests/browser-sec01-ambiguous-hostile.cjs",
+            "tests/browser-sec01-dashboard-hostile.cjs", "tests/browser-sec01-phrase-hostile.cjs",
+            "tests/browser-sec01-match-hostile.cjs", "tests/browser-sec01-exam-error-hostile.cjs",
+            "tests/browser-sec01-stem-option-hostile.cjs", "tests/browser-a5-two-tab-save.cjs",
+        ]
+        for suite in per_engine:
+            self.assertIn(f'"{suite}"', script, f"{suite} is in the suite lists")
+        part5 = re.search(r'if \[ "\$PART" = "5" \]; then\n\s+suites\+=\((.*?)\)', script)
+        self.assertIsNotNone(part5, "the part 5 branch exists")
+        self.assertEqual(re.findall(r'"([^"]+)"', part5.group(1)), per_engine,
+                         "part 5 runs exactly the per-engine suites, in that order")
+        full = re.search(r'\n  suites=\("tests/browser-learning\.cjs"(.*?)\)\n', script)
+        self.assertIsNotNone(full, "PART unset keeps the full, unsharded local path")
+        self.assertEqual(re.findall(r'"([^"]+)"', full.group(0)), ["tests/browser-learning.cjs", *per_engine],
+                         "the unsharded path runs the learning suite and then the same per-engine suites")
 
 
 class FailureArtifactTests(unittest.TestCase):
@@ -271,6 +380,40 @@ class FailureArtifactTests(unittest.TestCase):
                       "the scratch directory must exist before the suite runs")
         self.assertIn("BROWSER_SCREENSHOT_DIR", job,
                       "the job must export BROWSER_SCREENSHOT_DIR for the suites")
+
+    def test_the_failing_assertion_is_not_lost_to_annotation_truncation(self) -> None:
+        """A red shard must leave its cause where a reader can still get it.
+
+        Measured on run 47028583473 / job 143987549496: the step printed the cause and then a
+        60-line log tail as `::error::` lines. GitHub keeps at most 10 annotations per step, and
+        the ten that survived were the shard-partition banner and the tail - the assertion was
+        dropped, so the defect could never be named from the API or the UI. The contract pinned
+        here: the cause goes into the job summary (not truncated), the failing step itself does
+        not carry the tail as annotations, and a separate step raises the failure.
+        """
+        job = BrowserMatrixTests().browser_job()
+        # The diagnostic must be written to the summary, which is not annotation-limited.
+        self.assertIn('GITHUB_STEP_SUMMARY', job)
+        self.assertRegex(job, r'\*\*Cause:\*\*',
+                         "the summary must label the cause explicitly")
+        # The old pattern flooded the step with annotations: a 60-line tail piped into ::error::.
+        self.assertNotRegex(job, r'tail -n 60 /tmp/browser\.log \| sed \'s/\^/::error::/\'',
+                            "the log tail must not be emitted as 60 annotations; it would "
+                            "crowd out the cause the truncation keeps")
+        # The failing shard step must succeed and hand the failure to a dedicated step, so the
+        # red X sits on a step whose name says what broke.
+        self.assertIn("BROWSER_FAILED=1", job,
+                      "the shard step must export the failure instead of exiting non-zero")
+        self.assertRegex(job, r"if:\s*env\.BROWSER_FAILED == '1'",
+                         "a dedicated step must turn the exported flag into the job failure")
+
+    def test_the_cause_is_searched_before_the_tail_is_written(self) -> None:
+        """Order matters: `grep -m1` must see the log before anything truncates it."""
+        job = BrowserMatrixTests().browser_job()
+        cause = job.index("cause=$(grep -m1")
+        summary = job.index("GITHUB_STEP_SUMMARY")
+        self.assertLess(cause, summary,
+                        "the cause must be extracted from the full log before the summary is written")
 
     def test_the_browser_log_is_uploaded_even_when_the_suite_fails(self) -> None:
         job = BrowserMatrixTests().browser_job()

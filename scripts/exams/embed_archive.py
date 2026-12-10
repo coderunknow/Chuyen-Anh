@@ -107,6 +107,18 @@ def build_payload():
             raise ValueError(f'Malformed answer keys for {record["id"]}')
         record['answerKeySchemaVersion'] = 1
         record['answerKey'] = keys
+        # Per-paper scored-item counts, carried down from the reviewed key manifest. The exam list
+        # renders "N/M items can actually be scored (X%)" from these two numbers (issue #75: honest
+        # stats). They exist in the manifest but were never copied into the payload, so the catalogue
+        # had no `questionCount`/`scoredCount` and the sentence rendered as "0/0 ... (0%)" to every
+        # learner. Copying them keeps one source of truth: the count is checked against the key list.
+        question_count = key_record.get('questionCount')
+        scored_count = key_record.get('scoredCount')
+        if question_count != len(keys) or not isinstance(scored_count, int) \
+                or not 0 <= scored_count <= question_count:
+            raise ValueError(f'Answer-key manifest has unusable scored counts for {record["id"]}')
+        record['questionCount'] = question_count
+        record['scoredCount'] = scored_count
     return payload
 
 

@@ -3,8 +3,8 @@
 **Product:** Chuyên Anh — offline flashcard & grade-10 specialized English entrance-exam practice
 **Repository:** `https://github.com/coderunknow/Chuyen-Anh`
 **Baseline commit:** `main` = `2035df8` (`APP_VERSION = 'v1.0.0'`, `index.html` 28,279,108 bytes)
-**Audit baseline:** `arena/f399620a-chuyen-anh` / PR #102 (planning snapshot; PR #102 remains the parent of implementation PR #108).
-**Current status (2026-12-10):** remediation is underway on `arena/d87cffde-chuyen-anh`; candidate fixes and tests are documented in the implementation tracking section of `ROADMAP_V1.1.0.md`. This audit's baseline observations remain historical unless explicitly updated below.
+**Branch:** `arena/f399620a-chuyen-anh` (PR #102 open, unmerged)
+**Status:** planning only (revision 2). No production code changes changes in this document.
 
 This is a prioritized, evidence-based inventory of verified technical debt, defects, architectural limitations, and obsolete/contradictory items. Each entry states: evidence (repository path / test / commit), impact, recommended remediation, implementation cost, regression risk, and rollback strategy.
 
@@ -16,7 +16,7 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 
 - **Priority buckets:** `Release-critical` (must be fixed before v1.1.0 ships), `High` (Phase A/B), `Deferrable` (Phase C or post-v1.1.0), `Out of scope` (explicitly excluded).
 - **Verification status:** `verified` (checked against the current checkout/tests/GitHub), `partially verified`, or `unverified` (marked explicitly).
-- This audit records debt and recommendations; remediation must be delivered through reviewed implementation PRs with regression tests. It is not release or deployment authorization.
+- No entry here authorizes a production change. Remediation is gated on the roadmap approval and on regression tests.
 
 ---
 
@@ -34,7 +34,7 @@ Related: `ROADMAP_V1.1.0.md` (phases/acceptance criteria), `ARCHITECTURE_PROPOSA
 - Persistence (`readJson`/`writeJson`/`memorySafeStorage`, staged writes, write-failure reporting).
 - Import/export (validate-before-write, backup protection, history trim to 50).
 - Data validation (exam result history, correction candidates, paper snapshots).
-- Answer-key integrity (SHA-256 bound curated keys, `verify_curated_keys.mjs`).
+- Answer-key integrity (SHA-256 bound curated keys, `scripts/exams/verify_curated_keys.mjs`).
 - Telemetry contracts (filtered payload, rate limits, fail-closed).
 
 Use exact behavioral assertions (not loose bounds like `<=`) and ensure test collectability (no test definitions hidden inside `__main__` guards). **Do not impose an arbitrary 100% mutation score** and **do not introduce expensive mutation campaigns into every CI run without justification**. **Do not weaken existing tests to obtain green CI.** Separate fast correctness checks from slow browser benchmarks; no flaky tests in the release gate.
@@ -61,7 +61,7 @@ Use exact behavioral assertions (not loose bounds like `<=`) and ensure test col
 
 **Impact:** If merged, PR #90 would regress main's release gate and delete audit evidence. Leaving it open is process clutter but not a production risk.
 
-**Remediation:** Document the disposition (recommend closing as abandoned — see `DECISIONS_PENDING.md` DP-01). **This audit does not close PR #90** (closing is a user action outside this planning PR's scope).
+**Remediation:** No action. The owner has decided to keep PR #90 open, as it is (`DECISIONS_PENDING.md` DP-01). This audit does not close, merge or edit it.
 
 **Cost:** Low.
 **Regression risk:** None if left unmerged.
@@ -145,7 +145,7 @@ Use exact behavioral assertions (not loose bounds like `<=`) and ensure test col
 
 ### TD-10 — Telemetry scope audit pending; no documented rollback for expanded sync
 
-**Evidence:** `api/telemetry.js` + Supabase migrations are opt-in, rate-limited, 90-day retention, RLS with no policies, security-definer function. README documents the current opt-in telemetry. Cloud sync is **deferred beyond v1.1.0** (DP-05); there is no documented design or rollback for extending this to learning-record cloud sync.
+**Evidence:** `api/telemetry.js` + Supabase migrations are opt-in, rate-limited, 90-day retention, RLS with no policies, security-definer function. README documents the current opt-in telemetry. Cloud sync is **in v1.1.0 scope** (Phase F, DP-05); the design in `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7 is a starting point, and the rollback and audit are Phase A5 and F5 work.
 
 **Impact:** If cloud sync is added without an audit, learner data could be over-collected or mishandled (privacy risk, minors in audience).
 
@@ -157,7 +157,7 @@ Use exact behavioral assertions (not loose bounds like `<=`) and ensure test col
 
 ---
 
-## 3. Deferrable (Phase C or post-v1.1.0)
+## 3. Evaluated, not deferred (benchmark-gated)
 
 ### TD-11 — No modular build / TypeScript
 
@@ -165,9 +165,9 @@ Use exact behavioral assertions (not loose bounds like `<=`) and ensure test col
 
 **Impact:** None today; adding a build step would add complexity and a new dependency without a measured benefit.
 
-**Remediation:** Defer. Reconsider only if performance or team-velocity data justifies it (see `ARCHITECTURE_PROPOSAL_V1.1.0.md` §8).
+**Remediation:** Evaluate, do not reject. Benchmark the single file against modular source built back into one offline HTML and TypeScript for suitable modules (`ARCHITECTURE_PROPOSAL_V1.1.0.md` §8; DP-12, DP-13; roadmap B6). Adopt only on measured benefit.
 
-**Cost:** Deferred.
+**Cost:** Benchmark effort in Phase B6; migration cost to be measured.
 **Regression risk:** N/A.
 
 ### TD-12 — No native code access (file system, hardware) in the web app
@@ -190,7 +190,7 @@ Use exact behavioral assertions (not loose bounds like `<=`) and ensure test col
 - Mandatory accounts / forced cloud sync / forced telemetry.
 - IELTS Writing as required (feasibility study only; may be excluded).
 - Copying protected designs/assets from another product.
-- Cloud synchronization, IELTS, TOEFL, VSTEP (deferred beyond v1.1.0; DP-05, DP-09).
+- Cloud synchronization, IELTS, TOEFL, VSTEP are in v1.1.0 scope (DP-05, DP-09); they are features, not technical-debt items, so they are tracked in the roadmap and not here.
 
 ---
 
@@ -200,7 +200,7 @@ These were resolved during v1.0.0 and are listed so they are not mistaken for op
 
 - D1–D14: CEFR sense parsing, seed levels, POS aliases, self-masking glosses, count pins, Chromium outline pin, skip-rotation pin, exam provenance, Oxford POS levels, seed POS/gloss mismatches, reference pinning, axe rule coverage.
 - D15–D39: stable-release SHA guard (PR #91), sense-gloss mappings, inference-lexicon removal, paper-level cross-check removal, history merge/snapshot/canonical-JSON fixes (D48–D51), XSS hardening (D37–D38), test collectability (D39).
-- D40–D46: test effectiveness (D40), readiness-checklist count consistency (D44–D46), `core-invariants.test.js` (D40).
+- D40–D46: test effectiveness (D40), readiness-checklist count consistency (D44–D46), `tests/core-invariants.test.js` (D40).
 - See `audit/v100/DEFECTS.md` for full disposition; all entries marked FIXED/VVERIFIED/MITIGATED with commit references.
 
 ---
@@ -211,7 +211,7 @@ These were resolved during v1.0.0 and are listed so they are not mistaken for op
 |---|---|---|---|---|---|---|
 | 1 | TD-01 | Release-critical | Strengthen tests; extend mutation testing on critical paths | Medium | Low | A |
 | 2 | TD-02 | Release-critical | Add a11y CI gate (WCAG 2.2 AA ruleset) | Medium | Low | A |
-| 3 | TD-03 | Release-critical | Disposition PR #90 (recommend close as abandoned; do not merge) | Low | None | A |
+| 3 | TD-03 | Release-critical | PR #90 kept open by owner decision (DP-01); do not merge without review | Low | None | A |
 | 4 | TD-04 | Release-critical | Refresh HANDOFF_NEXT_AGENT.md baseline | Low | None | A |
 | 5 | TD-05 | High | Measure + optimize single-file load/memory | Medium–High | Medium | A |
 | 6 | TD-06 | High | Add PWA manifest + service worker (static-app rules updated) | Medium | Low | A/B |
@@ -219,7 +219,7 @@ These were resolved during v1.0.0 and are listed so they are not mistaken for op
 | 8 | TD-08 | High | Exam provenance; never label unofficial as official | High | None | C |
 | 9 | TD-09 | High | Review 22 OCR papers | Medium | Low | C |
 | 10 | TD-10 | High | Telemetry/sync audit + rollback design | Medium–High | None | A |
-| 11 | TD-11 | Deferrable | Modular build / TypeScript | Deferred | N/A | Post |
+| 11 | TD-11 | Evaluated | Modular build / TypeScript (benchmark) | Benchmark effort | Medium | B6 |
 | 12 | TD-12 | Deferrable | Native code access | Deferred | N/A | Post |
 
 ---
@@ -266,11 +266,155 @@ These produce the baseline against which any future remediation is compared. No 
 
 ---
 
-## Implementation update — 2026-12-10 (not final release closure)
+## 9. Independent audit findings (revision 3)
 
-- **TD-02 automated gate:** existing axe scans on learning views and exam practice now include axe-core `wcag22aa` in addition to WCAG 2.0/2.1 A/AA tags. The axe 4.14.0 distribution contains that tag. This remains an automated subset, not a claim of full WCAG conformance; browser CI and manual keyboard/screen-reader/reflow checks remain pending.
-- **TD-04 handoff:** the historical handoff is marked superseded at its top; old release/branch facts remain preserved below.
-- **TD-05 measurement:** `scripts/perf_parse_benchmark.cjs` now compares canonical and embedded parse costs; exact pre-change SHA/config and 21-round A/B results are in `PERFORMANCE_AUDIT.md`. The measured 15.77% HTML-byte reduction is supported; parse-time improvement is not established.
-- **TD-06 PWA:** manifest, SVG icon, service worker, staging/deploy workflow support, static contract exception, Node checks, Pages asset probes, and a real-browser offline-launch test were added. Browser CI is required before calling this debt closed; cache quota/recovery behavior is implemented but not locally exercised in a browser.
-- **TD-01:** canonical embed regression tests and CI coverage were added. A broad critical-path mutation campaign is not yet complete.
-- **TD-10:** diagnostics collection is stored locally and is opt-in; when the learner explicitly chooses Send, the app posts the bounded, scrubbed diagnostic report to the telemetry endpoint. No telemetry scope or automatic transmission was added in this change. The storage-integrity/rollback half of A5 is now documented in `docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md` with a code-drift guard (`tests/storage-inventory.test.cjs`); the telemetry scope audit itself remains open as stated.
+Method: read the application script (`index.html` lines 547056–558493) and the test entry points; ran `evidence/audit/audit_probe.py` (CEFR corpus statistics, call-site counts, storage keys, line numbers) and `evidence/audit/repro_import_validation.mjs`. Classifications: **Confirmed defect** (reproduced), **Confirmed gap** (feature missing or unwired, verified by call-site search), **Verified debt** (verified by measurement or inspection), **Unverified risk** (needs investigation; not claimed as a bug), **Architecture improvement**, **Optional**. Each finding has a task in `ROADMAP_V1.1.0.md` §15.
+
+| ID | Location | Evidence | Class | Severity and impact | Existing test coverage | Fix, cost, regression risk | Task, phase |
+|---|---|---|---|---|---|---|---|
+| DEF-01 | `index.html` line 551316 (`validateImportPayload`) | Repro: one malformed entry for an unknown word makes the whole backup fail (`docs/v1.1.0/evidence/audit/repro_import_validation.mjs`, output in `docs/v1.1.0/evidence/audit/audit_probe_results.json`) | Confirmed defect | Medium: a valid backup cannot be restored after the deck changes | Import error messages tested; this case not tested | Filter before validating; low cost; low risk with regression test | DEF-01, A7 |
+| DEF-02 | Exam UI: `createExamAttempt` line 555007, `examClockState` line 555036 | No call site in the application script (probe); unit test line `static-app.test.js:623` only | Confirmed gap (unwired model; unit tests pass on code the UI never reaches) | High: answer 61 unmet (no countdown, pause, auto-submit in exam practice) | Unit tests only | Wire model into exam UI; medium cost; medium regression risk in exam flow | DEF-02, C5 |
+| DEF-03 | App script: 0 `serviceWorker` references; no manifest link | Probe | Verified debt (TD-06 confirmed) | High for offline and install | None | Service worker and manifest; medium cost | DEF-03, B3 |
+| DEF-04 | Hosted CI (`662362c` run `47049796648`, job `144058549489`; `7af810b` run `47038950723`; `d564141` run `47028583473`) | `webkit shard 3` cancelled at "Install webkit for Playwright" (16 of 17 jobs succeeded); `firefox shard 4` failed on `d564141`; cause not established | Unverified risk | Medium: merge confidence | Shards themselves tested | Read logs or reproduce; no rerun as fix | DEF-04, A10 |
+| DEF-05 | `audit/v100/FINAL_READINESS_CHECKLIST.md` | `7af810b` `checks` failure (run `47038950723`) caused by a stale readiness count; `662362c` `checks` succeeded | Verified debt (process) | Low–medium (red CI) | `test_ci_gate_coverage` now detects it | Generate totals from source | DEF-05 / A9 |
+| SEC-01 | App script: 31 `innerHTML` assignments | Probe count; some interpolate data without `escapeHtml` on the same line; not traced to sources | Unverified risk (XSS not confirmed) | Potentially high if user-controlled text reaches markup | Escape helper tested; sites not individually tested | Audit each site; tests with hostile strings | SEC-01, A11 |
+| AR-01 | `tests/static-app.test.js` line 12; `tests/critical-path-invariants.test.js` lines 9–10 | Tests extract the inline script and import it as a data URL | Architecture improvement (coupling evidence) | Medium for B6 | n/a | Benchmark counts entry points; module build must keep them | AR-01, B6 |
+| AR-02 | 17 keys matching `chuyen-anh.*.v1` in app script (probe) | Each key has its own sanitiser; no registry | Verified debt | Medium for sync and export | Per-key tests vary | Schema registry and migration tests | AR-02, D1 |
+| PERF-01 | Startup; cold ready 832 ms median (committed, n=10) and 1121.5 ms (earlier run) | Two environments; breakdown absent | Unverified risk (bottleneck unknown) | Medium on low-end devices (unmeasured) | Protocol exists; no trace | CDP trace before any change | PERF-01, A3 |
+| CQ-01 | `data/vocabulary.json` (probe) | 2,238 disputed, 1,846 editorial, 1,945 needing validation (8,928 senses) | Verified debt (content evidence) | Medium: CEFR accuracy | Source-locator checks exist | Stratified review; no default change without report | CQ-01, C2 |
+| EX-03 | `data/exam-data` (probe: 106 papers, 2022–2026) | None from 2020 or 2021 | Verified gap | Low–medium vs answer 58 | n/a | Source verifiable papers only | EX-03, C1 |
+
+### 9.1 Reconciliation of TD-01 to TD-12 (revision 3)
+
+| Item | Status on `662362c` | Note |
+|---|---|---|
+| TD-01 test effectiveness | Partly addressed | Mutation score 29/29 on the curated matrix (PR #103 body). Not a whole-program score. |
+| TD-02 a11y gate | Automated layer in place | Manual keyboard and screen-reader layers not run (A11Y-01). |
+| TD-03 PR #90 | Open, unmodified | Owner decision DP-01. |
+| TD-04 handoff | Not re-audited in revision 3 | Handoff document still needs a current-state check. |
+| TD-05 performance | Protocol and baseline exist | Startup trace not done (PERF-01). |
+| TD-06 PWA | Confirmed open | DEF-03. |
+| TD-07 listening | Open | CQ-04. |
+| TD-08 answer keys | Open | Verification continues; no official key claim. |
+| TD-09 HTML/OCR papers | Open | CQ-05. |
+| TD-10 telemetry and sync audit | Telemetry text corrected (PR #103); sync audit not started | SY-02. |
+| TD-11 modular and TypeScript | Not benchmarked | AR-01, B6. |
+| TD-12 native access | Not evaluated | PL-01 to PL-03. |
+
+### 9.2 Audit coverage (revision 3): what was and was not examined
+
+- **Examined and recorded:** import validation (DEF-01, reproduced); exam timer wiring (DEF-02, call-site search); PWA files (DEF-03); CI job results for `662362c`, `7af810b`, `d564141` (DEF-04); `innerHTML` count and interpolation sources (SEC-01, partial); storage-key count (AR-02); test entry points (AR-01); corpus years and CEFR evidence counts (EX-03, CQ-01).
+- **Not yet examined in revision 3:** scheduler correctness (SM-2 variant and its tests); answer parser and exam-data parsing edge cases; scoring implementation beyond the existing tests; persistence and migration paths in full; export/import beyond the validation function; telemetry ingest and the Supabase schema, RLS and secrets (SY-02 covers the planned audit); Vercel configuration; the Firefox shard-3 failure on `46583868042`. Each unexamined area is an open audit task, not a finding of "no defect".
+
+### 9.3 Release gate per finding (revision 4)
+
+Every finding is one of three kinds: **Defect** (reproduced or confirmed in code; fix required), **Strategic evaluation** (a decision that needs a benchmark, prototype or research record), or **Optional improvement** (valuable, not required for the release). The gate names the phase exit that the finding must satisfy.
+
+| ID | Kind | Acceptance criterion (measurable) | Release gate |
+|---|---|---|---|
+| DEF-01 | Defect | Repro prints accepted for stale-invalid entry; in-deck malformed entries still rejected; regression test passes | A exit (or explicit owner acceptance) |
+| DEF-02 | Defect (unwired feature) | Expiry submits and marks the attempt; pause excludes elapsed time; timer-off records elapsed time; browser test passes | C exit before any Exam Engine release claim |
+| DEF-03 | Defect (missing capability) | Offline cold-cache launch passes in a browser; failed update leaves app usable | B exit |
+| DEF-04 | Defect (CI gate reliability) | Root cause recorded, or gate recorded as blocked; hosted run completes all 17 jobs with test steps | A exit |
+| DEF-05 | Defect (process) | Totals generated from source; test compares them | A exit |
+| SEC-01 | Defect candidate (unverified) | All 31 innerHTML sites classified; hostile-string tests pass; any confirmed issue becomes a separate defect | A exit |
+| PERF-01 | Strategic evaluation | Per-phase median and p95 over ≥10 runs in one environment; largest phase identified | A exit (measurement); no restructuring before it |
+| PERF-02 | Strategic evaluation (device) | Device record with RAM, startup, size | D2 device acceptance; blocked by DP-04 only for that acceptance |
+| ARCH-01 | Strategic evaluation | Decision record with seven criteria measured on identical workloads | B6 |
+| TS-01 | Strategic evaluation | Decision with migration cost in hours and test changes | B6 |
+| AR-01 | Strategic evaluation | Entry-point change count per candidate | B6 |
+| AR-02 | Defect-prevention (schema registry) | Registry generated or checked; validator test per key | D1 (before export format change) and F2 |
+| AR-03 | Strategic evaluation | Engine boundaries documented; scoring tests unchanged | C4 |
+| CQ-01 | Strategic evaluation (content evidence) | Report with sample sizes and agreement; no default change without it | C2 |
+| CQ-02 | Defect (content) | Deletion log per entry; zero transliterated glosses remain | C2 |
+| EX-03 | Defect (coverage gap) | Each of 2020 and 2021 sourced or recorded unavailable | C1 |
+| CQ-05 | Optional improvement | Source-confidence label per paper | C1 (optional) |
+| UX-02 | Optional improvement | Protocol and results, or none claimed | Optional |
+
+## 8. Session 2026-12-09 findings (branch `arena/55bace8b-chuyen-anh`)
+
+Every entry below is a defect found by reproducing a failure or by reading the code, with the
+fix and the test that pins it in this branch. Nothing here is a re-run of an existing test.
+
+### DEF-06 — A boot failure left the learner on the loading splash forever (fixed)
+
+**Symptom.** `createApp` replaces `#app`'s children only after the vocabulary has loaded. Any
+error thrown between the first module statement and `renderShell()` — a module-level throw, a
+rejected storage write, a shell-render fault — left the page on `Đang tải kho từ vựng…` for as
+long as the tab stayed open, with `#content` empty and the only trace a `console.error`. A
+learner sees a spinner that never resolves and has no way to tell a slow phone from a broken
+boot. This is also the *shape* of the blank-main-pane symptom in RT-04's report, which is why
+it is fixed first: whatever else happened in that shard, a boot that fails must say so.
+
+**Root cause.** The shell had no failure surface of its own. Everything that could report a
+problem lived inside the module that had just failed to finish.
+
+**Fix.** The shipped shell now carries a recovery panel *outside* `#app` (so application code
+cannot hide it) with a classic-script watcher that needs no module to execute: `error`,
+`unhandledrejection` and a `chuyen-anh:boot-failed` event reveal it; `chuyen-anh:boot-ready`
+hides it; a 15 s stalled-boot timer catches a boot that neither finishes nor throws. The app
+announces both outcomes with a message-only detail (no storage or user data in the panel).
+
+**Evidence.** `tests/boot-recovery.test.mjs` at the 8-case revision: 8 cases — 4 static assertions against the built
+page, 4 real-browser injections (module-level throw, shell-render throw, rejected `createApp`,
+stalled boot). Fail-before: **0/8** against the pre-fix build; pass-after **8/8** with no
+environment variables. The fix's own end-to-end proof arrived by accident: a benchmark
+candidate that emitted a classic script containing `export` produced a genuine
+`SyntaxError: Unexpected token 'export'`, and the panel surfaced it with the reason instead of
+a second silent splash.
+
+### DEF-07 — A fresh-world browser scenario had no time bound (fixed)
+
+`tests/browser-learning.cjs` wraps each fresh-world scenario in `withFreshWorldScenario`, which
+launches its own browser and runs real timed-practice waits (one is a 60 s session by design).
+Nothing bounded how long a scenario could sit inside a wait. Run `47028583473`, shard 4, ended
+after 111 s while a *passing* shard on the same commit takes 5 m 40 s — the shape of an early
+exit on one wait, with no named cause in the log (the failing step's assertion is still
+unreachable here; see `docs/phase-a/RT04_ROOT_CAUSE.md`).
+
+**Fix.** `boundedScenario()` races every scenario against `FRESH_WORLD_DEADLINE_MS` (120 s,
+≈4× the measured 32 s cost of the RT-04 phase on the reference Chromium), clears its timer in a
+`finally`, and throws an error naming the bound so a log alone is enough to diagnose the next
+occurrence. Shard 4 still passes (139.3 s instrumented). Pinned by two cases in
+`tests/shard-browser-suite.test.mjs` that fail on the pre-fix source (verified: 5 pass / 2 fail
+before, 7/7 after).
+
+### DEF-08 — The readiness generator understated two totals (fixed)
+
+`scripts/readiness_counts.py` named each Node suite by its **pass** count while the checklist
+row is read as *suite size*, so a suite that skips a case under one environment read smaller
+than it is: `workflow-injection-scan.test.mjs` skips two parsed-walk cases without PyYAML, which
+is exactly how CI runs it, so the row said 20 where the file declares 22. The Python row had
+the mirror problem: it added the four checklist-reading tests to the numerator but not to the
+stated total, so the row disagreed with `discover` (368 stated vs 378 collected) — and the
+gate that compares them, `test_the_python_total_in_the_report_matches_the_discovered_suite`,
+failed on `main`. `readiness_counts.py --check` was therefore red before this branch.
+
+**Fix.** A suite's size is what it declares (`pass + skipped + fail`, computed in
+`parse_node_output` and carried as `total`); the Python row states the collected total and
+counts every collected test that did not fail. `--write` then `--check` both pass, and the
+stale `FAIL (371/374)` row is now `PASS`.
+
+### DEF-09 — A CI-integrity test pinned one string and let its guard rot (fixed)
+
+`test_ci_workflow_integrity.py` asserted the literal string
+`"}, scenario, captureFailureScreenshot);"`. That string was the *old* shape of the shared
+wrapper — the one that had no deadline. Pinning it meant the deadline fix could not land without
+editing the test, which is correct, but the assertion also never checked that the behavioural
+guard it exists for (the scenario, not the world factory, is what gets bounded) was in place.
+It now asserts the wrapper call shape, the `boundedScenario` definition, the `Promise.race` and
+the named constant, so removing any one of them fails the gate.
+
+### TD-13 — Build-bound evidence must be re-generated whenever the page changes (process)
+
+`scripts/evidence_manifest.py` binds 9 artifacts to `index.html`'s exact sha256. The boot fix
+changes the page by +6,136 bytes, so every bound artifact went stale at once and the
+`evidence --check` step in `ci.yml` turned red — correctly. The manifest's own instructions say
+not to re-record a binding for an artifact that was not re-run, so each generator is being
+re-executed against the new page in this branch rather than re-bound: `perf_protocol`,
+`perf_trace_startup`, `perf_interaction_latency`, `perf_ab_*`, the a11y gate and the mutation
+matrix. The reason this is debt and not a one-off: the binding is all-or-nothing, so a
+one-character change to the shell invalidates nine independent measurements, including a 30-minute
+soak. That is the right *direction* (stale evidence must not pass) and the wrong *granularity*
+(a shell-only change does not alter the exam loader). Recorded for the B5 perf-budget work with a
+proposed narrower input digest (the module + data blocks the artifact actually exercised).

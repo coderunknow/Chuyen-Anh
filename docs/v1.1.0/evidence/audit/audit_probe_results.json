@@ -1,0 +1,80 @@
+{
+  "repository_head_note": "results recomputed from the working tree",
+  "index_html_bytes": 28280948,
+  "app_script_lines": 11436,
+  "cefr": {
+    "headwords": 8852,
+    "senses": 8928,
+    "evidence_counts": {
+      "source_supported": 3174,
+      "editorial_estimate": 1846,
+      "cross_validated": 1670,
+      "disputed": 2238
+    },
+    "cefr_counts": {
+      "B2": 2230,
+      "C2": 1188,
+      "C1": 1478,
+      "B1": 1930,
+      "A2": 1160,
+      "A1": 942
+    },
+    "needs_independent_validation": 1945,
+    "confidence_counts": {
+      "HIGH": 4844,
+      "MEDIUM": 4045,
+      "LOW": 39
+    }
+  },
+  "innerhtml_sites_in_app_script": 31,
+  "innerhtml_lines_with_interpolation_without_escape_on_same_line": 5,
+  "call_sites_createExamAttempt": [
+    555007
+  ],
+  "call_sites_examClockState": [
+    555036
+  ],
+  "call_sites_sanitizeExamAttempt": [
+    554967,
+    555032
+  ],
+  "exam_timer_definition_line": 555007,
+  "unit_test_references_examClockState": 3,
+  "learn_session_expiry_lines": [
+    556191,
+    556200
+  ],
+  "validateImportPayload_line": 551316,
+  "import_progress_loop_throws_before_id_filter": true,
+  "service_worker_registration_refs": 0,
+  "manifest_link_in_index_html": false,
+  "storage_keys": [
+    "chuyen-anh.badges.v1",
+    "chuyen-anh.cefr.v1",
+    "chuyen-anh.exam-history.v1",
+    "chuyen-anh.exam-results.v1",
+    "chuyen-anh.favorites.v1",
+    "chuyen-anh.flagged.v1",
+    "chuyen-anh.history.v1",
+    "chuyen-anh.language.v1",
+    "chuyen-anh.phrases.v1",
+    "chuyen-anh.prefs.v1",
+    "chuyen-anh.presentation.v1",
+    "chuyen-anh.progress.v1",
+    "chuyen-anh.streak.v1",
+    "chuyen-anh.study.v1",
+    "chuyen-anh.telemetry-consent.v1",
+    "chuyen-anh.telemetry.v1",
+    "chuyen-anh.theme.v1"
+  ],
+  "tests_load_app_from_inline_script": [
+    "tests/static-app.test.js",
+    "tests/critical-path-invariants.test.js",
+    "tests/exam-scoring.test.js"
+  ],
+  "import_repro_stdout": [
+    "clean -> accepted; progress keys: [ 'w1' ]",
+    "stale id, invalid state -> REJECTED: Tiến độ của từ removed_word không hợp lệ.",
+    "stale id, valid state -> accepted; progress keys: [ 'w1' ]"
+  ]
+}

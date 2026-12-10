@@ -64,6 +64,19 @@ reviews:
   path_filters:
     - "!docs/vocabulary-audit-dev5.json"
     - "!docs/vocabulary-300-counts.json"
+    # Generated measurement evidence. These files are re-emitted by scripts whose
+    # behaviour IS reviewed (scripts/perf_*.mjs, scripts/heap_snapshot_diff.mjs,
+    # tests/a11y-wcag22-gate.cjs), and each one is bound to a build sha256 by
+    # docs/evidence/MANIFEST.json, so a stale copy fails `evidence_manifest.py --check`
+    # rather than surviving review. Reviewing them line by line reviews a diff of
+    # numbers, not a decision. Counted on PR #105: this keeps a ~20-artifact
+    # measurement batch from consuming the 100-file review budget that the rest of
+    # the change needs (CodeRabbit refused PR #105 at 206 files).
+    - "!audit-evidence/**"
+    - "!docs/perf/ab/**"
+    - "!docs/perf/*.json"
+    - "!docs/phase-a/evidence/**"
+    - "!docs/evidence/MANIFEST.json"
     # CodeRabbit skips `**/*.tsv` by default (TSV is on its default ignored list),
     # so the seed tables under data/vocab-seed/ and data/phrase-seed/ would not be
     # reviewed even though nothing here excludes them. Repeating the default pattern

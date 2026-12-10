@@ -8,14 +8,37 @@ on:
     paths: &ci-paths
       - ".github/workflows/**"
       - "scripts/scan_workflow_injection.mjs"
-      - "scripts/perf_parse_benchmark.cjs"
-      - "scripts/mutation_audit_scripts.mjs"
-      - "scripts/mutation_cr_scrub.mjs"
-      - "scripts/mutation_lock.mjs"
+      # Phase A sources: the app is built from these into index.html, so a source-only
+      # change must run the stale-output and graph checks (they were not triggered before).
+      - "src/**"
+      - "scripts/build_app.py"
+      - "scripts/evidence_manifest.py"
+      - "docs/evidence/**"
+      - "scripts/sec01_interpolations.mjs"
+      - "tests/evidence_manifest_controls.py"
+      - "scripts/validate_module_graph.py"
+      - "scripts/check_app_modules.mjs"
+      - "scripts/graph_checks/**"
+      # The mutation runner is the harness the M-series evidence and the skip/stale checks depend
+      # on: changing it without re-running the checks would leave the evidence describing a
+      # harness that no longer exists. (Recorded as a CodeRabbit outside-diff finding on #103.)
+      - "scripts/mutation_critical_paths.mjs"
+      # The browser suite runner and its generated shards: a change here must trigger the job that
+      # runs the suites (including the A5 two-tab suite added in this batch), not only the static job.
+      - "tests/run-browser-suites.sh"
+      - "tests/.shards/**"
+      # Evidence generators and their outputs: a change here must re-run the manifest checks.
+      - "scripts/perf_protocol.mjs"
+      - "scripts/perf_trace_startup.mjs"
+      - "scripts/perf_exam_soak.mjs"
+      - "scripts/heap_snapshot_diff.mjs"
+      - "docs/perf/**"
+      - "docs/phase-a/evidence/**"
+      - "scripts/readiness_counts.py"
+      - "tests/**"
+      - "audit/v100/FINAL_READINESS_CHECKLIST.md"
+      - "docs/phase-a/sec01-innerhtml-register.json"
       - "index.html"
-      - "manifest.webmanifest"
-      - "service-worker.js"
-      - "assets/**"
       - "Learned_Vocabulary_List.md"
       - "Learned_Phrase_List.md"
       - "data/**"
@@ -154,6 +177,11 @@ jobs:
           python scripts/vocabulary_evidence_review.py --check
           python scripts/rc4_vocabulary_audit.py --check
           python scripts/audit_exam_provenance.py --check
+          python scripts/build_app.py --check
+          python3 scripts/evidence_manifest.py --check
+          python3 tests/evidence_manifest_controls.py
+          node scripts/check_app_modules.mjs
+          python3 scripts/graph_checks/module_graph_negative_controls.py
 
       - name: Run Python unit tests
         # The suite's own dependencies are declared in tests/requirements.txt
@@ -180,25 +208,31 @@ jobs:
       # (exam hash completeness + vocabulary structured pairs) whose regression
       # controls fail when the audited checks are removed.
       - name: Run static app logic, scoring and single-file tests
-        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs tests/embedded-data.test.cjs tests/mutation-lock.test.mjs tests/service-worker.test.cjs tests/storage-inventory.test.cjs
+        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-view-controller.test.mjs tests/learner-import.test.mjs tests/confetti.test.mjs tests/storage-fault-matrix.test.mjs tests/sec01-static-interpolations.test.mjs tests/critical-path-invariants.test.js tests/sec01-html-escaping.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs tests/app-initial-state.test.mjs tests/learner-stores.test.mjs tests/presentation-controller.test.mjs tests/shell-view.test.mjs tests/study-config-view.test.mjs tests/session-controller.test.mjs tests/learn-view.test.mjs tests/dashboard-view.test.mjs tests/search-view.test.mjs tests/phrase-view.test.mjs tests/settings-view.test.mjs tests/file-actions.test.mjs tests/app-composition.test.mjs tests/sec01-stem-leakage.test.mjs tests/storage-multitab-conflict.test.mjs tests/mutation-harness-controls.test.mjs tests/vocabulary_payload.test.mjs tests/page-data-block.test.mjs tests/exam-archive-tiers.test.mjs tests/exam-detail-loading.test.mjs tests/exam-paper-nav-order.test.mjs tests/exam-scored-counts.test.mjs tests/boot-recovery.test.mjs
 
-      - name: Run targeted mutation controls
-        # The mutation harnesses edit shared source fixtures; run serially in this
-        # one job, and the lock fails closed if another local audit overlaps.
+      # The readiness check runs the archive conversion suite with this same interpreter
+      # (`sys.executable`), so the exam pipeline's dependencies must be installed into it.
+      # Without them the archive suite fails and the count gate reports a false stale row.
+      - name: Install exam archive dependencies for the readiness check
+        run: python3 -m pip install --disable-pip-version-check --quiet -r scripts/exams/requirements.txt
+
+      # DEF-05: the readiness checklist quotes measured test counts. This fails the job when
+      # the checklist disagrees with a fresh run. It reruns the Node groups (about 90 s); the
+      # duplication is deliberate, so the count gate does not depend on another job's output.
+      # The readiness run executes every Node suite under CI=true, so the injection scanner's
+      # parsed-mode test needs the same pinned YAML parser as the scanner step above; without
+      # it that test throws (run 47339789452, checks job).
+      - name: Check readiness checklist counts (DEF-05)
         run: |
-          set +e
-          node scripts/mutation_audit_scripts.mjs 2>&1 | tee /tmp/mutation-audit.log
-          audit_status=${PIPESTATUS[0]}
-          if [ "$audit_status" -ne 0 ]; then
-            grep -Ei 'INFRA-FAILURE|LOAD-FAILURE|infrastructure failure|regression tests do not pass|regressions do not pass|control does not pass|mutant.*surviv|fixture missing|error:' /tmp/mutation-audit.log | tail -n 8 | sed -E 's/%/%25/g; s/\r/%0D/g; s/::/%3A%3A/g; s/^/::error title=Mutation audit diagnostic::/'
-            exit "$audit_status"
-          fi
-          node scripts/mutation_cr_scrub.mjs 2>&1 | tee /tmp/mutation-scrub.log
-          scrub_status=${PIPESTATUS[0]}
-          if [ "$scrub_status" -ne 0 ]; then
-            grep -Ei 'INFRA-FAILURE|LOAD-FAILURE|infrastructure failure|regression tests do not pass|regressions do not pass|control does not pass|mutant.*surviv|fixture missing|error:' /tmp/mutation-scrub.log | tail -n 8 | sed -E 's/%/%25/g; s/\r/%0D/g; s/::/%3A%3A/g; s/^/::error title=Mutation scrub diagnostic::/'
-            exit "$scrub_status"
-          fi
+          npm install --no-save --prefix "$RUNNER_TEMP/scanner-yaml" yaml@2.9.1
+          export NODE_PATH="$RUNNER_TEMP/scanner-yaml/node_modules"
+          python3 scripts/readiness_counts.py --check
+
+      # Targeted mutation matrix (scripts/mutation_critical_paths.mjs): each mutant is
+      # a real, uniquely-anchored edit to a critical path and must be killed by a
+      # named test. This is a curated matrix, not a whole-program mutation score.
+      - name: Mutation matrix on critical paths (scheduler, scoring, persistence, telemetry)
+        run: node scripts/mutation_critical_paths.mjs --json "${RUNNER_TEMP}/mutation-report.json"
 
       - name: Verify browser shard partition, failure capture and workflow-injection scanning
         run: |
@@ -210,13 +244,126 @@ jobs:
           npm install --no-save --prefix "$RUNNER_TEMP/scanner-yaml" yaml@2.9.1
           export NODE_PATH="$RUNNER_TEMP/scanner-yaml/node_modules"
           node scripts/shard_browser_suite.mjs --check
-          node --test tests/shard-browser-suite.test.mjs tests/fresh-world-failure.test.cjs tests/workflow-injection-scan.test.mjs
+          node --test tests/shard-browser-suite.test.mjs tests/fresh-world-failure.test.cjs tests/workflow-injection-scan.test.mjs tests/def04-install-log.test.mjs tests/heap-snapshot-diff.test.mjs tests/perf-ab-node-parse.test.mjs tests/perf-ab-page-boot.test.mjs tests/i18n-translation-cache.test.mjs
 
       # rc5/rc8: the ingestion endpoint is the only server-side code in the project,
       # so its contract (origins, size limits, stored fields, status codes, fail-closed salt)
       # is pinned by its own suite rather than by a live request.
       - name: Run telemetry endpoint contract tests
         run: node --trace-deprecation --test tests/telemetry-api.test.js tests/telemetry-entrypoint.test.js
+
+  # Blocking WCAG 2.2 AA gate for the core flows (learning, exam setup/execution,
+  # settings) in Classic and Modern, light and dark, plus 320 CSS px reflow,
+  # keyboard traversal, reduced motion and the 1.4.11 control-boundary contrast
+  # probe. The gate has no continue-on-error: any axe violation fails the job.
+  # It runs on chromium only: axe-core's results come from the DOM, not the
+  # engine, and the three-engine matrix already executes the functional suites.
+  # The positive control inside the gate makes a silent axe failure fail too.
+  accessibility:
+    name: accessibility (WCAG 2.2 AA gate)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node for the accessibility gate
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install the browser test harness (no production dependency)
+        run: npm install --no-save --package-lock=false playwright-core@1.55.1 axe-core@4.14.0
+
+      # Same install discipline as the browser matrix (DEF-04). The Chromium
+      # install failed in run 47510098403 after 37 s with no readable log, so
+      # the gate did not run. The step now restores the per-engine browser cache
+      # (same key as the browser matrix, so the Chromium binary is shared), is
+      # bounded to 5 minutes, and uploads its log on every outcome. No retry and
+      # no continue-on-error: a failed install fails this job.
+      - name: Restore Playwright browser cache (chromium)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.55.1-${{ runner.os }}-chromium
+
+      # Same resilience as the browser matrix below, and the same rule: the step bound must stay
+      # below the job limit (15 minutes here), or the job is cancelled instead of the step failing.
+      - name: Install Chromium for Playwright
+        timeout-minutes: 8
+        env:
+          INSTALL_LOG: ${{ runner.temp }}/install-a11y-chromium.log
+          INSTALL_ATTEMPTS: 2
+          INSTALL_ATTEMPT_SECONDS: 180
+        run: |
+          set -o pipefail
+          : > "$INSTALL_LOG"
+          installed=0
+          for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
+            echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=chromium job=a11y" >> "$INSTALL_LOG"
+            # No pipe, and -k for the kill grace. `timeout 135 npx ... | tee` does not bound this:
+            # the signal reaches npx, and the apt-get that --with-deps starts inherits the write end
+            # of the pipe and keeps it open, so the pipeline waits forever. Run 48107584148 (webkit
+            # shard 4) showed it - a 135-second attempt ran into the step's 6-minute bound and the
+            # step was killed at 6m13. The log is written to a file and printed after the loop, so
+            # nothing is lost without the pipe. Verified locally against a process that ignores TERM:
+            # the attempt is cut at INSTALL_ATTEMPT_SECONDS plus the 5-second kill grace.
+            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps chromium >> "$INSTALL_LOG" 2>&1; then
+              installed=1
+              break
+            fi
+            echo "install attempt $attempt failed or exceeded ${INSTALL_ATTEMPT_SECONDS}s" >> "$INSTALL_LOG"
+            sleep 5
+          done
+          cat "$INSTALL_LOG"
+          if [ "$installed" -ne 1 ]; then
+            echo "::error::could not install chromium in $INSTALL_ATTEMPTS attempts; see the install log artifact"
+            exit 1
+          fi
+          echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$INSTALL_LOG"
+      - name: Upload Chromium install log (accessibility)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-install-log-accessibility-chromium
+          path: ${{ runner.temp }}/install-a11y-chromium.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Run the WCAG 2.2 AA gate
+        env:
+          A11Y_REPORT_DIR: ${{ runner.temp }}/a11y-report
+        run: |
+          set -o pipefail
+          node -e "process.stdout.write(require('playwright-core').chromium.executablePath())" > /tmp/chromium-path
+          export BROWSER_ENGINE=chromium
+          export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
+          node tests/a11y-wcag22-gate.cjs 2>&1 | tee /tmp/a11y.log
+
+      - name: Upload the accessibility report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: a11y-wcag22-report
+          path: ${{ runner.temp }}/a11y-report
+          if-no-files-found: warn
+          retention-days: 14
+
+      # The boot-recovery browser cases need a real browser, and the `checks` job has none:
+      # it installs no playwright, so all four failure-injection cases skipped there while
+      # the static half passed - the suite looked green and proved only the markup (CodeRabbit,
+      # PR #107). They run here, where the same browser and the same resolve-the-binary
+      # sequence are already set up for the axe gate. Run in the same step order so a failure
+      # names which of the two gates broke.
+      - name: Run the boot-recovery browser cases
+        run: |
+          set -o pipefail
+          node -e "process.stdout.write(require('playwright-core').chromium.executablePath())" > /tmp/chromium-path
+          export BROWSER_ENGINE=chromium
+          export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
+          node tests/boot-recovery.test.mjs 2>&1 | tee /tmp/boot-recovery.log
 
   # Run five disjoint learning-suite regions on each engine. The generator's
   # exact-once partition check runs in `checks`; each matrix job regenerates the
@@ -251,8 +398,71 @@ jobs:
       - name: Install the browser test harness (no production dependency)
         run: npm install --no-save --package-lock=false playwright-core@1.55.1 axe-core@4.14.0
 
+      # DEF-04: the historical WebKit shard was cancelled inside this step. Its
+      # step ran for 9 min 5 s until the 9-minute job limit (run 47049796648), so
+      # no test ever started. Successful installs on the current code take 15-46 s
+      # for Chromium and Firefox and 28-92 s for WebKit (runs 47362778306 and
+      # 47342462759). The browser is therefore cached per engine (the 15 shards no
+      # longer each download it), and the install step has its own 5-minute bound,
+      # so a stall fails this step with its log uploaded instead of an unexplained
+      # cancellation. No retry, no continue-on-error, and the job limit is unchanged.
+      - name: Restore Playwright browser cache (${{ matrix.browser }})
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.55.1-${{ runner.os }}-${{ matrix.browser }}
+
+      # The install is the one step that depends on a network nobody here controls. Run 48094557066
+      # lost five shards (firefox 1 and 5, webkit 2 and 3, chromium 3) to this step hitting its
+      # 5-minute bound while the other ten installed in seconds; the tests never ran, so the run said
+      # nothing about the code. A slow download must not decide a verdict.
+      #
+      # The budget is derived from the job limit, not hand-tuned. The job is bounded at 9 minutes
+      # (below the 600-second runtime target), and a step bound at or above it is unreachable: the
+      # first version of this retry said 12 and the matrix was killed by the job limit instead, which
+      # is exactly the unexplained cancellation this is meant to remove. The installs measured in
+      # docs/phase-a/DEF04_INSTALL_TIMINGS.md take 15-92 s, so two attempts of 135 s leave room for
+      # the shard itself, and a second attempt only happens when the first failed.
       - name: Install ${{ matrix.browser }} for Playwright
-        run: npx --yes playwright@1.55.1 install --with-deps ${{ matrix.browser }}
+        timeout-minutes: 6
+        env:
+          INSTALL_LOG: ${{ runner.temp }}/install-${{ matrix.browser }}.log
+          INSTALL_ATTEMPTS: 2
+          INSTALL_ATTEMPT_SECONDS: 135
+        run: |
+          set -o pipefail
+          : > "$INSTALL_LOG"
+          installed=0
+          for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
+            echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=${{ matrix.browser }} part=${{ matrix.part }}" >> "$INSTALL_LOG"
+            # No pipe, and -k for the kill grace. `timeout 135 npx ... | tee` does not bound this:
+            # the signal reaches npx, and the apt-get that --with-deps starts inherits the write end
+            # of the pipe and keeps it open, so the pipeline waits forever. Run 48107584148 (webkit
+            # shard 4) showed it - a 135-second attempt ran into the step's 6-minute bound and the
+            # step was killed at 6m13. The log is written to a file and printed after the loop, so
+            # nothing is lost without the pipe. Verified locally against a process that ignores TERM:
+            # the attempt is cut at INSTALL_ATTEMPT_SECONDS plus the 5-second kill grace.
+            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps ${{ matrix.browser }} >> "$INSTALL_LOG" 2>&1; then
+              installed=1
+              break
+            fi
+            echo "install attempt $attempt failed or exceeded ${INSTALL_ATTEMPT_SECONDS}s" >> "$INSTALL_LOG"
+            sleep 5
+          done
+          cat "$INSTALL_LOG"
+          if [ "$installed" -ne 1 ]; then
+            echo "::error::could not install ${{ matrix.browser }} in $INSTALL_ATTEMPTS attempts; see the install log artifact"
+            exit 1
+          fi
+          echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$INSTALL_LOG"
+      - name: Upload install log (${{ matrix.browser }} part ${{ matrix.part }})
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-install-log-${{ matrix.browser }}-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/install-${{ matrix.browser }}.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Point the suites at Playwright's ${{ matrix.browser }}
         run: |
@@ -265,7 +475,7 @@ jobs:
       # were only 11-61 s; the learning suite was the critical path. Here the
       # learning assertions themselves are partitioned at checked scenario
       # boundaries, and the five shards run concurrently on independent runners.
-      # Part 5 also runs browser-exams.cjs, once per engine. Measurements and the
+      # Part 5 also runs browser-exams.cjs, browser-hostile-input.cjs, browser-exam-hostile.cjs, browser-sec01-learn-hostile.cjs, browser-sec01-ambiguous-hostile.cjs, browser-sec01-dashboard-hostile.cjs, browser-sec01-phrase-hostile.cjs, browser-sec01-match-hostile.cjs, browser-sec01-exam-error-hostile.cjs, browser-sec01-stem-option-hostile.cjs and browser-a5-two-tab-save.cjs, once per engine. Measurements and the
       # decision are recorded in audit-evidence/round9/actions/OPTIMIZATION_REPORT.md.
       #
       # Both suites write failure screenshots into a scratch directory that
@@ -281,10 +491,49 @@ jobs:
           bash tests/run-browser-suites.sh 2>&1 | tee /tmp/browser.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            grep -Ei 'PWA_FAILURE_STAGE|AssertionError|TimeoutError|timed out|Error:|expected|received|failed|not found' /tmp/browser.log | tail -n 8 | sed -E 's/%/%25/g; s/\r/%0D/g; s/::/%3A%3A/g; s/^/::error title=Browser failure diagnostic::/'
-            tail -n 3 /tmp/browser.log | sed -E 's/%/%25/g; s/\r/%0D/g; s/::/%3A%3A/g; s/^/::error title=Browser log tail::/'
-            exit "$status"
+            # Name the suite that was running when the shard failed. The tail alone can
+            # miss the suite header on an early failure, and the raw log artifact is not
+            # always reachable, so the job summary carries the name too.
+            failed_suite=$(grep '^---- ' /tmp/browser.log | tail -n 1)
+            # First failing assertion or thrown error: the cause, not only the suite name.
+            cause=$(grep -m1 -E 'AssertionError|Error:|Error \[|expect|Timeout ' /tmp/browser.log | cut -c1-500)
+            # The step SUCCEEDS from here; the failure is exported instead, so the job fails at
+            # the dedicated "Fail the shard" step below. Why: GitHub truncates a step's
+            # annotations to 10 per step, and emitting the cause plus a 60-line log tail meant
+            # the cause the CI reader needs was dropped (measured on run 47028583473 / job
+            # 143987549496, where the surviving annotations were the shard-partition banner and
+            # the assertion was gone). The diagnostic is therefore written ONCE to the job
+            # summary, which is not truncated, and the failure itself stays unambiguous.
+            {
+              echo "### Browser shard failed: ${{ matrix.browser }} part ${{ matrix.part }}"
+              echo ""
+              echo "**Failing suite (last started):** \`${failed_suite:-unknown}\`"
+              echo ""
+              echo "**Cause:**"
+              echo '```'
+              echo "${cause:-not captured; see the browser log artifact}"
+              echo '```'
+              echo ""
+              echo "<details><summary>Last 60 log lines</summary>"
+              echo ""
+              echo '```'
+              tail -n 60 /tmp/browser.log
+              echo '```'
+              echo ""
+              echo "</details>"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "BROWSER_FAILED=1" >> "$GITHUB_ENV"
+            echo "browser shard ${{ matrix.browser }} part ${{ matrix.part }} failed in ${failed_suite:-unknown}: ${cause:-cause not captured}"
+            exit 0
           fi
+
+      # The failure is raised here, in its own step, so nothing competes with it for the
+      # annotation budget and the run's red X still sits on a step whose name says what broke.
+      - name: Fail the shard (browser suite failed)
+        if: env.BROWSER_FAILED == '1'
+        run: |
+          echo "::error::browser (${{ matrix.browser }} part ${{ matrix.part }}) failed; the cause is in the job summary and the browser log artifact."
+          exit 1
 
       - name: Upload browser log (${{ matrix.browser }} part ${{ matrix.part }})
         if: always()

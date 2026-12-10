@@ -6,6 +6,327 @@
 - Harden the Pages release gate to verify all four runtime asset hashes; repair partial offline caches; register service-worker cache writes synchronously without delaying navigation; add mutation-audit serialization and browser/smoke regression coverage, including an in-session worker-update prompt regression.
 - **Local verification:** Python `unittest` discovers 365 tests: dependency-free run **356 pass, 9 skip** (PyYAML-dependent telemetry workflow gates); with `tests/requirements.txt` installed, **365/365 pass**. Exam archive conversion **5/5**; primary Node command after the additional regression tests **335/335**; telemetry **23/23**; workflow/shard scanner **31/31**; mutation audits **10/10 + 14/14**. The benchmark correction and comparison are documented with two order-reversed 21-round trials; size reduction is measured, no parse-speed gain is claimed.
 - **Hosted verification:** implementation/test head `397247771df7764431b3e1ddb0a43ce9d366aff4` passed Static checks, all 15 browser cells (Chromium/Firefox/WebKit, including the deterministic early-message update-prompt regression), and the Pages probe in runs `48512343763` / `48512343795`. The combined local Node suite passed **354/354**, Python passed **365/365** with declared test dependencies, archive conversion passed **5/5**, and the PWA race passed six consecutive local Chromium runs; removing the `updatefound` listener makes that regression fail as expected. All verified CodeRabbit threads are resolved; its current review check is skipped on this stacked PR. PR #108 remains open and draft; do not merge, change the release hold, tag, release, or deploy without authorization.
+## Unreleased — a boot that fails now says so, and the gates that missed it are fixed
+
+The page had no failure surface of its own. `createApp` replaces `#app`'s children only after the
+vocabulary has loaded, so any error thrown between the first module statement and `renderShell()`
+left the learner on `Đang tải kho từ vựng…` for as long as the tab stayed open: empty `#content`,
+a spinner, and a `console.error` nobody sees. The shell now carries a recovery panel *outside*
+`#app` — so application code cannot hide it — with a classic-script watcher that needs no module
+to run. `error`, `unhandledrejection` and a `chuyen-anh:boot-failed` event reveal it; a
+`chuyen-anh:boot-ready` event hides it; a 15 s stalled-boot timer catches a boot that neither
+finishes nor throws. The panel names the reason and links a reload. It reads no storage and
+carries no user data.
+
+Proven end to end rather than asserted: `tests/boot-recovery.test.mjs` injects three real failure
+classes and one stalled boot into the shipped page and drives them in a real browser — **0/8 on
+the pre-fix build, 8/8 after** at the 8-case revision that measurement used; the file is 10 cases today, 10/10 passing, with no environment variables needed. The fix also disclosed a
+real defect while it was being built: a benchmark candidate that emitted `export` into a classic
+script threw `SyntaxError: Unexpected token 'export'`, and the panel showed that message instead
+of a second silent splash.
+
+Four gate defects that let this class of failure through are fixed with it:
+
+- **A browser scenario had no time bound.** Shard 4 of run `47028583473` ended after 111 s while
+  a *passing* shard on the same commit takes 5 m 40 s — an early exit on one wait with no named
+  cause. Every fresh-world scenario now races a named `FRESH_WORLD_DEADLINE_MS` (120 s, ≈4× the
+  measured cost of the phase) and throws an error that says so. Shard 4 still passes (139.3 s).
+- **The readiness generator understated two totals.** It named each Node suite by its pass count
+  instead of its declared size, so `workflow-injection-scan.test.mjs` read 20 where it declares
+  22 (it skips two parsed-walk cases without PyYAML, which is how CI runs it), and the Python row
+  added four tests to its numerator but not to its stated total (368 vs 378 collected).
+  `readiness_counts.py --check` was red on `main`; it is green now.
+- **A CI-integrity test pinned a string and lost its guard.** It asserted the old wrapper call,
+  which is exactly the call that had no deadline. It now asserts the wrapper shape, the bounding
+  helper, the `Promise.race` and the named constant, so removing any one fails the gate.
+- **A browser suite declared its cases in a loop.** Four real browser cases were invisible to the
+  readiness row and total. They are declared one by one now and skip *with a reason*, never
+  silently, when no browser is present.
+
+The change costs 8,088 bytes (15,441,355 → 15,449,443) and does not measurably change boot time.
+That is measured, not assumed: a **paired boot A/B, 25 samples a side**, fresh browser per sample,
+the two builds alternated from a seeded coin, gave a cold median of 1203 → 1206 ms with a paired
+95% CI of **−29.8 … +117.6 ms**, and a warm reload of 1158 → 1191 ms with **−22.6 … +90.9 ms**. Both
+intervals contain zero, and each side was faster in roughly half the samples (9/25, 10/25).
+
+That run used a corrected generator. The first harness seeded an LCG with `state * 1103515245 +
+12345`, whose product exceeds 2^53 for any state above about 8.2 million; JavaScript rounds the low
+bits away and the sequence repeats after roughly 15.8k values, which is not a sound basis for a
+bootstrap interval (CodeRabbit, PR #107). It is now mulberry32 with `Math.imul`, the run was repeated
+on the fixed code, and the table above is that repetition - not the earlier numbers relabelled. The
+absolute level moved with the sandbox (1203 ms baseline here vs 1062 ms there, on a rebuilt 2-vCPU
+container); only the paired difference is meant to be compared, which is why it is measured in pairs.
+
+The paired harness exists because the single-build protocol cannot answer this: its `warmReady`
+moved between −0.9% and +10.3% across four runs of the *same page*. Two clean 10-run protocols are
+reported in `PHASE_A_EXIT_2026-12-09.md` with that spread visible rather than a chosen number.
+Retained heap is flat (57.5 MB), every budget reports `within`, and the three cold-process A/B
+harnesses read `node_parse` +1.36%, `page_boot` +6.25% and `exam_open` +8.34% — all three with
+`distinguishableFromNoise: false` (overlapping intervals). Those three are *not* the number to read
+for this change: they measure cold parse and cold open in a child process, where a 15.4 MB HTML file
+re-read from disk varies by a few percent run to run, and the shift changed direction between the two
+runs this branch recorded (−1.41/+1.44/−0.46 then +1.36/+6.25/+8.34) without any change to the code
+that path exercises. The paired browser measurement above is the one that answers the boot question.
+
+Every build-bound evidence artifact was re-generated against the new page rather than re-bound
+(the manifest's own rule), so the evidence gate is green with fresh measurements: mutation matrix
+**33/33 killed**, WCAG gate **27 states, 486 painted-pixel text runs, 0 failing**, and the perf
+artifacts above.
+
+The 30-minute exam soak took two attempts and both are on the record. The first **failed** on the
+final build with `page.waitForTimeout: Target page, context or browser has been closed`, an empty
+soak section and `pageErrors: []`; its cause was never established and it did not reproduce. The
+second completed 30 minutes on `b3688ed6…` (15,450,626 B): **1,601 cycles, 0 action failures, 0 page
+errors**, post-GC heap 30.53–33.46 MB over 31 samples, fitted slope **0.00 MB/min**, DOM 1,179–3,614,
+on a host that reports 2 vCPU / 3940 MB. The artifact bound by the manifest is the second run.
+
+## Unreleased — opening the exam tab no longer parses 10.7 MB to draw a list
+
+The exam tab renders 106 titles with years, provinces, units, quality flags and counts. To do that it
+parsed the whole archive: every transcript and every answer key, 10.7 MB of a 10.8 MB block, and 70.9%
+of the page. It held 16.1 MB of heap after parsing (measured, forced GC) and spent ~40-58 ms in
+`JSON.parse` and ~43 ms validating records the list never reads. A learner on a phone paid that on the
+first tap of the exam tab, every session.
+
+The page now ships a second, derived block — the same 106 records without `markdown` or `answerKey` —
+and the list parses that. Whole records are parsed only when a paper is opened. Measured on the
+shipped page, cold process per sample, builds alternated from a seeded coin, 31 samples a side:
+
+| | before | after | |
+|---|---|---|---|
+| exam tab open (extract, parse, load) | 139.41 ms | 56.67 ms | **−59.4%**, 95% CIs do not overlap |
+| JSON.parse of the archive block | 39.66 ms | 0.33 ms | −99.2% |
+| validate + load | 43.41 ms | 2.26 ms | −94.8% |
+| retained heap for the parsed archive | 52.7 MB | 37.0 MB | −29.8% |
+
+p95 157.92 → 65.07 ms. Four independent runs: −59.4%, −59.9%, −61.5%, −62.5%; the A/A control on the
+same harness shifted −1.6% with overlapping intervals. The list still shows the same 106 papers.
+
+The cost is stated rather than hidden: the page grows 123 KB (15,305,411 → 15,432,424 bytes, +0.8%,
+about 21 KB gzipped) to carry the catalogue block. That is a deliberate trade — 21 KB of transfer for
+~83 ms of parsing on every exam-tab open — and it is measured, not assumed.
+
+The split is only safe because it is proven. `tests/exam-archive-tiers.test.mjs` (10 cases) checks that
+the catalogue is the archive minus exactly those two fields, in the same order, that every field the
+list renders is present, that the catalogue block shipped in the page agrees record for record with the
+archive block it summarises, that the catalogue loader still rejects bad metadata, and that the full
+loader still enforces the transcript and answer-key checks the catalogue skips. One case reads the exam
+controller's source and fails if anything before the detail view loads whole records — the regression is
+one line, so a test that cannot fail on it is not a test. That guard was verified by reintroducing the
+old eager call: it failed, and passes again when reverted.
+
+The accessibility evidence (`docs/phase-a/evidence/a11y-wcag22-chromium.json`) now records which build
+its numbers describe instead of implying they describe the current one. It was not re-measured here
+because this sandbox cannot download a browser; the CI accessibility job measures the current build on
+every push.
+
+### What the browser suite caught that the unit tests did not
+
+The first CI run on this change went red on `browser (firefox shard 5)` and `browser (webkit shard 5)`
+(six further browser jobs failed earlier, at *installing* the browser from Playwright's CDN — a network
+problem, not this change). A second run, after a first fix, took out `chromium shard 5` too. Both
+failures had the same root cause as the change they broke:
+
+* `tests/browser-exam-hostile.cjs` plants a hostile `unitLabel`/`province` in `#exam-data` and asserts
+  the text appears on the exam card and in the province select. Both surfaces now render from
+  `#exam-catalogue`, so the payload never arrived and the assertion inspected a page where nothing
+  hostile had been placed. It failed on the *positive* check ("shown as text"); its inertness check
+  would have passed vacuously, which is the worse problem — the suite had stopped testing anything.
+* `tests/browser-sec01-exam-error-hostile.cjs` corrupts a record to force the loader's error panel and
+  then waits for `.exam-warning[role="alert"]`. Corrupting `#exam-data` alone left the *catalogue*
+  valid, so the list loaded fine and the panel never appeared: a 15 s timeout on all three engines.
+
+Every one of the eleven Node tier tests passed while both suites were broken, because they test the
+application and the application was correct. The fixtures were built on an assumption the change
+invalidated — a test that plants data is only a test if the data lands where the assertion looks.
+
+Both fixtures now mutate the block the view reads (`#exam-catalogue`, and the archive keeps the same
+change so the served page stays self-consistent). `tests/exam-archive-tiers.test.mjs` gained a case that
+reads each suite's source and fails if either rewrite disappears, or if the five paired field mutations
+stop being paired; it was verified to fail against the old fixtures and pass against the new ones.
+
+The reproduction is worth recording because the previous rounds ran the suites only in CI. A browser
+*can* be had in a minimal Linux sandbox from npm — `@sparticuz/chromium@133.0.0` ships a Chromium and an
+`al2023.tar.br` of the shared libraries it needs (Chromium 133.0.6943.0 launches once that is inflated
+and `LD_LIBRARY_PATH` points at it). With `playwright-core@1.55.1` and `axe-core@4.14.0` from the same
+registry, all twelve part-5 suites were then run locally against the shipped page and pass, and each
+negative control still fails. That is what turned these two guesses into a diagnosis.
+
+`tests/exam-detail-loading.test.mjs` (5 cases) also covers the view side that had no test at all: the
+detail view paints a loading placeholder before the records exist, a stale render does not overwrite a
+page the learner has navigated away from, and the list never needs `markdown`/`answerKey`. Both of its
+guards were verified by mutation — removing the post-`await` view check or the placeholder turns the
+corresponding case red.
+
+## Unreleased — the page is 36% smaller and boots 35% faster
+
+The vocabulary block carried, in every sense, a part of speech and gloss that repeated the headword,
+a confidence that its evidence already implied, and two provenance fields (`sources`, `rationale`,
+3.2 MB and 1.2 MB) that no runtime code has ever read. Those repetitions were 8.5 MB of an 11.4 MB
+block.
+
+The build now emits only what differs from the default, and the loader restores the rest. Measured on
+the shipped page, same machine, cold process per sample, builds alternated from a seeded coin, 31
+samples a side:
+
+| | before | after | |
+|---|---|---|---|
+| page bytes | 23,894,490 | 15,305,411 | **−8,589,079 (−35.9%)** |
+| vocabulary block | 11,398,831 | 2,920,195 | **−8,478,636 (−74.4%)** |
+| boot (extract + parse + boot) | 297.87 ms | 191.47 ms | **−35.7%**, 95% CIs do not overlap |
+| — extract the data blocks | 36.52 ms | 19.63 ms | −46.2% |
+| — JSON.parse all three blocks | 111.77 ms | 64.54 ms | −42.3% |
+| — boot over the vocabulary | 148.32 ms | 104.97 ms | −29.2% |
+
+Four independent runs of the total: −34.7%, −34.8%, −35.7%, −35.7%, all with non-overlapping
+intervals; the A/A control on the same harness shifted −2.35% with overlapping intervals, so the
+effect is roughly fifteen times the noise floor. The deck is identical (6,841 headwords) and every
+CEFR count matches the recorded v1.0.0 snapshot exactly.
+
+The trade is only safe because it is proven: `tests/vocabulary_payload.test.mjs` restores the embedded
+document through the shipped code and compares all 8,928 senses field for field against
+`data/vocabulary.json`, and it checks the field allow-list against the data rather than a memory of
+the schema — which is how it caught `needsIndependentValidation` being dropped (True for 64
+source-supported and 35 disputed senses, so it is not derivable from the evidence). A second case
+caught an empty `tags` list being dropped, and the runtime validator rejected the compacted payload
+until it honoured the same "absent means empty" rule the readers already used.
+
+The existing `perf_ab_node_parse.mjs` harness measured this change as neutral (+1%, intervals
+overlapping) because it parses only the inline app module and is blind to 94% of the page. That is
+now stated in its own output, and `scripts/perf_ab_page_boot.mjs` measures what a learner waits for.
+
+## Unreleased — hosted CI is green on the fixed tree
+
+Run **48217865431** on `4bd2114`: **17/17 jobs success**, the head that fixes the flaky A/A control
+(run 48201608732 had failed `checks` on a documentation-only commit for exactly that reason).
+
+Run **48195468673** on `2c85a71`: **17/17 jobs success**, with no cancelled job — the bounded install
+holds, and webkit shard 4, which had been killed at 6m13, passed in 5 minutes.
+
+Run **48077307491** on `12e350a`: **17/17 jobs success**, on the head that carries the browser-level
+partial-reset case. (The first attempt on that head, run 48074582356, was 15/17: webkit shards 1 and 4
+were *cancelled* after ten minutes, not failed, and the immediate re-run was fully green — runner
+contention, recorded rather than assumed.)
+
+Run **48059957697** on `4ec8984`: **17/17 jobs success** (`checks`, the accessibility gate, and all
+fifteen browser shards across chromium, firefox and webkit). The two preceding heads each failed only
+the `checks` job, and in both cases the failing command was `evidence_manifest.py --check`, not the
+vocabulary step it sits under: the input digest was hashing gitignored build products, so it could
+never match in a clean checkout. See D-06 and D-07 in the Phase A task register.
+
+- **The Playwright install retries.** Run 48094557066 lost five of fifteen browser shards to the install
+  step's five-minute bound while the other ten installed in seconds; the tests never ran. Each attempt now
+  has its own bound and the step retries twice before failing, so a slow download cannot decide a verdict.
+  Still no `continue-on-error` — exhausting the retries fails the step with a message. Two versions of this
+  fix were themselves bugs, both caught in CI and both now pinned by tests: a 12-minute step inside the
+  9-minute browser job (a slow install became a *cancelled* job, run 48101032113), and `timeout … | tee`,
+  which does not bound anything because the `apt-get` from `--with-deps` keeps the pipe open (run
+  48107584148). The install writes to a file with no pipe, and six mutants are caught.
+- **A flaky perf test, found by CI, fixed at the root.** The A/A control in the A/B harness asserted that
+  a file compared with itself never reports a separated interval. That flag is built for a 5% effect and
+  is not a test of equality: under CPU contention it separated 1 run in 12, and the flake reddened a CI run
+  on a documentation-only commit. Timing thresholds cannot fix it — an identical pair's median shift was
+  measured from 0.1% to 445% — so the control now asserts only the deterministic layer (sample counts, each
+  median inside its own interval, a 5× sanity band) and never a timing threshold. 0 failures in 40 runs
+  under three busy loops on two cores, where the timed versions failed 4–6 in 20.
+
+- **The interface text lookup is memoised.** It runs on every render, so the same labels were re-resolved
+  forever. Measured against the pre-change code: a short label is **87% faster**, and a pathological
+  40-sentence string with no rendering is no longer slower, because the not-translatable result is cached
+  with a sentinel. The cache is a 512-entry LRU: its input can be learner text, so it must not grow with
+  the life of the page.
+- **The readiness counter regenerates the browser shards before measuring them.** A stale
+  `tests/.shards/` (gitignored, generated) was recorded as a Node failure in the checklist three separate
+  times in this pass; the gaps were only 1–2 tests, so it read as a real regression rather than as a build
+  product. If the layout no longer matches its source, that is now raised instead of measured.
+
+The partial-reset fix is now pinned **end to end in a browser** as well as in unit tests: a page whose
+hard-word store refuses writes while the other stores accept them shows the failure toast naming
+`danh sách từ khó`, never the success toast, and the surviving value is still in storage when the
+assertion runs. Against the pre-fix build the same case times out waiting for that toast, because the
+old code showed the success one.
+
+Two benchmark questions were also settled rather than guessed:
+
+- **The `node` series of `perf_protocol.mjs` is a harness artefact.** It imports the app ten times in
+  one process, so sample 1 is ~40 ms and samples 2–10 are ~1.7 ms. Comparing two builds with two
+  invocations therefore measures machine drift: it reported +11.8% for a build 4,316 bytes larger,
+  then 5–10% "improvements" for the same pair in another session. `scripts/perf_ab_node_parse.mjs`
+  makes each sample a cold process, alternates the builds and reports a 95% interval; measured
+  **+0.96% at 31 samples, intervals overlapping, not distinguishable from noise**, with an A/A
+  control at +0.50%. The change is performance-neutral on that path.
+- **The memory result is reproduced on the shipping build.** A 30-minute soak of `8ec955d`'s build
+  (1,870 cycles, 0 failures, heap 42.53 → 40.00 MB, DOM 2,586 → 1,548 nodes) gives **−22.81 KB /
+  −1,478 objects** of JavaScript heap against **+3,357.29 KB / +93,723** native objects from minute 1
+  to minute 30: the same direction as the first soak, stronger.
+
+## Unreleased — bug fixes found by self-review, and the tests that now pin them
+
+Three real defects, each with a regression test that fails against the code that shipped before it.
+
+- **A partial reset was reported as a complete one.** `resetProgress` called `saveFlagged`,
+  `saveSeenBadges` and `savePhraseProgress` for their side effect and checked only `persist()`, which writes
+  five *different* storage keys. A quota refusal scoped to one of the three therefore produced "Đã xóa dữ liệu
+  học." (data deleted) while the hard-word list, the badges or the phrase progress were still on the device.
+  All four results are now checked together, and the failure message names the stores that survived (further
+  translated through a pattern scoped to that one sentence, because "huy hiệu" is also vocabulary ID 5776's
+  meaning and a global translation entry would rewrite dataset text — two static-app tests catch that).
+  Three new cases in `tests/file-actions.test.mjs`, two new mutation mutants (M34/M35, both killed).
+- **`heap_snapshot_diff.mjs` published truncated sums as heap totals.** The JavaScript/native split was
+  computed from the top-N display list, so the committed A3.2 figures were wrong (see the entry above). The
+  totals are now summed over every aggregated row, with an exhaustiveness assertion that the two halves
+  reproduce the overall object delta exactly, and `tests/heap-snapshot-diff.test.mjs` (7 cases) fails
+  against the old code.
+- **The mutation harness could not see `src/` mutants.** `copyWorkspace()` symlinked `src/` from the
+  repository, so a mutant applied only to `src/app/...` never reached the unit tests that import those modules,
+  and a bundle-only mutant was invisible to them. `src/` is copied, and a mutant may name a `source:` path so
+  the same edit lands on the module and on the bundle; both must contain the anchor exactly once.
+- **Two brittle assertions replaced.** A static-app test allowed exactly 120 characters between
+  `state.phraseProgress = {}` and its save (a comment inside the reset broke it); it now checks order within
+  the reset body. And the CI failure that this batch's predecessor left behind — a stale `inputsSha256` in the
+  evidence manifest, so `evidence_manifest.py --check` failed in CI while every other gate passed — is
+  regenerated.
+
+## Unreleased — Phase A memory investigation (A3.2) closed
+
+- **The "unexplained memory growth" finding is withdrawn as a defect and replaced by a measured result.**
+  Two independent 30-minute soaks on the final build (`cd259fef19f4…`, 23,888,551 B, 60 s samples, 1,743 and
+  1,920 cycles, 0 action failures, 0 page errors) keep post-GC heap at 39.21–42.41 MB and *end below where
+  they start* (42.31 → 39.82 MB). Global slope +0.0004 / −0.0007 MB/min; after a warm-up cut, +0.0138 to
+  +0.0169 MB/min, reported separately and never averaged into a flatness claim. Detached DOM falls 2,586 →
+  1,179 nodes and listeners 119 → 102 over the run.
+- **`scripts/heap_snapshot_diff.mjs` now separates JavaScript heap from native objects** (`jsHeapGrowth` /
+  `nativeGrowth`). This is what settles the question. The split is summed over **every** aggregated row,
+  never over the truncated display list:
+
+  | Window | JavaScript heap | Native (Chromium-mediated) |
+  | --- | ---: | ---: |
+  | minute 1 → 10 | −5.46 KB / −280 objects | +1,462.33 KB / +34,332 objects |
+  | minute 10 → 30 | +10.82 KB / −1,801 objects | +611.23 KB / +49,216 objects |
+  | **minute 1 → 30** | **+5.36 KB / −2,081 objects** | **+2,073.56 KB / +83,548 objects** |
+
+  A second, independent 30-minute soak on the build that ships this change (`6874ede8…`, 1,870 cycles, 0
+  failures, heap 42.53 → 40.00 MB) reproduces it and is stronger in the same direction: JS **−22.81 KB /
+  −1,478 objects**, native **+3,357.29 KB / +93,723 objects** over minutes 1 → 30.
+
+  So the JavaScript heap **shrinks in object count** across the whole run and moves by single-digit
+  kilobytes either way, while all of the growth is native. Top native growers are all `blink::MediaQuery*`,
+  32 B each. (`jsHeapGrowth` + `nativeGrowth` reconciles exactly with the run's total object delta of
+  +81,467, which is how the exhaustiveness of both totals is checked.)
+- **The earlier "46,366 detached nodes / 205 copies of the search shell" number is retracted.** It was
+  sampled without a forced GC before the snapshot, so it counted uncollected garbage. The current path calls
+  `HeapProfiler.collectGarbage` first; the same page then never exceeds ~65 detached nodes.
+- **`blink::MediaQuery*` is a harness artifact, not app memory.** It stays at 14 in the app across eight
+  controlled probes (`documents=1 nodes=2443 listeners=361` identical over 300 view switches), resets to 14
+  on reload, and the app creates no `<style>`/`<link>`/`insertRule`. Its mechanism inside Chromium is
+  recorded as an open **engine** question and is not claimed.
+- **CI failure reporting no longer loses its own cause.** GitHub keeps at most 10 annotations per step; the
+  old block emitted the cause plus a 60-line tail as 61 annotations. The cause and tail now go once into the
+  job summary, and a dedicated step raises the failure. The screenshot hook now writes a reason file instead
+  of exiting silently when no page opened.
+- **Shard generation is validated again.** `scripts/shard_browser_suite.mjs`'s hard-coded line anchors into
+  `tests/browser-learning.cjs` were re-derived after the screenshot-hook edit; all five shards regenerate,
+  pass `node --check`, and shard 5 was executed end to end (`SHARD 5/5 PASS`).
 
 ## v1.0.0 stable — PUBLISHED and DEPLOYED (2026-12-01)
 
@@ -219,6 +540,20 @@ This is still PR-only work: no merge, tag, release, or deployment. Cross-engine
 measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.md`.
 
 - **Current follow-up totals** (recounted on 2026-12-10). Python `unittest` **365 discovered**: dependency-free invocation **356 pass, 9 skipped** because PyYAML is absent for the telemetry-smoke YAML gates; after installing `tests/requirements.txt`, all **365 pass**. CI installs that requirement before discovery. Archive conversion **5/5 pass**. Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`27`) + `embedded-data.test.cjs` (`4`) + `mutation-lock.test.mjs` (`4`) + `service-worker.test.cjs` (`3`) = **354 pass / 0 fail** across configured Node commands (331 in the primary CI command + 23 telemetry tests).
+- **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **378 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
+- **Correction (Phase A, 2026-12-07, second pass).** Python `unittest discover` is still
+  **378 OK** (Node moved to **786 pass / 0 fail / 0 skipped**, per-suite totals in the generated
+  block of `audit/v100/FINAL_READINESS_CHECKLIST.md`). The Node total rose from 782 because
+  `tests/learner-stores.test.mjs` gained four cases: a single-store write made directly through the
+  same storage (theme, presentation, favourite, history, streak, progress) must not make the next
+  staged save report a conflict. Those cases pin a **data-loss regression that the browser sprint
+  caught in the A5 work**: the staged commit's baseline was only refreshed by `persist()`, so the
+  tab's own direct write looked like another tab's change, the next save was refused and the graded
+  answer was dropped. The baseline now lives on the live storage and is advanced by every write path
+  (`commitStagedWrites` and `writeJson`), and a genuine foreign write is still refused. Reproduction,
+  cause and the second defect found while proving it (phase 2 of the two-tab suite was vacuous) are
+  in `docs/phase-a/PHASE_A_REPORT.md` §33.4.
+- **Correction (Phase A, 2026-12-07).** The Python total above is read from `python3 scripts/readiness_counts.py --write`, which parses the discovery run, so it moved from `360` to `374` when the module-graph, build-determinism and mutation-harness suites were added (`tests/test_module_graph_is_dag.py` 6 cases, `tests/test_build_determinism.py` 8 cases), and to **378** when cases were added to `tests/test_ci_workflow_integrity.py` pinning that a failing browser shard keeps its cause (see `docs/phase-a/PHASE_A_STOP_AUDITS.md` SA-01 addendum). The Node figure in this paragraph covers the ten suites the paragraph names; it is not the total of every Node suite in the repository. The authoritative per-suite Node totals are the generated block in `audit/v100/FINAL_READINESS_CHECKLIST.md`.
 - **Focused closeout checks.** Provenance test **4/4**; audit-document count tests
   **5/5**; workflow-integrity tests **27/27**; exact-once/shard/lifecycle Node tests
   **9/9**; `rc4_vocabulary_audit.py --check` reports **8,852 rows, 0 in general

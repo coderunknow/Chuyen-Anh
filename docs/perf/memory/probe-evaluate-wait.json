@@ -1,0 +1,1 @@
+{"variant":"evaluate_wait","cycles":60,"baseHeapMb":27.18,"samples":[{"cycle":20,"heapAfterGcMb":27.93,"docNodes":30818,"listeners":4698},{"cycle":40,"heapAfterGcMb":28.25,"docNodes":59818,"listeners":9258},{"cycle":60,"heapAfterGcMb":28.57,"docNodes":88818,"listeners":13818}]}
