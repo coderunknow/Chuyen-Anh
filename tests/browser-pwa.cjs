@@ -56,7 +56,13 @@ async function main() {
         return;
       }
       if (relative === 'service-worker.js' && serveUpdatedWorker) {
-        body = Buffer.from(body.toString('utf8').replace('v1.1.0-dev1', 'v1.1.0-dev2'));
+        const source = body.toString('utf8');
+        const announcement = 'for (const client of clients) client.postMessage({ type: \'OFFLINE_UPDATE_READY\' });';
+        const updated = source
+          .replace('v1.1.0-dev1', 'v1.1.0-dev2')
+          .replace(announcement, `${announcement}\n      await new Promise(resolve => setTimeout(resolve, 1000));`);
+        if (updated === source) throw new Error('could not construct delayed in-session service-worker update');
+        body = Buffer.from(updated);
       }
       res.writeHead(200, {
         'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
@@ -86,6 +92,15 @@ async function main() {
         sessionSize: 10,
         exercises: { mc_en_vi: false, mc_vi_en: false, fill_vi: false, fill_en: false, cloze: false, match: false, flashcard: true }
       }));
+      window.__pwaUpdateMessageStates = [];
+      navigator.serviceWorker.addEventListener('message', async event => {
+        if (event.data?.type !== 'OFFLINE_UPDATE_READY') return;
+        const registration = await navigator.serviceWorker.getRegistration();
+        window.__pwaUpdateMessageStates.push({
+          waiting: registration?.waiting?.state || null,
+          installing: registration?.installing?.state || null
+        });
+      });
     });
     const origin = `http://127.0.0.1:${server.address().port}/preview/`;
     failureStage = 'online app navigation';
@@ -116,6 +131,7 @@ async function main() {
     assert.equal(cached.icon, true);
 
     failureStage = 'in-page update prompt for a worker discovered during this session';
+    await page.evaluate(() => { window.__pwaUpdateMessageStates.length = 0; });
     serveUpdatedWorker = true;
     const updatePrompt = page.waitForEvent('dialog', { timeout: 30000 });
     await page.evaluate(async () => {
@@ -125,6 +141,9 @@ async function main() {
     const dialog = await updatePrompt;
     assert.match(dialog.message(), /cập nhật/i, 'a newly installed worker prompts the open page to update');
     await dialog.dismiss();
+    const messageStates = await page.evaluate(() => window.__pwaUpdateMessageStates);
+    assert.ok(messageStates.some(state => state.waiting === null && state.installing === 'installing'),
+      `the early update message must arrive before the worker becomes waiting: ${JSON.stringify(messageStates)}`);
     const waitingUpdate = await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       return registration.waiting?.state || null;
