@@ -4,13 +4,24 @@
   "explicitGcBetweenSamples": true,
   "rounds": 21,
   "inputHtml": "index.html",
+  "inputCommit": "acf46f7571038364eb2fdefa8cf1aad2b8659100",
+  "benchmarkCommit": "acf46f7571038364eb2fdefa8cf1aad2b8659100",
+  "inputHtmlSha256": "d99764a8aa7cc68e9145200c462256e01c000618d434e6c0a19c640f84132b44",
+  "benchmarkScriptSha256": "014c01d180d568f751aa35e94cd42c5855505da6c2fc776076118c78143fb626",
   "indexHtmlBytes": 23824313,
+  "totalParseTimeDefinition": "sum of measured JSON.parse durations; forced GC and harness overhead excluded",
   "canonicalFiles": [
     "data/vocabulary.json",
     "data/phrases.json",
     "data/exam-answer-keys.json",
     "data/exam-curated-keys.json"
   ],
+  "canonicalFileSha256": {
+    "data/vocabulary.json": "11e08de7e8df623e7e8bb8d3d63bb5ea4fa033748880858e2b0e125d2d9dc412",
+    "data/phrases.json": "f653f2d4da3ae44c2be2dc72128d58c424197969a88b7f9c43f0c4a80346b50d",
+    "data/exam-answer-keys.json": "581ebd21f853e678bb1ca23e7cee37c93dd5c0fde3a25d81263012f5e9a6b430",
+    "data/exam-curated-keys.json": "53b5052c60dcf6c47cd7910a8342625bd58680d616766a47feff26c8ef0ab645"
+  },
   "embeddedBlocks": [
     "vocabulary-data",
     "phrase-data",
@@ -18,53 +29,99 @@
   ],
   "canonicalFileParseMs": {
     "canonical:data/vocabulary.json": {
-      "min": 53.731553,
-      "median": 56.663949,
-      "max": 63.906517
+      "min": 55.56755,
+      "median": 60.224786,
+      "max": 108.746815
     },
     "canonical:data/phrases.json": {
-      "min": 2.227011,
-      "median": 2.307424,
-      "max": 4.439435
+      "min": 2.261432,
+      "median": 2.405428,
+      "max": 6.503844
     },
     "canonical:data/exam-answer-keys.json": {
-      "min": 17.680645,
-      "median": 18.432207,
-      "max": 32.718714
+      "min": 17.967888,
+      "median": 18.539113,
+      "max": 43.271556
     },
     "canonical:data/exam-curated-keys.json": {
-      "min": 3.322903,
-      "median": 3.411674,
-      "max": 5.816559
+      "min": 3.456719,
+      "median": 3.537466,
+      "max": 7.686605
     }
   },
   "canonicalFilesTotalParseMs": {
-    "min": 88.32568,
-    "median": 95.504645,
-    "max": 114.55357
+    "min": 79.579281,
+    "median": 85.357233,
+    "max": 161.141371
   },
+  "canonicalRoundTotalParseMs": [
+    138.431048,
+    153.015758,
+    161.141371,
+    81.690939,
+    100.88728200000001,
+    101.59948700000001,
+    85.357233,
+    93.189871,
+    91.681434,
+    85.5849,
+    86.471782,
+    82.202941,
+    82.133781,
+    80.180289,
+    79.579281,
+    81.283425,
+    81.90360100000001,
+    115.51867100000001,
+    82.766665,
+    82.19006,
+    79.682894
+  ],
   "embeddedBlockParseMs": {
     "embedded:vocabulary-data": {
-      "min": 52.188112,
-      "median": 54.534623,
-      "max": 79.128362
+      "min": 53.410656,
+      "median": 57.875074,
+      "max": 104.100687
     },
     "embedded:phrase-data": {
-      "min": 2.142456,
-      "median": 2.253555,
-      "max": 3.139254
+      "min": 2.187245,
+      "median": 2.271595,
+      "max": 5.185214
     },
     "embedded:exam-data": {
-      "min": 32.505113,
-      "median": 33.769675,
-      "max": 46.153366
+      "min": 33.434623,
+      "median": 34.753822,
+      "max": 63.41546
     }
   },
   "embeddedBlocksTotalParseMs": {
-    "min": 94.828906,
-    "median": 101.782093,
-    "max": 126.115049
+    "min": 89.05320700000001,
+    "median": 94.989718,
+    "max": 172.701361
   },
+  "embeddedRoundTotalParseMs": [
+    172.701361,
+    155.000643,
+    141.407502,
+    100.77396999999999,
+    90.737102,
+    91.967066,
+    96.71284,
+    99.02466,
+    96.32445200000001,
+    95.71211199999999,
+    91.777762,
+    94.037436,
+    95.042132,
+    92.383813,
+    89.83215100000001,
+    100.912874,
+    93.430218,
+    94.989718,
+    93.913373,
+    94.289241,
+    89.05320700000001
+  ],
   "executionOrder": [
     {
       "round": 1,
