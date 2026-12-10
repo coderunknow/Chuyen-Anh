@@ -135,7 +135,7 @@ async function main() {
     });
     assert.equal(contentOutline.style === 'none' || contentOutline.width === '0px', true,
       `programmatic focus does not draw a frame around the whole page (outline ${JSON.stringify(contentOutline)})`);
-    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#17324d', 'the browser chrome uses the branded PWA theme color');
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#f5f7fb', 'the browser chrome starts in the light theme');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.themeChoice), 'system',
       'a fresh profile follows prefers-color-scheme until the learner chooses a theme');
     await page.setViewportSize({ width: 375, height: 812 });

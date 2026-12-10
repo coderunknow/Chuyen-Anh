@@ -108,11 +108,18 @@ class AuditDocumentCountTests(unittest.TestCase):
                            if "test_archive.py" in line and "unit tests" in line), None)
         self.assertIsNotNone(python_row, "the checklist must keep a Python test-suite row")
         unit = int(re.search(r"`(\d+)` unit tests", python_row).group(1))
+        skipped = int(re.search(r"`(\d+)` skip", python_row).group(1))
         archive = int(re.search(r"`(\d+)` conversion/archive tests", python_row).group(1))
-        python_total = int(re.search(r"PASS \((\d+)/(\d+)\)", python_row).group(1))
-        python_denominator = int(re.search(r"PASS \((\d+)/(\d+)\)", python_row).group(2))
-        self.assertEqual((unit + archive, unit + archive), (python_total, python_denominator),
-                         "the Python row's PASS total must be unit tests plus archive tests")
+        archive_pass = int(re.search(r"\(`(\d+)/(\d+)` pass\)", python_row).group(1))
+        archive_total = int(re.search(r"\(`(\d+)/(\d+)` pass\)", python_row).group(2))
+        status = re.search(r"PASS \((\d+)/(\d+)\)", python_row)
+        self.assertIsNotNone(status, "the Python row must record exact passed/collected totals")
+        python_total, python_denominator = map(int, status.groups())
+        self.assertEqual((unit - skipped + archive_pass, unit + archive_total),
+                         (python_total, python_denominator),
+                         "the Python PASS total must exclude skipped tests and include passing archive tests")
+        self.assertEqual(archive, archive_total,
+                         "the archive component count must match its reported pass denominator")
         node_row = next((line for line in checklist.splitlines() if "Node test suites" in line), None)
         self.assertIsNotNone(node_row, "the checklist must keep a Node test-suite row")
         counts = [int(c.replace(",", "")) for c in re.findall(r"`[\w.-]+` \(`([\d,]+)`\)", node_row)]
@@ -136,8 +143,8 @@ class AuditDocumentCountTests(unittest.TestCase):
                     if "test_archive.py" in line and "unit tests" in line), None)
         self.assertIsNotNone(row, "the checklist must keep a Python test-suite row")
         expected_python = int(re.search(r"`(\d+)` unit tests", row).group(1))
-        stated_python = re.search(r"`unittest` \*\*(\d+) OK\*\*", follow_up)
-        self.assertIsNotNone(stated_python, "the PR #86 follow-up section must state the Python total")
+        stated_python = re.search(r"`unittest` \*\*(\d+) discovered\*\*", follow_up)
+        self.assertIsNotNone(stated_python, "the PR #86 follow-up section must state the Python discovered total")
         self.assertEqual(expected_python, int(stated_python.group(1)),
                          "the PR #86 changelog states a Python total the checklist does not")
         node_line = next((line for line in follow_up.splitlines()

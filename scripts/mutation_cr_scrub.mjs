@@ -15,8 +15,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { acquireMutationLock } from './mutation_lock.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+acquireMutationLock('mutation_cr_scrub.mjs', { repositoryRoot: REPO });
 const SERVER = join(REPO, 'api', 'telemetry.js');
 const CLIENT = join(REPO, 'index.html');
 

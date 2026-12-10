@@ -79,6 +79,7 @@ def main() -> int:
             with urllib.request.urlopen(request, timeout=60) as response:
                 status = response.status
                 content_type = response.headers.get("content-type", "")
+                page_url = response.geturl()
                 body = response.read().decode("utf-8", "replace")
             break
         except urllib.error.HTTPError as error:
@@ -116,7 +117,7 @@ def main() -> int:
             ("service-worker.js", "javascript", "OFFLINE_UPDATE_READY"),
             ("assets/pwa-icon.svg", "image/svg+xml", "<svg"),
         ):
-            asset_url = urllib.parse.urljoin(site.rstrip("/") + "/", relative)
+            asset_url = urllib.parse.urljoin(page_url, relative)
             try:
                 with urllib.request.urlopen(asset_url, timeout=30) as asset_response:
                     asset_body = asset_response.read().decode("utf-8", "replace")

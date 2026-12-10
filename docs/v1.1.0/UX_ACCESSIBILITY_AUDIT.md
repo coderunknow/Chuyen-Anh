@@ -51,13 +51,13 @@ The user considers the existing UI unsatisfactory, **particularly examination pr
 | UX-03 | No dedicated, polished listening experience | `listening-audio-unavailable` flag; no embedded audio; transcript fallback only | Listening module incomplete (mandate priority) |
 | UX-04 | Favicon / `og:`/`twitter:` metadata not wired | branding/README: "NO favicon or meta wiring exists in index.html yet"; static-app test forbids `<link>` | Poor tab/bookmark/social identity; deferred, owner decision needed |
 | UX-05 | Animation/reduced-motion regressions possible | Historical: reduced-motion regressions reproduced and fixed | Motion-sensitivity a11y risk |
-| UX-06 | WCAG 2.2 AA not verified | No automated a11y release gate; axe used in browser suites but not as a gate | Compliance unknown |
+| UX-06 | WCAG 2.2 AA not verified | CI now gates configured browser flows with axe; manual and reference-device assessment remains incomplete | Compliance unknown |
 
 ---
 
 ## 3. Accessibility gap analysis (WCAG 2.2 AA)
 
-Method: document review of `index.html` markup/ARIA patterns plus the browser suites' axe usage. **Not** a full automated scan (no browser automation available in this sandbox for the current build); automated-only results are explicitly not claimed as compliance.
+Method: document review of `index.html` markup/ARIA patterns plus browser-suite axe checks. At the original audit baseline, no current-build browser run was available; the v1.1.0 implementation pass subsequently ran bundled Chromium E2E and axe checks on configured flows. This is still **not** a full manual or cross-device conformance assessment; automated results alone do not establish WCAG compliance.
 
 ### 3.1 WCAG 2.2 AA success criteria — status (assessed by inspection)
 

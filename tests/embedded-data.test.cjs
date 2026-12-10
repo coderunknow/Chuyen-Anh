@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
+const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -30,6 +31,20 @@ test('minified vocabulary and phrase blocks preserve canonical data exactly', ()
   }
 });
 
+test('benchmark reports three embedded blocks separately from canonical files', () => {
+  const script = path.join(ROOT, 'scripts/perf_parse_benchmark.cjs');
+  const run = spawnSync(process.execPath, [script, '--rounds', '1'], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  const result = JSON.parse(run.stdout);
+  assert.deepEqual(result.embeddedBlocks, ['vocabulary-data', 'phrase-data', 'exam-data']);
+  assert.deepEqual(Object.keys(result.embeddedBlockParseMs).sort(), [
+    'embedded:exam-data', 'embedded:phrase-data', 'embedded:vocabulary-data'
+  ]);
+  assert.ok(!result.embeddedBlocksTotalParseMs || result.embeddedBlocksTotalParseMs.median >= 0);
+  assert.equal(result.canonicalFiles.includes('data/exam-curated-keys.json'), true);
+  assert.equal(result.embeddedBlocks.includes('data/exam-curated-keys.json'), false);
+});
+
 test('PWA manifest and worker are scoped, versioned, and preserve the previous cache on failure', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   const worker = fs.readFileSync(path.join(ROOT, 'service-worker.js'), 'utf8');
@@ -44,9 +59,17 @@ test('PWA manifest and worker are scoped, versioned, and preserve the previous c
     'an update skips waiting only after explicit user acceptance');
   assert.match(worker, /const cached = await caches\.match\(appUrl\)/,
     'offline navigation falls back to the fully cached page');
+  assert.match(worker, /if \(await cache\.match\(url\)\) continue/,
+    'interrupted partial caches are repaired without replacing valid active entries');
+  assert.match(worker, /event\.waitUntil\(networkResponse\.then/,
+    'cache writes are registered synchronously and do not delay network responses');
   assert.match(app, /<link rel="manifest" href="\.\/manifest\.webmanifest">/);
   assert.match(app, /navigator\.serviceWorker\.register/);
+  assert.match(app, /registration\.addEventListener\('updatefound'/,
+    'updates discovered while the app is open are observed until installed');
   assert.match(app, /showOfflineSetupNotice/);
+  assert.match(app, /\[data-theme="dark"\] \.pwa-offline-notice button \{ color: #101a18; \}/);
+  assert.match(app, /html\[data-ui="modern"\]\[data-theme="dark"\] \.pwa-offline-notice button \{ color: #1b1913; \}/);
   assert.match(app, /Đã có bản cập nhật/);
   assert.match(worker, /OFFLINE_SETUP_FAILED/);
   assert.match(worker, /Thử tải lại/);

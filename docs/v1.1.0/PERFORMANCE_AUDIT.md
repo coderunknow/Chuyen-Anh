@@ -135,7 +135,7 @@ Phase A will establish a repeatable protocol so budgets are evidence-based, not 
 - `data/vocabulary.json` 15,759,348 B (8,852 entries); `data/phrases.json` 829,281 B (1,094 entries); `data/exam-answer-keys.json` 9,179,482 B (106 records).
 - Node parse baseline: vocabulary 146.7 ms, phrases 6.6 ms, exams 70.9 ms; combined heapUsed 80.1 MB / RSS 127.3 MB (measured on this checkout; Node only, not browser).
 - Historical browser figures: README.md (rc9 harness, Chromium 133) — marked historical, unverified current.
-- No browser automation available in this sandbox for current build (AGENTS_LOG.md precedent) — browser baseline is a Phase A to-measure item.
+- The baseline audit did not have a comparable browser-performance run. A bundled Chromium executable is now available for correctness E2E in this implementation pass, but no reference-device startup, RSS, or latency benchmark has been established; those remain Phase A measurements.
 - `DEPLOY_HOLD = v1.0.0`; `APP_VERSION = 'v1.0.0'` — unchanged by performance work.
 
 ---
@@ -148,31 +148,32 @@ The vocabulary and phrase JSON blocks in `index.html` were pretty-printed even t
 
 - **Frozen pre-change commit:** `c8f19fec3ba716415f1eda957eac69666b215e29`.
 - **Exact input:** pre-change HTML extracted from that commit (`git show <SHA>:index.html`); canonical data files at the same commit.
-- **Benchmark config:** `node scripts/perf_parse_benchmark.cjs --rounds 21 --html <baseline-index.html>` vs. same command without `--html` on the changed working tree; Node v22.22.3; serial JSON.parse; same four payloads; no concurrent benchmark process. Output includes min/median/max; all times are milliseconds. `scripts/perf_parse_benchmark.cjs` measures both canonical files and the embedded script payloads. It is a Node microbenchmark, not a browser startup or renderer-memory benchmark.
-- **Correctness:** `node scripts/verify_embedded_data.cjs` and `tests/static-app.test.js` compare parsed embedded vocabulary/phrases against canonical data; both deep-equal.
+- **Benchmark config:** `node --expose-gc scripts/perf_parse_benchmark.cjs --rounds 21 --html <baseline-index.html>` vs. same command on the candidate; Node v22.22.3; `global.gc()` before each measured parse; canonical and embedded groups alternate first on each round, with payload order reversed on alternating rounds; no concurrent benchmark process. All times are milliseconds. Canonical files (four) and actual embedded blocks (three) are reported in separate groups; the exam archive is named `embedded:exam-data` and is not incorrectly paired with the answer-key manifest file. This is a Node microbenchmark, not browser startup or renderer-memory performance.
+- **Correctness:** `node --test tests/embedded-data.test.cjs` deep-compares parsed embedded vocabulary and phrases with canonical data and verifies the app block set.
 
 | Metric | Baseline min / median / max | Changed min / median / max | Finding |
 |---|---:|---:|---|
-| `index.html` bytes (lower is better) | 28,279,108 | 23,820,264 | **−4,458,844 bytes (−15.77%)** |
-| Embedded combined parse time | 82.46 / 88.76 / 107.91 ms | 83.57 / 89.34 / 109.05 ms | No demonstrated improvement; medians are effectively unchanged and ranges overlap. Do not claim a parse-speed win. |
-| Embedded vocabulary parse | 49.07 / 53.09 / 70.53 ms | 46.96 / 52.39 / 68.09 ms | Small apparent median reduction, within run-to-run noise; not a validated gain. |
-| Embedded phrase parse | 2.21 / 2.28 / 3.88 ms | 2.16 / 2.24 / 3.53 ms | Too small/noisy to claim improvement. |
+| `index.html` bytes (lower is better) | 28,279,108 | 23,824,268 | **−4,454,840 bytes (−15.75%)** vs. baseline. |
+| Three embedded blocks, combined parse | 95.07 / 98.55 / 115.19 ms | 91.74 / 95.39 / 106.78 ms | Median −3.2%, but ranges overlap and order effects remain possible; treat as an unconfirmed signal, not a demonstrated performance win. |
+| `vocabulary-data` parse | 53.51 / 55.07 / 68.54 ms | 50.46 / 51.73 / 59.18 ms | Median lower, with overlapping ranges; no standalone speed claim. |
+| `phrase-data` parse | 2.27 / 2.32 / 2.96 ms | 2.17 / 2.21 / 2.58 ms | Small, noisy; no speed claim. |
+| `exam-data` parse | 31.12 / 32.24 / 47.17 ms | 30.91 / 32.39 / 36.52 ms | Median effectively unchanged; no speed claim. |
 
-**Interpretation:** the robust, directly measured improvement is the 15.77% reduction in HTML bytes, not parse time. No browser executable is available in the sandbox, so startup, browser memory, search latency, offline behavior, and reference-device performance are not measured here. The exact pre-change HTML at the frozen SHA is used for an identical-input A/B, avoiding the earlier historical measurements. This benchmark does not establish compression on the network or lower peak browser memory. The candidate was captured after the embed-only change and before the subsequent PWA markup/registration changes; therefore `23,820,264` bytes is the measured embed-only artifact, not a claim about the later full PWA worktree size.
+**Interpretation:** the directly measured improvement is the 15.75% reduction in the final candidate `index.html` byte size. Parse medians are modestly lower but the ranges overlap; no parse-speed gain is established. Bundled Chromium was available for offline correctness E2E, but no comparable reference-device startup, browser-memory, or search-latency benchmark was run. These samples use the exact pre-change HTML at the frozen SHA and a counterbalanced 21-round protocol; this does not establish network-compressed transfer or lower peak browser memory.
 
 **Reproduction:**
 
 ```sh
 BASELINE_SHA=c8f19fec3ba716415f1eda957eac69666b215e29
- git show "$BASELINE_SHA:index.html" > /tmp/baseline-index.html
- node scripts/perf_parse_benchmark.cjs --rounds 21 --html /tmp/baseline-index.html
- node scripts/perf_parse_benchmark.cjs --rounds 21
- node scripts/verify_embedded_data.cjs
+git show "$BASELINE_SHA:index.html" > /tmp/baseline-index.html
+node --expose-gc scripts/perf_parse_benchmark.cjs --rounds 21 --html /tmp/baseline-index.html
+node --expose-gc scripts/perf_parse_benchmark.cjs --rounds 21
+node --test tests/embedded-data.test.cjs
 ```
 
-The baseline SHA remains frozen until a later valid, comparable benchmark run becomes the new baseline; never compare against an older or differently configured result.
+For every latency metric the best observed baseline sample is the minimum (lower is better); minima, medians, and maxima are all retained above to avoid cherry-picking. The embedded parse ranges overlap, so the data do not establish a latency win. The baseline SHA remains frozen until a later valid, comparable benchmark run becomes the new baseline; never compare against an older or differently configured result.
 
-**Current worktree byte inventory after adding PWA support (direct `wc -c`, not a timing benchmark):** `index.html` 23,823,897 B; `manifest.webmanifest` 481 B; `service-worker.js` 4,567 B; `assets/pwa-icon.svg` 495 B; total 23,829,440 B. Against the frozen pre-change single `index.html` of 28,279,108 B, the final uncompressed set is 4,449,668 B (15.74%) smaller; this does not account for HTTP compression, transport, browser memory, or cache storage overhead.
+**Current worktree byte inventory after adding PWA support and review fixes (direct `wc -c`, not a timing benchmark):** `index.html` 23,824,268 B; `manifest.webmanifest` 481 B; `service-worker.js` 5,060 B; `assets/pwa-icon.svg` 495 B; total 23,830,304 B. Compared with the frozen pre-change `index.html` alone (28,279,108 B), the full current uncompressed set is 4,448,804 B (15.73%) smaller. This does not account for HTTP compression, transport, browser memory, or cache storage overhead.
 
 ---
 

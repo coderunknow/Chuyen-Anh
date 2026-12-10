@@ -94,11 +94,21 @@ class Fixture:
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):  # noqa: N802 - http.server API
-                if self.path == "/":
+                from urllib.parse import urlsplit
+                request_path = urlsplit(self.path).path
+                if request_path == "/redirect":
+                    self.send_response(302)
+                    self.send_header("Location", "/preview/index.html")
+                    self.end_headers()
+                    return
+                if request_path == "/" or request_path.endswith("/index.html"):
                     response, content_type = payload, "text/html; charset=utf-8"
                 else:
-                    response, content_type = assets.get(self.path, (b"not found", "text/plain"))
-                    if self.path not in assets:
+                    asset_name = "/" + request_path.rsplit("/", 1)[-1]
+                    if request_path.endswith("/assets/pwa-icon.svg"):
+                        asset_name = "/assets/pwa-icon.svg"
+                    response, content_type = assets.get(asset_name, (b"not found", "text/plain"))
+                    if asset_name not in assets:
                         self.send_response(404)
                         self.end_headers()
                         return
@@ -146,6 +156,14 @@ class PagesSmokeTest(unittest.TestCase):
             code, output = self.run_probe(url)
         self.assertEqual(code, 0, output)
         self.assertIn("pages probe passed", output)
+
+    def test_pwa_asset_urls_resolve_from_file_page_and_redirect_final_url(self):
+        with Fixture(modern_page(held_version())) as root:
+            for url in (root + "preview/index.html", root + "redirect"):
+                with self.subTest(url=url):
+                    code, output = self.run_probe(url)
+                    self.assertEqual(code, 0, output)
+                    self.assertIn("PASS PWA asset: service-worker.js", output)
 
     def test_the_rc4_page_fails_for_the_reasons_rc5_exists(self):
         with Fixture(masked_page(held_version())) as url:

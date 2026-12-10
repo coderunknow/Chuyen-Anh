@@ -1,120 +1,114 @@
-// Reproducible Node data-parse benchmark (Phase A3 measurement protocol).
-//
-// Measures JSON.parse wall-clock time and heap/RSS for the four embedded data
-// payloads, plus the byte size of index.html. This isolates data cost from
-// browser DOM/JS cost; it is NOT a browser measurement (see
-// docs/v1.1.0/PERFORMANCE_AUDIT.md §1.2). Browser measurements run in CI via
-// tests/speed-benchmark.cjs.
-//
-// Usage: node scripts/perf_parse_benchmark.cjs [--rounds N] [--json out.json]
-// Exit code is 0 on success; results are printed as JSON on stdout.
+// Reproducible Node JSON-parse microbenchmark; not browser startup or renderer memory.
+// Usage: node scripts/perf_parse_benchmark.cjs [--rounds N] [--html file] [--json out.json]
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const FILES = [
+const HTML_PATH = (() => {
+  const i = process.argv.indexOf('--html');
+  return i === -1 ? path.join(ROOT, 'index.html') : path.resolve(process.argv[i + 1]);
+})();
+const JSON_OUT = (() => {
+  const i = process.argv.indexOf('--json');
+  return i === -1 ? null : process.argv[i + 1];
+})();
+const roundsArg = Number(process.argv[process.argv.indexOf('--rounds') + 1]);
+const ROUNDS = process.argv.includes('--rounds') && Number.isInteger(roundsArg) && roundsArg > 0 ? roundsArg : 7;
+const CANONICAL_FILES = [
   'data/vocabulary.json',
   'data/phrases.json',
   'data/exam-answer-keys.json',
   'data/exam-curated-keys.json'
 ];
+const BLOCKS = [
+  ['vocabulary-data', 'embedded:vocabulary-data'],
+  ['phrase-data', 'embedded:phrase-data'],
+  ['exam-data', 'embedded:exam-data']
+];
 
-function argValue(name, fallback) {
-  const i = process.argv.indexOf(name);
-  if (i === -1) return fallback;
-  const v = Number(process.argv[i + 1]);
-  return Number.isInteger(v) && v >= 1 ? v : fallback;
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-const ROUNDS = argValue('--rounds', 7);
-const JSON_OUT = (() => {
-  const i = process.argv.indexOf('--json');
-  return i === -1 ? null : process.argv[i + 1];
-})();
-const HTML_PATH = (() => {
-  const i = process.argv.indexOf('--html');
-  return i === -1 ? path.join(ROOT, 'index.html') : path.resolve(process.argv[i + 1]);
-})();
-
-function median(xs) {
-  const s = [...xs].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-}
-
-function embeddedBlocks() {
-  // What the browser actually parses: the JSON inside the three
-  // <script type="application/json"> blocks of index.html.
+function embeddedPayloads() {
   const html = fs.readFileSync(HTML_PATH, 'utf8');
-  const out = {};
-  for (const [id, file] of [['vocabulary-data', FILES[0]], ['phrase-data', FILES[1]], ['exam-data', FILES[2]]]) {
-    const m = html.match(new RegExp(`<script\\s+id="${id}"[^>]*>([\\s\\S]*?)</script>`));
-    if (!m) throw new Error(`embedded block #${id} not found`);
-    out[file] = m[1];
+  return Object.fromEntries(BLOCKS.map(([id, key]) => {
+    const match = html.match(new RegExp(`<script\\s+id="${id}"[^>]*>([\\s\\S]*?)</script>`));
+    if (!match) throw new Error(`embedded block #${id} not found in ${HTML_PATH}`);
+    return [key, match[1]];
+  }));
+}
+
+function measureGroup(payloads, samples, round) {
+  const names = Object.keys(payloads);
+  const order = round % 2 === 0 ? names : [...names].reverse();
+  const start = process.hrtime.bigint();
+  for (const name of order) {
+    // `node --expose-gc` lets the protocol collect between samples so results
+    // represent parse work, not an unrelated collection triggered mid-sample.
+    if (global.gc) global.gc();
+    const before = process.hrtime.bigint();
+    JSON.parse(payloads[name]);
+    samples[name].push(Number(process.hrtime.bigint() - before) / 1e6);
   }
-  out[FILES[3]] = fs.readFileSync(path.join(ROOT, FILES[3]), 'utf8');
-  return out;
+  return {
+    totalMs: Number(process.hrtime.bigint() - start) / 1e6,
+    order
+  };
+}
+
+function summarize(values) {
+  return { min: Math.min(...values), median: median(values), max: Math.max(...values) };
 }
 
 function main() {
-  const raws = FILES.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8'));
-  const embedded = embeddedBlocks();
-  const sizes = Object.fromEntries(FILES.map((f, i) => [f, Buffer.byteLength(raws[i], 'utf8')]));
-  const perFile = Object.fromEntries(FILES.map(f => [f, []]));
-  const perEmbedded = Object.fromEntries(FILES.map(f => [f, []]));
-  const totals = [];
+  const canonicalPayloads = Object.fromEntries(CANONICAL_FILES.map(file => [
+    `canonical:${file}`,
+    fs.readFileSync(path.join(ROOT, file), 'utf8')
+  ]));
+  const embedded = embeddedPayloads();
+  const canonicalSamples = Object.fromEntries(Object.keys(canonicalPayloads).map(key => [key, []]));
+  const embeddedSamples = Object.fromEntries(Object.keys(embedded).map(key => [key, []]));
+  const canonicalTotals = [];
   const embeddedTotals = [];
-  const heaps = [];
-  const rss = [];
+  const orders = [];
 
-  for (let r = 0; r < ROUNDS; r++) {
-    const t0 = process.hrtime.bigint();
-    for (let i = 0; i < FILES.length; i++) {
-      const s = process.hrtime.bigint();
-      JSON.parse(raws[i]);
-      const e = process.hrtime.bigint();
-      perFile[FILES[i]].push(Number(e - s) / 1e6);
+  for (let round = 0; round < ROUNDS; round += 1) {
+    // Alternate group order to reduce systematic warm-up/order bias. Within
+    // each group, key order also alternates; retain it for reproducibility.
+    const sequence = round % 2 === 0 ? ['canonical', 'embedded'] : ['embedded', 'canonical'];
+    const row = { round: round + 1, groupOrder: sequence };
+    for (const group of sequence) {
+      const result = group === 'canonical'
+        ? measureGroup(canonicalPayloads, canonicalSamples, round)
+        : measureGroup(embedded, embeddedSamples, round);
+      (group === 'canonical' ? canonicalTotals : embeddedTotals).push(result.totalMs);
+      row[`${group}PayloadOrder`] = result.order;
     }
-    totals.push(Number(process.hrtime.bigint() - t0) / 1e6);
-
-    const e0 = process.hrtime.bigint();
-    for (const f of FILES) {
-      const s = process.hrtime.bigint();
-      JSON.parse(embedded[f]);
-      const e = process.hrtime.bigint();
-      perEmbedded[f].push(Number(e - s) / 1e6);
-    }
-    embeddedTotals.push(Number(process.hrtime.bigint() - e0) / 1e6);
-
-    heaps.push(process.memoryUsage().heapUsed / 1048576);
-    rss.push(process.memoryUsage().rss / 1048576);
+    orders.push(row);
   }
-
-  const summarize = xs => ({
-    min: Math.min(...xs),
-    median: median(xs),
-    max: Math.max(...xs)
-  });
 
   const result = {
     tool: 'scripts/perf_parse_benchmark.cjs',
+    node: process.version,
+    explicitGcBetweenSamples: typeof global.gc === 'function',
     rounds: ROUNDS,
+    inputHtml: path.relative(ROOT, HTML_PATH) || path.basename(HTML_PATH),
     indexHtmlBytes: fs.statSync(HTML_PATH).size,
-    htmlInput: path.relative(ROOT, HTML_PATH) || path.basename(HTML_PATH),
-    fileBytes: sizes,
-    parseMs: Object.fromEntries(FILES.map(f => [f, summarize(perFile[f])])),
-    totalParseMs: summarize(totals),
-    embeddedParseMs: Object.fromEntries(FILES.map(f => [f, summarize(perEmbedded[f])])),
-    embeddedTotalParseMs: summarize(embeddedTotals),
-    heapUsedMB: summarize(heaps),
-    rssMB: summarize(rss)
+    canonicalFiles: CANONICAL_FILES,
+    embeddedBlocks: BLOCKS.map(([id]) => id),
+    canonicalFileParseMs: Object.fromEntries(Object.entries(canonicalSamples).map(([key, values]) => [key, summarize(values)])),
+    canonicalFilesTotalParseMs: summarize(canonicalTotals),
+    embeddedBlockParseMs: Object.fromEntries(Object.entries(embeddedSamples).map(([key, values]) => [key, summarize(values)])),
+    embeddedBlocksTotalParseMs: summarize(embeddedTotals),
+    executionOrder: orders
   };
 
-  if (JSON_OUT) {
-    fs.writeFileSync(path.resolve(JSON_OUT), JSON.stringify(result, null, 2) + '\n');
-  }
+  if (JSON_OUT) fs.writeFileSync(path.resolve(JSON_OUT), JSON.stringify(result, null, 2) + '\n');
   console.log(JSON.stringify(result, null, 2));
 }
 

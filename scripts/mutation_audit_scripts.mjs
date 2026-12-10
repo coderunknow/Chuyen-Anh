@@ -23,8 +23,10 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { acquireMutationLock } from './mutation_lock.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+acquireMutationLock('mutation_audit_scripts.mjs', { repositoryRoot: REPO });
 const EXAM = join(REPO, 'scripts', 'independent_exam_audit.mjs');
 const VOCAB = join(REPO, 'scripts', 'independent_vocab_deep_audit.mjs');
 const WIS_TEST = join(REPO, 'tests', 'workflow-injection-scan.test.mjs');
@@ -49,7 +51,16 @@ function runTest(testFile, namePattern, env) {
       && error.killed !== true && !error.signal;
     if (!completedFailure) return 'infra';
     const output = `${error.stdout || ''}${error.stderr || ''}`;
-    return LOAD_FAILURE.test(output) ? 'syntax' : 'failed';
+    if (LOAD_FAILURE.test(output)) {
+      // A load-failure classification is inconclusive, not a mutant kill. Keep
+      // the matching output visible: otherwise a broad false positive (or a
+      // genuine parse/import defect) cannot be diagnosed from the summary.
+      const lines = output.split(/\r?\n/);
+      const index = lines.findIndex(line => LOAD_FAILURE.test(line));
+      console.error(`load-failure diagnostic (${testFile}):\n${lines.slice(Math.max(0, index - 3), index + 8).join('\n')}`);
+      return 'syntax';
+    }
+    return 'failed';
   }
 }
 

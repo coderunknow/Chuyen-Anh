@@ -1729,6 +1729,8 @@ html[data-ui="modern"] .ui-switch-option, html[data-ui="modern"] .seg { transiti
     }
     .pwa-offline-notice button { flex: 0 0 auto; min-height: 44px; padding: .55rem .9rem; border: 0; border-radius: 10px; background: var(--primary); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
     .pwa-offline-notice button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+    [data-theme="dark"] .pwa-offline-notice button { color: #101a18; }
+    html[data-ui="modern"][data-theme="dark"] .pwa-offline-notice button { color: #1b1913; }
     @media (max-width: 520px) { .pwa-offline-notice { align-items: stretch; flex-direction: column; } }
   </style>
 </head>
@@ -13219,10 +13221,15 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location
         if (event.data?.type === 'OFFLINE_UPDATE_READY') offerUpdate(registration.waiting);
         if (event.data?.type === 'OFFLINE_SETUP_FAILED') showOfflineSetupNotice();
       });
+      const watchInstalling = worker => {
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed') offerUpdate(registration.waiting);
+        });
+      };
+      registration.addEventListener('updatefound', () => watchInstalling(registration.installing));
+      watchInstalling(registration.installing);
       if (registration.waiting) offerUpdate(registration.waiting);
-      registration.installing?.addEventListener('statechange', event => {
-        if (event.target.state === 'installed') offerUpdate(registration.waiting);
-      });
     })
     .catch(error => {
       showOfflineSetupNotice();

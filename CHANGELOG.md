@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0 implementation candidate — PR #108 (2026-12-10)
+
+- Compact embedded vocabulary/phrase JSON; canonical source files are unchanged. At the frozen A/B baseline (`c8f19fec3ba716415f1eda957eac69666b215e29`, Node v22.22.3, 21 counterbalanced `--expose-gc` rounds), candidate HTML is **15.75% smaller** (28,279,108 → 23,824,268 bytes). Parse-time ranges overlap, so no speed improvement is claimed. Full methodology and per-block results: [`docs/v1.1.0/PERFORMANCE_AUDIT.md`](docs/v1.1.0/PERFORMANCE_AUDIT.md).
+- Harden the Pages release gate to verify all four runtime asset hashes; repair partial offline caches; register service-worker cache writes synchronously without delaying navigation; add mutation-audit serialization and browser/smoke regression coverage.
+- **Local verification:** Python 364 discovered (355 pass, 9 skipped with declared CI dependencies); archive conversion 5/5; primary Node command 328/328; telemetry 23/23; workflow/shard scanner 31/31; mutation audits 10/10 + 14/14; bundled Chromium learning shards 1–5, exam suite, and offline PWA suite pass.
+- **Not yet release-ready:** changes are awaiting push and a fresh hosted run. The previous hosted run was against `908ce0b` and failed six browser cells (shards 1 and 5 on Chromium, Firefox, and WebKit); its logs could not be retrieved. No merge, release, tag, or deployment is claimed.
+
 ## v1.0.0 stable — PUBLISHED and DEPLOYED (2026-12-01)
 
 `v1.0.0` is released and live. Full evidence: [`audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md`](audit/v100/stable-rebuild/CUTOVER_EVIDENCE.md).
@@ -211,7 +218,7 @@ with `PART` unset still runs the complete unsharded learning suite followed by e
 This is still PR-only work: no merge, tag, release, or deployment. Cross-engine
 measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.md`.
 
-- **Current follow-up totals** (recounted on 2026-12-10). Python `unittest` **362 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`) + `embedded-data.test.cjs` (`3`) = **345 pass / 0 fail** (configured CI node command: 322/322 pass; telemetry suites add 23).
+- **Current follow-up totals** (recounted on 2026-12-10). Python `unittest` **364 discovered** (355 pass, 9 telemetry-smoke gate tests skipped on a fresh checkout until `tests/requirements.txt` is installed; CI installs it); archive conversion **5/5 pass**. Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`) + `embedded-data.test.cjs` (`4`) + `mutation-lock.test.mjs` (`2`) + `service-worker.test.cjs` (`3`) = **351 pass / 0 fail** across the configured Node commands (328 in the primary CI command + 23 telemetry tests).
 - **Focused closeout checks.** Provenance test **4/4**; audit-document count tests
   **5/5**; workflow-integrity tests **27/27**; exact-once/shard/lifecycle Node tests
   **9/9**; `rc4_vocabulary_audit.py --check` reports **8,852 rows, 0 in general

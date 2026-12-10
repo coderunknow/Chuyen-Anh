@@ -18,22 +18,16 @@ self.addEventListener('install', event => {
       cacheStateKnown = true;
       const cache = await caches.open(CACHE_NAME);
       const required = [appUrl, manifestUrl, iconUrl];
-      if (cacheAlreadyActive) {
-        // A same-version worker replacement must not overwrite the cache used
-        // by the active worker before its install is known to have succeeded.
-        for (const url of required) {
-          if (!await cache.match(url)) throw new Error(`Existing offline cache is incomplete: ${url}`);
+      // Reuse verified entries and repair any partial cache left by an
+      // interrupted installation. Filling missing keys cannot invalidate the
+      // active worker's entries; failed retries leave them intact for next time.
+      for (const url of required) {
+        if (await cache.match(url)) continue;
+        const response = await fetch(new Request(url, { cache: 'reload' }));
+        if (!response.ok || response.type === 'opaque') {
+          throw new Error(`Offline preload failed for ${url}: HTTP ${response.status}`);
         }
-      } else {
-        // The standalone page is large; preload once. Quota/network failures
-        // reject install, leaving every previously active version untouched.
-        for (const url of required) {
-          const response = await fetch(new Request(url, { cache: 'reload' }));
-          if (!response.ok || response.type === 'opaque') {
-            throw new Error(`Offline preload failed for ${url}: HTTP ${response.status}`);
-          }
-          await cache.put(url, response);
-        }
+        await cache.put(url, response);
       }
       const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of clients) client.postMessage({ type: 'OFFLINE_UPDATE_READY' });
@@ -74,10 +68,28 @@ self.addEventListener('fetch', event => {
   // the offline fallback; only successful same-origin responses replace it.
   if (request.mode === 'navigate') {
     if (url.href !== scopeUrl.href && url.href !== appUrl) return;
-    event.respondWith((async () => {
-      let response;
+    const networkResponse = Promise.resolve().then(() => fetch(request));
+    // Register the lifetime extension synchronously, before the fetch event
+    // listener returns. Cache persistence remains independent of respondWith,
+    // so a slow Cache.put cannot delay the page's network response.
+    event.waitUntil(networkResponse.then(async response => {
+      if (!response.ok || response.type === 'opaque') return;
       try {
-        response = await fetch(request);
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(appUrl, response.clone());
+      } catch {
+        // A full cache must not make the online page fail or fall back to a
+        // stale version. Keep serving the network response; let the page tell
+        // the learner offline refresh could not be saved.
+        try {
+          const client = await self.clients.get(event.clientId);
+          client?.postMessage({ type: 'OFFLINE_SETUP_FAILED' });
+        } catch {}
+      }
+    }, () => {}));
+    event.respondWith((async () => {
+      try {
+        return await networkResponse;
       } catch {
         const cached = await caches.match(appUrl);
         if (cached) return cached;
@@ -86,21 +98,6 @@ self.addEventListener('fetch', event => {
           headers: { 'Content-Type': 'text/html; charset=utf-8' }
         });
       }
-      if (response.ok && response.type !== 'opaque') {
-        try {
-          const cache = await caches.open(CACHE_NAME);
-          await cache.put(appUrl, response.clone());
-        } catch {
-          // A full cache must not make the online page fail or fall back to a
-          // stale version. Keep serving the network response; let the page tell
-          // the learner offline refresh could not be saved.
-          try {
-            const client = await self.clients.get(event.clientId);
-            client?.postMessage({ type: 'OFFLINE_SETUP_FAILED' });
-          } catch {}
-        }
-      }
-      return response;
     })());
     return;
   }

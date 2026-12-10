@@ -7,7 +7,7 @@
 **Current stable release:** `v1.0.0` — tag `ed5057472f0f9a92e087db61617ba5f359f1ca08` → commit `d9731a2`, published as stable GitHub Release #463461055 (2026-11-30), deployed to GitHub Pages (deployment `8185529764`), live at `https://coderunknow.github.io/Chuyen-Anh/`
 **Working tree:** clean; only `docs/v1.1.0/` modified relative to `main`
 
-**Status of this document:** Phase 1 planning only. **No production code, data, tag, release, or deployment is changed by this document.** PR #102 is **merge-ready but intentionally unmerged** until the user explicitly approves the roadmap.
+**Document origin:** Phase 1 planning package, delivered on PR #102. Its planning-only status and baseline tables below are historical snapshots; implementation is now proceeding on stacked PR #108 (`arena/d87cffde-chuyen-anh`). The roadmap itself authorizes no release, tag, or production deployment.
 
 ---
 
@@ -35,12 +35,12 @@ The package lives in `docs/v1.1.0/` and cross-links rather than duplicating cont
 
 ## 2. Readiness levels (planning vs. implementation vs. release)
 
-This document establishes **planning readiness** only. Three distinct readiness levels are used throughout the roadmap so that a documentation-only PR is not held to production implementation standards:
+The roadmap package establishes **planning readiness**; implementation and release readiness are tracked separately and may progress via later PRs. The readiness levels below distinguish those states:
 
 | Readiness level | Meaning | What this PR provides |
 |---|---|---|
 | **Planning readiness** | Documentation is complete, consistent, evidence-backed, and implementation-ready. | ✅ Provided by this PR (#102). |
-| **Implementation readiness** | Production changes for a phase have passed their phase gate (tests green, behavior verified). | Not yet; gated on user approval of this roadmap. |
+| **Implementation readiness** | Production changes for a phase have passed their phase gate (tests green, behavior verified). | In progress on PR #108; Phase A/B items and hosted cross-browser checks remain open. |
 | **Release readiness** | The complete v1.1.0 product satisfies all release-critical acceptance criteria across all phases. | Not yet; requires Phases A–E implementation and verification. |
 
 **Consequence:** This documentation PR does **not** require APK/AAB builds, `.exe` builds, WCAG 2.2 AA sign-off, completed content audits, or any production implementation to be merge-ready as a *planning* artifact. Those are implementation/release gates for later phases.
@@ -366,9 +366,11 @@ Phase A (reliability foundation)
 
 ## Implementation tracking — 2026-12-10 (work in progress)
 
-This section supersedes the planning-only status above for current implementation work; the original baseline/evidence tables remain historical snapshots.
+This status supersedes the planning-only state above; the original baseline/evidence tables remain historical snapshots.
 
-- **Phase A progress:** minified embedded vocabulary/phrase JSON and added canonical-data regression tests; added a Node parse benchmark and a frozen, comparable pre-change measurement in `PERFORMANCE_AUDIT.md`; refreshed generated vocabulary payload-byte evidence; added an embedded-data test to CI/deploy; extended axe runs to WCAG 2.2 AA; added PWA/asset checks to Pages smoke. Latest local results: Python 362/362 pass (9 skipped); configured Node CI command 322/322 pass; focused CI-workflow/deploy/Pages tests 41/41 pass; data/embed checks pass. Browser/E2E has not yet run locally (no browser executable/Playwright installation); CI result remains pending.
-- **Phase B progress:** manifest, SVG icon, service worker, explicit update-consent prompt, cache cleanup/versioning, quota/failure cleanup, network-first navigation and cached offline fallback are implemented. The deploy artifact now stages the support files and a browser offline-launch test is included in the three-engine suite. Until that CI/browser test passes, Phase B offline acceptance is **not closed**. The larger UX redesign of learn/exam/settings and the manual accessibility checks are still open.
+- **Phase A progress:** compacted embedded vocabulary/phrase payloads and added canonical-data regressions; added a frozen, counterbalanced Node parse benchmark; introduced a serialized mutation-audit lock and wired mutation controls into CI; repaired release-gate asset identity, redirect-aware smoke URL handling, theme/update assertions, and diagnostics wording. Full local Python discovery with CI dependencies: **364/364 discovered, 355 pass, 9 expected skips**; separate exam archive suite **5/5**. Primary Node CI command **328/328**; telemetry suites **23/23**; scanner/shard/fresh-world suites **31/31**; mutation audits killed **10/10** and **14/14** mutants. These are local results, not hosted CI results.
+- **Phase B progress:** manifest, SVG icon, service worker, explicit update-consent prompt, partial-cache repair, network-first navigation, and cached offline fallback are implemented. Cache writes are registered synchronously with `waitUntil` but do not gate the returned navigation response. Local bundled Chromium passed learning shards **1–5**, browser exams, and PWA offline launch; the PWA launch served a 23,824,268-byte HTML. This does not establish Firefox/WebKit coverage: the last hosted run on old head `908ce0b` had six failures (shards 1 and 5 on all three engines), while the candidate fixes are unpushed and require a fresh hosted run. The larger UX redesign and manual accessibility checks remain open.
+- **Reproducible size/parse comparison:** frozen baseline `c8f19fec3ba716415f1eda957eac69666b215e29`, Node v22.22.3, `--expose-gc`, 21 alternating rounds. Candidate HTML is 23,824,268 B vs. 28,279,108 B (−4,454,840 B, −15.75%). Embedded parse median is 95.386 ms vs. 98.547 ms, with overlapping ranges; no speed improvement is claimed. Full protocol/results are in `PERFORMANCE_AUDIT.md`.
+- **Hosted verification:** review fixes are local and uncommitted at this snapshot. PR #108 checks still refer to old head `908ce0b`; 6 browser jobs fail there, while the remaining jobs pass. The workflow log artifact download returned EOF, so root cause confirmation from remote logs is unavailable. Push the verified changes and require a new complete run before marking the phase gate green.
 - **Phases C–E:** content provenance/listening, Android/Windows builds and migrations, and optional personalization have not been completed in this implementation pass. DP-02/DP-04 remain owner inputs for signing/device-specific acceptance; work not requiring those inputs should continue.
 - **Release identity:** `APP_VERSION` and `DEPLOY_HOLD` have not been changed; no release, tag or Pages deployment is authorized by this worktree change alone.

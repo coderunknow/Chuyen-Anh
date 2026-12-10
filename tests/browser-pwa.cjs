@@ -18,9 +18,21 @@ async function main() {
   const engineName = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
   const browserType = playwright[engineName];
   if (!browserType) throw new Error(`Unsupported BROWSER_ENGINE: ${engineName}`);
-  const launch = { headless: true };
-  if (process.env.BROWSER_EXECUTABLE) launch.executablePath = process.env.BROWSER_EXECUTABLE;
-  if (engineName === 'chromium') launch.args = ['--no-sandbox'];
+  let executablePath = process.env.BROWSER_EXECUTABLE || undefined;
+  let args = engineName === 'chromium' ? ['--no-sandbox'] : [];
+  if (engineName === 'chromium' && !executablePath) {
+    try {
+      const bundled = require('@sparticuz/chromium');
+      const lambdaFs = require('@sparticuz/chromium/build/lambdafs').default;
+      executablePath = await bundled.executablePath();
+      await lambdaFs.inflate(path.join(path.dirname(require.resolve('@sparticuz/chromium')), '../bin/al2023.tar.br'));
+      process.env.LD_LIBRARY_PATH = ['/tmp/al2023/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
+      args = bundled.args;
+    } catch {
+      executablePath = undefined;
+    }
+  }
+  const launch = { headless: true, ...(executablePath ? { executablePath } : {}), ...(args.length ? { args } : {}) };
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -70,7 +82,7 @@ async function main() {
     const origin = `http://127.0.0.1:${server.address().port}/preview/`;
     const response = await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 120000 });
     assert.equal(response.status(), 200);
-    await page.waitForFunction(() => navigator.serviceWorker?.controller, { timeout: 60000 });
+    await page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 60000 });
     await page.evaluate(() => navigator.serviceWorker.ready);
 
     const cached = await page.evaluate(async () => {
