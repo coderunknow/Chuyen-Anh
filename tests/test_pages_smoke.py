@@ -16,6 +16,8 @@ import pathlib
 import sys
 import threading
 import unittest
+import urllib.error
+import urllib.request
 from contextlib import redirect_stdout
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -101,17 +103,16 @@ class Fixture:
                     self.send_header("Location", "/preview/index.html")
                     self.end_headers()
                     return
-                if request_path == "/" or request_path.endswith("/index.html"):
+                if request_path in ("/", "/index.html", "/preview/", "/preview/index.html"):
                     response, content_type = payload, "text/html; charset=utf-8"
                 else:
-                    asset_name = "/" + request_path.rsplit("/", 1)[-1]
-                    if request_path.endswith("/assets/pwa-icon.svg"):
-                        asset_name = "/assets/pwa-icon.svg"
-                    response, content_type = assets.get(asset_name, (b"not found", "text/plain"))
-                    if asset_name not in assets:
+                    asset_path = request_path[len("/preview"):] if request_path.startswith("/preview/") else request_path
+                    asset = assets.get(asset_path)
+                    if asset is None:
                         self.send_response(404)
                         self.end_headers()
                         return
+                    response, content_type = asset
                 self.send_response(200)
                 self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(response)))
@@ -164,6 +165,16 @@ class PagesSmokeTest(unittest.TestCase):
                     code, output = self.run_probe(url)
                     self.assertEqual(code, 0, output)
                     self.assertIn("PASS PWA asset: service-worker.js", output)
+
+    def test_fixture_rejects_asset_paths_nested_under_html_or_redirect(self):
+        with Fixture(modern_page(held_version())) as root:
+            for relative in (
+                "preview/index.html/manifest.webmanifest",
+                "redirect/manifest.webmanifest",
+            ):
+                with self.subTest(path=relative), self.assertRaises(urllib.error.HTTPError) as caught:
+                    urllib.request.urlopen(root + relative, timeout=5)
+                self.assertEqual(caught.exception.code, 404)
 
     def test_the_rc4_page_fails_for_the_reasons_rc5_exists(self):
         with Fixture(masked_page(held_version())) as url:

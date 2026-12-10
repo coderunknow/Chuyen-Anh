@@ -75,8 +75,9 @@ self.addEventListener('fetch', event => {
     event.waitUntil(networkResponse.then(async response => {
       if (!response.ok || response.type === 'opaque') return;
       try {
+        const cacheCopy = response.clone();
         const cache = await caches.open(CACHE_NAME);
-        await cache.put(appUrl, response.clone());
+        await cache.put(appUrl, cacheCopy);
       } catch {
         // A full cache must not make the online page fail or fall back to a
         // stale version. Keep serving the network response; let the page tell

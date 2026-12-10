@@ -2,12 +2,15 @@
 // the same time (for example, mutation_audit_scripts.mjs and mutation_cr_scrub.mjs
 // both exercise app/tests that read index.html). The lock is an atomic hard-link
 // in the OS temp directory, scoped to this checkout; stale same-host PIDs are
-// reclaimed, live/remote owners fail closed with an actionable message.
+// reclaimed under an atomic recovery guard; live/remote owners and abandoned
+// recovery guards fail closed rather than risking removal of a replacement lock.
 import { hostname } from 'node:os';
 import { randomUUID, createHash } from 'node:crypto';
 import {
   linkSync,
+  mkdirSync,
   readFileSync,
+  rmdirSync,
   unlinkSync,
   writeFileSync
 } from 'node:fs';
@@ -20,12 +23,45 @@ export function mutationLockPath(repositoryRoot) {
   return join(tmpdir(), `chuyen-anh-mutation-${digest}.lock`);
 }
 
-function lockOwner(path) {
+function lockState(path) {
+  let contents;
+  try { contents = readFileSync(path, 'utf8'); }
+  catch (error) { return error.code === 'ENOENT' ? { missing: true } : { unreadable: true }; }
   try {
-    const parsed = JSON.parse(readFileSync(path, 'utf8'));
-    if (Number.isInteger(parsed.pid) && parsed.pid > 0 && typeof parsed.host === 'string') return parsed;
+    const parsed = JSON.parse(contents);
+    if (Number.isInteger(parsed.pid) && parsed.pid > 0 && typeof parsed.host === 'string') return { owner: parsed };
   } catch {}
-  return null;
+  return { unreadable: true };
+}
+
+function lockOwner(path) {
+  return lockState(path).owner || null;
+}
+
+function reclaimStaleLock(path) {
+  const reclaimPath = `${path}.reclaim`;
+  try { mkdirSync(reclaimPath, { mode: 0o700 }); }
+  catch (error) {
+    if (error.code === 'EEXIST') {
+      throw new Error(`Another mutation audit is recovering ${basename(path)}, or a stale recovery guard remains at ${reclaimPath}. Confirm no audit is running before removing that guard; acquisition fails closed meanwhile.`);
+    }
+    throw error;
+  }
+  try {
+    const state = lockState(path);
+    if (state.missing) return;
+    if (state.unreadable || isAlive(state.owner)) {
+      const current = state.owner;
+      const who = current ? `${current.label} (pid ${current.pid} on ${current.host})` : 'an unreadable lock owner';
+      throw new Error(`Another mutation audit holds ${basename(path)}: ${who}. Wait for it to finish; do not run mutation audits in parallel.`);
+    }
+    // The recovery directory serializes all stale-owner checks and removals.
+    // Without it, two reclaimers can both read the old PID; one then acquires
+    // a replacement lock which the other contender accidentally unlinks.
+    try { unlinkSync(path); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  } finally {
+    try { rmdirSync(reclaimPath); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
 }
 
 function isAlive(owner) {
@@ -66,12 +102,7 @@ export function acquireMutationLock(label, { repositoryRoot, lockPath } = {}) {
       try { unlinkSync(temporary); } catch (cleanupError) { if (cleanupError.code !== 'ENOENT') throw cleanupError; }
       if (error.code !== 'EEXIST') throw error;
 
-      const current = lockOwner(path);
-      if (isAlive(current)) {
-        const who = current ? `${current.label} (pid ${current.pid} on ${current.host})` : 'an unreadable lock owner';
-        throw new Error(`Another mutation audit holds ${basename(path)}: ${who}. Wait for it to finish; do not run mutation audits in parallel.`);
-      }
-      try { unlinkSync(path); } catch (cleanupError) { if (cleanupError.code !== 'ENOENT') throw cleanupError; }
+      reclaimStaleLock(path);
     }
   }
   throw new Error(`Could not acquire mutation lock ${basename(path)} after stale-lock recovery`);

@@ -4,6 +4,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '..');
 const HTML_PATH = (() => {
@@ -12,6 +13,14 @@ const HTML_PATH = (() => {
 })();
 const JSON_OUT = (() => {
   const i = process.argv.indexOf('--json');
+  return i === -1 ? null : process.argv[i + 1];
+})();
+const INPUT_COMMIT = (() => {
+  const i = process.argv.indexOf('--input-commit');
+  return i === -1 ? null : process.argv[i + 1];
+})();
+const BENCHMARK_COMMIT = (() => {
+  const i = process.argv.indexOf('--benchmark-commit');
   return i === -1 ? null : process.argv[i + 1];
 })();
 const roundsArg = Number(process.argv[process.argv.indexOf('--rounds') + 1]);
@@ -46,23 +55,26 @@ function embeddedPayloads() {
 function measureGroup(payloads, samples, round) {
   const names = Object.keys(payloads);
   const order = round % 2 === 0 ? names : [...names].reverse();
-  const start = process.hrtime.bigint();
+  let totalMs = 0;
   for (const name of order) {
-    // `node --expose-gc` lets the protocol collect between samples so results
-    // represent parse work, not an unrelated collection triggered mid-sample.
+    // Collect between samples, then count only the JSON.parse interval. GC and
+    // harness overhead are not parse latency and must not enter group totals.
     if (global.gc) global.gc();
     const before = process.hrtime.bigint();
     JSON.parse(payloads[name]);
-    samples[name].push(Number(process.hrtime.bigint() - before) / 1e6);
+    const parseMs = Number(process.hrtime.bigint() - before) / 1e6;
+    samples[name].push(parseMs);
+    totalMs += parseMs;
   }
-  return {
-    totalMs: Number(process.hrtime.bigint() - start) / 1e6,
-    order
-  };
+  return { totalMs, order };
 }
 
 function summarize(values) {
   return { min: Math.min(...values), median: median(values), max: Math.max(...values) };
+}
+
+function sha256(file) {
+  return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 
 function main() {
@@ -98,13 +110,21 @@ function main() {
     explicitGcBetweenSamples: typeof global.gc === 'function',
     rounds: ROUNDS,
     inputHtml: path.relative(ROOT, HTML_PATH) || path.basename(HTML_PATH),
+    inputCommit: INPUT_COMMIT,
+    benchmarkCommit: BENCHMARK_COMMIT,
+    inputHtmlSha256: sha256(HTML_PATH),
+    benchmarkScriptSha256: sha256(__filename),
     indexHtmlBytes: fs.statSync(HTML_PATH).size,
+    totalParseTimeDefinition: 'sum of measured JSON.parse durations; forced GC and harness overhead excluded',
     canonicalFiles: CANONICAL_FILES,
+    canonicalFileSha256: Object.fromEntries(CANONICAL_FILES.map(file => [file, sha256(path.join(ROOT, file))])),
     embeddedBlocks: BLOCKS.map(([id]) => id),
     canonicalFileParseMs: Object.fromEntries(Object.entries(canonicalSamples).map(([key, values]) => [key, summarize(values)])),
     canonicalFilesTotalParseMs: summarize(canonicalTotals),
+    canonicalRoundTotalParseMs: canonicalTotals,
     embeddedBlockParseMs: Object.fromEntries(Object.entries(embeddedSamples).map(([key, values]) => [key, summarize(values)])),
     embeddedBlocksTotalParseMs: summarize(embeddedTotals),
+    embeddedRoundTotalParseMs: embeddedTotals,
     executionOrder: orders
   };
 

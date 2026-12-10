@@ -40,7 +40,13 @@ test('benchmark reports three embedded blocks separately from canonical files', 
   assert.deepEqual(Object.keys(result.embeddedBlockParseMs).sort(), [
     'embedded:exam-data', 'embedded:phrase-data', 'embedded:vocabulary-data'
   ]);
-  assert.ok(!result.embeddedBlocksTotalParseMs || result.embeddedBlocksTotalParseMs.median >= 0);
+  assert.equal(result.embeddedRoundTotalParseMs.length, 1);
+  assert.equal(result.embeddedBlocksTotalParseMs.median,
+    Object.values(result.embeddedBlockParseMs).reduce((sum, metric) => sum + metric.median, 0),
+    'the one-round combined parse total sums JSON.parse intervals and excludes forced-GC pauses');
+  assert.equal(result.canonicalRoundTotalParseMs.length, 1);
+  assert.equal(result.canonicalFilesTotalParseMs.median,
+    Object.values(result.canonicalFileParseMs).reduce((sum, metric) => sum + metric.median, 0));
   assert.equal(result.canonicalFiles.includes('data/exam-curated-keys.json'), true);
   assert.equal(result.embeddedBlocks.includes('data/exam-curated-keys.json'), false);
 });
@@ -61,6 +67,8 @@ test('PWA manifest and worker are scoped, versioned, and preserve the previous c
     'offline navigation falls back to the fully cached page');
   assert.match(worker, /if \(await cache\.match\(url\)\) continue/,
     'interrupted partial caches are repaired without replacing valid active entries');
+  assert.match(worker, /const cacheCopy = response\.clone\(\);\s*const cache = await caches\.open/,
+    'the clone is created before awaiting Cache Storage, before the navigation can consume the response body');
   assert.match(worker, /event\.waitUntil\(networkResponse\.then/,
     'cache writes are registered synchronously and do not delay network responses');
   assert.match(app, /<link rel="manifest" href="\.\/manifest\.webmanifest">/);
