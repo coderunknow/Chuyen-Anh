@@ -55,13 +55,24 @@ The paired harness exists because the single-build protocol cannot answer this: 
 moved between −0.9% and +10.3% across four runs of the *same page*. Two clean 10-run protocols are
 reported in `PHASE_A_EXIT_2026-12-09.md` with that spread visible rather than a chosen number.
 Retained heap is flat (57.5 MB), every budget reports `within`, and the three cold-process A/B
-harnesses read `node_parse` −1.41%, `page_boot` +1.44% and `exam_open` −0.46% — all with overlapping
-intervals.
+harnesses read `node_parse` +1.36%, `page_boot` +6.25% and `exam_open` +8.34% — all three with
+`distinguishableFromNoise: false` (overlapping intervals). Those three are *not* the number to read
+for this change: they measure cold parse and cold open in a child process, where a 15.4 MB HTML file
+re-read from disk varies by a few percent run to run, and the shift changed direction between the two
+runs this branch recorded (−1.41/+1.44/−0.46 then +1.36/+6.25/+8.34) without any change to the code
+that path exercises. The paired browser measurement above is the one that answers the boot question.
 
 Every build-bound evidence artifact was re-generated against the new page rather than re-bound
 (the manifest's own rule), so the evidence gate is green with fresh measurements: mutation matrix
 **33/33 killed**, WCAG gate **27 states, 486 painted-pixel text runs, 0 failing**, and the perf
 artifacts above.
+
+The 30-minute exam soak took two attempts and both are on the record. The first **failed** on the
+final build with `page.waitForTimeout: Target page, context or browser has been closed`, an empty
+soak section and `pageErrors: []`; its cause was never established and it did not reproduce. The
+second completed 30 minutes on `b3688ed6…` (15,450,626 B): **1,601 cycles, 0 action failures, 0 page
+errors**, post-GC heap 30.53–33.46 MB over 31 samples, fitted slope **0.00 MB/min**, DOM 1,179–3,614,
+on a host that reports 2 vCPU / 3940 MB. The artifact bound by the manifest is the second run.
 
 ## Unreleased — opening the exam tab no longer parses 10.7 MB to draw a list
 

@@ -75,9 +75,10 @@ the deadline makes the next occurrence name itself instead of vanishing.
 
 | Gate | Result |
 |---|---|
-| `python3 -m unittest discover -s tests -p 'test_*.py'` | **378 tests, OK** (9 skipped) |
-| Node suites (`node --test` on all 48 files) | **866 pass, 0 fail, 2 skipped** |
-| `scripts/build_app.py --check` | OK — 51 modules, 511 names, 0 cycles; index.html 15,447,491 B matches sources |
+| `python3 -m unittest discover -s tests -p 'test_*.py'` | **378 tests, OK** |
+| `python3 scripts/exams/test_archive.py` | 5 tests OK (needs `scripts/exams/requirements.txt`) |
+| Node suites (`node --test` on all `tests/*.test.mjs`) | **876 pass, 0 fail, 0 skipped** |
+| `scripts/build_app.py --check` | OK — 51 modules, 515 names, 0 cycles; index.html **15,450,626 B** matches sources |
 | `scripts/shard_browser_suite.mjs --check` | OK — every source line assigned exactly once |
 | `scripts/readiness_counts.py --check` | **green** (was red on `main`) |
 | `scripts/evidence_manifest.py --check` | **0 failures, 0 unbound** |
@@ -85,7 +86,8 @@ the deadline makes the next occurrence name itself instead of vanishing.
 | Browser shard 4 (Chromium 133) | PASS 139.3 s |
 | Mutation matrix | **33/33 killed, 0 survived, 0 inconclusive** |
 | Paired boot A/B (25/side) | cold +43.1 ms (CI −29.8…+117.6), warm +31.3 ms (CI −22.6…+90.9) — **no measurable change** |
-| Readiness counts | Python 383/383 and Node 874/874 stated, both regenerated from a measured run |
+| Readiness counts | Python **383/383** (378 unit + 5 archive) and Node **876/876**, both regenerated from a measured run |
+| Exam soak, 30 min (`perf_exam_soak`, 60 s samples) | **1,601 cycles, 0 action failures, 0 page errors**, heap 30.53–33.46 MB, fitted slope 0.00 MB/min, DOM 1,179–3,614, 31 samples |
 | WCAG 2.2 AA axe gate | 27 states, 44 non-text contrast measurements, **486 painted-pixel text runs, 0 failing** |
 | Planning package checker | 0 errors, 1 pre-existing warning |
 
@@ -130,9 +132,16 @@ seeded coin, idle machine):
 
 | Harness | Samples/side | before | after | shift | separated? |
 |---|---|---|---|---|---|
-| `perf_ab_page_boot` (extract+parse+boot) | 31 | 188.17 ms | 191.06 ms | **+1.54%** | no (CIs overlap) |
-| `perf_ab_node_parse` (cold parse+evaluate) | 21 | 48.71 ms | 48.19 ms | **−1.07%** | no |
-| `perf_ab_exam_open` (catalogue path, GC) | 31 | 64.44 ms | 64.08 ms | **−0.56%** | no |
+| `perf_ab_page_boot` (extract+parse+boot) | 31 | 216.78 ms | 230.32 ms | **+6.25%** | no (CIs overlap) |
+| `perf_ab_node_parse` (cold parse+evaluate) | 21 | 47.70 ms | 48.35 ms | **+1.36%** | no |
+| `perf_ab_exam_open` (catalogue path, GC) | 31 | 65.98 ms | 71.48 ms | **+8.34%** | no |
+
+None of the three separates. They are also not stable enough to read as a direction: an earlier run
+of the same three harnesses on the same two pages gave −1.41 / +1.44 / −0.46 %, and this run gives
++1.36 / +6.25 / +8.34 % — **the sign changed for all three with no change to the code those paths
+exercise**. They re-read a 15.4 MB file from disk in a fresh child process each sample, and on a
+2-vCPU container that is worth several percent on its own. They are reported because the artifacts
+are bound, not because they decide anything; the paired browser A/B above is the one that does.
 
 **10-run protocol on an idle machine, twice** (the same two-vCPU sandbox varies by ±10% between
 identical runs, so one run cannot separate a 3% change from the machine). Both clean runs are
@@ -229,6 +238,28 @@ It is now mulberry32 with `Math.imul`, and the A/B table in §4 is a fresh run o
   `tests/helpers/bounded_scenario.cjs`; the suite and the tests both use that file, and the 19
   layout anchors in `shard_browser_suite.mjs` were recomputed (partition still exact: 3,171
   scenario lines, every source line assigned once).
+
+## 5b. The soak: one failed run, then a clean one, and what that does and does not say
+
+The first 30-minute soak on the final build **failed**:
+`page.waitForTimeout: Target page, context or browser has been closed`, with the `soak` section
+empty (the `soakError` field recorded the message) and `pageErrors: []`. That is a strange
+combination — a page that was closed underneath the loop while nothing logged a page error — and
+**its cause was never established**. No process was killed in that window (the only `pkill` in the
+session ran before the soak started, and it matched its own command line rather than the soak),
+the build was correct, and a second run on the same build completed. The honest statement is that
+the failure occurred once, was not explained, and was not reproduced.
+
+The re-run, on the build this document describes (`b3688ed6e7848d99`, 15,450,626 B), completed the
+full 30 minutes: **1,601 cycles, 0 action failures, 0 page errors**, post-GC heap between
+**30.53 and 33.46 MB** over 31 samples, fitted slope **0.00 MB/min**, DOM between 1,179 and 3,614
+nodes, and a healthy click mix (534 search, 1,602 exam navigations, 872 answers, 533 learn
+sessions, 532 exits). The heap being flat is the result that matters; it is also the same shape as
+the refactored-build soak recorded earlier in the phase (39.1–39.7 MB, +0.016 MB/min), on a machine
+that reports 2 vCPU and 3940 MB rather than the larger host an earlier draft described.
+
+Because the first run failed, the artifact this branch binds is the **second** run, and both runs
+are described here rather than only the one that passed (CodeRabbit, PR #107).
 
 ## 6. Blockers (not worked around, not claimed)
 
