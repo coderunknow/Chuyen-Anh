@@ -1,57 +1,57 @@
 {
   "files": {
-    "before": "/tmp/baseline_51d49eb.html",
+    "before": "/tmp/baseline/index.main.html",
     "after": "index.html"
   },
   "samplesPerSide": 31,
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 20.26,
-      "after": 22.77
+      "before": 25.32,
+      "after": 20.39
     },
     "parseMs": {
-      "before": 73.18,
-      "after": 76.29
+      "before": 57.93,
+      "after": 56.71
     },
     "bootMs": {
-      "before": 118.2,
-      "after": 124.08
+      "before": 96.09,
+      "after": 95.67
     }
   },
   "payload": {
     "beforeVocabBytes": 2920195,
     "afterVocabBytes": 2920195,
-    "beforePageBytes": 15441355,
-    "afterPageBytes": 15450626,
+    "beforePageBytes": 15450626,
+    "afterPageBytes": 15455920,
     "vocabBytesRemoved": 0,
-    "pageBytesRemoved": -9271,
+    "pageBytesRemoved": -5294,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 216.78,
-    "meanMs": 224.23,
-    "sdMs": 33.85,
-    "p95Ms": 277.49,
+    "medianMs": 179.49,
+    "meanMs": 181.08,
+    "sdMs": 13.94,
+    "p95Ms": 205.5,
     "ci95Ms": [
-      209.16,
-      224.4
+      176.35,
+      182.62
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 230.32,
-    "meanMs": 232.84,
-    "sdMs": 32.71,
-    "p95Ms": 289.82,
+    "medianMs": 172.73,
+    "meanMs": 175.29,
+    "sdMs": 18.67,
+    "p95Ms": 213.98,
     "ci95Ms": [
-      222.96,
-      237.68
+      168.53,
+      176.94
     ]
   },
-  "medianShiftPct": 6.25,
+  "medianShiftPct": -3.77,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",

@@ -42,7 +42,7 @@ Every persistent key is version-suffixed `.v1`. Classes: `v1-contract` (progress
 
 **Transient key:** `__chuyen-anh.import.probe` — quota-preflight probe written only for the duration of an import commit (§6). Its pre-existing value (if any) is read first and restored afterwards — **best-effort**: if the restore itself fails (the store shrank underneath), the code falls back to deleting the probe key so the probe string can never be left behind, and the commit may still succeed in that case (`tests/static-app.test.js` pins exactly this fallback). If the pre-read of a pre-existing value fails, the commit refuses without touching anything.
 
-**History retention:** `HISTORY_LIMIT = 50` — the same last-50 window applies to in-memory state, the `chuyen-anh.history.v1` store, the exported backup, and the importer, so a backup/restore round trip can never silently drop the oldest sessions (comment at `STORAGE_KEYS` in `index.html`).
+**History retention:** `HISTORY_LIMIT = 50` — the same last-50 window applies to in-memory state, the `chuyen-anh.history.v1` store, the exported backup, and the importer, so a backup/restore round trip can never silently drop the oldest sessions (constant and comment in `src/app/core/state-and-storage.js`; the text is concatenated into the built `index.html`, which the inventory test sweeps).
 
 ## 3. Read/write primitives (corruption & failure behavior)
 
@@ -82,6 +82,7 @@ Both the progress import (`importFile`) and the device-settings import (`applyDe
 5. **Shrink-first order:** keys are written smallest-delta first, so the large stores free space before the smaller ones consume it; while the whole set fits, every prefix of the order also fits.
 6. **Rollback:** any write failure restores every key from the snapshot (remove if it did not exist before). Success → `true`; clean refusal (nothing written / fully rolled back) → retry-safe failure; incomplete rollback → `'rollback-failed'`, and the UI says the device may be inconsistent instead of promising that a reload fixes it.
 7. **Memory re-sync:** on failure `reloadLearnerStores()` re-reads storage so memory matches what the store really holds.
+8. **Conflict refusal (Phase A staged saves):** the staging snapshot is also the conflict baseline. `commitStagedWrites` compares each staged key with its base value and refuses with `'conflict'` — writing nothing — when another tab changed that key between the snapshot and the commit, so a concurrent writer's newer value is never overwritten silently. This is an optimistic check, not an atomic compare-and-set: `localStorage` has no such primitive, so a change landing between the check and the first write is not excluded. The baseline is registered against the live storage object and advanced by every write path (`commitStagedWrites` and `writeJson`), because a baseline only `persist()` maintained converted the tab's own direct writes (theme, presentation, favourites, history, streak) into false conflicts and dropped the graded answer (root cause and reproduction: `docs/phase-a/PHASE_A_REPORT.md` §33.4).
 
 **Invariants:** a failed import never reports success with a block missing; a successful import is all-or-nothing; rollback order mirrors the write order.
 
