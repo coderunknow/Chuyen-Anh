@@ -155,6 +155,9 @@ const CLEAN_ENV = { ...process.env, HOME: cleanHome };
 delete CLEAN_ENV.NODE_PATH;
 const FALLBACK_ENV = {
   ...CLEAN_ENV,
+  // CI's parsed-mode guard must be disabled in this deliberately parser-free
+  // subprocess; otherwise the runner's CI=true makes missing yaml look fatal.
+  CI: 'false',
   NODE_OPTIONS: [CLEAN_ENV.NODE_OPTIONS, '--no-global-search-paths'].filter(Boolean).join(' ')
 };
 const WIS_MUTANTS = [

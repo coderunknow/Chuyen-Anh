@@ -68,6 +68,7 @@ async function main() {
     server.listen(0, '127.0.0.1', resolve);
   });
   let browser;
+  let serverClosed = false;
   try {
     failureStage = 'browser launch';
     browser = await browserType.launch(launch);
@@ -110,8 +111,13 @@ async function main() {
     assert.equal(cached.manifest, true);
     assert.equal(cached.icon, true);
 
-    failureStage = 'set browser offline mode';
-    await context.setOffline(true);
+    // WebKit's BrowserContext.setOffline currently crashes internally during
+    // page.reload. Simulate the same network failure at the origin instead:
+    // stop the local server so the service worker must satisfy navigation from
+    // its Cache Storage entries, as it does after a real connectivity loss.
+    failureStage = 'stop local origin to simulate network loss';
+    await new Promise(resolve => server.close(resolve));
+    serverClosed = true;
     failureStage = 'offline navigation reload';
     let offline;
     try {
@@ -139,7 +145,7 @@ async function main() {
     await context.close();
   } finally {
     if (browser) await browser.close();
-    await new Promise(resolve => server.close(resolve));
+    if (!serverClosed) await new Promise(resolve => server.close(resolve));
   }
 }
 

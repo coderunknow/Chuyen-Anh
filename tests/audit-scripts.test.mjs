@@ -363,8 +363,8 @@ test('mutation harness isolates the fallback baseline from runner-global yaml in
     'mutation baselines must use the isolated home directory');
   assert.match(src, /delete CLEAN_ENV\.NODE_PATH;/,
     'an inherited NODE_PATH would load the parser and invalidate the fallback-only comparison');
-  assert.match(src, /const FALLBACK_ENV = \{[\s\S]*?--no-global-search-paths/,
-    'the CRLF fallback pair must also hide Node toolcache/global package paths, not just NODE_PATH');
+  assert.match(src, /const FALLBACK_ENV = \{[\s\S]*?CI: 'false'[\s\S]*?--no-global-search-paths/,
+    'the CRLF fallback pair must hide Node global paths and disable the parsed-mode CI guard');
   assert.match(src, /runTest\(WIS_TEST_FILE, 'CRLF', FALLBACK_ENV\)/,
     'the clean CRLF baseline must use the exact same parser-free environment as the mutant');
 });
