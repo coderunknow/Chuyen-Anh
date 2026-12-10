@@ -1,5 +1,79 @@
 # Changelog
 
+## Unreleased — a boot that fails now says so, and the gates that missed it are fixed
+
+The page had no failure surface of its own. `createApp` replaces `#app`'s children only after the
+vocabulary has loaded, so any error thrown between the first module statement and `renderShell()`
+left the learner on `Đang tải kho từ vựng…` for as long as the tab stayed open: empty `#content`,
+a spinner, and a `console.error` nobody sees. The shell now carries a recovery panel *outside*
+`#app` — so application code cannot hide it — with a classic-script watcher that needs no module
+to run. `error`, `unhandledrejection` and a `chuyen-anh:boot-failed` event reveal it; a
+`chuyen-anh:boot-ready` event hides it; a 15 s stalled-boot timer catches a boot that neither
+finishes nor throws. The panel names the reason and links a reload. It reads no storage and
+carries no user data.
+
+Proven end to end rather than asserted: `tests/boot-recovery.test.mjs` injects three real failure
+classes and one stalled boot into the shipped page and drives them in a real browser — **0/8 on
+the pre-fix build, 8/8 after** at the 8-case revision that measurement used; the file is 10 cases today, 10/10 passing, with no environment variables needed. The fix also disclosed a
+real defect while it was being built: a benchmark candidate that emitted `export` into a classic
+script threw `SyntaxError: Unexpected token 'export'`, and the panel showed that message instead
+of a second silent splash.
+
+Four gate defects that let this class of failure through are fixed with it:
+
+- **A browser scenario had no time bound.** Shard 4 of run `47028583473` ended after 111 s while
+  a *passing* shard on the same commit takes 5 m 40 s — an early exit on one wait with no named
+  cause. Every fresh-world scenario now races a named `FRESH_WORLD_DEADLINE_MS` (120 s, ≈4× the
+  measured cost of the phase) and throws an error that says so. Shard 4 still passes (139.3 s).
+- **The readiness generator understated two totals.** It named each Node suite by its pass count
+  instead of its declared size, so `workflow-injection-scan.test.mjs` read 20 where it declares
+  22 (it skips two parsed-walk cases without PyYAML, which is how CI runs it), and the Python row
+  added four tests to its numerator but not to its stated total (368 vs 378 collected).
+  `readiness_counts.py --check` was red on `main`; it is green now.
+- **A CI-integrity test pinned a string and lost its guard.** It asserted the old wrapper call,
+  which is exactly the call that had no deadline. It now asserts the wrapper shape, the bounding
+  helper, the `Promise.race` and the named constant, so removing any one fails the gate.
+- **A browser suite declared its cases in a loop.** Four real browser cases were invisible to the
+  readiness row and total. They are declared one by one now and skip *with a reason*, never
+  silently, when no browser is present.
+
+The change costs 8,088 bytes (15,441,355 → 15,449,443) and does not measurably change boot time.
+That is measured, not assumed: a **paired boot A/B, 25 samples a side**, fresh browser per sample,
+the two builds alternated from a seeded coin, gave a cold median of 1203 → 1206 ms with a paired
+95% CI of **−29.8 … +117.6 ms**, and a warm reload of 1158 → 1191 ms with **−22.6 … +90.9 ms**. Both
+intervals contain zero, and each side was faster in roughly half the samples (9/25, 10/25).
+
+That run used a corrected generator. The first harness seeded an LCG with `state * 1103515245 +
+12345`, whose product exceeds 2^53 for any state above about 8.2 million; JavaScript rounds the low
+bits away and the sequence repeats after roughly 15.8k values, which is not a sound basis for a
+bootstrap interval (CodeRabbit, PR #107). It is now mulberry32 with `Math.imul`, the run was repeated
+on the fixed code, and the table above is that repetition - not the earlier numbers relabelled. The
+absolute level moved with the sandbox (1203 ms baseline here vs 1062 ms there, on a rebuilt 2-vCPU
+container); only the paired difference is meant to be compared, which is why it is measured in pairs.
+
+The paired harness exists because the single-build protocol cannot answer this: its `warmReady`
+moved between −0.9% and +10.3% across four runs of the *same page*. Two clean 10-run protocols are
+reported in `PHASE_A_EXIT_2026-12-09.md` with that spread visible rather than a chosen number.
+Retained heap is flat (57.5 MB), every budget reports `within`, and the three cold-process A/B
+harnesses read `node_parse` +1.36%, `page_boot` +6.25% and `exam_open` +8.34% — all three with
+`distinguishableFromNoise: false` (overlapping intervals). Those three are *not* the number to read
+for this change: they measure cold parse and cold open in a child process, where a 15.4 MB HTML file
+re-read from disk varies by a few percent run to run, and the shift changed direction between the two
+runs this branch recorded (−1.41/+1.44/−0.46 then +1.36/+6.25/+8.34) without any change to the code
+that path exercises. The paired browser measurement above is the one that answers the boot question.
+
+Every build-bound evidence artifact was re-generated against the new page rather than re-bound
+(the manifest's own rule), so the evidence gate is green with fresh measurements: mutation matrix
+**33/33 killed**, WCAG gate **27 states, 486 painted-pixel text runs, 0 failing**, and the perf
+artifacts above.
+
+The 30-minute exam soak took two attempts and both are on the record. The first **failed** on the
+final build with `page.waitForTimeout: Target page, context or browser has been closed`, an empty
+soak section and `pageErrors: []`; its cause was never established and it did not reproduce. The
+second completed 30 minutes on `b3688ed6…` (15,450,626 B): **1,601 cycles, 0 action failures, 0 page
+errors**, post-GC heap 30.53–33.46 MB over 31 samples, fitted slope **0.00 MB/min**, DOM 1,179–3,614,
+on a host that reports 2 vCPU / 3940 MB. The artifact bound by the manifest is the second run.
+
 ## Unreleased — opening the exam tab no longer parses 10.7 MB to draw a list
 
 The exam tab renders 106 titles with years, provinces, units, quality flags and counts. To do that it

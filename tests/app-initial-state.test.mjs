@@ -20,6 +20,7 @@ const initialState = await import(pathToFileURL(path.join(APP, 'app', 'initial-s
 const cefr = await import(pathToFileURL(path.join(APP, 'domain', 'cefr.js')).href);
 const { buildInitialAppState, deriveVocabularyViews } = initialState;
 const { selectedCefrLevels } = cefr;
+const { SESSION_SIZES } = await import(pathToFileURL(path.join(APP, 'domain', 'study-config.js')).href);
 
 const KEYS = Object.freeze({
   progress: 'chuyen-anh.progress.v1',
@@ -215,4 +216,113 @@ test('empty input boots with an empty deck and does not throw', () => {
   assert.deepEqual(state.vocabulary, []);
   assert.deepEqual(state.deck, []);
   assert.equal(state.validIds.size, 0);
+});
+
+// A store that throws on every access is not hypothetical: Safari's "Block All Cookies", a
+// partitioned third-party frame, Firefox's `dom.storage.enabled=false`, and any page where the
+// user has denied site data all make `localStorage` throw on the *first* property access. The
+// boot path must survive it, because the alternative is the defect this branch fixed at the
+// shell level: a permanent loading splash with an empty #app (DEF-06).
+//
+// The stored-record loaders already read through `readJson`, which catches. The one-time
+// "repair this record" writes were guarded too. What was NOT guarded were the five raw
+// `getItem` probes that decide whether a repair is needed: they sat directly in the boot path,
+// so a throwing store escaped `buildInitialAppState` before anything rendered.
+function throwingStorage(error = new Error('SecurityError: The operation is insecure.')) {
+  const touched = [];
+  const throwAt = key => { touched.push(key); throw error; };
+  return {
+    touched,
+    getItem: throwAt,
+    setItem: throwAt,
+    removeItem: throwAt
+  };
+}
+
+test('a storage that throws on every access does not prevent the app state from building', () => {
+  const storage = throwingStorage();
+  const state = buildInitialAppState({ rows: rows(), phraseBank: PHRASE_OK, phraseBankError: '', storage });
+  // The app is usable: the deck is derived from the data, not from storage.
+  assert.deepEqual(state.vocabulary.map(entry => entry.id), ['v1', 'v2', 'v4']);
+  assert.equal(state.phrases.length, 2);
+  // Preferences fall back to the documented defaults rather than half-initialised values.
+  assert.equal(typeof state.prefs.sessionSize, 'number');
+  assert.ok(SESSION_SIZES.includes(state.studyConfig.size),
+    'the study configuration is a real one, not a partially written record');
+});
+
+test('a storage that throws only on write still builds the state', () => {
+  const map = new Map();
+  const storage = {
+    getItem: key => (map.has(key) ? map.get(key) : null),
+    setItem() { throw new Error('QuotaExceededError'); },
+    removeItem() { throw new Error('QuotaExceededError'); }
+  };
+  const state = buildInitialAppState({ rows: rows(), phraseBank: PHRASE_OK, phraseBankError: '', storage });
+  assert.deepEqual(state.vocabulary.map(entry => entry.id), ['v1', 'v2', 'v4']);
+});
+
+test('a storage that throws only on read still builds the state', () => {
+  const storage = {
+    getItem() { throw new Error('SecurityError'); },
+    setItem() {},
+    removeItem() {}
+  };
+  const state = buildInitialAppState({ rows: rows(), phraseBank: PHRASE_OK, phraseBankError: '', storage });
+  assert.deepEqual(state.vocabulary.map(entry => entry.id), ['v1', 'v2', 'v4']);
+});
+
+// Data loss on an unreadable store (CodeRabbit, PR #107): "cannot read" is not "absent".
+//
+// This is the case that matters and it is not the all-throwing store above. Some browsers
+// make `localStorage.getItem` throw while `setItem` still works (a partitioned frame, a
+// profile that lost storage access mid-session). If the boot treats the failed read as an
+// absent record, its one-time repair write succeeds and the learner's saved hard-word list
+// is replaced by the empty in-memory fallback. The list is gone and nothing reported it.
+//
+// The fixture therefore throws ONLY on read. The assertion is not "the app booted" - it is
+// "the boot did not write over a record it could not read".
+test('an unreadable flagged/study/presentation record is never overwritten by the boot', () => {
+  const map = new Map([
+    // A learner with a real hard-word list, a chosen CEFR selection and a presentation
+    // preference. These are the three records the boot repairs when it believes them absent.
+    ['chuyen-anh.flagged.v1', JSON.stringify(['v1', 'v2'])],
+    ['chuyen-anh.cefr.v1', JSON.stringify({ version: 1, levels: ['C1'], unclassified: false })],
+    ['chuyen-anh.presentation.v1', JSON.stringify({ meanings: 'hide' })]
+  ]);
+  const writes = [];
+  const storage = {
+    getItem(key) { throw new Error('SecurityError: read denied'); },
+    setItem(key, value) { writes.push(key); map.set(key, String(value)); },
+    removeItem(key) { writes.push(key); map.delete(key); }
+  };
+
+  const state = buildInitialAppState({ rows: rows(), phraseBank: PHRASE_OK, phraseBankError: '', storage });
+
+  // The app still boots and is usable.
+  assert.deepEqual(state.vocabulary.map(entry => entry.id), ['v1', 'v2', 'v4']);
+  // No repair write touched a record whose current value could not be read.
+  assert.deepEqual(writes, [],
+    'the boot must not write to a store it cannot read: ' + writes.join(', '));
+  // The learner's records are byte-identical to what they were.
+  assert.deepEqual(map.get('chuyen-anh.flagged.v1'), JSON.stringify(['v1', 'v2']),
+    'the saved hard-word list survives a boot that could not read it');
+  assert.deepEqual(map.get('chuyen-anh.cefr.v1'), JSON.stringify({ version: 1, levels: ['C1'], unclassified: false }));
+  assert.deepEqual(map.get('chuyen-anh.presentation.v1'), JSON.stringify({ meanings: 'hide' }));
+});
+
+// The negative control for the rule above: when the store DOES answer and the record is
+// genuinely absent, the boot must still initialise it. Without this, the fix above could
+// pass by never writing anything at all.
+test('a readable store with an absent record is still initialised', () => {
+  const map = new Map();
+  const writes = [];
+  const storage = {
+    getItem: key => (map.has(key) ? map.get(key) : null),
+    setItem(key, value) { writes.push(key); map.set(key, String(value)); },
+    removeItem(key) { map.delete(key); }
+  };
+  buildInitialAppState({ rows: rows(), phraseBank: PHRASE_OK, phraseBankError: '', storage });
+  assert.ok(writes.length > 0, 'an absent record on a readable store is initialised');
+  assert.ok(map.has('chuyen-anh.flagged.v1'), 'the hard-word list key is created when genuinely absent');
 });

@@ -2,9 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { LAYOUT, buildShard, verifyPartition } from '../scripts/shard_browser_suite.mjs';
 
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// The deadline wrapper is CommonJS because the browser suite requires it.
+const require = createRequire(import.meta.url);
 const suiteLines = fs.readFileSync(
   path.join(path.dirname(fileURLToPath(import.meta.url)), 'browser-learning.cjs'), 'utf8'
 ).split('\n');
@@ -74,4 +78,117 @@ test('a non-blank separator line is rejected by the partition check', () => {
   const mutated = verifyPartition(lines.length, LAYOUT, lines);
   assert.ok(mutated.invalid.some(message => message.includes(`line ${separator}`)),
     `a non-blank line 78 must be rejected, got: ${mutated.invalid.join('; ')}`);
+});
+
+// DEF-04 / RT-04: a fresh-world scenario must be bounded in time.
+//
+// Run 47028583473 lost firefox shard 4 after 111 s — shorter than a passing shard on the
+// same code (5 m 40 s). That shape is an early exit on one wait, and nothing in the suite
+// bounded how long a scenario could spend inside waits, so a slow engine consumed the job
+// budget and the job ended without a named cause. The suite now wraps every fresh-world
+// scenario in a deadline (tests/browser-learning.cjs, `boundedScenario`). These cases pin
+// the mechanism rather than the historical log, which this environment cannot download.
+test('every fresh-world scenario is run through the time-bounded wrapper', () => {
+  const source = suiteLines.join('\n');
+  const calls = (source.match(/runFreshWorldScenario\(/g) || []).length;
+  assert.ok(calls >= 5, `expected several fresh-world scenarios, found ${calls}`);
+  // The wrapper is a shared module now: the suite binds it once, and the cases below run
+  // that same module rather than a copy of its logic (CodeRabbit, PR #107).
+  assert.match(source, /const runFreshWorldScenario = scenario => withFreshWorldScenario\(/,
+    'the scenario runner is defined in one place');
+  assert.match(source, /const boundedScenario = makeBoundedScenario\(FRESH_WORLD_DEADLINE_MS\);/,
+    'the suite must use the shared deadline wrapper, not an inline copy');
+  assert.match(source, /require\(path\.join\(__dirname, 'helpers\/bounded_scenario\.cjs'\)\)/,
+    'the wrapper comes from tests/helpers/bounded_scenario.cjs');
+  // And the deadline must be a real timer with a named, finite bound.
+  const deadline = source.match(/const FRESH_WORLD_DEADLINE_MS = (\d+);/);
+  assert.ok(deadline, 'the deadline is a named constant, not a literal in the middle of a call');
+  const ms = Number(deadline[1]);
+  assert.ok(ms >= 60000 && ms <= 300000,
+    `the deadline must sit between the measured cost (RT-04 is 32 s on the reference Chromium) and the job limit; got ${ms} ms`);
+  const helper = fs.readFileSync(path.join(ROOT, 'tests/helpers/bounded_scenario.cjs'), 'utf8');
+  assert.match(helper, /Promise\.race\(\[scenario\(world\), deadline\]\)/,
+    'the scenario races the deadline instead of running unbounded');
+  assert.match(helper, /clearTimeout\(timer\)/,
+    'a settled scenario must not leave a live timer behind');
+});
+
+// The deadline must not *mask* failures. `Promise.race` settles with whichever comes first,
+// so a scenario that throws at ~0 ms reports its own assertion while a scenario that hangs is
+// cut off at the bound. These cases run the shipped wrapper (tests/helpers/bounded_scenario.cjs)
+// at a 40 ms bound - not a re-implementation of it, which could pass while the real one broke
+// (CodeRabbit, PR #107).
+test('the deadline cuts off a hang but never replaces a scenario error', async () => {
+  const bound = 40;
+  const { makeBoundedScenario } = require('./helpers/bounded_scenario.cjs');
+  const build = makeBoundedScenario(bound);
+
+  const startedAt = Date.now();
+  await assert.rejects(build(async () => { await new Promise(r => setTimeout(r, 5000)); })('world'),
+    /exceeded its 40 ms deadline/, 'a hanging scenario is cut off by the bound');
+  assert.ok(Date.now() - startedAt < 1000, 'the bound is the bound, not the hang');
+
+  await assert.rejects(build(async () => { throw new Error('the real assertion'); })('world'),
+    /the real assertion/, 'a scenario that fails first reports its own error, never the deadline');
+
+  assert.equal(await build(async () => 'ok')('world'), 'ok', 'a scenario inside the bound passes through');
+
+  // The timer is cleared in `finally`: with only unref'd timers nothing keeps the process
+  // alive, but a non-unref'd timer from a *passing* scenario would.
+  const before = Date.now();
+  await build(async () => 'ok')('world');
+  assert.ok(Date.now() - before < 50, 'a passing scenario returns without waiting for the deadline');
+
+  // The world argument is forwarded unchanged - the wrapper must not reshape the fixture.
+  assert.deepEqual(await build(async world => world)({ marker: 1 }), { marker: 1 },
+    'the scenario receives the same world object');
+});
+
+test('the failure message names the deadline so a log alone is enough', async () => {
+  const helper = fs.readFileSync(path.join(ROOT, 'tests/helpers/bounded_scenario.cjs'), 'utf8');
+  assert.match(helper, /fresh-world scenario exceeded its \$\{deadlineMs\} ms deadline/,
+    'the thrown error must say the scenario exceeded its deadline');
+  assert.match(helper, /instead of consuming the shard's budget/,
+    'the message must explain why the shard stopped');
+  // And the message that actually comes out of the shipped code carries the number.
+  const { makeBoundedScenario } = require('./helpers/bounded_scenario.cjs');
+  await assert.rejects(makeBoundedScenario(20)(async () => new Promise(() => {}))('w'),
+    error => /exceeded its 20 ms deadline/.test(error.message) && /ran \d+ ms/.test(error.message),
+    'the real error names the bound and the elapsed time');
+});
+
+// A generated shard must be able to load the helpers it requires.
+//
+// This is the failure PR #107 shipped and CI caught, and the layout check did not: buildShard
+// rewrote the one helper path it named by hand, so when tests/helpers/bounded_scenario.cjs was
+// added the shard asked for `tests/.shards/helpers/bounded_scenario.cjs`, which does not exist.
+// All fifteen browser jobs died with MODULE_NOT_FOUND while `--check` reported the partition OK.
+//
+// The assertion walks every shard and every helper it requires, resolved the way Node will
+// resolve it from the shard's real location, so adding a helper cannot silently miss again.
+test('every helper a generated shard requires exists on disk', () => {
+  const required = new Set();
+  for (const shard of LAYOUT.shards) {
+    const text = buildShard(suiteLines, shard, 1); // depth 1: as written into tests/.shards/
+    const targets = [...text.matchAll(/require\(path\.join\(__dirname, '([^']+)'\)\)/g)]
+      .map(match => match[1]);
+    assert.ok(targets.length > 0, `shard ${shard.name} should require at least one helper`);
+    for (const relative of targets) {
+      const resolved = path.resolve(ROOT, 'tests/.shards', relative);
+      assert.ok(fs.existsSync(resolved),
+        `shard ${shard.name} requires ${relative}, which resolves to ${resolved}, which is not a file`);
+      required.add(relative);
+    }
+  }
+  assert.ok(required.has('../helpers/fresh_world.cjs'), 'the fresh-world helper is required');
+  assert.ok(required.has('../helpers/bounded_scenario.cjs'), 'the deadline helper is required');
+});
+
+test('the generator rewrites helper requires by pattern, not by known name', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'scripts', 'shard_browser_suite.mjs'), 'utf8');
+  // A hard-coded list of helper names is exactly what broke, so the rewrite must match the shape.
+  assert.ok(source.includes("helpers\\/([^']+)"),
+    'the helper rewrite must capture any helper name');
+  assert.ok(!source.includes("helpers\\/fresh_world\\.cjs'"),
+    'no single helper name may be the only thing the rewrite knows about');
 });

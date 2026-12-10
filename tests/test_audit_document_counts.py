@@ -109,15 +109,24 @@ class AuditDocumentCountTests(unittest.TestCase):
         self.assertIsNotNone(python_row, "the checklist must keep a Python test-suite row")
         unit = int(re.search(r"`(\d+)` unit tests", python_row).group(1))
         archive = int(re.search(r"`(\d+)` conversion/archive tests", python_row).group(1))
-        python_total = int(re.search(r"PASS \((\d+)/(\d+)\)", python_row).group(1))
-        python_denominator = int(re.search(r"PASS \((\d+)/(\d+)\)", python_row).group(2))
+        # Read the status word and the counts, whatever the status is. Matching only
+        # `PASS (n/n)` made this test impossible to recover from: a genuine failure wrote
+        # `FAIL (381/383)` into the checklist and the regex then found nothing, so the audit
+        # test errored on its own document instead of reporting the real state. The counts are
+        # checkable either way, and the assertion below is about arithmetic, not about green.
+        status = re.search(r"\[(x| )\] (PASS|FAIL) \((\d+)/(\d+)\)", python_row)
+        self.assertIsNotNone(status, "the Python row must carry a PASS/FAIL count pair")
+        python_total = int(status.group(3))
+        python_denominator = int(status.group(4))
         self.assertEqual((unit + archive, unit + archive), (python_total, python_denominator),
                          "the Python row's PASS total must be unit tests plus archive tests")
         node_row = next((line for line in checklist.splitlines() if "Node test suites" in line), None)
         self.assertIsNotNone(node_row, "the checklist must keep a Node test-suite row")
         counts = [int(c.replace(",", "")) for c in re.findall(r"`[\w.-]+` \(`([\d,]+)`\)", node_row)]
         self.assertGreater(len(counts), 5, "the Node row must list each suite's count")
-        self.assertEqual(sum(counts), int(re.search(r"PASS \((\d+)/", node_row).group(1)),
+        node_status = re.search(r"\[(x| )\] (PASS|FAIL) \((\d+)/", node_row)
+        self.assertIsNotNone(node_status, "the Node row must carry a PASS/FAIL count")
+        self.assertEqual(sum(counts), int(node_status.group(3)),
                          "the Node row's PASS total must be the sum of its per-suite counts")
 
     def test_the_changelog_totals_agree_with_the_checklist_and_their_own_parts(self) -> None:

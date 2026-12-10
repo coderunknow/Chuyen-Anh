@@ -330,3 +330,91 @@ Every finding is one of three kinds: **Defect** (reproduced or confirmed in code
 | EX-03 | Defect (coverage gap) | Each of 2020 and 2021 sourced or recorded unavailable | C1 |
 | CQ-05 | Optional improvement | Source-confidence label per paper | C1 (optional) |
 | UX-02 | Optional improvement | Protocol and results, or none claimed | Optional |
+
+## 8. Session 2026-12-09 findings (branch `arena/55bace8b-chuyen-anh`)
+
+Every entry below is a defect found by reproducing a failure or by reading the code, with the
+fix and the test that pins it in this branch. Nothing here is a re-run of an existing test.
+
+### DEF-06 — A boot failure left the learner on the loading splash forever (fixed)
+
+**Symptom.** `createApp` replaces `#app`'s children only after the vocabulary has loaded. Any
+error thrown between the first module statement and `renderShell()` — a module-level throw, a
+rejected storage write, a shell-render fault — left the page on `Đang tải kho từ vựng…` for as
+long as the tab stayed open, with `#content` empty and the only trace a `console.error`. A
+learner sees a spinner that never resolves and has no way to tell a slow phone from a broken
+boot. This is also the *shape* of the blank-main-pane symptom in RT-04's report, which is why
+it is fixed first: whatever else happened in that shard, a boot that fails must say so.
+
+**Root cause.** The shell had no failure surface of its own. Everything that could report a
+problem lived inside the module that had just failed to finish.
+
+**Fix.** The shipped shell now carries a recovery panel *outside* `#app` (so application code
+cannot hide it) with a classic-script watcher that needs no module to execute: `error`,
+`unhandledrejection` and a `chuyen-anh:boot-failed` event reveal it; `chuyen-anh:boot-ready`
+hides it; a 15 s stalled-boot timer catches a boot that neither finishes nor throws. The app
+announces both outcomes with a message-only detail (no storage or user data in the panel).
+
+**Evidence.** `tests/boot-recovery.test.mjs` at the 8-case revision: 8 cases — 4 static assertions against the built
+page, 4 real-browser injections (module-level throw, shell-render throw, rejected `createApp`,
+stalled boot). Fail-before: **0/8** against the pre-fix build; pass-after **8/8** with no
+environment variables. The fix's own end-to-end proof arrived by accident: a benchmark
+candidate that emitted a classic script containing `export` produced a genuine
+`SyntaxError: Unexpected token 'export'`, and the panel surfaced it with the reason instead of
+a second silent splash.
+
+### DEF-07 — A fresh-world browser scenario had no time bound (fixed)
+
+`tests/browser-learning.cjs` wraps each fresh-world scenario in `withFreshWorldScenario`, which
+launches its own browser and runs real timed-practice waits (one is a 60 s session by design).
+Nothing bounded how long a scenario could sit inside a wait. Run `47028583473`, shard 4, ended
+after 111 s while a *passing* shard on the same commit takes 5 m 40 s — the shape of an early
+exit on one wait, with no named cause in the log (the failing step's assertion is still
+unreachable here; see `docs/phase-a/RT04_ROOT_CAUSE.md`).
+
+**Fix.** `boundedScenario()` races every scenario against `FRESH_WORLD_DEADLINE_MS` (120 s,
+≈4× the measured 32 s cost of the RT-04 phase on the reference Chromium), clears its timer in a
+`finally`, and throws an error naming the bound so a log alone is enough to diagnose the next
+occurrence. Shard 4 still passes (139.3 s instrumented). Pinned by two cases in
+`tests/shard-browser-suite.test.mjs` that fail on the pre-fix source (verified: 5 pass / 2 fail
+before, 7/7 after).
+
+### DEF-08 — The readiness generator understated two totals (fixed)
+
+`scripts/readiness_counts.py` named each Node suite by its **pass** count while the checklist
+row is read as *suite size*, so a suite that skips a case under one environment read smaller
+than it is: `workflow-injection-scan.test.mjs` skips two parsed-walk cases without PyYAML, which
+is exactly how CI runs it, so the row said 20 where the file declares 22. The Python row had
+the mirror problem: it added the four checklist-reading tests to the numerator but not to the
+stated total, so the row disagreed with `discover` (368 stated vs 378 collected) — and the
+gate that compares them, `test_the_python_total_in_the_report_matches_the_discovered_suite`,
+failed on `main`. `readiness_counts.py --check` was therefore red before this branch.
+
+**Fix.** A suite's size is what it declares (`pass + skipped + fail`, computed in
+`parse_node_output` and carried as `total`); the Python row states the collected total and
+counts every collected test that did not fail. `--write` then `--check` both pass, and the
+stale `FAIL (371/374)` row is now `PASS`.
+
+### DEF-09 — A CI-integrity test pinned one string and let its guard rot (fixed)
+
+`test_ci_workflow_integrity.py` asserted the literal string
+`"}, scenario, captureFailureScreenshot);"`. That string was the *old* shape of the shared
+wrapper — the one that had no deadline. Pinning it meant the deadline fix could not land without
+editing the test, which is correct, but the assertion also never checked that the behavioural
+guard it exists for (the scenario, not the world factory, is what gets bounded) was in place.
+It now asserts the wrapper call shape, the `boundedScenario` definition, the `Promise.race` and
+the named constant, so removing any one of them fails the gate.
+
+### TD-13 — Build-bound evidence must be re-generated whenever the page changes (process)
+
+`scripts/evidence_manifest.py` binds 9 artifacts to `index.html`'s exact sha256. The boot fix
+changes the page by +6,136 bytes, so every bound artifact went stale at once and the
+`evidence --check` step in `ci.yml` turned red — correctly. The manifest's own instructions say
+not to re-record a binding for an artifact that was not re-run, so each generator is being
+re-executed against the new page in this branch rather than re-bound: `perf_protocol`,
+`perf_trace_startup`, `perf_interaction_latency`, `perf_ab_*`, the a11y gate and the mutation
+matrix. The reason this is debt and not a one-off: the binding is all-or-nothing, so a
+one-character change to the shell invalidates nine independent measurements, including a 30-minute
+soak. That is the right *direction* (stale evidence must not pass) and the wrong *granularity*
+(a shell-only change does not alter the exam loader). Recorded for the B5 perf-budget work with a
+proposed narrower input digest (the module + data blocks the artifact actually exercised).

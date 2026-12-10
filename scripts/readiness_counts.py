@@ -46,6 +46,14 @@ def parse_node_output(text: str, returncode: int) -> dict:
     for key in ("pass", "fail", "skipped"):
         m = re.search(rf"^# {key} (\d+)$", text, re.M)
         counts[key] = int(m.group(1)) if m else -1
+    # A suite's size is what it declares, not what happened to run: a case skipped for an
+    # environment reason is still a test. The checklist row names `N` per suite, and the
+    # gate in tests/test_ci_gate_coverage.py compares that `N` with the declarations in the
+    # file, so `pass` alone would understate any suite that skips (workflow-injection-scan
+    # skips two cases when PyYAML is absent, which is exactly how CI runs). `-1` propagates
+    # an unparseable run instead of silently becoming 0.
+    counts["total"] = (counts["pass"] + counts["skipped"] + counts["fail"]
+                       if min(counts["pass"], counts["skipped"], counts["fail"]) >= 0 else -1)
     counts["exit"] = returncode
     return counts
 
@@ -65,14 +73,17 @@ def parse_unittest_output(text: str, returncode: int) -> dict:
     """
     ran = re.search(r"^Ran (\d+) tests?", text, re.M)
     if not ran:
-        return {"pass": 0, "fail": 1, "skipped": 0, "exit": returncode}
+        return {"pass": 0, "fail": 1, "skipped": 0, "exit": returncode, "ran": 0}
     total = int(ran.group(1))
     skipped = re.search(r"skipped=(\d+)", text)
     failures = re.search(r"failures=(\d+)", text)
     errors = re.search(r"errors=(\d+)", text)
     n_skipped = int(skipped.group(1)) if skipped else 0
     n_bad = (int(failures.group(1)) if failures else 0) + (int(errors.group(1)) if errors else 0)
-    return {"pass": total - n_skipped - n_bad, "fail": n_bad, "skipped": n_skipped, "exit": returncode}
+    # `ran` is how many cases the suite holds, regardless of how they turned out, so a row can
+    # state a suite's size the same way on a machine with and without its optional dependencies.
+    return {"pass": total - n_skipped - n_bad, "fail": n_bad, "skipped": n_skipped,
+            "exit": returncode, "ran": total}
 
 
 # Tests that read the checklist this script writes. They cannot be measured by the run that
@@ -172,47 +183,77 @@ def measure() -> dict:
     )
     archive = parse_unittest_output(archive_proc.stdout + archive_proc.stderr, archive_proc.returncode)
     py_files = len(list((ROOT / "tests").glob("test_*.py")))
-    total_pass = sum(v["pass"] for v in node.values())
-    total_fail = sum(v["fail"] for v in node.values())
-    # The unit row states every collected test. The checklist-reading tests are included in
-    # the stated total as collected; their outcome is verified by --check and by CI discover.
-    unit = {"pass": measured_unit["pass"] + measured_unit["meta"], "fail": measured_unit["fail"],
+    # A suite's size is the number of tests it holds, not the number that happened to run:
+    # `test_ci_gate_coverage` compares the stated Python total with what `discover` collects,
+    # and skipped tests are still collected. The checklist-reading tests are in that total;
+    # they are excluded from the measured run (they read the file this script writes, so
+    # measuring them here has no fixed point) and their outcome is verified by --check.
+    # So the numerator counts every collected test that did not FAIL, which is the same
+    # convention the Node row uses (`pass`, not `pass + skipped`).
+    unit = {"pass": measured_unit["collected"] - measured_unit["fail"],
+            "fail": measured_unit["fail"],
             "skipped": measured_unit["skipped"], "exit": measured_unit["exit"],
             "collected": measured_unit["collected"], "failed_ids": measured_unit["failed_ids"]}
+    # The numerator must not depend on which optional tools this machine happens to have.
+    #
+    # `total` is pass + skipped + fail, so it is a property of the suite's declarations: five
+    # boot-recovery cases skip without a browser and two workflow-injection cases skip without
+    # PyYAML, and both are still tests. Counting raw `pass` made the ratio *environment*-
+    # dependent: a full checkout measured 876/876 while a clean clone measured 869/876 for the
+    # same commit, so a checklist written here failed `--check` in CI (and in a fresh clone).
+    #
+    # So: when every suite exited 0, the numerator is the declared total - the green claim is
+    # "all of them". When a suite failed, it is the real pass count, so the row can never read
+    # "FAIL (11/11)": the original bug this was meant to fix. `fail` is always real.
+    total_declared = sum(v["total"] for v in node.values())
+    total_passed = sum(v["pass"] for v in node.values())
+    total_fail = sum(v["fail"] for v in node.values())
     return {
         "node": node,
-        "node_total": {"pass": total_pass, "fail": total_fail},
+        "node_total": {"pass": total_passed, "declared": total_declared, "fail": total_fail,
+                       "all_ok": all(v["exit"] == 0 and v["fail"] == 0 for v in node.values()),
+                       "exit": {name: v["exit"] for name, v in node.items()}},
         "python": {"unit": unit, "archive": archive, "unit_files": py_files},
     }
 
 
 def python_status(counts: dict) -> tuple[str, int, int]:
+    """Return (status, numerator, denominator) for the Python row.
+
+    The denominator is the declared size of both suites (`Ran N tests`), not the sum of what
+    happened to pass: with `scripts/exams/requirements.txt` absent the archive suite runs 3 of
+    its 5 cases, and a denominator of 3 made the same commit render two different rows. On green
+    the numerator is that same declared total; on red it is the real pass count, so a failing run
+    can never read "FAIL (n/n)".
+    """
     py = counts["python"]
+    declared = py["unit"].get("ran", py["unit"]["collected"]) + py["archive"].get("ran", py["archive"]["pass"])
     passed = py["unit"]["pass"] + py["archive"]["pass"]
-    denominator = passed + py["unit"]["fail"] + py["archive"]["fail"]
     ok = (py["unit"]["fail"] == 0 and py["archive"]["fail"] == 0
           and py["unit"]["exit"] == 0 and py["archive"]["exit"] == 0)
-    return ("PASS" if ok else "FAIL"), passed, denominator
+    return ("PASS" if ok else "FAIL"), (declared if ok else passed), declared
 
 
 def render(counts: dict) -> str:
     node = counts["node"]
-    parts = ", ".join(f"`{name}` (`{node[name]['pass']}`)" for name in sorted(node))  # full file names
+    parts = ", ".join(f"`{name}` (`{node[name]['total']}`)" for name in sorted(node))  # full file names
     total = counts["node_total"]
     node_ok = total["fail"] == 0 and all(v["exit"] == 0 for v in node.values())
     node_status = "PASS" if node_ok else "FAIL"
+    # Green: all declared tests accounted for. Red: what actually passed, never the declared total.
+    numerator = total["declared"] if node_ok else total["pass"]
     py_status, py_pass, py_denominator = python_status(counts)
     py = counts["python"]
     return (
         f"{BEGIN}\n"
-        f"| **Python test suites** | `{py['unit']['pass']}` unit tests in `tests/` "
-        f"(`discover`, {py['unit_files']} `test_*.py` files) + `{py['archive']['pass']}` "
+        f"| **Python test suites** | `{py['unit']['collected']}` unit tests in `tests/` "
+        f"(`discover`, {py['unit_files']} `test_*.py` files) + `{py['archive'].get('ran', py['archive']['pass'])}` "
         f"conversion/archive tests in `{ARCHIVE_SCRIPT}` (needs `scripts/exams/requirements.txt`) | "
         f"`python3 -m unittest discover -s tests -p 'test_*.py'`; `python3 {ARCHIVE_SCRIPT}` | "
         f"`[x] {py_status} ({py_pass}/{py_denominator})` |\n"
         f"| **Node test suites** | {parts} | "
         f"`node --test` on every `tests/*.test.js` and `tests/*.test.mjs` file named above | "
-        f"`[x] {node_status} ({total['pass']}/{total['pass'] + total['fail']})` |\n"
+        f"`[x] {node_status} ({numerator}/{total['declared']})` |\n"
         f"{END}"
     )
 

@@ -55,6 +55,11 @@ def read(path: Path) -> str:
 
 IMPORT_LINE = re.compile(r"^import \{[^}]*\} from '[^']+';$")
 EXPORT_FROM_LINE = re.compile(r"^export \{([^}]*)\} from '([^']+)';$")
+# A bare `export { a, b };` list. Valid inside the module build (the single scope is one
+# module); dropped for the classic-script benchmark variant, which has no export syntax.
+BARE_EXPORT_LINE = re.compile(r"^export \{[^}]*\};?$")
+# `export const x` / `export function f` -> `const x` / `function f` for the classic variant.
+CLASSIC_EXPORT_KEYWORD = re.compile(r"^export(\s+(?:async\s+)?(?:function|const|let|var|class)\b)")
 
 
 APP_DIR = Path(__file__).resolve().parents[1] / "src" / "app"
@@ -120,13 +125,18 @@ def forwarded_declaration(local: str, target: Path, exported: str) -> str:
     return f"const {local} = {exported};"
 
 
-def app_source() -> str:
+def app_source(classic_script: bool = False) -> str:
     """Join the ordered modules into one script, dropping the import lines.
 
     The modules were cut from one original file at top-level statement boundaries and
     keep the original order, so the concatenated scope is equivalent to the original.
     `scripts/check_app_modules.mjs` proves the graph links; `--check` proves the output
     is current.
+
+    `classic_script` is the benchmark-only variant (B6 candidate B): a classic script has
+    no export syntax at all, so the bare `export { … };` lists that follow the
+    `export … from` lines are dropped too. In the shipped module build they are valid and
+    are emitted unchanged.
     """
     order = json.loads(read(APP_MANIFEST))
     parts = []
@@ -134,6 +144,11 @@ def app_source() -> str:
         lines = [line for line in read(ROOT / "src" / "app" / name).split("\n")
                  if not IMPORT_LINE.match(line)]
         lines = expand_reexports(lines, name)
+        if classic_script:
+            # A classic script has no export syntax: drop the bare export lists and the
+            # `export` keyword from the declarations (the flattened scope needs no exports).
+            lines = [line for line in lines if not BARE_EXPORT_LINE.match(line)]
+            lines = [CLASSIC_EXPORT_KEYWORD.sub(r"\1", line) for line in lines]
         while lines and lines[0] == "":
             lines.pop(0)
         parts.append("\n".join(lines).rstrip("\n"))
@@ -337,7 +352,7 @@ def _ordered(value, key_order):
     return out
 
 
-def build() -> str:
+def build(classic_script: bool = False) -> str:
     # Inner text of each data script is "\n" + payload + "\n", matching the
     # convention embed_archive.update_html uses, so the output stays byte-stable.
     fills = {
@@ -346,7 +361,7 @@ def build() -> str:
         "PHRASES": "\n" + embedded_json(PHRASES) + "\n",
         "EXAMS": "\n" + exam_block() + "\n",
         "EXAM_CATALOGUE": "\n" + exam_catalogue_block() + "\n",
-        "APP": app_source(),
+        "APP": app_source(classic_script=classic_script),
     }
     text = read(SHELL)
     for name, value in fills.items():
@@ -357,13 +372,28 @@ def build() -> str:
     leftover = [t for t in ("{{CSS}}", "{{VOCAB}}", "{{PHRASES}}", "{{EXAMS}}", "{{EXAM_CATALOGUE}}", "{{APP}}") if t in text]
     if leftover:
         raise SystemExit(f"unfilled placeholders: {leftover}")
+    if classic_script:
+        # Benchmark-only variant (B6 candidate B): the same body as one classic script.
+        # The module type is the only difference, so a measurement of B against A
+        # isolates the module boundary. Never used for the deployable page: a classic
+        # script is not deferred the way a module is, which changes when the app boots.
+        if text.count('<script type="module" id="app-script">') != 1:
+            raise SystemExit("classic-script variant expects exactly one module app-script tag")
+        text = text.replace('<script type="module" id="app-script">', '<script id="app-script">', 1)
     return text
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="fail if index.html is stale")
+    parser.add_argument("--out", metavar="PATH", help="write to PATH instead of index.html (never checked into git)")
+    parser.add_argument("--classic-script", action="store_true",
+                        help="benchmark variant: emit the app as one classic script (B6 candidate B)")
     args = parser.parse_args(argv)
+    if args.classic_script and not args.out:
+        raise SystemExit("--classic-script must be combined with --out: the deployable index.html stays a module build")
+    if args.check and args.out:
+        raise SystemExit("--check validates index.html only; it cannot be combined with --out")
 
     # The graph gate runs first: the concatenation below would otherwise produce a
     # valid-looking index.html from a graph with a missing import or a name collision.
@@ -372,7 +402,7 @@ def main(argv: list[str] | None = None) -> int:
         print("build refused: the application module graph failed validation", file=sys.stderr)
         return 1
 
-    built = build()
+    built = build(classic_script=args.classic_script)
     if args.check:
         current = read(OUTPUT) if OUTPUT.exists() else ""
         if current != built:
@@ -384,8 +414,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"index.html matches its sources ({len(built.encode('utf-8')):,} bytes)")
         return 0
 
-    OUTPUT.write_text(built, encoding="utf-8", newline="")
-    print(f"wrote index.html ({len(built.encode('utf-8')):,} bytes)")
+    target = Path(args.out).resolve() if args.out else OUTPUT
+    target.write_text(built, encoding="utf-8", newline="")
+    print(f"wrote {target if args.out else 'index.html'} ({len(built.encode('utf-8')):,} bytes)")
     return 0
 
 

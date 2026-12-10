@@ -39,24 +39,24 @@ const SUITE = path.join(root, 'tests/browser-learning.cjs');
 // Line ranges are 1-based and inclusive, and are asserted below against the
 // source text so a future edit fails loudly instead of silently mis-slicing.
 export const LAYOUT = {
-  moduleHeadEnd: 138,      // everything before the blank line above `async function main() {`
-  mainOpen: 140,           // `async function main() {`
-  prologueStart: 141,
+  moduleHeadEnd: 139,      // everything before the blank line above `async function main() {`
+  mainOpen: 141,           // `async function main() {`
+  prologueStart: 142,
   // Line 112 is the blank line closing `main() {`'s indentation block; it is kept
   // as part of the prologue so nothing between the opener and scenario 1 is lost.
   // The prologue also carries the first navigation and the "all CEFR levels"
   // init script (lines 132-147). Every shard needs both: a page that has loaded
   // the app, and a device profile whose study filter does not hide the legacy
   // ids the suite drives. They are setup, not scenarios, so they run per shard.
-  prologueEnd: 174,
+  prologueEnd: 175,
   // Lines 148-228 are the homepage + timed-practice scenarios, which happen to
   // sit before the helper block; 229 is the blank separator line. The helper
   // declarations themselves are 230-291. Those leading scenarios belong to
   // shard 1, and crucially they still run *first*, because a shard is emitted as
   // prologue -> leading scenarios -> helpers -> its own scenarios. Scenario order
   // inside a shard is therefore the same order as the full suite.
-  helpersStart: 257,
-  helpersEnd: 341,        // key/read/seed/next/.../startQuizFromIntroduction
+  helpersStart: 258,
+  helpersEnd: 342,        // key/read/seed/next/.../startQuizFromIntroduction
   // The five scenario ranges include each phase marker with the scenario it
   // names: search/favorite (983-984), blank spelling (1577-1578), RC2
   // remediation (2371-2372), and the WCAG axe block (2949-2950). The leading
@@ -73,26 +73,26 @@ export const LAYOUT = {
   //   2371-2948 9.4 + 44.6 + 35.6   ≈ 101s before the capture-helper refactor
   //   2949-3437 75.8 + 34.7         ≈ 121s before the capture-helper refactor
   shards: [
-    { name: '1', start: 342, end: 1009 },
-    { name: '2', start: 1010, end: 1603 },
-    { name: '3', start: 1604, end: 2397 },
-    { name: '4', start: 2398, end: 2975 },
-    { name: '5', start: 2976, end: 3506 }
+    { name: '1', start: 343, end: 1010 },
+    { name: '2', start: 1011, end: 1604 },
+    { name: '3', start: 1605, end: 2398 },
+    { name: '4', start: 2399, end: 2982 },
+    { name: '5', start: 2983, end: 3513 }
   ],
   // Scenarios that run before the helper declarations and need no helpers.
-  leading: { start: 175, end: 255 },
+  leading: { start: 176, end: 256 },
   // Blank structural separators: counted by the partition, never emitted.
   separators: [
-    { name: 'main/prologue separator', line: 139 },
-    { name: 'helper separator', line: 256 }
+    { name: 'main/prologue separator', line: 140 },
+    { name: 'helper separator', line: 257 }
   ],
   // Fixture wiring established in earlier scenarios is restored by the prelude
   // in later shards, so they do not depend on another shard's execution.
-  dialogPolicyLine: 1054,   // page.on('dialog', …accept()) installed by the reset scenario
-  backupExport: { download: 1068, bytes: 1070 },  // activeBackup = the app's own export
-  phaseReportLine: 3504,  // full-suite diagnostics call; generated shards report their own phase timings
-  errorAssertLine: 3503,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
-  mainCloseStart: 3507    // `} catch (error) {` ... end of file
+  dialogPolicyLine: 1055,   // page.on('dialog', …accept()) installed by the reset scenario
+  backupExport: { download: 1069, bytes: 1071 },  // activeBackup = the app's own export
+  phaseReportLine: 3511,  // full-suite diagnostics call; generated shards report their own phase timings
+  errorAssertLine: 3510,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
+  mainCloseStart: 3514    // `} catch (error) {` ... end of file
 };
 
 function readSuite() {
@@ -108,7 +108,24 @@ function assertLayout(lines) {
   if (!/console\.log\(`PASS: \$\{engineLabel\}/.test(at(LAYOUT.shards.at(-1).end))) problems.push(`line ${LAYOUT.shards.at(-1).end}: expected the PASS log line`);
   if (!/^\s*\} catch \(error\) \{$/.test(at(LAYOUT.mainCloseStart))) problems.push(`line ${LAYOUT.mainCloseStart}: expected the catch block`);
   if (!/^\s*reportPhaseTimings\(engineLabel\);$/.test(at(LAYOUT.phaseReportLine))) problems.push(`line ${LAYOUT.phaseReportLine}: expected the phase timing report`);
+
   if (!/assert\.deepEqual\(errors, \[\]\)/.test(at(LAYOUT.errorAssertLine))) problems.push(`line ${LAYOUT.errorAssertLine}: expected the page-errors assertion`);
+
+  // Every helper the suite requires must exist, and must be reachable from a generated shard.
+  //
+  // This check was missing when a second helper was added (tests/helpers/bounded_scenario.cjs,
+  // PR #107): buildShard rewrote the one helper it named, generated shards pointed at
+  // tests/.shards/helpers/bounded_scenario.cjs, and all fifteen browser jobs died with
+  // MODULE_NOT_FOUND while this layout check stayed green. A require target is part of the
+  // layout, so it is checked here rather than discovered in CI.
+  const suiteDir = path.dirname(SUITE);
+  for (const [index, line] of lines.entries()) {
+    if (!/^\s*const .*= require\(path\.join\(__dirname, '([^']+)'\)\)/.test(line)) continue;
+    const relative = /path\.join\(__dirname, '([^']+)'\)/.exec(line)[1];
+    if (!fs.existsSync(path.join(suiteDir, relative))) {
+      problems.push(`line ${index + 1}: requires ${relative}, which does not exist next to the suite`);
+    }
+  }
   for (const [index, shard] of LAYOUT.shards.entries()) {
     if (!/^\s*markPhase\(/.test(at(shard.start))) {
       problems.push(`shard ${shard.name} must start with its scenario's phase marker at line ${shard.start}`);
@@ -204,11 +221,19 @@ export function buildShard(lines, shard, depth) {
   ];
   const text = [...head, ...mainOpen, ...prologue, ...banner, ...leading, '', ...helpers, ...prelude, '', ...body, ...summary, ...teardown].join('\n');
   if (depth === 0) return text;
-  // Only the asset path is relative to the suite's own directory; nothing else
-  // in the file depends on where it sits, so this single rewrite is sufficient.
+  // Only the asset paths are relative to the suite's own directory; nothing else in the file
+  // depends on where it sits.
+  //
+  // The helper rewrite is a pattern rather than one literal per file. It used to name
+  // `helpers/fresh_world.cjs` explicitly, so when a second helper was added
+  // (`helpers/bounded_scenario.cjs`, PR #107) the generated shard pointed at
+  // `tests/.shards/helpers/bounded_scenario.cjs`, which does not exist - every browser shard
+  // died with MODULE_NOT_FOUND while the layout check stayed green, because a shard's
+  // `require` targets were never part of that check. Matching the shape means a new helper
+  // cannot break the generated shards silently.
   return text
     .replace(/path\.join\(__dirname, '\.\.\/index\.html'\)/g, `path.join(__dirname, '${up}../index.html')`)
-    .replace(/path\.join\(__dirname, 'helpers\/fresh_world\.cjs'\)/g, `path.join(__dirname, '${up}helpers/fresh_world.cjs')`);
+    .replace(/path\.join\(__dirname, 'helpers\/([^']+)'\)/g, `path.join(__dirname, '${up}helpers/$1')`);
 }
 
 export function verifyPartition(lineCount, layout, lines = null) {

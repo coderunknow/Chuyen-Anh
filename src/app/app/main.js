@@ -857,6 +857,20 @@ export async function createApp(root) {
 
 if (typeof document !== 'undefined') {
   const root = document.getElementById('app');
-  if (root) createApp(root).catch(error => console.error(error));
+  if (root) {
+    // A boot that fails after the vocabulary has loaded leaves the shell unwritten:
+    // the learner sees the loading splash for ever and the console is the only place
+    // that says why. Both outcomes are announced so the static recovery panel in the
+    // shell (src/shell/index.html) can show, or stand down, on its own terms. The
+    // events carry no learner data: only the error message, which the recovery panel
+    // truncates and displays.
+    createApp(root)
+      .then(() => window.dispatchEvent(new CustomEvent('chuyen-anh:boot-ready')))
+      .catch(error => {
+        console.error(error);
+        window.dispatchEvent(new CustomEvent('chuyen-anh:boot-failed', {
+          detail: error && (error.message || String(error))
+        }));
+      });
+  }
 }
-  

@@ -11,11 +11,96 @@
 <body>
   <a class="skip-link" href="#content">Bỏ qua tới nội dung</a>
   <div id="app" class="app-shell">
-    <div class="loading" role="status" aria-live="polite">
+    <div class="loading" id="boot-status" role="status" aria-live="polite">
       <div class="brand-mark">CA</div>
       <p>Đang tải kho từ vựng…</p>
     </div>
   </div>
+  <!--
+    Boot-failure recovery. `createApp` replaces #app's contents only once the
+    vocabulary has loaded; before that the loading panel is the whole page. If
+    anything between the first module statement and the shell render throws, the
+    learner used to be left on an indefinite "Đang tải kho từ vựng…" splash with
+    an empty document as the only explanation (measured: a synthetic throw in
+    renderShell leaves the splash up for as long as the tab stays open). This
+    block is static markup outside #app, so no application code has to succeed
+    for it to be shown: the boot-stall watcher below reveals it when the shell
+    has not rendered in time, and both handlers reveal it with the failure
+    message when a boot error is reported.
+
+    The reload link is a real anchor, not a script-dependent button, so it works
+    when the application script itself failed to parse or execute.
+  -->
+  <div class="boot-recovery" id="boot-recovery" hidden role="alert" aria-labelledby="boot-recovery-title" tabindex="-1">
+    <div class="boot-recovery-panel">
+      <strong id="boot-recovery-title">Không thể khởi động ứng dụng</strong>
+      <p id="boot-recovery-detail">Ứng dụng chưa hiển thị xong. Dữ liệu học của bạn vẫn nằm trên thiết bị này.</p>
+      <p class="boot-recovery-hint">Thử tải lại trang. Nếu lỗi lặp lại, hãy sao lưu dữ liệu bằng bản HTML đang dùng được trước khi thay đổi tệp.</p>
+      <a class="btn primary" href="" id="boot-recovery-reload">Tải lại trang</a>
+    </div>
+  </div>
+  <script>
+  // Boot-stall recovery. Deliberately written as a plain classic script that only
+  // touches the DOM: it must keep working when the module below fails to parse,
+  // throws before rendering, or never runs at all. It never reads or writes
+  // learner storage.
+  (function () {
+    var RECOVERY = document.getElementById('boot-recovery');
+    var DETAIL = document.getElementById('boot-recovery-detail');
+    var RELOAD = document.getElementById('boot-recovery-reload');
+    if (!RECOVERY) return;
+    // The reload link works without JavaScript: the href is set here only so the
+    // markup needs no URL literal. The fragment is dropped on purpose - navigating to
+    // `page#content` from `page#content` is a same-document scroll, not a reload, so a
+    // learner who failed to boot from a deep link would tap the button and see nothing
+    // happen (CodeRabbit, PR #107). Path and query are kept.
+    RELOAD.href = location.href.split('#')[0];
+    var shown = false;
+    function reveal(reason) {
+      if (shown) return;
+      shown = true;
+      if (reason) {
+        DETAIL.textContent = reason + ' Dữ liệu học của bạn vẫn nằm trên thiết bị này.';
+      }
+      RECOVERY.hidden = false;
+      // Keep the failure reachable by keyboard and screen readers. The panel has
+      // tabindex="-1" so it can take focus programmatically: without it focus()
+      // is a silent no-op on a plain div and the assertion in the test below
+      // would have been false. The alert role announces it either way.
+      RECOVERY.focus();
+      // Move the page behind the dialog out of the way as well: the splash is
+      // role="status" with aria-live, and a screen reader would otherwise still
+      // be watching a spinner the learner can never leave.
+      var status = document.getElementById('boot-status');
+      if (status) status.setAttribute('aria-hidden', 'true');
+    }
+    // Any boot error reported by the application (pageerror) or by the module's
+    // own catch in main.js shows the panel immediately.
+    window.addEventListener('error', function (event) {
+      // Resource errors bubble with no message; only script errors are boot failures.
+      if (!event || !event.message) return;
+      reveal('Lỗi khi khởi động: ' + String(event.message).slice(0, 200));
+    });
+    window.addEventListener('unhandledrejection', function (event) {
+      var reason = event && event.reason;
+      reveal('Lỗi khi khởi động: ' + String(reason && (reason.message || reason)).slice(0, 200));
+    });
+    window.addEventListener('chuyen-anh:boot-failed', function (event) {
+      reveal('Lỗi khi khởi động: ' + String((event && event.detail) || '').slice(0, 200));
+    });
+    // The application dispatches this once the shell has rendered, so the watcher
+    // below can no longer fire on a slow device.
+    window.addEventListener('chuyen-anh:boot-ready', function () {
+      shown = true;
+      RECOVERY.hidden = true;
+    }, { once: true });
+    // Stall watcher. A boot that neither renders the shell nor throws would be a
+    // silent hang; 15 s is several times the slowest measured cold boot (~1.1 s
+    // on the reference desktop) and well past a slow phone, so it can only fire
+    // when something is genuinely stuck.
+    setTimeout(function () { reveal(''); }, 15000);
+  })();
+  </script>
   <noscript>
     <div class="noscript">Ứng dụng cần JavaScript để chạy flashcard. Hãy bật JavaScript rồi tải lại trang.</div>
   </noscript>

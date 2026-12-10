@@ -12,6 +12,14 @@ Out of scope and **not done**: PWA/service worker, UX redesign, new exercise typ
 
 ## 2. A1 — Test effectiveness and CI reliability
 
+> **Superseded in part (2026-12-09).** The RT-04 paragraph in this section is corrected by
+> `docs/phase-a/RT04_ROOT_CAUSE.md`, which proves what the shard runs, which source line failed,
+> and that no per-scenario deadline existed. The deadline gap is now fixed (`boundedScenario` in
+> `tests/browser-learning.cjs`, DEF-07) and pinned by two cases in
+> `tests/shard-browser-suite.test.mjs`. The matrix below was re-run on this branch: **33/33 killed,
+> 0 survived, 0 inconclusive** (the matrix grew from 29 to 33 mutants since this table was written),
+> against the new build; evidence `docs/phase-a/evidence/mutation-critical-paths-after.json`.
+
 ### Mutation matrix (`scripts/mutation_critical_paths.mjs`)
 
 A targeted, curated matrix of 29 real edits (M01–M46 ids) across the scheduler (`updateProgress`, `isDue`), exam scoring (exemptions, scorable denominator, essay gibberish/unanswered handling, multi-select validation), persistence (staged-write preflight, rollback), and telemetry (client redaction, server body cap, origin and allowlist). Each mutant is a uniquely-anchored edit and must be killed by a named suite.
@@ -20,6 +28,7 @@ A targeted, curated matrix of 29 real edits (M01–M46 ids) across the scheduler
 | --- | ---: | ---: | ---: |
 | Pre-existing suites only (`--exclude tests/critical-path-invariants.test.js`) | 16 / 29 | 13 | 0 |
 | With `tests/critical-path-invariants.test.js` (22 tests) | **29 / 29** | 0 | 0 |
+| 2026-12-09 re-run on this branch's build (33 mutants, matrix grown) | **33 / 33** | 0 | 0 |
 
 Evidence: `docs/phase-a/evidence/mutation-critical-paths-before.json` and `…-after.json`.
 

@@ -8,6 +8,7 @@ const http = require('node:http');
 const path = require('node:path');
 const playwright = require('playwright-core');
 const { withFreshWorldScenario } = require(path.join(__dirname, 'helpers/fresh_world.cjs'));
+const { makeBoundedScenario } = require(path.join(__dirname, 'helpers/bounded_scenario.cjs'));
 async function launchSelectedBrowser() {
   const engineName = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
   const browserType = playwright[engineName];
@@ -2407,6 +2408,12 @@ async function main() {
       exercises: { mc_en_vi: true, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: false, match: false, flashcard: false },
       size: 10, timed: false, timerMinutes: 1
     };
+    // A fresh-world scenario is bounded in time (DEF-07 / RT-04). The wrapper lives in
+    // tests/helpers/bounded_scenario.cjs so the unit tests exercise this exact code rather
+    // than a copy of it; the reasoning for the bound is documented there and in
+    // docs/phase-a/RT04_ROOT_CAUSE.md.
+    const FRESH_WORLD_DEADLINE_MS = 120000;
+    const boundedScenario = makeBoundedScenario(FRESH_WORLD_DEADLINE_MS);
     const runFreshWorldScenario = scenario => withFreshWorldScenario(async () => {
       const { browser: ownBrowser } = await launchSelectedBrowser();
       const ownErrors = [];
@@ -2480,7 +2487,7 @@ async function main() {
         } catch { return null; }
       }, id);
       return { ownBrowser, ownContext, ownErrors, openTab, seedRace, startRaceSession, gradeRace, raceRec };
-    }, scenario, captureFailureScreenshot);
+    }, boundedScenario(scenario), captureFailureScreenshot);
 
     // RT-01 core: B skips id2, A grades id2, B grades id3 — id2 must survive.
     {
