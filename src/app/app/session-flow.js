@@ -36,7 +36,8 @@ export function createSessionFlow({ state, derived, actions }) {
       finish: options => finishSession(options),
       renderCard: container => actions.renderFlashcard(container),
       updateStreak: () => actions.updateStreak(),
-      persist: () => actions.persist()
+      persist: () => actions.persist(),
+      noteProgressChange: () => actions.noteProgressChange()
     }
   });
 
@@ -389,6 +390,7 @@ export function createSessionFlow({ state, derived, actions }) {
       const updated = updateProgress(state.progress[item.vocab.id], correct, Date.now() - state.questionStarted);
       state.progress[item.vocab.id] = updated;
       item.progress = updated;
+      actions.noteProgressChange();
       if (!correct && queuePractice(state.session, item)) state.sessionStats.practiceTotal += 1;
       if (state.sessionStats.mode === 'sprint'
         && needsConsolidationTurn({ correct, demand })

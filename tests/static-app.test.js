@@ -234,7 +234,7 @@ test('interface language is stored independently and is not added to prefs or th
   assert.equal(saveLanguage('en', storage), true);
   assert.equal(storage.getItem('chuyen-anh.language.v1'), 'en');
   assert.equal(loadLanguage(storage), 'en');
-  assert.deepEqual(loadPrefs(storage), { sessionSize: 20, keyboardShortcuts: true, darkMode: false, lookupCefrNarrow: false });
+  assert.deepEqual(loadPrefs(storage), { sessionSize: 20, keyboardShortcuts: true, darkMode: false, lookupCefrNarrow: false, channel: 'stable' });
   assert.equal(saveLanguage('fr', storage), false, 'unsupported locales are rejected');
   assert.equal(loadLanguage(storage), 'en', 'an invalid choice must not overwrite the saved locale');
   assert.equal(loadLanguage({ getItem() { throw new Error('blocked'); } }), 'vi');
@@ -901,7 +901,7 @@ test('an exported backup round-trips through the importer without loss or mutati
   for (const correct of [true, true, true, true, true, true, false, true]) scheduled = updateProgress(scheduled, correct, 1200, 1_700_000_000_000);
   const progress = { ...Object.fromEntries(vocab.map(entry => [entry.id, createInitialProgress(entry.id, 0)])), '1': scheduled };
   const streak = { current: 3, longest: 5, lastDate: '2026-10-13' };
-  const prefs = { sessionSize: 20, keyboardShortcuts: true, darkMode: false, lookupCefrNarrow: false };
+  const prefs = { sessionSize: 20, keyboardShortcuts: true, darkMode: false, lookupCefrNarrow: false, channel: 'stable' };
   const history = [
     { date: '2026-10-12T00:00:00.000Z', total: 10, correct: 8, wrong: 2, accuracy: 80, mode: 'yêu thích', durationSec: 120 },
     { date: '2026-10-13T00:00:00.000Z', total: 5, correct: 5, wrong: 0, accuracy: 100, mode: 'mixed', durationSec: 45 }

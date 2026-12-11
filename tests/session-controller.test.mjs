@@ -96,7 +96,8 @@ function harness({ session = null, sessionStats = null } = {}) {
     finish: options => calls.finish.push(options),
     renderCard: container => calls.renderCard.push(container),
     updateStreak: () => { calls.updateStreak += 1; },
-    persist: () => { calls.persist += 1; }
+    persist: () => { calls.persist += 1; },
+    noteProgressChange: () => { calls.noteProgressChange = (calls.noteProgressChange || 0) + 1; }
   };
   const ctl = createSessionController({ state, actions, clock: clock.now, timers });
   return { ctl, state, calls, clock, timers };

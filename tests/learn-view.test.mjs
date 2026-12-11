@@ -184,7 +184,8 @@ function harness({ session = [], question = null, stats = {}, timers, clock, cef
     showTime: () => {},
     updateStreak: () => {},
     persist: () => calls.push(['persist']),
-    finish: () => calls.push(['finish'])
+    finish: () => calls.push(['finish']),
+    noteProgressChange: () => calls.push(['noteProgressChange'])
   };
   const sessionControl = createSessionController({
     state,

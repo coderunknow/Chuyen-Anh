@@ -266,6 +266,12 @@
     {
       "label": "settings classic/light",
       "kind": "control-border",
+      "target": "#channel-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "control-border",
       "target": "#settings-size",
       "ratio": 4.59
     },
@@ -327,6 +333,12 @@
       "label": "settings classic/dark",
       "kind": "control-border",
       "target": "#size-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "control-border",
+      "target": "#channel-setting",
       "ratio": 5.24
     },
     {
@@ -398,6 +410,12 @@
     {
       "label": "settings modern/light",
       "kind": "control-border",
+      "target": "#channel-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "control-border",
       "target": "#settings-size",
       "ratio": 4.98
     },
@@ -459,6 +477,12 @@
       "label": "settings modern/dark",
       "kind": "control-border",
       "target": "#size-setting",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "control-border",
+      "target": "#channel-setting",
       "ratio": 4.94
     },
     {
@@ -2867,7 +2891,7 @@
         },
         {
           "target": "#export-setting",
-          "min": 6.94,
+          "min": 6.91,
           "need": 4.5,
           "text": "Xuất bản sao JSON",
           "fg": [
@@ -2879,14 +2903,14 @@
           "bg": [
             62,
             69,
-            214
+            215
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": ".about-logo",
-          "min": 6.85,
+          "min": 6.87,
           "need": 3,
           "text": "CA",
           "fg": [
@@ -2898,7 +2922,7 @@
           "bg": [
             65,
             69,
-            216
+            215
           ],
           "pass": true,
           "unmeasured": null
@@ -5252,7 +5276,7 @@
         },
         {
           "target": "#export-setting",
-          "min": 8.07,
+          "min": 8.06,
           "need": 4.5,
           "text": "Xuất bản sao JSON",
           "fg": [
@@ -5262,8 +5286,8 @@
           ],
           "alpha": 1,
           "bg": [
-            153,
-            163,
+            156,
+            162,
             255
           ],
           "pass": true,
@@ -9793,8 +9817,8 @@
     },
     {
       "label": "reflow 320px settings",
-      "undecidedByAxe": 10,
-      "measured": 10,
+      "undecidedByAxe": 9,
+      "measured": 9,
       "failing": 0,
       "rows": [
         {
@@ -9818,7 +9842,7 @@
         },
         {
           "target": ".brand-name",
-          "min": 16.3,
+          "min": 15.96,
           "need": 4.5,
           "text": "Chuyên Anh",
           "fg": [
@@ -9829,27 +9853,8 @@
           "alpha": 1,
           "bg": [
             248,
-            249,
-            253
-          ],
-          "pass": true,
-          "unmeasured": null
-        },
-        {
-          "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 6.84,
-          "need": 4.5,
-          "text": "Tổng quan",
-          "fg": [
-            77,
-            91,
-            117
-          ],
-          "alpha": 1,
-          "bg": [
-            255,
-            255,
-            255
+            246,
+            250
           ],
           "pass": true,
           "unmeasured": null
@@ -9894,7 +9899,7 @@
         },
         {
           "target": ".page-header > div > p",
-          "min": 6.18,
+          "min": 6.23,
           "need": 4.5,
           "text": "Tiến độ được lưu trong bộ nhớ của trình ",
           "fg": [
@@ -9904,8 +9909,8 @@
           ],
           "alpha": 1,
           "bg": [
-            242,
             243,
+            244,
             250
           ],
           "pass": true,

@@ -141,6 +141,7 @@ export function createSessionController({
     state.progress[id] = updated;
     pair.progress = updated;
     pair.resolved = true;
+    actions.noteProgressChange();
     const stats = state.sessionStats;
     stats.completedTurns = (stats.completedTurns || 0) + 1;
     if (correct) stats.correct += 1; else stats.wrong += 1;

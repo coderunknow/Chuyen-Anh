@@ -1,57 +1,57 @@
 {
   "files": {
-    "before": "/tmp/base.html",
-    "after": "/tmp/candidate.html"
+    "before": "/tmp/index.html.pre-change",
+    "after": "index.html"
   },
   "samplesPerSide": 31,
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 19.59,
-      "after": 19.48
+      "before": 19.53,
+      "after": 19.51
     },
     "parseMs": {
-      "before": 61.86,
-      "after": 61.61
+      "before": 65.38,
+      "after": 64.46
     },
     "bootMs": {
-      "before": 102.66,
-      "after": 103.02
+      "before": 105.62,
+      "after": 110.12
     }
   },
   "payload": {
     "beforeVocabBytes": 2920195,
     "afterVocabBytes": 2920195,
-    "beforePageBytes": 15457662,
-    "afterPageBytes": 15465876,
+    "beforePageBytes": 15465876,
+    "afterPageBytes": 15472445,
     "vocabBytesRemoved": 0,
-    "pageBytesRemoved": -8214,
+    "pageBytesRemoved": -6569,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 185.21,
-    "meanMs": 185.76,
-    "sdMs": 5.29,
-    "p95Ms": 197.76,
+    "medianMs": 191.91,
+    "meanMs": 195.82,
+    "sdMs": 15.67,
+    "p95Ms": 227.71,
     "ci95Ms": [
-      184.02,
-      186.4
+      188.38,
+      195.44
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 183.81,
-    "meanMs": 188.53,
-    "sdMs": 10.21,
-    "p95Ms": 214.96,
+    "medianMs": 196.11,
+    "meanMs": 199.43,
+    "sdMs": 14.07,
+    "p95Ms": 231.55,
     "ci95Ms": [
-      181.51,
-      186.11
+      192.94,
+      199.27
     ]
   },
-  "medianShiftPct": -0.76,
+  "medianShiftPct": 2.19,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",

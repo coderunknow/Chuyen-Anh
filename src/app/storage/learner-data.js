@@ -12,7 +12,8 @@ export function loadPrefs(storage = memorySafeStorage()) {
     sessionSize: [10, 20, 30, 50].includes(Number(value?.sessionSize)) ? Number(value.sessionSize) : DEFAULT_PREFS.sessionSize,
     keyboardShortcuts: value?.keyboardShortcuts !== false,
     darkMode: value?.darkMode === true,
-    lookupCefrNarrow: value?.lookupCefrNarrow === true
+    lookupCefrNarrow: value?.lookupCefrNarrow === true,
+    channel: ['stable', 'preview'].includes(value?.channel) ? value.channel : DEFAULT_PREFS.channel
   };
 }
 

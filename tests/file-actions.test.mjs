@@ -96,6 +96,7 @@ function makeHarness({ seed = {}, refuse = () => false, confirmAnswer = true } =
       recordTelemetry: (kind, name, counters = null, note = '') => log.telemetry.push({ kind, name, counters, note }),
       reloadLearnerStores: () => { log.reloads += 1; learnerStores.reload(); },
       enforceStudyPool: () => { log.enforce += 1; },
+      noteProgressChange: () => { log.progressChanges = (log.progressChanges || 0) + 1; },
       applyTheme: () => { log.themeApplied += 1; },
       applyInterface: () => { log.interfaceApplied += 1; },
       clearActiveSession: () => { log.clearedSessions += 1; },

@@ -192,6 +192,7 @@ function fixture(overrides = {}) {
     setTheme: spy('setTheme', () => true),
     setKeyboardShortcuts: spy('setKeyboardShortcuts'),
     setSessionSize: spy('setSessionSize'),
+    setVersionChannel: spy('setVersionChannel', () => true),
     unflag: spy('unflag'),
     bindStudyConfig: spy('bindStudyConfig'),
     bindExamHistory: spy('bindExamHistory'),
@@ -281,6 +282,29 @@ test('the interface switch shows the stored mode as pressed', () => {
   const html = container.innerHTML;
   assert.match(html, /id="setting-interface-modern"[^>]*aria-pressed="true"/);
   assert.match(html, /id="setting-interface-classic"[^>]*aria-pressed="false"/);
+});
+
+test('version channel: select renders the stored channel and reports the change', () => {
+  const { container, actions, calls } = render({ state: { prefs: { channel: 'preview' } } });
+  const select = container.querySelector('#channel-setting');
+  assert.ok(select, 'version channel select renders');
+  assert.equal(select.value, 'preview', 'select shows the stored channel');
+  select.value = 'stable';
+  select.dispatch('change');
+  assert.deepEqual(calls.filter(c => c[0] === 'setVersionChannel'), [['setVersionChannel', 'stable']], 'setVersionChannel called with the new channel');
+  assert.ok(calls.some(c => c[0] === 'renderShell'), 'shell re-renders after the switch');
+  assert.ok(calls.some(c => c[0] === 'toast'), 'toast confirms the switch');
+});
+
+test('version channel: a rejected value leaves the stored channel and the select unchanged', () => {
+  const { container, actions, calls } = render({ state: { prefs: { channel: 'preview' } } });
+  actions.setVersionChannel = (...args) => { calls.push(['setVersionChannel', ...args]); return false; };
+  const select = container.querySelector('#channel-setting');
+  select.value = 'stable';
+  select.dispatch('change');
+  assert.deepEqual(calls.filter(c => c[0] === 'setVersionChannel'), [['setVersionChannel', 'stable']], 'setVersionChannel is consulted');
+  assert.equal(calls.filter(c => c[0] === 'renderShell').length, 0, 'no re-render when the channel is rejected');
+  assert.equal(select.value, 'preview', 'select reverts to the stored channel');
 });
 
 test('flagged words: count on the flagged-session button, and one row per flagged word in deck order', () => {

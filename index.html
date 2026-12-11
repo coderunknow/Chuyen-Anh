@@ -2035,23 +2035,43 @@ export const DEFAULT_PREFS = Object.freeze({
   sessionSize: 20,
   keyboardShortcuts: true,
   darkMode: false,
-  lookupCefrNarrow: false
+  lookupCefrNarrow: false,
+  // 'stable' is the released build; 'preview' opts into the preview channel.
+  // Default 'stable' keeps every existing device's behaviour unchanged.
+  channel: 'stable'
 });
 
 // Precomputed once: the ASCII test is the hot path, because every English
 // headword is ASCII and NFD + mark stripping costs ~15 µs per call.
 export const ASCII_ONLY_RE = /^[\x00-\x7F]*$/;
 
+// The result is a pure function of the stringified input, so re-normalising
+// the same headword or gloss on every availability sweep repeats NFD work and
+// allocates a fresh string each time. The memo is bounded (FIFO eviction):
+// learner-influenced text must never make the cache grow without limit, and a
+// cache hit reuses the previously computed string instead of re-allocating it.
+const NORMALIZE_CACHE_LIMIT = 384;
+const normalizeCache = new Map();
+
 export function normalize(value) {
   const text = String(value ?? '');
-  if (ASCII_ONLY_RE.test(text)) return text.toLowerCase().trim().replace(/\s+/g, ' ');
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[đĐ]/g, 'd')
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, ' ');
+  const cached = normalizeCache.get(text);
+  if (cached !== undefined) return cached;
+  let result;
+  if (ASCII_ONLY_RE.test(text)) {
+    result = text.toLowerCase().trim().replace(/\s+/g, ' ');
+  } else {
+    result = text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, ' ');
+  }
+  if (normalizeCache.size >= NORMALIZE_CACHE_LIMIT) normalizeCache.delete(normalizeCache.keys().next().value);
+  normalizeCache.set(text, result);
+  return result;
 }
 
 export function escapeHtml(value) {
@@ -2347,14 +2367,29 @@ export function isArchivedEntry(entry) {
 export const TYPED_TRIM_EDGES = /^[\s"'“”‘’«»().,;:!?¡¿\-–—]+|[\s"'“”‘’«»().,;:!?¡¿\-–—]+$/gu;
 
 // Case and whitespace are normalized; Vietnamese diacritics are NOT removed,
-// because "mã" and "ma" are different answers.
+// because "mã" and "ma" are different answers. The result is a pure function
+// of (input, foldDiacritics), and a single grade re-normalises the same
+// answer, canonical text and aliases several times, so the memo reuses the
+// previous string instead of re-running NFC, the edge trim and the fold. The
+// cache is bounded (FIFO eviction): learner-typed strings are unbounded input,
+// so the cache must never grow with the number of distinct answers.
+const NORMALIZE_TYPED_CACHE_LIMIT = 256;
+const normalizeTypedCache = new Map();
+
 export function normalizeTyped(value, { foldDiacritics = false } = {}) {
-  let text = String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
-  text = text.replace(TYPED_TRIM_EDGES, '').trim();
+  const text = String(value ?? '');
+  const key = foldDiacritics ? `${text}\0fold` : text;
+  const cached = normalizeTypedCache.get(key);
+  if (cached !== undefined) return cached;
+  let result = text.normalize('NFC').trim().replace(/\s+/g, ' ');
+  result = result.replace(TYPED_TRIM_EDGES, '').trim();
   if (foldDiacritics) {
-    text = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd');
+    result = result.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd');
   }
-  return text.toLowerCase();
+  result = result.toLowerCase();
+  if (normalizeTypedCache.size >= NORMALIZE_TYPED_CACHE_LIMIT) normalizeTypedCache.delete(normalizeTypedCache.keys().next().value);
+  normalizeTypedCache.set(key, result);
+  return result;
 }
 
 // A Vietnamese gloss may list several senses ("tỉ mỉ, kỹ lưỡng"). Each sense is
@@ -2960,6 +2995,12 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Đáp án của bạn khớp một cách diễn đạt khác đã được chấp nhận cho từ này.': 'Your answer matches another accepted wording recorded for this word.',
   'Đã đánh dấu từ khó.': 'Marked as a hard word.',
   'Đã bỏ đánh dấu từ khó.': 'Hard-word mark removed.',
+  'Đã chuyển kênh phiên bản.': 'Version channel switched.',
+  'Kênh phiên bản': 'Version channel',
+  '“Ổn định” là bản phát hành công khai; “Xem trước” là kênh bản dựng sắp tới. Mặc định là ổn định.': '“Stable” is the public release; “Preview” is the upcoming build channel. Default is Stable.',
+  'Ổn định': 'Stable',
+  'Xem trước': 'Preview',
+  '· kênh': '· channel',
   'Cần giữ ít nhất một nhóm từ trong phiên.': 'Keep at least one word group in the session.',
   'Cần giữ ít nhất một dạng bài.': 'Keep at least one exercise type.',
   'Không thể lưu cấu hình phiên học.': 'Could not save the study configuration on this device.',
@@ -6554,7 +6595,8 @@ export function loadPrefs(storage = memorySafeStorage()) {
     sessionSize: [10, 20, 30, 50].includes(Number(value?.sessionSize)) ? Number(value.sessionSize) : DEFAULT_PREFS.sessionSize,
     keyboardShortcuts: value?.keyboardShortcuts !== false,
     darkMode: value?.darkMode === true,
-    lookupCefrNarrow: value?.lookupCefrNarrow === true
+    lookupCefrNarrow: value?.lookupCefrNarrow === true,
+    channel: ['stable', 'preview'].includes(value?.channel) ? value.channel : DEFAULT_PREFS.channel
   };
 }
 
@@ -12138,6 +12180,7 @@ export function createSessionController({
     state.progress[id] = updated;
     pair.progress = updated;
     pair.resolved = true;
+    actions.noteProgressChange();
     const stats = state.sessionStats;
     stats.completedTurns = (stats.completedTurns || 0) + 1;
     if (correct) stats.correct += 1; else stats.wrong += 1;
@@ -13094,6 +13137,7 @@ export function createSettingsView({ live, data, format, actions }) {
     const theme = live.theme;
     const language = live.language;
     const prefs = live.prefs;
+    const channel = live.prefs.channel ?? 'stable';
     const presentation = live.presentation;
     const telemetryConsent = live.telemetryConsent;
     const telemetryLog = live.telemetryLog;
@@ -13110,6 +13154,7 @@ export function createSettingsView({ live, data, format, actions }) {
         <div class="setting-row"><div><div><b id="size-label">Số thẻ mặc định mỗi phiên</b></div><small id="size-help">Áp dụng cho phiên ưu tiên, Đến hạn, Từ yếu, Từ mới, Ngẫu nhiên, Yêu thích và Học cấp tốc. Phiên nhanh 10/20/30 giữ số thẻ ghi trên nút.</small></div><select class="setting-select" id="size-setting" aria-labelledby="size-label" aria-describedby="size-help" style="width:100px"><option ${prefs.sessionSize === 10 ? 'selected' : ''}>10</option><option ${prefs.sessionSize === 20 ? 'selected' : ''}>20</option><option ${prefs.sessionSize === 30 ? 'selected' : ''}>30</option><option ${prefs.sessionSize === 50 ? 'selected' : ''}>50</option></select></div>
         <div class="setting-row"><div><b id="meanings-label">Nghĩa tiếng Việt trước khi trả lời</b><small id="meanings-help">“Chỉ sau khi trả lời” bỏ qua phần giới thiệu từ mới/cụm từ và không in nghĩa trong các danh sách (Tra cứu, từ yếu, từ khó, cụm từ). Gợi ý bắt buộc của câu hỏi vẫn hiện — ví dụ nghĩa tiếng Việt trong câu hỏi Việt → Anh, hay định nghĩa trong bài điền từ. Nghĩa luôn hiện sau khi bạn trả lời, nên điểm, lịch ôn và số lượt luyện không đổi.</small></div>${format.meaningSwitchMarkup('setting-meanings')}</div>
         <div class="setting-row"><div><b id="interface-label">Kiểu giao diện</b><small id="interface-help">Classic là giao diện quen thuộc; Modern là bố cục mới với cùng dữ liệu và cùng luật học. Đổi kiểu không kết thúc phiên đang học và không đổi tiến độ.</small></div>${interfaceSwitchMarkup(presentation.interface, 'setting-interface', 'ui-switch ui-switch--settings')}</div>
+        <div class="setting-row"><div><b id="channel-label">${translateUiText('Kênh phiên bản', language)}</b><small id="channel-help">${translateUiText('“Ổn định” là bản phát hành công khai; “Xem trước” là kênh bản dựng sắp tới. Mặc định là ổn định.', language)}</small></div><select class="setting-select" id="channel-setting" aria-labelledby="channel-label" aria-describedby="channel-help" style="width:150px;max-width:45%"><option value="stable" ${channel === 'stable' ? 'selected' : ''}>${translateUiText('Ổn định', language)}</option><option value="preview" ${channel === 'preview' ? 'selected' : ''}>${translateUiText('Xem trước', language)}</option></select></div>
       </div></section>
       <section class="panel"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
         <p class="settings-copy">Cấu hình này được dùng cho “Phiên ưu tiên” trên trang Học và được giữ sau khi tải lại.</p>
@@ -13130,7 +13175,7 @@ export function createSettingsView({ live, data, format, actions }) {
         <div class="setting-actions"><button class="btn" id="export-device-settings">${iconMarkup('download')}Xuất cài đặt thiết bị</button><button type="button" class="btn" id="import-device-settings-button">${iconMarkup('overview')}Nhập cài đặt thiết bị</button><input id="import-device-settings" type="file" accept="application/json,.json" hidden></div>
       </div></section>
       ${format.examHistoryMarkup()}
-      <section class="panel"><div class="panel-heading">Thông tin dữ liệu</div><div class="panel-body data-info"><p><b>${formatCount(deck.length)} từ trọng tâm</b> · <b>${formatCount(archivedIds.size)} từ lưu trữ</b> · <b>${formatCount(familyHeadOf.size)} dạng cùng gốc</b> · <b>${phrases.length} cụm từ</b> · phiên bản dữ liệu <code class="code">${escapeHtml(loaded.version)}</code> · phiên bản ứng dụng <code class="code" id="app-version">${escapeHtml(APP_VERSION)}</code></p><p>Từ vựng, kho cụm từ, 106 bản chép đề, giao diện và mã ứng dụng nằm trong chính tệp HTML này. Ứng dụng không tự tải dữ liệu/tài nguyên; chỉ tiến độ flashcard và tiến độ cụm từ được lưu riêng trên thiết bị.</p><p><b>Phạm vi ôn:</b> từ lưu trữ vẫn tra cứu được và giữ tiến độ cũ, nhưng không vào phiên học, bộ đếm hay phương án nhiễu. Danh sách và lý do từng mục nằm trong <code class="code">docs/vocabulary-curation.json</code>.</p><p><b>Quy tắc gốc từ:</b> mỗi gốc từ chỉ tính là một từ vựng. Các dạng cùng gốc (ví dụ số nhiều, thì, phái sinh) không phải mục riêng; chúng được ghi ở dòng “Họ từ” của từ gốc.</p></div></section>
+      <section class="panel"><div class="panel-heading">Thông tin dữ liệu</div><div class="panel-body data-info"><p><b>${formatCount(deck.length)} từ trọng tâm</b> · <b>${formatCount(archivedIds.size)} từ lưu trữ</b> · <b>${formatCount(familyHeadOf.size)} dạng cùng gốc</b> · <b>${phrases.length} cụm từ</b> · phiên bản dữ liệu <code class="code">${escapeHtml(loaded.version)}</code> · phiên bản ứng dụng <code class="code" id="app-version">${escapeHtml(APP_VERSION)}</code> ${translateUiText('· kênh', language)} <code class="code" id="app-channel">${escapeHtml(channel)}</code></p><p>Từ vựng, kho cụm từ, 106 bản chép đề, giao diện và mã ứng dụng nằm trong chính tệp HTML này. Ứng dụng không tự tải dữ liệu/tài nguyên; chỉ tiến độ flashcard và tiến độ cụm từ được lưu riêng trên thiết bị.</p><p><b>Phạm vi ôn:</b> từ lưu trữ vẫn tra cứu được và giữ tiến độ cũ, nhưng không vào phiên học, bộ đếm hay phương án nhiễu. Danh sách và lý do từng mục nằm trong <code class="code">docs/vocabulary-curation.json</code>.</p><p><b>Quy tắc gốc từ:</b> mỗi gốc từ chỉ tính là một từ vựng. Các dạng cùng gốc (ví dụ số nhiều, thì, phái sinh) không phải mục riêng; chúng được ghi ở dòng “Họ từ” của từ gốc.</p></div></section>
       <section class="panel" aria-labelledby="privacy-title"><div class="panel-heading" id="privacy-title">Quyền riêng tư &amp; nhật ký chẩn đoán</div><div class="panel-body">
         <p class="settings-copy">Mặc định tắt. Khi bạn bật, ứng dụng ghi trên chính thiết bị này những gì cần để tìm lỗi: phiên bản, ngôn ngữ, kiểu giao diện, cỡ màn hình, số lượt học và thông báo lỗi. Tối đa ${TELEMETRY_MAX_EVENTS} mục; mục cũ nhất bị bỏ khi đầy.</p>
         <p class="settings-copy">Không bao giờ ghi: đáp án, từ bạn tra, nội dung ô nhập, nội dung tệp sao lưu, mã thiết bị hay địa chỉ IP. Gửi đi là một hành động riêng: bấm “Gửi chẩn đoán” để gửi tối đa ${TELEMETRY_MAX_SEND_EVENTS} mục mới nhất tới máy chủ của chính ứng dụng, nơi gói tin được kiểm tra lại rồi xóa tự động sau ${TELEMETRY_RETENTION_DAYS} ngày. Không có mã theo dõi, không có bên thứ ba và không có khóa bí mật nào trong trang này.</p>
@@ -13180,6 +13225,14 @@ export function createSettingsView({ live, data, format, actions }) {
     container.querySelector('#size-setting').addEventListener('change', event => {
       actions.setSessionSize(Number(event.target.value));
       actions.renderShell();
+    });
+    container.querySelector('#channel-setting').addEventListener('change', event => {
+      if (!actions.setVersionChannel(event.target.value)) {
+        event.target.value = channel;
+        return;
+      }
+      actions.renderShell();
+      actions.toast('Đã chuyển kênh phiên bản.', 'success');
     });
     container.querySelector('#export-setting').addEventListener('click', () => actions.exportDownload());
     container.querySelector('#import-setting').addEventListener('change', event => actions.importFile(event));
@@ -13289,7 +13342,8 @@ export function createFileActionsController({
   const { validIds, vocabulary, phrases } = derived;
   const {
     toast, renderShell, recordTelemetry, reloadLearnerStores, enforceStudyPool,
-    applyTheme, applyInterface, clearActiveSession, resetPhraseSession, persist
+    applyTheme, applyInterface, clearActiveSession, resetPhraseSession, persist,
+    noteProgressChange
   } = actions;
 
   function exportDownload() {
@@ -13379,6 +13433,7 @@ export function createFileActionsController({
       // longer matches it; the practice/first-look marks belong to the old session.
       clearActiveSession();
       state.progress = ensureProgress(imported.progress, vocabulary);
+      noteProgressChange();
       state.prefs = { ...DEFAULT_PREFS, ...imported.prefs };
       state.favorites = imported.favorites;
       state.history = imported.history;
@@ -13448,6 +13503,7 @@ export function createFileActionsController({
     if (!confirm('Xóa toàn bộ tiến độ flashcard, tiến độ cụm từ, yêu thích, chuỗi ngày, lịch sử học và danh sách từ khó trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.')) return;
     clearActiveSession(); // A cleared profile must not leave a running session behind.
     state.progress = ensureProgress({}, vocabulary);
+    noteProgressChange();
     state.favorites = new Set(); state.history = []; state.streak = { current: 0, longest: 0, lastDate: null };
     state.flagged = new Set(); state.seenBadges = new Set();
     state.phraseProgress = {};
@@ -13574,7 +13630,8 @@ export function createSessionFlow({ state, derived, actions }) {
       finish: options => finishSession(options),
       renderCard: container => actions.renderFlashcard(container),
       updateStreak: () => actions.updateStreak(),
-      persist: () => actions.persist()
+      persist: () => actions.persist(),
+      noteProgressChange: () => actions.noteProgressChange()
     }
   });
 
@@ -13927,6 +13984,7 @@ export function createSessionFlow({ state, derived, actions }) {
       const updated = updateProgress(state.progress[item.vocab.id], correct, Date.now() - state.questionStarted);
       state.progress[item.vocab.id] = updated;
       item.progress = updated;
+      actions.noteProgressChange();
       if (!correct && queuePractice(state.session, item)) state.sessionStats.practiceTotal += 1;
       if (state.sessionStats.mode === 'sprint'
         && needsConsolidationTurn({ correct, demand })
@@ -14286,15 +14344,24 @@ export async function createApp(root) {
       applyTheme, applyInterface,
       clearActiveSession: () => clearActiveSession(),
       resetPhraseSession: () => { phraseSession = null; },
-      persist
+      persist,
+      noteProgressChange
     }
   });
 
   // Cross-tab safety (RT-01): the snapshots were taken at boot, and persist() writes
   // whole maps. Reloading on the `storage` event keeps the next write from carrying
   // this tab's stale data. The logic lives in learner-stores.js.
+  // Bumped by every in-place mutation or rebinding of `progress` (a graded
+  // answer, a match resolution, an import, a reset, a cross-tab reload). It is
+  // the invalidation key for the `poolStats` memo: without it, a memoised
+  // stats object would outlive the progress record it summarised.
+  let progressGeneration = 0;
+  function noteProgressChange() { progressGeneration += 1; }
+
   function reloadLearnerStores() {
     learnerStores.reload();
+    noteProgressChange();
   }
 
   window.addEventListener('storage', event => {
@@ -14389,7 +14456,8 @@ export async function createApp(root) {
       stats: () => stats(),
       cefrDeck: () => cefrDeck(),
       cefrEmptyMessage: () => cefrEmptyMessage(),
-      studyPoolIds: () => studyPoolIds()
+      studyPoolIds: () => studyPoolIds(),
+      noteProgressChange
     }
   });
   const {
@@ -14566,6 +14634,14 @@ export async function createApp(root) {
         if (!saveStudyConfig(studyConfig, storage)) toast('Không thể lưu cấu hình phiên học.', 'error');
         persist();
       },
+      // The release channel (stable | preview). A rejected value leaves the stored
+      // channel untouched so a corrupt or future value can never flip the channel.
+      setVersionChannel(value) {
+        if (value !== 'stable' && value !== 'preview') return false;
+        prefs.channel = value;
+        persist();
+        return true;
+      },
       unflag(id) {
         flagged.delete(id);
         if (!saveFlagged(flagged, storage)) toast('Không thể lưu danh sách từ khó.', 'error');
@@ -14687,13 +14763,51 @@ export async function createApp(root) {
     presentationCtl.applyTheme();
   }
 
+  // A single O(n) walk over the stored progress records tallies the whole
+  // stats shape for the pool: totals, state buckets, error counts and
+  // due-ness together, with `now` captured once so every record is judged at
+  // the same instant. Nothing is allocated per record — the previous version
+  // copied every matching record into a `visible` object and walked it again
+  // inside calculateStats, so a redraw paid that cost once per caller.
+  // The memo is keyed on the id-set identity (studyPoolIds() returns one Set
+  // while the CEFR selection is unchanged), the progress object identity
+  // (import, reset and cross-tab reload rebind it) and the progress
+  // generation (every graded answer and match resolution bumps it), so a
+  // repeated call inside one redraw is a cache hit and a changed record is
+  // never served stale. The returned object is shared and read-only by
+  // contract: consumers read it, never mutate it.
+  let statsMemo = null;
+  let memoPoolIds = null;
+  let memoProgress = null;
+  let memoGeneration = -1;
   function poolStats(poolIds) {
-    // Archived rows keep their progress record but never move a count.
-    const visible = {};
-    for (const [id, record] of Object.entries(progress)) {
-      if (poolIds.has(id)) visible[id] = record;
+    if (statsMemo !== null
+      && memoPoolIds === poolIds
+      && memoProgress === progress
+      && memoGeneration === progressGeneration) {
+      return statsMemo;
     }
-    return calculateStats(visible);
+    const now = Date.now();
+    const stats = { total: 0, new: 0, learning: 0, weak: 0, review: 0, mastered: 0, due: 0, correct: 0, wrong: 0 };
+    for (const [id, record] of Object.entries(progress)) {
+      if (!poolIds.has(id)) continue;
+      if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+      stats.total += 1;
+      const state = record.state;
+      if (VALID_STATES.has(state)) stats[state] += 1;
+      if (Number.isFinite(record.correctCount) && record.correctCount > 0) stats.correct += record.correctCount;
+      if (Number.isFinite(record.wrongCount) && record.wrongCount > 0) stats.wrong += record.wrongCount;
+      if (isDue(record, now)) stats.due += 1;
+    }
+    stats.accuracy = stats.correct + stats.wrong
+      ? Math.round(stats.correct / (stats.correct + stats.wrong) * 100)
+      : 0;
+    stats.learned = stats.total - stats.new;
+    statsMemo = stats;
+    memoPoolIds = poolIds;
+    memoProgress = progress;
+    memoGeneration = progressGeneration;
+    return stats;
   }
   function stats() { return poolStats(deckIds); }
 
