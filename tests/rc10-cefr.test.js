@@ -196,11 +196,19 @@ test('rc10: the phrase entry point stays inside its own level pool for all 256 c
 test('rc10: the counters a study surface promises come from the filtered pool, not the whole deck', () => {
   const source = appSource;
   // One pool helper, used by every study promise.
-  assert.match(source, /function studyPoolIds\(\) \{ return new Set\(cefrDeck\(\)\.map\(entry => entry\.id\)\); \}/);
+  // The bug this guards: progress stats counted every stored record, including words outside the
+  // selected CEFR levels. `studyPoolIds` is memoised now (tests/cefr-deck-memo.test.mjs pins the
+  // key), so this pins the contract it must keep rather than its spelling: the ids come from the
+  // filtered view, never from the whole bank, and `poolStats` actually consumes them.
+  const body = source.slice(source.indexOf('function studyPoolIds()'), source.indexOf('function studyStats'));
+  assert.match(body, /const pool = cefrDeck\(\);/, 'the pool ids derive from the CEFR-filtered deck');
+  assert.match(body, /new Set\(pool\.map\(entry => entry\.id\)\)/, 'one id per in-scope row');
+  assert.doesNotMatch(body, /new Set\(deck\.map\(/, 'the whole vocabulary bank is never the study pool');
   assert.match(source, /function studyStats\(\) \{ return poolStats\(studyPoolIds\(\)\); \}/);
   // The learn screen, the shell header and the dashboard all read it.
   assert.match(source, /function renderLearn\(container\) \{[\s\S]{0,400}const currentStats = data\.studyStats\(\);/);
-  assert.match(source, /function renderShell\(\) \{[\s\S]{0,200}const currentStats = studyStats\(\);/);
+  assert.match(source, /function renderShell\(\) \{[\s\S]{0,700}const currentStats = poolStats\(poolIds\);/,
+    'the shell header stats still come from the filtered pool on every redraw');
   assert.match(source, /function renderDashboard\(container\) \{[\s\S]{0,400}const currentStats = data.studyStats\(\);/);
   // Lifetime figures stay on the whole-deck history: a filter may not rewrite it.
   assert.match(source, /const lifetime = data.lifetimeStats\(\);/);

@@ -12,6 +12,20 @@ const APP = new URL('index.html', SCOPE).href;
 const MANIFEST = new URL('manifest.webmanifest', SCOPE).href;
 const ICON = new URL('assets/pwa-icon.svg', SCOPE).href;
 
+// The fake Cache Storage below used to hardcode the versioned name. That made the suite a
+// second place the literal had to be edited on every release, and it made the tests lie: a
+// worker whose name drifted from the fake still "passed" the repair cases because `has()`
+// answered for a cache the worker never names. The name is read from the source instead, so
+// the suite follows the file it is testing.
+const workerDeclarations = () => {
+  const prefix = SOURCE.match(/const CACHE_PREFIX = '([^']+)';/)?.[1];
+  const version = SOURCE.match(/const APP_VERSION = '([^']+)';/)?.[1];
+  assert.ok(prefix && version, 'service-worker.js must declare CACHE_PREFIX and APP_VERSION');
+  return { prefix, version };
+};
+const { prefix: CACHE_PREFIX, version: WORKER_VERSION } = workerDeclarations();
+const CACHE_NAME = `${CACHE_PREFIX}${WORKER_VERSION}`;
+
 function makeWorker({ initial = {}, fetchImpl, putImpl } = {}) {
   const entries = new Map(Object.entries(initial));
   const cache = {
@@ -40,11 +54,11 @@ function makeWorker({ initial = {}, fetchImpl, putImpl } = {}) {
     Request,
     Response,
     caches: {
-      async has(name) { return name === 'chuyen-anh-offline-v1.1.0-dev1' && initial.cacheExists === true; },
+      async has(name) { return name === CACHE_NAME && initial.cacheExists === true; },
       async open() { return cache; },
       async match(key) { return cache.match(key); },
       async delete() { deleted = true; return true; },
-      async keys() { return ['chuyen-anh-offline-v1.1.0-dev1']; }
+      async keys() { return [CACHE_NAME].concat(initial.extraCacheNames || []); }
     },
     fetch: fetchImpl || (async url => new Response(`asset:${url}`)),
     console
@@ -135,3 +149,82 @@ test('online navigation returns the network response without waiting for Cache.p
   releaseWrite();
   await Promise.all(waitUntil);
 });
+
+// ---------------------------------------------------------------- version coupling
+//
+// The offline cache name is the only thing that retires a cached copy of the page for an
+// installed learner: the worker fills missing keys and never overwrites a valid entry, so a
+// second release shipped under the same name stays offline-frozen at the first one. Deriving
+// the name from the app version is therefore a correctness rule, not cosmetics — and it is the
+// rule the file's own comment states. Nothing tested it, and the shipped literal had already
+// drifted: `chuyen-anh-offline-v1.1.0-dev1` while the page declares APP_VERSION 'v1.0.0'.
+
+const appVersionFromSources = () => {
+  const declared = fs.readFileSync(path.join(__dirname, '../src/app/core/constants.js'), 'utf8')
+    .match(/^export const APP_VERSION = '([^']+)';$/m);
+  assert.ok(declared, 'src/app/core/constants.js must declare exactly one APP_VERSION');
+  return declared[1];
+};
+const appVersionFromPage = () => {
+  const page = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  const hits = [...page.matchAll(/^\s*export const APP_VERSION = '([^']+)';$/gm)].map(match => match[1]);
+  assert.equal(hits.length, 1, `the built page must carry one APP_VERSION declaration, found ${hits.length}`);
+  return hits[0];
+};
+
+test('the offline cache is named after the app version the sources declare', () => {
+  assert.equal(WORKER_VERSION, appVersionFromSources(),
+    'service-worker.js must carry the same version as src/app/core/constants.js: a release shipped '
+    + 'under an unchanged cache name keeps serving the previous page offline');
+});
+
+test('the offline cache is named after the version the built page reports', () => {
+  assert.equal(WORKER_VERSION, appVersionFromPage(),
+    'index.html and service-worker.js disagree on the release: re-run scripts/build_app.py, '
+    + 'then bump the worker version with the release');
+});
+
+test('a worker version change is enough to retire the previous offline cache', async () => {
+  // The activate handler deletes every cache under the prefix except its own. With a name
+  // derived from the version, releasing the app must therefore clear the old offline copy —
+  // verified here on a store that still holds the previous release's cache.
+  const stale = `${CACHE_PREFIX}v0.0.0-previous`;
+  const deleted = [];
+  const worker = makeWorkerWithDeleteTracking({ extraCacheNames: [stale, 'unrelated-cache'], onDelete: name => deleted.push(name) });
+  await dispatchActivate(worker.listeners);
+  assert.deepEqual(deleted, [stale], 'only the previous offline cache is removed');
+});
+
+function makeWorkerWithDeleteTracking({ extraCacheNames = [], onDelete } = {}) {
+  const entries = new Map();
+  const cache = {
+    async match() { return null; },
+    async put() {}
+  };
+  const listeners = new Map();
+  const self = {
+    registration: { scope: SCOPE },
+    addEventListener(type, handler) { listeners.set(type, handler); },
+    clients: { async matchAll() { return []; }, async get() { return null; }, async claim() {} },
+    skipWaiting() {}
+  };
+  const context = {
+    self, URL, Request, Response, console,
+    fetch: async () => new Response('asset'),
+    caches: {
+      async has() { return true; },                    // this version's cache already exists
+      async open() { return cache; },
+      async match() { return null; },
+      async delete(name) { onDelete?.(name); return true; },
+      async keys() { return [CACHE_NAME, ...extraCacheNames]; }
+    }
+  };
+  vm.runInNewContext(SOURCE, context, { filename: 'service-worker.js' });
+  return { listeners };
+}
+
+async function dispatchActivate(listeners) {
+  let pending;
+  listeners.get('activate')({ waitUntil(promise) { pending = promise; } });
+  await pending;
+}

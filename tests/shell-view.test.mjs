@@ -324,7 +324,10 @@ test('createApp renders the shell after applyTheme, applyInterface and studyStat
   const start = mainSource.indexOf('  function renderShell() {');
   const end = mainSource.indexOf('\n  }\n', start);
   const body = mainSource.slice(start, end);
-  const order = ['applyTheme();', 'applyInterface();', 'const currentStats = studyStats();', 'renderShellView({'];
+  // One pool walk feeds both the stats and the deck size, so a redraw cannot scan the pool twice
+  // for the same answer (tests/cefr-deck-memo.test.mjs pins the shape).
+  const order = ['applyTheme();', 'applyInterface();', 'const poolIds = studyPoolIds();',
+    'const currentStats = poolStats(poolIds);', 'renderShellView({'];
   let at = -1;
   for (const needle of order) {
     const next = body.indexOf(needle);
@@ -332,6 +335,7 @@ test('createApp renders the shell after applyTheme, applyInterface and studyStat
     at = next;
   }
   assert.doesNotMatch(mainSource, /^\s+function (navButton|miniStat|interfaceSwitchMarkup)\(/m);
+  assert.match(body, /deckSize: poolIds\.size,/, 'the header deck size reuses the same pool walk');
 });
 
 test('only shell-view.js assigns the shell markup, and the shell handlers reach createApp through callbacks', () => {

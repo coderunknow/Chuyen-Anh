@@ -4111,28 +4111,75 @@ export function sharesPos(a, b) {
   return posTokens(a).some(token => right.has(token));
 }
 
+// THE candidate rule, shared by the availability count and the generator.
+//
+// Both used to spell the rule out separately, and the two spellings were not the same rule: the
+// count keyed options on `normalize()` alone while the generator keys them on `optionKeys()` —
+// `normalize()` *and* `normalizeTyped()`. Two rows whose glosses differ only by edge punctuation
+// (ids 838/1505 in the bank are exactly that pair) are one option to the generator and two to the
+// count, so the planner could call a multiple-choice turn available for a word the generator then
+// refuses. The comment here claimed the two "cannot disagree"; nothing tested it.
+//
+// `accepts` is therefore the single definition, and `claim` records the keys a picked row removes
+// from the pool. The keyed values come from the per-row `optionKeys` memo, so an availability sweep
+// over the deck no longer re-normalises thousands of Vietnamese glosses on every call (that loop
+// was ~10% of the page's boot-time JS and ~12% of a redraw's).
+export function createDistractorRule(current, field, usable = DEFAULT_USABLE) {
+  // `optionKeys` needs a real row: a missing or non-object subject has no answer text, which is
+  // what `hasAnswer` reports, and the count must answer 0 rather than throw (the rule this
+  // replaced read `current?.[field]` and returned 0 for exactly that input).
+  const answerable = Boolean(current) && typeof current === 'object';
+  const seen = new Set(answerable ? optionKeys(current, field) : []);
+  const currentMeaning = answerable && field === 'word' ? normalize(current.meaning) : null;
+  const currentMeaningTyped = answerable && field === 'word' ? normalizeTyped(current.meaning) : null;
+  return {
+    // False when the row being asked about carries no usable option text at all: no
+    // question can be built from it, and nothing may be counted as a candidate.
+    get hasAnswer() { return seen.size > 0; },
+    accepts(entry) {
+      if (!entry || entry.id === (answerable ? current.id : undefined) || !entry[field] || !usable(entry)) return false;
+      const fieldKeys = optionKeys(entry, field);
+      if (!fieldKeys[0] || fieldKeys.some(key => seen.has(key))) return false;
+      if (currentMeaning) {
+        const meaningKeys = optionKeys(entry, 'meaning');
+        if (meaningKeys[0] === currentMeaning
+          || (currentMeaningTyped && meaningKeys.includes(currentMeaningTyped))) return false;
+      }
+      return true;
+    },
+    claim(entry) {
+      const fieldKeys = optionKeys(entry, field);
+      // Every key of a picked row joins the exclusion set: a later row that differs from it
+      // only in edge punctuation is the same option and must not be counted twice.
+      fieldKeys.forEach(key => seen.add(key));
+      return fieldKeys;
+    }
+  };
+}
+
 // Availability is asked for every word in the pool on each render, and
 // building (and shuffling) the full distractor list there cost seconds of
 // main-thread time on 913 entries, so the count short-circuits as soon as a
-// full option set is provably available. The candidate rules are the same
-// ones distractors() applies, so availability and generation cannot
-// disagree: distinct normalized texts, never the answer itself, and — for a
-// word-field question, whose prompt is the gloss — never another headword
-// recorded with that same gloss.
+// full option set is provably available.
+//
+// The count is the number of rows `distractors()` could place on the board, so it
+// consumes candidates through the same rule and the same exclusion set: distinct
+// option keys, never the answer itself, and — for a word-field question, whose
+// prompt is the gloss — never another headword recorded with that same gloss.
+// It deliberately does not receive the generator's per-question `usable` filter
+// (a cloze turn also excludes words printed in its sentence): availability is a
+// property of the pool, and `distractors()` with the default predicate is the
+// contract being counted.
 export function countDistractorCandidates(vocabulary, current, field, limit = OPTION_COUNT - 1) {
-  const answer = normalize(current?.[field]);
-  if (!answer) return 0;
   const cap = Number.isFinite(Number(limit)) ? Math.max(0, Math.floor(Number(limit))) : OPTION_COUNT - 1;
-  const currentMeaning = field === 'word' ? normalize(current?.meaning) : null;
-  const seen = new Set([answer]);
+  if (cap === 0) return 0;
+  const rule = createDistractorRule(current, field);
+  if (!rule.hasAnswer) return 0;
   let count = 0;
   for (const entry of Array.isArray(vocabulary) ? vocabulary : []) {
     if (count >= cap) break;
-    if (!entry || entry.id === current.id || !entry[field]) continue;
-    const key = normalize(entry[field]);
-    if (!key || seen.has(key)) continue;
-    if (currentMeaning && normalize(entry.meaning) === currentMeaning) continue;
-    seen.add(key);
+    if (!rule.accepts(entry)) continue;
+    rule.claim(entry);
     count += 1;
   }
   return count;
@@ -4223,53 +4270,38 @@ export function sampleRandom(items, count) {
 export function distractors(vocabulary, current, field, { usable = DEFAULT_USABLE } = {}) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
   const needed = OPTION_COUNT - 1;
-  const seen = new Set(optionKeys(current, field));
-  const currentMeaning = field === 'word' ? normalize(current.meaning) : null;
-  const currentMeaningTyped = field === 'word' ? normalizeTyped(current.meaning) : null;
-  const validCandidate = entry => {
-    if (!entry || entry.id === current.id || !entry[field] || !usable(entry)) return false;
-    const fieldKeys = optionKeys(entry, field);
-    if (!fieldKeys[0] || fieldKeys.some(key => seen.has(key))) return false;
-    if (currentMeaning) {
-      const meaningKeys = optionKeys(entry, 'meaning');
-      if (meaningKeys[0] === currentMeaning
-        || (currentMeaningTyped && meaningKeys.includes(currentMeaningTyped))) return false;
-    }
-    return true;
-  };
 
   // Fast O(1) rejection-sampling path on cached immutable decks (>= 32 entries).
+  // It runs its own rule instance on purpose: sampling accumulates the keys of what it has
+  // picked, and when it comes up short it must fall through to a full scan that starts from an
+  // untouched exclusion set. Sharing one rule between the two paths would carry the sampled
+  // rows into the scan and silently drop the very candidates the fallback exists to find.
   if (usable === DEFAULT_USABLE && entries.length >= 32) {
+    const fast = createDistractorRule(current, field, usable);
     const { same } = getDistractorBuckets(entries, field, current);
     if (same.length >= 24) {
       const picked = [];
       const pickedIdx = new Set();
-      const fastSeen = new Set(seen);
       for (let attempts = 0; attempts < 32 && picked.length < needed; attempts += 1) {
         const idx = Math.floor(Math.random() * same.length);
         if (pickedIdx.has(idx)) continue;
         const cand = same[idx];
-        if (!cand || cand.id === current.id) continue;
-        const fKeys = optionKeys(cand, field);
-        if (!fKeys[0] || fKeys.some(k => fastSeen.has(k))) continue;
-        if (currentMeaning) {
-          const mKeys = optionKeys(cand, 'meaning');
-          if (mKeys[0] === currentMeaning || (currentMeaningTyped && mKeys.includes(currentMeaningTyped))) continue;
-        }
+        if (!fast.accepts(cand)) continue;
+        fast.claim(cand);
         pickedIdx.add(idx);
-        fKeys.forEach(k => fastSeen.add(k));
         picked.push(cand);
       }
       if (picked.length === needed) return picked;
     }
   }
 
+  const rule = createDistractorRule(current, field, usable);
   const currentPos = new Set(posTokens(current));
   const samePos = [];
   const otherPos = [];
   for (const entry of entries) {
-    if (!validCandidate(entry)) continue;
-    optionKeys(entry, field).forEach(key => seen.add(key));
+    if (!rule.accepts(entry)) continue;
+    rule.claim(entry);
     (posTokens(entry).some(token => currentPos.has(token)) ? samePos : otherPos).push(entry);
   }
   const pickedSame = sampleRandom(samePos, needed);
@@ -4481,18 +4513,38 @@ export function glossPromptUsable(entry) {
 
 // Recorded loanwords whose Vietnamese gloss is the headword itself ("proton"
 // → "proton") make stimulus and answer the same text in both directions.
+//
+// Both of these predicates are pure functions of one immutable row, and the
+// planner asks for both on most of the eight exercise branches — so every row
+// in the pool was asked the same question about eight times per redraw, each
+// time re-running `normalizeTyped` (a fold, not a copy-free test) over the whole
+// gloss and re-splitting it into segments. Memoised per row, the same way
+// `glossPromptRecord` and `usableClozeExample` already are.
+export const glossEqualityCache = new WeakMap();
+function glossEquality(entry) {
+  const row = entry && typeof entry === 'object' ? entry : null;
+  if (row) {
+    const cached = glossEqualityCache.get(row);
+    if (cached) return cached;
+  }
+  const word = normalizeTyped(row?.word);
+  const result = {
+    whole: Boolean(word) && word === normalizeTyped(row?.meaning),
+    segment: Boolean(word) && meaningSegments(row?.meaning).some(segment => normalizeTyped(segment) === word)
+  };
+  if (row) glossEqualityCache.set(row, result);
+  return result;
+}
+
 export function glossEqualsWord(entry) {
-  const word = normalizeTyped(entry?.word);
-  return Boolean(word) && word === normalizeTyped(entry?.meaning);
+  return glossEquality(entry).whole;
 }
 
 // One recorded sense may equal the headword even when the whole gloss does
 // not; a typed-Vietnamese question accepts each sense, so that still lets
 // the learner copy the prompt as the answer.
 export function glossSegmentEqualsWord(entry) {
-  const word = normalizeTyped(entry?.word);
-  if (!word) return false;
-  return meaningSegments(entry?.meaning).some(segment => normalizeTyped(segment) === word);
+  return glossEquality(entry).segment;
 }
 
 // A sentence can carry a cloze only when the answer is really in it (in any
@@ -4765,6 +4817,22 @@ export function selectedCefrLevels(selection) {
   return levels;
 }
 
+// The membership identity of a selection, in a form that can be compared with `===`.
+//
+// `sanitizeCefrSelection` keeps the learner's own order in `levels`, so two records that select
+// the same set of levels can serialise differently (`B2,C1` and `C1,B2`). Membership is all any
+// consumer of the filter actually uses — every rule below tests `includes`, never position — so an
+// order-sensitive key produces cache misses and duplicate cached views for one and the same deck.
+// Emitting the levels in `CEFR_LEVELS` order makes the key a function of membership alone.
+// It is a key, not a display order: nothing here changes the order `selectedCefrLevels` returns.
+function signatureOfNormalized(normalized) {
+  return `${CEFR_LEVELS.filter(level => normalized.levels.includes(level)).join(',')}|${normalized.unclassified ? 1 : 0}`;
+}
+
+export function cefrSelectionSignature(selection) {
+  return signatureOfNormalized(sanitizeCefrSelection(selection));
+}
+
 export function cefrSelectionIsActive(selection) {
   return selectedCefrLevels(selection).length > 0;
 }
@@ -4891,9 +4959,11 @@ export function entryMatchesCefr(entry, selection) {
 // when narrowed) is rebuilt from those senses, so a level the learner switched
 // off can never leak into a prompt, an option, a distractor or an answer.
 // Memoised per (entry, selectionKey) so WeakMap caches in distractors() hit.
-export function senseViewEntry(entry, selection) {
-  const normalized = sanitizeCefrSelection(selection);
-  const cacheKey = `${normalized.levels.join(',')}|${normalized.unclassified ? 1 : 0}`;
+//
+// The cache key is the selection's *membership* signature (see cefrSelectionSignature), not the
+// raw level order: the same deck asked for as `C1,B2` and as `B2,C1` is the same deck, and the
+// per-entry key is built once per filtered pass by the callers below rather than once per entry.
+function senseViewEntryNormalized(entry, normalized, cacheKey) {
   let bySelection = entry && typeof entry === 'object' ? senseViewCache.get(entry) : null;
   if (bySelection && bySelection.has(cacheKey)) return bySelection.get(cacheKey);
   const all = entrySenses(entry);
@@ -4917,6 +4987,11 @@ export function senseViewEntry(entry, selection) {
   return view;
 }
 
+export function senseViewEntry(entry, selection) {
+  const normalized = sanitizeCefrSelection(selection);
+  return senseViewEntryNormalized(entry, normalized, signatureOfNormalized(normalized));
+}
+
 // Filtering is a pure view over the deck: it never edits an entry, never
 // touches `progress`, and never changes a learning state.
 export function filterVocabularyByCefr(vocabulary, selection) {
@@ -4932,9 +5007,19 @@ export function filterVocabularyByCefr(vocabulary, selection) {
 
 // The sense-filtered view every learning consumer draws from: an in-scope
 // entry plus only its in-scope senses and their glosses.
+//
+// PERF: the selection is normalised once for the pass and the membership signature is
+// computed once, not per entry. The call below used to route through `senseViewEntry`,
+// which re-ran `sanitizeCefrSelection` (allocating a fresh record and a copied level list)
+// for every one of the ~6,800 rows on every call to this function.
 export function filterVocabularySensesByCefr(vocabulary, selection) {
   const normalized = sanitizeCefrSelection(selection);
-  return filterVocabularyByCefr(vocabulary, normalized).map(entry => senseViewEntry(entry, normalized));
+  const signature = signatureOfNormalized(normalized);
+  // One pass through the shared filter, given the already-normalised record: `sanitizeCefrSelection`
+  // is idempotent (tests/core-invariants.test.js), so this keeps a single definition of "in scope"
+  // while still normalising once per call instead of once per row.
+  return filterVocabularyByCefr(vocabulary, normalized)
+    .map(entry => senseViewEntryNormalized(entry, normalized, signature));
 }
 
 export function cefrEligibleIds(vocabulary, selection) {
@@ -12160,7 +12245,7 @@ export function createLearnView({ state, data, actions }) {
     // session while eligible words exist.
     // The level filter narrows the deck, so every count that promises what a
     // session will contain is computed from that same narrowed pool.
-    const cefrPoolIds = new Set(data.cefrDeck().map(entry => entry.id));
+    const cefrPoolIds = data.studyPoolIds();
     const poolSummary = data.poolStats(cefrPoolIds);
     const suggestion = recommendedSession(poolSummary);
     const hasDue = suggestion === 'due';
@@ -14083,9 +14168,49 @@ export async function createApp(root) {
   // v1.0.0: the view is sense-level — each in-scope entry carries only its
   // in-scope senses, so prompts, options, distractors, answers and badges all
   // use the sense-specific CEFR context and an excluded level cannot leak.
-  const cefrDeck = () => filterVocabularySensesByCefr(deck, cefrSelection);
-  const cefrLevelCounts = () => countVocabularyByCefr(deck);
-  const cefrSenseCounts = () => countSensesByCefr(deck);
+  //
+  // PERF: one redraw asks for this view 8–15 times (the study panel, the sprint
+  // banner, the priority summary, the planner, exercise availability per type, the
+  // shell's deck size, the search header). Building it is O(rows) and allocates a
+  // view per in-scope row, so without the memo a single interface switch paid the
+  // whole rebuild up to fifteen times. `docs/phase-a/PHASE_A_REPORT.md` §33.2
+  // records this memo as shipped; it was not in this tree — the profile of the
+  // committed build put the rebuild at ~14% of the JS time of repeated navigation.
+  //
+  // The key is the selection's *membership* signature recomputed from the live
+  // binding on every call, not the object identity: the import and reset paths
+  // assign a fresh object with the same membership (which must not rebuild), and a
+  // caller that mutated `levels` in place must not be able to read a stale deck out
+  // of the cache. `deck` is a `const` binding, so no invalidation on the rows is
+  // possible; the returned array is shared, so consumers must treat it as
+  // read-only (every consumer in src/ copies before sorting — see
+  // tests/cefr-deck-memo.test.mjs, which pins that the memo is not defeated and
+  // that the array identity is stable while the selection is unchanged).
+  let cefrDeckKey = null;
+  let cefrDeckView = null;
+  const cefrDeck = () => {
+    const nextKey = cefrSelectionSignature(cefrSelection);
+    if (cefrDeckView !== null && cefrDeckKey === nextKey) return cefrDeckView;
+    cefrDeckView = filterVocabularySensesByCefr(deck, cefrSelection);
+    cefrDeckKey = nextKey;
+    return cefrDeckView;
+  };
+  // The level and sense chips count the whole bank, not the narrowed pool, so both are
+  // pure functions of the immutable `deck`. They used to re-walk ~6,800 rows (and build a
+  // Set of levels per row) on every redraw that shows the study panel. Frozen because the
+  // memo hands the same record to every caller.
+  let deckCounts = null;
+  const cefrCounts = () => {
+    if (deckCounts === null) {
+      deckCounts = Object.freeze({
+        levels: Object.freeze(countVocabularyByCefr(deck)),
+        senses: Object.freeze(countSensesByCefr(deck))
+      });
+    }
+    return deckCounts;
+  };
+  const cefrLevelCounts = () => cefrCounts().levels;
+  const cefrSenseCounts = () => cefrCounts().senses;
 
   // Telemetry: consent, the bounded local log and the diagnostics report (telemetry-controller.js).
   const telemetryState = {
@@ -14335,6 +14460,7 @@ export async function createApp(root) {
       deck,
       vocabulary,
       cefrDeck,
+      studyPoolIds,
       poolStats,
       studyStats,
       meaningsHidden,
@@ -14578,7 +14704,22 @@ export async function createApp(root) {
   // happened. Before rc10 the cards, the header and the dashboard all read
   // `stats()`, so a C1-only learner was told "Từ mới 3,841 từ" while the
   // session could only ever draw 1,833.
-  function studyPoolIds() { return new Set(cefrDeck().map(entry => entry.id)); }
+  // `cefrDeck()` is memoised above, so the id set only changes when the pool itself does.
+  // The two bindings below are that cache: `studyPoolDeck` is the filtered array the set was
+  // built from, and a different array identity is the only way the membership can have moved.
+  let studyPoolDeck = null;
+  let studyPoolCache = null;
+  function studyPoolIds() {
+    // Keyed on the identity of the filtered view: `cefrDeck()` returns the same array while the
+    // selection membership is unchanged, so the id set is rebuilt exactly when the pool changes.
+    // Read-only by contract — callers test membership (`.has`) and size, never mutate.
+    const pool = cefrDeck();
+    if (studyPoolDeck !== pool) {
+      studyPoolDeck = pool;
+      studyPoolCache = new Set(pool.map(entry => entry.id));
+    }
+    return studyPoolCache;
+  }
   function studyStats() { return poolStats(studyPoolIds()); }
   function wordsOnlyStudy() { return studyConfig.scope === 'words'; }
 
@@ -14586,7 +14727,11 @@ export async function createApp(root) {
   function renderShell() {
     applyTheme();
     applyInterface();
-    const currentStats = studyStats();
+    // One pool walk for the whole redraw. `studyStats()` and the deck size used to be computed
+    // through separate calls, each rebuilding the id set and walking every stored progress
+    // record, so a single redraw paid the same scan twice for the same answer.
+    const poolIds = studyPoolIds();
+    const currentStats = poolStats(poolIds);
     renderShellView({
       root,
       view,
@@ -14594,7 +14739,7 @@ export async function createApp(root) {
       streak,
       presentation,
       stats: currentStats,
-      deckSize: studyPoolIds().size,
+      deckSize: poolIds.size,
       renderView,
       handlers: {
         onNavigate: id => { view = id; sessionSummary = null; renderShell(); },

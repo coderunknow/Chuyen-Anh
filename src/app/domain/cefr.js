@@ -85,6 +85,22 @@ export function selectedCefrLevels(selection) {
   return levels;
 }
 
+// The membership identity of a selection, in a form that can be compared with `===`.
+//
+// `sanitizeCefrSelection` keeps the learner's own order in `levels`, so two records that select
+// the same set of levels can serialise differently (`B2,C1` and `C1,B2`). Membership is all any
+// consumer of the filter actually uses — every rule below tests `includes`, never position — so an
+// order-sensitive key produces cache misses and duplicate cached views for one and the same deck.
+// Emitting the levels in `CEFR_LEVELS` order makes the key a function of membership alone.
+// It is a key, not a display order: nothing here changes the order `selectedCefrLevels` returns.
+function signatureOfNormalized(normalized) {
+  return `${CEFR_LEVELS.filter(level => normalized.levels.includes(level)).join(',')}|${normalized.unclassified ? 1 : 0}`;
+}
+
+export function cefrSelectionSignature(selection) {
+  return signatureOfNormalized(sanitizeCefrSelection(selection));
+}
+
 export function cefrSelectionIsActive(selection) {
   return selectedCefrLevels(selection).length > 0;
 }
@@ -211,9 +227,11 @@ export function entryMatchesCefr(entry, selection) {
 // when narrowed) is rebuilt from those senses, so a level the learner switched
 // off can never leak into a prompt, an option, a distractor or an answer.
 // Memoised per (entry, selectionKey) so WeakMap caches in distractors() hit.
-export function senseViewEntry(entry, selection) {
-  const normalized = sanitizeCefrSelection(selection);
-  const cacheKey = `${normalized.levels.join(',')}|${normalized.unclassified ? 1 : 0}`;
+//
+// The cache key is the selection's *membership* signature (see cefrSelectionSignature), not the
+// raw level order: the same deck asked for as `C1,B2` and as `B2,C1` is the same deck, and the
+// per-entry key is built once per filtered pass by the callers below rather than once per entry.
+function senseViewEntryNormalized(entry, normalized, cacheKey) {
   let bySelection = entry && typeof entry === 'object' ? senseViewCache.get(entry) : null;
   if (bySelection && bySelection.has(cacheKey)) return bySelection.get(cacheKey);
   const all = entrySenses(entry);
@@ -237,6 +255,11 @@ export function senseViewEntry(entry, selection) {
   return view;
 }
 
+export function senseViewEntry(entry, selection) {
+  const normalized = sanitizeCefrSelection(selection);
+  return senseViewEntryNormalized(entry, normalized, signatureOfNormalized(normalized));
+}
+
 // Filtering is a pure view over the deck: it never edits an entry, never
 // touches `progress`, and never changes a learning state.
 export function filterVocabularyByCefr(vocabulary, selection) {
@@ -252,9 +275,19 @@ export function filterVocabularyByCefr(vocabulary, selection) {
 
 // The sense-filtered view every learning consumer draws from: an in-scope
 // entry plus only its in-scope senses and their glosses.
+//
+// PERF: the selection is normalised once for the pass and the membership signature is
+// computed once, not per entry. The call below used to route through `senseViewEntry`,
+// which re-ran `sanitizeCefrSelection` (allocating a fresh record and a copied level list)
+// for every one of the ~6,800 rows on every call to this function.
 export function filterVocabularySensesByCefr(vocabulary, selection) {
   const normalized = sanitizeCefrSelection(selection);
-  return filterVocabularyByCefr(vocabulary, normalized).map(entry => senseViewEntry(entry, normalized));
+  const signature = signatureOfNormalized(normalized);
+  // One pass through the shared filter, given the already-normalised record: `sanitizeCefrSelection`
+  // is idempotent (tests/core-invariants.test.js), so this keeps a single definition of "in scope"
+  // while still normalising once per call instead of once per row.
+  return filterVocabularyByCefr(vocabulary, normalized)
+    .map(entry => senseViewEntryNormalized(entry, normalized, signature));
 }
 
 export function cefrEligibleIds(vocabulary, selection) {
