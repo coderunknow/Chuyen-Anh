@@ -7,53 +7,53 @@
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 19.4,
-      "after": 19.45
+      "before": 19.53,
+      "after": 19.51
     },
     "parseMs": {
-      "before": 64.18,
-      "after": 64.47
+      "before": 65.38,
+      "after": 64.46
     },
     "bootMs": {
-      "before": 105.03,
-      "after": 111.26
+      "before": 105.62,
+      "after": 110.12
     }
   },
   "payload": {
     "beforeVocabBytes": 2920195,
     "afterVocabBytes": 2920195,
     "beforePageBytes": 15465876,
-    "afterPageBytes": 15471909,
+    "afterPageBytes": 15472445,
     "vocabBytesRemoved": 0,
-    "pageBytesRemoved": -6033,
+    "pageBytesRemoved": -6569,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 188.81,
-    "meanMs": 191.65,
-    "sdMs": 7.85,
-    "p95Ms": 207.29,
+    "medianMs": 191.91,
+    "meanMs": 195.82,
+    "sdMs": 15.67,
+    "p95Ms": 227.71,
     "ci95Ms": [
-      187.05,
-      190.58
+      188.38,
+      195.44
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 195.59,
-    "meanMs": 199.68,
-    "sdMs": 12.38,
-    "p95Ms": 225.09,
+    "medianMs": 196.11,
+    "meanMs": 199.43,
+    "sdMs": 14.07,
+    "p95Ms": 231.55,
     "ci95Ms": [
-      192.8,
-      198.38
+      192.94,
+      199.27
     ]
   },
-  "medianShiftPct": 3.59,
-  "distinguishableFromNoise": true,
-  "reading": "the two 95% intervals do not overlap; the increase is measurable at this sample size",
+  "medianShiftPct": 2.19,
+  "distinguishableFromNoise": false,
+  "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",
   "note": "perf_ab_node_parse.mjs measures only the inline app module and is blind to the data blocks; read this harness for payload or boot changes.",
   "failures": []
