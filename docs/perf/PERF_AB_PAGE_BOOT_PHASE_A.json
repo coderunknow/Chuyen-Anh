@@ -7,51 +7,51 @@
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 21.23,
-      "after": 19.62
+      "before": 21.1,
+      "after": 21.17
     },
     "parseMs": {
-      "before": 62.31,
-      "after": 62.72
+      "before": 62,
+      "after": 62.1
     },
     "bootMs": {
-      "before": 103.52,
-      "after": 102.78
+      "before": 103.19,
+      "after": 103.53
     }
   },
   "payload": {
     "beforeVocabBytes": 2920195,
     "afterVocabBytes": 2920195,
     "beforePageBytes": 15450626,
-    "afterPageBytes": 15456892,
+    "afterPageBytes": 15457062,
     "vocabBytesRemoved": 0,
-    "pageBytesRemoved": -6266,
+    "pageBytesRemoved": -6436,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 187.82,
-    "meanMs": 190.7,
-    "sdMs": 8.16,
-    "p95Ms": 209.3,
+    "medianMs": 188.37,
+    "meanMs": 192.87,
+    "sdMs": 15,
+    "p95Ms": 225.08,
     "ci95Ms": [
-      185.98,
-      189.65
+      184.99,
+      191.75
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 184.99,
-    "meanMs": 187.49,
-    "sdMs": 7.09,
-    "p95Ms": 204.41,
+    "medianMs": 188.14,
+    "meanMs": 188.68,
+    "sdMs": 5.61,
+    "p95Ms": 202.09,
     "ci95Ms": [
-      183.39,
-      186.58
+      186.88,
+      189.41
     ]
   },
-  "medianShiftPct": -1.51,
+  "medianShiftPct": -0.12,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",

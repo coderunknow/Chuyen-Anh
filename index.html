@@ -14913,6 +14913,34 @@ if (typeof document !== 'undefined') {
 // `location` or `document` at evaluation time — only inside the guarded block or a
 // function body that runs after those guards pass.
 
+let updatePromptOpen = false;
+const offerUpdate = worker => {
+  if (!navigator.serviceWorker.controller || updatePromptOpen || !worker || worker.state !== 'installed') return;
+  updatePromptOpen = true;
+  const accepted = confirm('Đã có bản cập nhật. Tải lại trang để cài đặt ngay?');
+  if (accepted) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+    worker.postMessage({ type: 'ACCEPT_OFFLINE_UPDATE' });
+  } else {
+    updatePromptOpen = false;
+  }
+};
+const watchInstalling = worker => {
+  if (!worker) return;
+  worker.addEventListener('statechange', () => {
+    if (worker.state === 'installed') offerUpdate(worker);
+  });
+};
+// Module scope, not the guarded block below: the retry callback inside
+// showOfflineSetupNotice must attach these observers to its replacement
+// registration too, so they have to be reachable from both call sites.
+const observeRegistration = registration => {
+  if (!registration) return;
+  registration.addEventListener('updatefound', () => watchInstalling(registration.installing));
+  watchInstalling(registration.installing);
+  if (registration.waiting) offerUpdate(registration.waiting);
+};
+
 // Not eligible: the index is simply built on the first visit to Tra cứu.
 function showOfflineSetupNotice() {
   if (document.getElementById('pwa-offline-notice')) return;
@@ -14947,18 +14975,6 @@ function dismissOfflineSetupNotice() {
 }
 
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location.protocol !== 'file:') {
-  let updatePromptOpen = false;
-  const offerUpdate = worker => {
-    if (!navigator.serviceWorker.controller || updatePromptOpen || !worker || worker.state !== 'installed') return;
-    updatePromptOpen = true;
-    const accepted = confirm('Đã có bản cập nhật. Tải lại trang để cài đặt ngay?');
-    if (accepted) {
-      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
-      worker.postMessage({ type: 'ACCEPT_OFFLINE_UPDATE' });
-    } else {
-      updatePromptOpen = false;
-    }
-  };
   // One navigator-level message listener for every registration this page ever
   // creates (first attempt and retries alike): the worker announces install
   // success and cache failures to whichever document is listening.
@@ -14971,18 +14987,6 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location
     }
     if (event.data?.type === 'OFFLINE_SETUP_FAILED') showOfflineSetupNotice();
   });
-  const watchInstalling = worker => {
-    if (!worker) return;
-    worker.addEventListener('statechange', () => {
-      if (worker.state === 'installed') offerUpdate(worker);
-    });
-  };
-  const observeRegistration = registration => {
-    if (!registration) return;
-    registration.addEventListener('updatefound', () => watchInstalling(registration.installing));
-    watchInstalling(registration.installing);
-    if (registration.waiting) offerUpdate(registration.waiting);
-  };
   navigator.serviceWorker.register(new URL('./service-worker.js', location.href), { scope: './' })
     .then(observeRegistration)
     .catch(error => {
