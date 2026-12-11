@@ -288,6 +288,15 @@ same parse says −0.38%. **That incoherence is the point**: these two series we
 invocations on a host that restarted mid-session, and they are recorded here only because
 `evidence_manifest.py` binds them to the build. The §8.5 table is what this branch claims.
 
+A widened pass of the page-boot A/B on the same pair (`scripts/perf_ab_page_boot.mjs --samples 45`,
+artifact sha256 `be2ee5a81f332c1e…`, its own `payload` block recording 15,457,662 → 15,465,876 bytes)
+makes the point twice over. The absolute medians moved from 185.21 / 183.81 ms to **191.82 / 191.43 ms**
+between two passes of the *same* harness on the *same* files — a 3.6% drift of the host — while the
+shift stayed inside the intervals: −0.2%, 95% CIs 189.35–194.30 vs 189.51–193.35,
+`distinguishableFromNoise: false` at 45 samples per side as well as at 31. That is why no startup claim
+is made in either direction, and why the interleaved §8.5 series — where both sides are measured in the
+same alternation, so host drift cannot be attributed to the change — carry the speed claim instead.
+
 ### 8.7 Limits, honestly stated
 
 - One desktop-class Linux sandbox, headless Chromium 133.0.6943.0. **No Android or low-end device
