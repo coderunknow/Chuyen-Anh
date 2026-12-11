@@ -70,24 +70,33 @@ surviving unique work — the offline PWA — was re-ported onto it.
   always writes `study` as an object and `flagged`/`seenBadges` as arrays); the
   probe-fallback coverage reference now points at
   `tests/storage-fault-matrix.test.mjs`, where the fault-injected test lives.
+  The third round (4 Minors, all verified real): `observeRegistration` became
+  idempotent per registration object — with an unchanged worker, retrying
+  `register()` resolves with the SAME registration the page already observed,
+  so the unguarded re-observe stacked duplicate `updatefound` listeners and a
+  declined update could prompt again; the runbook's telemetry sentence now
+  admits an import appends its own `import-ok` event when consent is enabled;
+  the cross-tab caveat no longer suggests re-import as recovery (an overwrite
+  by stale settings is not self-healing — settle other tabs first or restore
+  from a post-save backup); and the probe key is documented as shared by every
+  staged commit (routine saves included), not only imports.
 - **A/B on the frozen pre-change baseline** (`main` tip `747660ed`, page sha256
-  `b3688ed6…`, 15,450,626 bytes → 15,457,062 bytes, +6,436 B = the PWA module,
+  `b3688ed6…`, 15,450,626 bytes → 15,457,662 bytes, +7,036 B = the PWA module,
   notice styles, manifest link and the review-round hardening below): Node
-  module parse +1.73%, exam open +0.54%, page boot −0.12% medians in the final
+  module parse +0.71%, exam open +1.01%, page boot −1.12% medians in the final
   recorded runs — all with overlapping 95% intervals, so **no boot-speed claim
   is made in either direction**. The deltas are unstable across
   same-environment runs of the same code: boot flipped sign across the series
   (−0.9% / −4.7% / −3.8% / −1.5%, then one run at **+2.26% distinguishable
-  slower**, then −0.45% / −0.20% / −0.12% back inside the noise on identical
-  code — the recorded artifact is the pre-declared last run of that stability
-  series, and the distinguishable-slower outlier is kept documented as a
+  slower**, then −0.45% / −0.20% / −0.12% / −1.12% back inside the noise on
+  identical or near-identical code — the +2.26% outlier is kept documented as a
   negative signal rather than discarded), and exam open flipped from −1.49% to
-  +0.72% to +0.54% with distinguishability never holding. The recorded
-  artifacts are the conservative evidence, not a selection of the best run.
-  All build-bound artifacts were
+  +0.72% to +0.54% to +1.01% with distinguishability never holding. The
+  recorded artifacts are the conservative evidence, not a selection of the best
+  run. All build-bound artifacts were
   regenerated on the final build, not re-bound:
   `docs/perf/PERF_{AB_NODE_PARSE,AB_EXAM_OPEN,AB_PAGE_BOOT,BASELINE,TRACE_STARTUP,INTERACTION_LATENCY}_PHASE_A.json`.
-  The 30-minute exam soak re-run on the final build: **1,788 action cycles, 0
+  The 30-minute exam soak re-run on the final build: **1,773 action cycles, 0
   action failures, 0 page errors, heap 33.39 → 30.94 MB (slope 0 MB/min)**.
   The stack-line parse benchmark re-recorded on the converged page
   (`audit-evidence/v1.1.0/parse-benchmark-converged-a176c3bc.json`, 21 rounds):

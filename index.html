@@ -14934,8 +14934,16 @@ const watchInstalling = worker => {
 // Module scope, not the guarded block below: the retry callback inside
 // showOfflineSetupNotice must attach these observers to its replacement
 // registration too, so they have to be reachable from both call sites.
+// One observer set per registration OBJECT: register() with the same script
+// and scope resolves with the already-observed registration (not a new object),
+// so an unguarded re-observe would stack duplicate `updatefound` listeners —
+// each one re-running watchInstalling — and a declined update could prompt
+// again from the second listener. A genuinely NEW registration (the first
+// install failed and was removed) is absent from the set and gets observers.
+const observedRegistrations = new WeakSet();
 const observeRegistration = registration => {
-  if (!registration) return;
+  if (!registration || observedRegistrations.has(registration)) return;
+  observedRegistrations.add(registration);
   registration.addEventListener('updatefound', () => watchInstalling(registration.installing));
   watchInstalling(registration.installing);
   if (registration.waiting) offerUpdate(registration.waiting);
