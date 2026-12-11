@@ -9,6 +9,43 @@ const appUrl = new URL('index.html', scopeUrl).href;
 const manifestUrl = new URL('manifest.webmanifest', scopeUrl).href;
 const iconUrl = new URL('assets/pwa-icon.svg', scopeUrl).href;
 
+// The three URLs an offline launch needs. Shared by install and the activate
+// repair path below.
+function requiredOfflineUrls() {
+  return [appUrl, manifestUrl, iconUrl];
+}
+
+async function fillInto(cache) {
+  // Reuse verified entries and repair any partial cache left by an
+  // interrupted installation. Filling missing keys cannot invalidate the
+  // active worker's entries; failed retries leave them intact for next time.
+  for (const url of requiredOfflineUrls()) {
+    if (await cache.match(url)) continue;
+    const response = await fetch(new Request(url, { cache: 'reload' }));
+    if (!response.ok || response.type === 'opaque') {
+      throw new Error(`Offline preload failed for ${url}: HTTP ${response.status}`);
+    }
+    await cache.put(url, response);
+  }
+}
+
+async function ensureOfflineCache() {
+  let cache = await caches.open(CACHE_NAME);
+  await fillInto(cache);
+  // A concurrently activating older worker may have removed this cache name
+  // from the origin's name-to-cache map while this install was in flight.
+  // Per the spec, writes to that now-detached handle never re-enter the map,
+  // so map membership — not the handle's contents — is the source of truth:
+  // re-open (which recreates the name) and refill from scratch when it is gone.
+  if (!(await caches.has(CACHE_NAME))) {
+    cache = await caches.open(CACHE_NAME);
+    await fillInto(cache);
+    if (!(await caches.has(CACHE_NAME))) {
+      throw new Error(`offline cache ${CACHE_NAME} disappeared while installing`);
+    }
+  }
+}
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     let cacheAlreadyActive = false;
@@ -16,19 +53,7 @@ self.addEventListener('install', event => {
     try {
       cacheAlreadyActive = await caches.has(CACHE_NAME);
       cacheStateKnown = true;
-      const cache = await caches.open(CACHE_NAME);
-      const required = [appUrl, manifestUrl, iconUrl];
-      // Reuse verified entries and repair any partial cache left by an
-      // interrupted installation. Filling missing keys cannot invalidate the
-      // active worker's entries; failed retries leave them intact for next time.
-      for (const url of required) {
-        if (await cache.match(url)) continue;
-        const response = await fetch(new Request(url, { cache: 'reload' }));
-        if (!response.ok || response.type === 'opaque') {
-          throw new Error(`Offline preload failed for ${url}: HTTP ${response.status}`);
-        }
-        await cache.put(url, response);
-      }
+      await ensureOfflineCache();
       const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of clients) client.postMessage({ type: 'OFFLINE_UPDATE_READY' });
     } catch (error) {
@@ -51,6 +76,11 @@ self.addEventListener('activate', event => {
     await Promise.all(names
       .filter(name => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
       .map(name => caches.delete(name)));
+    // An older worker's activate (above) can delete this version's cache while
+    // this worker sat waiting. Serving an empty or missing cache would turn the
+    // next offline navigation into the 503 fallback, so the repair path re-opens
+    // (recreating the name) and refills before any client is claimed.
+    if (!(await caches.has(CACHE_NAME))) await ensureOfflineCache();
     await self.clients.claim();
   })());
 });
@@ -81,9 +111,12 @@ self.addEventListener('fetch', event => {
       } catch {
         // A full cache must not make the online page fail or fall back to a
         // stale version. Keep serving the network response; let the page tell
-        // the learner offline refresh could not be saved.
+        // the learner offline refresh could not be saved. Prefer the DESTINATION
+        // document: a bookmark navigation has an empty clientId (the initiating
+        // client is the browser itself), so only resultingClientId reaches the
+        // page that just loaded.
         try {
-          const client = await self.clients.get(event.clientId);
+          const client = await self.clients.get(event.resultingClientId || event.clientId);
           client?.postMessage({ type: 'OFFLINE_SETUP_FAILED' });
         } catch {}
       }

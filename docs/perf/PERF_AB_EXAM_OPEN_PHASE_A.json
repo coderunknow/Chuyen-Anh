@@ -7,16 +7,16 @@
   "method": "one measurement per child process (cold V8 each time, --expose-gc), builds alternated sample by sample from a seeded coin; each sample extracts the exam block, JSON.parses it, then runs the build's own exam loader and reports what it retains",
   "stages": {
     "extractMs": {
-      "before": 57.45,
-      "after": 56.08
+      "before": 58.16,
+      "after": 58.52
     },
     "parseMs": {
-      "before": 0.35,
-      "after": 0.34
+      "before": 0.39,
+      "after": 0.38
     },
     "validateMs": {
-      "before": 2.48,
-      "after": 2.34
+      "before": 2.44,
+      "after": 2.46
     }
   },
   "payload": {
@@ -31,27 +31,27 @@
   },
   "before": {
     "n": 31,
-    "medianMs": 60.25,
-    "meanMs": 59.73,
-    "sdMs": 4.09,
-    "p95Ms": 65.42,
+    "medianMs": 60.93,
+    "meanMs": 61.53,
+    "sdMs": 2.88,
+    "p95Ms": 68.53,
     "ci95Ms": [
-      59.33,
-      61.18
+      60.28,
+      61.58
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 59.35,
-    "meanMs": 58.48,
-    "sdMs": 6,
-    "p95Ms": 69.76,
+    "medianMs": 61.37,
+    "meanMs": 61.91,
+    "sdMs": 2.3,
+    "p95Ms": 66.1,
     "ci95Ms": [
-      58,
-      60.71
+      60.85,
+      61.88
     ]
   },
-  "medianShiftPct": -1.49,
+  "medianShiftPct": 0.72,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "opening the exam tab: exam-block extraction, JSON.parse, and the archive load the list awaits; no browser, no network, no layout",

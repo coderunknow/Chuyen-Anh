@@ -23,7 +23,10 @@ function showOfflineSetupNotice() {
   retry.addEventListener('click', () => {
     retry.disabled = true;
     navigator.serviceWorker.register(new URL('./service-worker.js', location.href), { scope: './' })
-      .then(registration => registration.update())
+      // A failed first install leaves a removed registration behind; the retry
+      // creates a distinct replacement registration object per the spec, so the
+      // same observers must be attached to it, not only to the first attempt.
+      .then(registration => { observeRegistration(registration); return registration.update(); })
       .catch(error => console.warn('Offline cache retry failed.', error))
       .finally(() => { retry.disabled = false; });
   });
@@ -31,35 +34,52 @@ function showOfflineSetupNotice() {
   document.body.append(notice);
 }
 
+// Success is the worker's own OFFLINE_UPDATE_READY announcement (its install
+// completed), not a resolved update() promise — only the announcement proves
+// the cache exists, and it is what dismisses the failure notice.
+function dismissOfflineSetupNotice() {
+  document.getElementById('pwa-offline-notice')?.remove();
+}
+
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location.protocol !== 'file:') {
+  let updatePromptOpen = false;
+  const offerUpdate = worker => {
+    if (!navigator.serviceWorker.controller || updatePromptOpen || !worker || worker.state !== 'installed') return;
+    updatePromptOpen = true;
+    const accepted = confirm('Đã có bản cập nhật. Tải lại trang để cài đặt ngay?');
+    if (accepted) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+      worker.postMessage({ type: 'ACCEPT_OFFLINE_UPDATE' });
+    } else {
+      updatePromptOpen = false;
+    }
+  };
+  // One navigator-level message listener for every registration this page ever
+  // creates (first attempt and retries alike): the worker announces install
+  // success and cache failures to whichever document is listening.
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'OFFLINE_UPDATE_READY') {
+      dismissOfflineSetupNotice();
+      navigator.serviceWorker.getRegistration()
+        .then(registration => offerUpdate(registration?.waiting || registration?.installing))
+        .catch(() => {});
+    }
+    if (event.data?.type === 'OFFLINE_SETUP_FAILED') showOfflineSetupNotice();
+  });
+  const watchInstalling = worker => {
+    if (!worker) return;
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed') offerUpdate(worker);
+    });
+  };
+  const observeRegistration = registration => {
+    if (!registration) return;
+    registration.addEventListener('updatefound', () => watchInstalling(registration.installing));
+    watchInstalling(registration.installing);
+    if (registration.waiting) offerUpdate(registration.waiting);
+  };
   navigator.serviceWorker.register(new URL('./service-worker.js', location.href), { scope: './' })
-    .then(registration => {
-      let updatePromptOpen = false;
-      const offerUpdate = worker => {
-        if (!navigator.serviceWorker.controller || updatePromptOpen || !worker || worker.state !== 'installed') return;
-        updatePromptOpen = true;
-        const accepted = confirm('Đã có bản cập nhật. Tải lại trang để cài đặt ngay?');
-        if (accepted) {
-          navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
-          worker.postMessage({ type: 'ACCEPT_OFFLINE_UPDATE' });
-        } else {
-          updatePromptOpen = false;
-        }
-      };
-      navigator.serviceWorker.addEventListener('message', event => {
-        if (event.data?.type === 'OFFLINE_UPDATE_READY') offerUpdate(registration.waiting || registration.installing);
-        if (event.data?.type === 'OFFLINE_SETUP_FAILED') showOfflineSetupNotice();
-      });
-      const watchInstalling = worker => {
-        if (!worker) return;
-        worker.addEventListener('statechange', () => {
-          if (worker.state === 'installed') offerUpdate(worker);
-        });
-      };
-      registration.addEventListener('updatefound', () => watchInstalling(registration.installing));
-      watchInstalling(registration.installing);
-      if (registration.waiting) offerUpdate(registration.waiting);
-    })
+    .then(observeRegistration)
     .catch(error => {
       // The notice is reserved for a worker that was REACHABLE and reported a
       // cache failure (OFFLINE_SETUP_FAILED) — there, a retry can succeed and the

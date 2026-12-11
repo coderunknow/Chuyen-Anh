@@ -110,7 +110,15 @@ def main() -> int:
     # Older live deployments predate the PWA assets; a PR probe reads the live
     # base deployment, not the candidate. Once the page advertises a manifest,
     # require the entire support set and validate its project-subpath scope.
-    if '<link rel="manifest" href="./manifest.webmanifest">' in body:
+    # The manifest link is detected from its attributes (not one exact literal):
+    # attribute order/quote style may differ without changing the contract.
+    manifest_link = re.search(
+        r'<link\b[^>]*\brel=["\']manifest["\'][^>]*\bhref=["\'][^"\']*manifest\.webmanifest["\']'
+        r'|<link\b[^>]*\bhref=["\'][^"\']*manifest\.webmanifest["\'][^>]*\brel=["\']manifest["\']',
+        body,
+        re.IGNORECASE,
+    )
+    if manifest_link:
         print("PASS PWA manifest link")
         for relative, content_type_fragment, marker in (
             ("manifest.webmanifest", "application/manifest+json", '"scope": "./"'),

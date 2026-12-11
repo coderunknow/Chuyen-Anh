@@ -208,5 +208,5 @@ test('HISTORY_LIMIT and the quota preflight probe key stay documented', () => {
   assert.ok(doc.includes('__chuyen-anh.import.probe'),
     'design document must document the probe key contract');
   assert.match(doc, /best-effort/i,
-    'probe restoration must be documented as best-effort with the deletion fallback');
+    'the probe cleanup must stay documented as best-effort (failed removal may leave app-owned scratch text; no user value is restored)');
 });

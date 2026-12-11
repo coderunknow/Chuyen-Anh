@@ -26,7 +26,15 @@ import { tmpdir } from 'node:os';
 import { acquireMutationLock } from './mutation_lock.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
-acquireMutationLock('mutation_audit_scripts.mjs', { repositoryRoot: REPO });
+try {
+  acquireMutationLock('mutation_audit_scripts.mjs', { repositoryRoot: REPO });
+} catch (error) {
+  // Another audit holds the lock: an infrastructure conflict, not a surviving
+  // mutant — exit with the established status-2 convention instead of letting
+  // the uncaught exception exit 1, and do not touch the other audit's lock.
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(2);
+}
 const EXAM = join(REPO, 'scripts', 'independent_exam_audit.mjs');
 const VOCAB = join(REPO, 'scripts', 'independent_vocab_deep_audit.mjs');
 const WIS_TEST = join(REPO, 'tests', 'workflow-injection-scan.test.mjs');

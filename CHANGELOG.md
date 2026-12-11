@@ -19,8 +19,12 @@ surviving unique work — the offline PWA — was re-ported onto it.
 - **PWA ported onto the build (Phase B3).** `src/app/app/pwa-updates.js` (52nd
   module) registers `service-worker.js` outside `file://`, offers every newly
   installed worker through an explicit `confirm()` prompt, and never installs an
-  update without the user accepting it; declining keeps the worker waiting. The
-  worker pre-caches the page, manifest and icon, repairs partial caches, clones
+  update without the user accepting it; declining keeps the worker waiting while
+  an old controlled client remains open (it is not persistent consent: if every
+  controlled tab is closed, the browser may activate the waiting worker on its
+  own, and the next visit is served by it — consent delays activation, it does
+  not block it forever). The worker pre-caches the page, manifest and icon,
+  repairs partial caches, clones
   responses before any Cache Storage await, and serves a 503 fallback page when
   nothing cached exists. `manifest.webmanifest` follows the shell's
   `theme-color`. Deploy staging publishes exactly four files (page, manifest,
@@ -31,19 +35,44 @@ surviving unique work — the offline PWA — was re-ported onto it.
   `docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md` now documents `main`'s conflict
   baseline (`commitStagedWrites` refusing on a foreign write, baseline advanced
   by every write path) that postdates the document.
+- **CodeRabbit review round on the PR (1 Major + 12 Minor — every finding
+  verified against the code and fixed).** The Major: Cache Storage's
+  name-to-cache map is the source of truth, not a retained handle — a
+  concurrently activating older worker can delete the installing worker's cache
+  name mid-install, and the spec says writes through the detached handle never
+  restore the name, so install now re-opens and refills when the name has
+  vanished and activate repairs a missing cache before claiming clients (the
+  old cleanup could strand the next offline navigation on the 503 fallback).
+  The minors: the navigation `cache.put` failure notice goes to
+  `resultingClientId` (a bookmark navigation has an empty `clientId`); the page
+  attaches its update observers to the retry registration too (a failed first
+  install leaves a distinct replacement registration object) and a confirmed
+  `OFFLINE_UPDATE_READY` dismisses the failure notice; both mutation-audit
+  entry points map lock conflicts to the exit-2 infrastructure convention
+  instead of an uncaught exit 1; the storage runbook now states the probe
+  writes only to an unoccupied key (no pre-existing value is restored; a failed
+  removal may leave app-owned scratch), that an omitted `study` block preserves
+  device values while `"study": null` is rejected, that an absent `prefs` block
+  imports `DEFAULT_PREFS` unconditionally, and that `rollback-failed` means
+  possibly-partial data to audit (§6), with the inventory wording test updated
+  to the same contract; README requires a `CACHE_NAME` bump when a deploy
+  changes cached assets without changing the worker; the deploy probe detects
+  the manifest link by attributes, not one exact literal.
 - **A/B on the frozen pre-change baseline** (`main` tip `747660ed`, page sha256
-  `b3688ed6…`, 15,450,626 bytes → 15,455,920 bytes, +5,294 B = the PWA module,
-  notice styles and manifest link): page boot −3.77%, exam open −1.49%, Node
-  module parse −3.08% medians — all with overlapping 95% intervals in the
-  recorded runs, so **no boot-speed claim is made in either direction**. The
-  boot delta itself was unstable across three same-environment runs (−0.9% /
-  −4.7% / −3.8%, distinguishability flipping), which is exactly why the
-  conservative overlapping-intervals run is the one recorded in
-  `docs/perf/PERF_AB_PAGE_BOOT_PHASE_A.json`. All build-bound artifacts were
+  `b3688ed6…`, 15,450,626 bytes → 15,456,892 bytes, +6,266 B = the PWA module,
+  notice styles, manifest link and the review-round hardening below): page boot
+  −1.51%, exam open +0.72%, Node module parse −3.1% medians in the final
+  recorded runs — all with overlapping 95% intervals, so **no boot-speed claim
+  is made in either direction**. The deltas are unstable across same-environment
+  runs (boot −0.9% / −4.7% / −3.8% / −1.5%, exam open flipping sign from −1.49%
+  to +0.72%, distinguishability flipping), which is exactly why the
+  conservative overlapping-intervals runs are the ones recorded in
+  `docs/perf/PERF_AB_PAGE_BOOT_PHASE_A.json` and
+  `docs/perf/PERF_AB_EXAM_OPEN_PHASE_A.json`. All build-bound artifacts were
   regenerated on the final build, not re-bound:
   `docs/perf/PERF_{AB_NODE_PARSE,AB_EXAM_OPEN,AB_PAGE_BOOT,BASELINE,TRACE_STARTUP,INTERACTION_LATENCY}_PHASE_A.json`.
-  The 30-minute exam soak re-run on the final build: **1,959 action cycles, 0
-  action failures, 0 page errors, heap 33.15 → 30.75 MB (slope 0 MB/min)**.
+  The 30-minute exam soak re-run on the final build: **1,803 action cycles, 0
+  action failures, 0 page errors, heap 33.41 → 30.94 MB (slope 0 MB/min)**.
   The stack-line parse benchmark re-recorded on the converged page
   (`audit-evidence/v1.1.0/parse-benchmark-converged-a176c3bc.json`, 21 rounds):
   embedded blocks parse in **39.5 ms** combined vs **63.3 ms** for the pretty
