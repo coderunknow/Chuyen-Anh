@@ -146,6 +146,234 @@ Phase A will establish a repeatable protocol so budgets are evidence-based, not 
 - No browser automation available in this sandbox for current build (AGENTS_LOG.md precedent) — browser baseline is a Phase A to-measure item.
 - `DEPLOY_HOLD = v1.0.0`; `APP_VERSION = 'v1.0.0'` — unchanged by performance work.
 
+
+## 8. Study-pool render-path optimisation (2026-12-11, branch `arena/47ecffb3-chuyen-anh`)
+
+Everything in §1–§7 describes the payload. This section describes the other half of the cost —
+**render CPU** — which is where the measured win in this branch is, and it corrects two claims in the
+earlier document that the code did not support.
+
+### 8.1 Corrections to the figures this document carried
+
+| Claim here before | Verified now |
+|---|---|
+| `index.html` = 28,279,108 bytes (§1.1, §7) | **15,457,662 bytes** before this change, **15,465,876 bytes** after (`wc -c`, `build_app.py --check`). The 28.3 MB figure describes the pre-compact-embed page and is ~1.83× the real payload. |
+| "8,852 vocabulary entries" (§1.1) | The embedded `vocabulary-data` block is a top-level array of **8,852** rows; **8,112** are headwords without a `familyHead`, **1,271** of those are archived, so the learner-facing focus deck is **6,841**, and the default B2+C1 selection narrows it to **3,020** pool rows / 3,394 in-scope senses. All five figures are pinned by `tests/static-app.test.js` and were re-derived here from the shipped page. |
+| `docs/phase-a/PHASE_A_REPORT.md` §33.2 records `cefrDeck()` as memoised | **Not present in `src/app/app/main.js` at `23e2747`** — `grep` found no memo in the tree. The report describes the Phase A branch, not `main`. §8.3 below ships the memo for real. |
+
+### 8.2 Where the render time actually went (measurement, not inference)
+
+V8 CPU-profile sampling at 150 µs through CDP, on the committed pre-change build (`18884fcd…`), four
+phases (numbers are self-time share of sampled JS):
+
+| Phase | Total | Top self-time |
+|---|---|---|
+| Boot | 894 ms | `(program)` 49.4%, `normalize` 13.8%, `normalizeTyped` 2.8%, `senseViewEntry` 2.3%, `sanitizeCefrSelection` 2.2% |
+| Navigate → Learn | 941 ms | `normalize` 6.7%, `filterVocabularySensesByCefr` 3.7%, `filterVocabularyByCefr` 3.1% |
+| Re-render Learn | 842 ms | `normalize` 4.94%, `countDistractorCandidates` 4.11%, `normalizeTyped` 2.53% |
+| Navigate ×5 | 2,793 ms | `normalize` 7.80%, `countDistractorCandidates` 4.52%, `senseMatchesNormalized` 4.45%, `normalizeTyped` 3.80%, `senseViewEntry` 3.36%, 55.5% idle |
+
+Two conclusions the profiles forced:
+
+1. **The exam tab is not CPU-bound** (list 315 ms, detail 1,831 ms at 89.7% idle, answer loop 526 ms
+   at 96.3% idle). Optimising it would have been the surface-level move; the bottleneck is the study
+   pool.
+2. One redraw asks for the CEFR study view **8–15 times** (`study-config-view.js` ×6,
+   `dashboard-view.js` ×4, `learn-view.js` ×2, `main.js` ×2) and each request rebuilt the whole view.
+
+### 8.3 The five changes, each with its root cause
+
+| # | Root cause | Fix |
+|---|---|---|
+| 1 | `cefrDeck()` called `filterVocabularySensesByCefr` on every request: O(rows) plus one allocated sense view per in-scope row, 8–15× per redraw. Because it returned a **new array of new row objects each time**, every identity-keyed cache missed together on each ask — `entrySensesCache`/`senseViewCache` and `optionKeyCache` on the row, `distractorPoolCache` on the deck array; each of them does hit when handed the same objects again, so the win came from building once, not from cheaper keys. | `cefrDeck()` memoised on `cefrSelectionSignature(cefrSelection)` — a content key, so an import that assigns an equal-but-fresh record reuses the view and an in-place mutation cannot read a stale deck. `tests/cefr-deck-memo.test.mjs` (11 tests) pins both directions. |
+| 2 | `filterVocabularySensesByCefr` normalised the selection and rebuilt the cache key **per row** (~6,800× per call). | One normalisation and one signature per pass; the per-row entry goes through `senseViewEntryNormalized`. |
+| 3 | `cefrLevelCounts()` / `cefrSenseCounts()` walked the whole 6,841-row bank on every redraw that shows the study panel. | One frozen `cefrCounts()` memo — both are pure functions of the immutable `deck`. |
+| 4 | `studyPoolIds()` rebuilt a `Set` of every pool id on each call; `renderShell` called it twice (stats, deck size) and `learn-view.js` a third time. | Cached on the identity of the memoised pool; `renderShell` walks the pool once and feeds both consumers; `learn-view.js` uses the shared accessor. |
+| 5 | `countDistractorCandidates` and `distractors()` each spelled out the candidate rule, **and the two spellings differed** (count keyed on `normalize()`, generator on `optionKeys()` = `normalize()` + `normalizeTyped()`). A deck holding ids 838/1505 — one gloss with a trailing period, one without — is counted as 3 distractors but generates 2: the planner promises a turn the generator returns as `unavailable`, and `session-flow.js` drops the card ungraded. | One exported `createDistractorRule(current, field, usable)` consumed by both (`claim()` records the keys a picked row removes). Equivalence proven on real data, not asserted: pool 3,020 and 6,841 rows — **0** per-field count differences vs the old rule, **0** mismatches against the generator's uncapped count, **0** crossings of the `>=3` availability threshold. `tests/distractor-availability.test.mjs` (8 tests) drives the two functions against each other and fails against the pre-fix implementation (verified by reverting the count and re-running: 3 failures). |
+
+Two further defects were found while hardening the tests, both fixed with the tests that pin them:
+
+- **The offline cache name had drifted.** `service-worker.js` hardcoded
+  `chuyen-anh-offline-v1.1.0-dev1` while `src/app/core/constants.js` declares `APP_VERSION = 'v1.0.0'`
+  — the string that decides whether an installed learner keeps the previous release offline. The name
+  is now derived (`${CACHE_PREFIX}${APP_VERSION}`), `README.md` states the new bump rule, and
+  `tests/service-worker.test.cjs` (3 new tests) + `tests/embedded-data.test.cjs` +
+  `tests/browser-pwa.cjs` read the value from the sources instead of pinning a literal that must be
+  hand-edited every release.
+- **A memo was claimed by a comment.** `question-builder.js` asserted the count and the generator
+  "cannot disagree"; they did. Any invariant comment that no test enforces is a claim, not a guard —
+  this branch now tests the ones it relies on.
+
+### 8.4 Benchmark method, and the flaw in the previous one
+
+`scripts/perf_ab_node_parse.mjs` already documents the defect it was written to fix: comparing two
+builds with two separate `perf_protocol.mjs` invocations attributes machine drift to the change — on
+this repository that produced an 11.8% "regression" for a 4,316-byte difference, then 5–10%
+"improvements" for the same pair depending on the session. The recorded Phase A baseline series was
+built that way, so **it is not usable as an A/B**, and this branch does not use it as one.
+
+Frozen baseline for this change, recorded before implementing:
+
+| Field | Value |
+|---|---|
+| Pre-change commit | `23e2747b77fdcb97ac43c692f5d646a65be4b1f1` (branch base, `main` tip) |
+| Pre-change artifact | `index.html` sha256 `18884fcde297c282d121092ce14e0c69d3dd5057afcc46150fc53904fb381adb`, 15,457,662 bytes |
+| Post-change artifact | sha256 `af0f2019711e491b759d5e281f7910d9f3438f2b761718244711b55dbc04c49c`, 15,465,876 bytes (+8,214, essentially the new comments) |
+| Comparison builds | `/tmp/base.html` (pre) vs `/tmp/candidate.html` (post) — byte-identical to the committed artifacts |
+| Config | interleaved A/B: `perf_ab_*` 21/31/31 samples; new `perf_ab_render_latency.mjs` 4 rounds × 10 runs per side, first side alternating per round; Chromium 133.0.6943.0; nothing else on the host |
+| Direction | all latency metrics are lower-is-better; the A/B verdict rule is "a shift counts only when it exceeds the worst single-round deviation either side showed from its own median" |
+
+`scripts/perf_ab_render_latency.mjs` is new. It drives the real protocol
+(`scripts/perf_interaction_latency.mjs`, extended with `--index`/`--variant`) instead of
+reimplementing it, and it **refuses to write an artifact when fewer than two comparable rounds
+survived**. Two harness bugs were found the hard way while building it, and both are now pinned by
+`tests/perf-ab-render-latency.test.mjs` (5 tests): an `--index=PATH` token is silently ignored by
+`flag()` (the first 18-minute run measured the candidate twice and reported "no change"), and
+`files.map(resolve)` passes `(value, index, array)` into a variadic path function.
+
+### 8.5 Results (interleaved A/B — the evidence the speed claim rests on)
+
+`docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json`, 4 rounds × 10 runs, medians in ms:
+
+| Interaction (metric) | Before | After | Shift | Round noise | Beyond noise? |
+|---|---|---|---|---|---|
+| **interface switch click → rendered shell** | 241.30 | **131.90** | **−45.3%** | 3.9% | **yes** |
+| **interface switch click (dispatch only)** | 192.10 | **82.50** | **−57.1%** | 4.5% | **yes** |
+| **learn next-card click → rendered prompt** | 70.55 | **63.80** | **−9.6%** | 2.4% | **yes** |
+| **learn next-card click (dispatch only)** | 15.60 | **8.60** | **−44.9%** | 5.8% | **yes** |
+| search keystroke → rendered results | 105.25 | 104.95 | −0.3% | 5.7% | no |
+| search keystroke (dispatch) | 23.90 | 23.95 | +0.2% | 1.3% | no |
+| learn answer click → rendered feedback | 128.20 | 126.40 | −1.4% | 11.9% | no |
+| learn answer click (dispatch) | 55.00 | 56.45 | +2.6% | 9.3% | no |
+| exam search keystroke → rendered catalogue | 47.40 | 47.40 | 0.0% | 0.6% | no |
+| exam search keystroke (dispatch) | 23.55 | 23.55 | 0.0% | 1.1% | no |
+
+4 of 10 series moved beyond their own noise floor, **all four in the improving direction**; no series
+regressed beyond its noise floor. Per-side round medians, before → after: interface shell
+[234.9, 238.3, 244.3, 245.1] → [129.6, 130.9, 132.9, 137.0], interface dispatch
+[186.4, 189.5, 194.7, 196.1] → [78.8, 82.3, 82.7, 83.2], next-card [69.8, 70.1, 71.0, 71.0] →
+[62.3, 63.8, 63.8, 64.4], next-card dispatch [15.5, 15.6, 15.6, 15.8] → [8.2, 8.5, 8.7, 9.1]. The two biggest effects are exactly the paths the root causes
+predicted (the shell redraw asks for the pool 8–15×; the next-card turn rebuilds the question options
+from the pool). Search/learn-answer sit inside their bands — reported, not dropped.
+
+The three pre-existing interleaved A/B harnesses, re-run on the same pair (`--samples 21/31/31`),
+confirm the change does not touch what they measure:
+
+| Series | Before | After | Shift | 95% CI overlap |
+|---|---|---|---|---|
+| Node cold parse + evaluate | 46.89 ms | 46.71 ms | −0.38% | overlap → no claim |
+| Page boot (extract+parse+boot) | 185.21 ms | 183.81 ms | −0.76% | overlap → no claim |
+| Exam open (extract+parse+validate) | 60.15 ms | 61.07 ms | +1.53% | overlap → no claim |
+
+### 8.6 Single-invocation series: recorded, and why they are not the claim
+
+`docs/perf/PERF_BASELINE_PHASE_A.json` and `docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json` were
+re-run against `af0f2019…` (all budgets `within`, `learnIncomplete 0`, `searchIncomplete 0`,
+`noPaintingChange []`). Their medians versus the pre-change run of the same scripts:
+
+| Metric | Pre-change run | Post-change run | |
+|---|---|---|---|
+| `coldReady` | 872 ms | 762 ms | −12.6% |
+| `warmReady` | 841.5 ms | 769.5 ms | −8.6% |
+| `learnStep` | 13.3 ms | 8.0 ms | −39.8% |
+| `learnSessionOpen` | 35.7 ms | 31.0 ms | −13.2% |
+| `heapMb` | 48.1 MB | 40.1 MB | −16.6% |
+| `interface switch → rendered` | 237.7 ms | 133.5 ms | −43.8% |
+| `node` | 46.2 ms | 50.3 ms | **+8.9%** |
+| `search keystroke → rendered` | 91 ms | 104.2 ms | **+14.5%** |
+
+Read as a set these numbers are incoherent — the same change that shows −45% on the shell also shows
++8.9% on a Node-only parse that the change does not touch at all, and the interleaved A/B for that
+same parse says −0.38%. **That incoherence is the point**: these two series were produced by separate
+invocations on a host that restarted mid-session, and they are recorded here only because
+`evidence_manifest.py` binds them to the build. The §8.5 table is what this branch claims.
+
+A widened pass of the page-boot A/B on the same pair (`scripts/perf_ab_page_boot.mjs --samples 45`,
+artifact sha256 `be2ee5a81f332c1e…`, its own `payload` block recording 15,457,662 → 15,465,876 bytes)
+makes the point twice over. The absolute medians moved from 185.21 / 183.81 ms to **191.82 / 191.43 ms**
+between two passes of the *same* harness on the *same* files — a 3.6% drift of the host — while the
+shift stayed inside the intervals: −0.2%, 95% CIs 189.35–194.30 vs 189.51–193.35,
+`distinguishableFromNoise: false` at 45 samples per side as well as at 31. That is why no startup claim
+is made in either direction, and why the interleaved §8.5 series — where both sides are measured in the
+same alternation, so host drift cannot be attributed to the change — carry the speed claim instead.
+
+### 8.7 Limits, honestly stated
+
+- One desktop-class Linux sandbox, headless Chromium 133.0.6943.0. **No Android or low-end device
+  measurement** (DP-04 remains open); "rendered" is the first animation frame after a DOM mutation in
+  the watched region, not an INP or a pixel-diff timestamp.
+- 4 rounds per side is a noise-floor comparison on this host, **not a p-value**. The `exam search`
+  series had 28% round spread and cannot resolve anything smaller.
+- Firefox/WebKit binaries are not obtainable in this sandbox (CDN TLS failure); the hosted matrix
+  covers them on the PR. Hosted Actions job logs/artifacts are unreachable from here, so CI is read
+  through the check-report API only.
+- Not done, with reasons: **comment stripping in the build** — standalone comments are ~170.8 KB,
+  20.8% of module text but only **1.10% of the page**, against ~200 KB of data-block reduction per
+  1% gain; not worth a JS parser in the audited build path. **A global string memo for `normalize()`**
+  (13.8% of boot self-time) — unbounded cache over an input the app does not control, and after the
+  pool memo the same fold no longer runs 8–15× per redraw; the callers that mattered now memo per row
+  (`optionKeyCache`, `posTokenCache`, `glossEqualityCache`, `senseViewCache`). Re-evaluate only with a
+  bounded, keyed design.
+- Source-level old-vs-new, same input bytes, same machine, one process each — the pre-change sources
+  taken from `git archive HEAD` and driven through the app's own `loadVocabulary` → deck 6,841 → pool
+  3,020 path against the pre-change page:
+
+  | Call | Pre-change `src/` | This branch |
+  |---|---|---|
+  | `filterVocabularySensesByCefr(deck, sel)`, first call | 56.66 ms | 30.66 ms |
+  | the same call repeated with the identical selection | 20.63 ms | **2.48 ms** |
+  | the same membership with the level order reversed | 19.28 ms | **7.03 ms** |
+  | row object reused across the reversed-order call | **no** | **yes** |
+  | eight-type availability sweep immediately after | 193.9 ms | 178.7 ms |
+
+  The reused row identity is the mechanism: when every consumer receives the same sense-view objects,
+  the `WeakMap` caches downstream (`optionKeyCache`, `distractorPoolCache`, the gloss memos) stay warm,
+  which is what the ~4.5% `countDistractorCandidates` share of the navigation profile was paying for.
+  `filterVocabularySensesByCefr` itself still returns a new array per call — the identity guarantee
+  lives in `cefrDeck()`, and `tests/cefr-deck-memo.test.mjs` pins that function, not this one.
+- The remaining big item is the **availability sweep**: over the app's own pool it costs **299.8 ms
+  cold and 38.9 ms warm** (eight exercise types × 3,020 rows, Node, no browser). The cold half is
+  filling the per-row caches for freshly allocated views, which happens on a selection change rather
+  than on every redraw. A per-row availability memo would take most of the 38.9 ms warm path (up to
+  ~47% of the post-change interface-switch dispatch) and none of the cold one. It is the next lever and
+  was deliberately **not** added here: a source change after the A/B rounds would invalidate all 11
+  build-bound artifacts, and shipping it unmeasured would be the kind of claim this section exists to
+  avoid.
+- `poolStats()` still walks every stored progress record 3–4× per redraw (~2–3 ms of the 82.5 ms
+  dispatch, estimated from the row counts, not measured as a standalone series). Removing it needs a
+  progress-generation counter threaded through the controllers; recorded as the next lever rather than
+  done half-way in this branch.
+
+### 8.8 Review round (CodeRabbit, PR #115): three harness defects, and a re-measurement
+
+Five actionable findings. Four were valid and are fixed; the fifth was directionally right but wrong
+about a mechanism, and the wording it objected to has been replaced with the verified statement.
+
+| Finding | Verdict | What happened |
+|---|---|---|
+| `stats()` took the upper middle value for an even round count, unlike the protocol it measures (`scripts/perf_interaction_latency.mjs:77`) | **valid** | With `--rounds 4` that is every median the harness reports. Now averages the middle pair, and a test greps the child protocol for the rule so the two cannot drift apart. |
+| Samples were pushed before the round-completeness check | **valid** | A round whose second side died added an unpaired value, so the two medians described different moments. Replaced by `createRoundCollector()`: a round stages, and commits only when both sides reported. |
+| The comparable-series guard counted array length | **valid** | `NaN` is a declared missing sample (the child returns null medians when its timed actions did not finish), so it could satisfy the two-round minimum. `usableSeries()` counts finite values only. |
+| CHANGELOG overstated the pre-change cache behaviour | **partly wrong** | The review's premise — that `optionKeyCache` was string-keyed and hit on repeated calls — is not what the code says: it is a `WeakMap` keyed on the row (`src/app/domain/question-builder.js:142`). The wording it objected to was still loose, so §8.3 and the CHANGELOG now name each cache and its key, and say plainly that the win came from building the pool once, not from cheaper key computation. |
+| README's deploy instructions should rebuild the page after bumping both `APP_VERSION` declarations | **valid** | Added: run `python3 scripts/build_app.py` to regenerate `index.html` before `python3 scripts/build_app.py --check`, because the generated page embeds `src/app/**` and a stale page trips the source/page equality check. |
+
+The median finding exposed a second problem the review did not name: §8.5's Before/After cells had
+been transcribed with a different aggregation than the artifact's own `median` fields. The table is now
+generated from the artifact, and the A/B was **re-run** with the corrected harness rather than the
+numbers being adjusted in place — 4 rounds × 10 runs, the same two files (`18884fcd…` before,
+`af0f2019…` after), 0 failed rounds, `docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json`
+sha256 `969d0969…`, superseding the artifact committed at `17b0542` (sha256 `60b04553…`).
+
+What moved, and what did not: interface switch −44.3% → **−45.3%** rendered, −57.0% → **−57.1%**
+dispatch; learn next-card −13.8% → **−9.6%** rendered, −45.1% → **−44.9%** dispatch. The next-card
+rendered shift is the one figure the correction genuinely reduced, and it is still separable from its
+2.4% round noise. The same 4 of 10 series remain beyond noise, still all improving; the series that
+were reported as unchanged are unchanged again, with `exam search` now at 0.0% on a 0.6% floor.
+
+No file under `src/app/**` changed in this round, so the shipped page is still `af0f2019711e…` and the
+soak, mutation matrix, a11y gate and single-invocation series remain valid as measured. The evidence
+manifest was regenerated, not hand-edited, for the one artifact that changed bytes.
+
 ---
 
-**End of performance audit.** Related: `TECHNICAL_DEBT_AUDIT.md` (TD-05), `ARCHITECTURE_PROPOSAL_V1.1.0.md`, `ROADMAP_V1.1.0.md`.
+**End of performance audit.** Related: `TECHNICAL_DEBT_AUDIT.md` (TD-05, TD-13), `ARCHITECTURE_PROPOSAL_V1.1.0.md`, `ROADMAP_V1.1.0.md`.

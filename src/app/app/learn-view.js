@@ -38,7 +38,7 @@ export function createLearnView({ state, data, actions }) {
     // session while eligible words exist.
     // The level filter narrows the deck, so every count that promises what a
     // session will contain is computed from that same narrowed pool.
-    const cefrPoolIds = new Set(data.cefrDeck().map(entry => entry.id));
+    const cefrPoolIds = data.studyPoolIds();
     const poolSummary = data.poolStats(cefrPoolIds);
     const suggestion = recommendedSession(poolSummary);
     const hasDue = suggestion === 'due';

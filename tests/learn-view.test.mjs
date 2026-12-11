@@ -196,6 +196,9 @@ function harness({ session = [], question = null, stats = {}, timers, clock, cef
     deck: DECK,
     vocabulary: DECK,
     cefrDeck: () => DECK.filter(entry => !cefrIds || cefrIds.includes(entry.id)),
+    // The view asks createApp for the memoised id set of that same filtered deck; the fixture
+    // derives it from `cefrDeck` so a divergence between the two is still a test failure here.
+    studyPoolIds: () => new Set(DECK.filter(entry => !cefrIds || cefrIds.includes(entry.id)).map(entry => entry.id)),
     poolStats: ids => ({ total: ids.size, eligible: ids.size, due: 0, new: ids.size, weak: 0, mastered: 0, accuracy: 0 }),
     studyStats: () => ({ total: 0, eligible: 0, due: 0, new: 0, weak: 0, mastered: 0, accuracy: 0 }),
     meaningsHidden: () => false,

@@ -24,6 +24,7 @@
 // dispatch time of the same click. Every number is bound to the index.html sha256 it was measured on.
 //
 // Usage: node scripts/perf_interaction_latency.mjs [--runs 10] [--json out.json]
+//         [--index other-build.html] [--variant label]   # for A/B against another build
 // Browser: BROWSER_EXECUTABLE (optional). Needs playwright-core.
 // Not a device measurement: one headless Chromium on this host; DP-04 remains unknown.
 
@@ -41,7 +42,14 @@ const RUNS = Number(flag('--runs', 10));
 const JSON_OUT = flag('--json');
 if (!Number.isInteger(RUNS) || RUNS < 3) { console.error('--runs must be an integer >= 3'); process.exit(2); }
 
-const html = await readFile(path.join(ROOT, 'index.html'), 'utf8');
+// `--index <build.html>` measures a build other than the shipped artifact, so two builds can be
+// run against each other in alternating rounds (scripts/perf_ab_render_latency.mjs). Without it the
+// target is `index.html`, exactly as before. Every number in the report is bound to the bytes it was
+// measured on, so a run on a non-default build is still self-describing.
+const INDEX_PATH = flag('--index') ? path.resolve(flag('--index')) : path.join(ROOT, 'index.html');
+const VARIANT = flag('--variant') || (INDEX_PATH === path.join(ROOT, 'index.html') ? 'shipped' : path.basename(INDEX_PATH));
+
+const html = await readFile(INDEX_PATH, 'utf8');
 
 // Provisional budgets, reported against and never enforced (same convention as perf_protocol).
 //
@@ -303,8 +311,9 @@ const report = {
   protocolVersion: 1,
   generatedAt: new Date().toISOString(),
   runs: RUNS,
+  variant: VARIANT,
   build: {
-    path: 'index.html',
+    path: INDEX_PATH === path.join(ROOT, 'index.html') ? 'index.html' : INDEX_PATH,
     bytes: Buffer.byteLength(html, 'utf8'),
     sha256: createHash('sha256').update(html).digest('hex')
   },

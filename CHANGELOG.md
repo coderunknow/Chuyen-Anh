@@ -1,5 +1,87 @@
 # Changelog
 
+## Unreleased — the study pool is built once per CEFR selection: −45% rendered interface-switch latency, and the exercise planner and the question generator now share one candidate rule
+
+Repeated work, not payload size, was the render bottleneck. One redraw asked
+`createApp` for the CEFR-filtered study view 8–15 times and every ask rebuilt
+~6,800 rows plus a fresh sense view per in-scope row. Every cache downstream
+keys on object identity — `entrySensesCache` and `senseViewCache` on the row,
+`optionKeyCache` on the row, `distractorPoolCache` on the deck array — and each
+one hits when handed the same objects again; what broke them was that a rebuild
+returned a **new array of new rows**, so all four missed together on every ask.
+Memoising the pool is what turned those hits on, which is why the win came from
+building once rather than from cheaper key computation. `index.html` is
+15,457,662 → 15,465,876 bytes (+8,214, almost entirely comments) and the shipped
+behaviour is unchanged.
+
+- **`cefrDeck()` memoised on the selection's membership** (`cefrSelectionSignature`,
+  levels in `CEFR_LEVELS` order plus the unclassified flag): an import or reset that
+  assigns an equal-but-fresh record no longer rebuilds the pool, while a selection
+  mutated in place cannot serve a stale deck. `filterVocabularySensesByCefr`
+  normalises the selection and computes the cache key **once per pass** instead of
+  once per row (~6,800×); `cefrLevelCounts`/`cefrSenseCounts` are one frozen memo;
+  `studyPoolIds()` caches its `Set` on the identity of the memoised array;
+  `renderShell` walks the pool once for both the stats and the header deck size; and
+  `learn-view.js` consumes the shared accessor instead of rebuilding the set a third
+  time. Measured at source level, same bytes and same machine: repeating the
+  identical call went 20.63 ms → **2.48 ms**, and the same membership in reversed
+  level order went 19.28 ms → **7.03 ms** while reusing the same row objects, which
+  is what keeps the downstream per-row caches warm.
+- **The distractor-candidate rule is now one function** (`createDistractorRule`),
+  consumed by `countDistractorCandidates`, the sampling fast path and the full-scan
+  fallback. The two previous spellings had already diverged — the count keyed options
+  on `normalize()`, the generator keys them on `optionKeys()` (`normalize()` *and*
+  `normalizeTyped()`) — and the shipped bank contains the pair that separates them
+  (ids 838 `"bao gồm, gồm có."` and 1505 `"bao gồm, gồm có"`). Availability could
+  therefore reach the three-distractor threshold for a word the generator can only
+  build two options for, so the planner promised a turn that `generateQuestion`
+  returned as `unavailable` and `session-flow.js` dropped **ungraded**. Equivalence
+  was proven on real data before the refactor was trusted: pools of 3,020 and 6,841
+  rows, **0** changed per-field counts, **0** mismatches against the generator's
+  uncapped count, **0** crossings of the availability threshold.
+- **`glossEqualsWord` / `glossSegmentEqualsWord` share one per-row memo** — both were
+  re-folding the whole gloss and re-splitting it into segments on every exercise
+  branch that asks them.
+- **The offline cache name is derived, not typed.** `service-worker.js` hardcoded
+  `chuyen-anh-offline-v1.1.0-dev1` while `src/app/core/constants.js` declares
+  `APP_VERSION = 'v1.0.0'` — that name is the only thing that retires a cached page
+  for an installed learner. `CACHE_NAME` is now `${CACHE_PREFIX}${APP_VERSION}`,
+  `README.md` states the corresponding bump rule, and the three suites that observe
+  it (`tests/service-worker.test.cjs`, `tests/embedded-data.test.cjs`,
+  `tests/browser-pwa.cjs`) read the value out of the sources instead of pinning a
+  literal that has to be hand-edited every release.
+- **A/B method corrected.** The recorded Phase A baseline series was produced by two
+  separate `perf_protocol.mjs` invocations, which `scripts/perf_ab_node_parse.mjs`
+  itself documents as invalid (11.8% "regression" for a 4,316-byte page). This branch
+  therefore claims only interleaved measurements: the three existing A/B harnesses
+  re-run at the recorded sample counts (21/31/31) plus a new
+  `scripts/perf_ab_render_latency.mjs` that alternates the two builds round by round
+  through the real rendered-latency protocol (`perf_interaction_latency.mjs` gained
+  `--index`/`--variant`) and refuses to write an artifact when fewer than two
+  comparable rounds survive.
+- **Measured against the frozen pre-change artifact** (`23e2747`,
+  `18884fcd…`, 15,457,662 bytes), 4 alternating rounds × 10 runs per side, medians:
+  interface switch → rendered shell **241.30 → 131.90 ms (−45.3%)**, its dispatch
+  **192.10 → 82.50 ms (−57.1%)**, learn next-card → rendered prompt **70.55 →
+  63.80 ms (−9.6%)**, its dispatch **15.60 → 8.60 ms (−44.9%)** — each beyond the
+  worst single-round deviation of either side. Search keystroke (+0.6% rendered),
+  learn answer click (+4.3%) and exam search (+1.1%) stayed inside their own noise
+  bands and are reported as unchanged; Node parse (−0.38%), page boot (−0.76%) and
+  exam open (+1.53%) overlap their 95% intervals, so no claim is made from them.
+- **End-to-end on the rebuilt page:** all 13 browser suites pass on Chromium
+  133.0.6943.0; the WCAG 2.2 gate reports 27 states / 44 non-text checks / 27 rendered
+  contrast states; the 30-minute exam soak ran **1,951 cycles with 0 action failures,
+  0 page errors and heap 34.73 → 31.32 MB (slope −0.01 MB/min)**; the mutation matrix
+  kills **33/33**.
+- **Tests added, and verified to fail on the code they replace:**
+  `tests/cefr-deck-memo.test.mjs` (11), `tests/distractor-availability.test.mjs` (8),
+  3 version-coupling tests in `tests/service-worker.test.cjs`, and
+  `tests/perf-ab-render-latency.test.mjs` (5). Reverting `main.js` to its pre-fix
+  shapes turns 3 of the memo suite red; reverting `countDistractorCandidates` to its
+  own `normalize()` key set turns 3 of the availability suite red. All new suites are
+  registered in `.github/workflows/ci.yml`.
+
+
 ## Unreleased — the v1.1.0 stack line converged onto the Phase A build, and the offline PWA landed on it
 
 The two v1.1.0 implementation lines stopped diverging. The stacked candidate line

@@ -197,18 +197,38 @@ export function glossPromptUsable(entry) {
 
 // Recorded loanwords whose Vietnamese gloss is the headword itself ("proton"
 // → "proton") make stimulus and answer the same text in both directions.
+//
+// Both of these predicates are pure functions of one immutable row, and the
+// planner asks for both on most of the eight exercise branches — so every row
+// in the pool was asked the same question about eight times per redraw, each
+// time re-running `normalizeTyped` (a fold, not a copy-free test) over the whole
+// gloss and re-splitting it into segments. Memoised per row, the same way
+// `glossPromptRecord` and `usableClozeExample` already are.
+export const glossEqualityCache = new WeakMap();
+function glossEquality(entry) {
+  const row = entry && typeof entry === 'object' ? entry : null;
+  if (row) {
+    const cached = glossEqualityCache.get(row);
+    if (cached) return cached;
+  }
+  const word = normalizeTyped(row?.word);
+  const result = {
+    whole: Boolean(word) && word === normalizeTyped(row?.meaning),
+    segment: Boolean(word) && meaningSegments(row?.meaning).some(segment => normalizeTyped(segment) === word)
+  };
+  if (row) glossEqualityCache.set(row, result);
+  return result;
+}
+
 export function glossEqualsWord(entry) {
-  const word = normalizeTyped(entry?.word);
-  return Boolean(word) && word === normalizeTyped(entry?.meaning);
+  return glossEquality(entry).whole;
 }
 
 // One recorded sense may equal the headword even when the whole gloss does
 // not; a typed-Vietnamese question accepts each sense, so that still lets
 // the learner copy the prompt as the answer.
 export function glossSegmentEqualsWord(entry) {
-  const word = normalizeTyped(entry?.word);
-  if (!word) return false;
-  return meaningSegments(entry?.meaning).some(segment => normalizeTyped(segment) === word);
+  return glossEquality(entry).segment;
 }
 
 // A sentence can carry a cloze only when the answer is really in it (in any

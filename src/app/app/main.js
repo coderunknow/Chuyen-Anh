@@ -1,6 +1,6 @@
 import { sessionModeLabel, stateLabel } from '../core/constants.js';
 import { escapeHtml, memorySafeStorage } from '../core/state-and-storage.js';
-import { countSensesByCefr, countVocabularyByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
+import { cefrSelectionSignature, countSensesByCefr, countVocabularyByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
 import { buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, recordPhraseAttempt, savePhraseProgress, selectPhraseSession } from '../domain/phrases.js';
 import { calculateStats } from '../domain/scheduler.js';
 import { shouldPrewarmSearchIndex } from '../domain/search.js';
@@ -55,9 +55,49 @@ export async function createApp(root) {
   // v1.0.0: the view is sense-level — each in-scope entry carries only its
   // in-scope senses, so prompts, options, distractors, answers and badges all
   // use the sense-specific CEFR context and an excluded level cannot leak.
-  const cefrDeck = () => filterVocabularySensesByCefr(deck, cefrSelection);
-  const cefrLevelCounts = () => countVocabularyByCefr(deck);
-  const cefrSenseCounts = () => countSensesByCefr(deck);
+  //
+  // PERF: one redraw asks for this view 8–15 times (the study panel, the sprint
+  // banner, the priority summary, the planner, exercise availability per type, the
+  // shell's deck size, the search header). Building it is O(rows) and allocates a
+  // view per in-scope row, so without the memo a single interface switch paid the
+  // whole rebuild up to fifteen times. `docs/phase-a/PHASE_A_REPORT.md` §33.2
+  // records this memo as shipped; it was not in this tree — the profile of the
+  // committed build put the rebuild at ~14% of the JS time of repeated navigation.
+  //
+  // The key is the selection's *membership* signature recomputed from the live
+  // binding on every call, not the object identity: the import and reset paths
+  // assign a fresh object with the same membership (which must not rebuild), and a
+  // caller that mutated `levels` in place must not be able to read a stale deck out
+  // of the cache. `deck` is a `const` binding, so no invalidation on the rows is
+  // possible; the returned array is shared, so consumers must treat it as
+  // read-only (every consumer in src/ copies before sorting — see
+  // tests/cefr-deck-memo.test.mjs, which pins that the memo is not defeated and
+  // that the array identity is stable while the selection is unchanged).
+  let cefrDeckKey = null;
+  let cefrDeckView = null;
+  const cefrDeck = () => {
+    const nextKey = cefrSelectionSignature(cefrSelection);
+    if (cefrDeckView !== null && cefrDeckKey === nextKey) return cefrDeckView;
+    cefrDeckView = filterVocabularySensesByCefr(deck, cefrSelection);
+    cefrDeckKey = nextKey;
+    return cefrDeckView;
+  };
+  // The level and sense chips count the whole bank, not the narrowed pool, so both are
+  // pure functions of the immutable `deck`. They used to re-walk ~6,800 rows (and build a
+  // Set of levels per row) on every redraw that shows the study panel. Frozen because the
+  // memo hands the same record to every caller.
+  let deckCounts = null;
+  const cefrCounts = () => {
+    if (deckCounts === null) {
+      deckCounts = Object.freeze({
+        levels: Object.freeze(countVocabularyByCefr(deck)),
+        senses: Object.freeze(countSensesByCefr(deck))
+      });
+    }
+    return deckCounts;
+  };
+  const cefrLevelCounts = () => cefrCounts().levels;
+  const cefrSenseCounts = () => cefrCounts().senses;
 
   // Telemetry: consent, the bounded local log and the diagnostics report (telemetry-controller.js).
   const telemetryState = {
@@ -307,6 +347,7 @@ export async function createApp(root) {
       deck,
       vocabulary,
       cefrDeck,
+      studyPoolIds,
       poolStats,
       studyStats,
       meaningsHidden,
@@ -550,7 +591,22 @@ export async function createApp(root) {
   // happened. Before rc10 the cards, the header and the dashboard all read
   // `stats()`, so a C1-only learner was told "Từ mới 3,841 từ" while the
   // session could only ever draw 1,833.
-  function studyPoolIds() { return new Set(cefrDeck().map(entry => entry.id)); }
+  // `cefrDeck()` is memoised above, so the id set only changes when the pool itself does.
+  // The two bindings below are that cache: `studyPoolDeck` is the filtered array the set was
+  // built from, and a different array identity is the only way the membership can have moved.
+  let studyPoolDeck = null;
+  let studyPoolCache = null;
+  function studyPoolIds() {
+    // Keyed on the identity of the filtered view: `cefrDeck()` returns the same array while the
+    // selection membership is unchanged, so the id set is rebuilt exactly when the pool changes.
+    // Read-only by contract — callers test membership (`.has`) and size, never mutate.
+    const pool = cefrDeck();
+    if (studyPoolDeck !== pool) {
+      studyPoolDeck = pool;
+      studyPoolCache = new Set(pool.map(entry => entry.id));
+    }
+    return studyPoolCache;
+  }
   function studyStats() { return poolStats(studyPoolIds()); }
   function wordsOnlyStudy() { return studyConfig.scope === 'words'; }
 
@@ -558,7 +614,11 @@ export async function createApp(root) {
   function renderShell() {
     applyTheme();
     applyInterface();
-    const currentStats = studyStats();
+    // One pool walk for the whole redraw. `studyStats()` and the deck size used to be computed
+    // through separate calls, each rebuilding the id set and walking every stored progress
+    // record, so a single redraw paid the same scan twice for the same answer.
+    const poolIds = studyPoolIds();
+    const currentStats = poolStats(poolIds);
     renderShellView({
       root,
       view,
@@ -566,7 +626,7 @@ export async function createApp(root) {
       streak,
       presentation,
       stats: currentStats,
-      deckSize: studyPoolIds().size,
+      deckSize: poolIds.size,
       renderView,
       handlers: {
         onNavigate: id => { view = id; sessionSummary = null; renderShell(); },

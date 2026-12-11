@@ -1,9 +1,15 @@
 'use strict';
 
-// Keep this version synchronized with the app release. A failed install removes
-// only the candidate cache and never activates a partial offline copy.
+// The offline cache name IS the invalidation key: an installed learner only drops
+// a cached copy of the page when a worker with a different name takes over. It is
+// therefore derived from the app version rather than typed by hand — the same string
+// `index.html` reports as APP_VERSION (src/app/core/constants.js). Bumping the release
+// without a matching cache name would keep serving the previous release offline.
+// `tests/service-worker.test.cjs` pins the coupling and fails when the two diverge;
+// `tests/browser-pwa.cjs` derives both names from this file instead of hardcoding them.
+const APP_VERSION = 'v1.0.0';
 const CACHE_PREFIX = 'chuyen-anh-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v1.1.0-dev1`;
+const CACHE_NAME = `${CACHE_PREFIX}${APP_VERSION}`;
 const scopeUrl = new URL(self.registration.scope);
 const appUrl = new URL('index.html', scopeUrl).href;
 const manifestUrl = new URL('manifest.webmanifest', scopeUrl).href;

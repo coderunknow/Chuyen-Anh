@@ -71,7 +71,20 @@ test('PWA manifest and worker are scoped, versioned, and preserve the previous c
   assert.equal(manifest.scope, './');
   assert.equal(manifest.start_url, './');
   assert.equal(manifest.icons[0].src, './assets/pwa-icon.svg');
-  assert.match(worker, /CACHE_NAME = `\$\{CACHE_PREFIX\}v1\.1\.0-dev1`/);
+  // The cache name must be versioned, and the version must be the release it caches. Pinning a
+  // literal here (as this test did) turned every release into a test edit and let the shipped
+  // value drift to `v1.1.0-dev1` while the page reported `v1.0.0`; the name is read from the
+  // worker and compared against the app version instead, which is the actual rule.
+  assert.match(worker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}\$\{APP_VERSION\}`;/,
+    'the offline cache name is derived from a declared version, never hand-typed');
+  const workerVersion = worker.match(/const APP_VERSION = '([^']+)';/)?.[1];
+  const appVersion = app.match(/^\s*export const APP_VERSION = '([^']+)';$/m)?.[1];
+  assert.ok(workerVersion, 'service-worker.js declares APP_VERSION');
+  assert.equal(workerVersion, appVersion,
+    'an installed PWA keeps the previous page offline until the cache name changes, so the '
+    + 'worker must be re-versioned with every release of the page it caches');
+  assert.match(worker, /const CACHE_PREFIX = 'chuyen-anh-offline-';/,
+    'the prefix is stable, so activate can recognise and retire older caches');
   assert.match(worker, /catch \(error\)[\s\S]*?caches\.delete\(CACHE_NAME\)[\s\S]*?throw error/,
     'an incomplete or over-quota cache cannot replace the previous active worker');
   assert.match(worker, /if \(event\.data\?\.type === 'ACCEPT_OFFLINE_UPDATE'\) self\.skipWaiting\(\)/,

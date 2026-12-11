@@ -95,6 +95,18 @@ Use exact behavioral assertions (not loose bounds like `<=`) and ensure test col
 **Regression risk:** Medium (any change to data embedding must keep the three `script id=` blocks and validation passing).
 **Rollback:** Restore the previous `index.html` blob (byte-identical redeploy).
 
+**Status note (2026-12-11, `arena/47ecffb3-chuyen-anh`).** Two of this entry's premises were wrong and
+are corrected here rather than silently: the page is **15,457,662 bytes**, not 28.3 MB (the size in the
+Evidence line predates the compact-embed build), and the cost that was "unmeasured" turned out not to be
+the parse at all. The interleaved A/B and CPU profiles in `PERFORMANCE_AUDIT.md` §8 show the measurable
+render cost sits in the study pool: one redraw asked for the CEFR-filtered view 8–15 times and each ask
+rebuilt it, so switching interface mode took 241.30 ms of rendered latency, 192.10 ms of that inside the
+click handler. After memoising the pool view, its id set, the whole-bank counts and one shared candidate
+rule, the same interaction measured **131.90 ms rendered / 82.50 ms dispatch (−45.3% / −57.1%)** against
+the pre-change artifact in alternating rounds — beyond the round-to-round noise of both sides, while
+Node parse, page boot and exam-open A/Bs stayed inside theirs. Startup, low-end-device memory and the
+payload size remain open items; the boot/parse half of TD-05 is unchanged by this branch.
+
 ### TD-06 — No PWA manifest / service worker: app is not installable, no offline launch cache
 
 **Evidence:** `index.html` contains no `service-worker` registration and no `manifest.webmanifest` link; branding/README notes deferred favicon/og wiring because the static-app test forbids `<link>`.
@@ -418,3 +430,12 @@ one-character change to the shell invalidates nine independent measurements, inc
 soak. That is the right *direction* (stale evidence must not pass) and the wrong *granularity*
 (a shell-only change does not alter the exam loader). Recorded for the B5 perf-budget work with a
 proposed narrower input digest (the module + data blocks the artifact actually exercised).
+
+**Status note (2026-12-11).** TD-13 reproduced on the very next source change, and got more expensive:
+the manifest now binds **11** artifacts (the new `docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json` is
+the eleventh), and an 8,214-byte change to the page — almost entirely comments — invalidated all of them,
+including the 30-minute soak and the ~30-minute mutation matrix. Every generator was re-run against the
+new page in the order recorded in `AGENTS_LOG.md`; nothing was re-bound without re-running, per the
+manifest's own rule. The proposed fix is unchanged and now has a second data point: the digest should be
+the input set the artifact actually exercised (a service-worker or documentation change needs no soak;
+a `src/app/domain/cefr.js` change needs the render-latency A/B but not the exam-open one).

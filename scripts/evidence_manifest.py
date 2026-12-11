@@ -70,6 +70,12 @@ ARTIFACTS = [
      "inputs": ["tests/a11y-wcag22-gate.cjs", "tests/a11y-rendered-contrast.cjs"], "bound": True},
     # The matrix's results depend on the mutated files (index.html, bound above) and on the
     # tests and API code that kill them, so those are inputs too.
+    # Rendered interaction latency, measured as alternating rounds of the two builds (the candidate
+    # against the build it replaces). Sequential one-invocation-per-build comparison is invalid on this
+    # host -- see scripts/perf_ab_node_parse.mjs -- and the harness records the round spread that every
+    # shift was judged against, so a 3% wobble cannot be read as an improvement.
+    {"path": "docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json", "generator": "scripts/perf_ab_render_latency.mjs",
+     "inputs": ["scripts/perf_ab_render_latency.mjs", "scripts/perf_interaction_latency.mjs"], "bound": True},
     {"path": "docs/phase-a/evidence/mutation-critical-paths-after.json", "generator": "scripts/mutation_critical_paths.mjs",
      "inputs": ["scripts/mutation_critical_paths.mjs", "tests", "api"], "bound": True},
 ]

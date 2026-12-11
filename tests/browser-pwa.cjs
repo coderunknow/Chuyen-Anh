@@ -16,6 +16,15 @@ const MIME = {
 let failureStage = 'startup';
 let serveUpdatedWorker = false;
 
+// The worker's cache name is `${CACHE_PREFIX}${APP_VERSION}`, and this suite is the only place
+// that observes the real Cache Storage of a browser. Hardcoding the version here meant a release
+// that bumped the worker silently broke the suite's central assertion (or, worse, kept it passing
+// against a name no worker ever creates), so both names are read from / rewritten in the shipped
+// file — which is also how the update scenario below produces a genuinely different worker.
+const workerSource = () => fs.readFileSync(path.join(ROOT, 'service-worker.js'), 'utf8');
+const workerVersion = () => workerSource().match(/const APP_VERSION = '([^']+)';/)[1];
+const workerPrefix = () => workerSource().match(/const CACHE_PREFIX = '([^']+)';/)[1];
+
 async function main() {
   const engineName = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
   const browserType = playwright[engineName];
@@ -59,7 +68,7 @@ async function main() {
         const source = body.toString('utf8');
         const announcement = 'for (const client of clients) client.postMessage({ type: \'OFFLINE_UPDATE_READY\' });';
         const updated = source
-          .replace('v1.1.0-dev1', 'v1.1.0-dev2')
+          .replace(`const APP_VERSION = '${workerVersion()}'`, `const APP_VERSION = '${workerVersion()}-next'`)
           .replace(announcement, `${announcement}\n      await new Promise(resolve => setTimeout(resolve, 1000));`);
         if (updated === source) throw new Error('could not construct delayed in-session service-worker update');
         body = Buffer.from(updated);
@@ -126,7 +135,7 @@ async function main() {
         icon: Boolean(icon)
       };
     });
-    assert.ok(cached.cacheNames.some(name => name === 'chuyen-anh-offline-v1.1.0-dev1'),
+    assert.ok(cached.cacheNames.some(name => name === `${workerPrefix()}${workerVersion()}`),
       `versioned PWA cache installed: ${cached.cacheNames.join(', ')}`);
     // The built page is ~15.5 MB; the SW's 503 fallback page is a few hundred
     // bytes, so anything above 10 MB proves the real application was cached.

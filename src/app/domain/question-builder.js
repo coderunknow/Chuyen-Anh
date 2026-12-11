@@ -47,28 +47,75 @@ export function sharesPos(a, b) {
   return posTokens(a).some(token => right.has(token));
 }
 
+// THE candidate rule, shared by the availability count and the generator.
+//
+// Both used to spell the rule out separately, and the two spellings were not the same rule: the
+// count keyed options on `normalize()` alone while the generator keys them on `optionKeys()` —
+// `normalize()` *and* `normalizeTyped()`. Two rows whose glosses differ only by edge punctuation
+// (ids 838/1505 in the bank are exactly that pair) are one option to the generator and two to the
+// count, so the planner could call a multiple-choice turn available for a word the generator then
+// refuses. The comment here claimed the two "cannot disagree"; nothing tested it.
+//
+// `accepts` is therefore the single definition, and `claim` records the keys a picked row removes
+// from the pool. The keyed values come from the per-row `optionKeys` memo, so an availability sweep
+// over the deck no longer re-normalises thousands of Vietnamese glosses on every call (that loop
+// was ~10% of the page's boot-time JS and ~12% of a redraw's).
+export function createDistractorRule(current, field, usable = DEFAULT_USABLE) {
+  // `optionKeys` needs a real row: a missing or non-object subject has no answer text, which is
+  // what `hasAnswer` reports, and the count must answer 0 rather than throw (the rule this
+  // replaced read `current?.[field]` and returned 0 for exactly that input).
+  const answerable = Boolean(current) && typeof current === 'object';
+  const seen = new Set(answerable ? optionKeys(current, field) : []);
+  const currentMeaning = answerable && field === 'word' ? normalize(current.meaning) : null;
+  const currentMeaningTyped = answerable && field === 'word' ? normalizeTyped(current.meaning) : null;
+  return {
+    // False when the row being asked about carries no usable option text at all: no
+    // question can be built from it, and nothing may be counted as a candidate.
+    get hasAnswer() { return seen.size > 0; },
+    accepts(entry) {
+      if (!entry || entry.id === (answerable ? current.id : undefined) || !entry[field] || !usable(entry)) return false;
+      const fieldKeys = optionKeys(entry, field);
+      if (!fieldKeys[0] || fieldKeys.some(key => seen.has(key))) return false;
+      if (currentMeaning) {
+        const meaningKeys = optionKeys(entry, 'meaning');
+        if (meaningKeys[0] === currentMeaning
+          || (currentMeaningTyped && meaningKeys.includes(currentMeaningTyped))) return false;
+      }
+      return true;
+    },
+    claim(entry) {
+      const fieldKeys = optionKeys(entry, field);
+      // Every key of a picked row joins the exclusion set: a later row that differs from it
+      // only in edge punctuation is the same option and must not be counted twice.
+      fieldKeys.forEach(key => seen.add(key));
+      return fieldKeys;
+    }
+  };
+}
+
 // Availability is asked for every word in the pool on each render, and
 // building (and shuffling) the full distractor list there cost seconds of
 // main-thread time on 913 entries, so the count short-circuits as soon as a
-// full option set is provably available. The candidate rules are the same
-// ones distractors() applies, so availability and generation cannot
-// disagree: distinct normalized texts, never the answer itself, and — for a
-// word-field question, whose prompt is the gloss — never another headword
-// recorded with that same gloss.
+// full option set is provably available.
+//
+// The count is the number of rows `distractors()` could place on the board, so it
+// consumes candidates through the same rule and the same exclusion set: distinct
+// option keys, never the answer itself, and — for a word-field question, whose
+// prompt is the gloss — never another headword recorded with that same gloss.
+// It deliberately does not receive the generator's per-question `usable` filter
+// (a cloze turn also excludes words printed in its sentence): availability is a
+// property of the pool, and `distractors()` with the default predicate is the
+// contract being counted.
 export function countDistractorCandidates(vocabulary, current, field, limit = OPTION_COUNT - 1) {
-  const answer = normalize(current?.[field]);
-  if (!answer) return 0;
   const cap = Number.isFinite(Number(limit)) ? Math.max(0, Math.floor(Number(limit))) : OPTION_COUNT - 1;
-  const currentMeaning = field === 'word' ? normalize(current?.meaning) : null;
-  const seen = new Set([answer]);
+  if (cap === 0) return 0;
+  const rule = createDistractorRule(current, field);
+  if (!rule.hasAnswer) return 0;
   let count = 0;
   for (const entry of Array.isArray(vocabulary) ? vocabulary : []) {
     if (count >= cap) break;
-    if (!entry || entry.id === current.id || !entry[field]) continue;
-    const key = normalize(entry[field]);
-    if (!key || seen.has(key)) continue;
-    if (currentMeaning && normalize(entry.meaning) === currentMeaning) continue;
-    seen.add(key);
+    if (!rule.accepts(entry)) continue;
+    rule.claim(entry);
     count += 1;
   }
   return count;
@@ -159,53 +206,38 @@ export function sampleRandom(items, count) {
 export function distractors(vocabulary, current, field, { usable = DEFAULT_USABLE } = {}) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
   const needed = OPTION_COUNT - 1;
-  const seen = new Set(optionKeys(current, field));
-  const currentMeaning = field === 'word' ? normalize(current.meaning) : null;
-  const currentMeaningTyped = field === 'word' ? normalizeTyped(current.meaning) : null;
-  const validCandidate = entry => {
-    if (!entry || entry.id === current.id || !entry[field] || !usable(entry)) return false;
-    const fieldKeys = optionKeys(entry, field);
-    if (!fieldKeys[0] || fieldKeys.some(key => seen.has(key))) return false;
-    if (currentMeaning) {
-      const meaningKeys = optionKeys(entry, 'meaning');
-      if (meaningKeys[0] === currentMeaning
-        || (currentMeaningTyped && meaningKeys.includes(currentMeaningTyped))) return false;
-    }
-    return true;
-  };
 
   // Fast O(1) rejection-sampling path on cached immutable decks (>= 32 entries).
+  // It runs its own rule instance on purpose: sampling accumulates the keys of what it has
+  // picked, and when it comes up short it must fall through to a full scan that starts from an
+  // untouched exclusion set. Sharing one rule between the two paths would carry the sampled
+  // rows into the scan and silently drop the very candidates the fallback exists to find.
   if (usable === DEFAULT_USABLE && entries.length >= 32) {
+    const fast = createDistractorRule(current, field, usable);
     const { same } = getDistractorBuckets(entries, field, current);
     if (same.length >= 24) {
       const picked = [];
       const pickedIdx = new Set();
-      const fastSeen = new Set(seen);
       for (let attempts = 0; attempts < 32 && picked.length < needed; attempts += 1) {
         const idx = Math.floor(Math.random() * same.length);
         if (pickedIdx.has(idx)) continue;
         const cand = same[idx];
-        if (!cand || cand.id === current.id) continue;
-        const fKeys = optionKeys(cand, field);
-        if (!fKeys[0] || fKeys.some(k => fastSeen.has(k))) continue;
-        if (currentMeaning) {
-          const mKeys = optionKeys(cand, 'meaning');
-          if (mKeys[0] === currentMeaning || (currentMeaningTyped && mKeys.includes(currentMeaningTyped))) continue;
-        }
+        if (!fast.accepts(cand)) continue;
+        fast.claim(cand);
         pickedIdx.add(idx);
-        fKeys.forEach(k => fastSeen.add(k));
         picked.push(cand);
       }
       if (picked.length === needed) return picked;
     }
   }
 
+  const rule = createDistractorRule(current, field, usable);
   const currentPos = new Set(posTokens(current));
   const samePos = [];
   const otherPos = [];
   for (const entry of entries) {
-    if (!validCandidate(entry)) continue;
-    optionKeys(entry, field).forEach(key => seen.add(key));
+    if (!rule.accepts(entry)) continue;
+    rule.claim(entry);
     (posTokens(entry).some(token => currentPos.has(token)) ? samePos : otherPos).push(entry);
   }
   const pickedSame = sampleRandom(samePos, needed);
