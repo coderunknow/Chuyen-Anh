@@ -158,7 +158,7 @@ const MOVED_TO_CONTROLLERS = [
 const CREATE_APP_FUNCTIONS = [
   'reloadLearnerStores', 'renderLearn', 'renderFlashcard', 'meaningsHidden', 'passiveGloss', 'passiveGlossSegment',
   'redrawPreservingInput', 'setMeanings', 'applyInterface', 'setInterface', 'persist', 'updateStreak', 'toast',
-  'applyTheme', 'poolStats', 'stats', 'studyPoolIds', 'studyStats', 'wordsOnlyStudy', 'renderShell',
+  'applyTheme', 'noteProgressChange', 'poolStats', 'stats', 'studyPoolIds', 'studyStats', 'wordsOnlyStudy', 'renderShell',
   'meaningSwitchMarkup', 'renderView', 'cefrEmptyMessage', 'studyConfigMarkup', 'prioritySummaryMarkup',
   'bindStudyConfig', 'setStudyScope', 'toggleFlagged', 'toggleFavorite', 'renderDashboard', 'renderSearch',
   'phraseCefrEmptyMessage', 'startPhrasePractice', 'currentPhrase', 'answerPhrase', 'nextPhrase', 'renderPhrases',

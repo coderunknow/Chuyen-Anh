@@ -49,7 +49,8 @@ export function createFileActionsController({
   const { validIds, vocabulary, phrases } = derived;
   const {
     toast, renderShell, recordTelemetry, reloadLearnerStores, enforceStudyPool,
-    applyTheme, applyInterface, clearActiveSession, resetPhraseSession, persist
+    applyTheme, applyInterface, clearActiveSession, resetPhraseSession, persist,
+    noteProgressChange
   } = actions;
 
   function exportDownload() {
@@ -139,6 +140,7 @@ export function createFileActionsController({
       // longer matches it; the practice/first-look marks belong to the old session.
       clearActiveSession();
       state.progress = ensureProgress(imported.progress, vocabulary);
+      noteProgressChange();
       state.prefs = { ...DEFAULT_PREFS, ...imported.prefs };
       state.favorites = imported.favorites;
       state.history = imported.history;
@@ -208,6 +210,7 @@ export function createFileActionsController({
     if (!confirm('Xóa toàn bộ tiến độ flashcard, tiến độ cụm từ, yêu thích, chuỗi ngày, lịch sử học và danh sách từ khó trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.')) return;
     clearActiveSession(); // A cleared profile must not leave a running session behind.
     state.progress = ensureProgress({}, vocabulary);
+    noteProgressChange();
     state.favorites = new Set(); state.history = []; state.streak = { current: 0, longest: 0, lastDate: null };
     state.flagged = new Set(); state.seenBadges = new Set();
     state.phraseProgress = {};

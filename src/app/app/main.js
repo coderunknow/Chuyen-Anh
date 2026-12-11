@@ -1,8 +1,8 @@
 import { sessionModeLabel, stateLabel } from '../core/constants.js';
-import { escapeHtml, memorySafeStorage } from '../core/state-and-storage.js';
+import { escapeHtml, memorySafeStorage, VALID_STATES } from '../core/state-and-storage.js';
 import { cefrSelectionSignature, countSensesByCefr, countVocabularyByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
 import { buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, recordPhraseAttempt, savePhraseProgress, selectPhraseSession } from '../domain/phrases.js';
-import { calculateStats } from '../domain/scheduler.js';
+import { isDue } from '../domain/scheduler.js';
 import { shouldPrewarmSearchIndex } from '../domain/search.js';
 import { STUDY_SCOPES } from '../domain/study-config.js';
 import { meaningConcealed } from '../domain/study-plan.js';
@@ -173,15 +173,24 @@ export async function createApp(root) {
       applyTheme, applyInterface,
       clearActiveSession: () => clearActiveSession(),
       resetPhraseSession: () => { phraseSession = null; },
-      persist
+      persist,
+      noteProgressChange
     }
   });
 
   // Cross-tab safety (RT-01): the snapshots were taken at boot, and persist() writes
   // whole maps. Reloading on the `storage` event keeps the next write from carrying
   // this tab's stale data. The logic lives in learner-stores.js.
+  // Bumped by every in-place mutation or rebinding of `progress` (a graded
+  // answer, a match resolution, an import, a reset, a cross-tab reload). It is
+  // the invalidation key for the `poolStats` memo: without it, a memoised
+  // stats object would outlive the progress record it summarised.
+  let progressGeneration = 0;
+  function noteProgressChange() { progressGeneration += 1; }
+
   function reloadLearnerStores() {
     learnerStores.reload();
+    noteProgressChange();
   }
 
   window.addEventListener('storage', event => {
@@ -276,7 +285,8 @@ export async function createApp(root) {
       stats: () => stats(),
       cefrDeck: () => cefrDeck(),
       cefrEmptyMessage: () => cefrEmptyMessage(),
-      studyPoolIds: () => studyPoolIds()
+      studyPoolIds: () => studyPoolIds(),
+      noteProgressChange
     }
   });
   const {
@@ -453,6 +463,14 @@ export async function createApp(root) {
         if (!saveStudyConfig(studyConfig, storage)) toast('Không thể lưu cấu hình phiên học.', 'error');
         persist();
       },
+      // The release channel (stable | preview). A rejected value leaves the stored
+      // channel untouched so a corrupt or future value can never flip the channel.
+      setVersionChannel(value) {
+        if (value !== 'stable' && value !== 'preview') return false;
+        prefs.channel = value;
+        persist();
+        return true;
+      },
       unflag(id) {
         flagged.delete(id);
         if (!saveFlagged(flagged, storage)) toast('Không thể lưu danh sách từ khó.', 'error');
@@ -574,13 +592,51 @@ export async function createApp(root) {
     presentationCtl.applyTheme();
   }
 
+  // A single O(n) walk over the stored progress records tallies the whole
+  // stats shape for the pool: totals, state buckets, error counts and
+  // due-ness together, with `now` captured once so every record is judged at
+  // the same instant. Nothing is allocated per record — the previous version
+  // copied every matching record into a `visible` object and walked it again
+  // inside calculateStats, so a redraw paid that cost once per caller.
+  // The memo is keyed on the id-set identity (studyPoolIds() returns one Set
+  // while the CEFR selection is unchanged), the progress object identity
+  // (import, reset and cross-tab reload rebind it) and the progress
+  // generation (every graded answer and match resolution bumps it), so a
+  // repeated call inside one redraw is a cache hit and a changed record is
+  // never served stale. The returned object is shared and read-only by
+  // contract: consumers read it, never mutate it.
+  let statsMemo = null;
+  let memoPoolIds = null;
+  let memoProgress = null;
+  let memoGeneration = -1;
   function poolStats(poolIds) {
-    // Archived rows keep their progress record but never move a count.
-    const visible = {};
-    for (const [id, record] of Object.entries(progress)) {
-      if (poolIds.has(id)) visible[id] = record;
+    if (statsMemo !== null
+      && memoPoolIds === poolIds
+      && memoProgress === progress
+      && memoGeneration === progressGeneration) {
+      return statsMemo;
     }
-    return calculateStats(visible);
+    const now = Date.now();
+    const stats = { total: 0, new: 0, learning: 0, weak: 0, review: 0, mastered: 0, due: 0, correct: 0, wrong: 0 };
+    for (const [id, record] of Object.entries(progress)) {
+      if (!poolIds.has(id)) continue;
+      if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+      stats.total += 1;
+      const state = record.state;
+      if (VALID_STATES.has(state)) stats[state] += 1;
+      if (Number.isFinite(record.correctCount) && record.correctCount > 0) stats.correct += record.correctCount;
+      if (Number.isFinite(record.wrongCount) && record.wrongCount > 0) stats.wrong += record.wrongCount;
+      if (isDue(record, now)) stats.due += 1;
+    }
+    stats.accuracy = stats.correct + stats.wrong
+      ? Math.round(stats.correct / (stats.correct + stats.wrong) * 100)
+      : 0;
+    stats.learned = stats.total - stats.new;
+    statsMemo = stats;
+    memoPoolIds = poolIds;
+    memoProgress = progress;
+    memoGeneration = progressGeneration;
+    return stats;
   }
   function stats() { return poolStats(deckIds); }
 

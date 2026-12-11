@@ -591,6 +591,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Đáp án của bạn khớp một cách diễn đạt khác đã được chấp nhận cho từ này.': 'Your answer matches another accepted wording recorded for this word.',
   'Đã đánh dấu từ khó.': 'Marked as a hard word.',
   'Đã bỏ đánh dấu từ khó.': 'Hard-word mark removed.',
+  'Đã chuyển kênh phiên bản.': 'Version channel switched.',
   'Cần giữ ít nhất một nhóm từ trong phiên.': 'Keep at least one word group in the session.',
   'Cần giữ ít nhất một dạng bài.': 'Keep at least one exercise type.',
   'Không thể lưu cấu hình phiên học.': 'Could not save the study configuration on this device.',

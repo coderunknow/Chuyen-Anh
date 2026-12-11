@@ -14,14 +14,29 @@
 export const TYPED_TRIM_EDGES = /^[\s"'“”‘’«»().,;:!?¡¿\-–—]+|[\s"'“”‘’«»().,;:!?¡¿\-–—]+$/gu;
 
 // Case and whitespace are normalized; Vietnamese diacritics are NOT removed,
-// because "mã" and "ma" are different answers.
+// because "mã" and "ma" are different answers. The result is a pure function
+// of (input, foldDiacritics), and a single grade re-normalises the same
+// answer, canonical text and aliases several times, so the memo reuses the
+// previous string instead of re-running NFC, the edge trim and the fold. The
+// cache is bounded (FIFO eviction): learner-typed strings are unbounded input,
+// so the cache must never grow with the number of distinct answers.
+const NORMALIZE_TYPED_CACHE_LIMIT = 256;
+const normalizeTypedCache = new Map();
+
 export function normalizeTyped(value, { foldDiacritics = false } = {}) {
-  let text = String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
-  text = text.replace(TYPED_TRIM_EDGES, '').trim();
+  const text = String(value ?? '');
+  const key = foldDiacritics ? `${text}\0fold` : text;
+  const cached = normalizeTypedCache.get(key);
+  if (cached !== undefined) return cached;
+  let result = text.normalize('NFC').trim().replace(/\s+/g, ' ');
+  result = result.replace(TYPED_TRIM_EDGES, '').trim();
   if (foldDiacritics) {
-    text = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd');
+    result = result.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd');
   }
-  return text.toLowerCase();
+  result = result.toLowerCase();
+  if (normalizeTypedCache.size >= NORMALIZE_TYPED_CACHE_LIMIT) normalizeTypedCache.delete(normalizeTypedCache.keys().next().value);
+  normalizeTypedCache.set(key, result);
+  return result;
 }
 
 // A Vietnamese gloss may list several senses ("tỉ mỉ, kỹ lưỡng"). Each sense is

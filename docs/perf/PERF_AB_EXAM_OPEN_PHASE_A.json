@@ -1,22 +1,22 @@
 {
   "files": {
-    "before": "/tmp/base.html",
-    "after": "/tmp/candidate.html"
+    "before": "/tmp/index.html.pre-change",
+    "after": "index.html"
   },
   "samplesPerSide": 31,
   "method": "one measurement per child process (cold V8 each time, --expose-gc), builds alternated sample by sample from a seeded coin; each sample extracts the exam block, JSON.parses it, then runs the build's own exam loader and reports what it retains",
   "stages": {
     "extractMs": {
-      "before": 57.35,
-      "after": 58.07
+      "before": 58.08,
+      "after": 57.98
     },
     "parseMs": {
       "before": 0.38,
-      "after": 0.39
+      "after": 0.41
     },
     "validateMs": {
-      "before": 2.4,
-      "after": 2.36
+      "before": 2.38,
+      "after": 2.42
     }
   },
   "payload": {
@@ -26,32 +26,32 @@
     "recordsAfter": 106,
     "tierBefore": "catalogue",
     "tierAfter": "catalogue",
-    "retainedMbBefore": 37.1,
+    "retainedMbBefore": 37.2,
     "retainedMbAfter": 37.2
   },
   "before": {
     "n": 31,
-    "medianMs": 60.15,
-    "meanMs": 62.01,
-    "sdMs": 3.61,
-    "p95Ms": 70.51,
+    "medianMs": 61.07,
+    "meanMs": 62.36,
+    "sdMs": 3.51,
+    "p95Ms": 70.56,
     "ci95Ms": [
-      59.33,
-      60.96
+      60.28,
+      61.86
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 61.07,
-    "meanMs": 61.87,
-    "sdMs": 3.45,
-    "p95Ms": 67.76,
+    "medianMs": 60.84,
+    "meanMs": 61.36,
+    "sdMs": 2.1,
+    "p95Ms": 65.71,
     "ci95Ms": [
-      60.3,
-      61.85
+      60.37,
+      61.31
     ]
   },
-  "medianShiftPct": 1.53,
+  "medianShiftPct": -0.38,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "opening the exam tab: exam-block extraction, JSON.parse, and the archive load the list awaits; no browser, no network, no layout",

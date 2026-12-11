@@ -25,23 +25,43 @@ export const DEFAULT_PREFS = Object.freeze({
   sessionSize: 20,
   keyboardShortcuts: true,
   darkMode: false,
-  lookupCefrNarrow: false
+  lookupCefrNarrow: false,
+  // 'stable' is the released build; 'preview' opts into the preview channel.
+  // Default 'stable' keeps every existing device's behaviour unchanged.
+  channel: 'stable'
 });
 
 // Precomputed once: the ASCII test is the hot path, because every English
 // headword is ASCII and NFD + mark stripping costs ~15 µs per call.
 export const ASCII_ONLY_RE = /^[\x00-\x7F]*$/;
 
+// The result is a pure function of the stringified input, so re-normalising
+// the same headword or gloss on every availability sweep repeats NFD work and
+// allocates a fresh string each time. The memo is bounded (FIFO eviction):
+// learner-influenced text must never make the cache grow without limit, and a
+// cache hit reuses the previously computed string instead of re-allocating it.
+const NORMALIZE_CACHE_LIMIT = 384;
+const normalizeCache = new Map();
+
 export function normalize(value) {
   const text = String(value ?? '');
-  if (ASCII_ONLY_RE.test(text)) return text.toLowerCase().trim().replace(/\s+/g, ' ');
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[đĐ]/g, 'd')
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, ' ');
+  const cached = normalizeCache.get(text);
+  if (cached !== undefined) return cached;
+  let result;
+  if (ASCII_ONLY_RE.test(text)) {
+    result = text.toLowerCase().trim().replace(/\s+/g, ' ');
+  } else {
+    result = text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, ' ');
+  }
+  if (normalizeCache.size >= NORMALIZE_CACHE_LIMIT) normalizeCache.delete(normalizeCache.keys().next().value);
+  normalizeCache.set(text, result);
+  return result;
 }
 
 export function escapeHtml(value) {
