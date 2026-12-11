@@ -100,9 +100,9 @@ are corrected here rather than silently: the page is **15,457,662 bytes**, not 2
 Evidence line predates the compact-embed build), and the cost that was "unmeasured" turned out not to be
 the parse at all. The interleaved A/B and CPU profiles in `PERFORMANCE_AUDIT.md` §8 show the measurable
 render cost sits in the study pool: one redraw asked for the CEFR-filtered view 8–15 times and each ask
-rebuilt it, so switching interface mode took 245.95 ms of rendered latency, 195.50 ms of that inside the
+rebuilt it, so switching interface mode took 241.30 ms of rendered latency, 192.10 ms of that inside the
 click handler. After memoising the pool view, its id set, the whole-bank counts and one shared candidate
-rule, the same interaction measured **136.90 ms rendered / 84.08 ms dispatch (−44.3% / −57.0%)** against
+rule, the same interaction measured **131.90 ms rendered / 82.50 ms dispatch (−45.3% / −57.1%)** against
 the pre-change artifact in alternating rounds — beyond the round-to-round noise of both sides, while
 Node parse, page boot and exam-open A/Bs stayed inside theirs. Startup, low-end-device memory and the
 payload size remain open items; the boot/parse half of TD-05 is unchanged by this branch.

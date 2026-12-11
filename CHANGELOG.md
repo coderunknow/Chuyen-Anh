@@ -1,13 +1,18 @@
 # Changelog
 
-## Unreleased — the study pool is built once per CEFR selection: −44% rendered interface-switch latency, and the exercise planner and the question generator now share one candidate rule
+## Unreleased — the study pool is built once per CEFR selection: −45% rendered interface-switch latency, and the exercise planner and the question generator now share one candidate rule
 
 Repeated work, not payload size, was the render bottleneck. One redraw asked
 `createApp` for the CEFR-filtered study view 8–15 times and every ask rebuilt
-~6,800 rows plus a fresh sense view per in-scope row; because each rebuild
-returned a **new array**, the `WeakMap` caches keyed on the pool could never hit
-either. `index.html` is 15,457,662 → 15,465,876 bytes (+8,214, almost entirely
-comments) and the shipped behaviour is unchanged.
+~6,800 rows plus a fresh sense view per in-scope row. Every cache downstream
+keys on object identity — `entrySensesCache` and `senseViewCache` on the row,
+`optionKeyCache` on the row, `distractorPoolCache` on the deck array — and each
+one hits when handed the same objects again; what broke them was that a rebuild
+returned a **new array of new rows**, so all four missed together on every ask.
+Memoising the pool is what turned those hits on, which is why the win came from
+building once rather than from cheaper key computation. `index.html` is
+15,457,662 → 15,465,876 bytes (+8,214, almost entirely comments) and the shipped
+behaviour is unchanged.
 
 - **`cefrDeck()` memoised on the selection's membership** (`cefrSelectionSignature`,
   levels in `CEFR_LEVELS` order plus the unclassified flag): an import or reset that
@@ -56,9 +61,9 @@ comments) and the shipped behaviour is unchanged.
   comparable rounds survive.
 - **Measured against the frozen pre-change artifact** (`23e2747`,
   `18884fcd…`, 15,457,662 bytes), 4 alternating rounds × 10 runs per side, medians:
-  interface switch → rendered shell **245.95 → 136.90 ms (−44.3%)**, its dispatch
-  **195.50 → 84.08 ms (−57.0%)**, learn next-card → rendered prompt **72.90 →
-  64.70 ms (−13.8%)**, its dispatch **15.90 → 8.90 ms (−45.1%)** — each beyond the
+  interface switch → rendered shell **241.30 → 131.90 ms (−45.3%)**, its dispatch
+  **192.10 → 82.50 ms (−57.1%)**, learn next-card → rendered prompt **70.55 →
+  63.80 ms (−9.6%)**, its dispatch **15.60 → 8.60 ms (−44.9%)** — each beyond the
   worst single-round deviation of either side. Search keystroke (+0.6% rendered),
   learn answer click (+4.3%) and exam search (+1.1%) stayed inside their own noise
   bands and are reported as unchanged; Node parse (−0.38%), page boot (−0.76%) and

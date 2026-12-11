@@ -7,12 +7,13 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const harness = await import(pathToFileURL(path.join(here, '..', 'scripts', 'perf_ab_render_latency.mjs')).href);
-const { childArguments, stats, roundOrder, verdict, compareSides } = harness;
+const { childArguments, stats, roundOrder, verdict, compareSides, createRoundCollector, usableSeries } = harness;
 
 test('the child receives space-separated flags, because it reads args[i+1]', () => {
   const argv = childArguments('/tmp/base.html', 10);
@@ -67,4 +68,48 @@ test('a side with fewer than two rounds produces no shift claim', () => {
   assert.equal(ok.distinguishableFromNoise, true);
   const noisy = compareSides([100, 104, 96], [101, 92, 108]);
   assert.equal(noisy.distinguishableFromNoise, false, 'a shift smaller than the spread is the machine');
+});
+
+test('an even number of rounds averages the middle pair, like the protocol it measures', () => {
+  // Four rounds is the normal case here, so this is not an edge: taking the upper middle value
+  // instead biases every reported median toward whichever tail is longer.
+  assert.equal(stats([11, 13, 12, 12]).median, 12);
+  assert.equal(stats([1, 2, 3, 4]).median, 2.5);
+  assert.equal(stats([1, 2, 3]).median, 2, 'an odd count still takes the middle value');
+  const child = readFileSync(path.join(here, '..', 'scripts', 'perf_interaction_latency.mjs'), 'utf8');
+  assert.match(child, /const median = xs\.length % 2 \? xs\[mid\] : \(xs\[mid - 1\] \+ xs\[mid\]\) \/ 2;/,
+    'the harness must not define the median differently from the protocol it is measuring');
+});
+
+test('a round is only counted when both sides reported, and a lost round cannot leak', () => {
+  const collector = createRoundCollector();
+  collector.stage('interface switch [rendered]', 'before', 200);
+  // The after side died this round: committing would add a third before-value against two after-values
+  // and the two medians would then describe different moments on the machine.
+  assert.equal(collector.commit(['before', 'after']), false);
+  assert.equal(collector.roundsCompleted, 0);
+  assert.deepEqual(collector.samples.get('interface switch [rendered]').before, []);
+  collector.stage('interface switch [rendered]', 'before', 210);
+  collector.stage('interface switch [rendered]', 'after', 90);
+  assert.equal(collector.commit(['before', 'after']), true);
+  assert.deepEqual(collector.samples.get('interface switch [rendered]').before, [210],
+    'the discarded round staged before it must not arrive in the next commit');
+  assert.deepEqual(collector.samples.get('interface switch [rendered]').after, [90]);
+  // The round counts, but one series a side never mentioned is a declared miss, not a zero.
+  collector.stage('search keystroke [rendered]', 'before', 100);
+  collector.stage('search keystroke [rendered]', 'after', 104);
+  collector.stage('exam search [rendered]', 'before', 50);
+  assert.equal(collector.commit(['before', 'after']), true);
+  assert.deepEqual(collector.samples.get('search keystroke [rendered]').before, [100]);
+  assert.deepEqual(collector.samples.get('exam search [rendered]').after, [Number.NaN]);
+  assert.deepEqual(collector.samples.get('exam search [rendered]').before, [50]);
+});
+
+test('the comparable-series guard does not count a NaN toward the minimum', () => {
+  assert.equal(usableSeries({ before: [1, 2], after: [3, 4] }), true);
+  assert.equal(usableSeries({ before: [1, Number.NaN], after: [3, 4] }), false,
+    'one finite value cannot separate a shift from noise, whatever the array length says');
+  assert.equal(usableSeries({ before: [1, 2, 3], after: [3] }), false);
+  assert.equal(usableSeries({ before: [1, 2, Number.NaN], after: [3, 4, 5] }), true,
+    'a lost round does not invalidate the rounds that reported');
 });

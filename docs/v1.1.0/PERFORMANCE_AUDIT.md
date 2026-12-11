@@ -185,7 +185,7 @@ Two conclusions the profiles forced:
 
 | # | Root cause | Fix |
 |---|---|---|
-| 1 | `cefrDeck()` called `filterVocabularySensesByCefr` on every request: O(rows) plus one allocated sense view per in-scope row, 8–15× per redraw. Because it returned a **new array each time**, the `WeakMap` caches keyed on the pool (`distractorPoolCache`, `optionKeyCache`) could never hit either. | `cefrDeck()` memoised on `cefrSelectionSignature(cefrSelection)` — a content key, so an import that assigns an equal-but-fresh record reuses the view and an in-place mutation cannot read a stale deck. `tests/cefr-deck-memo.test.mjs` (11 tests) pins both directions. |
+| 1 | `cefrDeck()` called `filterVocabularySensesByCefr` on every request: O(rows) plus one allocated sense view per in-scope row, 8–15× per redraw. Because it returned a **new array of new row objects each time**, every identity-keyed cache missed together on each ask — `entrySensesCache`/`senseViewCache` and `optionKeyCache` on the row, `distractorPoolCache` on the deck array; each of them does hit when handed the same objects again, so the win came from building once, not from cheaper keys. | `cefrDeck()` memoised on `cefrSelectionSignature(cefrSelection)` — a content key, so an import that assigns an equal-but-fresh record reuses the view and an in-place mutation cannot read a stale deck. `tests/cefr-deck-memo.test.mjs` (11 tests) pins both directions. |
 | 2 | `filterVocabularySensesByCefr` normalised the selection and rebuilt the cache key **per row** (~6,800× per call). | One normalisation and one signature per pass; the per-row entry goes through `senseViewEntryNormalized`. |
 | 3 | `cefrLevelCounts()` / `cefrSenseCounts()` walked the whole 6,841-row bank on every redraw that shows the study panel. | One frozen `cefrCounts()` memo — both are pure functions of the immutable `deck`. |
 | 4 | `studyPoolIds()` rebuilt a `Set` of every pool id on each call; `renderShell` called it twice (stats, deck size) and `learn-view.js` a third time. | Cached on the identity of the memoised pool; `renderShell` walks the pool once and feeds both consumers; `learn-view.js` uses the shared accessor. |
@@ -237,19 +237,22 @@ survived**. Two harness bugs were found the hard way while building it, and both
 
 | Interaction (metric) | Before | After | Shift | Round noise | Beyond noise? |
 |---|---|---|---|---|---|
-| **interface switch click → rendered shell** | 245.95 | **136.90** | **−44.3%** | 6.8% | **yes** |
-| **interface switch click (dispatch only)** | 195.50 | **84.08** | **−57.0%** | 5.8% | **yes** |
-| **learn next-card click → rendered prompt** | 72.90 | **64.70** | **−13.8%** | 7.4% | **yes** |
-| **learn next-card click (dispatch only)** | 15.90 | **8.90** | **−45.1%** | 7.8% | **yes** |
-| search keystroke → rendered results | 106.55 | 107.20 | +0.6% | 10.2% | no |
-| search keystroke (dispatch) | 24.10 | 24.25 | +1.7% | 2.9% | no |
-| learn answer click → rendered feedback | 122.45 | 127.50 | +4.3% | 8.0% | no |
-| learn answer click (dispatch) | 54.40 | 55.80 | +2.2% | 5.4% | no |
-| exam search keystroke → rendered catalogue | 47.05 | 47.30 | +1.1% | 28.2% | no |
-| exam search keystroke (dispatch) | 24.00 | 23.85 | −0.4% | 2.9% | no |
+| **interface switch click → rendered shell** | 241.30 | **131.90** | **−45.3%** | 3.9% | **yes** |
+| **interface switch click (dispatch only)** | 192.10 | **82.50** | **−57.1%** | 4.5% | **yes** |
+| **learn next-card click → rendered prompt** | 70.55 | **63.80** | **−9.6%** | 2.4% | **yes** |
+| **learn next-card click (dispatch only)** | 15.60 | **8.60** | **−44.9%** | 5.8% | **yes** |
+| search keystroke → rendered results | 105.25 | 104.95 | −0.3% | 5.7% | no |
+| search keystroke (dispatch) | 23.90 | 23.95 | +0.2% | 1.3% | no |
+| learn answer click → rendered feedback | 128.20 | 126.40 | −1.4% | 11.9% | no |
+| learn answer click (dispatch) | 55.00 | 56.45 | +2.6% | 9.3% | no |
+| exam search keystroke → rendered catalogue | 47.40 | 47.40 | 0.0% | 0.6% | no |
+| exam search keystroke (dispatch) | 23.55 | 23.55 | 0.0% | 1.1% | no |
 
 4 of 10 series moved beyond their own noise floor, **all four in the improving direction**; no series
-regressed beyond its noise floor. The two biggest effects are exactly the paths the root causes
+regressed beyond its noise floor. Per-side round medians, before → after: interface shell
+[234.9, 238.3, 244.3, 245.1] → [129.6, 130.9, 132.9, 137.0], interface dispatch
+[186.4, 189.5, 194.7, 196.1] → [78.8, 82.3, 82.7, 83.2], next-card [69.8, 70.1, 71.0, 71.0] →
+[62.3, 63.8, 63.8, 64.4], next-card dispatch [15.5, 15.6, 15.6, 15.8] → [8.2, 8.5, 8.7, 9.1]. The two biggest effects are exactly the paths the root causes
 predicted (the shell redraw asks for the pool 8–15×; the next-card turn rebuilds the question options
 from the pool). Search/learn-answer sit inside their bands — reported, not dropped.
 
@@ -279,7 +282,7 @@ re-run against `af0f2019…` (all budgets `within`, `learnIncomplete 0`, `search
 | `node` | 46.2 ms | 50.3 ms | **+8.9%** |
 | `search keystroke → rendered` | 91 ms | 104.2 ms | **+14.5%** |
 
-Read as a set these numbers are incoherent — the same change that shows −44% on the shell also shows
+Read as a set these numbers are incoherent — the same change that shows −45% on the shell also shows
 +8.9% on a Node-only parse that the change does not touch at all, and the interleaved A/B for that
 same parse says −0.38%. **That incoherence is the point**: these two series were produced by separate
 invocations on a host that restarted mid-session, and they are recorded here only because
@@ -323,14 +326,44 @@ invocations on a host that restarted mid-session, and they are recorded here onl
   cold and 38.9 ms warm** (eight exercise types × 3,020 rows, Node, no browser). The cold half is
   filling the per-row caches for freshly allocated views, which happens on a selection change rather
   than on every redraw. A per-row availability memo would take most of the 38.9 ms warm path (up to
-  ~46% of the post-change interface-switch dispatch) and none of the cold one. It is the next lever and
+  ~47% of the post-change interface-switch dispatch) and none of the cold one. It is the next lever and
   was deliberately **not** added here: a source change after the A/B rounds would invalidate all 11
   build-bound artifacts, and shipping it unmeasured would be the kind of claim this section exists to
   avoid.
-- `poolStats()` still walks every stored progress record 3–4× per redraw (~2–3 ms of the 84 ms
+- `poolStats()` still walks every stored progress record 3–4× per redraw (~2–3 ms of the 82.5 ms
   dispatch, estimated from the row counts, not measured as a standalone series). Removing it needs a
   progress-generation counter threaded through the controllers; recorded as the next lever rather than
   done half-way in this branch.
+
+### 8.8 Review round (CodeRabbit, PR #115): three harness defects, and a re-measurement
+
+Five actionable findings. Four were valid and are fixed; the fifth was directionally right but wrong
+about a mechanism, and the wording it objected to has been replaced with the verified statement.
+
+| Finding | Verdict | What happened |
+|---|---|---|
+| `stats()` took the upper middle value for an even round count, unlike the protocol it measures (`scripts/perf_interaction_latency.mjs:77`) | **valid** | With `--rounds 4` that is every median the harness reports. Now averages the middle pair, and a test greps the child protocol for the rule so the two cannot drift apart. |
+| Samples were pushed before the round-completeness check | **valid** | A round whose second side died added an unpaired value, so the two medians described different moments. Replaced by `createRoundCollector()`: a round stages, and commits only when both sides reported. |
+| The comparable-series guard counted array length | **valid** | `NaN` is a declared missing sample (the child returns null medians when its timed actions did not finish), so it could satisfy the two-round minimum. `usableSeries()` counts finite values only. |
+| CHANGELOG overstated the pre-change cache behaviour | **partly wrong** | The review's premise — that `optionKeyCache` was string-keyed and hit on repeated calls — is not what the code says: it is a `WeakMap` keyed on the row (`src/app/domain/question-builder.js:142`). The wording it objected to was still loose, so §8.3 and the CHANGELOG now name each cache and its key, and say plainly that the win came from building the pool once, not from cheaper key computation. |
+| README's deploy instructions should rebuild the page after bumping both `APP_VERSION` declarations | **valid** | Added: run `python3 scripts/build_app.py` to regenerate `index.html` before `python3 scripts/build_app.py --check`, because the generated page embeds `src/app/**` and a stale page trips the source/page equality check. |
+
+The median finding exposed a second problem the review did not name: §8.5's Before/After cells had
+been transcribed with a different aggregation than the artifact's own `median` fields. The table is now
+generated from the artifact, and the A/B was **re-run** with the corrected harness rather than the
+numbers being adjusted in place — 4 rounds × 10 runs, the same two files (`18884fcd…` before,
+`af0f2019…` after), 0 failed rounds, `docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json`
+sha256 `969d0969…`, superseding the artifact committed at `17b0542` (sha256 `60b04553…`).
+
+What moved, and what did not: interface switch −44.3% → **−45.3%** rendered, −57.0% → **−57.1%**
+dispatch; learn next-card −13.8% → **−9.6%** rendered, −45.1% → **−44.9%** dispatch. The next-card
+rendered shift is the one figure the correction genuinely reduced, and it is still separable from its
+2.4% round noise. The same 4 of 10 series remain beyond noise, still all improving; the series that
+were reported as unchanged are unchanged again, with `exam search` now at 0.0% on a 0.6% floor.
+
+No file under `src/app/**` changed in this round, so the shipped page is still `af0f2019711e…` and the
+soak, mutation matrix, a11y gate and single-invocation series remain valid as measured. The evidence
+manifest was regenerated, not hand-edited, for the one artifact that changed bytes.
 
 ---
 

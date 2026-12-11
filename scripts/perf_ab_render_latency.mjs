@@ -46,7 +46,10 @@ const JSON_OUT = flag('--json', null);
 export function stats(values) {
   const sorted = [...values].sort((a, b) => a - b);
   if (!sorted.length) return { n: 0, median: null, min: null, max: null, spreadPct: null };
-  const median = sorted[Math.floor(sorted.length / 2)];
+  // Same rule as the child protocol (perf_interaction_latency.mjs): even counts average the middle
+  // pair. Taking the upper element instead would bias every four-round median upward.
+  const mid = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   const min = sorted[0];
   const max = sorted[sorted.length - 1];
   return {
@@ -69,6 +72,43 @@ export function roundOrder(rounds) {
     order.push(round % 2 === 1 ? ['before', 'after'] : ['after', 'before']);
   }
   return order;
+}
+
+/**
+ * A round collector that commits samples only for rounds both sides completed. Staging is the point:
+ * a round where the before side ran and the after side died would otherwise add a third before-value
+ * against two after-values, and the two medians would then describe different moments.
+ */
+export function createRoundCollector() {
+  const samples = new Map();
+  let staged = new Map();
+  let completed = 0;
+  return {
+    samples,
+    get roundsCompleted() { return completed; },
+    stage(key, side, value) {
+      if (!samples.has(key)) samples.set(key, { before: [], after: [] });
+      if (!staged.has(key)) staged.set(key, {});
+      staged.get(key)[side] = value;
+    },
+    // A series the round never saw on one side is committed as NaN, which `usableSeries` refuses to
+    // count — the round still counts, because the observation the other side made was real.
+    commit(order) {
+      if (!order.every(side => [...staged.values()].some(entry => side in entry))) return false;
+      for (const [key, bySide] of staged) {
+        for (const side of order) samples.get(key)[side].push(bySide[side] ?? Number.NaN);
+      }
+      staged = new Map();
+      completed += 1;
+      return true;
+    }
+  };
+}
+
+/** True when a series has `minimum` finite round values on both sides; NaN is a declared miss. */
+export function usableSeries(entry, minimum = 2) {
+  const count = values => values.filter(value => typeof value === 'number' && Number.isFinite(value)).length;
+  return count(entry.before) >= minimum && count(entry.after) >= minimum;
 }
 
 // A shift is called measurable only when it is bigger than the noise either side showed on its own.
@@ -130,12 +170,12 @@ async function main() {
   for (const file of [beforeFile, afterFile]) {
     fileSha.set(file, createHash('sha256').update(await readFile(file)).digest('hex'));
   }
-  const samples = new Map();
-  let collected = 0;
+  const collector = createRoundCollector();
   const failures = [];
   for (const order of roundOrder(ROUNDS)) {
-    // A round counts only when BOTH sides produced samples; a half round would otherwise be
-    // averaged in as if it were a full observation of the machine at that moment.
+    // A round counts only when BOTH sides produced samples. Samples are staged per round and
+    // committed after the pair completes: an R1-complete / R2-before-only run would otherwise add
+    // a third before-value against two after-values, comparing the two sides at different moments.
     const touched = new Set();
     for (const side of order) {
         const file = side === 'before' ? beforeFile : afterFile;
@@ -160,22 +200,25 @@ async function main() {
         touched.add(side);
         for (const series of report.series ?? []) {
           for (const metric of ['rendered', 'dispatch']) {
-            const key = `${series.interaction} [${metric}]`;
-            if (!samples.has(key)) samples.set(key, { before: [], after: [] });
             // The per-round figure is that round's median of `--runs` samples; the round is the unit
             // of comparison, because the browser state and the machine both move between rounds.
-            samples.get(key)[side].push(series[metric]?.median ?? Number.NaN);
+            collector.stage(`${series.interaction} [${metric}]`, side, series[metric]?.median ?? Number.NaN);
           }
         }
     }
-    if (touched.size === order.length) collected += 1;
+    collector.commit(order);
   }
+  const { samples } = collector;
+  const collected = collector.roundsCompleted;
 
   // Both sides need at least two rounds before a shift means anything, and a run that produced none
   // must not leave an artifact behind: a file that says "no measurable change" when nothing was
   // measured is worse than a failed command. (The first run of this harness lost every round this
   // way — see the argument note in measureBuild.)
-  const usable = [...samples.values()].filter(side => side.before.length >= 2 && side.after.length >= 2);
+  // NaN is a declared missing sample (the child returns null medians when its timed actions did not
+  // finish), so it must not count toward the minimum: two before-values of which one is NaN is one
+  // measurement, and one measurement cannot separate a shift from noise.
+  const usable = [...samples.values()].filter(entry => usableSeries(entry));
   if (!collected || !usable.length) {
     console.error(`perf_ab_render_latency: ${collected} round(s) collected, ${usable.length} comparable series, `
       + `${failures.length} failure(s); refusing to write a comparison`);
