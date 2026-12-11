@@ -79,7 +79,15 @@ surviving unique work — the offline PWA — was re-ported onto it.
   the cross-tab caveat no longer suggests re-import as recovery (an overwrite
   by stale settings is not self-healing — settle other tabs first or restore
   from a post-save backup); and the probe key is documented as shared by every
-  staged commit (routine saves included), not only imports.
+  staged commit (routine saves included), not only imports. The fourth round
+  (2 Minors, both on the round-3 wording): the import telemetry event's
+  **storage persistence is best-effort** (the event always lands in the
+  in-memory log; `recordTelemetry` ignores a failed write, so the stored log
+  may remain unchanged), and the probe-scope sentence was narrowed to **staged**
+  saves — imports and routine learner saves through `commitStagedWrites` —
+  since settings written directly (the theme toggle's `saveTheme`) never touch
+  the probe. Doc-only round: the build is unchanged, so all build-bound
+  evidence remains bound on the round-3 build.
 - **A/B on the frozen pre-change baseline** (`main` tip `747660ed`, page sha256
   `b3688ed6…`, 15,450,626 bytes → 15,457,662 bytes, +7,036 B = the PWA module,
   notice styles, manifest link and the review-round hardening below): Node
