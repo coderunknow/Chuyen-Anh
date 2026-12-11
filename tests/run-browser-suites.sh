@@ -62,12 +62,13 @@ elif [ -n "${PART:-}" ]; then
   node scripts/shard_browser_suite.mjs --write tests/.shards
   suites=("tests/.shards/browser-learning.part${PART}.cjs")
   # The full suite's five source regions cover all learning scenarios; the
-  # independent exam and hostile-input suites still run once per engine, alongside the last part.
+  # independent exam, hostile-input and PWA offline suites still run once per
+  # engine, alongside the last part.
   if [ "$PART" = "5" ]; then
-    suites+=("tests/browser-exams.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs" "tests/browser-sec01-phrase-hostile.cjs" "tests/browser-sec01-match-hostile.cjs" "tests/browser-sec01-exam-error-hostile.cjs" "tests/browser-sec01-stem-option-hostile.cjs" "tests/browser-a5-two-tab-save.cjs")
+    suites+=("tests/browser-exams.cjs" "tests/browser-pwa.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs" "tests/browser-sec01-phrase-hostile.cjs" "tests/browser-sec01-match-hostile.cjs" "tests/browser-sec01-exam-error-hostile.cjs" "tests/browser-sec01-stem-option-hostile.cjs" "tests/browser-a5-two-tab-save.cjs")
   fi
 else
-  suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs" "tests/browser-sec01-phrase-hostile.cjs" "tests/browser-sec01-match-hostile.cjs" "tests/browser-sec01-exam-error-hostile.cjs" "tests/browser-sec01-stem-option-hostile.cjs" "tests/browser-a5-two-tab-save.cjs")
+  suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs" "tests/browser-pwa.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs" "tests/browser-sec01-phrase-hostile.cjs" "tests/browser-sec01-match-hostile.cjs" "tests/browser-sec01-exam-error-hostile.cjs" "tests/browser-sec01-stem-option-hostile.cjs" "tests/browser-a5-two-tab-save.cjs")
 fi
 
 # Every requested suite must exist: a typo in a CI matrix value must fail the
@@ -83,10 +84,18 @@ for suite in "${suites[@]}"; do
   echo "---- $suite ($BROWSER_ENGINE)"
   if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
     echo "::group::$suite ($BROWSER_ENGINE)"
-    node --trace-deprecation "$suite"
-    echo "::endgroup::"
+  fi
+  if node --trace-deprecation "$suite"; then
+    status=0
   else
-    node --trace-deprecation "$suite"
+    status=$?
+  fi
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    echo "::endgroup::"
+  fi
+  if [ "$status" -ne 0 ]; then
+    echo "::error title=Browser suite failure::$suite failed on $BROWSER_ENGINE (exit code $status)"
+    exit "$status"
   fi
 done
 

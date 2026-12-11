@@ -23,8 +23,18 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { acquireMutationLock } from './mutation_lock.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+try {
+  acquireMutationLock('mutation_audit_scripts.mjs', { repositoryRoot: REPO });
+} catch (error) {
+  // Another audit holds the lock: an infrastructure conflict, not a surviving
+  // mutant — exit with the established status-2 convention instead of letting
+  // the uncaught exception exit 1, and do not touch the other audit's lock.
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(2);
+}
 const EXAM = join(REPO, 'scripts', 'independent_exam_audit.mjs');
 const VOCAB = join(REPO, 'scripts', 'independent_vocab_deep_audit.mjs');
 const WIS_TEST = join(REPO, 'tests', 'workflow-injection-scan.test.mjs');
@@ -49,7 +59,16 @@ function runTest(testFile, namePattern, env) {
       && error.killed !== true && !error.signal;
     if (!completedFailure) return 'infra';
     const output = `${error.stdout || ''}${error.stderr || ''}`;
-    return LOAD_FAILURE.test(output) ? 'syntax' : 'failed';
+    if (LOAD_FAILURE.test(output)) {
+      // A load-failure classification is inconclusive, not a mutant kill. Keep
+      // the matching output visible: otherwise a broad false positive (or a
+      // genuine parse/import defect) cannot be diagnosed from the summary.
+      const lines = output.split(/\r?\n/);
+      const index = lines.findIndex(line => LOAD_FAILURE.test(line));
+      console.error(`load-failure diagnostic (${testFile}):\n${lines.slice(Math.max(0, index - 3), index + 8).join('\n')}`);
+      return 'syntax';
+    }
+    return 'failed';
   }
 }
 
@@ -132,13 +151,23 @@ const SWEEP_MUTANTS = [
 // --- F-03 mutants: the no-parser isolation flag and the fallback CR normalisation
 const WIS_TEST_FILE = 'tests/workflow-injection-scan.test.mjs';
 const SCANNER_FILE = 'scripts/scan_workflow_injection.mjs';
-// The dependency-free environment (no NODE_PATH, real HOME): the workflow-
-// injection suite's parsed-parity tests are gated on a resolvable yaml parser,
-// so under the planted stub they would RUN and fail for reasons unrelated to
-// any mutation. The CRLF tests exercise the in-process fallback and must be
-// baselined AND mutated in this clean environment.
-const CLEAN_ENV = { ...process.env };
+// Use an isolated, empty HOME and remove NODE_PATH: hosted runners may have
+// packages under their real home or NODE_PATH. For the CRLF fallback-only pair,
+// also disable Node's built-in global module search paths (including toolcache
+// prefixes) while retaining project-local resolution. Otherwise a runner-global
+// `yaml` package silently turns the fallback control into parsed-parser mode.
+const cleanHome = join(tmpdir(), `mutation-audit-clean-${process.pid}-${Date.now()}`);
+mkdirSync(cleanHome, { recursive: true });
+process.once('exit', () => rmSync(cleanHome, { recursive: true, force: true }));
+const CLEAN_ENV = { ...process.env, HOME: cleanHome };
 delete CLEAN_ENV.NODE_PATH;
+const FALLBACK_ENV = {
+  ...CLEAN_ENV,
+  // CI's parsed-mode guard must be disabled in this deliberately parser-free
+  // subprocess; otherwise the runner's CI=true makes missing yaml look fatal.
+  CI: 'false',
+  NODE_OPTIONS: [CLEAN_ENV.NODE_OPTIONS, '--no-global-search-paths'].filter(Boolean).join(' ')
+};
 const WIS_MUTANTS = [
   {
     name: 'F-03: --no-global-search-paths removed from the no-parser child',
@@ -152,10 +181,10 @@ const WIS_MUTANTS = [
     to: "const lines = text.split('\\n');",
     testFile: WIS_TEST_FILE,
     namePattern: 'CRLF',
-    // Round-11 (CodeRabbit): the CRLF tests must run in the same clean
-    // environment as their baseline — under the stub HOME the parsed-parity
-    // guard would fail regardless of the mutation (a false kill).
-    env: CLEAN_ENV
+    // The CRLF tests run in the same fallback-only environment as their clean
+    // baseline; a globally installed parser would make parsed-parity tests run
+    // regardless of the mutation (a false kill).
+    env: FALLBACK_ENV
   }
 ];
 
@@ -205,7 +234,7 @@ console.log('clean tree: no-parser control passes with a stub yaml planted in $H
 // baseline must prove THOSE pass with the SAME environment the mutant uses
 // (the clean, dependency-free environment — under the stub HOME the parsed-
 // parity guard fails for reasons unrelated to any mutation).
-const crlfClean = runTest(WIS_TEST_FILE, 'CRLF', CLEAN_ENV);
+const crlfClean = runTest(WIS_TEST_FILE, 'CRLF', FALLBACK_ENV);
 if (crlfClean === 'infra') {
   rmSync(stubHome, { recursive: true, force: true });
   console.error('An infrastructure failure occurred on the clean CRLF control; cannot run mutation controls.');

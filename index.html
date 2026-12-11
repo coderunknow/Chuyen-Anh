@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fb">
+  <link rel="manifest" href="./manifest.webmanifest">
   <meta name="description" content="Flashcard từ vựng Chuyên Anh và kho bản chép đề offline 2022–2026">
   <title>Chuyên Anh · Flashcard & kho đề</title>
   <style>
@@ -1750,7 +1751,19 @@ html[data-ui="modern"] .ui-switch-option, html[data-ui="modern"] .seg { transiti
   html[data-ui="modern"] .btn:hover:not(:disabled),
   html[data-ui="modern"] .option:hover:not(:disabled) { transform: none; }
 }
-  </style>
+
+    .pwa-offline-notice {
+      position: fixed; z-index: 10000; inset-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+      bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between;
+      gap: 1rem; max-width: 54rem; margin-inline: auto; padding: .9rem 1rem; border: 1px solid var(--border-strong);
+      border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: .95rem;
+    }
+    .pwa-offline-notice button { flex: 0 0 auto; min-height: 44px; padding: .55rem .9rem; border: 0; border-radius: 10px; background: var(--primary); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .pwa-offline-notice button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+    [data-theme="dark"] .pwa-offline-notice button { color: #101a18; }
+    html[data-ui="modern"][data-theme="dark"] .pwa-offline-notice button { color: #1b1913; }
+    @media (max-width: 520px) { .pwa-offline-notice { align-items: stretch; flex-direction: column; } }
+</style>
 </head>
 <body>
   <a class="skip-link" href="#content">Bỏ qua tới nội dung</a>
@@ -14888,6 +14901,113 @@ if (typeof document !== 'undefined') {
         }));
       });
   }
+}
+
+// PWA support stays optional: file:// use and browsers without service workers
+// continue to run the same standalone page. Updates are explicitly user-approved
+// (Q44: no auto-install without permission; declining keeps the worker waiting).
+// Ported from the v1.1.0 stack line's single-file implementation onto the src/
+// module build; the service worker itself is ./service-worker.js at the deploy root.
+// Node-safe on purpose: this file is concatenated into the one page script that the
+// exam verifier also parses under `vm`, so nothing here may touch `navigator`,
+// `location` or `document` at evaluation time — only inside the guarded block or a
+// function body that runs after those guards pass.
+
+let updatePromptOpen = false;
+const offerUpdate = worker => {
+  if (!navigator.serviceWorker.controller || updatePromptOpen || !worker || worker.state !== 'installed') return;
+  updatePromptOpen = true;
+  const accepted = confirm('Đã có bản cập nhật. Tải lại trang để cài đặt ngay?');
+  if (accepted) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+    worker.postMessage({ type: 'ACCEPT_OFFLINE_UPDATE' });
+  } else {
+    updatePromptOpen = false;
+  }
+};
+const watchInstalling = worker => {
+  if (!worker) return;
+  worker.addEventListener('statechange', () => {
+    if (worker.state === 'installed') offerUpdate(worker);
+  });
+};
+// Module scope, not the guarded block below: the retry callback inside
+// showOfflineSetupNotice must attach these observers to its replacement
+// registration too, so they have to be reachable from both call sites.
+// One observer set per registration OBJECT: register() with the same script
+// and scope resolves with the already-observed registration (not a new object),
+// so an unguarded re-observe would stack duplicate `updatefound` listeners —
+// each one re-running watchInstalling — and a declined update could prompt
+// again from the second listener. A genuinely NEW registration (the first
+// install failed and was removed) is absent from the set and gets observers.
+const observedRegistrations = new WeakSet();
+const observeRegistration = registration => {
+  if (!registration || observedRegistrations.has(registration)) return;
+  observedRegistrations.add(registration);
+  registration.addEventListener('updatefound', () => watchInstalling(registration.installing));
+  watchInstalling(registration.installing);
+  if (registration.waiting) offerUpdate(registration.waiting);
+};
+
+// Not eligible: the index is simply built on the first visit to Tra cứu.
+function showOfflineSetupNotice() {
+  if (document.getElementById('pwa-offline-notice')) return;
+  const notice = document.createElement('div');
+  notice.id = 'pwa-offline-notice';
+  notice.className = 'pwa-offline-notice';
+  notice.setAttribute('role', 'status');
+  const message = document.createElement('span');
+  message.textContent = 'Không thể lưu bản offline mới. Bản đang mở vẫn dùng được; hãy kết nối ổn định rồi thử lại.';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Thử lại';
+  retry.addEventListener('click', () => {
+    retry.disabled = true;
+    navigator.serviceWorker.register(new URL('./service-worker.js', location.href), { scope: './' })
+      // A failed first install leaves a removed registration behind; the retry
+      // creates a distinct replacement registration object per the spec, so the
+      // same observers must be attached to it, not only to the first attempt.
+      .then(registration => { observeRegistration(registration); return registration.update(); })
+      .catch(error => console.warn('Offline cache retry failed.', error))
+      .finally(() => { retry.disabled = false; });
+  });
+  notice.append(message, retry);
+  document.body.append(notice);
+}
+
+// Success is the worker's own OFFLINE_UPDATE_READY announcement (its install
+// completed), not a resolved update() promise — only the announcement proves
+// the cache exists, and it is what dismisses the failure notice.
+function dismissOfflineSetupNotice() {
+  document.getElementById('pwa-offline-notice')?.remove();
+}
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location.protocol !== 'file:') {
+  // One navigator-level message listener for every registration this page ever
+  // creates (first attempt and retries alike): the worker announces install
+  // success and cache failures to whichever document is listening.
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'OFFLINE_UPDATE_READY') {
+      dismissOfflineSetupNotice();
+      navigator.serviceWorker.getRegistration()
+        .then(registration => offerUpdate(registration?.waiting || registration?.installing))
+        .catch(() => {});
+    }
+    if (event.data?.type === 'OFFLINE_SETUP_FAILED') showOfflineSetupNotice();
+  });
+  navigator.serviceWorker.register(new URL('./service-worker.js', location.href), { scope: './' })
+    .then(observeRegistration)
+    .catch(error => {
+      // The notice is reserved for a worker that was REACHABLE and reported a
+      // cache failure (OFFLINE_SETUP_FAILED) — there, a retry can succeed and the
+      // learner needs the affordance. A registration rejection means the worker
+      // script itself never loaded: this origin does not ship the offline feature
+      // (or the network is down, in which case the page could only have loaded
+      // from an already-installed worker). A permanent banner would then overlay
+      // the page and misreport a missing feature as a failed save, which the
+      // rendered-contrast gate caught as a real regression, not a probe artifact.
+      console.warn('Offline support could not be installed; the online app remains available.', error);
+    });
 }
 </script>
 </body>

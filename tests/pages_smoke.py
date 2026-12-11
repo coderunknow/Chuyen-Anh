@@ -29,6 +29,7 @@ import pathlib
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 DEFAULT_SITE = "https://coderunknow.github.io/Chuyen-Anh/"
@@ -78,6 +79,7 @@ def main() -> int:
             with urllib.request.urlopen(request, timeout=60) as response:
                 status = response.status
                 content_type = response.headers.get("content-type", "")
+                page_url = response.geturl()
                 body = response.read().decode("utf-8", "replace")
             break
         except urllib.error.HTTPError as error:
@@ -104,6 +106,40 @@ def main() -> int:
         fail(f"the served page does not declare version {version}")
     else:
         print(f"PASS version: the page declares {version}")
+
+    # Older live deployments predate the PWA assets; a PR probe reads the live
+    # base deployment, not the candidate. Once the page advertises a manifest,
+    # require the entire support set and validate its project-subpath scope.
+    # The manifest link is detected from its attributes (not one exact literal):
+    # attribute order/quote style may differ without changing the contract.
+    manifest_link = re.search(
+        r'<link\b[^>]*\brel=["\']manifest["\'][^>]*\bhref=["\'][^"\']*manifest\.webmanifest["\']'
+        r'|<link\b[^>]*\bhref=["\'][^"\']*manifest\.webmanifest["\'][^>]*\brel=["\']manifest["\']',
+        body,
+        re.IGNORECASE,
+    )
+    if manifest_link:
+        print("PASS PWA manifest link")
+        for relative, content_type_fragment, marker in (
+            ("manifest.webmanifest", "application/manifest+json", '"scope": "./"'),
+            ("service-worker.js", "javascript", "OFFLINE_UPDATE_READY"),
+            ("assets/pwa-icon.svg", "image/svg+xml", "<svg"),
+        ):
+            asset_url = urllib.parse.urljoin(page_url, relative)
+            try:
+                with urllib.request.urlopen(asset_url, timeout=30) as asset_response:
+                    asset_body = asset_response.read().decode("utf-8", "replace")
+                    asset_type = asset_response.headers.get("content-type", "").lower()
+                if asset_response.status != 200:
+                    fail(f"PWA asset {relative} returned HTTP {asset_response.status}")
+                if content_type_fragment not in asset_type:
+                    fail(f"PWA asset {relative} has unexpected content type {asset_type!r}")
+                if marker not in asset_body:
+                    fail(f"PWA asset {relative} is missing {marker!r}")
+                else:
+                    print(f"PASS PWA asset: {relative}")
+            except Exception as error:  # noqa: BLE001 - every advertised asset must be fetchable
+                fail(f"PWA asset {relative} could not be fetched: {error}")
 
     for marker, label in (
         ('<script id="vocabulary-data"', "embedded vocabulary"),

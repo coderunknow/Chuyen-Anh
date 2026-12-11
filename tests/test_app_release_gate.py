@@ -99,29 +99,59 @@ class AppReleaseGateTests(unittest.TestCase):
         The honest invariant is the application bytes: the tag must ship the same
         `index.html` object the deploy publishes.
         """
-        tag_app = 'b' * 40
+        assets = {name: chr(97 + i) * 40 for i, name in enumerate(gate.RUNTIME_ASSETS)}
         with patch.object(gate, 'stable_tag_matches_main', return_value=False), \
-             patch.object(gate, 'release_application_sha', return_value=tag_app), \
-             patch.object(gate, 'deployed_application', return_value=tag_app):
+             patch.object(gate, 'release_runtime_assets', return_value=assets), \
+             patch.object(gate, 'deployed_runtime_assets', return_value=assets):
             self.assertTrue(gate.stable_tag_matches_deployment('v1.0.0', 'owner/repo', 'a' * 40))
-        # ...an exact commit match is still accepted without any content lookup
+        # An exact commit match means the complete Git tree (all four files) is identical.
         with patch.object(gate, 'stable_tag_matches_main', return_value=True), \
-             patch.object(gate, 'release_application_sha', side_effect=AssertionError('no lookup needed')):
+             patch.object(gate, 'release_runtime_assets', side_effect=AssertionError('no lookup needed')):
             self.assertTrue(gate.stable_tag_matches_deployment('v1.0.0', 'owner/repo', 'a' * 40))
 
     def test_stable_gate_refuses_different_application_or_unknown_commits(self):
+        matching = {name: chr(97 + i) * 40 for i, name in enumerate(gate.RUNTIME_ASSETS)}
         cases = {
-            'different application': ('c' * 40, 'b' * 40, 'a' * 40),
-            'unknown tag application': ('', 'b' * 40, 'a' * 40),
-            'unknown local application': ('b' * 40, '', 'a' * 40),
-            'unknown deployment commit': ('b' * 40, 'b' * 40, ''),
+            'different runtime asset': ({**matching, 'service-worker.js': 'z' * 40}, matching),
+            'unknown tag runtime asset': ({}, matching),
+            'unknown local runtime asset': (matching, {}),
+            'unknown deployment commit': (matching, matching),
         }
-        for label, (tag_app, local_app, deployed) in cases.items():
+        for label, (tag_assets, local_assets) in cases.items():
+            deployed = '' if label == 'unknown deployment commit' else 'a' * 40
             with self.subTest(label), \
                  patch.object(gate, 'stable_tag_matches_main', return_value=False), \
-                 patch.object(gate, 'release_application_sha', return_value=tag_app), \
-                 patch.object(gate, 'deployed_application', return_value=local_app):
+                 patch.object(gate, 'release_runtime_assets', return_value=tag_assets), \
+                 patch.object(gate, 'deployed_runtime_assets', return_value=local_assets):
                 self.assertFalse(gate.stable_tag_matches_deployment('v1.0.0', 'owner/repo', deployed), label)
+
+    def test_stable_runtime_asset_comparison_covers_every_staged_file(self):
+        assets = gate.RUNTIME_ASSETS
+        self.assertEqual(assets, ('index.html', 'service-worker.js', 'manifest.webmanifest', 'assets/pwa-icon.svg'))
+
+        def result(stdout, code=0):
+            return type('Result', (), {'returncode': code, 'stdout': stdout})()
+
+        # Each tag lookup is tied to its exact path and release ref.
+        with patch.object(gate.subprocess, 'run', side_effect=[result('a' * 40 + '\n') for _ in assets]) as run:
+            self.assertEqual(gate.release_runtime_assets('owner/repo', 'v1.0.0'),
+                             {name: 'a' * 40 for name in assets})
+        self.assertEqual([call.args[0][2] for call in run.call_args_list],
+                         [f'repos/owner/repo/contents/{name}?ref=v1.0.0' for name in assets])
+
+        # Any missing/malformed response blocks the full set; no partial dict is accepted.
+        for bad in (result('short'), result('', 1)):
+            with patch.object(gate.subprocess, 'run', side_effect=[result('a' * 40), bad]):
+                self.assertEqual(gate.release_runtime_assets('owner/repo', 'v1.0.0'), {})
+        with patch.object(gate.subprocess, 'run', side_effect=gate.subprocess.TimeoutExpired('gh', 15)):
+            self.assertEqual(gate.release_runtime_assets('owner/repo', 'v1.0.0'), {})
+
+        with patch.object(gate, 'ROOT', pathlib.Path('/tmp')):
+            with patch.object(pathlib.Path, 'is_file', return_value=True), \
+                 patch.object(gate.subprocess, 'run', side_effect=[result('b' * 40 + '\n') for _ in assets]):
+                self.assertEqual(gate.deployed_runtime_assets(), {name: 'b' * 40 for name in assets})
+            with patch.object(pathlib.Path, 'is_file', side_effect=[True, False]):
+                self.assertEqual(gate.deployed_runtime_assets(), {})
 
     def test_application_lookups_fail_closed(self):
         def result(stdout, code=0):
@@ -191,7 +221,7 @@ class AppReleaseGateTests(unittest.TestCase):
         self.assertIn('python3 scripts/app_release_gate.py', text)
         self.assertIn('STABLE_DEPLOY_AUTHORIZED:', text)
         self.assertIn('inputs.stable_deploy_authorized == true', text)
-        for step in ('Stage standalone HTML', 'Configure Pages', 'Upload Pages artifact', 'Deploy'):
+        for step in ('Stage web app and PWA assets', 'Configure Pages', 'Upload Pages artifact', 'Deploy'):
             snippet = text.split(f'- name: {step}', 1)[1][:250]
             self.assertIn("steps.gate.outputs.deploy == 'true'", snippet)
             self.assertIn("steps.app_release.outputs.deploy == 'true'", snippet)

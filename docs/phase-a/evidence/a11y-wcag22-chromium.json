@@ -661,7 +661,7 @@
         },
         {
           "target": ".nav-count",
-          "min": 5.44,
+          "min": 5.46,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -671,9 +671,9 @@
           ],
           "alpha": 1,
           "bg": [
-            90,
+            89,
             87,
-            223
+            222
           ],
           "pass": true,
           "unmeasured": null
@@ -1022,7 +1022,7 @@
         },
         {
           "target": ".study-recommendation > .recommendation-mark[aria-hidden=\"true\"] > strong",
-          "min": 10.01,
+          "min": 10.04,
           "need": 3,
           "text": "10",
           "fg": [
@@ -1032,16 +1032,16 @@
           ],
           "alpha": 1,
           "bg": [
+            253,
             252,
-            252,
-            254
+            255
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": ".study-recommendation > .recommendation-mark[aria-hidden=\"true\"] > span",
-          "min": 6.68,
+          "min": 6.69,
           "need": 4.5,
           "text": "TỪ / PHIÊN",
           "fg": [
@@ -1051,9 +1051,9 @@
           ],
           "alpha": 1,
           "bg": [
+            253,
             252,
-            252,
-            254
+            255
           ],
           "pass": true,
           "unmeasured": null
@@ -1174,7 +1174,7 @@
         },
         {
           "target": ".sprint-banner > .recommendation-mark[aria-hidden=\"true\"] > strong",
-          "min": 10.09,
+          "min": 10.12,
           "need": 3,
           "text": "20",
           "fg": [
@@ -1184,16 +1184,16 @@
           ],
           "alpha": 1,
           "bg": [
+            254,
             253,
-            253,
-            254
+            255
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": ".sprint-banner > .recommendation-mark[aria-hidden=\"true\"] > span",
-          "min": 6.73,
+          "min": 6.75,
           "need": 4.5,
           "text": "TỪ / PHIÊN",
           "fg": [
@@ -1203,9 +1203,9 @@
           ],
           "alpha": 1,
           "bg": [
+            254,
             253,
-            253,
-            254
+            255
           ],
           "pass": true,
           "unmeasured": null
@@ -1467,7 +1467,7 @@
         },
         {
           "target": ".nav-count",
-          "min": 5.44,
+          "min": 5.46,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -1477,9 +1477,9 @@
           ],
           "alpha": 1,
           "bg": [
-            90,
+            89,
             87,
-            223
+            222
           ],
           "pass": true,
           "unmeasured": null
@@ -2650,7 +2650,7 @@
         },
         {
           "target": "#exam-submit",
-          "min": 7,
+          "min": 7.03,
           "need": 4.5,
           "text": "Nộp bài",
           "fg": [
@@ -2662,7 +2662,7 @@
           "bg": [
             59,
             69,
-            213
+            212
           ],
           "pass": true,
           "unmeasured": null
@@ -2791,7 +2791,7 @@
         },
         {
           "target": ".active > span:nth-child(2)",
-          "min": 7.02,
+          "min": 7.01,
           "need": 4.5,
           "text": "Cài đặt",
           "fg": [
@@ -2801,7 +2801,7 @@
           ],
           "alpha": 1,
           "bg": [
-            57,
+            58,
             70,
             211
           ],
@@ -2951,7 +2951,7 @@
         },
         {
           "target": ".brand-name",
-          "min": 14.84,
+          "min": 14.69,
           "need": 4.5,
           "text": "Chuyên Anh",
           "fg": [
@@ -2961,8 +2961,8 @@
           ],
           "alpha": 1,
           "bg": [
-            20,
-            30,
+            21,
+            31,
             50
           ],
           "pass": true,
@@ -2970,7 +2970,7 @@
         },
         {
           "target": ".brand-detail",
-          "min": 8.13,
+          "min": 8.05,
           "need": 4.5,
           "text": "Flashcard · 3.020 từ trọng tâm · kho đề ",
           "fg": [
@@ -2980,8 +2980,8 @@
           ],
           "alpha": 1,
           "bg": [
-            20,
-            30,
+            21,
+            31,
             50
           ],
           "pass": true,
@@ -2989,7 +2989,7 @@
         },
         {
           "target": ".top-stat:nth-child(1) > span",
-          "min": 8.49,
+          "min": 8.42,
           "need": 4.5,
           "text": "0 đến hạn",
           "fg": [
@@ -2999,8 +2999,8 @@
           ],
           "alpha": 1,
           "bg": [
-            17,
-            26,
+            18,
+            27,
             44
           ],
           "pass": true,
@@ -3008,7 +3008,7 @@
         },
         {
           "target": ".top-stat:nth-child(3) > span",
-          "min": 8.48,
+          "min": 8.4,
           "need": 4.5,
           "text": "0 ngày liên tiếp",
           "fg": [
@@ -3018,8 +3018,8 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
-            26,
+            19,
+            27,
             44
           ],
           "pass": true,
@@ -3046,7 +3046,7 @@
         },
         {
           "target": ".nav-count",
-          "min": 8.91,
+          "min": 8.82,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -3056,8 +3056,8 @@
           ],
           "alpha": 1,
           "bg": [
+            169,
             170,
-            171,
             255
           ],
           "pass": true,
@@ -3122,7 +3122,7 @@
         },
         {
           "target": ".hero-metric:nth-child(1) > strong",
-          "min": 15.47,
+          "min": 15.33,
           "need": 3,
           "text": "0",
           "fg": [
@@ -3132,8 +3132,8 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
-            26,
+            19,
+            27,
             44
           ],
           "pass": true,
@@ -3141,7 +3141,7 @@
         },
         {
           "target": ".hero-metric:nth-child(1) > span",
-          "min": 8.48,
+          "min": 8.4,
           "need": 4.5,
           "text": "Đến hạn",
           "fg": [
@@ -3151,8 +3151,8 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
-            26,
+            19,
+            27,
             44
           ],
           "pass": true,
@@ -3160,7 +3160,7 @@
         },
         {
           "target": ".hero-metric:nth-child(2) > strong",
-          "min": 15.45,
+          "min": 15.31,
           "need": 3,
           "text": "0%",
           "fg": [
@@ -3170,8 +3170,8 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
-            26,
+            19,
+            27,
             45
           ],
           "pass": true,
@@ -3179,7 +3179,7 @@
         },
         {
           "target": ".hero-metric:nth-child(2) > span",
-          "min": 8.47,
+          "min": 8.39,
           "need": 4.5,
           "text": "Chính xác",
           "fg": [
@@ -3189,8 +3189,8 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
-            26,
+            19,
+            27,
             45
           ],
           "pass": true,
@@ -3198,7 +3198,7 @@
         },
         {
           "target": ".hero-metric:nth-child(3) > strong",
-          "min": 15.49,
+          "min": 15.36,
           "need": 3,
           "text": "0",
           "fg": [
@@ -3208,8 +3208,8 @@
           ],
           "alpha": 1,
           "bg": [
-            17,
-            26,
+            18,
+            27,
             44
           ],
           "pass": true,
@@ -3217,7 +3217,7 @@
         },
         {
           "target": ".hero-metric:nth-child(3) > span",
-          "min": 8.48,
+          "min": 8.4,
           "need": 4.5,
           "text": "Ngày liên tiếp",
           "fg": [
@@ -3227,8 +3227,8 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
-            26,
+            19,
+            27,
             44
           ],
           "pass": true,
@@ -3236,7 +3236,7 @@
         },
         {
           "target": ".hero-metric:nth-child(4) > strong",
-          "min": 15.47,
+          "min": 15.33,
           "need": 3,
           "text": "0",
           "fg": [
@@ -3246,8 +3246,8 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
-            26,
+            19,
+            27,
             44
           ],
           "pass": true,
@@ -3255,7 +3255,7 @@
         },
         {
           "target": ".hero-metric:nth-child(4) > span",
-          "min": 8.48,
+          "min": 8.4,
           "need": 4.5,
           "text": "XP · cấp 1",
           "fg": [
@@ -3265,8 +3265,8 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
-            26,
+            19,
+            27,
             44
           ],
           "pass": true,
@@ -3407,7 +3407,7 @@
         },
         {
           "target": ".study-recommendation > .recommendation-mark[aria-hidden=\"true\"] > strong",
-          "min": 9.79,
+          "min": 9.71,
           "need": 3,
           "text": "10",
           "fg": [
@@ -3418,7 +3418,7 @@
           "alpha": 1,
           "bg": [
             21,
-            29,
+            30,
             49
           ],
           "pass": true,
@@ -3426,7 +3426,7 @@
         },
         {
           "target": ".study-recommendation > .recommendation-mark[aria-hidden=\"true\"] > span",
-          "min": 8.19,
+          "min": 8.13,
           "need": 4.5,
           "text": "TỪ / PHIÊN",
           "fg": [
@@ -3437,7 +3437,7 @@
           "alpha": 1,
           "bg": [
             21,
-            29,
+            30,
             49
           ],
           "pass": true,
@@ -3757,7 +3757,7 @@
         },
         {
           "target": ".brand-name",
-          "min": 14.67,
+          "min": 14.53,
           "need": 4.5,
           "text": "Chuyên Anh",
           "fg": [
@@ -3767,8 +3767,8 @@
           ],
           "alpha": 1,
           "bg": [
-            21,
-            31,
+            22,
+            32,
             51
           ],
           "pass": true,
@@ -3776,7 +3776,7 @@
         },
         {
           "target": ".brand-detail",
-          "min": 8.04,
+          "min": 7.96,
           "need": 4.5,
           "text": "Flashcard · 3.020 từ trọng tâm · kho đề ",
           "fg": [
@@ -3786,8 +3786,8 @@
           ],
           "alpha": 1,
           "bg": [
-            21,
-            31,
+            22,
+            32,
             51
           ],
           "pass": true,
@@ -3795,7 +3795,7 @@
         },
         {
           "target": ".top-stat:nth-child(1) > span",
-          "min": 8.49,
+          "min": 8.42,
           "need": 4.5,
           "text": "0 đến hạn",
           "fg": [
@@ -3805,8 +3805,8 @@
           ],
           "alpha": 1,
           "bg": [
-            17,
-            26,
+            18,
+            27,
             44
           ],
           "pass": true,
@@ -3814,7 +3814,7 @@
         },
         {
           "target": ".top-stat:nth-child(3) > span",
-          "min": 8.48,
+          "min": 8.4,
           "need": 4.5,
           "text": "0 ngày liên tiếp",
           "fg": [
@@ -3824,8 +3824,8 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
-            26,
+            19,
+            27,
             44
           ],
           "pass": true,
@@ -3852,7 +3852,7 @@
         },
         {
           "target": ".nav-count",
-          "min": 8.91,
+          "min": 8.82,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -3862,8 +3862,8 @@
           ],
           "alpha": 1,
           "bg": [
+            169,
             170,
-            171,
             255
           ],
           "pass": true,
@@ -3993,7 +3993,7 @@
         },
         {
           "target": ".brand-name",
-          "min": 14.86,
+          "min": 14.71,
           "need": 4.5,
           "text": "Chuyên Anh",
           "fg": [
@@ -4003,8 +4003,8 @@
           ],
           "alpha": 1,
           "bg": [
-            20,
-            30,
+            21,
+            31,
             49
           ],
           "pass": true,
@@ -4012,7 +4012,7 @@
         },
         {
           "target": ".brand-detail",
-          "min": 8.14,
+          "min": 8.06,
           "need": 4.5,
           "text": "Flashcard · 3.020 từ trọng tâm · kho đề ",
           "fg": [
@@ -4022,8 +4022,8 @@
           ],
           "alpha": 1,
           "bg": [
-            20,
-            30,
+            21,
+            31,
             49
           ],
           "pass": true,
@@ -4031,7 +4031,7 @@
         },
         {
           "target": ".top-stat:nth-child(1) > span",
-          "min": 8.49,
+          "min": 8.42,
           "need": 4.5,
           "text": "0 đến hạn",
           "fg": [
@@ -4041,8 +4041,8 @@
           ],
           "alpha": 1,
           "bg": [
-            17,
-            26,
+            18,
+            27,
             44
           ],
           "pass": true,
@@ -4050,7 +4050,7 @@
         },
         {
           "target": ".top-stat:nth-child(3) > span",
-          "min": 8.48,
+          "min": 8.4,
           "need": 4.5,
           "text": "0 ngày liên tiếp",
           "fg": [
@@ -4060,8 +4060,8 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
-            26,
+            19,
+            27,
             44
           ],
           "pass": true,
@@ -4069,7 +4069,7 @@
         },
         {
           "target": ".active > span:nth-child(2)",
-          "min": 8.08,
+          "min": 8.07,
           "need": 4.5,
           "text": "Kho đề",
           "fg": [
@@ -4079,8 +4079,8 @@
           ],
           "alpha": 1,
           "bg": [
-            150,
-            164,
+            153,
+            163,
             255
           ],
           "pass": true,
@@ -4685,7 +4685,7 @@
         },
         {
           "target": ".brand-name",
-          "min": 14.86,
+          "min": 14.71,
           "need": 4.5,
           "text": "Chuyên Anh",
           "fg": [
@@ -4695,8 +4695,8 @@
           ],
           "alpha": 1,
           "bg": [
-            20,
-            30,
+            21,
+            31,
             49
           ],
           "pass": true,
@@ -4704,7 +4704,7 @@
         },
         {
           "target": ".brand-detail",
-          "min": 8.14,
+          "min": 8.06,
           "need": 4.5,
           "text": "Flashcard · 3.020 từ trọng tâm · kho đề ",
           "fg": [
@@ -4714,8 +4714,8 @@
           ],
           "alpha": 1,
           "bg": [
-            20,
-            30,
+            21,
+            31,
             49
           ],
           "pass": true,
@@ -4723,7 +4723,7 @@
         },
         {
           "target": ".top-stat:nth-child(1) > span",
-          "min": 8.49,
+          "min": 8.42,
           "need": 4.5,
           "text": "0 đến hạn",
           "fg": [
@@ -4733,8 +4733,8 @@
           ],
           "alpha": 1,
           "bg": [
-            17,
-            26,
+            18,
+            27,
             44
           ],
           "pass": true,
@@ -4742,7 +4742,7 @@
         },
         {
           "target": ".top-stat:nth-child(3) > span",
-          "min": 8.48,
+          "min": 8.4,
           "need": 4.5,
           "text": "0 ngày liên tiếp",
           "fg": [
@@ -4752,8 +4752,8 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
-            26,
+            19,
+            27,
             44
           ],
           "pass": true,
@@ -4761,7 +4761,7 @@
         },
         {
           "target": ".active > span:nth-child(2)",
-          "min": 8.08,
+          "min": 8.07,
           "need": 4.5,
           "text": "Kho đề",
           "fg": [
@@ -4771,8 +4771,8 @@
           ],
           "alpha": 1,
           "bg": [
-            150,
-            164,
+            153,
+            163,
             255
           ],
           "pass": true,
@@ -4921,7 +4921,7 @@
         },
         {
           "target": ".brand-name",
-          "min": 14.86,
+          "min": 14.71,
           "need": 4.5,
           "text": "Chuyên Anh",
           "fg": [
@@ -4931,8 +4931,8 @@
           ],
           "alpha": 1,
           "bg": [
-            20,
-            30,
+            21,
+            31,
             49
           ],
           "pass": true,
@@ -4940,7 +4940,7 @@
         },
         {
           "target": ".brand-detail",
-          "min": 8.14,
+          "min": 8.06,
           "need": 4.5,
           "text": "Flashcard · 3.020 từ trọng tâm · kho đề ",
           "fg": [
@@ -4950,8 +4950,8 @@
           ],
           "alpha": 1,
           "bg": [
-            20,
-            30,
+            21,
+            31,
             49
           ],
           "pass": true,
@@ -4959,7 +4959,7 @@
         },
         {
           "target": ".active > span:nth-child(2)",
-          "min": 8.08,
+          "min": 8.07,
           "need": 4.5,
           "text": "Kho đề",
           "fg": [
@@ -4969,8 +4969,8 @@
           ],
           "alpha": 1,
           "bg": [
-            150,
-            164,
+            153,
+            163,
             255
           ],
           "pass": true,
@@ -5119,7 +5119,7 @@
         },
         {
           "target": ".brand-name",
-          "min": 14.86,
+          "min": 14.71,
           "need": 4.5,
           "text": "Chuyên Anh",
           "fg": [
@@ -5129,8 +5129,8 @@
           ],
           "alpha": 1,
           "bg": [
-            20,
-            30,
+            21,
+            31,
             49
           ],
           "pass": true,
@@ -5138,7 +5138,7 @@
         },
         {
           "target": ".brand-detail",
-          "min": 8.14,
+          "min": 8.06,
           "need": 4.5,
           "text": "Flashcard · 3.020 từ trọng tâm · kho đề ",
           "fg": [
@@ -5148,8 +5148,8 @@
           ],
           "alpha": 1,
           "bg": [
-            20,
-            30,
+            21,
+            31,
             49
           ],
           "pass": true,
@@ -5157,7 +5157,7 @@
         },
         {
           "target": ".top-stat:nth-child(1) > span",
-          "min": 8.41,
+          "min": 8.33,
           "need": 4.5,
           "text": "0 đến hạn",
           "fg": [
@@ -5167,8 +5167,8 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
-            27,
+            19,
+            28,
             45
           ],
           "pass": true,
@@ -5176,7 +5176,7 @@
         },
         {
           "target": ".active > span:nth-child(2)",
-          "min": 8.08,
+          "min": 8.07,
           "need": 4.5,
           "text": "Cài đặt",
           "fg": [
@@ -5186,8 +5186,8 @@
           ],
           "alpha": 1,
           "bg": [
-            150,
-            164,
+            153,
+            163,
             255
           ],
           "pass": true,
@@ -5317,7 +5317,7 @@
       "rows": [
         {
           "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Tổng quan",
           "fg": [
@@ -5327,8 +5327,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -5336,7 +5336,7 @@
         },
         {
           "target": "button[data-view=\"search\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Tra cứu",
           "fg": [
@@ -5346,8 +5346,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -5355,7 +5355,7 @@
         },
         {
           "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Cụm từ",
           "fg": [
@@ -5365,8 +5365,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -5374,7 +5374,7 @@
         },
         {
           "target": "button[data-view=\"exams\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Kho đề",
           "fg": [
@@ -5384,8 +5384,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -5393,7 +5393,7 @@
         },
         {
           "target": "button[data-view=\"settings\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Cài đặt",
           "fg": [
@@ -5403,8 +5403,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -5564,7 +5564,7 @@
         },
         {
           "target": ".study-recommendation > .recommendation-mark[aria-hidden=\"true\"] > strong",
-          "min": 8.27,
+          "min": 8.32,
           "need": 3,
           "text": "10",
           "fg": [
@@ -5575,15 +5575,15 @@
           "alpha": 1,
           "bg": [
             252,
-            250,
-            244
+            251,
+            245
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": ".study-recommendation > .recommendation-mark[aria-hidden=\"true\"] > span",
-          "min": 7.28,
+          "min": 7.33,
           "need": 4.5,
           "text": "TỪ / PHIÊN",
           "fg": [
@@ -5594,8 +5594,8 @@
           "alpha": 1,
           "bg": [
             252,
-            250,
-            244
+            251,
+            245
           ],
           "pass": true,
           "unmeasured": null
@@ -5697,7 +5697,7 @@
         },
         {
           "target": ".sprint-banner > .recommendation-mark[aria-hidden=\"true\"] > strong",
-          "min": 8.35,
+          "min": 8.43,
           "need": 3,
           "text": "20",
           "fg": [
@@ -5707,16 +5707,16 @@
           ],
           "alpha": 1,
           "bg": [
-            254,
-            251,
-            245
+            255,
+            252,
+            246
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": ".sprint-banner > .recommendation-mark[aria-hidden=\"true\"] > span",
-          "min": 7.36,
+          "min": 7.42,
           "need": 4.5,
           "text": "TỪ / PHIÊN",
           "fg": [
@@ -5726,9 +5726,9 @@
           ],
           "alpha": 1,
           "bg": [
-            254,
-            251,
-            245
+            255,
+            252,
+            246
           ],
           "pass": true,
           "unmeasured": null
@@ -5876,7 +5876,7 @@
       "rows": [
         {
           "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Tổng quan",
           "fg": [
@@ -5886,8 +5886,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -5895,7 +5895,7 @@
         },
         {
           "target": "button[data-view=\"search\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Tra cứu",
           "fg": [
@@ -5905,8 +5905,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -5914,7 +5914,7 @@
         },
         {
           "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Cụm từ",
           "fg": [
@@ -5924,8 +5924,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -5933,7 +5933,7 @@
         },
         {
           "target": "button[data-view=\"exams\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Kho đề",
           "fg": [
@@ -5943,8 +5943,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -5952,7 +5952,7 @@
         },
         {
           "target": "button[data-view=\"settings\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Cài đặt",
           "fg": [
@@ -5962,8 +5962,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6055,7 +6055,7 @@
       "rows": [
         {
           "target": "button[data-view=\"learn\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Học",
           "fg": [
@@ -6065,8 +6065,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6074,7 +6074,7 @@
         },
         {
           "target": ".nav-count",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -6084,8 +6084,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6093,7 +6093,7 @@
         },
         {
           "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Tổng quan",
           "fg": [
@@ -6103,8 +6103,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6112,7 +6112,7 @@
         },
         {
           "target": "button[data-view=\"search\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Tra cứu",
           "fg": [
@@ -6122,8 +6122,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6131,7 +6131,7 @@
         },
         {
           "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Cụm từ",
           "fg": [
@@ -6141,8 +6141,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6150,7 +6150,7 @@
         },
         {
           "target": "button[data-view=\"settings\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Cài đặt",
           "fg": [
@@ -6160,8 +6160,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6291,7 +6291,7 @@
       "rows": [
         {
           "target": "button[data-view=\"learn\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Học",
           "fg": [
@@ -6301,8 +6301,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6310,7 +6310,7 @@
         },
         {
           "target": ".nav-count",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -6320,8 +6320,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6329,7 +6329,7 @@
         },
         {
           "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Tổng quan",
           "fg": [
@@ -6339,8 +6339,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6348,7 +6348,7 @@
         },
         {
           "target": "button[data-view=\"search\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Tra cứu",
           "fg": [
@@ -6358,8 +6358,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6367,7 +6367,7 @@
         },
         {
           "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Cụm từ",
           "fg": [
@@ -6377,8 +6377,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6386,7 +6386,7 @@
         },
         {
           "target": "button[data-view=\"settings\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Cài đặt",
           "fg": [
@@ -6396,8 +6396,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6508,7 +6508,7 @@
       "rows": [
         {
           "target": "button[data-view=\"learn\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Học",
           "fg": [
@@ -6518,8 +6518,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6527,7 +6527,7 @@
         },
         {
           "target": ".nav-count",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -6537,8 +6537,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6546,7 +6546,7 @@
         },
         {
           "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Tổng quan",
           "fg": [
@@ -6556,8 +6556,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6565,7 +6565,7 @@
         },
         {
           "target": "button[data-view=\"search\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Tra cứu",
           "fg": [
@@ -6575,8 +6575,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6584,7 +6584,7 @@
         },
         {
           "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Cụm từ",
           "fg": [
@@ -6594,8 +6594,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6603,7 +6603,7 @@
         },
         {
           "target": "button[data-view=\"settings\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Cài đặt",
           "fg": [
@@ -6613,8 +6613,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6725,7 +6725,7 @@
       "rows": [
         {
           "target": "button[data-view=\"learn\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Học",
           "fg": [
@@ -6735,8 +6735,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6744,7 +6744,7 @@
         },
         {
           "target": ".nav-count",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -6754,8 +6754,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6763,7 +6763,7 @@
         },
         {
           "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Tổng quan",
           "fg": [
@@ -6773,8 +6773,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6782,7 +6782,7 @@
         },
         {
           "target": "button[data-view=\"search\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Tra cứu",
           "fg": [
@@ -6792,8 +6792,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6801,7 +6801,7 @@
         },
         {
           "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Cụm từ",
           "fg": [
@@ -6811,8 +6811,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6820,7 +6820,7 @@
         },
         {
           "target": "button[data-view=\"exams\"] > span:nth-child(2)",
-          "min": 6.75,
+          "min": 6.81,
           "need": 4.5,
           "text": "Kho đề",
           "fg": [
@@ -6830,8 +6830,8 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
+            247,
+            242,
             231
           ],
           "pass": true,
@@ -6923,7 +6923,7 @@
       "rows": [
         {
           "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Tổng quan",
           "fg": [
@@ -6933,16 +6933,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"search\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Tra cứu",
           "fg": [
@@ -6952,16 +6952,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Cụm từ",
           "fg": [
@@ -6971,16 +6971,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"exams\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Kho đề",
           "fg": [
@@ -6990,16 +6990,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"settings\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Cài đặt",
           "fg": [
@@ -7009,9 +7009,9 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
@@ -7170,7 +7170,7 @@
         },
         {
           "target": ".study-recommendation > .recommendation-mark[aria-hidden=\"true\"] > strong",
-          "min": 10.11,
+          "min": 10.01,
           "need": 3,
           "text": "10",
           "fg": [
@@ -7180,8 +7180,8 @@
           ],
           "alpha": 1,
           "bg": [
-            29,
-            27,
+            30,
+            28,
             21
           ],
           "pass": true,
@@ -7189,7 +7189,7 @@
         },
         {
           "target": ".study-recommendation > .recommendation-mark[aria-hidden=\"true\"] > span",
-          "min": 8.59,
+          "min": 8.5,
           "need": 4.5,
           "text": "TỪ / PHIÊN",
           "fg": [
@@ -7199,8 +7199,8 @@
           ],
           "alpha": 1,
           "bg": [
-            29,
-            27,
+            30,
+            28,
             21
           ],
           "pass": true,
@@ -7303,7 +7303,7 @@
         },
         {
           "target": ".sprint-banner > .recommendation-mark[aria-hidden=\"true\"] > strong",
-          "min": 10.27,
+          "min": 10.17,
           "need": 3,
           "text": "20",
           "fg": [
@@ -7313,8 +7313,8 @@
           ],
           "alpha": 1,
           "bg": [
-            29,
-            25,
+            30,
+            26,
             19
           ],
           "pass": true,
@@ -7322,7 +7322,7 @@
         },
         {
           "target": ".sprint-banner > .recommendation-mark[aria-hidden=\"true\"] > span",
-          "min": 8.72,
+          "min": 8.64,
           "need": 4.5,
           "text": "TỪ / PHIÊN",
           "fg": [
@@ -7332,8 +7332,8 @@
           ],
           "alpha": 1,
           "bg": [
-            29,
-            25,
+            30,
+            26,
             19
           ],
           "pass": true,
@@ -7482,7 +7482,7 @@
       "rows": [
         {
           "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Tổng quan",
           "fg": [
@@ -7492,16 +7492,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"search\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Tra cứu",
           "fg": [
@@ -7511,16 +7511,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Cụm từ",
           "fg": [
@@ -7530,16 +7530,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"exams\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Kho đề",
           "fg": [
@@ -7549,16 +7549,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"settings\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Cài đặt",
           "fg": [
@@ -7568,9 +7568,9 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
@@ -7661,7 +7661,7 @@
       "rows": [
         {
           "target": "button[data-view=\"learn\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Học",
           "fg": [
@@ -7671,16 +7671,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": ".nav-count",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -7690,16 +7690,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Tổng quan",
           "fg": [
@@ -7709,16 +7709,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"search\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Tra cứu",
           "fg": [
@@ -7728,16 +7728,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Cụm từ",
           "fg": [
@@ -7747,16 +7747,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"settings\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Cài đặt",
           "fg": [
@@ -7766,9 +7766,9 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
@@ -7897,7 +7897,7 @@
       "rows": [
         {
           "target": "button[data-view=\"learn\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Học",
           "fg": [
@@ -7907,16 +7907,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": ".nav-count",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -7926,16 +7926,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Tổng quan",
           "fg": [
@@ -7945,16 +7945,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"search\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Tra cứu",
           "fg": [
@@ -7964,16 +7964,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Cụm từ",
           "fg": [
@@ -7983,16 +7983,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"settings\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Cài đặt",
           "fg": [
@@ -8002,9 +8002,9 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
@@ -8114,7 +8114,7 @@
       "rows": [
         {
           "target": "button[data-view=\"learn\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Học",
           "fg": [
@@ -8124,16 +8124,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": ".nav-count",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -8143,16 +8143,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Tổng quan",
           "fg": [
@@ -8162,16 +8162,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"search\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Tra cứu",
           "fg": [
@@ -8181,16 +8181,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Cụm từ",
           "fg": [
@@ -8200,16 +8200,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"settings\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Cài đặt",
           "fg": [
@@ -8219,9 +8219,9 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
@@ -8331,7 +8331,7 @@
       "rows": [
         {
           "target": "button[data-view=\"learn\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Học",
           "fg": [
@@ -8341,16 +8341,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": ".nav-count",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -8360,16 +8360,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Tổng quan",
           "fg": [
@@ -8379,16 +8379,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"search\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Tra cứu",
           "fg": [
@@ -8398,16 +8398,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Cụm từ",
           "fg": [
@@ -8417,16 +8417,16 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "button[data-view=\"exams\"] > span:nth-child(2)",
-          "min": 9.44,
+          "min": 9.42,
           "need": 4.5,
           "text": "Kho đề",
           "fg": [
@@ -8436,9 +8436,9 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             17,
-            7
+            8
           ],
           "pass": true,
           "unmeasured": null
@@ -8586,7 +8586,7 @@
         },
         {
           "target": ".nav-count",
-          "min": 5.5,
+          "min": 5.54,
           "need": 4.5,
           "text": "0",
           "fg": [
@@ -8596,8 +8596,8 @@
           ],
           "alpha": 1,
           "bg": [
-            85,
-            88,
+            86,
+            87,
             220
           ],
           "pass": true,
@@ -8966,7 +8966,7 @@
         },
         {
           "target": "#sprint-title",
-          "min": 16.4,
+          "min": 16.37,
           "need": 3,
           "text": "Học cấp tốc · 20 từ / phiên",
           "fg": [
@@ -8976,7 +8976,7 @@
           ],
           "alpha": 1,
           "bg": [
-            251,
+            250,
             249,
             254
           ],
@@ -9992,6 +9992,6 @@
   ],
   "browser": {
     "engine": "chromium",
-    "version": "133.0.6943.0"
+    "version": "137.0.7151.0"
   }
 }

@@ -15,8 +15,18 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { acquireMutationLock } from './mutation_lock.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+try {
+  acquireMutationLock('mutation_cr_scrub.mjs', { repositoryRoot: REPO });
+} catch (error) {
+  // Another audit holds the lock: that is an infrastructure conflict, not a
+  // surviving mutant. Status 2 keeps the convention "1 = mutant survived,
+  // 2 = the audit could not run" even when the failure happens before any control.
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(2);
+}
 const SERVER = join(REPO, 'api', 'telemetry.js');
 const CLIENT = join(REPO, 'index.html');
 

@@ -350,7 +350,7 @@ class BrowserShardMatrixTests(unittest.TestCase):
         # The set of suites that run once per engine, spelled once and checked as a set so adding a
         # suite to the wrapper cannot silently leave one of the two paths behind.
         per_engine = [
-            "tests/browser-exams.cjs", "tests/browser-hostile-input.cjs", "tests/browser-exam-hostile.cjs",
+            "tests/browser-exams.cjs", "tests/browser-pwa.cjs", "tests/browser-hostile-input.cjs", "tests/browser-exam-hostile.cjs",
             "tests/browser-sec01-learn-hostile.cjs", "tests/browser-sec01-ambiguous-hostile.cjs",
             "tests/browser-sec01-dashboard-hostile.cjs", "tests/browser-sec01-phrase-hostile.cjs",
             "tests/browser-sec01-match-hostile.cjs", "tests/browser-sec01-exam-error-hostile.cjs",

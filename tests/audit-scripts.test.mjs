@@ -354,3 +354,17 @@ test('R11-7: the harness resolves every mutation target against the repository r
   assert.doesNotMatch(src, /const SWEEP_FILE = 'scripts\//,
     'a cwd-relative target mutates a different checkout (or ENOENTs) when the harness runs outside the root');
 });
+
+test('mutation harness isolates the fallback baseline from runner-global yaml installs', async () => {
+  const src = await readFile(new URL('../scripts/mutation_audit_scripts.mjs', import.meta.url), 'utf8');
+  assert.match(src, /const cleanHome = join\(tmpdir\(\), `mutation-audit-clean-/,
+    'fallback controls need a fresh empty HOME rather than the hosted runner home');
+  assert.match(src, /const CLEAN_ENV = \{ \.\.\.process\.env, HOME: cleanHome \};/,
+    'mutation baselines must use the isolated home directory');
+  assert.match(src, /delete CLEAN_ENV\.NODE_PATH;/,
+    'an inherited NODE_PATH would load the parser and invalidate the fallback-only comparison');
+  assert.match(src, /const FALLBACK_ENV = \{[\s\S]*?CI: 'false'[\s\S]*?--no-global-search-paths/,
+    'the CRLF fallback pair must hide Node global paths and disable the parsed-mode CI guard');
+  assert.match(src, /runTest\(WIS_TEST_FILE, 'CRLF', FALLBACK_ENV\)/,
+    'the clean CRLF baseline must use the exact same parser-free environment as the mutant');
+});

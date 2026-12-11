@@ -1,5 +1,132 @@
 # Changelog
 
+## Unreleased — the v1.1.0 stack line converged onto the Phase A build, and the offline PWA landed on it
+
+The two v1.1.0 implementation lines stopped diverging. The stacked candidate line
+(PR #102 head and its merged PRs #108/#109/#111: compact embeds, PWA groundwork,
+storage-integrity design) and `main`'s independently implemented Phase A
+(51-module `src/` build, owner answers 39–79, WCAG gate, perf protocol, mutation
+matrix) are now one line: `main`'s architecture is the base, and the stack line's
+surviving unique work — the offline PWA — was re-ported onto it.
+
+- **Convergence merge.** `index.html` is again only ever a build artifact of
+  `src/` (`build_app.py --check`); the stack's compact-embed change is superseded
+  by the build's `embedded_json` (PERF-01, compact with runtime-read field
+  filtering). `docs/v1.1.0/` takes the owner-answered revision 5; the planning
+  documents that predate answers 39–79 are gone. Append-only logs keep both
+  lines' entries in their original order (main's Phase A block first, then the
+  stack's 2026-12-10 block).
+- **PWA ported onto the build (Phase B3).** `src/app/app/pwa-updates.js` (52nd
+  module) registers `service-worker.js` outside `file://`, offers every newly
+  installed worker through an explicit `confirm()` prompt, and never installs an
+  update without the user accepting it; declining keeps the worker waiting while
+  an old controlled client remains open (it is not persistent consent: if every
+  controlled tab is closed, the browser may activate the waiting worker on its
+  own, and the next visit is served by it — consent delays activation, it does
+  not block it forever). The worker pre-caches the page, manifest and icon,
+  repairs partial caches, clones
+  responses before any Cache Storage await, and serves a 503 fallback page when
+  nothing cached exists. `manifest.webmanifest` follows the shell's
+  `theme-color`. Deploy staging publishes exactly four files (page, manifest,
+  worker, icon) and fails staging on any extra or missing runtime file.
+- **Storage-integrity design verified against the staged-save rework.** The
+  inventory drift guard (`tests/storage-inventory.test.cjs`, 4 tests) passes
+  unchanged against the built page; §6 of
+  `docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md` now documents `main`'s conflict
+  baseline (`commitStagedWrites` refusing on a foreign write, baseline advanced
+  by every write path) that postdates the document.
+- **CodeRabbit review round on the PR (1 Major + 12 Minor — every finding
+  verified against the code and fixed).** The Major: Cache Storage's
+  name-to-cache map is the source of truth, not a retained handle — a
+  concurrently activating older worker can delete the installing worker's cache
+  name mid-install, and the spec says writes through the detached handle never
+  restore the name, so install now re-opens and refills when the name has
+  vanished and activate repairs a missing cache before claiming clients (the
+  old cleanup could strand the next offline navigation on the 503 fallback).
+  The minors: the navigation `cache.put` failure notice goes to
+  `resultingClientId` (a bookmark navigation has an empty `clientId`); the page
+  attaches its update observers to the retry registration too (a failed first
+  install leaves a distinct replacement registration object) and a confirmed
+  `OFFLINE_UPDATE_READY` dismisses the failure notice; both mutation-audit
+  entry points map lock conflicts to the exit-2 infrastructure convention
+  instead of an uncaught exit 1; the storage runbook now states the probe
+  writes only to an unoccupied key (no pre-existing value is restored; a failed
+  removal may leave app-owned scratch), that an omitted `study` block preserves
+  device values while `"study": null` is rejected, that an absent `prefs` block
+  imports `DEFAULT_PREFS` unconditionally, and that `rollback-failed` means
+  possibly-partial data to audit (§6), with the inventory wording test updated
+  to the same contract; README requires a `CACHE_NAME` bump when a deploy
+  changes cached assets without changing the worker; the deploy probe detects
+  the manifest link by attributes, not one exact literal. The second review
+  round (5 Minors, all verified real): the retry callback's observer attach was
+  hoisted to module scope — `observeRegistration` lived inside the guarded
+  block, so a retry click would have thrown a `ReferenceError` and left the
+  replacement registration unobserved; the runbook now bounds the intact-state
+  guarantee to **stored** data (a refused import refreshes memory from storage,
+  replacing unsaved in-memory values) and qualifies omitted-block preservation
+  with the cross-tab staging race (`commitLearnerImport` stages the study block
+  even when the file omits it); the export description distinguishes omission
+  from present-but-empty (`flagged: []` clears the device's list; the exporter
+  always writes `study` as an object and `flagged`/`seenBadges` as arrays); the
+  probe-fallback coverage reference now points at
+  `tests/storage-fault-matrix.test.mjs`, where the fault-injected test lives.
+  The third round (4 Minors, all verified real): `observeRegistration` became
+  idempotent per registration object — with an unchanged worker, retrying
+  `register()` resolves with the SAME registration the page already observed,
+  so the unguarded re-observe stacked duplicate `updatefound` listeners and a
+  declined update could prompt again; the runbook's telemetry sentence now
+  admits an import appends its own `import-ok` event when consent is enabled;
+  the cross-tab caveat no longer suggests re-import as recovery (an overwrite
+  by stale settings is not self-healing — settle other tabs first or restore
+  from a post-save backup); and the probe key is documented as shared by every
+  staged commit (routine saves included), not only imports. The fourth round
+  (2 Minors, both on the round-3 wording): the import telemetry event's
+  **storage persistence is best-effort** (the event always lands in the
+  in-memory log; `recordTelemetry` ignores a failed write, so the stored log
+  may remain unchanged), and the probe-scope sentence was narrowed to **staged**
+  saves — imports and routine learner saves through `commitStagedWrites` —
+  since settings written directly (the theme toggle's `saveTheme`) never touch
+  the probe. Doc-only round: the build is unchanged, so all build-bound
+  evidence remains bound on the round-3 build.
+- **A/B on the frozen pre-change baseline** (`main` tip `747660ed`, page sha256
+  `b3688ed6…`, 15,450,626 bytes → 15,457,662 bytes, +7,036 B = the PWA module,
+  notice styles, manifest link and the review-round hardening below): Node
+  module parse +0.71%, exam open +1.01%, page boot −1.12% medians in the final
+  recorded runs — all with overlapping 95% intervals, so **no boot-speed claim
+  is made in either direction**. The deltas are unstable across
+  same-environment runs of the same code: boot flipped sign across the series
+  (−0.9% / −4.7% / −3.8% / −1.5%, then one run at **+2.26% distinguishable
+  slower**, then −0.45% / −0.20% / −0.12% / −1.12% back inside the noise on
+  identical or near-identical code — the +2.26% outlier is kept documented as a
+  negative signal rather than discarded), and exam open flipped from −1.49% to
+  +0.72% to +0.54% to +1.01% with distinguishability never holding. The
+  recorded artifacts are the conservative evidence, not a selection of the best
+  run. All build-bound artifacts were
+  regenerated on the final build, not re-bound:
+  `docs/perf/PERF_{AB_NODE_PARSE,AB_EXAM_OPEN,AB_PAGE_BOOT,BASELINE,TRACE_STARTUP,INTERACTION_LATENCY}_PHASE_A.json`.
+  The 30-minute exam soak re-run on the final build: **1,773 action cycles, 0
+  action failures, 0 page errors, heap 33.39 → 30.94 MB (slope 0 MB/min)**.
+  The stack-line parse benchmark re-recorded on the converged page
+  (`audit-evidence/v1.1.0/parse-benchmark-converged-a176c3bc.json`, 21 rounds):
+  embedded blocks parse in **39.5 ms** combined vs **63.3 ms** for the pretty
+  canonical files; the stack-era A/B evidence files are kept as history, tagged
+  with their own commit SHAs.
+- **Suite wiring.** `mutation-lock.test.mjs` (4), `service-worker.test.cjs` (3),
+  `storage-inventory.test.cjs` (4) and `embedded-data.test.cjs` (4) run in both
+  `ci.yml` and `deploy.yml`; `browser-pwa.cjs` runs once per engine in browser
+  part 5 (offline install, in-session update prompt, offline exam transcript and
+  flashcard flows). Readiness block regenerated: Python **382** unit tests +
+  **5** archive, Node **883/883** across 49 suites, measured on this build.
+- The Pages smoke probe checks the PWA support set only once the live page
+  advertises the manifest, so production deployments predating the PWA stay
+  green until the support assets actually ship.
+
+## Unreleased — a boot that fails now says so, and the gates that missed it are fixed
+
+- Compact embedded vocabulary/phrase JSON; canonical source files are unchanged. At the frozen A/B baseline (`c8f19fec3ba716415f1eda957eac69666b215e29`, Node v22.22.3, 21 counterbalanced `--expose-gc` rounds), candidate HTML is **15.75% smaller** (28,279,108 → 23,824,313 bytes). Parse-time ranges overlap, so no speed improvement is claimed. Full methodology and per-block results: [`docs/v1.1.0/PERFORMANCE_AUDIT.md`](docs/v1.1.0/PERFORMANCE_AUDIT.md).
+- Harden the Pages release gate to verify all four runtime asset hashes; repair partial offline caches; register service-worker cache writes synchronously without delaying navigation; add mutation-audit serialization and browser/smoke regression coverage, including an in-session worker-update prompt regression.
+- **Local verification:** Python `unittest` discovers 365 tests: dependency-free run **356 pass, 9 skip** (PyYAML-dependent telemetry workflow gates); with `tests/requirements.txt` installed, **365/365 pass**. Exam archive conversion **5/5**; primary Node command after the additional regression tests **335/335**; telemetry **23/23**; workflow/shard scanner **31/31**; mutation audits **10/10 + 14/14**. The benchmark correction and comparison are documented with two order-reversed 21-round trials; size reduction is measured, no parse-speed gain is claimed.
+- **Hosted verification:** implementation/test head `397247771df7764431b3e1ddb0a43ce9d366aff4` passed Static checks, all 15 browser cells (Chromium/Firefox/WebKit, including the deterministic early-message update-prompt regression), and the Pages probe in runs `48512343763` / `48512343795`. The combined local Node suite passed **354/354**, Python passed **365/365** with declared test dependencies, archive conversion passed **5/5**, and the PWA race passed six consecutive local Chromium runs; removing the `updatefound` listener makes that regression fail as expected. All verified CodeRabbit threads are resolved; its current review check is skipped on this stacked PR. PR #108 remains open and draft; do not merge, change the release hold, tag, release, or deploy without authorization.
 ## Unreleased — a boot that fails now says so, and the gates that missed it are fixed
 
 The page had no failure surface of its own. `createApp` replaces `#app`'s children only after the
@@ -528,11 +655,12 @@ The earlier `browser × suite` job split remains reverted. This follow-up tackle
 its measured bottleneck inside the learning suite: `scripts/shard_browser_suite.mjs`
 partitions the original source at five scenario boundaries, with a guard against
 missing or overlapping lines. All five shards run on Chromium, Firefox, and WebKit;
-part 5 also runs the complete exam suite once per engine. `tests/run-browser-suites.sh`
-with `PART` unset still runs the complete unsharded learning suite followed by exams.
+part 5 also runs the complete exam and PWA offline-launch suites once per engine. `tests/run-browser-suites.sh`
+with `PART` unset still runs the complete unsharded learning suite followed by exams and PWA checks.
 This is still PR-only work: no merge, tag, release, or deployment. Cross-engine
 measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.md`.
 
+- **Current follow-up totals** (convergence recount, 2026-12-10 — supersedes the per-line recants below; their figures were true on their own lines before the two v1.1.0 implementation lines converged). Python `unittest` **382 OK** (`discover` collects 382: 373 pass, 9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it before discovery). Archive conversion **5/5 pass**. Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (49 files) = **883 pass / 0 fail**: `app-composition.test.mjs` (`11`) + `app-initial-state.test.mjs` (`24`) + `audit-scripts.test.mjs` (`27`) + `boot-recovery.test.mjs` (`10`) + `confetti.test.mjs` (`4`) + `core-invariants.test.js` (`11`) + `critical-path-invariants.test.js` (`24`) + `dashboard-view.test.mjs` (`18`) + `def04-install-log.test.mjs` (`6`) + `exam-anomalies.test.js` (`7`) + `exam-archive-tiers.test.mjs` (`11`) + `exam-detail-loading.test.mjs` (`5`) + `exam-exempt-rubric.test.js` (`7`) + `exam-paper-nav-order.test.mjs` (`6`) + `exam-persistence.test.js` (`36`) + `exam-scored-counts.test.mjs` (`5`) + `exam-scoring.test.js` (`63`) + `exam-view-controller.test.mjs` (`5`) + `file-actions.test.mjs` (`24`) + `heap-snapshot-diff.test.mjs` (`7`) + `i18n-translation-cache.test.mjs` (`6`) + `learn-view.test.mjs` (`24`) + `learner-import.test.mjs` (`5`) + `learner-stores.test.mjs` (`24`) + `mutation-harness-controls.test.mjs` (`8`) + `mutation-lock.test.mjs` (`4`) + `page-data-block.test.mjs` (`8`) + `perf-ab-node-parse.test.mjs` (`8`) + `perf-ab-page-boot.test.mjs` (`4`) + `phrase-view.test.mjs` (`23`) + `presentation-controller.test.mjs` (`34`) + `rc10-cefr.test.js` (`10`) + `search-view.test.mjs` (`14`) + `sec01-html-escaping.test.js` (`15`) + `sec01-static-interpolations.test.mjs` (`5`) + `sec01-stem-leakage.test.mjs` (`20`) + `session-controller.test.mjs` (`26`) + `settings-view.test.mjs` (`29`) + `shard-browser-suite.test.mjs` (`10`) + `shell-view.test.mjs` (`18`) + `static-app.test.js` (`156`) + `storage-fault-matrix.test.mjs` (`22`) + `storage-multitab-conflict.test.mjs` (`9`) + `study-config-view.test.mjs` (`30`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `v100-senses.test.js` (`8`) + `vocabulary_payload.test.mjs` (`7`) + `workflow-injection-scan.test.mjs` (`22`). The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
 - **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **378 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
 - **Correction (Phase A, 2026-12-07, second pass).** Python `unittest discover` is still
   **378 OK** (Node moved to **786 pass / 0 fail / 0 skipped**, per-suite totals in the generated
@@ -548,7 +676,7 @@ measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.
   in `docs/phase-a/PHASE_A_REPORT.md` §33.4.
 - **Correction (Phase A, 2026-12-07).** The Python total above is read from `python3 scripts/readiness_counts.py --write`, which parses the discovery run, so it moved from `360` to `374` when the module-graph, build-determinism and mutation-harness suites were added (`tests/test_module_graph_is_dag.py` 6 cases, `tests/test_build_determinism.py` 8 cases), and to **378** when cases were added to `tests/test_ci_workflow_integrity.py` pinning that a failing browser shard keeps its cause (see `docs/phase-a/PHASE_A_STOP_AUDITS.md` SA-01 addendum). The Node figure in this paragraph covers the ten suites the paragraph names; it is not the total of every Node suite in the repository. The authoritative per-suite Node totals are the generated block in `audit/v100/FINAL_READINESS_CHECKLIST.md`.
 - **Focused closeout checks.** Provenance test **4/4**; audit-document count tests
-  **5/5**; workflow-integrity tests **26/26**; exact-once/shard/lifecycle Node tests
+  **5/5**; workflow-integrity tests **27/27**; exact-once/shard/lifecycle Node tests
   **9/9**; `rc4_vocabulary_audit.py --check` reports **8,852 rows, 0 in general
   review**. CI failure screenshots and upload remain unverified on a failing run;
   green runs skip the screenshot-upload step. The PR #86 body records the exact-head

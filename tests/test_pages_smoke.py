@@ -16,6 +16,8 @@ import pathlib
 import sys
 import threading
 import unittest
+import urllib.error
+import urllib.request
 from contextlib import redirect_stdout
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -41,7 +43,7 @@ def held_version() -> str:
 
 def modern_page(version: str) -> str:
     return (
-        "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>"
+        "<!doctype html><html><head><meta charset=\"utf-8\"><link rel=\"manifest\" href=\"./manifest.webmanifest\"></head><body>"
         '<script id="vocabulary-data" type="application/json">[]</script>'
         '<script id="phrase-data" type="application/json">[]</script>'
         '<script id="exam-data" type="application/json">[]</script>'
@@ -86,14 +88,36 @@ def masked_page(version: str) -> str:
 class Fixture:
     def __init__(self, body: str):
         payload = body.encode("utf-8")
+        assets = {
+            "/manifest.webmanifest": (b'{"scope": "./"}', "application/manifest+json"),
+            "/service-worker.js": (b"OFFLINE_UPDATE_READY", "text/javascript"),
+            "/assets/pwa-icon.svg": (b"<svg></svg>", "image/svg+xml"),
+        }
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):  # noqa: N802 - http.server API
+                from urllib.parse import urlsplit
+                request_path = urlsplit(self.path).path
+                if request_path == "/redirect":
+                    self.send_response(302)
+                    self.send_header("Location", "/preview/index.html")
+                    self.end_headers()
+                    return
+                if request_path in ("/", "/index.html", "/preview/", "/preview/index.html"):
+                    response, content_type = payload, "text/html; charset=utf-8"
+                else:
+                    asset_path = request_path[len("/preview"):] if request_path.startswith("/preview/") else request_path
+                    asset = assets.get(asset_path)
+                    if asset is None:
+                        self.send_response(404)
+                        self.end_headers()
+                        return
+                    response, content_type = asset
                 self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(response)))
                 self.end_headers()
-                self.wfile.write(payload)
+                self.wfile.write(response)
 
             def log_message(self, *args):  # keep the test output clean
                 return
@@ -133,6 +157,24 @@ class PagesSmokeTest(unittest.TestCase):
             code, output = self.run_probe(url)
         self.assertEqual(code, 0, output)
         self.assertIn("pages probe passed", output)
+
+    def test_pwa_asset_urls_resolve_from_file_page_and_redirect_final_url(self):
+        with Fixture(modern_page(held_version())) as root:
+            for url in (root + "preview/index.html", root + "redirect"):
+                with self.subTest(url=url):
+                    code, output = self.run_probe(url)
+                    self.assertEqual(code, 0, output)
+                    self.assertIn("PASS PWA asset: service-worker.js", output)
+
+    def test_fixture_rejects_asset_paths_nested_under_html_or_redirect(self):
+        with Fixture(modern_page(held_version())) as root:
+            for relative in (
+                "preview/index.html/manifest.webmanifest",
+                "redirect/manifest.webmanifest",
+            ):
+                with self.subTest(path=relative), self.assertRaises(urllib.error.HTTPError) as caught:
+                    urllib.request.urlopen(root + relative, timeout=5)
+                self.assertEqual(caught.exception.code, 404)
 
     def test_the_rc4_page_fails_for_the_reasons_rc5_exists(self):
         with Fixture(masked_page(held_version())) as url:

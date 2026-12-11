@@ -2980,8 +2980,8 @@ async function main() {
       });
     }
 
-    markPhase("RT-03: WCAG 2.1 A/AA, light and dark, on every view.");
-    // ---- RT-03: WCAG 2.1 A/AA, light and dark, on every view.
+    markPhase("RT-03: WCAG 2.2 AA, light and dark, on every view.");
+    // ---- RT-03: WCAG 2.2 AA (plus 2.0/2.1 A/AA), light and dark, on every view.
     // RC2 flagged a label mismatch on the brand/export controls (their
     // accessible names hid the visible text) and 2.77:1 locked-badge text.
     //
@@ -2994,7 +2994,7 @@ async function main() {
     // read as a pass: the same runner must report three known-bad nodes.
     {
       const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-      const WCAG = { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] };
+      const WCAG = { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] };
       const runAxe = () => page.evaluate(async (runOnly) => {
         const result = await axe.run(document, { runOnly, resultTypes: ['violations'] });
         return result.violations.map(v => ({
