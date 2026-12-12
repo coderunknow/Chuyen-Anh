@@ -39,21 +39,49 @@ export const STATE_PRIORITY = Object.freeze({ weak: 0, learning: 1, review: 2, n
 // The candidate pool of each approved group, using the app's existing state
 // semantics: `due` is isDue(), `weak` is STATES.WEAK, `new` is STATES.NEW and
 // `review` is STATES.REVIEW. No new vocabulary state is introduced.
+//
+// PERF: one pass over the stored records. The previous version materialised the
+// whole progress map as an array (`Object.values`), filtered it into a second
+// array and then filtered it four more times, once per group — five arrays of
+// up to 8,112 records for every redraw of the study panel. The groups are
+// disjoint except for `due`, which overlaps the state groups by design, so the
+// buckets are filled in a single walk and sorted afterwards.
 export function studyGroupCandidates(vocabulary, progressMap, now = Date.now()) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
-  const byId = new Map(entries.map(entry => [entry.id, entry]));
-  const all = Object.values(progressMap || {}).filter(progress => progress && byId.has(progress.id));
+  // The id -> row map is filled with a loop: `entries.map(entry => [entry.id, entry])`
+  // allocated one two-element array per row before the Map ever saw it.
+  const byId = new Map();
+  for (const entry of entries) byId.set(entry.id, entry);
+  const due = [];
+  const weak = [];
+  const fresh = [];
+  const review = [];
+  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  // One flat array of the stored records, walked in the map's own key order.
+  // The previous version built that array with `Object.values` and then
+  // filtered it into a second array, and filtered that one four more times.
+  const records = Object.values(source);
+  for (const progress of records) {
+    if (!progress || !byId.has(progress.id)) continue;
+    if (isDue(progress, now)) due.push(progress);
+    if (progress.state === STATES.WEAK) weak.push(progress);
+    if (progress.state === STATES.NEW) fresh.push(progress);
+    if (progress.state === STATES.REVIEW) review.push(progress);
+  }
+  due.sort((a, b) => STATE_PRIORITY[a.state] - STATE_PRIORITY[b.state]
+    || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
+  weak.sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
+  fresh.sort((a, b) => a.nextReview - b.nextReview);
+  review.sort((a, b) => a.nextReview - b.nextReview);
   const make = progress => ({ vocab: byId.get(progress.id), progress });
-  const due = all.filter(progress => isDue(progress, now))
-    .sort((a, b) => STATE_PRIORITY[a.state] - STATE_PRIORITY[b.state]
-      || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
-  const weak = all.filter(progress => progress.state === STATES.WEAK)
-    .sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
-  const fresh = all.filter(progress => progress.state === STATES.NEW)
-    .sort((a, b) => a.nextReview - b.nextReview);
-  const review = all.filter(progress => progress.state === STATES.REVIEW)
-    .sort((a, b) => a.nextReview - b.nextReview);
   return { due: due.map(make), weak: weak.map(make), new: fresh.map(make), review: review.map(make) };
+}
+
+// The groups the learner has switched on. The study panel used to learn this
+// list by starting a whole priority session and reading its result, which cost
+// a full scan of the deck on every redraw to learn a four-item answer.
+export function enabledStudyGroups(groups = null) {
+  return STUDY_GROUP_ORDER.filter(group => (groups ? groups[group] !== false : true));
 }
 
 export function countStudyGroups(buckets) {
@@ -78,7 +106,7 @@ export function selectPrioritySession(vocabulary, progressMap, {
   now = Date.now(),
   poolIds = null
 } = {}) {
-  const enabled = STUDY_GROUP_ORDER.filter(group => (groups ? groups[group] !== false : true));
+  const enabled = enabledStudyGroups(groups);
   const buckets = studyGroupCandidates(vocabulary, progressMap, now);
   const pool = poolIds && typeof poolIds.has === 'function' ? poolIds : null;
   if (pool) {
@@ -162,6 +190,36 @@ export { isTypableHeadword } from './typed-headword.js';
 // this while grouping; the predicate states the invariant for tests. It lives here,
 // next to the planner, because grading.js is not allowed to import question-builder.js
 // (that direction closed an import cycle); grading.js re-exports it.
+//
+// PERF: the availability of one row for one exercise type depends on the row and
+// on the deck it is asked against — never on the learner's progress. The study
+// panel asks it for every word of the pool on every redraw, and each question
+// scans the deck for distinct options, so one redraw paid
+// (pool x exercise types x deck) comparisons: it was the largest single cost of
+// a Learn-home redraw. The deck is immutable, so the answer is remembered: the
+// first redraw computes it, every later one reads it. The cache is keyed on the
+// deck's identity as well, so a new CEFR selection (a new filtered deck) is
+// answered again from scratch and never mixes two decks' answers.
+const availabilityCache = new WeakMap();
+
+function cachedAvailability(vocabulary, entry, type, compute) {
+  if (!vocabulary || typeof vocabulary !== 'object' || !entry || typeof entry !== 'object') return compute();
+  let byEntry = availabilityCache.get(vocabulary);
+  if (!byEntry) {
+    byEntry = new WeakMap();
+    availabilityCache.set(vocabulary, byEntry);
+  }
+  let byType = byEntry.get(entry);
+  if (!byType) {
+    byType = new Map();
+    byEntry.set(entry, byType);
+  }
+  if (byType.has(type)) return byType.get(type);
+  const result = compute();
+  byType.set(type, result);
+  return result;
+}
+
 export function isUnambiguousMatchGroup(items) {
   const words = new Set();
   const meanings = new Set();
@@ -179,32 +237,40 @@ export function isUnambiguousMatchGroup(items) {
 export function exerciseAvailability(type, item, vocabulary) {
   const entry = item?.vocab || item;
   if (!entry || !entry.word || !entry.meaning) return false;
-  // rc7: availability also applies the answer-leakage guards the generator
-  // enforces, so the planner can never plan a turn the generator would have
-  // to refuse. A gloss that is only the answer (or, for typed Vietnamese,
-  // one recorded sense of it) cannot be asked in the direction that would
-  // print stimulus and answer as the same text, and cloze needs an example
-  // that can actually be blanked without leaving the answer in view.
-  if (type === EXERCISE_TYPES.MC_EN_VI) {
-    return !glossEqualsWord(entry) && hasDistractor(vocabulary, entry, 'meaning');
-  }
-  if (type === EXERCISE_TYPES.MC_VI_EN) {
-    return glossPromptUsable(entry) && hasDistractor(vocabulary, entry, 'word');
-  }
-  if (type === EXERCISE_TYPES.MC4) {
-    return !glossEqualsWord(entry) && countDistractorCandidates(vocabulary, entry, 'meaning') >= OPTION_COUNT - 1;
-  }
-  if (type === EXERCISE_TYPES.FILL_VI) return Boolean(String(entry.meaning).trim()) && !glossSegmentEqualsWord(entry);
-  if (type === EXERCISE_TYPES.FILL_EN) return isTypableHeadword(entry.word) && glossPromptUsable(entry);
-  if (type === EXERCISE_TYPES.CLOZE) return usableClozeExample(entry) !== null;
-  if (type === EXERCISE_TYPES.MATCH) return Boolean(String(entry.word).trim() && String(entry.meaning).trim()) && !glossEqualsWord(entry);
-  if (type === EXERCISE_TYPES.FLASHCARD) return true;
-  return false;
+  return cachedAvailability(vocabulary, entry, type, () => {
+    // rc7: availability also applies the answer-leakage guards the generator
+    // enforces, so the planner can never plan a turn the generator would have
+    // to refuse. A gloss that is only the answer (or, for typed Vietnamese,
+    // one recorded sense of it) cannot be asked in the direction that would
+    // print stimulus and answer as the same text, and cloze needs an example
+    // that can actually be blanked without leaving the answer in view.
+    if (type === EXERCISE_TYPES.MC_EN_VI) {
+      return !glossEqualsWord(entry) && hasDistractor(vocabulary, entry, 'meaning');
+    }
+    if (type === EXERCISE_TYPES.MC_VI_EN) {
+      return glossPromptUsable(entry) && hasDistractor(vocabulary, entry, 'word');
+    }
+    if (type === EXERCISE_TYPES.MC4) {
+      return !glossEqualsWord(entry) && countDistractorCandidates(vocabulary, entry, 'meaning') >= OPTION_COUNT - 1;
+    }
+    if (type === EXERCISE_TYPES.FILL_VI) return Boolean(String(entry.meaning).trim()) && !glossSegmentEqualsWord(entry);
+    if (type === EXERCISE_TYPES.FILL_EN) return isTypableHeadword(entry.word) && glossPromptUsable(entry);
+    if (type === EXERCISE_TYPES.CLOZE) return usableClozeExample(entry) !== null;
+    if (type === EXERCISE_TYPES.MATCH) return Boolean(String(entry.word).trim() && String(entry.meaning).trim()) && !glossEqualsWord(entry);
+    if (type === EXERCISE_TYPES.FLASHCARD) return true;
+    return false;
+  });
 }
 
 export function exercisePoolAvailability(items, vocabulary, type) {
   const list = Array.isArray(items) ? items : [];
-  return list.filter(item => exerciseAvailability(type, item, vocabulary)).length;
+  // A count, so it counts: the previous version built a filtered array of the
+  // whole pool and read its length.
+  let available = 0;
+  for (const item of list) {
+    if (exerciseAvailability(type, item, vocabulary)) available += 1;
+  }
+  return available;
 }
 
 export function nextBalancedType(allowed, counts, lastType) {

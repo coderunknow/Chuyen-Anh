@@ -28,6 +28,18 @@ REQUIREMENTS = "scripts/exams/requirements.txt"
 TEST_REQUIREMENTS = "tests/requirements.txt"
 CHECKLIST = ROOT / "audit" / "v100" / "FINAL_READINESS_CHECKLIST.md"
 
+# The `.test.mjs` suites that `deploy.yml` runs in addition to its established
+# `.test.js` scope. Each one pins a contract the deploy path publishes, so a
+# release that skipped it would publish behaviour nothing on the deploy path
+# checks. The list is explicit: a suite enters the deploy scope by being named
+# here, and the test below fails if a named suite disappears.
+DEPLOY_SCOPE_MJS = (
+    "exercise-availability-cache.test.mjs",
+    "plan-equivalence.test.mjs",
+    "pool-stats.test.mjs",
+    "typed-text-cache.test.mjs",
+)
+
 
 def discovered_cases() -> int:
     """How many tests `python -m unittest discover -s tests -p 'test_*.py'` collects.
@@ -114,7 +126,8 @@ class CiGateCoverageTests(unittest.TestCase):
         mjs_files = sorted(path.name for path in (ROOT / "tests").glob("*.test.mjs"))
         self.assertGreater(len(js_files), 5)
         # ci.yml must run every Node suite, .js and .mjs alike. deploy.yml keeps its
-        # established .js scope; .mjs suites are gated by ci.yml.
+        # established .js scope, plus the suites that pin behaviour the deploy
+        # path itself depends on (see DEPLOY_SCOPE_MJS below).
         for name, files in (("ci.yml", js_files + mjs_files), ("deploy.yml", js_files)):
             path = ROOT / ".github" / "workflows" / name
             self.assertTrue(path.exists(), f"{name} must exist")
@@ -124,6 +137,27 @@ class CiGateCoverageTests(unittest.TestCase):
             self.assertEqual([], missing,
                              f"these Node suites exist but {name} does not run them: "
                              + ", ".join(missing))
+
+    def test_the_deploy_path_runs_the_planner_and_cache_regression_suites(self) -> None:
+        """`deploy.yml` must run the suites that pin the contracts this branch changed.
+
+        `deploy.yml` deliberately keeps a narrower scope than `ci.yml`: it runs
+        every `.test.js` suite plus the `.test.mjs` suites listed in
+        `DEPLOY_SCOPE_MJS`. Those suites are named one by one, so a new suite
+        cannot enter the deploy scope by accident and an existing one cannot
+        leave it unnoticed.
+        """
+        commands = node_test_commands(
+            (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8"))
+        for suite in DEPLOY_SCOPE_MJS:
+            self.assertTrue((ROOT / "tests" / suite).exists(),
+                            f"{suite} is named as part of the deploy scope but does not exist")
+            self.assertIn(f"tests/{suite}", commands,
+                          f"deploy.yml must run {suite}: it pins behaviour the deploy path publishes")
+        # And the scope must not rot: a suite named here that has been deleted
+        # would otherwise leave the list claiming coverage that does not exist.
+        self.assertEqual(sorted(set(DEPLOY_SCOPE_MJS)), sorted(DEPLOY_SCOPE_MJS),
+                         "DEPLOY_SCOPE_MJS must not repeat a suite")
 
     def test_the_release_source_check_runs_every_node_suite(self) -> None:
         """`DEFECTS.md` says packaging runs all suites; the list in code must match the files."""

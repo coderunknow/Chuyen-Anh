@@ -78,6 +78,13 @@ ARTIFACTS = [
      "inputs": ["scripts/perf_ab_render_latency.mjs", "scripts/perf_interaction_latency.mjs"], "bound": True},
     {"path": "docs/phase-a/evidence/mutation-critical-paths-after.json", "generator": "scripts/mutation_critical_paths.mjs",
      "inputs": ["scripts/mutation_critical_paths.mjs", "tests", "api"], "bound": True},
+    # The Learn-home redraw A/B: the pure domain work of one redraw (group buckets, priority
+    # selection, exercise plan, sprint queue, availability chips, XP, CEFR counts, pool stats),
+    # measured cold in a child process per sample with the two source trees alternated. It
+    # compares two TREES, not two builds, so the build it was measured against is the shipped
+    # page and both tree paths and the data file are recorded inside the artifact.
+    {"path": "docs/perf/PERF_AB_REDRAW_PATH_2026-12-12.json", "generator": "scripts/perf_ab_redraw_path.mjs",
+     "inputs": ["scripts/perf_ab_redraw_path.mjs", "data/vocabulary.json"], "bound": True},
 ]
 
 

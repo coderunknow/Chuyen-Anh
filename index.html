@@ -2376,9 +2376,17 @@ export const TYPED_TRIM_EDGES = /^[\s"'“”‘’«»().,;:!?¡¿\-–—]+|[\
 const NORMALIZE_TYPED_CACHE_LIMIT = 256;
 const normalizeTypedCache = new Map();
 
+// The cache key must separate the two namespaces (folded and unfolded) without
+// being able to collide with the text itself. The discriminator is a PREFIX of
+// a fixed length: the earlier suffix form (`text + "\0fold"`) shared a key
+// between the folded form of "a" and the unfolded form of "a\0fold", so a text
+// containing that byte sequence read back the other namespace's answer.
+const FOLDED_KEY_PREFIX = '1';
+const PLAIN_KEY_PREFIX = '0';
+
 export function normalizeTyped(value, { foldDiacritics = false } = {}) {
   const text = String(value ?? '');
-  const key = foldDiacritics ? `${text}\0fold` : text;
+  const key = foldDiacritics ? FOLDED_KEY_PREFIX + text : PLAIN_KEY_PREFIX + text;
   const cached = normalizeTypedCache.get(key);
   if (cached !== undefined) return cached;
   let result = text.normalize('NFC').trim().replace(/\s+/g, ' ');
@@ -3648,38 +3656,171 @@ export function shuffle(items) {
   return result;
 }
 
+// Pool statistics: the counts every study surface promises.
+//
+// WHY THIS IS ITS OWN MODULE. The numbers used to be computed inside createApp,
+// so the only way to check them was to read the source text of the app. They are
+// a pure function of three things — the stored progress records, the membership
+// of the pool being described, and the clock — and the clock matters: a card
+// becomes due while the tab stays open, so a count that is memoised without a
+// time component is wrong the moment the clock crosses a review time.
+//
+// WHAT IT COUNTS. `total` is the number of stored records inside the pool, the
+// state buckets count those records by state, `correct`/`wrong` sum the stored
+// answer counters, `due` counts the records whose review time has passed, and
+// `accuracy`/`learned` are derived from them. A record with an unusable state
+// still counts towards `total` (it is a studied word the interface cannot
+// classify) but towards no state bucket, exactly as before.
+
+
+// The state buckets the interface counts, in the order the panels use them.
+export const POOL_STATE_KEYS = Object.freeze(['new', 'learning', 'weak', 'review', 'mastered']);
+
+// Due-ness is a function of the clock, so a memoised count must not outlive the
+// minute it was computed in. A card whose `nextReview` passes while the app is
+// open would otherwise keep being reported as "not due" until the learner
+// answered something else and the progress generation moved.
+export const POOL_STATS_MINUTE_MS = 60000;
+
+// The bucket a timestamp belongs to. Exported so the rule is testable on its own.
+export function poolStatsMinute(now = Date.now()) {
+  return Math.floor(now / POOL_STATS_MINUTE_MS);
+}
+
+// One walk over the pool's progress records.
+//
+// The walk follows the POOL, not the progress map. The map holds a record for
+// every vocabulary row (8,112 of them) while the pool is the CEFR-filtered
+// study population (about 3,020 rows), and every consumer of these numbers asks
+// about a pool. Walking the pool therefore does less work than walking the map,
+// and — the reason the numbers moved at all — it allocates nothing: the earlier
+// version called `Object.entries(progress)`, which builds one two-element array
+// per stored record on every redraw.
+//
+// The pool is a set of row ids and the progress map is keyed by those same ids,
+// so the record of a pool id is the record stored under it. `Object.hasOwn`
+// keeps inherited properties out: `progress['__proto__']` would otherwise be
+// counted as a record of the app's prototype.
+export function computePoolStats(progressMap, poolIds, now = Date.now()) {
+  const stats = { total: 0, new: 0, learning: 0, weak: 0, review: 0, mastered: 0, due: 0, correct: 0, wrong: 0 };
+  const records = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  if (poolIds && typeof poolIds[Symbol.iterator] === 'function') {
+    for (const id of poolIds) {
+      if (!Object.hasOwn(records, id)) continue;
+      const record = records[id];
+      if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+      stats.total += 1;
+      const state = record.state;
+      if (VALID_STATES.has(state)) stats[state] += 1;
+      if (Number.isFinite(record.correctCount) && record.correctCount > 0) stats.correct += record.correctCount;
+      if (Number.isFinite(record.wrongCount) && record.wrongCount > 0) stats.wrong += record.wrongCount;
+      if (isDue(record, now)) stats.due += 1;
+    }
+  }
+  stats.accuracy = stats.correct + stats.wrong
+    ? Math.round(stats.correct / (stats.correct + stats.wrong) * 100)
+    : 0;
+  stats.learned = stats.total - stats.new;
+  return stats;
+}
+
+// The memoised accessor the application uses.
+//
+// ONE ENTRY PER POOL. The deck-wide figures and the study-pool figures are two
+// different populations, and a single slot made them evict each other: one
+// redraw asked for both, so the same walk ran twice for the same answer.
+//
+// The entry is invalidated by three things, and by nothing else:
+//   * the pool identity — a different population is a different answer;
+//   * the progress object identity — an import, a reset or a cross-tab reload
+//     rebinds it to a different map;
+//   * the progress generation — a graded answer or a match resolution mutates
+//     the map in place, so the identity stays the same while the content moves;
+//   * the minute — due-ness depends on the clock, not on the stored records.
+//
+// The returned object is shared and read-only by contract: consumers read the
+// counts, they never mutate them.
+export function createPoolStatsCache({ clock = () => Date.now() } = {}) {
+  const byPool = new WeakMap();
+  return function poolStats(poolIds, progressMap, generation = 0) {
+    const now = clock();
+    const minute = poolStatsMinute(now);
+    if (!poolIds || typeof poolIds !== 'object') return computePoolStats(progressMap, poolIds, now);
+    const cached = byPool.get(poolIds);
+    if (cached
+      && cached.progress === progressMap
+      && cached.generation === generation
+      && cached.minute === minute) {
+      return cached.stats;
+    }
+    const stats = computePoolStats(progressMap, poolIds, now);
+    byPool.set(poolIds, { progress: progressMap, generation, minute, stats });
+    return stats;
+  };
+}
+
 export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due', favorites = new Set(), now = Date.now() } = {}) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
-  const byId = new Map(entries.map(entry => [entry.id, entry]));
+  // PERF: the id -> row map is filled with a loop, and the candidate list is
+  // collected in one walk. `entries.map(...)` allocated one two-element array
+  // per row, `Object.values(progressMap)` allocated one array of every stored
+  // record and `.filter(valid)` a second one — for a deck of 3,020 rows and a
+  // progress map of 8,112 records, on every session start.
+  const byId = new Map();
+  for (const entry of entries) byId.set(entry.id, entry);
   const make = progress => ({ vocab: byId.get(progress.id), progress });
-  const valid = progress => progress && byId.has(progress.id);
-  const all = Object.values(progressMap || {}).filter(valid);
+  const all = [];
+  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  for (const id in source) {
+    if (!Object.hasOwn(source, id)) continue;
+    const progress = source[id];
+    if (progress && byId.has(progress.id)) all.push(progress);
+  }
   const limit = Number.isFinite(Number(size)) ? Math.max(0, Math.floor(Number(size))) : 0;
   const favoriteIds = favorites && typeof favorites.has === 'function' ? favorites : new Set(Array.isArray(favorites) ? favorites : []);
   let candidates;
 
   if (mode === 'new') {
-    candidates = all.filter(p => p.state === STATES.NEW).map(make);
+    candidates = [];
+    for (const progress of all) {
+      if (progress.state === STATES.NEW) candidates.push(make(progress));
+    }
   } else if (mode === 'weak') {
-    candidates = all.filter(p => p.state === STATES.WEAK)
-      .sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview).map(make);
+    const weak = [];
+    for (const progress of all) {
+      if (progress.state === STATES.WEAK) weak.push(progress);
+    }
+    weak.sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
+    candidates = weak.map(make);
   } else if (mode === 'favorites') {
-    candidates = all.filter(p => favoriteIds.has(p.id)).map(make);
+    candidates = [];
+    for (const progress of all) {
+      if (favoriteIds.has(progress.id)) candidates.push(make(progress));
+    }
   } else if (mode === 'random') {
     candidates = shuffle(all).map(make);
   } else {
     const priority = { weak: 0, learning: 1, review: 2, new: 3, mastered: 4 };
-    const due = all.filter(p => isDue(p, now))
-      .sort((a, b) => priority[a.state] - priority[b.state]
-        || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
+    const due = [];
+    for (const progress of all) {
+      if (isDue(progress, now)) due.push(progress);
+    }
+    due.sort((a, b) => priority[a.state] - priority[b.state]
+      || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
     if (mode === 'due') {
       // A targeted due session must not introduce not-yet-due cards merely to fill its size.
       candidates = due.map(make);
     } else {
-      const selectedIds = new Set(due.map(p => p.id));
-      const fill = all.filter(p => !selectedIds.has(p.id))
-        .sort((a, b) => priority[a.state] - priority[b.state] || a.nextReview - b.nextReview);
-      candidates = [...due, ...fill].map(make);
+      const selectedIds = new Set();
+      for (const progress of due) selectedIds.add(progress.id);
+      const fill = [];
+      for (const progress of all) {
+        if (!selectedIds.has(progress.id)) fill.push(progress);
+      }
+      fill.sort((a, b) => priority[a.state] - priority[b.state] || a.nextReview - b.nextReview);
+      candidates = [];
+      for (const progress of due) candidates.push(make(progress));
+      for (const progress of fill) candidates.push(make(progress));
     }
   }
 
@@ -3715,31 +3856,74 @@ export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due'
 // never from silently dropping vocabulary.
 export function selectSprintSession(vocabulary, progressMap, { size = DEFAULT_PREFS.sessionSize, now = Date.now() } = {}) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
-  const byId = new Map(entries.map(entry => [entry.id, entry]));
+  // PERF: one walk over the stored records, five buckets filled as it goes.
+  // The previous version built the id map from `entries.map(...)` (one array per
+  // row), materialised the progress map as an array, filtered it again, and
+  // then filtered the remainder five more times — one array per state bucket.
+  // This runs on every redraw of the study home, not only when a sprint starts.
+  const byId = new Map();
+  for (const entry of entries) byId.set(entry.id, entry);
   const make = progress => ({ vocab: byId.get(progress.id), progress });
-  const valid = progress => progress && byId.has(progress.id);
-  const all = Object.values(progressMap || {}).filter(valid);
   const limit = Number.isFinite(Number(size)) ? Math.max(0, Math.floor(Number(size))) : 0;
   if (limit === 0) return [];
   const priority = { weak: 0, learning: 1, review: 2, new: 3, mastered: 4 };
-  const due = all.filter(p => isDue(p, now))
-    .sort((a, b) => priority[a.state] - priority[b.state] || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
-  const dueIds = new Set(due.map(p => p.id));
-  const rest = all.filter(p => !dueIds.has(p.id));
-  const bucket = state => rest.filter(p => p.state === state);
-  const weak = bucket(STATES.WEAK).sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
-  const learning = bucket(STATES.LEARNING).sort((a, b) => a.nextReview - b.nextReview);
-  const newCards = bucket(STATES.NEW).sort((a, b) => a.nextReview - b.nextReview);
-  const review = bucket(STATES.REVIEW).sort((a, b) => a.nextReview - b.nextReview);
-  const mastered = bucket(STATES.MASTERED).sort((a, b) => a.nextReview - b.nextReview);
-  const ordered = [...due, ...weak, ...learning, ...newCards, ...review, ...mastered];
-  return ordered.map(make).slice(0, limit);
+  const due = [];
+  const weak = [];
+  const learning = [];
+  const newCards = [];
+  const review = [];
+  const mastered = [];
+  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  for (const id in source) {
+    if (!Object.hasOwn(source, id)) continue;
+    const progress = source[id];
+    if (!progress || !byId.has(progress.id)) continue;
+    // A due card is listed once, in the due bucket: the state buckets hold the
+    // cards that are not due yet, so a weak-but-due card is not counted twice.
+    if (isDue(progress, now)) { due.push(progress); continue; }
+    if (progress.state === STATES.WEAK) weak.push(progress);
+    else if (progress.state === STATES.LEARNING) learning.push(progress);
+    else if (progress.state === STATES.NEW) newCards.push(progress);
+    else if (progress.state === STATES.REVIEW) review.push(progress);
+    else if (progress.state === STATES.MASTERED) mastered.push(progress);
+  }
+  due.sort((a, b) => priority[a.state] - priority[b.state] || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
+  weak.sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
+  learning.sort((a, b) => a.nextReview - b.nextReview);
+  newCards.sort((a, b) => a.nextReview - b.nextReview);
+  review.sort((a, b) => a.nextReview - b.nextReview);
+  mastered.sort((a, b) => a.nextReview - b.nextReview);
+  const ordered = [];
+  for (const bucket of [due, weak, learning, newCards, review, mastered]) {
+    for (const progress of bucket) ordered.push(progress);
+  }
+  const result = [];
+  for (const progress of ordered) {
+    if (result.length >= limit) break;
+    result.push(make(progress));
+  }
+  return result;
 }
 
 // Total pool the sprint can draw from, independent of the session-size target.
 export function sprintEligibleCount(vocabulary, progressMap) {
-  const ids = new Set((Array.isArray(vocabulary) ? vocabulary : []).map(entry => entry?.id));
-  return Object.values(progressMap || {}).filter(progress => progress && ids.has(progress.id)).length;
+  // PERF: the count only asks "is this stored record's word in the deck?".
+  // The previous version built a Set of every deck id and then looked every
+  // stored record up in it; the set was rebuilt on every call. A Set of the
+  // deck's ids is still the right shape (the deck is large and the records are
+  // many), but it is only worth building when the deck is non-empty, and the
+  // walk of the stored records now uses the map's own values, which is one
+  // array instead of a `for...in` walk plus an own-property check per key.
+  const deck = Array.isArray(vocabulary) ? vocabulary : [];
+  if (deck.length === 0) return 0;
+  const ids = new Set();
+  for (const entry of deck) ids.add(entry?.id);
+  let count = 0;
+  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  for (const progress of Object.values(source)) {
+    if (progress && ids.has(progress.id)) count += 1;
+  }
+  return count;
 }
 
 // The sprint asks each word at a retrieval level the learner has actually earned,
@@ -4171,6 +4355,10 @@ export function createDistractorRule(current, field, usable = DEFAULT_USABLE) {
   // replaced read `current?.[field]` and returned 0 for exactly that input).
   const answerable = Boolean(current) && typeof current === 'object';
   const seen = new Set(answerable ? optionKeys(current, field) : []);
+  // The answer's own gloss, folded for the typed-answer contract. The two forms
+  // are read separately on purpose: `normalize()` can be empty while
+  // `normalizeTyped()` is not, and the exclusion below is keyed on the plain
+  // form being non-empty.
   const currentMeaning = answerable && field === 'word' ? normalize(current.meaning) : null;
   const currentMeaningTyped = answerable && field === 'word' ? normalizeTyped(current.meaning) : null;
   return {
@@ -5056,11 +5244,16 @@ export function filterVocabularyByCefr(vocabulary, selection) {
 export function filterVocabularySensesByCefr(vocabulary, selection) {
   const normalized = sanitizeCefrSelection(selection);
   const signature = signatureOfNormalized(normalized);
-  // One pass through the shared filter, given the already-normalised record: `sanitizeCefrSelection`
-  // is idempotent (tests/core-invariants.test.js), so this keeps a single definition of "in scope"
-  // while still normalising once per call instead of once per row.
-  return filterVocabularyByCefr(vocabulary, normalized)
-    .map(entry => senseViewEntryNormalized(entry, normalized, signature));
+  // One pass, one array. The previous version filtered the deck into one array
+  // and mapped it into a second one; the filter is inlined here so the pass
+  // allocates a single array of the in-scope rows.
+  const entries = Array.isArray(vocabulary) ? vocabulary : [];
+  const view = [];
+  for (const entry of entries) {
+    if (!entryMatchesNormalized(entry, normalized)) continue;
+    view.push(senseViewEntryNormalized(entry, normalized, signature));
+  }
+  return view;
 }
 
 export function cefrEligibleIds(vocabulary, selection) {
@@ -5073,9 +5266,26 @@ export function cefrEligibleIds(vocabulary, selection) {
 export function countVocabularyByCefr(vocabulary) {
   const counts = {};
   for (const level of CEFR_SELECTOR_OPTIONS) counts[level] = 0;
+  // PERF: a headword is counted once per level in which it has a sense. The
+  // previous version built a `Set` (and the array it was made from) for every
+  // one of the 8,852 rows, at boot, to deduplicate two or three level strings.
+  // A stamp array over the seven known levels does the same job without
+  // allocating per row: `stamps[index] === stamp` means "already counted in
+  // this row".
+  const levelIndex = new Map(CEFR_SELECTOR_OPTIONS.map((level, index) => [level, index]));
+  const stamps = new Int32Array(CEFR_SELECTOR_OPTIONS.length);
+  let stamp = 0;
   for (const entry of Array.isArray(vocabulary) ? vocabulary : []) {
-    for (const level of new Set(entrySenses(entry).map(sense => sense.cefr))) {
-      counts[level] = (counts[level] || 0) + 1;
+    stamp += 1;
+    for (const sense of entrySenses(entry)) {
+      const index = levelIndex.get(sense.cefr);
+      // A level outside the known set cannot occur (`entrySenses` maps it to
+      // UNCLASSIFIED), but the counter stays open for it rather than dropping
+      // the row silently.
+      if (index === undefined) { counts[sense.cefr] = (counts[sense.cefr] || 0) + 1; continue; }
+      if (stamps[index] === stamp) continue;
+      stamps[index] = stamp;
+      counts[sense.cefr] += 1;
     }
   }
   return counts;
@@ -5484,21 +5694,49 @@ export const STATE_PRIORITY = Object.freeze({ weak: 0, learning: 1, review: 2, n
 // The candidate pool of each approved group, using the app's existing state
 // semantics: `due` is isDue(), `weak` is STATES.WEAK, `new` is STATES.NEW and
 // `review` is STATES.REVIEW. No new vocabulary state is introduced.
+//
+// PERF: one pass over the stored records. The previous version materialised the
+// whole progress map as an array (`Object.values`), filtered it into a second
+// array and then filtered it four more times, once per group — five arrays of
+// up to 8,112 records for every redraw of the study panel. The groups are
+// disjoint except for `due`, which overlaps the state groups by design, so the
+// buckets are filled in a single walk and sorted afterwards.
 export function studyGroupCandidates(vocabulary, progressMap, now = Date.now()) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
-  const byId = new Map(entries.map(entry => [entry.id, entry]));
-  const all = Object.values(progressMap || {}).filter(progress => progress && byId.has(progress.id));
+  // The id -> row map is filled with a loop: `entries.map(entry => [entry.id, entry])`
+  // allocated one two-element array per row before the Map ever saw it.
+  const byId = new Map();
+  for (const entry of entries) byId.set(entry.id, entry);
+  const due = [];
+  const weak = [];
+  const fresh = [];
+  const review = [];
+  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  // One flat array of the stored records, walked in the map's own key order.
+  // The previous version built that array with `Object.values` and then
+  // filtered it into a second array, and filtered that one four more times.
+  const records = Object.values(source);
+  for (const progress of records) {
+    if (!progress || !byId.has(progress.id)) continue;
+    if (isDue(progress, now)) due.push(progress);
+    if (progress.state === STATES.WEAK) weak.push(progress);
+    if (progress.state === STATES.NEW) fresh.push(progress);
+    if (progress.state === STATES.REVIEW) review.push(progress);
+  }
+  due.sort((a, b) => STATE_PRIORITY[a.state] - STATE_PRIORITY[b.state]
+    || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
+  weak.sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
+  fresh.sort((a, b) => a.nextReview - b.nextReview);
+  review.sort((a, b) => a.nextReview - b.nextReview);
   const make = progress => ({ vocab: byId.get(progress.id), progress });
-  const due = all.filter(progress => isDue(progress, now))
-    .sort((a, b) => STATE_PRIORITY[a.state] - STATE_PRIORITY[b.state]
-      || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
-  const weak = all.filter(progress => progress.state === STATES.WEAK)
-    .sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
-  const fresh = all.filter(progress => progress.state === STATES.NEW)
-    .sort((a, b) => a.nextReview - b.nextReview);
-  const review = all.filter(progress => progress.state === STATES.REVIEW)
-    .sort((a, b) => a.nextReview - b.nextReview);
   return { due: due.map(make), weak: weak.map(make), new: fresh.map(make), review: review.map(make) };
+}
+
+// The groups the learner has switched on. The study panel used to learn this
+// list by starting a whole priority session and reading its result, which cost
+// a full scan of the deck on every redraw to learn a four-item answer.
+export function enabledStudyGroups(groups = null) {
+  return STUDY_GROUP_ORDER.filter(group => (groups ? groups[group] !== false : true));
 }
 
 export function countStudyGroups(buckets) {
@@ -5523,7 +5761,7 @@ export function selectPrioritySession(vocabulary, progressMap, {
   now = Date.now(),
   poolIds = null
 } = {}) {
-  const enabled = STUDY_GROUP_ORDER.filter(group => (groups ? groups[group] !== false : true));
+  const enabled = enabledStudyGroups(groups);
   const buckets = studyGroupCandidates(vocabulary, progressMap, now);
   const pool = poolIds && typeof poolIds.has === 'function' ? poolIds : null;
   if (pool) {
@@ -5607,6 +5845,36 @@ export function selectPrioritySession(vocabulary, progressMap, {
 // this while grouping; the predicate states the invariant for tests. It lives here,
 // next to the planner, because grading.js is not allowed to import question-builder.js
 // (that direction closed an import cycle); grading.js re-exports it.
+//
+// PERF: the availability of one row for one exercise type depends on the row and
+// on the deck it is asked against — never on the learner's progress. The study
+// panel asks it for every word of the pool on every redraw, and each question
+// scans the deck for distinct options, so one redraw paid
+// (pool x exercise types x deck) comparisons: it was the largest single cost of
+// a Learn-home redraw. The deck is immutable, so the answer is remembered: the
+// first redraw computes it, every later one reads it. The cache is keyed on the
+// deck's identity as well, so a new CEFR selection (a new filtered deck) is
+// answered again from scratch and never mixes two decks' answers.
+const availabilityCache = new WeakMap();
+
+function cachedAvailability(vocabulary, entry, type, compute) {
+  if (!vocabulary || typeof vocabulary !== 'object' || !entry || typeof entry !== 'object') return compute();
+  let byEntry = availabilityCache.get(vocabulary);
+  if (!byEntry) {
+    byEntry = new WeakMap();
+    availabilityCache.set(vocabulary, byEntry);
+  }
+  let byType = byEntry.get(entry);
+  if (!byType) {
+    byType = new Map();
+    byEntry.set(entry, byType);
+  }
+  if (byType.has(type)) return byType.get(type);
+  const result = compute();
+  byType.set(type, result);
+  return result;
+}
+
 export function isUnambiguousMatchGroup(items) {
   const words = new Set();
   const meanings = new Set();
@@ -5624,32 +5892,40 @@ export function isUnambiguousMatchGroup(items) {
 export function exerciseAvailability(type, item, vocabulary) {
   const entry = item?.vocab || item;
   if (!entry || !entry.word || !entry.meaning) return false;
-  // rc7: availability also applies the answer-leakage guards the generator
-  // enforces, so the planner can never plan a turn the generator would have
-  // to refuse. A gloss that is only the answer (or, for typed Vietnamese,
-  // one recorded sense of it) cannot be asked in the direction that would
-  // print stimulus and answer as the same text, and cloze needs an example
-  // that can actually be blanked without leaving the answer in view.
-  if (type === EXERCISE_TYPES.MC_EN_VI) {
-    return !glossEqualsWord(entry) && hasDistractor(vocabulary, entry, 'meaning');
-  }
-  if (type === EXERCISE_TYPES.MC_VI_EN) {
-    return glossPromptUsable(entry) && hasDistractor(vocabulary, entry, 'word');
-  }
-  if (type === EXERCISE_TYPES.MC4) {
-    return !glossEqualsWord(entry) && countDistractorCandidates(vocabulary, entry, 'meaning') >= OPTION_COUNT - 1;
-  }
-  if (type === EXERCISE_TYPES.FILL_VI) return Boolean(String(entry.meaning).trim()) && !glossSegmentEqualsWord(entry);
-  if (type === EXERCISE_TYPES.FILL_EN) return isTypableHeadword(entry.word) && glossPromptUsable(entry);
-  if (type === EXERCISE_TYPES.CLOZE) return usableClozeExample(entry) !== null;
-  if (type === EXERCISE_TYPES.MATCH) return Boolean(String(entry.word).trim() && String(entry.meaning).trim()) && !glossEqualsWord(entry);
-  if (type === EXERCISE_TYPES.FLASHCARD) return true;
-  return false;
+  return cachedAvailability(vocabulary, entry, type, () => {
+    // rc7: availability also applies the answer-leakage guards the generator
+    // enforces, so the planner can never plan a turn the generator would have
+    // to refuse. A gloss that is only the answer (or, for typed Vietnamese,
+    // one recorded sense of it) cannot be asked in the direction that would
+    // print stimulus and answer as the same text, and cloze needs an example
+    // that can actually be blanked without leaving the answer in view.
+    if (type === EXERCISE_TYPES.MC_EN_VI) {
+      return !glossEqualsWord(entry) && hasDistractor(vocabulary, entry, 'meaning');
+    }
+    if (type === EXERCISE_TYPES.MC_VI_EN) {
+      return glossPromptUsable(entry) && hasDistractor(vocabulary, entry, 'word');
+    }
+    if (type === EXERCISE_TYPES.MC4) {
+      return !glossEqualsWord(entry) && countDistractorCandidates(vocabulary, entry, 'meaning') >= OPTION_COUNT - 1;
+    }
+    if (type === EXERCISE_TYPES.FILL_VI) return Boolean(String(entry.meaning).trim()) && !glossSegmentEqualsWord(entry);
+    if (type === EXERCISE_TYPES.FILL_EN) return isTypableHeadword(entry.word) && glossPromptUsable(entry);
+    if (type === EXERCISE_TYPES.CLOZE) return usableClozeExample(entry) !== null;
+    if (type === EXERCISE_TYPES.MATCH) return Boolean(String(entry.word).trim() && String(entry.meaning).trim()) && !glossEqualsWord(entry);
+    if (type === EXERCISE_TYPES.FLASHCARD) return true;
+    return false;
+  });
 }
 
 export function exercisePoolAvailability(items, vocabulary, type) {
   const list = Array.isArray(items) ? items : [];
-  return list.filter(item => exerciseAvailability(type, item, vocabulary)).length;
+  // A count, so it counts: the previous version built a filtered array of the
+  // whole pool and read its length.
+  let available = 0;
+  for (const item of list) {
+    if (exerciseAvailability(type, item, vocabulary)) available += 1;
+  }
+  return available;
 }
 
 export function nextBalancedType(allowed, counts, lastType) {
@@ -11656,21 +11932,18 @@ export function createStudyConfigView({ storage, state, data, actions }) {
 
   function priorityPool(poolIds = null) {
     const config = state.studyConfig;
-    const base = selectPrioritySession(data.cefrDeck(), state.progress, {
-      groups: config.groups,
-      focus: config.focus,
-      size: 1,
-      poolIds
-    });
-    // Size 1 keeps the counting cheap; the full union is what the interface
-    // reports as eligible, so it is counted from the same buckets.
+    // The enabled groups are a four-item answer. They used to be learned by
+    // starting a whole priority session — a full scan of the deck — and reading
+    // its result, on every redraw of the study panel.
+    const enabled = enabledStudyGroups(config.groups);
+    // The full union is what the interface reports as eligible, so it is
+    // counted from the same buckets the session draws from.
     const buckets = studyGroupCandidates(data.cefrDeck(), state.progress);
     if (poolIds) {
       for (const group of STUDY_GROUP_ORDER) {
         buckets[group] = buckets[group].filter(item => poolIds.has(item.progress.id));
       }
     }
-    const enabled = base.groups;
     // Counts describe the current filter: a group that is switched off reports no
     // eligible words, so the panel can never promise words a session will not use.
     const activeBuckets = {};
@@ -12770,6 +13043,21 @@ export function createLearnView({ state, data, actions }) {
 // formatting inputs, and hostile stored values).
 
 
+// The deck never changes during a session, so its id -> row map is built once
+// and reused. The weak-word spotlight used to call `deck.find(...)` for every
+// weak record it found: a linear scan of 6,841 rows per record, on every
+// redraw of the dashboard.
+const deckIndexCache = new WeakMap();
+function deckById(deck) {
+  let index = deckIndexCache.get(deck);
+  if (!index) {
+    index = new Map();
+    for (const entry of deck) index.set(entry.id, entry);
+    deckIndexCache.set(deck, index);
+  }
+  return index;
+}
+
 export function createDashboardView({ state, data, format, actions }) {
   // Escaping for every value written into the markup. Numbers and dates are escaped too, so the output does
   // not depend on the stored value being well-formed.
@@ -12800,12 +13088,26 @@ export function createDashboardView({ state, data, format, actions }) {
     const distributionLabel = Object.keys(colors).map(state => `${format.stateLabel(state)} ${esc(currentStats[state])}`).join(', ');
     // Weak spotlight: the words with the most recorded misses, inside the pool
     // the learner is actually studying.
+    //
+    // PERF: one walk over the stored records, then a lookup in the deck's id
+    // map. The previous version materialised every stored record as an array
+    // (`Object.values`) on every redraw and then searched the deck linearly
+    // for each weak record it had found.
     const dashboardPool = data.studyPoolIds();
-    const weakList = Object.values(state.progress).filter(record => record.state === STATES.WEAK && dashboardPool.has(record.id))
-      .sort((a, b) => b.wrongCount - a.wrongCount).slice(0, 5).map(record => {
-        const entry = data.deck.find(candidate => candidate.id === record.id);
-        return entry ? { entry, progress: record } : null;
-      }).filter(Boolean);
+    const weakRecords = [];
+    const progress = state.progress && typeof state.progress === 'object' ? state.progress : {};
+    for (const id in progress) {
+      if (!Object.hasOwn(progress, id)) continue;
+      const record = progress[id];
+      if (!record || record.state !== STATES.WEAK || !dashboardPool.has(record.id)) continue;
+      weakRecords.push(record);
+    }
+    weakRecords.sort((a, b) => b.wrongCount - a.wrongCount);
+    const deckIndex = deckById(data.deck);
+    const weakList = weakRecords.slice(0, 5).map(record => {
+      const entry = deckIndex.get(record.id);
+      return entry ? { entry, progress: record } : null;
+    }).filter(Boolean);
     const weakSpotlight = weakList.length
       ? `<section class="panel"><div class="panel-heading">Từ yếu cần cải thiện</div><div class="panel-body weak-spotlight">${weakList.map(item => `<div class="weak-row"><span><b class="vocab-word">${esc(item.entry.word)}</b> · ${format.passiveGlossSegment(item.entry, { className: 'vocab-meaning weak-row-meaning', content: `<small>${esc(item.entry.meaning)}</small>` })}</span><span style="color:var(--danger);font-weight:700">${esc(item.progress.wrongCount)} lần sai</span></div>`).join('')}<button class="btn small" data-session="weak" style="margin-top:8px">Ôn từ yếu</button></div></section>`
       : '';
@@ -13127,6 +13429,23 @@ export function createPhraseView({ live, data, format, actions }) {
 // main.js and reaches this module through `actions`, so the settings contract
 // (what each control stores and when it is saved) stays where it was.
 
+// The vocabulary never changes during a session, so its id -> row map is built
+// once and reused. The flagged list used to resolve every flagged id with
+// `deck.find(...)`: a linear scan of the deck per flagged word, and — worse —
+// a word that is not in the study deck (an archived word) was dropped from the
+// list entirely while the counter still counted it.
+const vocabularyIndexCache = new WeakMap();
+function vocabularyById(vocabulary) {
+  if (!vocabulary || typeof vocabulary !== 'object') return new Map();
+  let index = vocabularyIndexCache.get(vocabulary);
+  if (!index) {
+    index = new Map();
+    for (const entry of vocabulary) index.set(entry.id, entry);
+    vocabularyIndexCache.set(vocabulary, index);
+  }
+  return index;
+}
+
 // live: getters for state that main.js reassigns; always read through them.
 // data: values fixed for the life of the app (the word deck, phrase bank and load info).
 // format: markup helpers owned by main.js (meaning switch, passive gloss, study config, exam history).
@@ -13141,8 +13460,13 @@ export function createSettingsView({ live, data, format, actions }) {
     const presentation = live.presentation;
     const telemetryConsent = live.telemetryConsent;
     const telemetryLog = live.telemetryLog;
-    const { deck, archivedIds, familyHeadOf, phrases, loaded } = data;
-    const flaggedWords = [...flagged].map(id => deck.find(entry => entry.id === id)).filter(Boolean);
+    const { deck, archivedIds, familyHeadOf, phrases, vocabulary, loaded } = data;
+    // Every flagged word is listed, including the ones that are not in the study
+    // deck. A flagged word outside the deck (an archived word, e.g. from a
+    // backup written before the word was archived) used to vanish from this
+    // list while "Học từ khó (N)" still counted it, and it could not be
+    // unflagged from here at all.
+    const flaggedWords = [...flagged].map(id => vocabularyById(vocabulary).get(id)).filter(Boolean);
     const sendable = canSendTelemetry(telemetryConsent, telemetryLog);
     const themeOptions = [['system', 'Theo hệ thống'], ['light', 'Sáng'], ['dark', 'Tối']]
       .map(([value, label]) => `<option value="${value}" ${theme === value ? 'selected' : ''}>${label}</option>`).join('');
@@ -13164,7 +13488,7 @@ export function createSettingsView({ live, data, format, actions }) {
       </div></section>
       <section class="panel"><div class="panel-heading">Từ khó</div><div class="panel-body">
         <p class="settings-copy">Đánh dấu từ khó trong phiên học hoặc ở trang Tra cứu. Danh sách này chỉ là ghi chú học tập: nó không đổi trạng thái, độ chính xác hay lịch ôn của từ.</p>
-        ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map(entry => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${format.passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}</span><button class="btn small" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
+        ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map(entry => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${format.passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}${archivedIds.has(entry.id) ? `<span class="state-pill state-archived" title="Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.">Lưu trữ</span>` : ''}</span><button class="btn small" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
       </div></section>
       <section class="panel"><div class="panel-heading">Sao lưu tiến độ</div><div class="panel-body">
         <p class="settings-copy">Bản sao JSON v1 gồm tiến độ flashcard, từ yêu thích, chuỗi ngày, lịch sử học và cài đặt. Từ khó, cấu hình phiên ưu tiên, huy hiệu đã đạt và tiến độ cụm từ là các khối tùy chọn; bản sao v1 cũ vẫn nhập được. Bộ lọc CEFR, giao diện sáng/tối và ngôn ngữ hiển thị là cài đặt của từng thiết bị. Kho đề offline nằm trong tệp HTML, không thuộc bản sao lưu.</p>
@@ -14612,7 +14936,7 @@ export async function createApp(root) {
       get telemetryLog() { return telemetryLog; }
     },
     data: {
-      deck, archivedIds, familyHeadOf, phrases, root,
+      deck, archivedIds, familyHeadOf, phrases, root, vocabulary,
       get loaded() { return loaded; }
     },
     format: {
@@ -14769,45 +15093,22 @@ export async function createApp(root) {
   // the same instant. Nothing is allocated per record — the previous version
   // copied every matching record into a `visible` object and walked it again
   // inside calculateStats, so a redraw paid that cost once per caller.
-  // The memo is keyed on the id-set identity (studyPoolIds() returns one Set
-  // while the CEFR selection is unchanged), the progress object identity
-  // (import, reset and cross-tab reload rebind it) and the progress
-  // generation (every graded answer and match resolution bumps it), so a
-  // repeated call inside one redraw is a cache hit and a changed record is
-  // never served stale. The returned object is shared and read-only by
-  // contract: consumers read it, never mutate it.
-  let statsMemo = null;
-  let memoPoolIds = null;
-  let memoProgress = null;
-  let memoGeneration = -1;
+  //
+  // The walk and its memo live in domain/pool-stats.js, so they can be tested
+  // as behaviour instead of as source text. Three things changed with the move:
+  //   * the walk follows the pool (about 3,020 ids) instead of every stored
+  //     record (8,112), and allocates nothing: `Object.entries(progress)` built
+  //     one two-element array per stored record on every redraw;
+  //   * the memo keeps one entry per pool, so the deck-wide figures and the
+  //     study-pool figures no longer evict each other inside one redraw;
+  //   * the memo expires with the minute, because due-ness is a function of the
+  //     clock: a card that becomes due while the tab stays open was reported as
+  //     "not due" until the learner answered something else.
+  // The returned object is shared and read-only by contract: consumers read it,
+  // never mutate it.
+  const poolStatsCache = createPoolStatsCache();
   function poolStats(poolIds) {
-    if (statsMemo !== null
-      && memoPoolIds === poolIds
-      && memoProgress === progress
-      && memoGeneration === progressGeneration) {
-      return statsMemo;
-    }
-    const now = Date.now();
-    const stats = { total: 0, new: 0, learning: 0, weak: 0, review: 0, mastered: 0, due: 0, correct: 0, wrong: 0 };
-    for (const [id, record] of Object.entries(progress)) {
-      if (!poolIds.has(id)) continue;
-      if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
-      stats.total += 1;
-      const state = record.state;
-      if (VALID_STATES.has(state)) stats[state] += 1;
-      if (Number.isFinite(record.correctCount) && record.correctCount > 0) stats.correct += record.correctCount;
-      if (Number.isFinite(record.wrongCount) && record.wrongCount > 0) stats.wrong += record.wrongCount;
-      if (isDue(record, now)) stats.due += 1;
-    }
-    stats.accuracy = stats.correct + stats.wrong
-      ? Math.round(stats.correct / (stats.correct + stats.wrong) * 100)
-      : 0;
-    stats.learned = stats.total - stats.new;
-    statsMemo = stats;
-    memoPoolIds = poolIds;
-    memoProgress = progress;
-    memoGeneration = progressGeneration;
-    return stats;
+    return poolStatsCache(poolIds, progress, progressGeneration);
   }
   function stats() { return poolStats(deckIds); }
 
@@ -14830,7 +15131,11 @@ export async function createApp(root) {
     const pool = cefrDeck();
     if (studyPoolDeck !== pool) {
       studyPoolDeck = pool;
-      studyPoolCache = new Set(pool.map(entry => entry.id));
+      // Filled with a loop: `pool.map(entry => entry.id)` allocated an array of
+      // every pool id (about 3,020 strings) before the Set ever saw it.
+      const ids = new Set();
+      for (const entry of pool) ids.add(entry.id);
+      studyPoolCache = ids;
     }
     return studyPoolCache;
   }

@@ -23,9 +23,17 @@ export const TYPED_TRIM_EDGES = /^[\s"'“”‘’«»().,;:!?¡¿\-–—]+|[\
 const NORMALIZE_TYPED_CACHE_LIMIT = 256;
 const normalizeTypedCache = new Map();
 
+// The cache key must separate the two namespaces (folded and unfolded) without
+// being able to collide with the text itself. The discriminator is a PREFIX of
+// a fixed length: the earlier suffix form (`text + "\0fold"`) shared a key
+// between the folded form of "a" and the unfolded form of "a\0fold", so a text
+// containing that byte sequence read back the other namespace's answer.
+const FOLDED_KEY_PREFIX = '1';
+const PLAIN_KEY_PREFIX = '0';
+
 export function normalizeTyped(value, { foldDiacritics = false } = {}) {
   const text = String(value ?? '');
-  const key = foldDiacritics ? `${text}\0fold` : text;
+  const key = foldDiacritics ? FOLDED_KEY_PREFIX + text : PLAIN_KEY_PREFIX + text;
   const cached = normalizeTypedCache.get(key);
   if (cached !== undefined) return cached;
   let result = text.normalize('NFC').trim().replace(/\s+/g, ' ');

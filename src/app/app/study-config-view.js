@@ -16,7 +16,7 @@ import { STATES } from '../core/constants.js';
 import { escapeHtml } from '../core/state-and-storage.js';
 import { CEFR_LABELS, CEFR_LABELS_EN, CEFR_SELECTOR_OPTIONS, CEFR_UNCLASSIFIED, filterPhrasesByCefr, filterVocabularyByCefr, saveCefrSelection, selectedCefrLevels, toggleCefrLevel } from '../domain/cefr.js';
 import { EXERCISE_ORDER, EXERCISE_SHORT_LABELS, EXERCISE_TYPES, MATCH_PAIRS_PER_BOARD, SESSION_SIZES, STUDY_GROUP_LABELS, STUDY_GROUP_ORDER } from '../domain/study-config.js';
-import { buildExercisePlan, countStudyGroups, exercisePoolAvailability, selectPrioritySession, studyGroupCandidates } from '../domain/study-plan.js';
+import { buildExercisePlan, countStudyGroups, enabledStudyGroups, exercisePoolAvailability, selectPrioritySession, studyGroupCandidates } from '../domain/study-plan.js';
 import { formatClock, sessionTimeLimit } from '../domain/timer-and-progress.js';
 import { formatCount } from '../i18n/english-ui.js';
 import { sanitizeStudyConfig, saveStudyConfig } from '../storage/study-settings.js';
@@ -26,21 +26,18 @@ export function createStudyConfigView({ storage, state, data, actions }) {
 
   function priorityPool(poolIds = null) {
     const config = state.studyConfig;
-    const base = selectPrioritySession(data.cefrDeck(), state.progress, {
-      groups: config.groups,
-      focus: config.focus,
-      size: 1,
-      poolIds
-    });
-    // Size 1 keeps the counting cheap; the full union is what the interface
-    // reports as eligible, so it is counted from the same buckets.
+    // The enabled groups are a four-item answer. They used to be learned by
+    // starting a whole priority session — a full scan of the deck — and reading
+    // its result, on every redraw of the study panel.
+    const enabled = enabledStudyGroups(config.groups);
+    // The full union is what the interface reports as eligible, so it is
+    // counted from the same buckets the session draws from.
     const buckets = studyGroupCandidates(data.cefrDeck(), state.progress);
     if (poolIds) {
       for (const group of STUDY_GROUP_ORDER) {
         buckets[group] = buckets[group].filter(item => poolIds.has(item.progress.id));
       }
     }
-    const enabled = base.groups;
     // Counts describe the current filter: a group that is switched off reports no
     // eligible words, so the panel can never promise words a session will not use.
     const activeBuckets = {};

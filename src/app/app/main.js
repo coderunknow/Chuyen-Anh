@@ -1,8 +1,8 @@
 import { sessionModeLabel, stateLabel } from '../core/constants.js';
-import { escapeHtml, memorySafeStorage, VALID_STATES } from '../core/state-and-storage.js';
+import { escapeHtml, memorySafeStorage } from '../core/state-and-storage.js';
 import { cefrSelectionSignature, countSensesByCefr, countVocabularyByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
 import { buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, recordPhraseAttempt, savePhraseProgress, selectPhraseSession } from '../domain/phrases.js';
-import { isDue } from '../domain/scheduler.js';
+import { createPoolStatsCache } from '../domain/pool-stats.js';
 import { shouldPrewarmSearchIndex } from '../domain/search.js';
 import { STUDY_SCOPES } from '../domain/study-config.js';
 import { meaningConcealed } from '../domain/study-plan.js';
@@ -441,7 +441,7 @@ export async function createApp(root) {
       get telemetryLog() { return telemetryLog; }
     },
     data: {
-      deck, archivedIds, familyHeadOf, phrases, root,
+      deck, archivedIds, familyHeadOf, phrases, root, vocabulary,
       get loaded() { return loaded; }
     },
     format: {
@@ -598,45 +598,22 @@ export async function createApp(root) {
   // the same instant. Nothing is allocated per record — the previous version
   // copied every matching record into a `visible` object and walked it again
   // inside calculateStats, so a redraw paid that cost once per caller.
-  // The memo is keyed on the id-set identity (studyPoolIds() returns one Set
-  // while the CEFR selection is unchanged), the progress object identity
-  // (import, reset and cross-tab reload rebind it) and the progress
-  // generation (every graded answer and match resolution bumps it), so a
-  // repeated call inside one redraw is a cache hit and a changed record is
-  // never served stale. The returned object is shared and read-only by
-  // contract: consumers read it, never mutate it.
-  let statsMemo = null;
-  let memoPoolIds = null;
-  let memoProgress = null;
-  let memoGeneration = -1;
+  //
+  // The walk and its memo live in domain/pool-stats.js, so they can be tested
+  // as behaviour instead of as source text. Three things changed with the move:
+  //   * the walk follows the pool (about 3,020 ids) instead of every stored
+  //     record (8,112), and allocates nothing: `Object.entries(progress)` built
+  //     one two-element array per stored record on every redraw;
+  //   * the memo keeps one entry per pool, so the deck-wide figures and the
+  //     study-pool figures no longer evict each other inside one redraw;
+  //   * the memo expires with the minute, because due-ness is a function of the
+  //     clock: a card that becomes due while the tab stays open was reported as
+  //     "not due" until the learner answered something else.
+  // The returned object is shared and read-only by contract: consumers read it,
+  // never mutate it.
+  const poolStatsCache = createPoolStatsCache();
   function poolStats(poolIds) {
-    if (statsMemo !== null
-      && memoPoolIds === poolIds
-      && memoProgress === progress
-      && memoGeneration === progressGeneration) {
-      return statsMemo;
-    }
-    const now = Date.now();
-    const stats = { total: 0, new: 0, learning: 0, weak: 0, review: 0, mastered: 0, due: 0, correct: 0, wrong: 0 };
-    for (const [id, record] of Object.entries(progress)) {
-      if (!poolIds.has(id)) continue;
-      if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
-      stats.total += 1;
-      const state = record.state;
-      if (VALID_STATES.has(state)) stats[state] += 1;
-      if (Number.isFinite(record.correctCount) && record.correctCount > 0) stats.correct += record.correctCount;
-      if (Number.isFinite(record.wrongCount) && record.wrongCount > 0) stats.wrong += record.wrongCount;
-      if (isDue(record, now)) stats.due += 1;
-    }
-    stats.accuracy = stats.correct + stats.wrong
-      ? Math.round(stats.correct / (stats.correct + stats.wrong) * 100)
-      : 0;
-    stats.learned = stats.total - stats.new;
-    statsMemo = stats;
-    memoPoolIds = poolIds;
-    memoProgress = progress;
-    memoGeneration = progressGeneration;
-    return stats;
+    return poolStatsCache(poolIds, progress, progressGeneration);
   }
   function stats() { return poolStats(deckIds); }
 
@@ -659,7 +636,11 @@ export async function createApp(root) {
     const pool = cefrDeck();
     if (studyPoolDeck !== pool) {
       studyPoolDeck = pool;
-      studyPoolCache = new Set(pool.map(entry => entry.id));
+      // Filled with a loop: `pool.map(entry => entry.id)` allocated an array of
+      // every pool id (about 3,020 strings) before the Set ever saw it.
+      const ids = new Set();
+      for (const entry of pool) ids.add(entry.id);
+      studyPoolCache = ids;
     }
     return studyPoolCache;
   }
