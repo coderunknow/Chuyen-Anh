@@ -28,8 +28,8 @@ failed — so they mirror it clause by clause, and
 shipped deck: for all 8,852 rows × 8 exercise types = 70,816 pairs, the
 report says "blocked" if and only if the planner does.
 
-`index.html` is 15,487,448 → 15,505,260 bytes (+17,812, including the new
-module, its comments and the corrective follow-up below). The shipped
+`index.html` is 15,487,448 → 15,506,207 bytes (+18,759, including the new
+module, its comments and the corrective follow-ups below). The shipped
 behaviour is otherwise unchanged.
 
 **The corrective follow-up.** Three defects in the first cut of this feature
@@ -41,12 +41,33 @@ recording because each one made the diagnostic say something false:
    exercise", which is a different and wrong diagnosis. The planner now
    records the reason it dropped a word, and the report shows that
    reason instead of guessing one.
-2. The exercise label inside the reason was parenthesised *after* being
-   translated, so English pages showed the Vietnamese string `(Điền câu)`.
-   Each label is now translated before it is joined.
+2. The parenthesised exercise label was **translated as a whole**: the
+   Vietnamese labels were joined into `(Điền câu)`, and that entire string
+   was then offered to the shell's translation pass — which has no entry
+   for it — so the English page kept the Vietnamese text. Each label is
+   now translated individually, before it is joined and parenthesised.
 3. The availability groups listed every exercise type under the reason
    that applied to only some of them. A group now lists only the types
    whose actual failure reason matches the reason being shown.
+
+**A second corrective follow-up**, from a third review round, found three
+more statements the diagnostic could make falsely:
+
+4. The planner's board-space fallback blamed **every** leftover word on
+   the board. A word the matching board can never use — a blank gloss, or
+   a gloss that repeats the headword — was told "no matching-board space
+   left", which is false: the board was never its problem. Only a word
+   that *could* have been matched is blamed on the board now; the rest
+   keep the per-word failure, so the report names the requirement that
+   actually failed ("the gloss repeats the word").
+5. The note's heading said the words "have no usable exercise", but the
+   groups mix two kinds of drop — a word with no usable exercise, and a
+   word the board had no room for. For the second kind the exercise type
+   *is* usable, so the heading was false. It is neutral now: "these
+   eligible words were left out of this session", in both languages.
+6. The exercise label was being described in the wrong order in the
+   notes above; the parenthesised string was translated **as a whole**,
+   which is why `(Điền câu)` survived on an English page.
 
 ## Earlier in this branch — the study pool is built once per CEFR selection: −45% rendered interface-switch latency, and the exercise planner and the question generator now share one candidate rule
 

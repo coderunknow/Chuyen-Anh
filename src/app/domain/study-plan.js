@@ -355,8 +355,18 @@ export function buildExercisePlan(items, {
     }
     // Words still queued when the loop ended never found a board: the session
     // ran out of board space, or too few words remained for a whole board.
+    //
+    // Only a word that COULD have been matched is blamed on the board. A word
+    // the matching board can never use -- a blank gloss, or a gloss that
+    // repeats the headword -- would be told "no matching-board space left",
+    // which is false: the board was never the problem. Such a word keeps the
+    // ordinary per-word availability failure, and the report explains the
+    // requirement that actually failed.
     for (const item of queue) {
-      if (!boardFailure.has(item)) boardFailure.set(item, 'no-board-space');
+      if (boardFailure.has(item)) continue;
+      if (exerciseAvailability(EXERCISE_TYPES.MATCH, item, vocabulary)) {
+        boardFailure.set(item, 'no-board-space');
+      }
     }
   }
   singles.push(...queue);

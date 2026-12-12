@@ -494,7 +494,7 @@
       ],
       "interpolations": [
         "escapeHtml(cefrEmptyMessage())",
-        "escapeHtml(isEnglish() ? 'These eligible words have no usable exercise right now:' : 'Các từ đủ điều kiện sau chưa có dạng bài dùng được:')",
+        "escapeHtml(isEnglish() ? 'These eligible words were left out of this session:' : 'Các từ đủ điều kiện sau không vào phiên này:')",
         "escapeHtml(formatCount(group.count))",
         "escapeHtml(isEnglish() ? 'word(s) — ' : 'từ — ')",
         "escapeHtml(availabilityReasonLabel(group.reason, state.language))",

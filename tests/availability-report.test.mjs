@@ -257,3 +257,30 @@ test('the reason codes do not leak the vocabulary into the report', () => {
     assert.deepEqual(Object.keys(failure).sort(), ['reason', 'type']);
   }
 });
+
+// CodeRabbit, third round: the board-space fallback in the planner blamed
+// EVERY leftover word on the board. A word the matching board can never use
+// -- a blank gloss, or a gloss that repeats the headword -- was reported as
+// "no matching-board space left", which is false: the board was never its
+// problem. Such a word must keep the ordinary per-word failure so the report
+// names the requirement that actually failed.
+test('a word the matching board can never use is not blamed on board space', () => {
+  const word = { id: 'm1', word: 'zzzq', pos: 'n', meaning: 'zzzq', examples: [] };
+  const words = [word];
+  const items = [{ vocab: word, progress: { id: word.id, state: 'new' } }];
+  const plan = buildExercisePlan(items, {
+    exercises: { mc_en_vi: false, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: false, match: true, flashcard: false },
+    vocabulary: words
+  });
+  assert.equal(plan.dropped.length, 1, 'the word is dropped');
+  assert.equal(plan.dropped[0].reason, 'no-enabled-exercise',
+    `the drop is a per-word availability failure, not a board failure: ${plan.dropped[0].reason}`);
+  assert.equal(plan.dropped[0].exercise, null,
+    'no exercise type is named, because the failure is not about one');
+  // And the report names the REAL reason: the gloss repeats the headword.
+  const summary = summarizeAvailability(plan.dropped, words, [EXERCISE_TYPES.MATCH]);
+  assert.ok(summary.some(group => group.reason === AVAILABILITY_REASONS.GLOSS_IS_THE_WORD),
+    `the real reason is reported: ${JSON.stringify(summary)}`);
+  assert.ok(!summary.some(group => group.reason === PLANNER_REASONS.NO_BOARD_SPACE),
+    'the word is not blamed on board space');
+});

@@ -232,10 +232,17 @@ export function createStudyConfigView({ storage, state, data, actions }) {
       };
     }
     // WHY THESE WORDS ARE OUT. The planner drops a word when no enabled
-    // exercise can be built for it. Saying only the count leaves the learner
-    // with nothing to act on, so the summary names the missing requirement,
-    // grouped: "3 words need an example sentence" is a data problem the
-    // learner can see; "3 words have no exercise type" is not.
+    // exercise can be built for it, and it also drops a word that could have
+    // been matched but did not get a board. Saying only the count leaves the
+    // learner with nothing to act on, so the summary names the missing
+    // requirement, grouped: "3 words need an example sentence" is a data
+    // problem the learner can see; "3 words have no exercise type" is not.
+    //
+    // The heading is deliberately neutral. The groups below mix two kinds of
+    // drop -- a word with no usable exercise, and a word the board had no
+    // room for -- so a heading that said "no usable exercise" would be false
+    // for the second kind, where the exercise type IS usable. Each line
+    // names its own reason instead.
     //
     // The reason is computed from the same rules the planner used, so the
     // explanation cannot disagree with the drop.
@@ -246,8 +253,8 @@ export function createStudyConfigView({ storage, state, data, actions }) {
     );
     const blockedNote = blockedGroups.length
       ? `<div class="priority-blocked" role="note"><span>${escapeHtml(isEnglish()
-        ? 'These eligible words have no usable exercise right now:'
-        : 'Các từ đủ điều kiện sau chưa có dạng bài dùng được:')}</span><ul>${blockedGroups.map(group => {
+        ? 'These eligible words were left out of this session:'
+        : 'Các từ đủ điều kiện sau không vào phiên này:')}</span><ul>${blockedGroups.map(group => {
         // Each label is translated on its own, BEFORE the join and the
         // parentheses. The shell localises a text node as a whole, so a node
         // reading "(Điền câu)" has no dictionary entry and the Vietnamese

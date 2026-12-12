@@ -7,55 +7,55 @@
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 20.05,
-      "after": 20
+      "before": 19.88,
+      "after": 20.08
     },
     "parseMs": {
-      "before": 67.62,
-      "after": 69.57
+      "before": 64.63,
+      "after": 65.81
     },
     "bootMs": {
-      "before": 123.78,
-      "after": 114.19
+      "before": 113.22,
+      "after": 107.86
     }
   },
   "payload": {
     "beforeVocabBytes": 2920195,
     "afterVocabBytes": 2920195,
     "beforePageBytes": 15472445,
-    "afterPageBytes": 15505260,
+    "afterPageBytes": 15506207,
     "vocabBytesRemoved": 0,
-    "pageBytesRemoved": -32815,
+    "pageBytesRemoved": -33762,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 213.1,
-    "meanMs": 214.95,
-    "sdMs": 21.67,
-    "p95Ms": 262.73,
-    "minMs": 187.89,
-    "maxMs": 273.22,
+    "medianMs": 199.68,
+    "meanMs": 202.17,
+    "sdMs": 11.35,
+    "p95Ms": 229.81,
+    "minMs": 187.35,
+    "maxMs": 230.39,
     "ci95Ms": [
-      203.54,
-      222.66
+      194.68,
+      204.69
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 205.67,
-    "meanMs": 209.7,
-    "sdMs": 21.45,
-    "p95Ms": 253.79,
-    "minMs": 181.91,
-    "maxMs": 275.1,
+    "medianMs": 195.13,
+    "meanMs": 198.02,
+    "sdMs": 11.53,
+    "p95Ms": 220.01,
+    "minMs": 183.12,
+    "maxMs": 234.03,
     "ci95Ms": [
-      196.2,
-      215.14
+      190.04,
+      200.21
     ]
   },
-  "medianShiftPct": -3.49,
+  "medianShiftPct": -2.28,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",

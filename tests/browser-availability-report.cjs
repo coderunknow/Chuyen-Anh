@@ -102,7 +102,7 @@ async function main() {
     await page.locator('#priority-details summary').first().click().catch(() => {});
     await page.waitForSelector('#priority-summary', { timeout: 15_000 });
     const englishText = await page.locator('.priority-blocked').first().innerText().catch(() => '');
-    assert.ok(/These eligible words have no usable exercise right now/.test(englishText),
+    assert.ok(/These eligible words were left out of this session/.test(englishText),
       `the diagnostic is in the interface language: ${JSON.stringify(englishText)}`);
     assert.ok(/no example sentence/.test(englishText),
       `the reason is in the interface language: ${JSON.stringify(englishText)}`);
