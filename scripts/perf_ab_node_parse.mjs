@@ -92,28 +92,16 @@ try {
   await rm(dir, { recursive: true, force: true });
 }
 
-function stats(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const at = (q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))))];
-  const mean = sorted.reduce((a, b) => a + b, 0) / sorted.length;
-  const sd = Math.sqrt(sorted.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, sorted.length - 1));
-  // 95% CI of the median via the normal approximation to the sampling distribution of the median:
-  // 1.2533 * sd / sqrt(n). Good enough at n >= 21 to tell a real 5% shift from run-to-run noise.
-  const halfWidth = 1.2533 * sd / Math.sqrt(sorted.length);
-  return {
-    n: sorted.length,
-    medianMs: round(at(0.5)),
-    meanMs: round(mean),
-    sdMs: round(sd),
-    p95Ms: round(at(0.95)),
-    ci95Ms: [round(at(0.5) - halfWidth), round(at(0.5) + halfWidth)],
-  };
-}
+// The statistics live in scripts/ab-stats.mjs: four harnesses used to carry their own copy and
+// the same two defects (a one-standard-error band labelled as a 95% interval, and the upper of
+// the two middle values as the median of an even sample) were in every copy.
+const { stats, separated } = await import('./ab-stats.mjs');
 function round(v) { return Math.round(v * 100) / 100; }
 
 const before = stats(times.before);
 const after = stats(times.after);
 const medianShiftPct = round((after.medianMs / before.medianMs - 1) * 100);
+const isSeparated = separated(before, after);
 // The CIs overlap -> the difference is not separable from noise at this sample size.
 //
 // The interval test is built for a 5% effect, which is what this harness is used to decide. It is
@@ -122,7 +110,6 @@ const medianShiftPct = round((after.medianMs / before.medianMs - 1) * 100);
 // and then (measured: 1 run in 12 under CPU contention). A caller that needs "these are the same"
 // must not read an overlapping pair as proof of it, and a caller running this in CI must not assert
 // on it - the exit status is 0 for a measurement and always will be.
-const separated = after.ci95Ms[0] > before.ci95Ms[1] || after.ci95Ms[1] < before.ci95Ms[0];
 const summary = {
   files,
   samplesPerSide: SAMPLES,
@@ -130,8 +117,8 @@ const summary = {
   before,
   after,
   medianShiftPct,
-  distinguishableFromNoise: separated,
-  reading: separated
+  distinguishableFromNoise: isSeparated,
+  reading: isSeparated
     ? `the two 95% intervals do not overlap; the ${medianShiftPct >= 0 ? 'increase' : 'decrease'} is measurable`
     : 'the two 95% intervals overlap; this sample size does not separate the change from noise',
   scope: 'Node cold parse + evaluate of the app module; no browser, no layout',

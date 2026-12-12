@@ -1,6 +1,6 @@
 {
   "protocolVersion": 1,
-  "generatedAt": "2026-12-12T04:26:06.490Z",
+  "generatedAt": "2026-12-12T05:24:10.889Z",
   "trees": {
     "before": "/tmp/chuyen-baseline",
     "after": "/home/user/Chuyen-Anh"
@@ -23,31 +23,31 @@
   },
   "before": {
     "n": 21,
-    "medianMs": 51.682,
-    "meanMs": 54.08,
-    "sdMs": 6.013,
-    "p95Ms": 67.881,
-    "minMs": 48.958,
-    "maxMs": 71.254,
+    "medianMs": 50.64,
+    "meanMs": 51.44,
+    "sdMs": 3.62,
+    "p95Ms": 57.44,
+    "minMs": 46.84,
+    "maxMs": 58.63,
     "ci95Ms": [
-      50.037,
-      53.326
+      48.71,
+      52.58
     ]
   },
   "after": {
     "n": 21,
-    "medianMs": 15.994,
-    "meanMs": 16.161,
-    "sdMs": 2.723,
-    "p95Ms": 20.197,
-    "minMs": 13.265,
-    "maxMs": 22.644,
+    "medianMs": 16.36,
+    "meanMs": 16.58,
+    "sdMs": 2.46,
+    "p95Ms": 20.79,
+    "minMs": 13.1,
+    "maxMs": 22.18,
     "ci95Ms": [
-      15.249,
-      16.739
+      15.04,
+      17.68
     ]
   },
-  "medianShiftPct": -69.1,
+  "medianShiftPct": -67.7,
   "distinguishableFromNoise": true,
-  "reading": "the two 95% intervals do not overlap; the decrease of 69.1% is measurable at this sample size"
+  "reading": "the two 95% intervals do not overlap; the decrease of 67.7% is measurable at this sample size"
 }

@@ -93,14 +93,29 @@ const { VALID_STATES } = await import(app('core/state-and-storage.js'));
 // The pool statistics. A tree that predates the module ships the walk inside
 // createApp; the copy below is that implementation, and the artifact records
 // which side used it.
+//
+// The fallback is for an ABSENT module only. A bare catch here would also
+// swallow a real error inside pool-stats.js -- a broken import, a bad
+// dependency, a throwing createPoolStatsCache() -- and then the benchmark
+// would silently measure the legacy walk on BOTH sides and still report a
+// comparison and a conclusion. Only the case "this tree predates the module"
+// may fall back; every other failure must fail the run.
 let poolStats;
 let poolStatsSource;
+const poolStatsUrl = app('domain/pool-stats.js');
 try {
-  const module = await import(app('domain/pool-stats.js'));
+  const module = await import(poolStatsUrl);
   const cache = module.createPoolStatsCache();
   poolStats = (poolIds, progress, generation) => cache(poolIds, progress, generation);
   poolStatsSource = 'domain/pool-stats.js';
-} catch {
+} catch (error) {
+  // A missing DEPENDENCY of pool-stats.js also reports ERR_MODULE_NOT_FOUND,
+  // and its message names pool-stats.js as the importer, so the message is no
+  // use here. Node puts the path of the module that could NOT be found in
+  // error.url; that is the precise test -- it is pool-stats.js itself, and
+  // not one of its imports.
+  const missingModule = error && (error.code === 'ERR_MODULE_NOT_FOUND' || error.code === 'ERR_UNKNOWN_FILE_EXTENSION');
+  if (!missingModule || error.url !== poolStatsUrl) throw error;
   const legacyMemo = { poolIds: null, progress: null, generation: -1, stats: null };
   poolStats = (poolIds, progress, generation) => {
     if (legacyMemo.stats !== null
@@ -214,27 +229,11 @@ console.log(JSON.stringify({
 }));
 `;
 
-function stats(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const at = quantile => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(quantile * (sorted.length - 1))))];
-  const mean = sorted.reduce((sum, value) => sum + value, 0) / sorted.length;
-  const sd = Math.sqrt(sorted.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, sorted.length - 1));
-  // 95% CI of the median through the normal approximation of the sampling
-  // distribution of the median: 1.2533 * sd / sqrt(n). At n >= 15 this tells a
-  // 5% shift from run-to-run noise.
-  const halfWidth = 1.2533 * sd / Math.sqrt(sorted.length);
-  const round = value => Math.round(value * 1000) / 1000;
-  return {
-    n: sorted.length,
-    medianMs: round(at(0.5)),
-    meanMs: round(mean),
-    sdMs: round(sd),
-    p95Ms: round(at(0.95)),
-    minMs: round(sorted[0]),
-    maxMs: round(sorted[sorted.length - 1]),
-    ci95Ms: [round(at(0.5) - halfWidth), round(at(0.5) + halfWidth)]
-  };
-}
+// The statistics live in scripts/ab-stats.mjs: four harnesses used to carry their own copy and
+// the same two defects (a one-standard-error band labelled as a 95% interval, and the upper of
+// the two middle values as the median of an even sample) were in every copy. The child process
+// computes its own per-sample median with the same rule, so the two agree.
+const { stats, separated } = await import('./ab-stats.mjs');
 
 const dir = await mkdtemp(join(tmpdir(), 'ab-redraw-'));
 const childPath = join(dir, 'sample.mjs');
@@ -273,7 +272,7 @@ try {
 const before = stats(times.before);
 const after = stats(times.after);
 const medianShiftPct = Math.round((after.medianMs / before.medianMs - 1) * 1000) / 10;
-const separated = after.ci95Ms[0] > before.ci95Ms[1] || after.ci95Ms[1] < before.ci95Ms[0];
+const isSeparated = separated(before, after);
 const summary = {
   protocolVersion: 1,
   generatedAt: new Date().toISOString(),
@@ -289,8 +288,8 @@ const summary = {
   before,
   after,
   medianShiftPct,
-  distinguishableFromNoise: separated,
-  reading: separated
+  distinguishableFromNoise: isSeparated,
+  reading: isSeparated
     ? `the two 95% intervals do not overlap; the ${medianShiftPct >= 0 ? 'increase' : 'decrease'} of ${Math.abs(medianShiftPct)}% is measurable at this sample size`
     : 'the two 95% intervals overlap; this sample size does not separate the change from noise'
 };

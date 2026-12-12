@@ -249,7 +249,7 @@ jobs:
           npm install --no-save --prefix "$RUNNER_TEMP/scanner-yaml" yaml@2.9.1
           export NODE_PATH="$RUNNER_TEMP/scanner-yaml/node_modules"
           node scripts/shard_browser_suite.mjs --check
-          node --test tests/shard-browser-suite.test.mjs tests/fresh-world-failure.test.cjs tests/workflow-injection-scan.test.mjs tests/def04-install-log.test.mjs tests/heap-snapshot-diff.test.mjs tests/perf-ab-node-parse.test.mjs tests/perf-ab-page-boot.test.mjs tests/perf-ab-render-latency.test.mjs tests/i18n-translation-cache.test.mjs
+          node --test tests/shard-browser-suite.test.mjs tests/fresh-world-failure.test.cjs tests/workflow-injection-scan.test.mjs tests/def04-install-log.test.mjs tests/heap-snapshot-diff.test.mjs tests/perf-ab-node-parse.test.mjs tests/perf-ab-page-boot.test.mjs tests/perf-ab-render-latency.test.mjs tests/perf-ab-stats.test.mjs tests/i18n-translation-cache.test.mjs
 
       # rc5/rc8: the ingestion endpoint is the only server-side code in the project,
       # so its contract (origins, size limits, stored fields, status codes, fail-closed salt)

@@ -23,7 +23,7 @@ const url = rel => pathToFileURL(path.join(APP, rel)).href;
 const { createSettingsView } = await import(url('app/settings-view.js'));
 const { escapeHtml } = await import(url('core/state-and-storage.js'));
 const { APP_VERSION } = await import(url('core/constants.js'));
-const { formatCount } = await import(url('i18n/english-ui.js'));
+const { formatCount, translateUiText } = await import(url('i18n/english-ui.js'));
 const {
   TELEMETRY_RETENTION_DAYS, TELEMETRY_MAX_EVENTS, appendTelemetryEvent, telemetryConsentDecision
 } = await import(url('services/telemetry.js'));
@@ -344,6 +344,22 @@ test('flagged words: a word outside the study deck is still listed and can be un
     'the row says the word is archived, so the learner knows it is not studied');
   assert.ok(container.innerHTML.includes(`Học từ khó (${formatCount(1)})`),
     'the counter and the list agree');
+});
+
+test('flagged words: the archived pill explains itself in the interface language', () => {
+  // The pill's title is a Vietnamese sentence, and the interface can be English. The shell
+  // translates title attributes, so an English learner would otherwise see a Vietnamese
+  // tooltip on an English page ("Archived" in English, its explanation in Vietnamese).
+  const { container } = render({ state: { flagged: new Set([ARCHIVED_ID]) } });
+  const title = /title="([^"]*)"/.exec(container.innerHTML);
+  assert.ok(title, 'the archived pill carries a title');
+  const english = translateUiText(title[1], 'en');
+  assert.notEqual(english, title[1],
+    'the archived tooltip has an English translation, so the English page is not half Vietnamese');
+  assert.match(english, /^This word is outside the focus deck/,
+    'the translation explains the same thing as the Vietnamese title');
+  assert.equal(translateUiText(title[1], 'vi'), title[1],
+    'the Vietnamese interface keeps the Vietnamese wording');
 });
 
 test('flagged words: a hostile word prints as text and never becomes an element', () => {
