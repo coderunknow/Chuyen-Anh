@@ -500,7 +500,7 @@
         "escapeHtml(availabilityReasonLabel(group.reason, state.language))",
         "escapeHtml(types)",
         "types ? ` <small>(${escapeHtml(types)})</small>` : ''",
-        "blockedGroups.map(group => { const types = group.types .map(type => EXERCISE_SHORT_LABELS[type]) .filter(Boolean) .join(', '); return `<li>${escapeHtml(formatCount(group.count))} ${escapeHtml(isEnglish() ? 'word(s) — ' : 'từ — ')}${escapeHtml(availabilityReasonLabel(group.reason, state.language))}${types ? ` <small>(${escapeHtml(types)})</small>` : ''}</li>`; }).join('')",
+        "blockedGroups.map(group => { // Each label is translated on its own, BEFORE the join and the // parentheses. The shell localises a text node as a whole, so a node // reading \"(Điền câu)\" has no dictionary entry and the Vietnamese // label survives on an English page. const types = group.types .map(type => translateUiText(EXERCISE_SHORT_LABELS[type], state.language)) .filter(Boolean) .join(', '); return `<li>${escapeHtml(formatCount(group.count))} ${escapeHtml(isEnglish() ? 'word(s) — ' : 'từ — ')}${escapeHtml(availabilityReasonLabel(group.reason, state.language))}${types ? ` <small>(${escapeHtml(types)})</small>` : ''}</li>`; }).join('')",
         "plan.dropped.length",
         "blockedNote",
         "eligible",

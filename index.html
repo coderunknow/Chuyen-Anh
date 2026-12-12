@@ -3345,7 +3345,9 @@ export const AVAILABILITY_REASON_LABELS = Object.freeze({
     'no-distractor': 'không có đáp án nhiễu',
     'not-enough-distractors': 'không đủ 3 đáp án nhiễu',
     'not-typable': 'từ không gõ được',
-    'no-cloze-example': 'thiếu câu ví dụ'
+    'no-cloze-example': 'thiếu câu ví dụ',
+    'no-board-space': 'hết chỗ cho bảng nối cặp',
+    'duplicate-board-pair': 'nghĩa trùng với một thẻ trong bảng nối cặp'
   },
   en: {
     'no-meaning': 'no gloss',
@@ -3354,7 +3356,9 @@ export const AVAILABILITY_REASON_LABELS = Object.freeze({
     'no-distractor': 'no distractor available',
     'not-enough-distractors': 'fewer than three distractors',
     'not-typable': 'the headword cannot be typed',
-    'no-cloze-example': 'no example sentence'
+    'no-cloze-example': 'no example sentence',
+    'no-board-space': 'no matching-board space left',
+    'duplicate-board-pair': 'the gloss duplicates a tile on the matching board'
   }
 });
 
@@ -6004,6 +6008,19 @@ export function buildExercisePlan(items, {
   const dropped = [];
   const queue = [...list];
 
+  // WHY A WORD DID NOT GET A BOARD. A word can be left out of a matching
+  // board for reasons the per-word availability check cannot see: the board
+  // was full, the session had no board space left, or the word's gloss
+  // duplicates one already on the board (the board would be ambiguous). The
+  // word itself is fine -- it CAN be matched -- so the drop must not be
+  // reported as "no exercise type fits", which would be false.
+  //
+  // The reason is recorded only when the word could have been matched
+  // (`exerciseAvailability` for MATCH holds). When the word cannot be
+  // matched at all, the drop stays a per-word availability failure and the
+  // availability report explains it properly.
+  const boardFailure = new Map();
+
   if (enabled.includes(EXERCISE_TYPES.MATCH)) {
     const maxBoards = list.length >= boardSize
       ? Math.max(1, Math.min(Math.floor(list.length / boardSize), Math.floor(list.length / (boardSize * 2))))
@@ -6025,13 +6042,21 @@ export function buildExercisePlan(items, {
         // The board prints each gloss with its own headword masked out, so
         // distinctness is judged on the text the learner will actually see.
         const meaningKey = normalize(entry ? maskAnswerInPrompt(entry.meaning, entry.word) : '');
+        const canMatch = exerciseAvailability(EXERCISE_TYPES.MATCH, item, vocabulary);
         if (group.length < boardSize
           && wordKey && meaningKey && !usedWords.has(wordKey) && !usedMeanings.has(meaningKey)
-          && exerciseAvailability(EXERCISE_TYPES.MATCH, item, vocabulary)) {
+          && canMatch) {
           group.push(item);
           usedWords.add(wordKey);
           usedMeanings.add(meaningKey);
         } else {
+          if (canMatch) {
+            // A full board is reported before a duplicate, because a full
+            // board is the more accurate description of a word that was
+            // never considered for a slot.
+            if (group.length >= boardSize) boardFailure.set(item, 'no-board-space');
+            else boardFailure.set(item, 'duplicate-board-pair');
+          }
           rest.push(item);
         }
       }
@@ -6039,6 +6064,11 @@ export function buildExercisePlan(items, {
       boards.push({ type: EXERCISE_TYPES.MATCH, items: group });
       queue.length = 0;
       queue.push(...rest);
+    }
+    // Words still queued when the loop ended never found a board: the session
+    // ran out of board space, or too few words remained for a whole board.
+    for (const item of queue) {
+      if (!boardFailure.has(item)) boardFailure.set(item, 'no-board-space');
     }
   }
   singles.push(...queue);
@@ -6054,11 +6084,17 @@ export function buildExercisePlan(items, {
       // The entry travels with the drop so the interface can say WHICH
       // requirement failed, not only that one did. `entry` is the vocabulary
       // row; `item.vocab` is the same row under the name the planner uses.
+      // A board reason, when there is one, is the accurate description: the
+      // word could have been matched, it simply did not get a board. Without
+      // it the summary would claim the word supports no exercise at all,
+      // which is false.
+      const boardReason = boardFailure.get(item);
       dropped.push({
         id: item?.progress?.id,
         word: item?.vocab?.word,
         entry: item?.vocab || item,
-        reason: 'no-enabled-exercise'
+        reason: boardReason || 'no-enabled-exercise',
+        exercise: boardReason ? EXERCISE_TYPES.MATCH : null
       });
       continue;
     }
@@ -6135,6 +6171,16 @@ export const AVAILABILITY_REASONS = Object.freeze({
   NOT_ENOUGH_DISTRACTORS: 'not-enough-distractors',
   NOT_TYPABLE: 'not-typable',
   NO_CLOZE_EXAMPLE: 'no-cloze-example'
+});
+
+// The reasons the PLANNER records, which are not per-word availability
+// failures. A word that could have been matched but did not get a board is
+// not a word that "no exercise type fits" -- the per-word check cannot see
+// board space or board distinctness, so it would report the word as
+// available and the summary would have nothing to say about it.
+export const PLANNER_REASONS = Object.freeze({
+  NO_BOARD_SPACE: 'no-board-space',
+  DUPLICATE_BOARD_PAIR: 'duplicate-board-pair'
 });
 
 // Why one exercise type cannot be built for one entry, or null when it can.
@@ -6247,15 +6293,39 @@ export function availabilityReport(entry, vocabulary = [], enabled = []) {
 export function summarizeAvailability(dropped = [], vocabulary = [], enabled = []) {
   const groups = new Map();
   for (const item of dropped) {
+    // A planner reason is authoritative when it is one: the board allocator
+    // knows why the word did not get a board, and the per-word check cannot
+    // see that. The word is NOT unavailable, so it must not be reported as
+    // such -- but it IS out of the session, and the learner is told why.
+    const plannerReason = item?.reason;
+    if (plannerReason && plannerReason !== 'no-enabled-exercise') {
+      const types = item?.exercise ? [item.exercise] : [];
+      const group = groups.get(plannerReason);
+      if (group) {
+        group.count += 1;
+        for (const type of types) if (!group.types.includes(type)) group.types.push(type);
+      } else {
+        groups.set(plannerReason, { reason: plannerReason, count: 1, types: [...types] });
+      }
+      continue;
+    }
     // The planner's dropped list wraps the vocabulary row (`{ id, word, entry }`),
     // so the wrapper is unwrapped here. A bare row is accepted too, because
     // the function is useful on its own.
     const entry = item?.entry || item?.vocab || item;
     const report = availabilityReport(entry, vocabulary, enabled);
     if (report.code !== 'blocked') continue;
+    // Only the types that failed for THIS reason are listed. Listing every
+    // failing type would put "the headword cannot be typed" next to the
+    // cloze label, which failed for a different reason entirely.
+    const types = report.types.filter(failure => failure.reason === report.primary).map(failure => failure.type);
     const group = groups.get(report.primary);
-    if (group) group.count += 1;
-    else groups.set(report.primary, { reason: report.primary, count: 1, types: report.types.map(entry => entry.type) });
+    if (group) {
+      group.count += 1;
+      for (const type of types) if (!group.types.includes(type)) group.types.push(type);
+    } else {
+      groups.set(report.primary, { reason: report.primary, count: 1, types: [...types] });
+    }
   }
   return [...groups.values()].sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason));
 }
@@ -12378,8 +12448,12 @@ export function createStudyConfigView({ storage, state, data, actions }) {
       ? `<div class="priority-blocked" role="note"><span>${escapeHtml(isEnglish()
         ? 'These eligible words have no usable exercise right now:'
         : 'Các từ đủ điều kiện sau chưa có dạng bài dùng được:')}</span><ul>${blockedGroups.map(group => {
+        // Each label is translated on its own, BEFORE the join and the
+        // parentheses. The shell localises a text node as a whole, so a node
+        // reading "(Điền câu)" has no dictionary entry and the Vietnamese
+        // label survives on an English page.
         const types = group.types
-          .map(type => EXERCISE_SHORT_LABELS[type])
+          .map(type => translateUiText(EXERCISE_SHORT_LABELS[type], state.language))
           .filter(Boolean)
           .join(', ');
         return `<li>${escapeHtml(formatCount(group.count))} ${escapeHtml(isEnglish() ? 'word(s) — ' : 'từ — ')}${escapeHtml(availabilityReasonLabel(group.reason, state.language))}${types ? ` <small>(${escapeHtml(types)})</small>` : ''}</li>`;
@@ -14344,8 +14418,13 @@ export function createSessionFlow({ state, derived, actions }) {
       // about which or why.
       droppedWords: plan.dropped.map(item => ({
         word: item.word,
-        reason: availabilityReport(item.entry || item, actions.cefrDeck(),
-          EXERCISE_ORDER.filter(type => config.exercises?.[type] === true)).primary
+        // The planner's own reason wins when it has one: a word that could
+        // have been matched but did not get a board is not a word with no
+        // usable exercise, and saying so would be false.
+        reason: item.reason && item.reason !== 'no-enabled-exercise'
+          ? item.reason
+          : availabilityReport(item.entry || item, actions.cefrDeck(),
+            EXERCISE_ORDER.filter(type => config.exercises?.[type] === true)).primary
       })),
       poolCounts: selection.counts,
       focus: selection.focus,

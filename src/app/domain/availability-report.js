@@ -43,6 +43,16 @@ export const AVAILABILITY_REASONS = Object.freeze({
   NO_CLOZE_EXAMPLE: 'no-cloze-example'
 });
 
+// The reasons the PLANNER records, which are not per-word availability
+// failures. A word that could have been matched but did not get a board is
+// not a word that "no exercise type fits" -- the per-word check cannot see
+// board space or board distinctness, so it would report the word as
+// available and the summary would have nothing to say about it.
+export const PLANNER_REASONS = Object.freeze({
+  NO_BOARD_SPACE: 'no-board-space',
+  DUPLICATE_BOARD_PAIR: 'duplicate-board-pair'
+});
+
 // Why one exercise type cannot be built for one entry, or null when it can.
 //
 // The order of the checks matters only for which reason is reported when more
@@ -153,15 +163,39 @@ export function availabilityReport(entry, vocabulary = [], enabled = []) {
 export function summarizeAvailability(dropped = [], vocabulary = [], enabled = []) {
   const groups = new Map();
   for (const item of dropped) {
+    // A planner reason is authoritative when it is one: the board allocator
+    // knows why the word did not get a board, and the per-word check cannot
+    // see that. The word is NOT unavailable, so it must not be reported as
+    // such -- but it IS out of the session, and the learner is told why.
+    const plannerReason = item?.reason;
+    if (plannerReason && plannerReason !== 'no-enabled-exercise') {
+      const types = item?.exercise ? [item.exercise] : [];
+      const group = groups.get(plannerReason);
+      if (group) {
+        group.count += 1;
+        for (const type of types) if (!group.types.includes(type)) group.types.push(type);
+      } else {
+        groups.set(plannerReason, { reason: plannerReason, count: 1, types: [...types] });
+      }
+      continue;
+    }
     // The planner's dropped list wraps the vocabulary row (`{ id, word, entry }`),
     // so the wrapper is unwrapped here. A bare row is accepted too, because
     // the function is useful on its own.
     const entry = item?.entry || item?.vocab || item;
     const report = availabilityReport(entry, vocabulary, enabled);
     if (report.code !== 'blocked') continue;
+    // Only the types that failed for THIS reason are listed. Listing every
+    // failing type would put "the headword cannot be typed" next to the
+    // cloze label, which failed for a different reason entirely.
+    const types = report.types.filter(failure => failure.reason === report.primary).map(failure => failure.type);
     const group = groups.get(report.primary);
-    if (group) group.count += 1;
-    else groups.set(report.primary, { reason: report.primary, count: 1, types: report.types.map(entry => entry.type) });
+    if (group) {
+      group.count += 1;
+      for (const type of types) if (!group.types.includes(type)) group.types.push(type);
+    } else {
+      groups.set(report.primary, { reason: report.primary, count: 1, types: [...types] });
+    }
   }
   return [...groups.values()].sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason));
 }

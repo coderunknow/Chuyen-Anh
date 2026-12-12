@@ -296,6 +296,19 @@ export function buildExercisePlan(items, {
   const dropped = [];
   const queue = [...list];
 
+  // WHY A WORD DID NOT GET A BOARD. A word can be left out of a matching
+  // board for reasons the per-word availability check cannot see: the board
+  // was full, the session had no board space left, or the word's gloss
+  // duplicates one already on the board (the board would be ambiguous). The
+  // word itself is fine -- it CAN be matched -- so the drop must not be
+  // reported as "no exercise type fits", which would be false.
+  //
+  // The reason is recorded only when the word could have been matched
+  // (`exerciseAvailability` for MATCH holds). When the word cannot be
+  // matched at all, the drop stays a per-word availability failure and the
+  // availability report explains it properly.
+  const boardFailure = new Map();
+
   if (enabled.includes(EXERCISE_TYPES.MATCH)) {
     const maxBoards = list.length >= boardSize
       ? Math.max(1, Math.min(Math.floor(list.length / boardSize), Math.floor(list.length / (boardSize * 2))))
@@ -317,13 +330,21 @@ export function buildExercisePlan(items, {
         // The board prints each gloss with its own headword masked out, so
         // distinctness is judged on the text the learner will actually see.
         const meaningKey = normalize(entry ? maskAnswerInPrompt(entry.meaning, entry.word) : '');
+        const canMatch = exerciseAvailability(EXERCISE_TYPES.MATCH, item, vocabulary);
         if (group.length < boardSize
           && wordKey && meaningKey && !usedWords.has(wordKey) && !usedMeanings.has(meaningKey)
-          && exerciseAvailability(EXERCISE_TYPES.MATCH, item, vocabulary)) {
+          && canMatch) {
           group.push(item);
           usedWords.add(wordKey);
           usedMeanings.add(meaningKey);
         } else {
+          if (canMatch) {
+            // A full board is reported before a duplicate, because a full
+            // board is the more accurate description of a word that was
+            // never considered for a slot.
+            if (group.length >= boardSize) boardFailure.set(item, 'no-board-space');
+            else boardFailure.set(item, 'duplicate-board-pair');
+          }
           rest.push(item);
         }
       }
@@ -331,6 +352,11 @@ export function buildExercisePlan(items, {
       boards.push({ type: EXERCISE_TYPES.MATCH, items: group });
       queue.length = 0;
       queue.push(...rest);
+    }
+    // Words still queued when the loop ended never found a board: the session
+    // ran out of board space, or too few words remained for a whole board.
+    for (const item of queue) {
+      if (!boardFailure.has(item)) boardFailure.set(item, 'no-board-space');
     }
   }
   singles.push(...queue);
@@ -346,11 +372,17 @@ export function buildExercisePlan(items, {
       // The entry travels with the drop so the interface can say WHICH
       // requirement failed, not only that one did. `entry` is the vocabulary
       // row; `item.vocab` is the same row under the name the planner uses.
+      // A board reason, when there is one, is the accurate description: the
+      // word could have been matched, it simply did not get a board. Without
+      // it the summary would claim the word supports no exercise at all,
+      // which is false.
+      const boardReason = boardFailure.get(item);
       dropped.push({
         id: item?.progress?.id,
         word: item?.vocab?.word,
         entry: item?.vocab || item,
-        reason: 'no-enabled-exercise'
+        reason: boardReason || 'no-enabled-exercise',
+        exercise: boardReason ? EXERCISE_TYPES.MATCH : null
       });
       continue;
     }

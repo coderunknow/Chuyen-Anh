@@ -107,7 +107,15 @@ async function main() {
     assert.ok(/no example sentence/.test(englishText),
       `the reason is in the interface language: ${JSON.stringify(englishText)}`);
     assert.ok(!/thiếu câu ví dụ/.test(englishText),
-      `no Vietnamese text is left on the English page: ${JSON.stringify(englishText)}`);
+      `no Vietnamese reason text is left on the English page: ${JSON.stringify(englishText)}`);
+    // The exercise label is a SEPARATE text node, and the shell localises a
+    // node as a whole: a node reading "(Điền câu)" has no dictionary entry,
+    // so the Vietnamese label survives on the English page unless each label
+    // is translated before it is joined.
+    assert.ok(!/Điền câu/.test(englishText),
+      `no Vietnamese exercise label is left on the English page: ${JSON.stringify(englishText)}`);
+    assert.ok(/Fill sentence/.test(englishText),
+      `the exercise label is translated: ${JSON.stringify(englishText)}`);
 
     assert.deepEqual(pageErrors, [], `no page error: ${pageErrors.join(' | ')}`);
     console.log(`PASS: ${engineName} — the availability diagnostic reaches the shipped page in both languages`);

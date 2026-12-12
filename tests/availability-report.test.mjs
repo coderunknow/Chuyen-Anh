@@ -23,10 +23,12 @@ const { exerciseAvailability, exercisePoolAvailability } = await load('src/app/d
 const { EXERCISE_TYPES, EXERCISE_ORDER } = await load('src/app/domain/study-config.js');
 const {
   AVAILABILITY_REASONS,
+  PLANNER_REASONS,
   exerciseAvailabilityReason,
   availabilityReport,
   summarizeAvailability
 } = await load('src/app/domain/availability-report.js');
+const { buildExercisePlan } = await load('src/app/domain/study-plan.js');
 
 // The real deck: the data the app ships. The reasons are only meaningful
 // against real rows, because every requirement (a distractor, an example
@@ -150,6 +152,72 @@ test('the summary unwraps the planner\'s dropped wrapper', () => {
   assert.equal(summary.length, 1);
   assert.equal(summary[0].reason, AVAILABILITY_REASONS.NO_CLOZE_EXAMPLE,
     'the real reason is reported, not the wrapper\'s missing gloss');
+});
+
+// CodeRabbit, second round: with only MATCH enabled and 20 eligible words,
+// the planner builds two four-word boards and drops the other 12. Each of
+// those 12 PASSES the per-word MATCH check -- they were left out because a
+// board fills up, not because the word cannot be matched. The summary must
+// say so; saying "no exercise type fits" would be false.
+test('a word left out for board space is not reported as having no usable exercise', () => {
+  const words = Array.from({ length: 20 }, (_, i) => ({
+    id: `b${i}`, word: `word${i}`, pos: 'n', meaning: `nghia${i}`,
+    examples: [{ en: `An example for word${i}.`, vi: 'Mot vi du.' }]
+  }));
+  const items = words.map(entry => ({ vocab: entry, progress: { id: entry.id, state: 'new' } }));
+  const plan = buildExercisePlan(items, {
+    exercises: { mc_en_vi: false, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: false, match: true, flashcard: false },
+    vocabulary: words
+  });
+  assert.ok(plan.dropped.length > 0, 'the planner dropped the words that did not fit a board');
+  // Every dropped word could have been matched: the per-word check passes.
+  for (const item of plan.dropped) {
+    assert.equal(exerciseAvailabilityReason(EXERCISE_TYPES.MATCH, item.entry, words), null,
+      'the dropped word is matchable, so "no usable exercise" would be false');
+  }
+  const summary = summarizeAvailability(plan.dropped, words, [EXERCISE_TYPES.MATCH]);
+  assert.ok(summary.length > 0, 'the dropped words are explained');
+  assert.ok(summary.some(group => group.reason === PLANNER_REASONS.NO_BOARD_SPACE),
+    `the board reason is reported: ${JSON.stringify(summary)}`);
+  assert.ok(!summary.some(group => group.reason === 'no-enabled-exercise'),
+    'the words are not reported as having no usable exercise');
+});
+
+test('a board-space group names the matching exercise type', () => {
+  const words = Array.from({ length: 20 }, (_, i) => ({
+    id: `b${i}`, word: `word${i}`, pos: 'n', meaning: `nghia${i}`,
+    examples: [{ en: `An example for word${i}.`, vi: 'Mot vi du.' }]
+  }));
+  const items = words.map(entry => ({ vocab: entry, progress: { id: entry.id, state: 'new' } }));
+  const plan = buildExercisePlan(items, {
+    exercises: { mc_en_vi: false, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: false, match: true, flashcard: false },
+    vocabulary: words
+  });
+  const summary = summarizeAvailability(plan.dropped, words, [EXERCISE_TYPES.MATCH]);
+  const group = summary.find(item => item.reason === PLANNER_REASONS.NO_BOARD_SPACE);
+  assert.ok(group.types.includes(EXERCISE_TYPES.MATCH), 'the group names the matching exercise type');
+});
+
+// CodeRabbit, second round: with FILL_EN and CLOZE both enabled, one word
+// fails typing and cloze for DIFFERENT reasons. Listing both types under
+// the primary reason puts "the headword cannot be typed" next to the cloze
+// label, which failed for another reason entirely.
+test('a group lists only the exercise types that failed for that reason', () => {
+  // The word cannot be typed (the slash) but HAS an example sentence, so
+  // cloze succeeds and only the typing fails.
+  const word = { id: 'w1', word: 'and/or', pos: 'n', meaning: 'hợp tác', examples: [{ en: 'You can and/or do it.', vi: 'Bạn có thể và/hoặc làm.' }] };
+  const report = availabilityReport(word, deck, [EXERCISE_TYPES.FILL_EN, EXERCISE_TYPES.CLOZE]);
+  assert.equal(report.code, 'blocked');
+  assert.equal(report.primary, AVAILABILITY_REASONS.NOT_TYPABLE);
+  const matching = report.types.filter(failure => failure.reason === report.primary).map(failure => failure.type);
+  assert.deepEqual(matching, [EXERCISE_TYPES.FILL_EN],
+    'only the typing failure belongs to the typing reason');
+  const summary = summarizeAvailability([{ id: 'w1', word: word.word, entry: word, reason: 'no-enabled-exercise' }],
+    deck, [EXERCISE_TYPES.FILL_EN, EXERCISE_TYPES.CLOZE]);
+  const group = summary.find(item => item.reason === AVAILABILITY_REASONS.NOT_TYPABLE);
+  assert.ok(group, 'the group exists');
+  assert.deepEqual(group.types, [EXERCISE_TYPES.FILL_EN],
+    'the cloze label is not attached to the typing reason');
 });
 
 test('a summary over nothing is empty', () => {

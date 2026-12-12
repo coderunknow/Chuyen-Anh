@@ -915,7 +915,9 @@ export const AVAILABILITY_REASON_LABELS = Object.freeze({
     'no-distractor': 'không có đáp án nhiễu',
     'not-enough-distractors': 'không đủ 3 đáp án nhiễu',
     'not-typable': 'từ không gõ được',
-    'no-cloze-example': 'thiếu câu ví dụ'
+    'no-cloze-example': 'thiếu câu ví dụ',
+    'no-board-space': 'hết chỗ cho bảng nối cặp',
+    'duplicate-board-pair': 'nghĩa trùng với một thẻ trong bảng nối cặp'
   },
   en: {
     'no-meaning': 'no gloss',
@@ -924,7 +926,9 @@ export const AVAILABILITY_REASON_LABELS = Object.freeze({
     'no-distractor': 'no distractor available',
     'not-enough-distractors': 'fewer than three distractors',
     'not-typable': 'the headword cannot be typed',
-    'no-cloze-example': 'no example sentence'
+    'no-cloze-example': 'no example sentence',
+    'no-board-space': 'no matching-board space left',
+    'duplicate-board-pair': 'the gloss duplicates a tile on the matching board'
   }
 });
 

@@ -19,7 +19,7 @@ import { EXERCISE_ORDER, EXERCISE_SHORT_LABELS, EXERCISE_TYPES, MATCH_PAIRS_PER_
 import { buildExercisePlan, countStudyGroups, enabledStudyGroups, exercisePoolAvailability, selectPrioritySession, studyGroupCandidates } from '../domain/study-plan.js';
 import { summarizeAvailability } from '../domain/availability-report.js';
 import { formatClock, sessionTimeLimit } from '../domain/timer-and-progress.js';
-import { availabilityReasonLabel, formatCount } from '../i18n/english-ui.js';
+import { availabilityReasonLabel, formatCount, translateUiText } from '../i18n/english-ui.js';
 import { sanitizeStudyConfig, saveStudyConfig } from '../storage/study-settings.js';
 
 export function createStudyConfigView({ storage, state, data, actions }) {
@@ -248,8 +248,12 @@ export function createStudyConfigView({ storage, state, data, actions }) {
       ? `<div class="priority-blocked" role="note"><span>${escapeHtml(isEnglish()
         ? 'These eligible words have no usable exercise right now:'
         : 'Các từ đủ điều kiện sau chưa có dạng bài dùng được:')}</span><ul>${blockedGroups.map(group => {
+        // Each label is translated on its own, BEFORE the join and the
+        // parentheses. The shell localises a text node as a whole, so a node
+        // reading "(Điền câu)" has no dictionary entry and the Vietnamese
+        // label survives on an English page.
         const types = group.types
-          .map(type => EXERCISE_SHORT_LABELS[type])
+          .map(type => translateUiText(EXERCISE_SHORT_LABELS[type], state.language))
           .filter(Boolean)
           .join(', ');
         return `<li>${escapeHtml(formatCount(group.count))} ${escapeHtml(isEnglish() ? 'word(s) — ' : 'từ — ')}${escapeHtml(availabilityReasonLabel(group.reason, state.language))}${types ? ` <small>(${escapeHtml(types)})</small>` : ''}</li>`;

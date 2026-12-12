@@ -165,8 +165,13 @@ export function createSessionFlow({ state, derived, actions }) {
       // about which or why.
       droppedWords: plan.dropped.map(item => ({
         word: item.word,
-        reason: availabilityReport(item.entry || item, actions.cefrDeck(),
-          EXERCISE_ORDER.filter(type => config.exercises?.[type] === true)).primary
+        // The planner's own reason wins when it has one: a word that could
+        // have been matched but did not get a board is not a word with no
+        // usable exercise, and saying so would be false.
+        reason: item.reason && item.reason !== 'no-enabled-exercise'
+          ? item.reason
+          : availabilityReport(item.entry || item, actions.cefrDeck(),
+            EXERCISE_ORDER.filter(type => config.exercises?.[type] === true)).primary
       })),
       poolCounts: selection.counts,
       focus: selection.focus,
