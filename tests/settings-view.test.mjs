@@ -23,7 +23,7 @@ const url = rel => pathToFileURL(path.join(APP, rel)).href;
 const { createSettingsView } = await import(url('app/settings-view.js'));
 const { escapeHtml } = await import(url('core/state-and-storage.js'));
 const { APP_VERSION } = await import(url('core/constants.js'));
-const { formatCount } = await import(url('i18n/english-ui.js'));
+const { formatCount, translateUiText } = await import(url('i18n/english-ui.js'));
 const {
   TELEMETRY_RETENTION_DAYS, TELEMETRY_MAX_EVENTS, appendTelemetryEvent, telemetryConsentDecision
 } = await import(url('services/telemetry.js'));
@@ -169,6 +169,14 @@ const DECK = [
   { id: '2', word: 'benefit', pos: 'noun', meaning: 'lợi ích' },
   { id: '3', word: 'capable', pos: 'adj', meaning: 'có khả năng' }
 ];
+// The vocabulary holds every headword; the deck is the part that enters study
+// sessions. A word can be in the vocabulary and outside the deck (an archived
+// word), and the flagged list must still show it.
+const ARCHIVED_ID = '4';
+const VOCABULARY = [
+  ...DECK,
+  { id: ARCHIVED_ID, word: 'archived', pos: 'adj', meaning: 'lưu trữ' }
+];
 const HOSTILE_ID = '9';
 const HOSTILE_WORD = '<img id="flag-hostile" src=x onerror=alert(1)>';
 
@@ -223,7 +231,8 @@ function fixture(overrides = {}) {
     },
     data: {
       deck: DECK,
-      archivedIds: new Set(['x1']),
+      vocabulary: VOCABULARY,
+      archivedIds: new Set([ARCHIVED_ID]),
       familyHeadOf: new Map([['2', '1']]),
       phrases: [{ id: 'P001' }, { id: 'P002' }],
       root,
@@ -322,6 +331,44 @@ test('flagged words: an empty list shows the empty state and no rows', () => {
   assert.equal(container.querySelectorAll('[data-unflag]').length, 0);
 });
 
+// Regression: a flagged word outside the study deck (an archived word, e.g.
+// from a backup written before the word was archived) used to disappear from
+// this list while "Học từ khó (N)" still counted it, so the entry could not be
+// removed from the list at all.
+test('flagged words: a word outside the study deck is still listed and can be unflagged', () => {
+  const { container } = render({ state: { flagged: new Set([ARCHIVED_ID]) } });
+  const rows = container.querySelectorAll('[data-unflag]');
+  assert.deepEqual(rows.map(r => r.dataset.unflag), [ARCHIVED_ID],
+    'the archived word is listed, so it can be unflagged');
+  assert.ok(container.innerHTML.includes('Lưu trữ'),
+    'the row says the word is archived, so the learner knows it is not studied');
+  assert.ok(container.innerHTML.includes(`Học từ khó (${formatCount(1)})`),
+    'the counter and the list agree');
+});
+
+test('flagged words: the archived pill explains itself in the interface language', () => {
+  // The pill's title is a Vietnamese sentence, and the interface can be English. The shell
+  // translates title attributes, so an English learner would otherwise see a Vietnamese
+  // tooltip on an English page ("Archived" in English, its explanation in Vietnamese).
+  const { container } = render({ state: { flagged: new Set([ARCHIVED_ID]) } });
+  const title = /title="([^"]*)"/.exec(container.innerHTML);
+  assert.ok(title, 'the archived pill carries a title');
+  const english = translateUiText(title[1], 'en');
+  assert.notEqual(english, title[1],
+    'the archived tooltip has an English translation, so the English page is not half Vietnamese');
+  assert.match(english, /^This word is outside the focus deck/,
+    'the translation explains the same thing as the Vietnamese title');
+  // The retained item is the hard-word MARK, the same thing the list header,
+  // the "Remove hard-word mark" button and the "No hard words are marked yet"
+  // empty state talk about. Calling it a "keyword note" named a thing the
+  // interface does not have, in the one tooltip that explains a lost study
+  // session -- the place where the learner most needs the exact wording.
+  assert.match(english, /your hard-word mark for it is kept\.$/,
+    'the tooltip names the retained item the way the rest of the interface does');
+  assert.equal(translateUiText(title[1], 'vi'), title[1],
+    'the Vietnamese interface keeps the Vietnamese wording');
+});
+
 test('flagged words: a hostile word prints as text and never becomes an element', () => {
   const hostile = [...DECK, { id: HOSTILE_ID, word: HOSTILE_WORD, pos: 'x', meaning: 'độc' }];
   const ctx = fixture({ state: { flagged: new Set([HOSTILE_ID]) } });
@@ -331,7 +378,7 @@ test('flagged words: a hostile word prints as text and never becomes an element'
       get prefs() { return ctx.state.prefs; }, get presentation() { return ctx.state.presentation; },
       get telemetryConsent() { return ctx.state.telemetryConsent; }, get telemetryLog() { return []; }
     },
-    data: { deck: hostile, archivedIds: new Set(), familyHeadOf: new Map(), phrases: [], root: ctx.root, get loaded() { return { version: 'v' }; } },
+    data: { deck: hostile, vocabulary: hostile, archivedIds: new Set(), familyHeadOf: new Map(), phrases: [], root: ctx.root, get loaded() { return { version: 'v' }; } },
     format: {
       meaningSwitchMarkup: () => '', passiveGlossSegment: () => '', studyConfigMarkup: () => '',
       prioritySummaryMarkup: () => ({ html: '' }), examHistoryMarkup: () => ''

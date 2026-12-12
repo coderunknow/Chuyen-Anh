@@ -120,22 +120,17 @@ try {
   await rm(dir, { recursive: true, force: true });
 }
 
+// The statistics live in scripts/ab-stats.mjs: four harnesses used to carry their own copy and
+// the same two defects (a one-standard-error band labelled as a 95% interval, and the upper of
+// the two middle values as the median of an even sample) were in every copy.
+const { stats, median, separated } = await import('./ab-stats.mjs');
 const round = (v) => Math.round(v * 100) / 100;
-const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
-function stats(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const at = (q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))))];
-  const mean = sorted.reduce((a, b) => a + b, 0) / sorted.length;
-  const sd = Math.sqrt(sorted.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, sorted.length - 1));
-  const halfWidth = 1.2533 * sd / Math.sqrt(sorted.length);
-  return { n: sorted.length, medianMs: round(at(0.5)), meanMs: round(mean), sdMs: round(sd), p95Ms: round(at(0.95)), ci95Ms: [round(at(0.5) - halfWidth), round(at(0.5) + halfWidth)] };
-}
 const stageMedian = (side, key) => round(median(stage[side].map(s => s[key])));
 
 const before = stats(times.before);
 const after = stats(times.after);
 const medianShiftPct = round((after.medianMs / before.medianMs - 1) * 100);
-const separated = after.ci95Ms[0] > before.ci95Ms[1] || after.ci95Ms[1] < before.ci95Ms[0];
+const isSeparated = separated(before, after);
 
 const summary = {
   files: { before: files[0], after: files[1] },
@@ -159,8 +154,8 @@ const summary = {
   before,
   after,
   medianShiftPct,
-  distinguishableFromNoise: separated,
-  reading: separated
+  distinguishableFromNoise: isSeparated,
+  reading: isSeparated
     ? `the two 95% intervals do not overlap; the ${medianShiftPct >= 0 ? 'increase' : 'decrease'} is measurable at this sample size`
     : 'the two 95% intervals overlap; this sample size does not separate the change from noise',
   scope: 'opening the exam tab: exam-block extraction, JSON.parse, and the archive load the list awaits; no browser, no network, no layout',

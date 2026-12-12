@@ -354,7 +354,8 @@ class BrowserShardMatrixTests(unittest.TestCase):
             "tests/browser-sec01-learn-hostile.cjs", "tests/browser-sec01-ambiguous-hostile.cjs",
             "tests/browser-sec01-dashboard-hostile.cjs", "tests/browser-sec01-phrase-hostile.cjs",
             "tests/browser-sec01-match-hostile.cjs", "tests/browser-sec01-exam-error-hostile.cjs",
-            "tests/browser-sec01-stem-option-hostile.cjs", "tests/browser-a5-two-tab-save.cjs",
+            "tests/browser-sec01-stem-option-hostile.cjs", "tests/browser-availability-report.cjs",
+            "tests/browser-a5-two-tab-save.cjs",
         ]
         for suite in per_engine:
             self.assertIn(f'"{suite}"', script, f"{suite} is in the suite lists")

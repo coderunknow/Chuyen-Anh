@@ -16,9 +16,10 @@ import { STATES } from '../core/constants.js';
 import { escapeHtml } from '../core/state-and-storage.js';
 import { CEFR_LABELS, CEFR_LABELS_EN, CEFR_SELECTOR_OPTIONS, CEFR_UNCLASSIFIED, filterPhrasesByCefr, filterVocabularyByCefr, saveCefrSelection, selectedCefrLevels, toggleCefrLevel } from '../domain/cefr.js';
 import { EXERCISE_ORDER, EXERCISE_SHORT_LABELS, EXERCISE_TYPES, MATCH_PAIRS_PER_BOARD, SESSION_SIZES, STUDY_GROUP_LABELS, STUDY_GROUP_ORDER } from '../domain/study-config.js';
-import { buildExercisePlan, countStudyGroups, exercisePoolAvailability, selectPrioritySession, studyGroupCandidates } from '../domain/study-plan.js';
+import { buildExercisePlan, countStudyGroups, enabledStudyGroups, exercisePoolAvailability, selectPrioritySession, studyGroupCandidates } from '../domain/study-plan.js';
+import { summarizeAvailability } from '../domain/availability-report.js';
 import { formatClock, sessionTimeLimit } from '../domain/timer-and-progress.js';
-import { formatCount } from '../i18n/english-ui.js';
+import { availabilityReasonLabel, formatCount, translateUiText } from '../i18n/english-ui.js';
 import { sanitizeStudyConfig, saveStudyConfig } from '../storage/study-settings.js';
 
 export function createStudyConfigView({ storage, state, data, actions }) {
@@ -26,21 +27,18 @@ export function createStudyConfigView({ storage, state, data, actions }) {
 
   function priorityPool(poolIds = null) {
     const config = state.studyConfig;
-    const base = selectPrioritySession(data.cefrDeck(), state.progress, {
-      groups: config.groups,
-      focus: config.focus,
-      size: 1,
-      poolIds
-    });
-    // Size 1 keeps the counting cheap; the full union is what the interface
-    // reports as eligible, so it is counted from the same buckets.
+    // The enabled groups are a four-item answer. They used to be learned by
+    // starting a whole priority session — a full scan of the deck — and reading
+    // its result, on every redraw of the study panel.
+    const enabled = enabledStudyGroups(config.groups);
+    // The full union is what the interface reports as eligible, so it is
+    // counted from the same buckets the session draws from.
     const buckets = studyGroupCandidates(data.cefrDeck(), state.progress);
     if (poolIds) {
       for (const group of STUDY_GROUP_ORDER) {
         buckets[group] = buckets[group].filter(item => poolIds.has(item.progress.id));
       }
     }
-    const enabled = base.groups;
     // Counts describe the current filter: a group that is switched off reports no
     // eligible words, so the panel can never promise words a session will not use.
     const activeBuckets = {};
@@ -233,9 +231,45 @@ export function createStudyConfigView({ storage, state, data, actions }) {
         turns: 0
       };
     }
+    // WHY THESE WORDS ARE OUT. The planner drops a word when no enabled
+    // exercise can be built for it, and it also drops a word that could have
+    // been matched but did not get a board. Saying only the count leaves the
+    // learner with nothing to act on, so the summary names the missing
+    // requirement, grouped: "3 words need an example sentence" is a data
+    // problem the learner can see; "3 words have no exercise type" is not.
+    //
+    // The heading is deliberately neutral. The groups below mix two kinds of
+    // drop -- a word with no usable exercise, and a word the board had no
+    // room for -- so a heading that said "no usable exercise" would be false
+    // for the second kind, where the exercise type IS usable. Each line
+    // names its own reason instead.
+    //
+    // The reason is computed from the same rules the planner used, so the
+    // explanation cannot disagree with the drop.
+    const blockedGroups = summarizeAvailability(
+      plan.dropped,
+      data.cefrDeck(),
+      EXERCISE_ORDER.filter(type => config.exercises?.[type] === true)
+    );
+    const blockedNote = blockedGroups.length
+      ? `<div class="priority-blocked" role="note"><span>${escapeHtml(isEnglish()
+        ? 'These eligible words were left out of this session:'
+        : 'Các từ đủ điều kiện sau không vào phiên này:')}</span><ul>${blockedGroups.map(group => {
+        // Each label is translated on its own, BEFORE the join and the
+        // parentheses. The shell localises a text node as a whole, so a node
+        // reading "(Điền câu)" has no dictionary entry and the Vietnamese
+        // label survives on an English page.
+        const types = group.types
+          .map(type => translateUiText(EXERCISE_SHORT_LABELS[type], state.language))
+          .filter(Boolean)
+          .join(', ');
+        return `<li>${escapeHtml(formatCount(group.count))} ${escapeHtml(isEnglish() ? 'word(s) — ' : 'từ — ')}${escapeHtml(availabilityReasonLabel(group.reason, state.language))}${types ? ` <small>(${escapeHtml(types)})</small>` : ''}</li>`;
+      }).join('')}</ul></div>`
+      : '';
+
     if (!plannedTurns) {
       return {
-        html: `<div class="priority-empty" role="status"><strong>Dạng bài đang bật chưa có dữ liệu phù hợp</strong><span>${plan.dropped.length} từ đủ điều kiện nhưng không dạng bài nào dùng được.</span><span>Ví dụ: “Điền từ vào câu” cần câu ví dụ có sẵn cho đúng từ đó.</span></div>`,
+        html: `<div class="priority-empty" role="status"><strong>Dạng bài đang bật chưa có dữ liệu phù hợp</strong><span>${plan.dropped.length} từ đủ điều kiện nhưng không dạng bài nào dùng được.</span><span>Ví dụ: “Điền từ vào câu” cần câu ví dụ có sẵn cho đúng từ đó.</span>${blockedNote}</div>`,
         disabled: true,
         words: 0,
         turns: 0
@@ -250,7 +284,8 @@ export function createStudyConfigView({ storage, state, data, actions }) {
         ${newWords ? `<span>${newWords} từ mới</span>` : ''}
         ${plan.dropped.length ? `<span class="is-warning">${plan.dropped.length} từ không có dạng bài phù hợp</span>` : ''}
         ${config.timed ? `<span>Giới hạn ${formatClock(limit)}</span>` : ''}
-      </div>`,
+      </div>
+      ${blockedNote}`,
       disabled: false,
       words,
       turns: plannedTurns

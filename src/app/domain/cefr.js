@@ -283,11 +283,16 @@ export function filterVocabularyByCefr(vocabulary, selection) {
 export function filterVocabularySensesByCefr(vocabulary, selection) {
   const normalized = sanitizeCefrSelection(selection);
   const signature = signatureOfNormalized(normalized);
-  // One pass through the shared filter, given the already-normalised record: `sanitizeCefrSelection`
-  // is idempotent (tests/core-invariants.test.js), so this keeps a single definition of "in scope"
-  // while still normalising once per call instead of once per row.
-  return filterVocabularyByCefr(vocabulary, normalized)
-    .map(entry => senseViewEntryNormalized(entry, normalized, signature));
+  // One pass, one array. The previous version filtered the deck into one array
+  // and mapped it into a second one; the filter is inlined here so the pass
+  // allocates a single array of the in-scope rows.
+  const entries = Array.isArray(vocabulary) ? vocabulary : [];
+  const view = [];
+  for (const entry of entries) {
+    if (!entryMatchesNormalized(entry, normalized)) continue;
+    view.push(senseViewEntryNormalized(entry, normalized, signature));
+  }
+  return view;
 }
 
 export function cefrEligibleIds(vocabulary, selection) {
@@ -300,9 +305,26 @@ export function cefrEligibleIds(vocabulary, selection) {
 export function countVocabularyByCefr(vocabulary) {
   const counts = {};
   for (const level of CEFR_SELECTOR_OPTIONS) counts[level] = 0;
+  // PERF: a headword is counted once per level in which it has a sense. The
+  // previous version built a `Set` (and the array it was made from) for every
+  // one of the 8,852 rows, at boot, to deduplicate two or three level strings.
+  // A stamp array over the seven known levels does the same job without
+  // allocating per row: `stamps[index] === stamp` means "already counted in
+  // this row".
+  const levelIndex = new Map(CEFR_SELECTOR_OPTIONS.map((level, index) => [level, index]));
+  const stamps = new Int32Array(CEFR_SELECTOR_OPTIONS.length);
+  let stamp = 0;
   for (const entry of Array.isArray(vocabulary) ? vocabulary : []) {
-    for (const level of new Set(entrySenses(entry).map(sense => sense.cefr))) {
-      counts[level] = (counts[level] || 0) + 1;
+    stamp += 1;
+    for (const sense of entrySenses(entry)) {
+      const index = levelIndex.get(sense.cefr);
+      // A level outside the known set cannot occur (`entrySenses` maps it to
+      // UNCLASSIFIED), but the counter stays open for it rather than dropping
+      // the row silently.
+      if (index === undefined) { counts[sense.cefr] = (counts[sense.cefr] || 0) + 1; continue; }
+      if (stamps[index] === stamp) continue;
+      stamps[index] = stamp;
+      counts[sense.cefr] += 1;
     }
   }
   return counts;

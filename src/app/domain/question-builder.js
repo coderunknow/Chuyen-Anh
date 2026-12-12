@@ -66,6 +66,10 @@ export function createDistractorRule(current, field, usable = DEFAULT_USABLE) {
   // replaced read `current?.[field]` and returned 0 for exactly that input).
   const answerable = Boolean(current) && typeof current === 'object';
   const seen = new Set(answerable ? optionKeys(current, field) : []);
+  // The answer's own gloss, folded for the typed-answer contract. The two forms
+  // are read separately on purpose: `normalize()` can be empty while
+  // `normalizeTyped()` is not, and the exclusion below is keyed on the plain
+  // form being non-empty.
   const currentMeaning = answerable && field === 'word' ? normalize(current.meaning) : null;
   const currentMeaningTyped = answerable && field === 'word' ? normalizeTyped(current.meaning) : null;
   return {

@@ -1,33 +1,37 @@
 {
   "files": [
-    "/tmp/index.html.pre-change",
+    "/home/user/index.html.baseline-eb31b62",
     "index.html"
   ],
   "samplesPerSide": 21,
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample",
   "before": {
     "n": 21,
-    "medianMs": 47,
-    "meanMs": 49.03,
-    "sdMs": 5.75,
-    "p95Ms": 60.8,
+    "medianMs": 48.77,
+    "meanMs": 50.4,
+    "sdMs": 4.23,
+    "p95Ms": 57.93,
+    "minMs": 46.93,
+    "maxMs": 64.71,
     "ci95Ms": [
-      45.43,
-      48.57
+      46.51,
+      51.04
     ]
   },
   "after": {
     "n": 21,
-    "medianMs": 46.56,
-    "meanMs": 47.71,
-    "sdMs": 2.52,
-    "p95Ms": 52.7,
+    "medianMs": 50.05,
+    "meanMs": 51.18,
+    "sdMs": 3.64,
+    "p95Ms": 58.54,
+    "minMs": 48.46,
+    "maxMs": 64,
     "ci95Ms": [
-      45.87,
-      47.25
+      48.1,
+      51.99
     ]
   },
-  "medianShiftPct": -0.94,
+  "medianShiftPct": 2.62,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "Node cold parse + evaluate of the app module; no browser, no layout",

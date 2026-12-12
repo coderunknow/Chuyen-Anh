@@ -1,0 +1,53 @@
+{
+  "protocolVersion": 1,
+  "generatedAt": "2026-12-12T10:16:24.644Z",
+  "trees": {
+    "before": "/tmp/chuyen-baseline",
+    "after": "."
+  },
+  "data": "/home/user/Chuyen-Anh/data/vocabulary.json",
+  "samplesPerSide": 21,
+  "iterationsPerSample": 7,
+  "method": "one measurement per child process (cold V8 each time), the two source trees alternated with a seeded coin; one sample is the median of the iterations of one Learn-home redraw",
+  "scope": "the pure domain work of one Learn-home redraw, on the shipped vocabulary: group buckets, priority selection, exercise plan, sprint queue, exercise-availability chips, XP, CEFR counts and filtered view, pool statistics",
+  "notMeasured": "DOM rendering, layout, style recalculation and the browser input pipeline: those need a browser binary and are measured by scripts/perf_ab_render_latency.mjs",
+  "poolStatsSource": {
+    "before": "legacy-walk (the implementation the baseline shipped inside createApp)",
+    "after": "domain/pool-stats.js"
+  },
+  "dataSizes": {
+    "headwords": 8112,
+    "deck": 6841,
+    "cefrDeck": 3020,
+    "progress": 8112
+  },
+  "before": {
+    "n": 21,
+    "medianMs": 59.35,
+    "meanMs": 61.53,
+    "sdMs": 8.31,
+    "p95Ms": 80.46,
+    "minMs": 50.94,
+    "maxMs": 82.06,
+    "ci95Ms": [
+      54.9,
+      63.8
+    ]
+  },
+  "after": {
+    "n": 21,
+    "medianMs": 20.23,
+    "meanMs": 21.06,
+    "sdMs": 4.13,
+    "p95Ms": 26.88,
+    "minMs": 14.5,
+    "maxMs": 30.01,
+    "ci95Ms": [
+      18.02,
+      22.45
+    ]
+  },
+  "medianShiftPct": -65.9,
+  "distinguishableFromNoise": true,
+  "reading": "the two 95% intervals do not overlap; the decrease of 65.9% is measurable at this sample size"
+}

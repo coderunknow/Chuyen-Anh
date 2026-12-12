@@ -476,6 +476,62 @@ test('an expired session says so and counts the unanswered cards as empty, not w
   assert.match(text, /2 câu chưa trả lời được tính là bỏ trống, không bị chấm sai/);
 });
 
+// The session summary names the words that were eligible but could not be
+// asked, and the reason for each. A count alone tells the learner that
+// words they can see on screen are missing from the session, and nothing
+// about which or why.
+test('the summary names the words that were left out and why', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    dropped: 2,
+    droppedWords: [
+      { word: 'pinnacle', reason: 'no-cloze-example' },
+      { word: 'lantern', reason: 'no-distractor' }
+    ]
+  });
+  h.view.renderSummary(h.container);
+  const text = h.container.text();
+  assert.match(text, /pinnacle/);
+  assert.match(text, /thiếu câu ví dụ/, 'the missing requirement is named');
+  assert.match(text, /lantern/);
+  assert.match(text, /không có đáp án nhiễu/);
+});
+
+test('the summary explains the left-out words in English when the page is English', () => {
+  const h = harness();
+  h.state.language = 'en';
+  h.state.sessionSummary = summary({
+    dropped: 1,
+    droppedWords: [{ word: 'pinnacle', reason: 'no-cloze-example' }]
+  });
+  h.view.renderSummary(h.container);
+  const text = h.container.text();
+  assert.match(text, /Words left out of this session/);
+  assert.match(text, /no example sentence/);
+  assert.doesNotMatch(text, /thiếu câu ví dụ/, 'no Vietnamese text is left in an English page');
+});
+
+test('the summary does not list left-out words when there were none', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({ dropped: 0, droppedWords: [] });
+  h.view.renderSummary(h.container);
+  assert.doesNotMatch(h.container.text(), /Words left out of this session/);
+  assert.doesNotMatch(h.container.text(), /Các từ không vào phiên này/);
+});
+
+test('the summary caps the list and says how many more there are', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    dropped: 12,
+    droppedWords: Array.from({ length: 12 }, (_, i) => ({ word: `word${i}`, reason: 'no-cloze-example' }))
+  });
+  h.view.renderSummary(h.container);
+  const text = h.container.text();
+  assert.match(text, /word0/);
+  assert.doesNotMatch(text, /word8/, 'the list is capped, so the tail is not printed');
+  assert.match(text, /4 từ nữa/, 'the number left out is still reported');
+});
+
 test('the summary actions return to a fresh learn view or to the dashboard', () => {
   const h = harness();
   h.state.sessionSummary = summary();

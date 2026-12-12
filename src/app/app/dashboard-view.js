@@ -17,6 +17,21 @@
 import { STATES } from '../core/constants.js';
 import { XP_RULES, calculateXp, evaluateBadges, xpLevel } from '../domain/timer-and-progress.js';
 
+// The deck never changes during a session, so its id -> row map is built once
+// and reused. The weak-word spotlight used to call `deck.find(...)` for every
+// weak record it found: a linear scan of 6,841 rows per record, on every
+// redraw of the dashboard.
+const deckIndexCache = new WeakMap();
+function deckById(deck) {
+  let index = deckIndexCache.get(deck);
+  if (!index) {
+    index = new Map();
+    for (const entry of deck) index.set(entry.id, entry);
+    deckIndexCache.set(deck, index);
+  }
+  return index;
+}
+
 export function createDashboardView({ state, data, format, actions }) {
   // Escaping for every value written into the markup. Numbers and dates are escaped too, so the output does
   // not depend on the stored value being well-formed.
@@ -47,12 +62,26 @@ export function createDashboardView({ state, data, format, actions }) {
     const distributionLabel = Object.keys(colors).map(state => `${format.stateLabel(state)} ${esc(currentStats[state])}`).join(', ');
     // Weak spotlight: the words with the most recorded misses, inside the pool
     // the learner is actually studying.
+    //
+    // PERF: one walk over the stored records, then a lookup in the deck's id
+    // map. The previous version materialised every stored record as an array
+    // (`Object.values`) on every redraw and then searched the deck linearly
+    // for each weak record it had found.
     const dashboardPool = data.studyPoolIds();
-    const weakList = Object.values(state.progress).filter(record => record.state === STATES.WEAK && dashboardPool.has(record.id))
-      .sort((a, b) => b.wrongCount - a.wrongCount).slice(0, 5).map(record => {
-        const entry = data.deck.find(candidate => candidate.id === record.id);
-        return entry ? { entry, progress: record } : null;
-      }).filter(Boolean);
+    const weakRecords = [];
+    const progress = state.progress && typeof state.progress === 'object' ? state.progress : {};
+    for (const id in progress) {
+      if (!Object.hasOwn(progress, id)) continue;
+      const record = progress[id];
+      if (!record || record.state !== STATES.WEAK || !dashboardPool.has(record.id)) continue;
+      weakRecords.push(record);
+    }
+    weakRecords.sort((a, b) => b.wrongCount - a.wrongCount);
+    const deckIndex = deckById(data.deck);
+    const weakList = weakRecords.slice(0, 5).map(record => {
+      const entry = deckIndex.get(record.id);
+      return entry ? { entry, progress: record } : null;
+    }).filter(Boolean);
     const weakSpotlight = weakList.length
       ? `<section class="panel"><div class="panel-heading">Từ yếu cần cải thiện</div><div class="panel-body weak-spotlight">${weakList.map(item => `<div class="weak-row"><span><b class="vocab-word">${esc(item.entry.word)}</b> · ${format.passiveGlossSegment(item.entry, { className: 'vocab-meaning weak-row-meaning', content: `<small>${esc(item.entry.meaning)}</small>` })}</span><span style="color:var(--danger);font-weight:700">${esc(item.progress.wrongCount)} lần sai</span></div>`).join('')}<button class="btn small" data-session="weak" style="margin-top:8px">Ôn từ yếu</button></div></section>`
       : '';

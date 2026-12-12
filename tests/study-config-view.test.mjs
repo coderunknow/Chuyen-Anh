@@ -121,12 +121,15 @@ function panelMarkup(view, prefix = 'priority') {
 
 // Four words: two in the default CEFR selection (B2, C1), one A1, one without a level.
 // Progress is created the same way the app does at boot (ensureProgress).
-function fixture({ levels = ['B2', 'C1'], unclassified = false, language = 'vi', studyConfig, multiSense = false } = {}) {
+function fixture({ levels = ['B2', 'C1'], unclassified = false, language = 'vi', studyConfig, multiSense = false, bareWord = false } = {}) {
   const deck = [
     { id: 'w1', word: 'apple', pos: 'noun', meaning: 'quả táo', tags: ['level:B2'], examples: [{ en: 'I ate an apple.', vi: 'Tôi ăn một quả táo.' }] },
     { id: 'w2', word: 'river', pos: 'noun', meaning: 'dòng sông', tags: ['level:C1'], examples: [{ en: 'The river is wide.', vi: 'Dòng sông rộng.' }] },
     { id: 'w3', word: 'table', pos: 'noun', meaning: 'cái bàn', tags: ['level:A1'], examples: [{ en: 'The table is red.', vi: 'Cái bàn màu đỏ.' }] },
     { id: 'w4', word: 'mystery', pos: 'noun', meaning: 'điều bí ẩn', tags: [], examples: [] },
+    // Optional: a word INSIDE the selection with no example sentence, so no
+    // exercise that needs one can be built for it.
+    ...(bareWord ? [{ id: 'w6', word: 'pinnacle', pos: 'noun', meaning: 'đỉnh cao', tags: ['level:B2'], examples: [] }] : []),
     // Optional: one headword with two senses (B2 and C1), so word and sense counts differ.
     ...(multiSense ? [{ id: 'w5', word: 'bank', pos: 'noun', meaning: 'ngân hàng', tags: [], examples: [],
       senses: [{ senseId: 'w5-a', cefr: 'B2', meaning: 'ngân hàng' }, { senseId: 'w5-b', cefr: 'C1', meaning: 'bờ sông' }] }] : [])
@@ -397,6 +400,95 @@ test('toggling an exercise saves it, and the last exercise cannot be switched of
   onlyRoot.querySelector('[data-exercise="flashcard"]').click();
   assert.equal(only.state.studyConfig.exercises.flashcard, true);
   assert.deepEqual(only.toasts.at(-1), { message: 'Cần giữ ít nhất một dạng bài.', type: 'info' });
+});
+
+// The availability diagnostic: the summary says WHICH requirement failed, not
+// only that one did. The learner sees a number ("2 words have no suitable
+// exercise") and needs to know whether that is a data problem they can fix
+// or a setting they can change.
+test('the priority summary explains why eligible words have no usable exercise', () => {
+  // "mystery" has no examples and no usable gloss for a four-choice question,
+  // so with only cloze enabled it cannot be asked at all.
+  const { view } = fixture({
+    bareWord: true,
+    studyConfig: { ...loadStudyConfig({ getItem: () => null }), exercises: { mc_en_vi: false, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: true, match: false, flashcard: false } }
+  });
+  const html = view.prioritySummaryMarkup().html;
+  assert.match(html, /priority-blocked/, 'the diagnostic block is rendered');
+  const text = plain(html);
+  assert.match(text, /Các từ đủ điều kiện sau không vào phiên này/);
+  assert.match(text, /thiếu câu ví dụ/, 'the missing requirement is named');
+});
+
+test('the diagnostic is in the interface language', () => {
+  const { view } = fixture({
+    language: 'en',
+    bareWord: true,
+    studyConfig: { ...loadStudyConfig({ getItem: () => null }), exercises: { mc_en_vi: false, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: true, match: false, flashcard: false } }
+  });
+  const text = plain(view.prioritySummaryMarkup().html);
+  assert.match(text, /These eligible words were left out of this session/);
+  assert.doesNotMatch(text, /Các từ đủ điều kiện/, 'the Vietnamese text is not left in an English page');
+});
+
+// CodeRabbit, third round: the note's heading used to say the words "have
+// no usable exercise", but the groups mix two kinds of drop -- a word with
+// no usable exercise, and a word the matching board had no room for. For
+// the second kind the exercise type IS usable, so the heading was false.
+// The heading is neutral now, and it says the same thing in both languages.
+test('the heading stays true when the words were left out for board space', () => {
+  // Twenty words, only MATCH enabled: the planner fills two four-word boards
+  // and leaves the rest out because the board had no room, not because the
+  // words cannot be matched.
+  const many = Array.from({ length: 20 }, (_, i) => ({
+    id: `m${i}`, word: `head${i}`, pos: 'noun', meaning: `nghia${i}`, tags: ['level:B2'],
+    examples: [{ en: `An example for head${i}.`, vi: 'Mot vi du.' }]
+  }));
+  const memory = new Map();
+  const storage = {
+    getItem: key => (memory.has(key) ? memory.get(key) : null),
+    setItem: (key, value) => { memory.set(key, String(value)); },
+    removeItem: key => { memory.delete(key); }
+  };
+  const state = {
+    language: 'en',
+    progress: ensureProgress({}, many),
+    studyConfig: { ...loadStudyConfig({ getItem: () => null }), size: 20, exercises: { mc_en_vi: false, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: false, match: true, flashcard: false } },
+    cefrSelection: { version: 1, levels: ['B2', 'C1'], unclassified: false }
+  };
+  const view = createStudyConfigView({
+    storage, state,
+    data: {
+      cefrDeck: () => many,
+      cefrLevelCounts: () => countVocabularyByCefr(many),
+      cefrSenseCounts: () => countSensesByCefr(many),
+      deck: many,
+      phrases: []
+    },
+    actions: { toast: () => {}, setStudyScope: () => true }
+  });
+  const html = view.prioritySummaryMarkup().html;
+  assert.match(html, /priority-blocked/, 'the note is rendered');
+  assert.doesNotMatch(plain(html), /no usable exercise/,
+    'the heading does not claim the words have no usable exercise: they do, for MATCH');
+  assert.match(plain(html), /left out of this session/,
+    'the heading says the words were left out of the session');
+});
+
+test('the diagnostic is absent when every eligible word can be practised', () => {
+  const { view } = fixture();
+  const html = view.prioritySummaryMarkup().html;
+  assert.doesNotMatch(html, /priority-blocked/,
+    'nothing is explained when there is nothing to explain');
+});
+
+test('the diagnostic names the exercise types the reason applies to', () => {
+  const { view } = fixture({
+    bareWord: true,
+    studyConfig: { ...loadStudyConfig({ getItem: () => null }), exercises: { mc_en_vi: false, mc_vi_en: false, mc4: false, fill_vi: false, fill_en: false, cloze: true, match: false, flashcard: false } }
+  });
+  const html = view.prioritySummaryMarkup().html;
+  assert.match(html, /Điền câu/, 'the exercise type the reason applies to is named');
 });
 
 test('a failed save is reported as an error and the change still applies for the session', () => {

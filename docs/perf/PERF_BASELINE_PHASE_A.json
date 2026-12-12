@@ -1,6 +1,6 @@
 {
   "protocolVersion": 1,
-  "generatedAt": "2026-12-11T15:15:12.061Z",
+  "generatedAt": "2026-12-12T08:51:47.319Z",
   "runs": 10,
   "environment": {
     "node": "v22.22.3",
@@ -10,74 +10,74 @@
     "cpuModel": "Intel(R) Xeon(R) Processor @ 2.60GHz",
     "cpuCount": 2,
     "totalMemMb": 3940,
-    "browser": "133.0.6943.0",
+    "browser": "138.0.7204.0",
     "deviceProfile": "desktop Linux sandbox; Android/low-end device NOT measured (DP-04 unknown)",
-    "appBytes": 15472445
+    "appBytes": 15505260
   },
   "series": {
     "node": {
       "n": 10,
-      "median": 48.1,
-      "p95": 52.7,
-      "min": 43.9,
-      "max": 52.7,
-      "heapUsedMb": 103.6,
+      "median": 53.5,
+      "p95": 61.5,
+      "min": 45.6,
+      "max": 61.5,
+      "heapUsedMb": 149,
       "unit": "ms",
       "scope": "Node parse + evaluate of the app module; no browser"
     },
-    "engineVersion": "133.0.6943.0",
+    "engineVersion": "138.0.7204.0",
     "coldReady": {
       "n": 10,
-      "median": 712.5,
-      "p95": 802,
-      "min": 682,
-      "max": 802,
+      "median": 848.5,
+      "p95": 950,
+      "min": 781,
+      "max": 950,
       "unit": "ms",
       "scope": "navigation start to the app shell nav button ([data-view=\"search\"]) visible, new context"
     },
     "warmReady": {
       "n": 10,
-      "median": 693.5,
-      "p95": 824,
-      "min": 648,
-      "max": 824,
+      "median": 815,
+      "p95": 1023,
+      "min": 692,
+      "max": 1023,
       "unit": "ms",
       "scope": "reload in the same context"
     },
     "searchCold": {
       "n": 10,
-      "median": 62.9,
-      "p95": 71.7,
-      "min": 59.1,
-      "max": 71.7,
+      "median": 62.1,
+      "p95": 87.8,
+      "min": 60,
+      "max": 87.8,
       "unit": "ms",
       "scope": "first query after load, input event to DOM settled"
     },
     "searchWarm": {
       "n": 30,
       "median": 52.8,
-      "p95": 56.8,
+      "p95": 60.5,
       "min": 51.3,
-      "max": 60.2,
+      "max": 62.4,
       "unit": "ms",
       "scope": "subsequent queries on the same page, input event to DOM settled"
     },
     "searchIncomplete": 0,
     "learnSessionOpen": {
       "n": 10,
-      "median": 32.8,
-      "p95": 47.3,
-      "min": 14.8,
-      "max": 47.3,
+      "median": 34.2,
+      "p95": 50.8,
+      "min": 14,
+      "max": 50.8,
       "unit": "ms",
       "scope": "click starting a new Learn session to the first actionable control, in-page"
     },
     "learnStep": {
       "n": 100,
-      "median": 7,
-      "p95": 73.9,
-      "min": 1.7,
-      "max": 90.1,
+      "median": 7.3,
+      "p95": 77,
+      "min": 1.5,
+      "max": 113.8,
       "unit": "ms",
       "scope": "per interaction (10 clicks per run: intro, answer, flip, next): click to the next valid control, in-page"
     },
@@ -85,70 +85,70 @@
       {
         "run": 0,
         "complete": true,
-        "openMs": 14.799999999813735,
+        "openMs": 15.399999998509884,
         "steps": 10,
         "error": null
       },
       {
         "run": 1,
         "complete": true,
-        "openMs": 24.40000000037253,
+        "openMs": 33.80000000074506,
         "steps": 10,
         "error": null
       },
       {
         "run": 2,
         "complete": true,
-        "openMs": 32.700000000186265,
+        "openMs": 23,
         "steps": 10,
         "error": null
       },
       {
         "run": 3,
         "complete": true,
-        "openMs": 40.5,
+        "openMs": 14,
         "steps": 10,
         "error": null
       },
       {
         "run": 4,
         "complete": true,
-        "openMs": 21.59999999962747,
+        "openMs": 34.600000001490116,
         "steps": 10,
         "error": null
       },
       {
         "run": 5,
         "complete": true,
-        "openMs": 40.40000000037253,
+        "openMs": 17.100000001490116,
         "steps": 10,
         "error": null
       },
       {
         "run": 6,
         "complete": true,
-        "openMs": 21.399999999441206,
+        "openMs": 41.19999999925494,
         "steps": 10,
         "error": null
       },
       {
         "run": 7,
         "complete": true,
-        "openMs": 47.299999999813735,
+        "openMs": 38.900000002235174,
         "steps": 10,
         "error": null
       },
       {
         "run": 8,
         "complete": true,
-        "openMs": 34.39999999944121,
+        "openMs": 50.80000000074506,
         "steps": 10,
         "error": null
       },
       {
         "run": 9,
         "complete": true,
-        "openMs": 32.89999999944121,
+        "openMs": 46.69999999925494,
         "steps": 10,
         "error": null
       }
@@ -156,9 +156,9 @@
     "learnIncomplete": 0,
     "heapMb": {
       "n": 10,
-      "median": 46.6,
+      "median": 48.1,
       "p95": 54.2,
-      "min": 35.6,
+      "min": 37.8,
       "max": 54.2,
       "unit": "MB",
       "scope": "performance.memory.usedJSHeapSize after warm load (Chromium only)"
@@ -166,8 +166,8 @@
   },
   "build": {
     "path": "index.html",
-    "bytes": 15472445,
-    "sha256": "477a1d4aa7a47b5aea010bb6ceaa9ca6eaf553be5a6b6bcdaf819e4795fde868",
+    "bytes": 15505260,
+    "sha256": "2f326b4c2f33511837c07db818b52c133ae45eaffa06b208d4eeb5672b869f48",
     "variant": "shipped"
   },
   "measurement": {
@@ -177,70 +177,70 @@
       {
         "run": 0,
         "complete": true,
-        "openMs": 14.799999999813735,
+        "openMs": 15.399999998509884,
         "steps": 10,
         "error": null
       },
       {
         "run": 1,
         "complete": true,
-        "openMs": 24.40000000037253,
+        "openMs": 33.80000000074506,
         "steps": 10,
         "error": null
       },
       {
         "run": 2,
         "complete": true,
-        "openMs": 32.700000000186265,
+        "openMs": 23,
         "steps": 10,
         "error": null
       },
       {
         "run": 3,
         "complete": true,
-        "openMs": 40.5,
+        "openMs": 14,
         "steps": 10,
         "error": null
       },
       {
         "run": 4,
         "complete": true,
-        "openMs": 21.59999999962747,
+        "openMs": 34.600000001490116,
         "steps": 10,
         "error": null
       },
       {
         "run": 5,
         "complete": true,
-        "openMs": 40.40000000037253,
+        "openMs": 17.100000001490116,
         "steps": 10,
         "error": null
       },
       {
         "run": 6,
         "complete": true,
-        "openMs": 21.399999999441206,
+        "openMs": 41.19999999925494,
         "steps": 10,
         "error": null
       },
       {
         "run": 7,
         "complete": true,
-        "openMs": 47.299999999813735,
+        "openMs": 38.900000002235174,
         "steps": 10,
         "error": null
       },
       {
         "run": 8,
         "complete": true,
-        "openMs": 34.39999999944121,
+        "openMs": 50.80000000074506,
         "steps": 10,
         "error": null
       },
       {
         "run": 9,
         "complete": true,
-        "openMs": 32.89999999944121,
+        "openMs": 46.69999999925494,
         "steps": 10,
         "error": null
       }

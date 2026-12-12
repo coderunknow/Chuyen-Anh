@@ -17,8 +17,9 @@ import { streakCountsAnswer } from '../domain/grading.js';
 import { bringSessionCardToFront } from '../domain/question-builder.js';
 import { updateProgress } from '../domain/scheduler.js';
 import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintRetrievalDemand } from '../domain/session-plan.js';
-import { EXERCISE_TYPES } from '../domain/study-config.js';
+import { EXERCISE_ORDER, EXERCISE_TYPES } from '../domain/study-config.js';
 import { buildExercisePlan, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
+import { availabilityReport } from '../domain/availability-report.js';
 import { calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadges } from '../domain/timer-and-progress.js';
 import { translateUiText } from '../i18n/english-ui.js';
 import { saveHistory } from '../storage/learner-data.js';
@@ -158,6 +159,20 @@ export function createSessionFlow({ state, derived, actions }) {
       plannedTurns: turns.length,
       exerciseCounts: plan.counts,
       dropped: plan.dropped.length,
+      // Which words were skipped and why. The summary names them: a count
+      // alone ("3 words had no suitable exercise") tells the learner that
+      // something happened to words they can see on the screen, and nothing
+      // about which or why.
+      droppedWords: plan.dropped.map(item => ({
+        word: item.word,
+        // The planner's own reason wins when it has one: a word that could
+        // have been matched but did not get a board is not a word with no
+        // usable exercise, and saying so would be false.
+        reason: item.reason && item.reason !== 'no-enabled-exercise'
+          ? item.reason
+          : availabilityReport(item.entry || item, actions.cefrDeck(),
+            EXERCISE_ORDER.filter(type => config.exercises?.[type] === true)).primary
+      })),
       poolCounts: selection.counts,
       focus: selection.focus,
       groups: selection.groups,

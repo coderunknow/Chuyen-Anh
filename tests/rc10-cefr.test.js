@@ -202,8 +202,11 @@ test('rc10: the counters a study surface promises come from the filtered pool, n
   // filtered view, never from the whole bank, and `poolStats` actually consumes them.
   const body = source.slice(source.indexOf('function studyPoolIds()'), source.indexOf('function studyStats'));
   assert.match(body, /const pool = cefrDeck\(\);/, 'the pool ids derive from the CEFR-filtered deck');
-  assert.match(body, /new Set\(pool\.map\(entry => entry\.id\)\)/, 'one id per in-scope row');
+  // The spelling of the fill is not pinned (it is a loop, not a `map`, so the
+  // intermediate array of ids is not allocated); the source of the ids is.
+  assert.match(body, /ids\.add\(entry\.id\)/, 'one id per in-scope row');
   assert.doesNotMatch(body, /new Set\(deck\.map\(/, 'the whole vocabulary bank is never the study pool');
+  assert.doesNotMatch(body, /vocabulary\.map\(/, 'the whole vocabulary bank is never the study pool');
   assert.match(source, /function studyStats\(\) \{ return poolStats\(studyPoolIds\(\)\); \}/);
   // The learn screen, the shell header and the dashboard all read it.
   assert.match(source, /function renderLearn\(container\) \{[\s\S]{0,400}const currentStats = data\.studyStats\(\);/);

@@ -151,8 +151,13 @@ jobs:
       # Node is used only for dependency-free tests; production is a single HTML file.
       # audit-scripts.test.mjs is the round-10 audit-script regression suite; running
       # it here too keeps main-branch pushes on parity with the PR checks job.
+      #
+      # The four planner/cache regression suites are named here as well as in ci.yml:
+      # they pin the study-plan, session-plan, pool-statistics and typed-answer
+      # contracts that this branch changed, and a release that ships without them
+      # would be publishing behaviour nothing on the deploy path checks.
       - name: Run static app logic, scoring and single-file tests
-        run: node --trace-deprecation --test tests/static-app.test.js tests/critical-path-invariants.test.js tests/sec01-html-escaping.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/telemetry-api.test.js tests/telemetry-entrypoint.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs tests/vocabulary_payload.test.mjs tests/page-data-block.test.mjs tests/exam-archive-tiers.test.mjs tests/exam-detail-loading.test.mjs tests/exam-paper-nav-order.test.mjs tests/exam-scored-counts.test.mjs tests/mutation-lock.test.mjs tests/service-worker.test.cjs tests/storage-inventory.test.cjs tests/embedded-data.test.cjs
+        run: node --trace-deprecation --test tests/static-app.test.js tests/critical-path-invariants.test.js tests/sec01-html-escaping.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/telemetry-api.test.js tests/telemetry-entrypoint.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs tests/vocabulary_payload.test.mjs tests/page-data-block.test.mjs tests/exam-archive-tiers.test.mjs tests/exam-detail-loading.test.mjs tests/exam-paper-nav-order.test.mjs tests/exam-scored-counts.test.mjs tests/mutation-lock.test.mjs tests/exercise-availability-cache.test.mjs tests/availability-report.test.mjs tests/availability-report-ui.test.mjs tests/perf-ab-stats.test.mjs tests/plan-equivalence.test.mjs tests/pool-stats.test.mjs tests/typed-text-cache.test.mjs tests/service-worker.test.cjs tests/storage-inventory.test.cjs tests/embedded-data.test.cjs
 
       # Publish the self-contained application file plus the explicit PWA support
       # assets the page links and the worker pre-caches. The count assert fails

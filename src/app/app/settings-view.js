@@ -10,6 +10,23 @@ import { iconMarkup } from '../ui/icons.js';
 import { TELEMETRY_CONTACT_URL, TELEMETRY_MAX_EVENTS, TELEMETRY_MAX_SEND_EVENTS, TELEMETRY_RETENTION_DAYS, buildTelemetryRequest, canSendTelemetry, telemetryReportFilename, telemetrySendMessage } from '../services/telemetry.js';
 import { interfaceSwitchMarkup } from './shell-view.js';
 
+// The vocabulary never changes during a session, so its id -> row map is built
+// once and reused. The flagged list used to resolve every flagged id with
+// `deck.find(...)`: a linear scan of the deck per flagged word, and — worse —
+// a word that is not in the study deck (an archived word) was dropped from the
+// list entirely while the counter still counted it.
+const vocabularyIndexCache = new WeakMap();
+function vocabularyById(vocabulary) {
+  if (!vocabulary || typeof vocabulary !== 'object') return new Map();
+  let index = vocabularyIndexCache.get(vocabulary);
+  if (!index) {
+    index = new Map();
+    for (const entry of vocabulary) index.set(entry.id, entry);
+    vocabularyIndexCache.set(vocabulary, index);
+  }
+  return index;
+}
+
 // live: getters for state that main.js reassigns; always read through them.
 // data: values fixed for the life of the app (the word deck, phrase bank and load info).
 // format: markup helpers owned by main.js (meaning switch, passive gloss, study config, exam history).
@@ -24,8 +41,13 @@ export function createSettingsView({ live, data, format, actions }) {
     const presentation = live.presentation;
     const telemetryConsent = live.telemetryConsent;
     const telemetryLog = live.telemetryLog;
-    const { deck, archivedIds, familyHeadOf, phrases, loaded } = data;
-    const flaggedWords = [...flagged].map(id => deck.find(entry => entry.id === id)).filter(Boolean);
+    const { deck, archivedIds, familyHeadOf, phrases, vocabulary, loaded } = data;
+    // Every flagged word is listed, including the ones that are not in the study
+    // deck. A flagged word outside the deck (an archived word, e.g. from a
+    // backup written before the word was archived) used to vanish from this
+    // list while "Học từ khó (N)" still counted it, and it could not be
+    // unflagged from here at all.
+    const flaggedWords = [...flagged].map(id => vocabularyById(vocabulary).get(id)).filter(Boolean);
     const sendable = canSendTelemetry(telemetryConsent, telemetryLog);
     const themeOptions = [['system', 'Theo hệ thống'], ['light', 'Sáng'], ['dark', 'Tối']]
       .map(([value, label]) => `<option value="${value}" ${theme === value ? 'selected' : ''}>${label}</option>`).join('');
@@ -47,7 +69,7 @@ export function createSettingsView({ live, data, format, actions }) {
       </div></section>
       <section class="panel"><div class="panel-heading">Từ khó</div><div class="panel-body">
         <p class="settings-copy">Đánh dấu từ khó trong phiên học hoặc ở trang Tra cứu. Danh sách này chỉ là ghi chú học tập: nó không đổi trạng thái, độ chính xác hay lịch ôn của từ.</p>
-        ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map(entry => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${format.passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}</span><button class="btn small" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
+        ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map(entry => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${format.passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}${archivedIds.has(entry.id) ? `<span class="state-pill state-archived" title="Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.">Lưu trữ</span>` : ''}</span><button class="btn small" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
       </div></section>
       <section class="panel"><div class="panel-heading">Sao lưu tiến độ</div><div class="panel-body">
         <p class="settings-copy">Bản sao JSON v1 gồm tiến độ flashcard, từ yêu thích, chuỗi ngày, lịch sử học và cài đặt. Từ khó, cấu hình phiên ưu tiên, huy hiệu đã đạt và tiến độ cụm từ là các khối tùy chọn; bản sao v1 cũ vẫn nhập được. Bộ lọc CEFR, giao diện sáng/tối và ngôn ngữ hiển thị là cài đặt của từng thiết bị. Kho đề offline nằm trong tệp HTML, không thuộc bản sao lưu.</p>

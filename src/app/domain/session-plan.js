@@ -4,36 +4,66 @@ import { isDue, shuffle } from './scheduler.js';
 
 export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due', favorites = new Set(), now = Date.now() } = {}) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
-  const byId = new Map(entries.map(entry => [entry.id, entry]));
+  // PERF: the id -> row map is filled with a loop, and the candidate list is
+  // collected in one walk. `entries.map(...)` allocated one two-element array
+  // per row, `Object.values(progressMap)` allocated one array of every stored
+  // record and `.filter(valid)` a second one — for a deck of 3,020 rows and a
+  // progress map of 8,112 records, on every session start.
+  const byId = new Map();
+  for (const entry of entries) byId.set(entry.id, entry);
   const make = progress => ({ vocab: byId.get(progress.id), progress });
-  const valid = progress => progress && byId.has(progress.id);
-  const all = Object.values(progressMap || {}).filter(valid);
+  const all = [];
+  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  for (const id in source) {
+    if (!Object.hasOwn(source, id)) continue;
+    const progress = source[id];
+    if (progress && byId.has(progress.id)) all.push(progress);
+  }
   const limit = Number.isFinite(Number(size)) ? Math.max(0, Math.floor(Number(size))) : 0;
   const favoriteIds = favorites && typeof favorites.has === 'function' ? favorites : new Set(Array.isArray(favorites) ? favorites : []);
   let candidates;
 
   if (mode === 'new') {
-    candidates = all.filter(p => p.state === STATES.NEW).map(make);
+    candidates = [];
+    for (const progress of all) {
+      if (progress.state === STATES.NEW) candidates.push(make(progress));
+    }
   } else if (mode === 'weak') {
-    candidates = all.filter(p => p.state === STATES.WEAK)
-      .sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview).map(make);
+    const weak = [];
+    for (const progress of all) {
+      if (progress.state === STATES.WEAK) weak.push(progress);
+    }
+    weak.sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
+    candidates = weak.map(make);
   } else if (mode === 'favorites') {
-    candidates = all.filter(p => favoriteIds.has(p.id)).map(make);
+    candidates = [];
+    for (const progress of all) {
+      if (favoriteIds.has(progress.id)) candidates.push(make(progress));
+    }
   } else if (mode === 'random') {
     candidates = shuffle(all).map(make);
   } else {
     const priority = { weak: 0, learning: 1, review: 2, new: 3, mastered: 4 };
-    const due = all.filter(p => isDue(p, now))
-      .sort((a, b) => priority[a.state] - priority[b.state]
-        || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
+    const due = [];
+    for (const progress of all) {
+      if (isDue(progress, now)) due.push(progress);
+    }
+    due.sort((a, b) => priority[a.state] - priority[b.state]
+      || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
     if (mode === 'due') {
       // A targeted due session must not introduce not-yet-due cards merely to fill its size.
       candidates = due.map(make);
     } else {
-      const selectedIds = new Set(due.map(p => p.id));
-      const fill = all.filter(p => !selectedIds.has(p.id))
-        .sort((a, b) => priority[a.state] - priority[b.state] || a.nextReview - b.nextReview);
-      candidates = [...due, ...fill].map(make);
+      const selectedIds = new Set();
+      for (const progress of due) selectedIds.add(progress.id);
+      const fill = [];
+      for (const progress of all) {
+        if (!selectedIds.has(progress.id)) fill.push(progress);
+      }
+      fill.sort((a, b) => priority[a.state] - priority[b.state] || a.nextReview - b.nextReview);
+      candidates = [];
+      for (const progress of due) candidates.push(make(progress));
+      for (const progress of fill) candidates.push(make(progress));
     }
   }
 
@@ -69,31 +99,74 @@ export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due'
 // never from silently dropping vocabulary.
 export function selectSprintSession(vocabulary, progressMap, { size = DEFAULT_PREFS.sessionSize, now = Date.now() } = {}) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
-  const byId = new Map(entries.map(entry => [entry.id, entry]));
+  // PERF: one walk over the stored records, five buckets filled as it goes.
+  // The previous version built the id map from `entries.map(...)` (one array per
+  // row), materialised the progress map as an array, filtered it again, and
+  // then filtered the remainder five more times — one array per state bucket.
+  // This runs on every redraw of the study home, not only when a sprint starts.
+  const byId = new Map();
+  for (const entry of entries) byId.set(entry.id, entry);
   const make = progress => ({ vocab: byId.get(progress.id), progress });
-  const valid = progress => progress && byId.has(progress.id);
-  const all = Object.values(progressMap || {}).filter(valid);
   const limit = Number.isFinite(Number(size)) ? Math.max(0, Math.floor(Number(size))) : 0;
   if (limit === 0) return [];
   const priority = { weak: 0, learning: 1, review: 2, new: 3, mastered: 4 };
-  const due = all.filter(p => isDue(p, now))
-    .sort((a, b) => priority[a.state] - priority[b.state] || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
-  const dueIds = new Set(due.map(p => p.id));
-  const rest = all.filter(p => !dueIds.has(p.id));
-  const bucket = state => rest.filter(p => p.state === state);
-  const weak = bucket(STATES.WEAK).sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
-  const learning = bucket(STATES.LEARNING).sort((a, b) => a.nextReview - b.nextReview);
-  const newCards = bucket(STATES.NEW).sort((a, b) => a.nextReview - b.nextReview);
-  const review = bucket(STATES.REVIEW).sort((a, b) => a.nextReview - b.nextReview);
-  const mastered = bucket(STATES.MASTERED).sort((a, b) => a.nextReview - b.nextReview);
-  const ordered = [...due, ...weak, ...learning, ...newCards, ...review, ...mastered];
-  return ordered.map(make).slice(0, limit);
+  const due = [];
+  const weak = [];
+  const learning = [];
+  const newCards = [];
+  const review = [];
+  const mastered = [];
+  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  for (const id in source) {
+    if (!Object.hasOwn(source, id)) continue;
+    const progress = source[id];
+    if (!progress || !byId.has(progress.id)) continue;
+    // A due card is listed once, in the due bucket: the state buckets hold the
+    // cards that are not due yet, so a weak-but-due card is not counted twice.
+    if (isDue(progress, now)) { due.push(progress); continue; }
+    if (progress.state === STATES.WEAK) weak.push(progress);
+    else if (progress.state === STATES.LEARNING) learning.push(progress);
+    else if (progress.state === STATES.NEW) newCards.push(progress);
+    else if (progress.state === STATES.REVIEW) review.push(progress);
+    else if (progress.state === STATES.MASTERED) mastered.push(progress);
+  }
+  due.sort((a, b) => priority[a.state] - priority[b.state] || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
+  weak.sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
+  learning.sort((a, b) => a.nextReview - b.nextReview);
+  newCards.sort((a, b) => a.nextReview - b.nextReview);
+  review.sort((a, b) => a.nextReview - b.nextReview);
+  mastered.sort((a, b) => a.nextReview - b.nextReview);
+  const ordered = [];
+  for (const bucket of [due, weak, learning, newCards, review, mastered]) {
+    for (const progress of bucket) ordered.push(progress);
+  }
+  const result = [];
+  for (const progress of ordered) {
+    if (result.length >= limit) break;
+    result.push(make(progress));
+  }
+  return result;
 }
 
 // Total pool the sprint can draw from, independent of the session-size target.
 export function sprintEligibleCount(vocabulary, progressMap) {
-  const ids = new Set((Array.isArray(vocabulary) ? vocabulary : []).map(entry => entry?.id));
-  return Object.values(progressMap || {}).filter(progress => progress && ids.has(progress.id)).length;
+  // PERF: the count only asks "is this stored record's word in the deck?".
+  // The previous version built a Set of every deck id and then looked every
+  // stored record up in it; the set was rebuilt on every call. A Set of the
+  // deck's ids is still the right shape (the deck is large and the records are
+  // many), but it is only worth building when the deck is non-empty, and the
+  // walk of the stored records now uses the map's own values, which is one
+  // array instead of a `for...in` walk plus an own-property check per key.
+  const deck = Array.isArray(vocabulary) ? vocabulary : [];
+  if (deck.length === 0) return 0;
+  const ids = new Set();
+  for (const entry of deck) ids.add(entry?.id);
+  let count = 0;
+  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  for (const progress of Object.values(source)) {
+    if (progress && ids.has(progress.id)) count += 1;
+  }
+  return count;
 }
 
 // The sprint asks each word at a retrieval level the learner has actually earned,

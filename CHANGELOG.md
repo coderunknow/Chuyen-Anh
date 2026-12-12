@@ -1,6 +1,75 @@
 # Changelog
 
-## Unreleased — the study pool is built once per CEFR selection: −45% rendered interface-switch latency, and the exercise planner and the question generator now share one candidate rule
+## Unreleased — the learner is told WHY a word cannot be practised, not just how many
+
+The exercise planner drops a word when no enabled exercise type can be built
+for it, and it reported only a count: "3 eligible words have no suitable
+exercise type". Every requirement behind that decision was knowable — a cloze
+needs an example sentence, a four-choice question needs three distractors, a
+typed answer needs a typable headword — and the learner had none of it. Two
+surfaces now say it, in the interface language.
+
+- **The priority summary names the missing requirement, grouped**
+  (`src/app/domain/availability-report.js`). "3 words need an example
+  sentence" is a data problem the learner can see; "3 words have no exercise
+  type" is not. The group also names the exercise types the reason applies
+  to, so it is clear which switch makes the word usable.
+- **The session summary names the words themselves** (a `<details>` list, the
+  first eight, with the count of the remainder). A count alone told the
+  learner that words visible on screen were missing from the session and
+  nothing about which.
+
+The rules live in one place and are the planner's own: `exerciseAvailability`
+in `study-plan.js` decides whether a word CAN be asked, and the new module
+decides why it CANNOT. The reasons are not derived by re-running that
+function with a type disabled — a single boolean cannot say which clause
+failed — so they mirror it clause by clause, and
+`tests/availability-report.test.mjs` pins that agreement over the real
+shipped deck: for all 8,852 rows × 8 exercise types = 70,816 pairs, the
+report says "blocked" if and only if the planner does.
+
+`index.html` is 15,487,448 → 15,506,207 bytes (+18,759, including the new
+module, its comments and the corrective follow-ups below). The shipped
+behaviour is otherwise unchanged.
+
+**The corrective follow-up.** Three defects in the first cut of this feature
+were found by review and fixed before it shipped, and they are worth
+recording because each one made the diagnostic say something false:
+
+1. A word dropped for a *board* reason — no space on the board, or a
+   board pair that was not distinct — was reported as "no usable
+   exercise", which is a different and wrong diagnosis. The planner now
+   records the reason it dropped a word, and the report shows that
+   reason instead of guessing one.
+2. The parenthesised exercise label was **translated as a whole**: the
+   Vietnamese labels were joined into `(Điền câu)`, and that entire string
+   was then offered to the shell's translation pass — which has no entry
+   for it — so the English page kept the Vietnamese text. Each label is
+   now translated individually, before it is joined and parenthesised.
+3. The availability groups listed every exercise type under the reason
+   that applied to only some of them. A group now lists only the types
+   whose actual failure reason matches the reason being shown.
+
+**A second corrective follow-up**, from a third review round, found three
+more statements the diagnostic could make falsely:
+
+4. The planner's board-space fallback blamed **every** leftover word on
+   the board. A word the matching board can never use — a blank gloss, or
+   a gloss that repeats the headword — was told "no matching-board space
+   left", which is false: the board was never its problem. Only a word
+   that *could* have been matched is blamed on the board now; the rest
+   keep the per-word failure, so the report names the requirement that
+   actually failed ("the gloss repeats the word").
+5. The note's heading said the words "have no usable exercise", but the
+   groups mix two kinds of drop — a word with no usable exercise, and a
+   word the board had no room for. For the second kind the exercise type
+   *is* usable, so the heading was false. It is neutral now: "these
+   eligible words were left out of this session", in both languages.
+6. The exercise label was being described in the wrong order in the
+   notes above; the parenthesised string was translated **as a whole**,
+   which is why `(Điền câu)` survived on an English page.
+
+## Earlier in this branch — the study pool is built once per CEFR selection: −45% rendered interface-switch latency, and the exercise planner and the question generator now share one candidate rule
 
 Repeated work, not payload size, was the render bottleneck. One redraw asked
 `createApp` for the CEFR-filtered study view 8–15 times and every ask rebuilt
@@ -742,7 +811,7 @@ with `PART` unset still runs the complete unsharded learning suite followed by e
 This is still PR-only work: no merge, tag, release, or deployment. Cross-engine
 measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.md`.
 
-- **Current follow-up totals** (convergence recount, 2026-12-10 — supersedes the per-line recants below; their figures were true on their own lines before the two v1.1.0 implementation lines converged). Python `unittest` **382 OK** (`discover` collects 382: 373 pass, 9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it before discovery). Archive conversion **5/5 pass**. Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (49 files) = **883 pass / 0 fail**: `app-composition.test.mjs` (`11`) + `app-initial-state.test.mjs` (`24`) + `audit-scripts.test.mjs` (`27`) + `boot-recovery.test.mjs` (`10`) + `confetti.test.mjs` (`4`) + `core-invariants.test.js` (`11`) + `critical-path-invariants.test.js` (`24`) + `dashboard-view.test.mjs` (`18`) + `def04-install-log.test.mjs` (`6`) + `exam-anomalies.test.js` (`7`) + `exam-archive-tiers.test.mjs` (`11`) + `exam-detail-loading.test.mjs` (`5`) + `exam-exempt-rubric.test.js` (`7`) + `exam-paper-nav-order.test.mjs` (`6`) + `exam-persistence.test.js` (`36`) + `exam-scored-counts.test.mjs` (`5`) + `exam-scoring.test.js` (`63`) + `exam-view-controller.test.mjs` (`5`) + `file-actions.test.mjs` (`24`) + `heap-snapshot-diff.test.mjs` (`7`) + `i18n-translation-cache.test.mjs` (`6`) + `learn-view.test.mjs` (`24`) + `learner-import.test.mjs` (`5`) + `learner-stores.test.mjs` (`24`) + `mutation-harness-controls.test.mjs` (`8`) + `mutation-lock.test.mjs` (`4`) + `page-data-block.test.mjs` (`8`) + `perf-ab-node-parse.test.mjs` (`8`) + `perf-ab-page-boot.test.mjs` (`4`) + `phrase-view.test.mjs` (`23`) + `presentation-controller.test.mjs` (`34`) + `rc10-cefr.test.js` (`10`) + `search-view.test.mjs` (`14`) + `sec01-html-escaping.test.js` (`15`) + `sec01-static-interpolations.test.mjs` (`5`) + `sec01-stem-leakage.test.mjs` (`20`) + `session-controller.test.mjs` (`26`) + `settings-view.test.mjs` (`29`) + `shard-browser-suite.test.mjs` (`10`) + `shell-view.test.mjs` (`18`) + `static-app.test.js` (`156`) + `storage-fault-matrix.test.mjs` (`22`) + `storage-multitab-conflict.test.mjs` (`9`) + `study-config-view.test.mjs` (`30`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `v100-senses.test.js` (`8`) + `vocabulary_payload.test.mjs` (`7`) + `workflow-injection-scan.test.mjs` (`22`). The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
+- **Current follow-up totals** (convergence recount, refreshed 2026-12-12 — supersedes the per-line recants below; their figures were true on their own lines before the two v1.1.0 implementation lines converged). Python `unittest` **383 OK** (`discover` collects 383: 374 pass, 9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it before discovery). Archive conversion **5/5 pass**. Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (59 files) = **983 pass / 0 fail** (983 declared; the two conditional workflow-scanner cases are skipped in a parser-less local run and counted in CI): `app-composition.test.mjs` (`11`) + `app-initial-state.test.mjs` (`24`) + `audit-scripts.test.mjs` (`27`) + `availability-report.test.mjs` (`18`) + `availability-report-ui.test.mjs` (`4`) + `boot-recovery.test.mjs` (`10`) + `cefr-deck-memo.test.mjs` (`11`) + `confetti.test.mjs` (`4`) + `core-invariants.test.js` (`11`) + `critical-path-invariants.test.js` (`24`) + `dashboard-view.test.mjs` (`18`) + `def04-install-log.test.mjs` (`6`) + `distractor-availability.test.mjs` (`8`) + `exam-anomalies.test.js` (`7`) + `exam-archive-tiers.test.mjs` (`11`) + `exam-detail-loading.test.mjs` (`5`) + `exam-exempt-rubric.test.js` (`7`) + `exam-paper-nav-order.test.mjs` (`6`) + `exam-persistence.test.js` (`36`) + `exam-scored-counts.test.mjs` (`5`) + `exam-scoring.test.js` (`63`) + `exam-view-controller.test.mjs` (`5`) + `exercise-availability-cache.test.mjs` (`6`) + `file-actions.test.mjs` (`24`) + `heap-snapshot-diff.test.mjs` (`7`) + `i18n-translation-cache.test.mjs` (`6`) + `learn-view.test.mjs` (`28`) + `learner-import.test.mjs` (`5`) + `learner-stores.test.mjs` (`24`) + `mutation-harness-controls.test.mjs` (`8`) + `mutation-lock.test.mjs` (`4`) + `page-data-block.test.mjs` (`8`) + `perf-ab-node-parse.test.mjs` (`8`) + `perf-ab-page-boot.test.mjs` (`4`) + `perf-ab-render-latency.test.mjs` (`8`) + `perf-ab-stats.test.mjs` (`9`) + `phrase-view.test.mjs` (`23`) + `plan-equivalence.test.mjs` (`6`) + `pool-stats.test.mjs` (`13`) + `presentation-controller.test.mjs` (`34`) + `rc10-cefr.test.js` (`10`) + `search-view.test.mjs` (`14`) + `sec01-html-escaping.test.js` (`15`) + `sec01-static-interpolations.test.mjs` (`5`) + `sec01-stem-leakage.test.mjs` (`20`) + `session-controller.test.mjs` (`26`) + `settings-view.test.mjs` (`33`) + `shard-browser-suite.test.mjs` (`10`) + `shell-view.test.mjs` (`18`) + `static-app.test.js` (`156`) + `storage-fault-matrix.test.mjs` (`22`) + `storage-multitab-conflict.test.mjs` (`9`) + `study-config-view.test.mjs` (`34`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `typed-text-cache.test.mjs` (`5`) + `v100-senses.test.js` (`8`) + `vocabulary_payload.test.mjs` (`7`) + `workflow-injection-scan.test.mjs` (`22`). The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
 - **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **378 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
 - **Correction (Phase A, 2026-12-07, second pass).** Python `unittest discover` is still
   **378 OK** (Node moved to **786 pass / 0 fail / 0 skipped**, per-suite totals in the generated
