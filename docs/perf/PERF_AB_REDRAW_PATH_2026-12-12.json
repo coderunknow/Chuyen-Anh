@@ -1,8 +1,8 @@
 {
   "protocolVersion": 1,
-  "generatedAt": "2026-12-12T10:16:24.644Z",
+  "generatedAt": "2026-12-12T12:12:25.074Z",
   "trees": {
-    "before": "/tmp/chuyen-baseline",
+    "before": "/tmp/baseline-dde95a9",
     "after": "."
   },
   "data": "/home/user/Chuyen-Anh/data/vocabulary.json",
@@ -12,7 +12,7 @@
   "scope": "the pure domain work of one Learn-home redraw, on the shipped vocabulary: group buckets, priority selection, exercise plan, sprint queue, exercise-availability chips, XP, CEFR counts and filtered view, pool statistics",
   "notMeasured": "DOM rendering, layout, style recalculation and the browser input pipeline: those need a browser binary and are measured by scripts/perf_ab_render_latency.mjs",
   "poolStatsSource": {
-    "before": "legacy-walk (the implementation the baseline shipped inside createApp)",
+    "before": "domain/pool-stats.js",
     "after": "domain/pool-stats.js"
   },
   "dataSizes": {
@@ -23,31 +23,31 @@
   },
   "before": {
     "n": 21,
-    "medianMs": 59.35,
-    "meanMs": 61.53,
-    "sdMs": 8.31,
-    "p95Ms": 80.46,
-    "minMs": 50.94,
-    "maxMs": 82.06,
+    "medianMs": 14.38,
+    "meanMs": 14.77,
+    "sdMs": 1.83,
+    "p95Ms": 18.4,
+    "minMs": 12.61,
+    "maxMs": 19.74,
     "ci95Ms": [
-      54.9,
-      63.8
+      13.4,
+      15.36
     ]
   },
   "after": {
     "n": 21,
-    "medianMs": 20.23,
-    "meanMs": 21.06,
-    "sdMs": 4.13,
-    "p95Ms": 26.88,
-    "minMs": 14.5,
-    "maxMs": 30.01,
+    "medianMs": 13.98,
+    "meanMs": 14.69,
+    "sdMs": 1.76,
+    "p95Ms": 17.43,
+    "minMs": 12.07,
+    "maxMs": 18.28,
     "ci95Ms": [
-      18.02,
-      22.45
+      13.03,
+      14.92
     ]
   },
-  "medianShiftPct": -65.9,
-  "distinguishableFromNoise": true,
-  "reading": "the two 95% intervals do not overlap; the decrease of 65.9% is measurable at this sample size"
+  "medianShiftPct": -2.8,
+  "distinguishableFromNoise": false,
+  "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise"
 }
