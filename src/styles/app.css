@@ -840,6 +840,18 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
 }
 .priority-empty strong { font-size: .9rem; }
 .priority-empty span { color: var(--muted); }
+/* Why some eligible words are not in the session: the missing requirement,
+   grouped. A warning block rather than an inline chip, because it carries a
+   list. */
+.priority-blocked {
+  margin-top: 8px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
+  background: var(--warning-soft); color: var(--text); font-size: .78rem;
+}
+.priority-blocked > span { color: var(--muted); }
+.priority-blocked ul { margin: 6px 0 0; padding-left: 18px; }
+.priority-blocked li { margin: 2px 0; }
+.priority-blocked small { color: var(--muted); }
 .priority-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .config-note { margin: 0; color: var(--faint); font-size: .74rem; line-height: 1.55; }
 .config-note code { font-size: .72rem; }
@@ -1048,6 +1060,12 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
 .summary-breakdown summary { cursor: pointer; color: var(--primary-strong); font-weight: 700; }
 .summary-breakdown ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .summary-breakdown li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--border); }
+/* The words a session could not ask, with the reason each one was left out. */
+.summary-dropped { margin: 10px 0; text-align: left; font-size: .8rem; color: var(--muted); }
+.summary-dropped summary { cursor: pointer; color: var(--primary-strong); font-weight: 700; }
+.summary-dropped ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.summary-dropped li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--border); }
+.summary-dropped small { color: var(--faint); text-align: right; }
 
 /* ------------------------------------------------------------- dashboard */
 .metric-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }

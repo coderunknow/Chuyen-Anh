@@ -17,8 +17,9 @@ import { escapeHtml } from '../core/state-and-storage.js';
 import { CEFR_LABELS, CEFR_LABELS_EN, CEFR_SELECTOR_OPTIONS, CEFR_UNCLASSIFIED, filterPhrasesByCefr, filterVocabularyByCefr, saveCefrSelection, selectedCefrLevels, toggleCefrLevel } from '../domain/cefr.js';
 import { EXERCISE_ORDER, EXERCISE_SHORT_LABELS, EXERCISE_TYPES, MATCH_PAIRS_PER_BOARD, SESSION_SIZES, STUDY_GROUP_LABELS, STUDY_GROUP_ORDER } from '../domain/study-config.js';
 import { buildExercisePlan, countStudyGroups, enabledStudyGroups, exercisePoolAvailability, selectPrioritySession, studyGroupCandidates } from '../domain/study-plan.js';
+import { summarizeAvailability } from '../domain/availability-report.js';
 import { formatClock, sessionTimeLimit } from '../domain/timer-and-progress.js';
-import { formatCount } from '../i18n/english-ui.js';
+import { availabilityReasonLabel, formatCount } from '../i18n/english-ui.js';
 import { sanitizeStudyConfig, saveStudyConfig } from '../storage/study-settings.js';
 
 export function createStudyConfigView({ storage, state, data, actions }) {
@@ -230,9 +231,34 @@ export function createStudyConfigView({ storage, state, data, actions }) {
         turns: 0
       };
     }
+    // WHY THESE WORDS ARE OUT. The planner drops a word when no enabled
+    // exercise can be built for it. Saying only the count leaves the learner
+    // with nothing to act on, so the summary names the missing requirement,
+    // grouped: "3 words need an example sentence" is a data problem the
+    // learner can see; "3 words have no exercise type" is not.
+    //
+    // The reason is computed from the same rules the planner used, so the
+    // explanation cannot disagree with the drop.
+    const blockedGroups = summarizeAvailability(
+      plan.dropped,
+      data.cefrDeck(),
+      EXERCISE_ORDER.filter(type => config.exercises?.[type] === true)
+    );
+    const blockedNote = blockedGroups.length
+      ? `<div class="priority-blocked" role="note"><span>${escapeHtml(isEnglish()
+        ? 'These eligible words have no usable exercise right now:'
+        : 'Các từ đủ điều kiện sau chưa có dạng bài dùng được:')}</span><ul>${blockedGroups.map(group => {
+        const types = group.types
+          .map(type => EXERCISE_SHORT_LABELS[type])
+          .filter(Boolean)
+          .join(', ');
+        return `<li>${escapeHtml(formatCount(group.count))} ${escapeHtml(isEnglish() ? 'word(s) — ' : 'từ — ')}${escapeHtml(availabilityReasonLabel(group.reason, state.language))}${types ? ` <small>(${escapeHtml(types)})</small>` : ''}</li>`;
+      }).join('')}</ul></div>`
+      : '';
+
     if (!plannedTurns) {
       return {
-        html: `<div class="priority-empty" role="status"><strong>Dạng bài đang bật chưa có dữ liệu phù hợp</strong><span>${plan.dropped.length} từ đủ điều kiện nhưng không dạng bài nào dùng được.</span><span>Ví dụ: “Điền từ vào câu” cần câu ví dụ có sẵn cho đúng từ đó.</span></div>`,
+        html: `<div class="priority-empty" role="status"><strong>Dạng bài đang bật chưa có dữ liệu phù hợp</strong><span>${plan.dropped.length} từ đủ điều kiện nhưng không dạng bài nào dùng được.</span><span>Ví dụ: “Điền từ vào câu” cần câu ví dụ có sẵn cho đúng từ đó.</span>${blockedNote}</div>`,
         disabled: true,
         words: 0,
         turns: 0
@@ -247,7 +273,8 @@ export function createStudyConfigView({ storage, state, data, actions }) {
         ${newWords ? `<span>${newWords} từ mới</span>` : ''}
         ${plan.dropped.length ? `<span class="is-warning">${plan.dropped.length} từ không có dạng bài phù hợp</span>` : ''}
         ${config.timed ? `<span>Giới hạn ${formatClock(limit)}</span>` : ''}
-      </div>`,
+      </div>
+      ${blockedNote}`,
       disabled: false,
       words,
       turns: plannedTurns

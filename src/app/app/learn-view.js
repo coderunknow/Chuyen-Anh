@@ -21,7 +21,7 @@ import { entryCefrBadgesHtml } from '../domain/cefr.js';
 import { consolidationResultNote, consolidationTurnNote, matchFirstLookPairs, selectSprintSession, sprintEligibleCount } from '../domain/session-plan.js';
 import { EXERCISE_LABELS, EXERCISE_ORDER, EXERCISE_TYPES } from '../domain/study-config.js';
 import { BADGE_DEFINITIONS, calculateXp, formatClock, xpLevel } from '../domain/timer-and-progress.js';
-import { formatCount } from '../i18n/english-ui.js';
+import { availabilityReasonLabel, formatCount } from '../i18n/english-ui.js';
 import { MEANING_MODES } from '../storage/study-settings.js';
 import { exampleHtml, formatDuration, formatNextReview, vocabularyMetadataHtml } from '../ui/format.js';
 import { iconMarkup, recommendedSession } from '../ui/icons.js';
@@ -463,6 +463,17 @@ export function createLearnView({ state, data, actions }) {
       .filter(type => (summary.exerciseCounts?.[type] || 0) > 0)
       .map(type => `<li><span>${escapeHtml(EXERCISE_LABELS[type])}</span><strong>${summary.exerciseCounts[type]}</strong></li>`)
       .join('');
+    // The words that were eligible but could not be asked, with the reason.
+    // The list is capped: a session can drop many words at once (a whole
+    // exercise type switched off), and a wall of text is not a report. The
+    // count of the remainder is still shown, so nothing is hidden.
+    const droppedList = Array.isArray(summary.droppedWords) ? summary.droppedWords : [];
+    const droppedShown = droppedList.slice(0, 8);
+    const droppedRows = droppedShown.length
+      ? `<details class="summary-dropped"><summary>${escapeHtml(state.language === 'en'
+        ? 'Words left out of this session'
+        : 'Các từ không vào phiên này')}</summary><ul>${droppedShown.map(item => `<li><span>${escapeHtml(item.word || '')}</span><small>${escapeHtml(availabilityReasonLabel(item.reason, state.language))}</small></li>`).join('')}</ul>${droppedList.length > droppedShown.length ? `<p class="summary-note">${escapeHtml(formatCount(droppedList.length - droppedShown.length))} ${escapeHtml(state.language === 'en' ? 'more' : 'từ nữa')}</p>` : ''}</details>`
+      : '';
     const earned = (summary.badges || []).filter(badge => badge.earned);
     const newBadges = (summary.newBadges || [])
       .map(id => earned.find(badge => badge.id === id) || BADGE_DEFINITIONS.find(badge => badge.id === id))
@@ -482,7 +493,7 @@ export function createLearnView({ state, data, actions }) {
           ${summary.expired ? `<p class="summary-note">Hết giờ trước khi trả lời hết câu. ${summary.unanswered} câu chưa trả lời được tính là bỏ trống, không bị chấm sai và không thay đổi lịch ôn.</p>` : ''}
           ${summary.practiceTotal ? `<p>Luyện lại: ${summary.practiceCorrect} đúng · ${summary.practiceWrong} chưa đúng / ${summary.practiceTotal} lượt. Không tính vào độ chính xác lần đầu hay lịch ôn.</p>` : ''}
           ${summary.consolidationTotal ? `<p>Củng cố: ${summary.consolidationCorrect} đúng · ${summary.consolidationWrong} chưa đúng / ${summary.consolidationTotal} lượt, kiểm tra lại sau vài thẻ khác. Không tính vào độ chính xác lần đầu hay lịch ôn.</p>` : ''}
-          ${summary.dropped ? `<p class="summary-note">${summary.dropped} từ đủ điều kiện không có dạng bài phù hợp nên không vào phiên này.</p>` : ''}
+          ${summary.dropped ? `<p class="summary-note">${summary.dropped} từ đủ điều kiện không có dạng bài phù hợp nên không vào phiên này.</p>${droppedRows}` : ''}
           <div class="summary-extra">
             <div class="summary-xp"><span>XP nhận trong phiên</span><strong>+${summary.xpGained}</strong><small>Tổng ${summary.xpTotal} XP</small></div>
             ${earned.length ? `<div class="summary-badges"><span>Huy hiệu đã đạt</span><div>${earned.map(badge => `<span class="badge ${newBadges.some(item => item.id === badge.id) ? 'badge--new' : ''}" title="${escapeHtml(badge.description)}">${escapeHtml(badge.label)}</span>`).join('')}</div></div>` : ''}

@@ -78,9 +78,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [treeDir, dataPath, iterationsRaw] = process.argv.slice(2);
+const [treeDir, dataPath, iterationsRaw, statsPath] = process.argv.slice(2);
 const iterations = Number(iterationsRaw);
 const app = rel => pathToFileURL(path.join(treeDir, 'src', 'app', rel)).href;
+// The same statistics module the parent uses, so the two sides cannot disagree
+// about what a median is. Its path is passed in because the child is written
+// to a temp directory and cannot resolve a relative import.
+const { median } = await import(pathToFileURL(statsPath).href);
 
 const { studyGroupCandidates, selectPrioritySession, buildExercisePlan, exercisePoolAvailability } = await import(app('domain/study-plan.js'));
 const { selectSprintSession, sprintEligibleCount } = await import(app('domain/session-plan.js'));
@@ -218,10 +222,8 @@ for (let index = 0; index < iterations; index += 1) {
   samples.push(performance.now() - started);
 }
 samples.sort((a, b) => a - b);
-const middle = Math.floor(samples.length / 2);
-const median = samples.length % 2 ? samples[middle] : (samples[middle - 1] + samples[middle]) / 2;
 console.log(JSON.stringify({
-  medianMs: Number(median.toFixed(4)),
+  medianMs: Number(median(samples).toFixed(4)),
   minMs: Number(samples[0].toFixed(4)),
   maxMs: Number(samples[samples.length - 1].toFixed(4)),
   poolStatsSource,
@@ -232,8 +234,10 @@ console.log(JSON.stringify({
 // The statistics live in scripts/ab-stats.mjs: four harnesses used to carry their own copy and
 // the same two defects (a one-standard-error band labelled as a 95% interval, and the upper of
 // the two middle values as the median of an even sample) were in every copy. The child process
-// computes its own per-sample median with the same rule, so the two agree.
+// imports the SAME module through the path passed on its command line, so the per-sample median
+// and the across-sample statistics cannot drift apart.
 const { stats, separated } = await import('./ab-stats.mjs');
+const statsPath = fileURLToPath(new URL('./ab-stats.mjs', import.meta.url));
 
 const dir = await mkdtemp(join(tmpdir(), 'ab-redraw-'));
 const childPath = join(dir, 'sample.mjs');
@@ -258,7 +262,7 @@ try {
     const order = rng() < 0.5 ? ['before', 'after'] : ['after', 'before'];
     for (const side of order) {
       const tree = positional[side === 'before' ? 0 : 1];
-      const { stdout } = await run(process.execPath, [childPath, tree, DATA, String(ITERATIONS)], { maxBuffer: 1 << 24 });
+      const { stdout } = await run(process.execPath, [childPath, tree, DATA, String(ITERATIONS), statsPath], { maxBuffer: 1 << 24 });
       const parsed = JSON.parse(stdout.trim().split('\n').pop());
       times[side].push(parsed.medianMs);
       sources[side] = parsed.poolStatsSource;

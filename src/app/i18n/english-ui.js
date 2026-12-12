@@ -527,7 +527,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Lưu trữ': 'Archived',
   'Lưu trữ (ngoài phiên học)': 'Archived (outside study sessions)',
   'Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.': 'This entry is outside the focus deck, so it never enters a study session; its meaning and stored progress are kept.',
-  'Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.': 'This word is outside the focus deck, so it never enters a study session; your keyword note for it is kept.',
+  'Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.': 'This word is outside the focus deck, so it never enters a study session; your hard-word mark for it is kept.',
   'mục lưu trữ không vào phiên học': 'archived entries are outside study sessions',
   'Tiến độ học trên thiết bị này.': 'Study progress on this device.',
   'Dữ liệu không rời khỏi trình duyệt.': 'Data never leaves the browser.',
@@ -899,6 +899,40 @@ export function lookupSingleUiText(trimmed) {
     if (match) return render(...match);
   }
   return undefined;
+}
+
+// Why a word cannot be practised, in the learner's language.
+//
+// The codes are the stable strings from domain/availability-report.js; the
+// labels here are what the interface prints. Each label names the MISSING
+// REQUIREMENT, because "no suitable exercise" is not actionable and "no
+// example sentence" is: the learner can see that this word needs one.
+export const AVAILABILITY_REASON_LABELS = Object.freeze({
+  vi: {
+    'no-meaning': 'thiếu nghĩa',
+    'no-word': 'thiếu từ',
+    'gloss-is-the-word': 'nghĩa trùng với từ',
+    'no-distractor': 'không có đáp án nhiễu',
+    'not-enough-distractors': 'không đủ 3 đáp án nhiễu',
+    'not-typable': 'từ không gõ được',
+    'no-cloze-example': 'thiếu câu ví dụ'
+  },
+  en: {
+    'no-meaning': 'no gloss',
+    'no-word': 'no headword',
+    'gloss-is-the-word': 'the gloss repeats the word',
+    'no-distractor': 'no distractor available',
+    'not-enough-distractors': 'fewer than three distractors',
+    'not-typable': 'the headword cannot be typed',
+    'no-cloze-example': 'no example sentence'
+  }
+});
+
+// The label for one reason code in the requested language, with a neutral
+// fallback so an unknown code still renders as text rather than as "undefined".
+export function availabilityReasonLabel(code, language = 'vi') {
+  const table = AVAILABILITY_REASON_LABELS[language === 'en' ? 'en' : 'vi'];
+  return table[code] || String(code ?? '');
 }
 
 export function countNumber(value) {

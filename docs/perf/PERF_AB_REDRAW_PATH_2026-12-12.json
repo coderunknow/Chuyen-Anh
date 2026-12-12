@@ -1,9 +1,9 @@
 {
   "protocolVersion": 1,
-  "generatedAt": "2026-12-12T05:24:10.889Z",
+  "generatedAt": "2026-12-12T07:39:50.896Z",
   "trees": {
     "before": "/tmp/chuyen-baseline",
-    "after": "/home/user/Chuyen-Anh"
+    "after": "."
   },
   "data": "/home/user/Chuyen-Anh/data/vocabulary.json",
   "samplesPerSide": 21,
@@ -23,31 +23,31 @@
   },
   "before": {
     "n": 21,
-    "medianMs": 50.64,
-    "meanMs": 51.44,
-    "sdMs": 3.62,
-    "p95Ms": 57.44,
-    "minMs": 46.84,
-    "maxMs": 58.63,
+    "medianMs": 53.04,
+    "meanMs": 54.86,
+    "sdMs": 4.72,
+    "p95Ms": 63.35,
+    "minMs": 46.67,
+    "maxMs": 63.66,
     "ci95Ms": [
-      48.71,
-      52.58
+      50.51,
+      55.57
     ]
   },
   "after": {
     "n": 21,
-    "medianMs": 16.36,
-    "meanMs": 16.58,
-    "sdMs": 2.46,
-    "p95Ms": 20.79,
-    "minMs": 13.1,
-    "maxMs": 22.18,
+    "medianMs": 18.01,
+    "meanMs": 18.88,
+    "sdMs": 3.54,
+    "p95Ms": 25.67,
+    "minMs": 14.31,
+    "maxMs": 25.94,
     "ci95Ms": [
-      15.04,
-      17.68
+      16.11,
+      19.91
     ]
   },
-  "medianShiftPct": -67.7,
+  "medianShiftPct": -66,
   "distinguishableFromNoise": true,
-  "reading": "the two 95% intervals do not overlap; the decrease of 67.7% is measurable at this sample size"
+  "reading": "the two 95% intervals do not overlap; the decrease of 66% is measurable at this sample size"
 }

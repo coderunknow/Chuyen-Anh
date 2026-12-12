@@ -358,6 +358,13 @@ test('flagged words: the archived pill explains itself in the interface language
     'the archived tooltip has an English translation, so the English page is not half Vietnamese');
   assert.match(english, /^This word is outside the focus deck/,
     'the translation explains the same thing as the Vietnamese title');
+  // The retained item is the hard-word MARK, the same thing the list header,
+  // the "Remove hard-word mark" button and the "No hard words are marked yet"
+  // empty state talk about. Calling it a "keyword note" named a thing the
+  // interface does not have, in the one tooltip that explains a lost study
+  // session -- the place where the learner most needs the exact wording.
+  assert.match(english, /your hard-word mark for it is kept\.$/,
+    'the tooltip names the retained item the way the rest of the interface does');
   assert.equal(translateUiText(title[1], 'vi'), title[1],
     'the Vietnamese interface keeps the Vietnamese wording');
 });

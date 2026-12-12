@@ -849,6 +849,18 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
 }
 .priority-empty strong { font-size: .9rem; }
 .priority-empty span { color: var(--muted); }
+/* Why some eligible words are not in the session: the missing requirement,
+   grouped. A warning block rather than an inline chip, because it carries a
+   list. */
+.priority-blocked {
+  margin-top: 8px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
+  background: var(--warning-soft); color: var(--text); font-size: .78rem;
+}
+.priority-blocked > span { color: var(--muted); }
+.priority-blocked ul { margin: 6px 0 0; padding-left: 18px; }
+.priority-blocked li { margin: 2px 0; }
+.priority-blocked small { color: var(--muted); }
 .priority-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .config-note { margin: 0; color: var(--faint); font-size: .74rem; line-height: 1.55; }
 .config-note code { font-size: .72rem; }
@@ -1057,6 +1069,12 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
 .summary-breakdown summary { cursor: pointer; color: var(--primary-strong); font-weight: 700; }
 .summary-breakdown ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .summary-breakdown li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--border); }
+/* The words a session could not ask, with the reason each one was left out. */
+.summary-dropped { margin: 10px 0; text-align: left; font-size: .8rem; color: var(--muted); }
+.summary-dropped summary { cursor: pointer; color: var(--primary-strong); font-weight: 700; }
+.summary-dropped ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.summary-dropped li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--border); }
+.summary-dropped small { color: var(--faint); text-align: right; }
 
 /* ------------------------------------------------------------- dashboard */
 .metric-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
@@ -2939,7 +2957,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Lưu trữ': 'Archived',
   'Lưu trữ (ngoài phiên học)': 'Archived (outside study sessions)',
   'Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.': 'This entry is outside the focus deck, so it never enters a study session; its meaning and stored progress are kept.',
-  'Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.': 'This word is outside the focus deck, so it never enters a study session; your keyword note for it is kept.',
+  'Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.': 'This word is outside the focus deck, so it never enters a study session; your hard-word mark for it is kept.',
   'mục lưu trữ không vào phiên học': 'archived entries are outside study sessions',
   'Tiến độ học trên thiết bị này.': 'Study progress on this device.',
   'Dữ liệu không rời khỏi trình duyệt.': 'Data never leaves the browser.',
@@ -3311,6 +3329,40 @@ export function lookupSingleUiText(trimmed) {
     if (match) return render(...match);
   }
   return undefined;
+}
+
+// Why a word cannot be practised, in the learner's language.
+//
+// The codes are the stable strings from domain/availability-report.js; the
+// labels here are what the interface prints. Each label names the MISSING
+// REQUIREMENT, because "no suitable exercise" is not actionable and "no
+// example sentence" is: the learner can see that this word needs one.
+export const AVAILABILITY_REASON_LABELS = Object.freeze({
+  vi: {
+    'no-meaning': 'thiếu nghĩa',
+    'no-word': 'thiếu từ',
+    'gloss-is-the-word': 'nghĩa trùng với từ',
+    'no-distractor': 'không có đáp án nhiễu',
+    'not-enough-distractors': 'không đủ 3 đáp án nhiễu',
+    'not-typable': 'từ không gõ được',
+    'no-cloze-example': 'thiếu câu ví dụ'
+  },
+  en: {
+    'no-meaning': 'no gloss',
+    'no-word': 'no headword',
+    'gloss-is-the-word': 'the gloss repeats the word',
+    'no-distractor': 'no distractor available',
+    'not-enough-distractors': 'fewer than three distractors',
+    'not-typable': 'the headword cannot be typed',
+    'no-cloze-example': 'no example sentence'
+  }
+});
+
+// The label for one reason code in the requested language, with a neutral
+// fallback so an unknown code still renders as text rather than as "undefined".
+export function availabilityReasonLabel(code, language = 'vi') {
+  const table = AVAILABILITY_REASON_LABELS[language === 'en' ? 'en' : 'vi'];
+  return table[code] || String(code ?? '');
 }
 
 export function countNumber(value) {
@@ -5999,7 +6051,15 @@ export function buildExercisePlan(items, {
   for (const item of singles) {
     const allowed = singleTypes.filter(type => exerciseAvailability(type, item, vocabulary));
     if (!allowed.length) {
-      dropped.push({ id: item?.progress?.id, word: item?.vocab?.word, reason: 'no-enabled-exercise' });
+      // The entry travels with the drop so the interface can say WHICH
+      // requirement failed, not only that one did. `entry` is the vocabulary
+      // row; `item.vocab` is the same row under the name the planner uses.
+      dropped.push({
+        id: item?.progress?.id,
+        word: item?.vocab?.word,
+        entry: item?.vocab || item,
+        reason: 'no-enabled-exercise'
+      });
       continue;
     }
     const type = nextBalancedType(allowed, counts, lastType);
@@ -6034,6 +6094,170 @@ export function buildExercisePlan(items, {
   }
 
   return { turns, counts, dropped, enabled };
+}
+
+// Why a word cannot be practised.
+//
+// WHY THIS EXISTS. The exercise planner drops a word when no ENABLED exercise
+// type can be built for it, and it reports the count: "3 words are eligible
+// but no exercise type fits". The learner is told a number and nothing else.
+// The requirements are all knowable — a cloze needs an example sentence, a
+// four-choice question needs three distractors, a typed answer needs a
+// typable headword — so the interface can say WHICH requirement failed
+// instead of leaving the learner to guess.
+//
+// WHY IT IS A SEPARATE MODULE. The availability rules live in study-plan.js
+// (`exerciseAvailability`), which is about the study deck and the session
+// plan. This module is about explaining a refusal, and it must be able to
+// answer for EVERY exercise type, including the ones the learner has switched
+// off: "no cloze example" is only useful if it is said about the exercise
+// types that are ON, and "you have no exercise type enabled" is only useful
+// if the per-type answers are computed independently of the enabled set.
+//
+// THE RULES ARE THE SAME RULES. Each reason below mirrors one clause of
+// `exerciseAvailability`. They are deliberately NOT derived by re-running that
+// function with the type disabled: a single boolean cannot say which clause
+// failed, and a learner who is told "no distractor" when three exist and the
+// word is simply not typable has been told something false.
+//
+// The report is a pure function of the entry, the vocabulary and the enabled
+// set. It allocates one small array per word and reads nothing from the DOM,
+// the clock or the network, so it can be tested on its own.
+
+
+// The reason codes. They are stable strings because they are stored on the
+// planner's dropped list and compared in tests.
+export const AVAILABILITY_REASONS = Object.freeze({
+  NO_MEANING: 'no-meaning',
+  NO_WORD: 'no-word',
+  GLOSS_IS_THE_WORD: 'gloss-is-the-word',
+  NO_DISTRACTOR: 'no-distractor',
+  NOT_ENOUGH_DISTRACTORS: 'not-enough-distractors',
+  NOT_TYPABLE: 'not-typable',
+  NO_CLOZE_EXAMPLE: 'no-cloze-example'
+});
+
+// Why one exercise type cannot be built for one entry, or null when it can.
+//
+// The order of the checks matters only for which reason is reported when more
+// than one applies; the entry's own shape (word, meaning) is checked first
+// because a missing field is the most fundamental reason and explains the
+// others.
+export function exerciseAvailabilityReason(type, entry, vocabulary = []) {
+  const item = entry?.vocab || entry;
+  if (!item || !item.word || !item.meaning) {
+    // A word with no gloss cannot be asked in either direction. The missing
+    // field is named so the learner knows which one.
+    return item && !item.word ? AVAILABILITY_REASONS.NO_WORD : AVAILABILITY_REASONS.NO_MEANING;
+  }
+  if (type === EXERCISE_TYPES.MC_EN_VI) {
+    if (glossEqualsWord(item)) return AVAILABILITY_REASONS.GLOSS_IS_THE_WORD;
+    if (!hasDistractor(vocabulary, item, 'meaning')) return AVAILABILITY_REASONS.NO_DISTRACTOR;
+    return null;
+  }
+  if (type === EXERCISE_TYPES.MC_VI_EN) {
+    if (!glossPromptUsable(item)) return AVAILABILITY_REASONS.GLOSS_IS_THE_WORD;
+    if (!hasDistractor(vocabulary, item, 'word')) return AVAILABILITY_REASONS.NO_DISTRACTOR;
+    return null;
+  }
+  if (type === EXERCISE_TYPES.MC4) {
+    if (glossEqualsWord(item)) return AVAILABILITY_REASONS.GLOSS_IS_THE_WORD;
+    if (countDistractorCandidates(vocabulary, item, 'meaning') < OPTION_COUNT - 1) {
+      return AVAILABILITY_REASONS.NOT_ENOUGH_DISTRACTORS;
+    }
+    return null;
+  }
+  if (type === EXERCISE_TYPES.FILL_VI) {
+    if (!String(item.meaning).trim()) return AVAILABILITY_REASONS.NO_MEANING;
+    if (glossSegmentEqualsWord(item)) return AVAILABILITY_REASONS.GLOSS_IS_THE_WORD;
+    return null;
+  }
+  if (type === EXERCISE_TYPES.FILL_EN) {
+    if (!isTypableHeadword(item.word)) return AVAILABILITY_REASONS.NOT_TYPABLE;
+    if (!glossPromptUsable(item)) return AVAILABILITY_REASONS.GLOSS_IS_THE_WORD;
+    return null;
+  }
+  if (type === EXERCISE_TYPES.CLOZE) {
+    if (usableClozeExample(item) === null) return AVAILABILITY_REASONS.NO_CLOZE_EXAMPLE;
+    return null;
+  }
+  if (type === EXERCISE_TYPES.MATCH) {
+    if (!String(item.word).trim()) return AVAILABILITY_REASONS.NO_WORD;
+    if (!String(item.meaning).trim()) return AVAILABILITY_REASONS.NO_MEANING;
+    if (glossEqualsWord(item)) return AVAILABILITY_REASONS.GLOSS_IS_THE_WORD;
+    return null;
+  }
+  // FLASHCARD needs nothing but the word and the gloss, which the guard above
+  // has already checked.
+  if (type === EXERCISE_TYPES.FLASHCARD) return null;
+  return null;
+}
+
+/**
+ * The reason codes that apply to one entry, one per enabled exercise type.
+ *
+ * `enabled` is the set of exercise types the learner has switched on. An
+ * empty set is a legitimate state (every exercise type off) and is reported
+ * as such rather than as "no reason": the word is not unusable, the session
+ * has nothing to ask.
+ *
+ * The returned list is sorted by the exercise order the interface uses, so
+ * the first entry is the type the learner is most likely to enable.
+ */
+export function availabilityReport(entry, vocabulary = [], enabled = []) {
+  const types = Array.isArray(enabled) ? enabled : [];
+  if (!types.length) {
+    return { code: 'no-exercise-enabled', types: [], primary: 'no-exercise-enabled' };
+  }
+  const failures = [];
+  for (const type of types) {
+    const reason = exerciseAvailabilityReason(type, entry, vocabulary);
+    if (reason) failures.push({ type, reason });
+  }
+  if (!failures.length) {
+    return { code: 'available', types: [], primary: null };
+  }
+  // The primary reason is the one shared by the most enabled types: when the
+  // learner turns on cloze and four-choice, "no example sentence" and "not
+  // enough distractors" may both apply, and the most common one is the
+  // better summary.
+  const tally = new Map();
+  for (const failure of failures) {
+    tally.set(failure.reason, (tally.get(failure.reason) || 0) + 1);
+  }
+  let primary = failures[0].reason;
+  let best = 0;
+  for (const [reason, count] of tally) {
+    if (count > best) {
+      best = count;
+      primary = reason;
+    }
+  }
+  return { code: 'blocked', types: failures, primary };
+}
+
+/**
+ * A summary of why a set of words cannot be practised, grouped by reason.
+ *
+ * The planner's dropped list is the input: each entry carries the word and
+ * the enabled set that was in force. Grouping by reason is what makes the
+ * report actionable — "11 words need an example sentence" is a data problem
+ * the learner can go and fix, while "3 words have no exercise type" is not.
+ */
+export function summarizeAvailability(dropped = [], vocabulary = [], enabled = []) {
+  const groups = new Map();
+  for (const item of dropped) {
+    // The planner's dropped list wraps the vocabulary row (`{ id, word, entry }`),
+    // so the wrapper is unwrapped here. A bare row is accepted too, because
+    // the function is useful on its own.
+    const entry = item?.entry || item?.vocab || item;
+    const report = availabilityReport(entry, vocabulary, enabled);
+    if (report.code !== 'blocked') continue;
+    const group = groups.get(report.primary);
+    if (group) group.count += 1;
+    else groups.set(report.primary, { reason: report.primary, count: 1, types: report.types.map(entry => entry.type) });
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason));
 }
 
 /* --------------------------- matching selection --------------------------- */
@@ -12137,9 +12361,34 @@ export function createStudyConfigView({ storage, state, data, actions }) {
         turns: 0
       };
     }
+    // WHY THESE WORDS ARE OUT. The planner drops a word when no enabled
+    // exercise can be built for it. Saying only the count leaves the learner
+    // with nothing to act on, so the summary names the missing requirement,
+    // grouped: "3 words need an example sentence" is a data problem the
+    // learner can see; "3 words have no exercise type" is not.
+    //
+    // The reason is computed from the same rules the planner used, so the
+    // explanation cannot disagree with the drop.
+    const blockedGroups = summarizeAvailability(
+      plan.dropped,
+      data.cefrDeck(),
+      EXERCISE_ORDER.filter(type => config.exercises?.[type] === true)
+    );
+    const blockedNote = blockedGroups.length
+      ? `<div class="priority-blocked" role="note"><span>${escapeHtml(isEnglish()
+        ? 'These eligible words have no usable exercise right now:'
+        : 'Các từ đủ điều kiện sau chưa có dạng bài dùng được:')}</span><ul>${blockedGroups.map(group => {
+        const types = group.types
+          .map(type => EXERCISE_SHORT_LABELS[type])
+          .filter(Boolean)
+          .join(', ');
+        return `<li>${escapeHtml(formatCount(group.count))} ${escapeHtml(isEnglish() ? 'word(s) — ' : 'từ — ')}${escapeHtml(availabilityReasonLabel(group.reason, state.language))}${types ? ` <small>(${escapeHtml(types)})</small>` : ''}</li>`;
+      }).join('')}</ul></div>`
+      : '';
+
     if (!plannedTurns) {
       return {
-        html: `<div class="priority-empty" role="status"><strong>Dạng bài đang bật chưa có dữ liệu phù hợp</strong><span>${plan.dropped.length} từ đủ điều kiện nhưng không dạng bài nào dùng được.</span><span>Ví dụ: “Điền từ vào câu” cần câu ví dụ có sẵn cho đúng từ đó.</span></div>`,
+        html: `<div class="priority-empty" role="status"><strong>Dạng bài đang bật chưa có dữ liệu phù hợp</strong><span>${plan.dropped.length} từ đủ điều kiện nhưng không dạng bài nào dùng được.</span><span>Ví dụ: “Điền từ vào câu” cần câu ví dụ có sẵn cho đúng từ đó.</span>${blockedNote}</div>`,
         disabled: true,
         words: 0,
         turns: 0
@@ -12154,7 +12403,8 @@ export function createStudyConfigView({ storage, state, data, actions }) {
         ${newWords ? `<span>${newWords} từ mới</span>` : ''}
         ${plan.dropped.length ? `<span class="is-warning">${plan.dropped.length} từ không có dạng bài phù hợp</span>` : ''}
         ${config.timed ? `<span>Giới hạn ${formatClock(limit)}</span>` : ''}
-      </div>`,
+      </div>
+      ${blockedNote}`,
       disabled: false,
       words,
       turns: plannedTurns
@@ -12987,6 +13237,17 @@ export function createLearnView({ state, data, actions }) {
       .filter(type => (summary.exerciseCounts?.[type] || 0) > 0)
       .map(type => `<li><span>${escapeHtml(EXERCISE_LABELS[type])}</span><strong>${summary.exerciseCounts[type]}</strong></li>`)
       .join('');
+    // The words that were eligible but could not be asked, with the reason.
+    // The list is capped: a session can drop many words at once (a whole
+    // exercise type switched off), and a wall of text is not a report. The
+    // count of the remainder is still shown, so nothing is hidden.
+    const droppedList = Array.isArray(summary.droppedWords) ? summary.droppedWords : [];
+    const droppedShown = droppedList.slice(0, 8);
+    const droppedRows = droppedShown.length
+      ? `<details class="summary-dropped"><summary>${escapeHtml(state.language === 'en'
+        ? 'Words left out of this session'
+        : 'Các từ không vào phiên này')}</summary><ul>${droppedShown.map(item => `<li><span>${escapeHtml(item.word || '')}</span><small>${escapeHtml(availabilityReasonLabel(item.reason, state.language))}</small></li>`).join('')}</ul>${droppedList.length > droppedShown.length ? `<p class="summary-note">${escapeHtml(formatCount(droppedList.length - droppedShown.length))} ${escapeHtml(state.language === 'en' ? 'more' : 'từ nữa')}</p>` : ''}</details>`
+      : '';
     const earned = (summary.badges || []).filter(badge => badge.earned);
     const newBadges = (summary.newBadges || [])
       .map(id => earned.find(badge => badge.id === id) || BADGE_DEFINITIONS.find(badge => badge.id === id))
@@ -13006,7 +13267,7 @@ export function createLearnView({ state, data, actions }) {
           ${summary.expired ? `<p class="summary-note">Hết giờ trước khi trả lời hết câu. ${summary.unanswered} câu chưa trả lời được tính là bỏ trống, không bị chấm sai và không thay đổi lịch ôn.</p>` : ''}
           ${summary.practiceTotal ? `<p>Luyện lại: ${summary.practiceCorrect} đúng · ${summary.practiceWrong} chưa đúng / ${summary.practiceTotal} lượt. Không tính vào độ chính xác lần đầu hay lịch ôn.</p>` : ''}
           ${summary.consolidationTotal ? `<p>Củng cố: ${summary.consolidationCorrect} đúng · ${summary.consolidationWrong} chưa đúng / ${summary.consolidationTotal} lượt, kiểm tra lại sau vài thẻ khác. Không tính vào độ chính xác lần đầu hay lịch ôn.</p>` : ''}
-          ${summary.dropped ? `<p class="summary-note">${summary.dropped} từ đủ điều kiện không có dạng bài phù hợp nên không vào phiên này.</p>` : ''}
+          ${summary.dropped ? `<p class="summary-note">${summary.dropped} từ đủ điều kiện không có dạng bài phù hợp nên không vào phiên này.</p>${droppedRows}` : ''}
           <div class="summary-extra">
             <div class="summary-xp"><span>XP nhận trong phiên</span><strong>+${summary.xpGained}</strong><small>Tổng ${summary.xpTotal} XP</small></div>
             ${earned.length ? `<div class="summary-badges"><span>Huy hiệu đã đạt</span><div>${earned.map(badge => `<span class="badge ${newBadges.some(item => item.id === badge.id) ? 'badge--new' : ''}" title="${escapeHtml(badge.description)}">${escapeHtml(badge.label)}</span>`).join('')}</div></div>` : ''}
@@ -14077,6 +14338,15 @@ export function createSessionFlow({ state, derived, actions }) {
       plannedTurns: turns.length,
       exerciseCounts: plan.counts,
       dropped: plan.dropped.length,
+      // Which words were skipped and why. The summary names them: a count
+      // alone ("3 words had no suitable exercise") tells the learner that
+      // something happened to words they can see on the screen, and nothing
+      // about which or why.
+      droppedWords: plan.dropped.map(item => ({
+        word: item.word,
+        reason: availabilityReport(item.entry || item, actions.cefrDeck(),
+          EXERCISE_ORDER.filter(type => config.exercises?.[type] === true)).primary
+      })),
       poolCounts: selection.counts,
       focus: selection.focus,
       groups: selection.groups,

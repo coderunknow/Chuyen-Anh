@@ -7,16 +7,16 @@
   "method": "one measurement per child process (cold V8 each time, --expose-gc), builds alternated sample by sample from a seeded coin; each sample extracts the exam block, JSON.parses it, then runs the build's own exam loader and reports what it retains",
   "stages": {
     "extractMs": {
-      "before": 57.81,
-      "after": 59.71
+      "before": 59.48,
+      "after": 60.62
     },
     "parseMs": {
-      "before": 0.4,
-      "after": 0.38
+      "before": 0.39,
+      "after": 0.4
     },
     "validateMs": {
-      "before": 2.39,
-      "after": 2.43
+      "before": 2.46,
+      "after": 2.45
     }
   },
   "payload": {
@@ -27,37 +27,37 @@
     "tierBefore": "catalogue",
     "tierAfter": "catalogue",
     "retainedMbBefore": 37.2,
-    "retainedMbAfter": 37.3
+    "retainedMbAfter": 37.4
   },
   "before": {
     "n": 31,
-    "medianMs": 60.52,
-    "meanMs": 61.06,
-    "sdMs": 1.61,
-    "p95Ms": 64.62,
-    "minMs": 59.18,
-    "maxMs": 65.74,
+    "medianMs": 62.36,
+    "meanMs": 64.99,
+    "sdMs": 6.86,
+    "p95Ms": 79.36,
+    "minMs": 58.45,
+    "maxMs": 85.57,
     "ci95Ms": [
-      59.81,
-      61.24
+      59.34,
+      65.39
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 62.56,
-    "meanMs": 62.96,
-    "sdMs": 2.09,
-    "p95Ms": 66.24,
-    "minMs": 60.06,
-    "maxMs": 68.77,
+    "medianMs": 63.73,
+    "meanMs": 66.74,
+    "sdMs": 9.88,
+    "p95Ms": 79.86,
+    "minMs": 59.96,
+    "maxMs": 113.82,
     "ci95Ms": [
-      61.64,
-      63.48
+      59.37,
+      68.09
     ]
   },
-  "medianShiftPct": 3.37,
-  "distinguishableFromNoise": true,
-  "reading": "the two 95% intervals do not overlap; the increase is measurable at this sample size",
+  "medianShiftPct": 2.2,
+  "distinguishableFromNoise": false,
+  "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "opening the exam tab: exam-block extraction, JSON.parse, and the archive load the list awaits; no browser, no network, no layout",
   "note": "retainedMb is heap used after two forced GCs in the sample process; it is the memory the parsed archive holds, not the whole app.",
   "failures": []

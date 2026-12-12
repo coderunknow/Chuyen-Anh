@@ -17,6 +17,7 @@
   "storage/study-settings.js",
   "storage/device-settings.js",
   "domain/study-plan.js",
+  "domain/availability-report.js",
   "domain/grading.js",
   "domain/timer-and-progress.js",
   "services/telemetry.js",

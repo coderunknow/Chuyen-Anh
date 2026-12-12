@@ -125,9 +125,8 @@ try {
 // The statistics live in scripts/ab-stats.mjs: four harnesses used to carry their own copy and
 // the same two defects (a one-standard-error band labelled as a 95% interval, and the upper of
 // the two middle values as the median of an even sample) were in every copy.
-const { stats, separated } = await import('./ab-stats.mjs');
+const { stats, median, separated } = await import('./ab-stats.mjs');
 const round = (v) => Math.round(v * 100) / 100;
-const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const stageMedian = (side, key) => round(median(stage[side].map(s => s[key])));
 
 const before = stats(times.before);

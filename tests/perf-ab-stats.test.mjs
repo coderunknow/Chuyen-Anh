@@ -15,6 +15,7 @@
 // module, so a future copy that drifts from it is a test failure rather than a wrong number in
 // a published artifact.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -96,4 +97,43 @@ test('an even-sample report uses the mean of the two middle values', () => {
   const report = stats([1, 2, 8, 9]);
   assert.equal(report.medianMs, 5, 'the report median is the middle-pair mean');
   assert.ok(report.ci95Ms[0] <= 5 && 5 <= report.ci95Ms[1]);
+});
+
+// The consolidation was incomplete: perf_ab_page_boot.mjs kept a private
+// median for its per-stage numbers after the headline switched to the shared
+// module, so an even-sample run reported the stage medians by the old rule
+// (the upper of the two middle values) while the headline used the new one.
+// The same file is the one that feeds the published stage numbers, so a
+// private copy is a silent divergence between two numbers of the same run.
+//
+// This test does not import the harnesses (they run a benchmark on import);
+// it reads them and asserts the rule has exactly one home.
+test('no harness carries a private copy of the median rule', () => {
+  const harnesses = [
+    'perf_ab_node_parse.mjs',
+    'perf_ab_page_boot.mjs',
+    'perf_ab_exam_open.mjs',
+    'perf_ab_redraw_path.mjs'
+  ];
+  for (const name of harnesses) {
+    const source = readFileSync(path.join(here, '..', 'scripts', name), 'utf8');
+    assert.match(source, /import\('\.\/ab-stats\.mjs'\)/,
+      `${name} imports the shared statistics module`);
+    // A local definition of the median: `const median =` or `function median`.
+    assert.doesNotMatch(source, /(?:const|let|var|function)\s+median\s*[=(]/,
+      `${name} does not define its own median`);
+    // The old upper-middle rule, in any spelling.
+    assert.doesNotMatch(source, /Math\.floor\([^)]*\.length\s*\/\s*2\)\s*\]\s*;?\s*$/m,
+      `${name} does not index the upper middle value`);
+  }
+});
+
+test('the redraw child process imports the shared median rather than recomputing it', () => {
+  const source = readFileSync(path.join(here, '..', 'scripts', 'perf_ab_redraw_path.mjs'), 'utf8');
+  // The child is written to a temp directory, so it cannot resolve a relative
+  // import; the module's path is passed on its command line instead.
+  assert.match(source, /import\(pathToFileURL\(statsPath\)\.href\)/,
+    'the child imports the shared module through the path it is given');
+  assert.match(source, /String\(ITERATIONS\),\s*statsPath\]/,
+    'the parent passes the shared module path to the child');
 });

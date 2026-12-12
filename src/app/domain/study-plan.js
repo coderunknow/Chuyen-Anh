@@ -343,7 +343,15 @@ export function buildExercisePlan(items, {
   for (const item of singles) {
     const allowed = singleTypes.filter(type => exerciseAvailability(type, item, vocabulary));
     if (!allowed.length) {
-      dropped.push({ id: item?.progress?.id, word: item?.vocab?.word, reason: 'no-enabled-exercise' });
+      // The entry travels with the drop so the interface can say WHICH
+      // requirement failed, not only that one did. `entry` is the vocabulary
+      // row; `item.vocab` is the same row under the name the planner uses.
+      dropped.push({
+        id: item?.progress?.id,
+        word: item?.vocab?.word,
+        entry: item?.vocab || item,
+        reason: 'no-enabled-exercise'
+      });
       continue;
     }
     const type = nextBalancedType(allowed, counts, lastType);
