@@ -7,16 +7,16 @@
   "method": "one measurement per child process (cold V8 each time, --expose-gc), builds alternated sample by sample from a seeded coin; each sample extracts the exam block, JSON.parses it, then runs the build's own exam loader and reports what it retains",
   "stages": {
     "extractMs": {
-      "before": 59.48,
-      "after": 60.62
+      "before": 64.29,
+      "after": 65.73
     },
     "parseMs": {
-      "before": 0.39,
-      "after": 0.4
+      "before": 0.42,
+      "after": 0.43
     },
     "validateMs": {
-      "before": 2.46,
-      "after": 2.45
+      "before": 2.58,
+      "after": 2.75
     }
   },
   "payload": {
@@ -31,31 +31,31 @@
   },
   "before": {
     "n": 31,
-    "medianMs": 62.36,
-    "meanMs": 64.99,
-    "sdMs": 6.86,
-    "p95Ms": 79.36,
-    "minMs": 58.45,
-    "maxMs": 85.57,
+    "medianMs": 67.39,
+    "meanMs": 69.56,
+    "sdMs": 7.26,
+    "p95Ms": 80.74,
+    "minMs": 61.54,
+    "maxMs": 92.07,
     "ci95Ms": [
-      59.34,
-      65.39
+      64.19,
+      70.6
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 63.73,
-    "meanMs": 66.74,
-    "sdMs": 9.88,
-    "p95Ms": 79.86,
-    "minMs": 59.96,
-    "maxMs": 113.82,
+    "medianMs": 68.79,
+    "meanMs": 73.05,
+    "sdMs": 11.48,
+    "p95Ms": 96.63,
+    "minMs": 62.41,
+    "maxMs": 117.5,
     "ci95Ms": [
-      59.37,
-      68.09
+      63.72,
+      73.85
     ]
   },
-  "medianShiftPct": 2.2,
+  "medianShiftPct": 2.08,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "opening the exam tab: exam-block extraction, JSON.parse, and the archive load the list awaits; no browser, no network, no layout",

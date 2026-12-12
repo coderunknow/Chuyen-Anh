@@ -28,8 +28,25 @@ failed — so they mirror it clause by clause, and
 shipped deck: for all 8,852 rows × 8 exercise types = 70,816 pairs, the
 report says "blocked" if and only if the planner does.
 
-`index.html` is 15,487,448 → 15,500,864 bytes (+13,416, including the new
-module and its comments). The shipped behaviour is otherwise unchanged.
+`index.html` is 15,487,448 → 15,505,260 bytes (+17,812, including the new
+module, its comments and the corrective follow-up below). The shipped
+behaviour is otherwise unchanged.
+
+**The corrective follow-up.** Three defects in the first cut of this feature
+were found by review and fixed before it shipped, and they are worth
+recording because each one made the diagnostic say something false:
+
+1. A word dropped for a *board* reason — no space on the board, or a
+   board pair that was not distinct — was reported as "no usable
+   exercise", which is a different and wrong diagnosis. The planner now
+   records the reason it dropped a word, and the report shows that
+   reason instead of guessing one.
+2. The exercise label inside the reason was parenthesised *after* being
+   translated, so English pages showed the Vietnamese string `(Điền câu)`.
+   Each label is now translated before it is joined.
+3. The availability groups listed every exercise type under the reason
+   that applied to only some of them. A group now lists only the types
+   whose actual failure reason matches the reason being shown.
 
 ## Earlier in this branch — the study pool is built once per CEFR selection: −45% rendered interface-switch latency, and the exercise planner and the question generator now share one candidate rule
 

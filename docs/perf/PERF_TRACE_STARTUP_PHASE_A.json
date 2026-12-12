@@ -2,8 +2,8 @@
   "schema": "perf-trace-startup/1",
   "html": {
     "path": "/home/user/Chuyen-Anh/index.html",
-    "bytes": 15500864,
-    "sha256": "ea3c93a92e77ff27eec2203b6d9f6367ead77e7d89101fc0b006db12d904ca94"
+    "bytes": 15505260,
+    "sha256": "2f326b4c2f33511837c07db818b52c133ae45eaffa06b208d4eeb5672b869f48"
   },
   "runsRequested": 10,
   "runsAnalysed": 10,
@@ -22,151 +22,151 @@
     "note": "navigationStart to harness mark perf-trace-ready (search view visible), trace clock",
     "ms": {
       "n": 10,
-      "median": 855.9,
-      "p95": 950.4
+      "median": 853.1,
+      "p95": 1027.8
     }
   },
   "busy": {
     "n": 10,
-    "median": 799.3,
-    "p95": 878.4
+    "median": 763.2,
+    "p95": 968.9
   },
   "idle": {
     "n": 10,
-    "median": 61.8,
-    "p95": 73.7
+    "median": 64.8,
+    "p95": 112.6
   },
   "perEvent": {
     "ParseHTML": {
       "inclusive": {
         "n": 10,
-        "median": 225.2,
-        "p95": 267.6
+        "median": 230.3,
+        "p95": 246.6
       },
       "exclusive": {
         "n": 10,
-        "median": 212.4,
-        "p95": 235.4
+        "median": 212,
+        "p95": 233.9
       }
     },
     "EvaluateScript": {
       "inclusive": {
         "n": 10,
-        "median": 10.7,
-        "p95": 27.3
+        "median": 14.2,
+        "p95": 24.8
       },
       "exclusive": {
         "n": 10,
-        "median": 10.5,
-        "p95": 27.1
+        "median": 14,
+        "p95": 24.5
       }
     },
     "FunctionCall": {
       "inclusive": {
         "n": 10,
-        "median": 1.3,
-        "p95": 84.7
+        "median": 1.5,
+        "p95": 165.6
       },
       "exclusive": {
         "n": 10,
-        "median": 1.3,
-        "p95": 66.3
+        "median": 1.5,
+        "p95": 131.9
       }
     },
     "v8.compile": {
       "inclusive": {
         "n": 10,
         "median": 0.2,
-        "p95": 0.5
+        "p95": 0.2
       },
       "exclusive": {
         "n": 10,
         "median": 0.2,
-        "p95": 0.5
+        "p95": 0.2
       }
     },
     "v8.compileModule": {
       "inclusive": {
         "n": 10,
         "median": 11.2,
-        "p95": 31.1
+        "p95": 30.5
       },
       "exclusive": {
         "n": 10,
         "median": 11.2,
-        "p95": 31.1
+        "p95": 30.5
       }
     },
     "UpdateLayoutTree": {
       "inclusive": {
         "n": 10,
-        "median": 6.1,
-        "p95": 13.2
+        "median": 6.2,
+        "p95": 6.9
       },
       "exclusive": {
         "n": 10,
-        "median": 6.1,
-        "p95": 13.2
+        "median": 6.2,
+        "p95": 6.9
       }
     },
     "Layout": {
       "inclusive": {
         "n": 10,
-        "median": 29.8,
-        "p95": 36.9
+        "median": 26.9,
+        "p95": 44.1
       },
       "exclusive": {
         "n": 10,
-        "median": 29.8,
-        "p95": 36.9
+        "median": 26.9,
+        "p95": 44.1
       }
     },
     "Paint": {
       "inclusive": {
         "n": 10,
-        "median": 2.5,
-        "p95": 4.2
+        "median": 2.8,
+        "p95": 3.6
       },
       "exclusive": {
         "n": 10,
-        "median": 1.4,
-        "p95": 2.5
+        "median": 1.5,
+        "p95": 2
       }
     },
     "MinorGC": {
       "inclusive": {
         "n": 10,
-        "median": 39.3,
-        "p95": 56.3
+        "median": 35.8,
+        "p95": 66.3
       },
       "exclusive": {
         "n": 10,
         "median": 0.6,
-        "p95": 6.6
+        "p95": 3.8
       }
     },
     "RunTask": {
       "inclusive": {
         "n": 10,
-        "median": 799.3,
-        "p95": 878.4
+        "median": 763.2,
+        "p95": 968.9
       },
       "exclusive": {
         "n": 10,
-        "median": 160.6,
-        "p95": 197.2
+        "median": 169.1,
+        "p95": 204.6
       }
     },
     "EventDispatch": {
       "inclusive": {
         "n": 10,
         "median": 0.1,
-        "p95": 0.5
+        "p95": 0.3
       },
       "exclusive": {
         "n": 10,
         "median": 0.1,
-        "p95": 0.5
+        "p95": 0.3
       }
     },
     "other": {
@@ -177,15 +177,15 @@
       },
       "exclusive": {
         "n": 10,
-        "median": 343.7,
-        "p95": 396.6
+        "median": 317.2,
+        "p95": 383
       }
     },
     "MajorGC": {
       "inclusive": {
         "n": 10,
         "median": 0,
-        "p95": 6.8
+        "p95": 25.7
       },
       "exclusive": {
         "n": 10,
@@ -196,40 +196,40 @@
   },
   "samples": {
     "windowMs": [
-      950.4,
-      848.8,
-      720.6,
-      884.5,
-      821.4,
-      755.9,
-      932.1,
-      866.2,
-      780.4,
-      863
+      880.3,
+      1027.8,
+      809.1,
+      914.9,
+      806.4,
+      825.9,
+      1015.9,
+      801,
+      929.3,
+      801.7
     ],
     "busyMs": [
-      876.7,
-      795.6,
-      657,
-      814.2,
+      767.7,
+      968.9,
       752.7,
-      699,
-      878.4,
-      818.7,
-      708.4,
-      803
+      868,
+      731.3,
+      758.7,
+      951.4,
+      743.7,
+      846.7,
+      736.7
     ],
     "parseHtmlSelfMs": [
-      214.4,
-      199.5,
-      201.6,
-      216,
-      202,
-      213,
-      235.4,
-      190,
-      217,
-      211.7
+      227.4,
+      231.1,
+      200.3,
+      233.9,
+      208.8,
+      197.8,
+      221.6,
+      208.5,
+      215.2,
+      205.3
     ]
   },
   "caveats": [
