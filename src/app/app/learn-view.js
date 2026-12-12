@@ -19,6 +19,7 @@ import { escapeHtml } from '../core/state-and-storage.js';
 import { handOffForDisplay } from '../domain/masks.js';
 import { entryCefrBadgesHtml } from '../domain/cefr.js';
 import { consolidationResultNote, consolidationTurnNote, matchFirstLookPairs, selectSprintSession, sprintEligibleCount } from '../domain/session-plan.js';
+import { missedTurnSummary, missedWordIds } from '../domain/session-results.js';
 import { EXERCISE_LABELS, EXERCISE_ORDER, EXERCISE_TYPES } from '../domain/study-config.js';
 import { BADGE_DEFINITIONS, calculateXp, formatClock, xpLevel } from '../domain/timer-and-progress.js';
 import { availabilityReasonLabel, formatCount } from '../i18n/english-ui.js';
@@ -475,6 +476,15 @@ export function createLearnView({ state, data, actions }) {
         : 'Các từ không vào phiên này')}</summary><ul>${droppedShown.map(item => `<li><span>${escapeHtml(item.word || '')}</span><small>${escapeHtml(availabilityReasonLabel(item.reason, state.language))}</small></li>`).join('')}</ul>${droppedList.length > droppedShown.length ? `<p class="summary-note">${escapeHtml(formatCount(droppedList.length - droppedShown.length))} ${escapeHtml(state.language === 'en' ? 'more' : 'từ nữa')}</p>` : ''}</details>`
       : '';
     const earned = (summary.badges || []).filter(badge => badge.earned);
+    // The words the learner got wrong in this session, with the means to act
+    // on them. A count ("3 wrong") says what happened; this says which words
+    // it happened to, and asks them again on request.
+    const missed = missedTurnSummary(summary.results);
+    const missedRows = missed.shown.length
+      ? `<details class="summary-missed" open><summary>${escapeHtml(state.language === 'en'
+        ? `Words you missed (${missed.count})`
+        : `Từ bạn trả lời sai (${missed.count})`)}</summary><ul>${missed.shown.map(entry => `<li><span class="vocab-word">${escapeHtml(entry.word || '')}</span>${entry.meaning ? `<span class="vocab-meaning">${escapeHtml(entry.meaning)}</span>` : ''}</li>`).join('')}</ul>${missed.hidden ? `<p class="summary-note">${escapeHtml(formatCount(missed.hidden))} ${escapeHtml(state.language === 'en' ? 'more' : 'từ nữa')}</p>` : ''}<div class="actions"><button class="btn primary small" id="review-missed">${escapeHtml(state.language === 'en' ? 'Practise these words again' : 'Ôn lại các từ này')}</button></div></details>`
+      : '';
     const newBadges = (summary.newBadges || [])
       .map(id => earned.find(badge => badge.id === id) || BADGE_DEFINITIONS.find(badge => badge.id === id))
       .filter(Boolean);
@@ -494,6 +504,7 @@ export function createLearnView({ state, data, actions }) {
           ${summary.practiceTotal ? `<p>Luyện lại: ${summary.practiceCorrect} đúng · ${summary.practiceWrong} chưa đúng / ${summary.practiceTotal} lượt. Không tính vào độ chính xác lần đầu hay lịch ôn.</p>` : ''}
           ${summary.consolidationTotal ? `<p>Củng cố: ${summary.consolidationCorrect} đúng · ${summary.consolidationWrong} chưa đúng / ${summary.consolidationTotal} lượt, kiểm tra lại sau vài thẻ khác. Không tính vào độ chính xác lần đầu hay lịch ôn.</p>` : ''}
           ${summary.dropped ? `<p class="summary-note">${summary.dropped} từ đủ điều kiện không có dạng bài phù hợp nên không vào phiên này.</p>${droppedRows}` : ''}
+          ${missedRows}
           <div class="summary-extra">
             <div class="summary-xp"><span>XP nhận trong phiên</span><strong>+${summary.xpGained}</strong><small>Tổng ${summary.xpTotal} XP</small></div>
             ${earned.length ? `<div class="summary-badges"><span>Huy hiệu đã đạt</span><div>${earned.map(badge => `<span class="badge ${newBadges.some(item => item.id === badge.id) ? 'badge--new' : ''}" title="${escapeHtml(badge.description)}">${escapeHtml(badge.label)}</span>`).join('')}</div></div>` : ''}
@@ -505,6 +516,14 @@ export function createLearnView({ state, data, actions }) {
     </div>`;
     container.querySelector('#again').addEventListener('click', () => { state.sessionSummary = null; state.view = 'learn'; actions.renderShell(); });
     container.querySelector('#summary-dashboard').addEventListener('click', () => { state.view = 'dashboard'; state.sessionSummary = null; actions.renderShell(); });
+    // The re-practice button asks exactly the words that were missed, in the
+    // order they were missed. It is a session like any other: the same queue,
+    // the same grading, the same schedule.
+    container.querySelector('#review-missed')?.addEventListener('click', () => {
+      const ids = missedWordIds(summary.results);
+      state.sessionSummary = null;
+      actions.startReviewSession(ids);
+    });
   }
 
   function unansweredLabel(summary) {

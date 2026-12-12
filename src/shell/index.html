@@ -43,13 +43,44 @@
   <script>
   // Boot-stall recovery. Deliberately written as a plain classic script that only
   // touches the DOM: it must keep working when the module below fails to parse,
-  // throws before rendering, or never runs at all. It never reads or writes
-  // learner storage.
+  // throws before rendering, or never runs at all. It never writes learner
+  // storage and never reads learning data; the one thing it reads is the
+  // interface-language device setting, because this panel sits outside the app
+  // root where the module's localizer cannot reach it, and the module may be
+  // exactly what failed.
   (function () {
     var RECOVERY = document.getElementById('boot-recovery');
     var DETAIL = document.getElementById('boot-recovery-detail');
     var RELOAD = document.getElementById('boot-recovery-reload');
     if (!RECOVERY) return;
+    var TITLE = document.getElementById('boot-recovery-title');
+    var HINT = RECOVERY.querySelector('.boot-recovery-hint');
+    var COPY = {
+      vi: {
+        title: 'Không thể khởi động ứng dụng',
+        detail: 'Ứng dụng chưa hiển thị xong. Dữ liệu học của bạn vẫn nằm trên thiết bị này.',
+        hint: 'Thử tải lại trang. Nếu lỗi lặp lại, hãy sao lưu dữ liệu bằng bản HTML đang dùng được trước khi thay đổi tệp.',
+        reload: 'Tải lại trang',
+        error: 'Lỗi khi khởi động: '
+      },
+      en: {
+        title: 'The app could not start',
+        detail: 'The app has not finished loading. Your study data is still on this device.',
+        hint: 'Try reloading the page. If the problem repeats, back up your data with the HTML file you are using before you replace it.',
+        reload: 'Reload the page',
+        error: 'Startup error: '
+      }
+    };
+    // The interface language is a device setting, stored under its own key.
+    // A storage that refuses to be read (private mode, a blocked origin) must
+    // not take the panel down with it: the Vietnamese text is the default.
+    var stored = null;
+    try { stored = localStorage.getItem('chuyen-anh.language.v1'); } catch (error) { stored = null; }
+    var TEXT = stored === 'en' ? COPY.en : COPY.vi;
+    if (TITLE) TITLE.textContent = TEXT.title;
+    if (HINT) HINT.textContent = TEXT.hint;
+    if (DETAIL) DETAIL.textContent = TEXT.detail;
+    if (RELOAD) RELOAD.textContent = TEXT.reload;
     // The reload link works without JavaScript: the href is set here only so the
     // markup needs no URL literal. The fragment is dropped on purpose - navigating to
     // `page#content` from `page#content` is a same-document scroll, not a reload, so a
@@ -61,7 +92,7 @@
       if (shown) return;
       shown = true;
       if (reason) {
-        DETAIL.textContent = reason + ' Dữ liệu học của bạn vẫn nằm trên thiết bị này.';
+        DETAIL.textContent = reason + (TEXT === COPY.en ? ' Your study data is still on this device.' : ' Dữ liệu học của bạn vẫn nằm trên thiết bị này.');
       }
       RECOVERY.hidden = false;
       // Keep the failure reachable by keyboard and screen readers. The panel has
@@ -80,14 +111,14 @@
     window.addEventListener('error', function (event) {
       // Resource errors bubble with no message; only script errors are boot failures.
       if (!event || !event.message) return;
-      reveal('Lỗi khi khởi động: ' + String(event.message).slice(0, 200));
+      reveal(TEXT.error + String(event.message).slice(0, 200));
     });
     window.addEventListener('unhandledrejection', function (event) {
       var reason = event && event.reason;
-      reveal('Lỗi khi khởi động: ' + String(reason && (reason.message || reason)).slice(0, 200));
+      reveal(TEXT.error + String(reason && (reason.message || reason)).slice(0, 200));
     });
     window.addEventListener('chuyen-anh:boot-failed', function (event) {
-      reveal('Lỗi khi khởi động: ' + String((event && event.detail) || '').slice(0, 200));
+      reveal(TEXT.error + String((event && event.detail) || '').slice(0, 200));
     });
     // The application dispatches this once the shell has rendered, so the watcher
     // below can no longer fire on a slow device.
@@ -103,7 +134,12 @@
   })();
   </script>
   <noscript>
-    <div class="noscript">Ứng dụng cần JavaScript để chạy flashcard. Hãy bật JavaScript rồi tải lại trang.</div>
+    <!--
+      Without JavaScript the app cannot read the stored interface language, so
+      this one message carries both languages rather than guessing. It is the
+      only user-facing string in the page that cannot follow the setting.
+    -->
+    <div class="noscript">Ứng dụng cần JavaScript để chạy flashcard. Hãy bật JavaScript rồi tải lại trang. · This flashcard app needs JavaScript. Enable JavaScript and reload the page.</div>
   </noscript>
   <script id="vocabulary-data" type="application/json">{{VOCAB}}</script>
   <script id="phrase-data" type="application/json">{{PHRASES}}</script>

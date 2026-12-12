@@ -1,8 +1,9 @@
 import { MODES, STATES } from '../core/constants.js';
 import { DEFAULT_PREFS } from '../core/state-and-storage.js';
+import { SESSION_REVIEW_MODE } from './session-results.js';
 import { isDue, shuffle } from './scheduler.js';
 
-export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due', favorites = new Set(), now = Date.now() } = {}) {
+export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due', favorites = new Set(), reviewIds = null, now = Date.now() } = {}) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
   // PERF: the id -> row map is filled with a loop, and the candidate list is
   // collected in one walk. `entries.map(...)` allocated one two-element array
@@ -42,6 +43,25 @@ export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due'
     }
   } else if (mode === 'random') {
     candidates = shuffle(all).map(make);
+  } else if (mode === SESSION_REVIEW_MODE) {
+    // The re-practice session asks exactly the words the learner just missed,
+    // in the order they were missed. Two rules decide what is in it:
+    //   * the word must still be in the pool (`byId`), so a word whose CEFR
+    //     level was switched off between the session and the button is not
+    //     served from outside the filter;
+    //   * the word must still have a stored record, so the session has a
+    //     schedule to update.
+    // The requested order is kept on purpose: the learner asked for these
+    // words, in this order, and shuffling them would hide which one they
+    // keep missing first.
+    const requested = Array.isArray(reviewIds) ? reviewIds : [];
+    candidates = [];
+    for (const id of requested) {
+      if (!Object.hasOwn(source, id)) continue;
+      const progress = source[id];
+      if (!progress || !byId.has(progress.id)) continue;
+      candidates.push(make(progress));
+    }
   } else {
     const priority = { weak: 0, learning: 1, review: 2, new: 3, mastered: 4 };
     const due = [];

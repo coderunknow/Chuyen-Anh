@@ -2852,29 +2852,40 @@ function sessionStarterBody(name) {
 }
 
 test('starting a session always lands on the study view', () => {
-  for (const name of ['startPrioritySession', 'startSession']) {
+  // The classic starters share one helper, `openSession`, which is where the
+  // view switch lives. The contract is unchanged: a session is rendered on the
+  // study view, whichever starter opened it.
+  const open = sessionStarterBody('openSession');
+  assert.match(open, /view = 'learn'/, 'openSession switches to the study view before rendering');
+  for (const name of ['startPrioritySession', 'startSession', 'startReviewSession']) {
     const body = sessionStarterBody(name);
-    assert.match(body, /view = 'learn'/, `${name} switches to the study view before rendering`);
+    assert.match(body, /openSession\(/, `${name} opens its session through the shared helper`);
   }
   // A start from another screen must render the study view, not the old one.
-  assert.match(sessionStarterBody('startPrioritySession'), /view = 'learn';[\s\S]*renderShell\(\)/,
+  assert.match(open, /view = 'learn';[\s\S]*renderShell\(\)/,
     'the view switch happens before the render that shows the session');
 });
 
 test('every session starter captures its own XP baseline and resets session state', () => {
-  const priority = sessionStarterBody('startPrioritySession');
-  const classic = sessionStarterBody('startSession');
-  for (const [name, body] of [['startPrioritySession', priority], ['startSession', classic]]) {
-    assert.match(body, /sessionXpStart = calculateXp\(/, `${name} records the XP baseline for its summary`);
-    assert.match(body, /skippedIds = new Set\(\)/, `${name} starts with no inherited skipped questions`);
+  // Every starter delegates to `openSession`, which is where the baseline and
+  // the reset live. The priority session adds its own counters, but it must
+  // not open a second, parallel path: a session that skipped the shared
+  // setup would report the wrong XP and inherit the previous session's skips.
+  const open = sessionStarterBody('openSession');
+  assert.match(open, /sessionXpStart = calculateXp\(/, 'openSession records the XP baseline for its summary');
+  assert.match(open, /skippedIds = new Set\(\)/, 'openSession starts with no inherited skipped questions');
+  for (const name of ['startSession', 'startReviewSession', 'startPrioritySession']) {
+    const body = sessionStarterBody(name);
+    assert.match(body, /openSession\(/, `${name} goes through the shared helper`);
   }
   // The sprint is the early-return branch inside startSession and needs them too.
+  const classic = sessionStarterBody('startSession');
   const sprintBranch = classic.slice(classic.indexOf("if (type === 'sprint')"), classic.indexOf('const sizes'));
-  assert.match(sprintBranch, /sessionXpStart = calculateXp\(/,
-    'the sprint branch records its own XP baseline');
-  assert.match(sprintBranch, /timed: state\.studyConfig\.timed/,
+  assert.match(sprintBranch, /openSession\(selected, 'sprint'\)/,
+    'the sprint branch opens its session through the shared helper');
+  assert.match(open, /timed: state\.studyConfig\.timed/,
     'the sprint honours the timed-practice toggle');
-  assert.match(sprintBranch, /sessionCtl\.startTimer\(/, 'the sprint starts the countdown it configured');
+  assert.match(open, /sessionCtl\.startTimer\(/, 'the sprint starts the countdown it configured');
 });
 
 test('a start that cannot run explains itself instead of being a dead click', () => {
