@@ -355,6 +355,7 @@ class BrowserShardMatrixTests(unittest.TestCase):
             "tests/browser-sec01-dashboard-hostile.cjs", "tests/browser-sec01-phrase-hostile.cjs",
             "tests/browser-sec01-match-hostile.cjs", "tests/browser-sec01-exam-error-hostile.cjs",
             "tests/browser-sec01-stem-option-hostile.cjs", "tests/browser-availability-report.cjs",
+            "tests/browser-english-ui.cjs",
             "tests/browser-a5-two-tab-save.cjs",
         ]
         for suite in per_engine:

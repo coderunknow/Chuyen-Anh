@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased — the session summary names the words you got wrong, and asks exactly those words again
+
+The summary counted misses ("3 wrong") and never said which words. The
+dashboard's weakest-words list is a different list: a word missed for the
+first time is not on it, and a word that was wrong three months ago may be
+irrelevant today. So a learner who missed three words had nothing to act on
+at the moment the words were still fresh.
+
+- **The summary names the missed words, with their gloss**, and offers to
+  practise them again ("Practise these words again"). The list is derived
+  from the session that just ended and derived again when the summary is
+  drawn, so **nothing about which words were wrong is stored**: the results
+  live in the session's own state and are cleared with it. The session-end
+  telemetry event still reports counters, never words.
+- **Only first-pass answers are listed.** A practice retry and a
+  consolidation turn are extra work on a word the session already asked, so
+  counting them would put the same word on the list twice and teach the
+  wrong lesson ("you missed it" when the learner got it right on the
+  retry). A matching board grades one pair at a time, and each pair is
+  recorded on its own.
+- **The re-practice session asks exactly those words, in the order they were
+  missed.** A word whose CEFR level was switched off between the session and
+  the button is dropped, and a word that lost its stored record is dropped,
+  because the session needs a schedule to update. The session is **never
+  filled with words the learner did not ask for**, so if two of three
+  requested words are unavailable, it is a one-word session and the learner
+  is told so rather than being given a substitute.
+- **Every session type now opens through one helper**, so the XP baseline,
+  the reset of the session-scoped state and the first card are defined once
+  and cannot drift apart between the classic, sprint, priority and review
+  sessions.
+- **The English interface no longer leaks Vietnamese** in the places a
+  real-browser audit found: the boot-recovery panel and the no-JavaScript
+  message (both outside the app root, so outside the shell's translation
+  pass), the Search favourite labels, the reset confirmation, and the PWA
+  update and offline prompts. The audit is a browser test that drives the
+  shipped page in English and reads every visible string.
+
 ## Unreleased — the learner is told WHY a word cannot be practised, not just how many
 
 The exercise planner drops a word when no enabled exercise type can be built

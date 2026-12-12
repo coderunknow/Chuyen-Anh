@@ -20,6 +20,7 @@ import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, has
 import { EXERCISE_ORDER, EXERCISE_TYPES } from '../domain/study-config.js';
 import { buildExercisePlan, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
 import { availabilityReport } from '../domain/availability-report.js';
+import { SESSION_REVIEW_MODE, recordTurnResult } from '../domain/session-results.js';
 import { calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadges } from '../domain/timer-and-progress.js';
 import { translateUiText } from '../i18n/english-ui.js';
 import { saveHistory } from '../storage/learner-data.js';
@@ -38,7 +39,10 @@ export function createSessionFlow({ state, derived, actions }) {
       renderCard: container => actions.renderFlashcard(container),
       updateStreak: () => actions.updateStreak(),
       persist: () => actions.persist(),
-      noteProgressChange: () => actions.noteProgressChange()
+      noteProgressChange: () => actions.noteProgressChange(),
+      // A matching turn grades one pair at a time; each graded pair is
+      // recorded like any other first-pass turn.
+      recordTurnResult: result => recordTurnResult(state.sessionStats?.results, result)
     }
   });
 
@@ -136,25 +140,8 @@ export function createSessionFlow({ state, derived, actions }) {
       };
     });
     const words = turns.reduce((total, turn) => total + (turn.match ? turn.pairs.length : 1), 0);
-    state.session = turns;
-    state.skippedIds = new Set();
-    state.sessionBadges = [];
-    sessionCtl.clearMatch();
-    state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
-    state.sessionStats = {
+    openSession(turns, mode, {
       total: words,
-      correct: 0,
-      wrong: 0,
-      practiceTotal: 0,
-      practiceCorrect: 0,
-      practiceWrong: 0,
-      consolidationTotal: 0,
-      consolidationCorrect: 0,
-      consolidationWrong: 0,
-      completedTurns: 0,
-      turnSeq: 0,
-      startedAt: Date.now(),
-      mode,
       queued: selection.items.length,
       plannedTurns: turns.length,
       exerciseCounts: plan.counts,
@@ -176,17 +163,8 @@ export function createSessionFlow({ state, derived, actions }) {
       poolCounts: selection.counts,
       focus: selection.focus,
       groups: selection.groups,
-      timed: config.timed,
       timeLimit: sessionTimeLimit(words, config)
-    };
-    state.sessionSummary = null;
-    // A session is only useful where it is rendered: starting one from Settings
-    // (or anywhere else) must move the learner to the study view instead of
-    // leaving an invisible session and a hidden timer behind.
-    state.view = 'learn';
-    nextQuestion();
-    sessionCtl.startTimer(state.sessionStats.timeLimit);
-    actions.renderShell();
+    });
   }
 
   function updateTimerDom(secondsLeft, limit) {
@@ -218,6 +196,36 @@ export function createSessionFlow({ state, derived, actions }) {
     return fresh;
   }
 
+  // Opens a session: the queue, the counters, the timer and the first card.
+  // Every session type ends here, so the counters a session starts with are
+  // defined in one place: the three counters that are the same for all of
+  // them, and the ones the caller adds afterwards (the priority session adds
+  // the exercise counts and the dropped words).
+  //
+  // `extra` overrides the counters the caller knows better. The classic
+  // sessions queue one card per turn, so `selected.length` is their word
+  // count; the priority session queues planned turns, where one turn can be
+  // a four-word matching board, so it passes its own word count.
+  function openSession(selected, mode, extra = {}) {
+    state.session = selected;
+    state.sessionBadges = [];
+    // Session-scoped state from an earlier session must not leak into this one.
+    state.skippedIds = new Set();
+    sessionCtl.clearMatch();
+    // The XP baseline belongs to this session: without it the summary reports
+    // the whole lifetime total as if it had been earned in this one session.
+    state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
+    state.sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode, queued: selected.length, timed: state.studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, state.studyConfig), results: [], ...extra };
+    state.sessionSummary = null;
+    // A session is only useful where it is rendered: starting one from Settings
+    // (or anywhere else) must move the learner to the study view instead of
+    // leaving an invisible session and a hidden timer behind.
+    state.view = 'learn';
+    nextQuestion();
+    sessionCtl.startTimer(state.sessionStats.timeLimit);
+    actions.renderShell();
+  }
+
   function startSession(type) {
     state.lastAnswer = null;
     if (type === 'sprint') {
@@ -225,18 +233,7 @@ export function createSessionFlow({ state, derived, actions }) {
       // it never falls back to a fixed, smaller lesson.
       const selected = selectSprintSession(actions.cefrDeck(), state.progress, { size: state.prefs.sessionSize });
       if (!selected.length) { actions.toast('Chưa có từ phù hợp cho phiên cấp tốc. Hãy thử chế độ khác.'); return; }
-      state.session = selected;
-      state.sessionBadges = [];
-      // Session-scoped state from an earlier session must not leak into this one.
-      state.skippedIds = new Set();
-      sessionCtl.clearMatch();
-      state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
-      state.sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode: 'sprint', queued: selected.length, timed: state.studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, state.studyConfig) };
-      state.sessionSummary = null;
-      state.view = 'learn';
-      nextQuestion();
-      sessionCtl.startTimer(state.sessionStats.timeLimit);
-      actions.renderShell();
+      openSession(selected, 'sprint');
       return;
     }
     const sizes = { quick10: 10, quick20: 20, quick30: 30 };
@@ -258,19 +255,32 @@ export function createSessionFlow({ state, derived, actions }) {
           : 'Chưa có từ phù hợp cho phiên này. Hãy thử chế độ khác.');
       return;
     }
-    state.session = selected;
-    state.sessionBadges = [];
-    state.skippedIds = new Set();
-    sessionCtl.clearMatch();
-    // The XP baseline belongs to this session: without it the summary reports
-    // the whole lifetime total as if it had been earned in this one session.
-    state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
-    state.sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode, queued: selected.length, timed: state.studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, state.studyConfig) };
-    state.sessionSummary = null;
-    state.view = 'learn';
-    nextQuestion();
-    sessionCtl.startTimer(state.sessionStats.timeLimit);
-    actions.renderShell();
+    openSession(selected, mode);
+  }
+
+  // Asks the words the learner just missed again, and nothing else.
+  //
+  // The list comes from the session that just ended, so it is the learner's
+  // own misses and not a re-derived guess. Words that left the CEFR pool in
+  // the meantime are dropped by the selection, and the learner is told how
+  // many were left out rather than being given a shorter session silently.
+  function startReviewSession(ids) {
+    state.lastAnswer = null;
+    const requested = (Array.isArray(ids) ? ids : []).filter(id => typeof id === 'string' && id);
+    if (!requested.length) {
+      actions.toast('Không có từ nào để ôn lại trong phiên vừa rồi.');
+      return;
+    }
+    const selected = selectSession(actions.cefrDeck(), state.progress, {
+      size: requested.length,
+      mode: SESSION_REVIEW_MODE,
+      reviewIds: requested
+    });
+    if (!selected.length) {
+      actions.toast('Các từ bạn vừa trả lời sai không còn nằm trong mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.');
+      return;
+    }
+    openSession(selected, SESSION_REVIEW_MODE);
   }
 
   function nextQuestion() {
@@ -406,6 +416,17 @@ export function createSessionFlow({ state, derived, actions }) {
       state.progress[item.vocab.id] = updated;
       item.progress = updated;
       actions.noteProgressChange();
+      // Which word was missed, so the summary can name it and offer to ask it
+      // again. Only first-pass turns are recorded: a practice retry and a
+      // consolidation turn are extra work on a word the session already asked.
+      recordTurnResult(state.sessionStats?.results, {
+        id: item.vocab?.id,
+        word: item.vocab?.word,
+        meaning: item.vocab?.meaning,
+        pos: item.vocab?.pos,
+        exercise: item.exercise,
+        correct
+      });
       if (!correct && queuePractice(state.session, item)) state.sessionStats.practiceTotal += 1;
       if (state.sessionStats.mode === 'sprint'
         && needsConsolidationTurn({ correct, demand })

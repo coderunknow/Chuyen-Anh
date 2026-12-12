@@ -173,6 +173,7 @@ function harness({ session = [], question = null, stats = {}, timers, clock, cef
     startFirstLookQuiz() { calls.push(['startFirstLookQuiz']); },
     startPrioritySession() { calls.push(['startPrioritySession']); },
     startSession() { calls.push(['startSession']); },
+    startReviewSession(ids) { calls.push(['startReviewSession', ids]); },
     toggleFavorite() { calls.push(['toggleFavorite']); },
     toggleFlagged() { calls.push(['toggleFlagged']); },
     updateTimerDom() { calls.push(['updateTimerDom']); }
@@ -645,4 +646,80 @@ test('the exit control leaves the session through the injected actions in order'
   h.view.renderFlashcard(h.container);
   h.container.querySelector('#exit-session').click();
   assert.deepEqual(h.calls, [['clearActiveSession'], ['renderShell']]);
+});
+
+// ---------------------------------------------------------------- missed words
+
+// The summary names the words the learner got wrong and offers to ask them
+// again. A count ("1 sai") says what happened; naming the word says which
+// one, and the button turns the report into practice.
+test('the summary names the words the learner missed', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 2,
+    results: [
+      { id: 'w1', word: 'lantern', meaning: 'ngọn đèn', pos: 'n', exercise: 'mc4', correct: false },
+      { id: 'w2', word: 'harbour', meaning: 'cảng', pos: 'n', exercise: 'mc4', correct: false },
+      { id: 'w3', word: 'pebble', meaning: 'sỏi', pos: 'n', exercise: 'spelling', correct: true }
+    ]
+  });
+  h.view.renderSummary(h.container);
+  const text = h.container.text();
+  assert.match(text, /Từ bạn trả lời sai \(2\)/, 'the block names the count');
+  assert.match(text, /lantern/, 'the missed word is named');
+  assert.match(text, /ngọn đèn/, 'the gloss of the missed word is shown');
+  assert.doesNotMatch(text, /pebble/, 'a word that was answered correctly is not listed');
+});
+
+test('the summary has no missed-word block when nothing was missed', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({ wrong: 0, results: [{ id: 'w3', word: 'pebble', correct: true }] });
+  h.view.renderSummary(h.container);
+  assert.doesNotMatch(h.container.text(), /Từ bạn trả lời sai/);
+});
+
+test('the missed-word block is in English on an English page', () => {
+  const h = harness();
+  h.state.language = 'en';
+  h.state.sessionSummary = summary({
+    wrong: 1,
+    results: [{ id: 'w1', word: 'lantern', meaning: 'ngọn đèn', pos: 'n', exercise: 'mc4', correct: false }]
+  });
+  h.view.renderSummary(h.container);
+  const text = h.container.text();
+  assert.match(text, /Words you missed \(1\)/);
+  assert.match(text, /Practise these words again/);
+});
+
+test('the re-practice button asks exactly the missed words', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 2,
+    results: [
+      { id: 'w1', word: 'lantern', correct: false },
+      { id: 'w2', word: 'harbour', correct: false },
+      { id: 'w3', word: 'pebble', correct: true }
+    ]
+  });
+  h.view.renderSummary(h.container);
+  h.container.querySelector('#review-missed').click();
+  const call = h.calls.find(entry => entry[0] === 'startReviewSession');
+  assert.ok(call, 'the re-practice session is started');
+  assert.deepEqual(call[1], ['w1', 'w2'], 'only the missed words are asked again');
+  assert.equal(h.state.sessionSummary, null, 'the summary is closed before the new session starts');
+});
+
+test('the summary caps the missed list and says how many were left out', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 12,
+    results: Array.from({ length: 12 }, (_, index) => ({
+      id: `w${index}`, word: `word${index}`, meaning: `nghĩa ${index}`, correct: false
+    }))
+  });
+  h.view.renderSummary(h.container);
+  const text = h.container.text();
+  assert.match(text, /word0/);
+  assert.doesNotMatch(text, /word8/, 'the list is capped');
+  assert.match(text, /4 từ nữa/, 'the number left out is still reported');
 });

@@ -219,6 +219,7 @@
         "summary.dropped",
         "droppedRows",
         "summary.dropped ? `<p class=\"summary-note\">${summary.dropped} từ đủ điều kiện không có dạng bài phù hợp nên không vào phiên này.</p>${droppedRows}` : ''",
+        "missedRows",
         "summary.xpGained",
         "summary.xpTotal",
         "newBadges.some(item => item.id === badge.id) ? 'badge--new' : ''",

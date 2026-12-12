@@ -100,6 +100,8 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Đã chuyển sang chỉ từ vựng: phiên cụm từ đang mở đã kết thúc, tiến độ cụm từ vẫn được giữ.': 'Switched to words only: the open phrase session ended and phrase progress is kept.',
   'Cấu hình đang là “Chỉ từ vựng” nên kho cụm từ không vào phiên học. Đổi lại thành “Từ + cụm từ” trong mục Học nếu bạn muốn luyện cụm từ.': 'The configuration is “Words only”, so the phrase bank never enters a study session. Switch back to “Words + phrases” under Study to practise phrases.',
   'Các từ yêu thích của bạn đều nằm ngoài mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.': 'All your favourite words are outside the selected CEFR levels. Re-enable their levels under Study.',
+  'Không có từ nào để ôn lại trong phiên vừa rồi.': 'There are no words to review from the last session.',
+  'Các từ bạn vừa trả lời sai không còn nằm trong mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.': 'The words you answered incorrectly are no longer in the selected CEFR levels. Re-enable their levels under Study.',
   'Nhanh 10 từ': 'Quick 10 words',
   'Một phiên ngắn để bắt đầu.': 'A short session to get started.',
   'Phiên vừa phải cho một lượt ôn.': 'A moderate review session.',
@@ -333,6 +335,12 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Dữ liệu trên máy vừa được thay đổi ở một tab khác; chưa ghi gì. Hãy đóng tab kia rồi nhập lại.': 'The data on this device was just changed in another tab; nothing was written. Close that tab, then import again.',
   'Không thể lưu dữ liệu vừa nhập và việc khôi phục có thể chưa hoàn tất; dữ liệu trên máy có thể chưa nhất quán.': 'Could not save the imported data and the rollback may be incomplete; data on this device may be inconsistent.',
   'Xóa toàn bộ tiến độ flashcard, yêu thích, chuỗi ngày và lịch sử học trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.': 'Delete all flashcard progress, favorites, streak, and study history on this device? Separately stored exam practice history, if any, will not be deleted.',
+  // The reset confirmation names everything the reset touches, including the
+  // hard-word list and the phrase progress, so the learner knows what is
+  // about to be deleted. The native confirm dialog is outside the app root,
+  // so the module's localizer never reaches it: the message is translated
+  // where it is written.
+  'Xóa toàn bộ tiến độ flashcard, tiến độ cụm từ, yêu thích, chuỗi ngày, lịch sử học và danh sách từ khó trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.': 'Delete all flashcard progress, phrase progress, favorites, streak, study history and hard-word list on this device? Separately stored exam practice history, if any, will not be deleted.',
   'Không thể xóa dữ liệu trên thiết bị này; dữ liệu cũ vẫn có thể còn trong bộ nhớ trình duyệt.': 'Could not delete data on this device; some previous data may remain in browser storage.',
   'Import thất bại:': 'Import failed:',
   'Tệp sao lưu phải là một đối tượng JSON.': 'The backup file must contain a JSON object.',

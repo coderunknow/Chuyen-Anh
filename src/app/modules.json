@@ -8,6 +8,7 @@
   "i18n/english-ui.js",
   "domain/scheduler.js",
   "domain/pool-stats.js",
+  "domain/session-results.js",
   "domain/session-plan.js",
   "domain/study-config.js",
   "domain/typed-headword.js",

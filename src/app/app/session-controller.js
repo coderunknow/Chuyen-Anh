@@ -17,6 +17,7 @@
 import { maskAnswerInPrompt } from '../domain/masks.js';
 import { applyMatchSelection, streakCountsAnswer } from '../domain/grading.js';
 import { shuffle, updateProgress } from '../domain/scheduler.js';
+import { EXERCISE_TYPES } from '../domain/study-config.js';
 import { remainingSeconds } from '../domain/timer-and-progress.js';
 
 const TICK_MS = 1000;
@@ -32,6 +33,10 @@ export function createSessionController({
   clock = () => Date.now(),
   timers = defaultTimers
 }) {
+  // The recorder for a graded pair is optional: the controller grades and
+  // schedules the pair either way, and only the summary needs the record. A
+  // caller without it gets the old behaviour, not a crash.
+  const recordPairOutcome = typeof actions?.recordTurnResult === 'function' ? actions.recordTurnResult : () => {};
   // Timer: one handle for the whole session. Starting again stops the previous interval first.
   let timerHandle = null;
   let deadline = null;
@@ -142,6 +147,18 @@ export function createSessionController({
     pair.progress = updated;
     pair.resolved = true;
     actions.noteProgressChange();
+    // A matching turn grades one pair at a time, and each pair is a word the
+    // learner can miss. The record is what lets the summary name the words
+    // that were missed on the board, and offer to ask them again.
+    recordPairOutcome({
+      id: pair.vocab.id,
+      word: pair.vocab.word,
+      meaning: pair.vocab.meaning,
+      pos: pair.vocab.pos,
+      exercise: EXERCISE_TYPES.MATCH,
+      correct
+    });
+
     const stats = state.sessionStats;
     stats.completedTurns = (stats.completedTurns || 0) + 1;
     if (correct) stats.correct += 1; else stats.wrong += 1;

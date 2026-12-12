@@ -79,7 +79,7 @@ function card(id, extra = {}) {
 function harness({ session = null, sessionStats = null } = {}) {
   const clock = fakeClock();
   const timers = fakeTimers();
-  const calls = { showTime: [], finish: [], renderCard: [], updateStreak: 0, persist: 0 };
+  const calls = { showTime: [], finish: [], renderCard: [], updateStreak: 0, persist: 0, recorded: [] };
   const state = {
     session,
     sessionStats,
@@ -97,7 +97,8 @@ function harness({ session = null, sessionStats = null } = {}) {
     renderCard: container => calls.renderCard.push(container),
     updateStreak: () => { calls.updateStreak += 1; },
     persist: () => { calls.persist += 1; },
-    noteProgressChange: () => { calls.noteProgressChange = (calls.noteProgressChange || 0) + 1; }
+    noteProgressChange: () => { calls.noteProgressChange = (calls.noteProgressChange || 0) + 1; },
+    recordTurnResult: result => { calls.recorded.push(result); }
   };
   const ctl = createSessionController({ state, actions, clock: clock.now, timers });
   return { ctl, state, calls, clock, timers };
@@ -322,6 +323,12 @@ test('a correct pair is graded once: progress, stats, persistence and streak all
   assert.equal(state.skippedIds.has('a'), false, 'a skipped card that was answered leaves the skipped list');
   assert.equal(calls.renderCard.at(-1), container, 'the resolution renders into the same card');
   assert.equal(state.answered, false, 'one pair of two: the turn is not finished');
+  // The graded pair is recorded so the summary can name the words the
+  // learner missed on the board.
+  assert.equal(calls.recorded.length, 1, 'the graded pair is recorded once');
+  assert.deepEqual(calls.recorded[0], {
+    id: 'a', word: 'apple', meaning: 'quả táo', pos: undefined, exercise: 'match', correct: true
+  });
 });
 
 test('a wrong claim flashes the pair and leaves both pairs open', () => {

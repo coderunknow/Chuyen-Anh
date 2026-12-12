@@ -9,10 +9,28 @@
 // function body that runs after those guards pass.
 
 let updatePromptOpen = false;
+
+// The interface language of the running page. The prompt is a native dialog
+// and the offline notice is appended to the body, so neither is reached by the
+// module's localizer: both are written in the page's own language here.
+// `document.documentElement.lang` is set by the presentation controller when
+// the app starts, and this code only runs in a browser.
+const interfaceLanguage = () => {
+  try {
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang === 'en') return 'en';
+  } catch (error) { /* no document yet: the default language is used */ }
+  return 'vi';
+};
+
+const UPDATE_PROMPTS = {
+  vi: 'Đã có bản cập nhật. Tải lại trang để cài đặt ngay?',
+  en: 'An update is ready. Reload the page to install it now?'
+};
+
 const offerUpdate = worker => {
   if (!navigator.serviceWorker.controller || updatePromptOpen || !worker || worker.state !== 'installed') return;
   updatePromptOpen = true;
-  const accepted = confirm('Đã có bản cập nhật. Tải lại trang để cài đặt ngay?');
+  const accepted = confirm(UPDATE_PROMPTS[interfaceLanguage()]);
   if (accepted) {
     navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
     worker.postMessage({ type: 'ACCEPT_OFFLINE_UPDATE' });
@@ -51,11 +69,14 @@ function showOfflineSetupNotice() {
   notice.id = 'pwa-offline-notice';
   notice.className = 'pwa-offline-notice';
   notice.setAttribute('role', 'status');
+  const copy = interfaceLanguage() === 'en'
+    ? { message: 'The new offline copy could not be saved. The copy you have open still works; connect a stable network and try again.', retry: 'Try again' }
+    : { message: 'Không thể lưu bản offline mới. Bản đang mở vẫn dùng được; hãy kết nối ổn định rồi thử lại.', retry: 'Thử lại' };
   const message = document.createElement('span');
-  message.textContent = 'Không thể lưu bản offline mới. Bản đang mở vẫn dùng được; hãy kết nối ổn định rồi thử lại.';
+  message.textContent = copy.message;
   const retry = document.createElement('button');
   retry.type = 'button';
-  retry.textContent = 'Thử lại';
+  retry.textContent = copy.retry;
   retry.addEventListener('click', () => {
     retry.disabled = true;
     navigator.serviceWorker.register(new URL('./service-worker.js', location.href), { scope: './' })

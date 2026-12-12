@@ -1066,6 +1066,17 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
 .summary-dropped ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .summary-dropped li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--border); }
 .summary-dropped small { color: var(--faint); text-align: right; }
+/* The words the learner got wrong, and the action that asks them again. */
+.summary-missed { margin: 14px 0; text-align: left; }
+.summary-missed summary { cursor: pointer; color: var(--danger); font-weight: 700; font-size: .82rem; }
+.summary-missed ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.summary-missed li {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px;
+  padding: 5px 0; border-bottom: 1px dashed var(--border);
+}
+.summary-missed .vocab-word { color: var(--text); }
+.summary-missed .vocab-meaning { flex: 1 1 140px; white-space: normal; overflow-wrap: anywhere; }
+.summary-missed .actions { margin-top: 10px; justify-content: flex-start; }
 
 /* ------------------------------------------------------------- dashboard */
 .metric-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }

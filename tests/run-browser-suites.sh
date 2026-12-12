@@ -65,10 +65,10 @@ elif [ -n "${PART:-}" ]; then
   # independent exam, hostile-input and PWA offline suites still run once per
   # engine, alongside the last part.
   if [ "$PART" = "5" ]; then
-    suites+=("tests/browser-exams.cjs" "tests/browser-pwa.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs" "tests/browser-sec01-phrase-hostile.cjs" "tests/browser-sec01-match-hostile.cjs" "tests/browser-sec01-exam-error-hostile.cjs" "tests/browser-sec01-stem-option-hostile.cjs" "tests/browser-availability-report.cjs" "tests/browser-a5-two-tab-save.cjs")
+    suites+=("tests/browser-exams.cjs" "tests/browser-pwa.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs" "tests/browser-sec01-phrase-hostile.cjs" "tests/browser-sec01-match-hostile.cjs" "tests/browser-sec01-exam-error-hostile.cjs" "tests/browser-sec01-stem-option-hostile.cjs" "tests/browser-availability-report.cjs" "tests/browser-english-ui.cjs" "tests/browser-a5-two-tab-save.cjs")
   fi
 else
-  suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs" "tests/browser-pwa.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs" "tests/browser-sec01-phrase-hostile.cjs" "tests/browser-sec01-match-hostile.cjs" "tests/browser-sec01-exam-error-hostile.cjs" "tests/browser-sec01-stem-option-hostile.cjs" "tests/browser-availability-report.cjs" "tests/browser-a5-two-tab-save.cjs")
+  suites=("tests/browser-learning.cjs" "tests/browser-exams.cjs" "tests/browser-pwa.cjs" "tests/browser-hostile-input.cjs" "tests/browser-exam-hostile.cjs" "tests/browser-sec01-learn-hostile.cjs" "tests/browser-sec01-ambiguous-hostile.cjs" "tests/browser-sec01-dashboard-hostile.cjs" "tests/browser-sec01-phrase-hostile.cjs" "tests/browser-sec01-match-hostile.cjs" "tests/browser-sec01-exam-error-hostile.cjs" "tests/browser-sec01-stem-option-hostile.cjs" "tests/browser-availability-report.cjs" "tests/browser-english-ui.cjs" "tests/browser-a5-two-tab-save.cjs")
 fi
 
 # Every requested suite must exist: a typo in a CI matrix value must fail the

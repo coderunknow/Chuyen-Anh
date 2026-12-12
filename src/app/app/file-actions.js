@@ -207,7 +207,9 @@ export function createFileActionsController({
   }
 
   function resetProgress() {
-    if (!confirm('Xóa toàn bộ tiến độ flashcard, tiến độ cụm từ, yêu thích, chuỗi ngày, lịch sử học và danh sách từ khó trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.')) return;
+    // The native confirm dialog is outside the app root, so the module's
+    // localizer never sees it: the message is translated where it is written.
+    if (!confirm(translateUiText('Xóa toàn bộ tiến độ flashcard, tiến độ cụm từ, yêu thích, chuỗi ngày, lịch sử học và danh sách từ khó trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.', state.language))) return;
     clearActiveSession(); // A cleared profile must not leave a running session behind.
     state.progress = ensureProgress({}, vocabulary);
     noteProgressChange();

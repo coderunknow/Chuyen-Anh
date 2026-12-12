@@ -40,6 +40,7 @@ DEPLOY_SCOPE_MJS = (
     "perf-ab-stats.test.mjs",
     "plan-equivalence.test.mjs",
     "pool-stats.test.mjs",
+    "session-results.test.mjs",
     "typed-text-cache.test.mjs",
 )
 
