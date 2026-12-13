@@ -68,8 +68,7 @@ def _counts_from_the_checklist(text: str) -> dict:
     unit_files = int(re.search(r"`discover`, (\d+) `test_\*\.py` files", python_row).group(1))
     node_row = next(line for line in block.splitlines() if "Node test suites" in line)
     pairs = re.findall(r"`([\w.-]+)` \(`([\d,]+)`\)", node_row)
-    self_consistent = len(pairs) > 5
-    if not self_consistent:
+    if len(pairs) <= 5:
         raise AssertionError("the checklist's Node row must list each suite's count")
     node = {}
     for name, count in pairs:
