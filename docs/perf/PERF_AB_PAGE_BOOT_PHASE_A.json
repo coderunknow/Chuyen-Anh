@@ -7,55 +7,55 @@
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 20.25,
-      "after": 20.24
+      "before": 20,
+      "after": 20.13
     },
     "parseMs": {
-      "before": 64.81,
-      "after": 64.54
+      "before": 63.85,
+      "after": 63.62
     },
     "bootMs": {
-      "before": 104.46,
-      "after": 106.14
+      "before": 104.51,
+      "after": 105.68
     }
   },
   "payload": {
     "beforeVocabBytes": 2920195,
     "afterVocabBytes": 2920195,
     "beforePageBytes": 15506207,
-    "afterPageBytes": 15542316,
+    "afterPageBytes": 15546236,
     "vocabBytesRemoved": 0,
-    "pageBytesRemoved": -36109,
+    "pageBytesRemoved": -40029,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 190.34,
-    "meanMs": 193.1,
-    "sdMs": 10.47,
-    "p95Ms": 205.66,
-    "minMs": 185.89,
-    "maxMs": 242.88,
+    "medianMs": 189.84,
+    "meanMs": 190.78,
+    "sdMs": 7.44,
+    "p95Ms": 204.92,
+    "minMs": 180.94,
+    "maxMs": 217.56,
     "ci95Ms": [
-      185.72,
-      194.96
+      186.56,
+      193.12
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 191.77,
-    "meanMs": 195.44,
-    "sdMs": 10.87,
-    "p95Ms": 212.38,
-    "minMs": 187.28,
-    "maxMs": 244.93,
+    "medianMs": 190.59,
+    "meanMs": 191.69,
+    "sdMs": 5.11,
+    "p95Ms": 199.88,
+    "minMs": 184.57,
+    "maxMs": 205.82,
     "ci95Ms": [
-      186.98,
-      196.57
+      188.33,
+      192.85
     ]
   },
-  "medianShiftPct": 0.75,
+  "medianShiftPct": 0.4,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",
