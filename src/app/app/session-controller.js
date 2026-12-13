@@ -119,7 +119,14 @@ export function createSessionController({
       meanings: shuffle(turn.pairs.map(pair => ({ id: pair.vocab.id, text: maskAnswerInPrompt(pair.vocab.meaning, pair.vocab.word) }))),
       selectedWord: null,
       selectedMeaning: null,
-      wrongSeq: 0,
+      // The miss counter continues where the board left off. A board that is
+      // rebuilt (the CEFR filter changed under it) keeps the pairs it has
+      // already graded, and a new miss must not take a sequence number one
+      // of them already has: two pairs with the same sequence would be
+      // flushed in the wrong order.
+      wrongSeq: turn.pairs.reduce((max, pair) => (
+        Number.isInteger(pair.missSeq) && pair.missSeq > max ? pair.missSeq : max
+      ), 0),
       wrongAt: null,
       // The board's graded pairs, waiting to be written. The summary promises
       // the missed words "in the order they were missed", and the learner does
@@ -144,7 +151,16 @@ export function createSessionController({
     return matchState;
   }
 
+  // The board is gone: the turn was rebuilt, the session was cleared, or the
+  // next turn started.
+  //
+  // The pairs that were GRADED keep their record. They were answered, their
+  // progress was updated, and a word that was graded and then lost with the
+  // board must still be in the missed list - otherwise it cannot enter the
+  // re-practice session, and it cannot be graded again to make up for it.
+  // The pairs that were never resolved stay pending and are never written.
   function clearMatch() {
+    flushMatchRecords();
     matchState = null;
   }
 

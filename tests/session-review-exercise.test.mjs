@@ -51,10 +51,11 @@ const PROGRESS = {
   w4: { id: 'w4', state: 'review', correctCount: 3, wrongCount: 0, nextReview: 1, interval: 5, ease: 2.5, difficulty: 0.3 }
 };
 
-function harness({ language = 'vi', exercises = { mc_en_vi: true, mc_vi_en: true, fill_en: true }, poolIds = null } = {}) {
-  // The pool the learner is asked from: a word that left the CEFR filter is
-  // not in it any more, and the re-practice request may still name it.
-  const pool = poolIds ? VOCAB.filter(entry => poolIds.includes(entry.id)) : VOCAB;
+function harness({ language = 'vi', exercises = { mc_en_vi: true, mc_vi_en: true, fill_en: true }, poolIds = null, deck = null } = {}) {
+  // The deck the session is asked from. A word that left the CEFR filter is
+  // not in the pool any more, and the re-practice request may still name it.
+  const vocab = deck || VOCAB;
+  const pool = poolIds ? vocab.filter(entry => poolIds.includes(entry.id)) : vocab;
   const progress = ensureProgress({}, VOCAB);
   for (const [id, record] of Object.entries(PROGRESS)) progress[id] = { ...progress[id], ...record };
   const toasts = [];
@@ -96,11 +97,12 @@ function harness({ language = 'vi', exercises = { mc_en_vi: true, mc_vi_en: true
     cefrDeck: () => pool,
     cefrEmptyMessage: () => '',
     studyPoolIds: () => new Set(pool.map(entry => entry.id)),
+    deck: vocab,
     noteProgressChange: () => {}
   };
   const flow = createSessionFlow({
     state,
-    derived: { root: { querySelector: () => null }, deck: VOCAB, storage },
+    derived: { root: { querySelector: () => null }, deck: vocab, storage },
     actions
   });
   return { flow, state, toasts };
@@ -336,4 +338,31 @@ test('the breakdown counts a planned word in the exercise it was asked in', () =
   h.flow.handleAnswer(null, true);
   h.flow.finishSession();
   assert.deepEqual(h.state.sessionSummary.exerciseCounts, { fill_en: 1 });
+});
+
+test('a word that cannot be typed is not asked in the missed exercise through a fallback', () => {
+  // The headword cannot be typed, so the spelling card falls back to the
+  // recall card - and the recall card is the exercise the word was missed
+  // in. The report says the exercise changed, so the word must be asked in
+  // another one.
+  const deck = [
+    { id: 'w1', word: 'Rear its (ugly) head', pos: 'noun', meaning: 'ngẩng đầu lên' },
+    { id: 'w2', word: 'harbour', pos: 'noun', meaning: 'cảng' }
+  ];
+  const h = harness({ deck, exercises: { fill_en: true } });
+  h.flow.startReviewSession(['w1'], { w1: 'mc_vi_en' });
+  assert.equal(h.state.session.length, 1);
+  assert.notEqual(h.state.question.exercise, 'mc_vi_en',
+    'the word is not asked in the exercise it was missed in');
+});
+
+test('the breakdown counts a question that was displayed and never graded', () => {
+  // The timed session expires while the question is on screen. The word is
+  // part of the session, so the breakdown must count the exercise it was
+  // displayed in.
+  const h = harness();
+  h.flow.startReviewSession(['w2'], { w2: 'fill_en' });
+  h.flow.finishSession({ expired: true });
+  assert.deepEqual(h.state.sessionSummary.exerciseCounts, { fill_en: 1 },
+    'the displayed question is counted in the breakdown');
 });

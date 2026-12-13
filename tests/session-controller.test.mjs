@@ -540,3 +540,60 @@ test('createApp no longer owns the countdown or the board, and hands them to the
   assert.match(flow, /showTime: \(seconds, timeLimit\) => updateTimerDom\(seconds, timeLimit\)/);
   assert.match(flow, /renderCard: container => actions\.renderFlashcard\(container\)/);
 });
+
+test('a board that is rebuilt keeps the pairs it graded', () => {
+  // The CEFR filter changed under a half-solved board: the board is cleared
+  // and built again. The pair that was graded was answered - its progress
+  // was updated - so it must still be written. A word that was graded and
+  // then lost with the board would vanish from the missed list, and it
+  // cannot be graded again to make up for it.
+  const turn = matchTurn(['a', 'b']);
+  const { ctl, calls } = harness({ session: [turn], sessionStats: stats({ total: 2 }) });
+  ctl.startTurn(turn, false);
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'b', {});   // "a" is claimed wrongly
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'a', {});   // "a" is resolved, and graded wrong
+  assert.deepEqual(calls.recorded, [], 'the board has not ended, so nothing is written yet');
+
+  // The board is cleared and built again for the same turn.
+  ctl.clearMatch();
+  assert.deepEqual(calls.recorded.map(entry => entry.id), ['a'],
+    'the graded pair is written when the board goes, so it is not lost');
+  assert.deepEqual(calls.recorded.map(entry => entry.correct), [false]);
+});
+
+test('a rebuilt board does not write a pair twice', () => {
+  const turn = matchTurn(['a', 'b']);
+  const { ctl, calls } = harness({ session: [turn], sessionStats: stats({ total: 2 }) });
+  ctl.startTurn(turn, false);
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'b', {});   // "a" is claimed wrongly
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'a', {});   // "a" is resolved, and graded wrong
+  ctl.clearMatch();
+  ctl.startTurn(turn, false);
+  ctl.clearMatch();
+  assert.deepEqual(calls.recorded.map(entry => entry.id), ['a'], 'the pair is written once');
+});
+
+test('the miss counter continues across a rebuilt board', () => {
+  // "a" is missed before the rebuild, "b" after it. Both must not take the
+  // same sequence number, or the flush can order them the wrong way.
+  const turn = matchTurn(['a', 'b']);
+  const { ctl, calls } = harness({ session: [turn], sessionStats: stats({ total: 2 }) });
+  ctl.startTurn(turn, false);
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'b', {});   // "a" is claimed wrongly
+  ctl.clearMatch();                 // the CEFR filter changed under the board
+  ctl.startTurn(turn, false);       // the board is built again
+  ctl.choose('word', 'b', {});
+  ctl.choose('meaning', 'a', {});   // "b" is claimed wrongly
+  ctl.choose('word', 'b', {});
+  ctl.choose('meaning', 'b', {});   // "b" is resolved first
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'a', {});   // "a" is resolved last
+  const written = calls.recorded.map(entry => entry.id);
+  assert.deepEqual(written, ['a', 'b'], 'the words are written in the order they were missed');
+  assert.equal(new Set(written).size, written.length, 'no word is written twice');
+});

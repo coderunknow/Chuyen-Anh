@@ -344,6 +344,11 @@ export function createSessionFlow({ state, derived, actions }) {
     // Options and cloze blanks come from the same pool the session was drawn
     // from, so a level the learner excluded cannot reappear as a distractor.
     state.question = state.firstLook ? null : generateQuestion(item, actions.cefrDeck(), questionModeFor(item));
+    // The exercise of the question that is on screen. A question that was
+    // displayed and never graded is still a word the session asked, and the
+    // breakdown of the session has to count it: the timed session that
+    // expires on a displayed question counts that word in its total.
+    if (state.sessionStats) state.sessionStats.displayedExercise = state.question?.exercise || '';
     if (state.question?.unavailable) {
       // A question that cannot be built (for example a four-option turn
       // without three distinct distractors) is counted and skipped ungraded;
@@ -435,6 +440,9 @@ export function createSessionFlow({ state, derived, actions }) {
       correct = grade.correct;
     }
     const firstPass = !item.practice && !item.consolidation;
+    // The question on screen has been graded: it is no longer pending, so it
+    // is not counted again as a displayed question.
+    if (state.sessionStats) state.sessionStats.displayedExercise = '';
     // The demand this question was actually asked at, read before the answer
     // changes the stored state. A consolidation carries the level it was queued at.
     const demand = item.demand || (firstPass && state.sessionStats.mode === 'sprint'
@@ -523,6 +531,9 @@ export function createSessionFlow({ state, derived, actions }) {
     // A skipped card stays unanswered: it is remembered here so the summary can
     // count it as pending rather than as a wrong answer, and it can be reopened.
     state.skippedIds.add(state.session[0].vocab.id);
+    // The skipped question is no longer on screen. The word is pending, and
+    // it may be asked again: counting it now would count it twice.
+    if (state.sessionStats) state.sessionStats.displayedExercise = '';
     state.lastAnswer = null;
     skipSessionCard(state.session, state.sessionStats?.completedTurns || 0, SPRINT_CONSOLIDATION_GAP);
     nextQuestion();
@@ -632,9 +643,15 @@ export function createSessionFlow({ state, derived, actions }) {
     // plan could not name, so counting the plan would leave them out of the
     // report and the report would say the session asked fewer words than it
     // did. The other sessions keep the counts of their plan.
-    const exerciseCounts = state.sessionStats.mode === SESSION_REVIEW_MODE
-      ? exerciseBreakdown(state.sessionStats.results)
-      : state.sessionStats.exerciseCounts;
+    let exerciseCounts = state.sessionStats.exerciseCounts;
+    if (state.sessionStats.mode === SESSION_REVIEW_MODE) {
+      exerciseCounts = exerciseBreakdown(state.sessionStats.results);
+      // A question that was displayed and never graded - the timed session
+      // that expires on the screen - is still a word the session asked, and
+      // the session counted it in its total.
+      const displayed = String(state.sessionStats.displayedExercise || '');
+      if (displayed) exerciseCounts[displayed] = (exerciseCounts[displayed] || 0) + 1;
+    }
     state.sessionSummary = {
       ...state.sessionStats,
       exerciseCounts,

@@ -2593,3 +2593,13 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
 4. **The mutation matrix is 34 / 34 killed, 0 survived, 0 inconclusive** — including the new **M50** (the planned exercise is dropped, so the word falls back to the classic rotation), killed by `tests/session-review-exercise.test.mjs`.
 5. **The manifest was rewritten after the artifacts were regenerated**, never before: `docs/evidence/MANIFEST.json` now records `buildSha256 = bddd56b9e5ab9347f6c445f73dd116edee367ed742fe143e63b05f395d498ddc` and `buildBytes = 15542316`, and `scripts/evidence_manifest.py --check` reports **0 failures, 0 unbound artifacts**.
 6. **The local gates after the regeneration**: Node **1,061 declared, 1,054 passed, 0 failed, 7 skipped**; Python **383 passed, 0 failed** (9 skipped).
+
+## 2026-12-13 — the third round of review findings, closed
+
+1. **Four new CodeRabbit findings (07:25 UTC) were verified against the current code and closed.**
+   - **The rebuilt board keeps its graded pairs** (`src/app/app/session-controller.js`): `clearMatch()` writes the buffered records before the board goes; the unresolved pairs stay pending, and no pair is written twice. New test: "a board that is rebuilt keeps the pairs it graded" and "a rebuilt board does not write a pair twice".
+   - **The miss counter continues across a rebuild** (same file): `wrongSeq` starts from the highest `missSeq` the retained pairs carry. New test: "the miss counter continues across a rebuilt board".
+   - **The breakdown counts a displayed, ungraded question** (`src/app/app/session-flow.js`): the exercise of the question on screen is tracked in `sessionStats.displayedExercise` and counted when the session ends with it unanswered; a skipped question is not counted.
+   - **The avoided exercise cannot come back through a fallback** (`src/app/domain/masks.js`): the check comes after the mode guards, and the turn is asked in another mode the word can be asked in (`modePossible`).
+2. **Negative controls.** No flush on clear → 2 controller tests fail; the counter reset → 1 controller test fails; no avoidance after the fallbacks → the fallback test fails; no displayed question in the breakdown → the breakdown test fails.
+3. **Local gates.** Build: **56 modules, 570 top-level names, 0 reviewed import cycles**, `index.html` at **15,546,236 bytes**. Node **1,066 declared, 1,059 passed, 0 failed, 7 skipped**. Python **383 passed, 0 failed** (9 skipped). Chromium: `browser-missed-review`, `browser-review-omission` and `browser-english-ui` passed. Readiness checklist regenerated: **PASS (388/388)**, **PASS (1066/1066)**.
