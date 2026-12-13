@@ -34,6 +34,11 @@ for every word.
   memory, exactly like the list of missed words: the progress store, the
   backup format and the telemetry event are unchanged, and the telemetry
   event still reports counters, never words.
+- **The missed words are listed in the order they were missed**, including on
+  a matching board, where a word missed first could be resolved last.
+- **The summary stays when the re-practice request is refused**, so a word
+  that left the CEFR filter in another tab can be asked again once the
+  filter is restored.
 
 ## Unreleased — the re-practice session says what it could not serve, and it has a name
 

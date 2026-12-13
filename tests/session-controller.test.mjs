@@ -324,11 +324,52 @@ test('a correct pair is graded once: progress, stats, persistence and streak all
   assert.equal(calls.renderCard.at(-1), container, 'the resolution renders into the same card');
   assert.equal(state.answered, false, 'one pair of two: the turn is not finished');
   // The graded pair is recorded so the summary can name the words the
-  // learner missed on the board.
-  assert.equal(calls.recorded.length, 1, 'the graded pair is recorded once');
+  // learner missed on the board. The board's records are written when the
+  // board ends, so the words are listed in the order they were missed and
+  // not in the order the pairs were resolved.
+  assert.equal(calls.recorded.length, 0, 'the board is not finished, so nothing is written yet');
+  ctl.choose('word', 'b', container);
+  ctl.choose('meaning', 'b', container);
+  assert.equal(calls.recorded.length, 2, 'the board writes its graded pairs when it ends');
   assert.deepEqual(calls.recorded[0], {
     id: 'a', word: 'apple', meaning: 'quả táo', pos: undefined, exercise: 'match', correct: true
   });
+});
+
+test('the board writes its pairs in the order the learner missed them', () => {
+  // The learner claims "a" against the wrong meaning, then claims "b"
+  // against the wrong meaning, and resolves "b" first. The board must write
+  // the misses in the order they happened, not the order they were resolved.
+  const turn = matchTurn(['a', 'b']);
+  const { ctl, calls } = harness({ session: [turn], sessionStats: stats({ total: 2 }) });
+  ctl.startTurn(turn, false);
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'b', {});   // "a" is claimed wrongly
+  ctl.choose('word', 'b', {});
+  ctl.choose('meaning', 'a', {});   // "b" is claimed wrongly
+  ctl.choose('word', 'b', {});
+  ctl.choose('meaning', 'b', {});   // "b" is resolved first
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'a', {});   // "a" is resolved last
+  assert.deepEqual(calls.recorded.map(entry => entry.id), ['a', 'b'],
+    'the words are written in the order they were missed');
+  assert.deepEqual(calls.recorded.map(entry => entry.correct), [false, false],
+    'both claims were wrong');
+});
+
+test('a board the clock cut short writes the pairs it graded and drops the pending ones', () => {
+  const turn = matchTurn(['a', 'b']);
+  const stat = stats({ total: 2 });
+  const { ctl, calls, timers, clock } = harness({ session: [turn], sessionStats: stat });
+  ctl.startTurn(turn, false);
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'a', {});   // "a" is resolved
+  ctl.startTimer(60);
+  clock.t += 61_000;               // the clock runs out with "b" still open
+  timers.fire();
+  assert.deepEqual(calls.recorded.map(entry => entry.id), ['a'],
+    'the graded pair is written; the pending one is not');
+  assert.equal(calls.finish.length, 1, 'the session ends');
 });
 
 test('a wrong claim flashes the pair and leaves both pairs open', () => {

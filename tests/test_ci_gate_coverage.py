@@ -39,6 +39,7 @@ DEPLOY_SCOPE_MJS = (
     "availability-report.test.mjs",
     "exercise-availability-cache.test.mjs",
     "perf-ab-stats.test.mjs",
+    "pwa-offline-notice.test.mjs",
     "plan-equivalence.test.mjs",
     "pool-stats.test.mjs",
     "session-flow-exports.test.mjs",
