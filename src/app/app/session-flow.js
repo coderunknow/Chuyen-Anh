@@ -280,7 +280,12 @@ export function createSessionFlow({ state, derived, actions }) {
       return;
     }
     if (!plan.selected.length) {
-      actions.toast('Các từ bạn vừa trả lời sai không còn nằm trong mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.');
+      // The words are there, but nothing can be asked in an exercise the
+      // learner has switched on: say that, and not that the words left the
+      // CEFR levels.
+      actions.toast(plan.dropped.length
+        ? 'Dạng bài đang bật không hợp với các từ này. Hãy bật thêm một dạng bài khác.'
+        : 'Các từ bạn vừa trả lời sai không còn nằm trong mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.');
       return;
     }
     // The learner asked for these words by name. A word that left the CEFR
@@ -297,7 +302,8 @@ export function createSessionFlow({ state, derived, actions }) {
     // time, so two toasts meant the second one replaced the first, and a
     // request that both left a word out and changed another word's exercise
     // told the learner about the exercise and not about the word.
-    const startNotice = reviewStartNotice(plan.omitted, plan.degraded.length, state.language);
+    const startNotice = reviewStartNotice(plan.omitted, plan.degraded.length, state.language,
+      plan.dropped.length);
     if (startNotice) actions.toast(startNotice);
     // How many words each exercise asked, so the summary can break the
     // session down the way the priority session's summary does.
@@ -311,6 +317,18 @@ export function createSessionFlow({ state, derived, actions }) {
       ...(plan.omitted > 0 ? { reviewOmitted: plan.omitted } : {}),
       ...(plan.degraded.length ? { reviewFallback: plan.degraded.length } : {}),
       ...(plan.sameExercise.length ? { reviewSameExercise: plan.sameExercise.length } : {}),
+      // The words that could not be asked at all: the learner has switched
+      // off every exercise that can be built for them. The summary names
+      // them, with the reason, so the request does not quietly become
+      // shorter than the learner asked for.
+      ...(plan.dropped.length ? {
+        dropped: plan.dropped.length,
+        droppedWords: plan.dropped.map(entry => ({
+          word: entry.word,
+          reason: availabilityReport(entry.entry || entry, actions.cefrDeck(),
+            EXERCISE_ORDER.filter(type => state.studyConfig?.exercises?.[type] === true)).primary
+        }))
+      } : {}),
       exerciseCounts
     });
   }
@@ -348,14 +366,24 @@ export function createSessionFlow({ state, derived, actions }) {
     // displayed and never graded is still a word the session asked, and the
     // breakdown of the session has to count it: the timed session that
     // expires on a displayed question counts that word in its total.
-    if (state.sessionStats) state.sessionStats.displayedExercise = state.question?.exercise || '';
+    //
+    // Only a first pass is counted. A practice retry and a consolidation are
+    // extra work on a word the session has already asked, and that word was
+    // counted when it was asked the first time. A timer that expires on the
+    // retry would otherwise count the same word twice.
+    const firstPass = !item.practice && !item.consolidation;
+    if (state.sessionStats) {
+      state.sessionStats.displayedExercise = firstPass ? (state.question?.exercise || '') : '';
+    }
     if (state.question?.unavailable) {
       // A question that cannot be built (for example a four-option turn
       // without three distinct distractors) is counted and skipped ungraded;
-      // it is never shown short and never scored.
+      // it is never shown short and never scored. It is not a word the
+      // session asked, so the pending marker does not name it either.
       if (state.sessionStats) {
         state.sessionStats.dropped = (state.sessionStats.dropped || 0) + 1;
         state.sessionStats.total = Math.max(0, (state.sessionStats.total || 0) - 1);
+        state.sessionStats.displayedExercise = '';
       }
       state.session.shift();
       return nextQuestion();

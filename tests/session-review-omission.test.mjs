@@ -88,7 +88,7 @@ function harness({ poolIds = null, language = 'vi' } = {}) {
     streak: { current: 0, best: 0, lastDay: null },
     seenBadges: new Set(),
     prefs: { ...DEFAULT_PREFS },
-    studyConfig: { timed: false, timerMinutes: 0, size: 20, groups: {}, focus: 'mixed', exercises: {} },
+    studyConfig: { timed: false, timerMinutes: 0, size: 20, groups: {}, focus: 'mixed', exercises: { mc_en_vi: true, mc_vi_en: true, fill_en: true } },
     presentation: { meanings: 'show' },
     language,
     question: null,

@@ -22,7 +22,17 @@ BASELINE_TREE=/tmp/baseline-dde95a9
 STATUS=/tmp/logs/final3.status
 mkdir -p /tmp/logs
 : > "$STATUS"
-step() { echo "$1=$2" >> "$STATUS"; }
+# The ledger decides the result of the pass. Every step records its own
+# status, and a step that failed still lets the remaining steps run - their
+# output is what says what went wrong - but the pass itself has to report
+# the failure. The script used to end with ALLDONE whatever the steps said,
+# so a pass whose measurement never wrote its artifact reported success, and
+# the evidence was bound to an artifact that was not regenerated.
+FAILED=0
+step() {
+  echo "$1=$2" >> "$STATUS"
+  if [ "$2" -ne 0 ]; then FAILED=$((FAILED + 1)); fi
+}
 
 wait_idle() {
   # Wait until no perf/browser/mutation process of this repo is running.
@@ -65,7 +75,11 @@ node --expose-gc scripts/perf_ab_exam_open.mjs "$BASELINE_HTML" index.html --sam
   --json docs/perf/PERF_AB_EXAM_OPEN_PHASE_A.json > /tmp/logs/g_ab3.log 2>&1
 step exam_open $?
 
-node scripts/perf_ab_render_latency.mjs "$BASELINE_HTML" index.html --rounds 3 --runs 10 \
+# Seven rounds, not three: the three-round run reported a difference that the
+# seven-round run could not reproduce, and the noise floor of three rounds is
+# wider than the difference it reported. The seven-round protocol is the one
+# the committed artifact was measured with.
+node scripts/perf_ab_render_latency.mjs "$BASELINE_HTML" index.html --rounds 7 --runs 10 \
   --json docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json > /tmp/logs/g_ab4.log 2>&1
 step render_latency $?
 
@@ -80,5 +94,10 @@ step a11y $?
 node scripts/mutation_critical_paths.mjs \
   --json docs/phase-a/evidence/mutation-critical-paths-after.json > /tmp/logs/g_mutation.log 2>&1
 step mutation $?
+
+if [ "$FAILED" -ne 0 ]; then
+  echo "FAILED=$FAILED" >> "$STATUS"
+  exit 1
+fi
 
 echo ALLDONE >> "$STATUS"

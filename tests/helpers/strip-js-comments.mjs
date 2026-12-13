@@ -10,11 +10,17 @@
 //
 //   * `//` line comments and `/* ... */` block comments are removed.
 //   * A comment's newlines are kept, so the line numbers do not move.
+//   * A comment without a newline leaves a space behind: a comment separates
+//     the tokens around it, so `return/**/1` must not become `return1`.
 //   * Text inside a string, a template literal or a regular expression is
 //     never touched.
 //   * A `/` is the start of a regular expression only where a value is
 //     expected; when the scan for the closing `/` does not end on the same
 //     line, the `/` was a division and nothing is removed.
+//   * A `)` that closes a control condition (`if (ready) /re/.test(s)`) is
+//     followed by a statement, and a statement can start with a regular
+//     expression; a `)` that closes an expression (`(a + b) / c`) is followed
+//     by a division. The scanner remembers what each parenthesis opened.
 //
 // The two files are written to be read side by side: same names, same order,
 // same decisions.
@@ -24,6 +30,7 @@ const REGEX_AFTER_WORDS = new Set([
   'return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do',
   'else', 'yield', 'await', 'throw', 'instanceof',
 ]);
+const CONTROL_KEYWORDS = new Set(['if', 'while', 'for', 'switch', 'catch', 'with']);
 const WORD_CHARS = new Set('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$');
 
 function stringEnd(source, start, quote) {
@@ -38,8 +45,9 @@ function stringEnd(source, start, quote) {
   return n;
 }
 
-function regexEnd(source, start, lastChar, lastWord) {
-  if (lastChar && !REGEX_AFTER_CHARS.has(lastChar) && !REGEX_AFTER_WORDS.has(lastWord)) return -1;
+function regexEnd(source, start, lastChar, lastWord, afterControl = false) {
+  if (!afterControl && lastChar
+    && !REGEX_AFTER_CHARS.has(lastChar) && !REGEX_AFTER_WORDS.has(lastWord)) return -1;
   let i = start + 1;
   const n = source.length;
   let inClass = false;
@@ -64,8 +72,14 @@ export function stripJsComments(source) {
   const n = source.length;
   const contexts = ['code'];
   const braces = [0];
+  // The open parentheses: True when the parenthesis opens a control
+  // condition, False when it opens an expression.
+  const parens = [];
   let lastChar = '';
   let lastWord = '';
+  // True right after the closing parenthesis of a control condition, and
+  // false as soon as any other significant character has been seen.
+  let afterControl = false;
 
   while (i < n) {
     const ch = source[i];
@@ -81,6 +95,12 @@ export function stripJsComments(source) {
       if (ch === '$' && nxt === '{') {
         contexts.push('code'); braces.push(0);
         out.push('${'); i += 2;
+        // The substitution is an expression of its own: a value is expected
+        // at its start, so a leading `/` is a regular expression and not a
+        // division.
+        lastChar = '';
+        lastWord = '';
+        afterControl = false;
         continue;
       }
       out.push(ch); i += 1;
@@ -97,21 +117,25 @@ export function stripJsComments(source) {
       end = end === -1 ? n : end + 2;
       let kept = '';
       for (let k = i; k < end; k += 1) if (source[k] === '\n') kept += '\n';
-      out.push(kept);
+      // A comment without a newline leaves a space behind, because it
+      // separates the tokens around it: `return/**/1` must not become
+      // `return1`.
+      out.push(kept || ' ');
       i = end;
       continue;
     }
     if (ch === "'" || ch === '"') {
       const end = stringEnd(source, i, ch);
       out.push(source.slice(i, end));
-      i = end; lastChar = ch; lastWord = '';
+      i = end; lastChar = ch; lastWord = ''; afterControl = false;
       continue;
     }
     if (ch === '`') {
       contexts.push('template'); braces.push(0);
-      out.push(ch); i += 1; lastChar = '`'; lastWord = '';
+      out.push(ch); i += 1; lastChar = '`'; lastWord = ''; afterControl = false;
       continue;
     }
+    let control = false;
     if (ch === '{') {
       braces[braces.length - 1] += 1;
     } else if (ch === '}') {
@@ -121,12 +145,16 @@ export function stripJsComments(source) {
         continue;
       }
       braces[braces.length - 1] -= 1;
+    } else if (ch === '(') {
+      parens.push(CONTROL_KEYWORDS.has(lastWord));
+    } else if (ch === ')') {
+      control = parens.length ? parens.pop() : false;
     }
     if (ch === '/') {
-      const end = regexEnd(source, i, lastChar, lastWord);
+      const end = regexEnd(source, i, lastChar, lastWord, afterControl);
       if (end > 0) {
         out.push(source.slice(i, end));
-        i = end; lastChar = '/'; lastWord = '';
+        i = end; lastChar = '/'; lastWord = ''; afterControl = false;
         continue;
       }
     }
@@ -135,6 +163,7 @@ export function stripJsComments(source) {
       lastChar = ch;
       if (WORD_CHARS.has(ch)) lastWord += ch;
       else lastWord = '';
+      afterControl = control;
     }
     i += 1;
   }
@@ -157,7 +186,7 @@ export function stripJsComments(source) {
 // exports stop matching. Both show up here first.
 export function extractJsLiterals(source) {
   const out = [];
-  scanCode(source, 0, source.length, out, { char: '', word: '' });
+  scanCode(source, 0, source.length, out, { char: '', word: '', parens: [], control: false });
   return out;
 }
 
@@ -184,20 +213,29 @@ function scanCode(source, start, end, out, state) {
       i = stop;
       state.char = ch;
       state.word = '';
+      state.control = false;
       continue;
     }
     if (ch === '`') {
       i = scanTemplate(source, i, end, out);
       state.char = '`';
       state.word = '';
+      state.control = false;
       continue;
     }
+    let control = false;
+    if (ch === '(') {
+      state.parens.push(CONTROL_KEYWORDS.has(state.word));
+    } else if (ch === ')') {
+      control = state.parens.length ? state.parens.pop() : false;
+    }
     if (ch === '/') {
-      const stop = regexEnd(source, i, state.char, state.word);
+      const stop = regexEnd(source, i, state.char, state.word, state.control);
       if (stop > 0 && stop <= end) {
         i = stop;
         state.char = '/';
         state.word = '';
+        state.control = false;
         continue;
       }
     }
@@ -205,6 +243,7 @@ function scanCode(source, start, end, out, state) {
       state.char = ch;
       if (WORD_CHARS.has(ch)) state.word += ch;
       else state.word = '';
+      state.control = control;
     }
     i += 1;
   }
@@ -215,7 +254,7 @@ function scanCode(source, start, end, out, state) {
 function substitutionEnd(source, start, end) {
   let depth = 0;
   let i = start;
-  const state = { char: '', word: '' };
+  const state = { char: '', word: '', parens: [], control: false };
   while (i < end) {
     const ch = source[i];
     const nxt = i + 1 < end ? source[i + 1] : '';
@@ -238,14 +277,21 @@ function substitutionEnd(source, start, end) {
       i = scanTemplate(source, i, end, []);
       continue;
     }
-    if (ch === '/' && regexEnd(source, i, state.char, state.word) > 0) {
-      i = regexEnd(source, i, state.char, state.word);
+    let control = false;
+    if (ch === '(') {
+      state.parens.push(CONTROL_KEYWORDS.has(state.word));
+    } else if (ch === ')') {
+      control = state.parens.length ? state.parens.pop() : false;
+    }
+    if (ch === '/' && regexEnd(source, i, state.char, state.word, state.control) > 0) {
+      i = regexEnd(source, i, state.char, state.word, state.control);
       continue;
     }
     if (!/\s/.test(ch)) {
       state.char = ch;
       if (WORD_CHARS.has(ch)) state.word += ch;
       else state.word = '';
+      state.control = control;
     }
     if (ch === '{') depth += 1;
     else if (ch === '}') {
@@ -282,7 +328,7 @@ function scanTemplate(source, start, end, out) {
       flush();
       const close = substitutionEnd(source, i + 2, end);
       out.push('${');
-      scanCode(source, i + 2, close, out, { char: '', word: '' });
+      scanCode(source, i + 2, close, out, { char: '', word: '', parens: [], control: false });
       out.push('}');
       i = close + 1;
       continue;

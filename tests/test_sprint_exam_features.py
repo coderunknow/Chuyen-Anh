@@ -58,7 +58,7 @@ class ShippedSprintContractTests(unittest.TestCase):
         self.assertIn("function questionModeFor(item)", self.script)
         self.assertIn("if (state.sessionStats?.mode === 'sprint') return sprintRetrievalDemand(item.progress);",
                       self.script)
-        self.assertIn("mode = choices[(progress.correctCount + progress.wrongCount) % choices.length];",
+        self.assertIn("const chosen = pool[(progress.correctCount + progress.wrongCount) % pool.length];",
                       self.script)
 
     def test_sprint_consolidation_is_bounded_and_practice_class(self):

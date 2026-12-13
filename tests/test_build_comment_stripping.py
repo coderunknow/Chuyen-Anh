@@ -93,7 +93,7 @@ FIXTURES = [
     (
         "a comment inside a template literal's substitution",
         "const t = `value ${a /* gone */ + b}`;\n",
-        "const t = `value ${a  + b}`;\n",
+        "const t = `value ${a   + b}`;\n",
     ),
     (
         "a division inside a template literal's substitution",
@@ -114,6 +114,41 @@ FIXTURES = [
         "a comment at the very end of the file",
         "const a = 1;\n// the last comment\n",
         "const a = 1;\n\n",
+    ),
+    (
+        # A block comment without a newline separates the tokens around it.
+        # Removing it outright would turn `return/**/1` into `return1`, which
+        # is a different program: the function would throw instead of
+        # returning.
+        "a block comment without a newline between two tokens",
+        "function f(){ return/**/1; }\n",
+        "function f(){ return 1; }\n",
+    ),
+    (
+        # The substitution is an expression of its own, so a value is expected
+        # at its start and a leading `/` is a regular expression.
+        "a regular expression at the start of a template substitution",
+        "const t = `${/[//]/.test(s)}`;\n",
+        "const t = `${/[//]/.test(s)}`;\n",
+    ),
+    (
+        # The closing parenthesis of a control condition is followed by a
+        # statement, and a statement can start with a regular expression.
+        "a regular expression after a control condition",
+        "if (true) /[//]/.test(\"\");\n",
+        "if (true) /[//]/.test(\"\");\n",
+    ),
+    (
+        "a regular expression after a while condition",
+        "while (ready) /re/.test(s);\n",
+        "while (ready) /re/.test(s);\n",
+    ),
+    (
+        # The closing parenthesis of an expression is followed by a value, so
+        # the `/` there is a division.
+        "a division after an expression's parenthesis",
+        "const rest = (a + b) / c;\n",
+        "const rest = (a + b) / c;\n",
     ),
 ]
 

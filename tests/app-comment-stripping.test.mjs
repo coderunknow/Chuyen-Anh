@@ -32,6 +32,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { stripJsComments, extractJsLiterals } from './helpers/strip-js-comments.mjs';
+import { tokensOf } from './helpers/js-tokens.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -58,8 +59,15 @@ const source = sourceModule();
 
 // A value, as text: a function by its body, a regular expression by its
 // pattern, anything else by its JSON shape.
+//
+// A function's body is read apart into tokens by an independent reader, not
+// by the stripper: the stripper is the thing under test, and using it to
+// normalise both sides of the comparison would hide the very failure this
+// suite exists to catch - a stripper that joins two tokens (`return/**/1`
+// becomes `return1`, which is a different program) would change the two
+// sides in the same way, and the comparison would pass.
 function describe(value) {
-  if (typeof value === 'function') return `fn:${stripJsComments(String(value))}`;
+  if (typeof value === 'function') return `fn:${tokensOf(String(value)).join(' ')}`;
   if (value instanceof RegExp) return `re:${value.toString()}`;
   try {
     return `json:${JSON.stringify(value, (key, item) => (item instanceof Map ? [...item] : item))}`;
@@ -116,4 +124,24 @@ test('the comments are really gone, and the module is smaller for it', () => {
   const commentLines = shipped.split('\n').filter(line => line.trim().startsWith('//'));
   assert.ok(commentLines.length <= 6,
     `the shipped module keeps no comments but its banner: ${JSON.stringify(commentLines)}`);
+});
+
+test('stripping a function keeps its tokens', () => {
+  // The reference here is the tokenizer, not the stripper. A stripper that
+  // joins two tokens - `return/**/1` becomes `return1`, which is a different
+  // program - changes the two sides of the comparison in the same way, so
+  // comparing the stripped text with the stripped text would pass. These are
+  // the cases the stripper used to get wrong: a comment between two tokens,
+  // a comment inside a template substitution, and a regular expression whose
+  // body holds the characters that start a comment.
+  const cases = [
+    'export function f(){ return/**/1; }',
+    'export function f(){ const t = `a${/* gone */ b}`; return t; }',
+    'export function f(){ if (true) /[//]/.test(""); return 2; }',
+    'export function f(){ const half = (a + b) / c; return half; }'
+  ];
+  for (const source of cases) {
+    assert.deepEqual(tokensOf(stripJsComments(source)), tokensOf(source),
+      `the tokens of the function survive the strip: ${source}`);
+  }
 });

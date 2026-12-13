@@ -2372,7 +2372,7 @@ export function commitStagedWrites(realStorage, writes, base = null) {
       
       
       
-      try { realStorage.removeItem(probeKey); } catch {  }
+      try { realStorage.removeItem(probeKey); } catch {   }
     }
     if (!fits) return false;
   }
@@ -2969,6 +2969,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Không có từ nào thuộc nhóm đang bật': 'No words belong to the enabled groups',
   'Không có từ nào thuộc nhóm đang bật. Hãy bật thêm nhóm từ hoặc đổi trọng tâm.': 'No words belong to the enabled groups. Turn on another group or change the focus.',
   'Dạng bài đang bật chưa có dữ liệu phù hợp với các từ đã chọn. Hãy bật thêm một dạng bài khác.': 'The enabled exercises have no matching data for these words. Turn on another exercise type.',
+  'Dạng bài đang bật không hợp với các từ này. Hãy bật thêm một dạng bài khác.': 'The enabled exercises do not fit these words. Turn on another exercise type.',
   'Chưa có từ khó nào được đánh dấu. Hãy đánh dấu từ bằng biểu tượng cờ trong phiên học.': 'No hard words are marked yet. Mark a word with the flag button during a session.',
   'Hãy bật thêm nhóm từ hoặc đổi trọng tâm.': 'Enable another group or choose a different focus.',
   'Ứng dụng không tự chọn một nhóm khác thay bạn.': 'The app will not pick another group for you.',
@@ -3425,7 +3426,8 @@ export const AVAILABILITY_REASON_LABELS = Object.freeze({
     'not-typable': 'từ không gõ được',
     'no-cloze-example': 'thiếu câu ví dụ',
     'no-board-space': 'hết chỗ cho bảng nối cặp',
-    'duplicate-board-pair': 'nghĩa trùng với một thẻ trong bảng nối cặp'
+    'duplicate-board-pair': 'nghĩa trùng với một thẻ trong bảng nối cặp',
+    'no-exercise-enabled': 'không có dạng bài nào được bật'
   },
   en: {
     'no-meaning': 'no gloss',
@@ -3436,7 +3438,8 @@ export const AVAILABILITY_REASON_LABELS = Object.freeze({
     'not-typable': 'the headword cannot be typed',
     'no-cloze-example': 'no example sentence',
     'no-board-space': 'no matching-board space left',
-    'duplicate-board-pair': 'the gloss duplicates a tile on the matching board'
+    'duplicate-board-pair': 'the gloss duplicates a tile on the matching board',
+    'no-exercise-enabled': 'no exercise type is switched on'
   }
 });
 
@@ -3531,12 +3534,33 @@ export function reviewExerciseNotice(count, language = 'vi') {
 
 
 
-export function reviewStartNotice(omitted = 0, degraded = 0, language = 'vi') {
+
+export function reviewDroppedNotice(count, language = 'vi') {
+  const total = Math.floor(Number(count));
+  if (!Number.isFinite(total) || total <= 0) return '';
+  if (language === 'en') {
+    const number = formatCount(total, 'en');
+    return `${number} of the words you asked to review ${total === 1 ? 'is' : 'are'} not asked at all, because no exercise you have switched on can be built for ${total === 1 ? 'it' : 'them'}.`;
+  }
+  return `${formatCount(total, 'vi')} từ đã yêu cầu ôn lại không được hỏi vì không có dạng bài nào đang bật có dữ liệu phù hợp cho từ đó.`;
+}
+
+
+
+
+
+
+
+
+
+export function reviewStartNotice(omitted = 0, degraded = 0, language = 'vi', dropped = 0) {
   const parts = [];
   const omission = reviewOmittedNotice(omitted, language);
   if (omission) parts.push(omission);
   const exercise = reviewExerciseNotice(degraded, language);
   if (exercise) parts.push(exercise);
+  const leftOut = reviewDroppedNotice(dropped, language);
+  if (leftOut) parts.push(leftOut);
   return parts.join(' ');
 }
 
@@ -4263,7 +4287,7 @@ export function isTypableHeadword(word) {
   return typeof word === 'string' && /^[A-Za-z][A-Za-z'’-]*( [A-Za-z][A-Za-z'’-]*)*$/.test(word.trim());
 }
 
-
+ 
 
 
 
@@ -4531,7 +4555,7 @@ export function wordsIn(text) {
 
 
 
-
+ 
 
 
 
@@ -4855,10 +4879,18 @@ export function generateQuestion(item, vocabulary, modeHint = null) {
   
   
   
+  
+  
+  
+  
+  
+  
   const modePossible = (candidate) => {
     if (candidate === MODES.RECOGNITION) return !degenerateGloss && distractors(vocabulary, entry, 'meaning').length > 0;
     if (candidate === MODES.RECALL) return usableGloss && distractors(vocabulary, entry, 'word').length > 0;
     if (candidate === MODES.SPELLING) return isTypableHeadword(entry.word) && usableGloss;
+    if (candidate === MODES.CLOZE) return Boolean(cloze);
+    if (candidate === MODES.FILL_VI) return !glossSegmentEqualsWord(entry) && Boolean(String(entry.meaning || '').trim());
     if (candidate === MODES.FLASHCARD) return true;
     return false;
   };
@@ -4866,23 +4898,47 @@ export function generateQuestion(item, vocabulary, modeHint = null) {
     : exerciseHint && EXERCISE_TO_MODE[exerciseHint] ? EXERCISE_TO_MODE[exerciseHint] : null;
   
   
-  const avoidExercise = item.exerciseAvoid && EXERCISE_ORDER.includes(item.exerciseAvoid)
-    ? item.exerciseAvoid : null;
-  const avoid = avoidExercise && EXERCISE_TO_MODE[avoidExercise] ? EXERCISE_TO_MODE[avoidExercise] : null;
+  
+  let plannedExercise = null;
   if (!mode) {
     
     
-    const choices = cloze ? [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING, MODES.CLOZE] : [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING];
     
     
     
     
-    if (avoid && choices.length > 1) {
-      const pool = choices.filter(choice => choice !== avoid);
-      mode = pool[(progress.correctCount + progress.wrongCount) % pool.length];
-    } else {
-      mode = choices[(progress.correctCount + progress.wrongCount) % choices.length];
+    
+    
+    const candidates = [];
+    for (const type of Array.isArray(item.allowedExercises) ? item.allowedExercises : []) {
+      const candidateMode = EXERCISE_TO_MODE[type];
+      if (!candidateMode) continue;
+      
+      
+      if (candidates.some(entry => entry.mode === candidateMode)) continue;
+      candidates.push({ mode: candidateMode, exercise: type });
     }
+    if (!candidates.length) {
+      
+      
+      const choices = cloze ? [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING, MODES.CLOZE] : [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING];
+      for (const choice of choices) candidates.push({ mode: choice, exercise: MODE_TO_EXERCISE[choice] });
+    }
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    const buildable = candidates.filter(entry => modePossible(entry.mode));
+    const pool = buildable.length ? buildable : candidates;
+    const chosen = pool[(progress.correctCount + progress.wrongCount) % pool.length];
+    mode = chosen.mode;
+    plannedExercise = chosen.exercise;
   }
   if (mode === MODES.CLOZE && !cloze) {
     
@@ -4917,14 +4973,11 @@ export function generateQuestion(item, vocabulary, modeHint = null) {
   
   
   
-  if (avoidExercise && !exerciseHint && MODE_TO_EXERCISE[mode] === avoidExercise) {
-    const alternatives = [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING, MODES.FLASHCARD]
-      .filter(candidate => MODE_TO_EXERCISE[candidate] !== avoidExercise);
-    mode = alternatives.find(candidate => modePossible(candidate)) || MODES.FLASHCARD;
-  }
   
   
-  const base = { id: entry.id, exercise: exerciseHint || MODE_TO_EXERCISE[mode] };
+  const planned = plannedExercise && EXERCISE_TO_MODE[plannedExercise] === mode
+    ? plannedExercise : MODE_TO_EXERCISE[mode];
+  const base = { id: entry.id, exercise: exerciseHint || planned };
 
   if (mode === MODES.RECOGNITION) {
     
@@ -5009,7 +5062,7 @@ export function turnNeedsFirstLook(item) {
   return needsFirstLook(item);
 }
 
-
+ 
 
 
 
@@ -5501,7 +5554,7 @@ export function loadTheme(storage = memorySafeStorage(), prefs = null) {
   try {
     const stored = storage?.getItem(STUDY_STORAGE_KEYS.theme);
     if (THEMES.includes(stored)) return stored;
-  } catch {  }
+  } catch {   }
   
   
   return prefs?.darkMode === true ? 'dark' : 'system';
@@ -5569,7 +5622,7 @@ export function savePresentation(presentation, storage = memorySafeStorage()) {
   return writeJson(storage, PRESENTATION_STORAGE_KEY, sanitizePresentation(presentation));
 }
 
-
+ 
 
 
 
@@ -6280,6 +6333,12 @@ export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due'
 
 
 
+
+
+
+
+
+
 function alternativeExercise(missedType, item, vocabulary, enabled) {
   for (const type of EXERCISE_ORDER) {
     if (type === missedType || type === EXERCISE_TYPES.MATCH) continue;
@@ -6290,10 +6349,32 @@ function alternativeExercise(missedType, item, vocabulary, enabled) {
   return null;
 }
 
+
+
+
+
+
+
+
+
+
+
+
+function enabledExercises(item, vocabulary, enabled) {
+  const types = [];
+  for (const type of EXERCISE_ORDER) {
+    if (type === EXERCISE_TYPES.MATCH) continue;
+    if (enabled !== null && enabled[type] !== true) continue;
+    if (!exerciseAvailability(type, item, vocabulary)) continue;
+    types.push(type);
+  }
+  return types;
+}
+
 export function planReviewSession(vocabulary, progressMap, requestedIds, options = {}) {
   const requested = [...new Set((Array.isArray(requestedIds) ? requestedIds : [])
     .filter(id => typeof id === 'string' && id))];
-  const selected = requested.length
+  const pool = requested.length
     ? selectSession(vocabulary, progressMap, {
       size: requested.length,
       mode: SESSION_REVIEW_MODE,
@@ -6311,12 +6392,26 @@ export function planReviewSession(vocabulary, progressMap, requestedIds, options
   const sameExercise = [];
   const degraded = [];
   const rotated = [];
-  for (const item of selected) {
+  
+  
+  const dropped = [];
+  for (const item of pool) {
     const id = item?.vocab?.id;
     const type = missed && id ? String(missed[id] ?? '') : '';
     
     
+    
+    
+    
+    
+    
     if (!type || !Object.hasOwn(EXERCISE_TO_MODE, type)) {
+      const allowed = enabledExercises(item, vocabulary, enabled);
+      if (!allowed.length) {
+        dropped.push({ id, word: item?.vocab?.word, entry: item?.vocab || item, reason: 'no-enabled-exercise' });
+        continue;
+      }
+      item.allowedExercises = allowed;
       rotated.push(id);
       continue;
     }
@@ -6329,12 +6424,12 @@ export function planReviewSession(vocabulary, progressMap, requestedIds, options
       
       
       const alternative = alternativeExercise(type, item, vocabulary, enabled);
-      if (alternative) {
-        item.exercise = alternative;
-        item.exercisePlanned = true;
-      } else {
-        item.exerciseAvoid = type;
+      if (!alternative) {
+        dropped.push({ id, word: item?.vocab?.word, entry: item?.vocab || item, reason: 'no-enabled-exercise' });
+        continue;
       }
+      item.exercise = alternative;
+      item.exercisePlanned = true;
       degraded.push(id);
       continue;
     }
@@ -6342,13 +6437,22 @@ export function planReviewSession(vocabulary, progressMap, requestedIds, options
     item.exercisePlanned = true;
     sameExercise.push(id);
   }
+  
+  
+  const droppedIds = new Set(dropped.map(entry => entry.id));
+  const selected = droppedIds.size
+    ? pool.filter(item => !droppedIds.has(item?.vocab?.id))
+    : pool;
   return {
     requested,
     selected,
-    omitted: requested.length - selected.length,
+    
+    
+    omitted: requested.length - pool.length,
     sameExercise,
     degraded,
-    rotated
+    rotated,
+    dropped
   };
 }
 
@@ -6813,7 +6917,7 @@ export function summarizeAvailability(dropped = [], vocabulary = [], enabled = [
   return [...groups.values()].sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason));
 }
 
-
+ 
 
 
 
@@ -6860,7 +6964,7 @@ export function applyMatchSelection(state, side, id) {
   return next;
 }
 
-
+ 
 
 
 
@@ -6994,7 +7098,7 @@ export function streakCountsAnswer({ firstPass = false, correct = false } = {}) 
   return Boolean(firstPass && correct);
 }
 
-
+ 
 
 
 
@@ -7018,7 +7122,7 @@ export function formatClock(seconds) {
   return `${String(minutes).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
-
+ 
 
 export const XP_RULES = Object.freeze({
   correctFirstPass: 10,
@@ -7081,7 +7185,7 @@ export function unseenBadges(badges, seen = new Set()) {
     .map(badge => badge.id);
 }
 
-
+ 
 
 
 
@@ -10565,7 +10669,7 @@ export function examCorrectionAnswerParts(question, input, keyRecord = null) {
   if (examIsEssayItem(question, keyRecord || question.answerKey || null)) return [text];
   return text.split(/\s*;\s*/).map(part => part.trim()).filter(Boolean);
 }
-
+ 
 export function examCorrectionOverLimitPart(question, input, keyRecord = null) {
   return examCorrectionAnswerParts(question, input, keyRecord).find(part => examCorrectionExceedsLimit(part));
 }
@@ -11088,7 +11192,7 @@ export function examConsistencyProblem(history) {
   }
 }
 
-
+ 
 export function examUnionHistories(local, incoming) {
   const next = examClone(local || emptyExamResultHistory());
   examAbsorbTombstones(next, incoming);
@@ -12501,7 +12605,7 @@ export function createPresentationController({
       matchMediaFn('(prefers-color-scheme: dark)').addEventListener('change', () => {
         if (state.theme === 'system') { applyTheme(); redraw(); }
       });
-    } catch {  }
+    } catch {   }
   }
 
   
@@ -15177,7 +15281,12 @@ export function createSessionFlow({ state, derived, actions }) {
       return;
     }
     if (!plan.selected.length) {
-      actions.toast('Các từ bạn vừa trả lời sai không còn nằm trong mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.');
+      
+      
+      
+      actions.toast(plan.dropped.length
+        ? 'Dạng bài đang bật không hợp với các từ này. Hãy bật thêm một dạng bài khác.'
+        : 'Các từ bạn vừa trả lời sai không còn nằm trong mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.');
       return;
     }
     
@@ -15194,7 +15303,8 @@ export function createSessionFlow({ state, derived, actions }) {
     
     
     
-    const startNotice = reviewStartNotice(plan.omitted, plan.degraded.length, state.language);
+    const startNotice = reviewStartNotice(plan.omitted, plan.degraded.length, state.language,
+      plan.dropped.length);
     if (startNotice) actions.toast(startNotice);
     
     
@@ -15208,6 +15318,18 @@ export function createSessionFlow({ state, derived, actions }) {
       ...(plan.omitted > 0 ? { reviewOmitted: plan.omitted } : {}),
       ...(plan.degraded.length ? { reviewFallback: plan.degraded.length } : {}),
       ...(plan.sameExercise.length ? { reviewSameExercise: plan.sameExercise.length } : {}),
+      
+      
+      
+      
+      ...(plan.dropped.length ? {
+        dropped: plan.dropped.length,
+        droppedWords: plan.dropped.map(entry => ({
+          word: entry.word,
+          reason: availabilityReport(entry.entry || entry, actions.cefrDeck(),
+            EXERCISE_ORDER.filter(type => state.studyConfig?.exercises?.[type] === true)).primary
+        }))
+      } : {}),
       exerciseCounts
     });
   }
@@ -15245,14 +15367,24 @@ export function createSessionFlow({ state, derived, actions }) {
     
     
     
-    if (state.sessionStats) state.sessionStats.displayedExercise = state.question?.exercise || '';
+    
+    
+    
+    
+    
+    const firstPass = !item.practice && !item.consolidation;
+    if (state.sessionStats) {
+      state.sessionStats.displayedExercise = firstPass ? (state.question?.exercise || '') : '';
+    }
     if (state.question?.unavailable) {
+      
       
       
       
       if (state.sessionStats) {
         state.sessionStats.dropped = (state.sessionStats.dropped || 0) + 1;
         state.sessionStats.total = Math.max(0, (state.sessionStats.total || 0) - 1);
+        state.sessionStats.displayedExercise = '';
       }
       state.session.shift();
       return nextQuestion();
@@ -16116,7 +16248,7 @@ export async function createApp(root) {
       const next = root.querySelector('#spelling-input');
       if (next) {
         next.value = typed.value;
-        try { next.setSelectionRange(typed.start, typed.end); } catch {  }
+        try { next.setSelectionRange(typed.start, typed.end); } catch {   }
       }
     }
     if (focusedId && typeof CSS !== 'undefined' && CSS.escape) {
@@ -16526,7 +16658,7 @@ export async function createApp(root) {
   
   
   if (!searchView.isSearchIndexBuilt()) {
-    const prewarm = () => { try { searchView.currentSearchIndex(); } catch {  } };
+    const prewarm = () => { try { searchView.currentSearchIndex(); } catch {   } };
     const eligible = shouldPrewarmSearchIndex({
       visibility: document.visibilityState,
       deviceMemory: navigator.deviceMemory,
@@ -16578,7 +16710,7 @@ let updatePromptOpen = false;
 const interfaceLanguage = () => {
   try {
     if (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang === 'en') return 'en';
-  } catch (error) {  }
+  } catch (error) {   }
   return 'vi';
 };
 

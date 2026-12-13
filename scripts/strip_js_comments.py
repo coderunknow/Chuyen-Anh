@@ -25,6 +25,8 @@ WHAT IT DOES AND DOES NOT REMOVE.
   * `//` line comments and `/* ... */` block comments are removed.
   * A comment's newlines are kept, so a line number in the shipped module is
     the line number of the same statement in the source.
+  * A comment that has no newline leaves a space behind, because a comment
+    separates the tokens around it: `return/**/1` must not become `return1`.
   * Text inside a string, a template literal or a regular expression is never
     touched: `const url = 'https://example.com'` keeps its `//`.
 
@@ -35,6 +37,13 @@ of a template literal (which is code again). A regular expression is told
 apart from a division by the token before it - the same rule every JavaScript
 scanner uses - and when the scan for the closing `/` does not end on the same
 line, the `/` is a division and nothing is removed.
+
+The token before the `/` is not enough on its own. A `)` that closes a
+control condition (`if (ready) /re/.test(s)`) is followed by a statement, and
+a statement can start with a regular expression; a `)` that closes an
+expression (`(a + b) / c`) is followed by a division. The scanner therefore
+remembers what each parenthesis opened, and a `/` right after the closing
+parenthesis of a control condition starts a regular expression.
 
 The rules are mirrored, line for line, by `tests/helpers/strip-js-comments.mjs`.
 The two implementations must agree byte for byte; that agreement is the check
@@ -51,6 +60,10 @@ _REGEX_AFTER_WORDS = {
     "return", "typeof", "case", "in", "of", "new", "delete", "void", "do",
     "else", "yield", "await", "throw", "instanceof",
 }
+# The keywords whose parenthesis opens a control condition rather than an
+# expression. A `/` after the closing parenthesis of one of them starts a
+# statement, and a statement can start with a regular expression.
+_CONTROL_KEYWORDS = {"if", "while", "for", "switch", "catch", "with"}
 _WORD_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$")
 
 
@@ -64,8 +77,14 @@ def strip_js_comments(source: str) -> str:
     # the substitution returns it to the template.
     contexts = ["code"]
     braces = [0]
+    # The open parentheses, one entry each: True when the parenthesis opens a
+    # control condition, False when it opens an expression.
+    parens: list[bool] = []
     last_char = ""         # last significant character emitted in code
     last_word = ""         # last significant word emitted in code
+    # True right after the closing parenthesis of a control condition, and
+    # false as soon as any other significant character has been seen.
+    after_control = False
 
     while i < n:
         ch = source[i]
@@ -91,6 +110,12 @@ def strip_js_comments(source: str) -> str:
                 braces.append(0)
                 out.append("${")
                 i += 2
+                # The substitution is an expression of its own: a value is
+                # expected at its start, so a leading `/` is a regular
+                # expression and not a division.
+                last_char = ""
+                last_word = ""
+                after_control = False
                 continue
             out.append(ch)
             i += 1
@@ -105,8 +130,11 @@ def strip_js_comments(source: str) -> str:
             end = source.find("*/", i + 2)
             end = n if end == -1 else end + 2
             # Keep the newlines: a line number in the shipped module must be
-            # the line number of the same statement in the source.
-            out.append("\n" * source.count("\n", i, end))
+            # the line number of the same statement in the source. A comment
+            # without a newline leaves a space behind, because it separates
+            # the tokens around it: `return/**/1` must not become `return1`.
+            newlines = source.count("\n", i, end)
+            out.append("\n" * newlines if newlines else " ")
             i = end
             continue
         if ch in "'\"":
@@ -115,6 +143,7 @@ def strip_js_comments(source: str) -> str:
             i = end
             last_char = ch
             last_word = ""
+            after_control = False
             continue
         if ch == "`":
             contexts.append("template")
@@ -123,7 +152,9 @@ def strip_js_comments(source: str) -> str:
             i += 1
             last_char = "`"
             last_word = ""
+            after_control = False
             continue
+        control = False
         if ch == "{":
             braces[-1] += 1
         elif ch == "}":
@@ -135,13 +166,18 @@ def strip_js_comments(source: str) -> str:
                 i += 1
                 continue
             braces[-1] -= 1
+        elif ch == "(":
+            parens.append(last_word in _CONTROL_KEYWORDS)
+        elif ch == ")":
+            control = parens.pop() if parens else False
         if ch == "/":
-            end = _regex_end(source, i, last_char, last_word)
+            end = _regex_end(source, i, last_char, last_word, after_control)
             if end > 0:
                 out.append(source[i:end])
                 i = end
                 last_char = "/"
                 last_word = ""
+                after_control = False
                 continue
         out.append(ch)
         if not ch.isspace():
@@ -150,6 +186,7 @@ def strip_js_comments(source: str) -> str:
                 last_word += ch
             else:
                 last_word = ""
+            after_control = control
         i += 1
     return "".join(out)
 
@@ -169,14 +206,22 @@ def _string_end(source: str, start: int, quote: str) -> int:
     return n
 
 
-def _regex_end(source: str, start: int, last_char: str, last_word: str) -> int:
+def _regex_end(source: str, start: int, last_char: str, last_word: str,
+               after_control: bool = False) -> int:
     """Return the index just past a regular expression literal, or -1.
 
     A `/` is the start of a regular expression only where a value is
     expected. When the scan does not find its closing `/` on the same line,
     the `/` was a division after all and nothing is removed.
+
+    `after_control` says that the `/` follows the closing parenthesis of a
+    control condition. A statement can start with a regular expression, so
+    there a `/` is a regular expression even though the `)` before it would
+    otherwise make it a division.
     """
-    if last_char and last_char not in _REGEX_AFTER_CHARS and last_word not in _REGEX_AFTER_WORDS:
+    if (not after_control and last_char
+            and last_char not in _REGEX_AFTER_CHARS
+            and last_word not in _REGEX_AFTER_WORDS):
         return -1
     i = start + 1
     n = len(source)

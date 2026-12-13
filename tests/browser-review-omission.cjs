@@ -259,8 +259,14 @@ async function main() {
     assert.equal(await reviewButton.count(), 1, 'the summary still offers to practise the missed words again');
     await reviewButton.click();
 
-    // The report. It is a toast, so it is read from the recorder.
-    await page.waitForFunction(() => (window.__toastsSeen || 0) >= 0, null, { timeout: 1000 }).catch(() => {});
+    // The report. It is a toast, so it is read from the recorder. The wait
+    // is on the recorder, not on the page: the page-side counter the old
+    // wait used is never set, so the predicate was true at once and the
+    // read that followed raced the toast.
+    const reportDeadline = Date.now() + 5000;
+    while (!toasts.some(text => /từ đã yêu cầu ôn lại/.test(text)) && Date.now() < reportDeadline) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
     const report = toasts.find(text => /từ đã yêu cầu ôn lại/.test(text));
     assert.ok(report, `the learner is told how many requested words were left out: ${JSON.stringify(toasts)}`);
     assert.match(report, /^1 từ đã yêu cầu ôn lại/,

@@ -470,6 +470,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Không có từ nào thuộc nhóm đang bật': 'No words belong to the enabled groups',
   'Không có từ nào thuộc nhóm đang bật. Hãy bật thêm nhóm từ hoặc đổi trọng tâm.': 'No words belong to the enabled groups. Turn on another group or change the focus.',
   'Dạng bài đang bật chưa có dữ liệu phù hợp với các từ đã chọn. Hãy bật thêm một dạng bài khác.': 'The enabled exercises have no matching data for these words. Turn on another exercise type.',
+  'Dạng bài đang bật không hợp với các từ này. Hãy bật thêm một dạng bài khác.': 'The enabled exercises do not fit these words. Turn on another exercise type.',
   'Chưa có từ khó nào được đánh dấu. Hãy đánh dấu từ bằng biểu tượng cờ trong phiên học.': 'No hard words are marked yet. Mark a word with the flag button during a session.',
   'Hãy bật thêm nhóm từ hoặc đổi trọng tâm.': 'Enable another group or choose a different focus.',
   'Ứng dụng không tự chọn một nhóm khác thay bạn.': 'The app will not pick another group for you.',
@@ -926,7 +927,8 @@ export const AVAILABILITY_REASON_LABELS = Object.freeze({
     'not-typable': 'từ không gõ được',
     'no-cloze-example': 'thiếu câu ví dụ',
     'no-board-space': 'hết chỗ cho bảng nối cặp',
-    'duplicate-board-pair': 'nghĩa trùng với một thẻ trong bảng nối cặp'
+    'duplicate-board-pair': 'nghĩa trùng với một thẻ trong bảng nối cặp',
+    'no-exercise-enabled': 'không có dạng bài nào được bật'
   },
   en: {
     'no-meaning': 'no gloss',
@@ -937,7 +939,8 @@ export const AVAILABILITY_REASON_LABELS = Object.freeze({
     'not-typable': 'the headword cannot be typed',
     'no-cloze-example': 'no example sentence',
     'no-board-space': 'no matching-board space left',
-    'duplicate-board-pair': 'the gloss duplicates a tile on the matching board'
+    'duplicate-board-pair': 'the gloss duplicates a tile on the matching board',
+    'no-exercise-enabled': 'no exercise type is switched on'
   }
 });
 
@@ -1024,20 +1027,41 @@ export function reviewExerciseNotice(count, language = 'vi') {
   return `${formatCount(total, 'vi')} từ được hỏi lại bằng dạng bài khác vì dạng bài bạn đã sai không còn dùng được.`;
 }
 
-// Both notices of a re-practice session, in ONE message.
+// The words of a re-practice session that could not be asked AT ALL.
+//
+// A word is left out when no exercise the learner has switched on can be
+// built for it. The word is not asked in a different exercise: there is no
+// different exercise to ask it in. That is a different thing from the two
+// notices above - a word that left the CEFR levels is not in the pool, and a
+// word asked in another exercise IS in the session - so it gets its own
+// sentence, and the learner hears about it when the session starts, not only
+// when they read the summary at the end.
+export function reviewDroppedNotice(count, language = 'vi') {
+  const total = Math.floor(Number(count));
+  if (!Number.isFinite(total) || total <= 0) return '';
+  if (language === 'en') {
+    const number = formatCount(total, 'en');
+    return `${number} of the words you asked to review ${total === 1 ? 'is' : 'are'} not asked at all, because no exercise you have switched on can be built for ${total === 1 ? 'it' : 'them'}.`;
+  }
+  return `${formatCount(total, 'vi')} từ đã yêu cầu ôn lại không được hỏi vì không có dạng bài nào đang bật có dữ liệu phù hợp cho từ đó.`;
+}
+
+// All the notices of a re-practice session, in ONE message.
 //
 // The interface shows one toast at a time: a second toast replaces the first.
 // Two separate notices therefore meant that a request which both left a word
 // out AND changed another word's exercise showed only the second one, and
 // the learner never heard about the word that was left out. The notices are
-// combined here, so one toast carries both, and the counts survive into the
-// summary either way.
-export function reviewStartNotice(omitted = 0, degraded = 0, language = 'vi') {
+// combined here, so one toast carries all of them, and the counts survive
+// into the summary either way.
+export function reviewStartNotice(omitted = 0, degraded = 0, language = 'vi', dropped = 0) {
   const parts = [];
   const omission = reviewOmittedNotice(omitted, language);
   if (omission) parts.push(omission);
   const exercise = reviewExerciseNotice(degraded, language);
   if (exercise) parts.push(exercise);
+  const leftOut = reviewDroppedNotice(dropped, language);
+  if (leftOut) parts.push(leftOut);
   return parts.join(' ');
 }
 
