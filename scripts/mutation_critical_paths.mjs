@@ -103,9 +103,16 @@ export const MUTANTS = [
     from: 'record.scoredCount || 0', to: '0', killers: [SCORED_COUNTS] },
 
   // ---- Persistence, storage failure and staged writes (index.html)
-  { id: 'M30', area: 'persistence', file: 'index.html', attacks: 'a failed write is reported as success',
+  { id: 'M30', area: 'persistence', file: 'index.html', source: 'src/app/core/state-and-storage.js',
+    attacks: 'a failed write is reported as success',
     // writeJson's failure path (the one JSON writer every store goes through).
-    from: "  } catch {\n    return false;\n  }\n  // Keep a live tab's concurrency record current", to: "  } catch {\n    return true;\n  }\n  // Keep a live tab's concurrency record current", killers: [CRITICAL, PERSIST] },
+    // The anchor stops before the comment that follows it: the shipped page
+    // carries no comments, so an anchor that crossed one would be found in
+    // the source and not in the bundle, and the mutant would attack only one
+    // of the two.
+    from: "    text = JSON.stringify(value);\n    storage.setItem(key, text);\n  } catch {\n    return false;\n  }\n",
+    to: "    text = JSON.stringify(value);\n    storage.setItem(key, text);\n  } catch {\n    return true;\n  }\n",
+    killers: [CRITICAL, PERSIST] },
   { id: 'M31', area: 'persistence', file: 'index.html', attacks: 'corrupt stored JSON returned raw instead of falling back',
     from: 'return raw ? JSON.parse(raw) : fallback;', to: 'return raw ? raw : fallback;', killers: [CRITICAL, PERSIST, STATIC] },
   { id: 'M32', area: 'persistence', file: 'index.html', attacks: 'staged-write preflight probe margin removed (tight quota is not detected before writing)',

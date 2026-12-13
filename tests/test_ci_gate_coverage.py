@@ -34,6 +34,7 @@ CHECKLIST = ROOT / "audit" / "v100" / "FINAL_READINESS_CHECKLIST.md"
 # checks. The list is explicit: a suite enters the deploy scope by being named
 # here, and the test below fails if a named suite disappears.
 DEPLOY_SCOPE_MJS = (
+    "app-comment-stripping.test.mjs",
     "availability-report-ui.test.mjs",
     "composition-root-inputs.test.mjs",
     "availability-report.test.mjs",
