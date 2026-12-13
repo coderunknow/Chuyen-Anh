@@ -38,8 +38,11 @@ BUILD = "index.html"
 # Generated artifacts that have no --check of their own, and their generators.
 # `inputs` are files or directories (directories hash every file beneath them).
 ARTIFACTS = [
+    # The stripper is an input of the build: the module the page ships is the
+    # source module with the comments removed, so a change to the rules is a
+    # change to the artifact, and the manifest has to see it.
     {"path": "index.html", "generator": "scripts/build_app.py",
-     "inputs": ["src", "scripts/build_app.py"], "bound": True},
+     "inputs": ["src", "scripts/build_app.py", "scripts/strip_js_comments.py"], "bound": True},
     {"path": "docs/perf/PERF_BASELINE_PHASE_A.json", "generator": "scripts/perf_protocol.mjs",
      "inputs": ["scripts/perf_protocol.mjs"], "bound": True},
     {"path": "docs/perf/PERF_TRACE_STARTUP_PHASE_A.json", "generator": "scripts/perf_trace_startup.mjs",

@@ -1,5 +1,117 @@
 # Changelog
 
+## Unreleased — the words you got wrong are asked again in the exercise you got them wrong in
+
+The re-practice session asked the right words, in the wrong way. A word you
+missed in a spelling question was asked again as a multiple-choice question,
+because the exercise you failed was never recorded: the generated question
+knew what it was, but the recorded turn took the exercise from the queue
+item, which a classic session never fills in. So every classic turn was
+recorded as "no exercise", the summary could not say what kind of question
+you got wrong, and the re-practice session fell back to the classic rotation
+for every word.
+
+- **The exercise a word was missed in is now recorded.** The graded turn
+  takes the exercise of the question that was actually asked, and only falls
+  back to the queue item's own exercise when there is no question — which is
+  the matching board, whose four words are recorded per pair.
+- **The re-practice session asks each word in that same exercise**, when
+  that exercise is still switched on and can still be built for that word.
+  A word you missed in a four-option question is asked in a four-option
+  question again.
+- **When it cannot, the word is still asked, and you are told.** If the
+  exercise has been switched off, or the word can no longer be built in it
+  (the distractor pool moved, the gloss became the answer, the example
+  sentence is gone), the word falls back to the classic rotation rather than
+  being dropped — and the count is reported when the session starts and
+  again in the summary.
+- **The summary names the exercise next to each missed word**, so "you got
+  this wrong" is never the end of the sentence.
+- **A word missed on a matching board is not a degradation.** A board asks
+  four words at once, so one word can never be asked again as a board; it is
+  asked in the classic rotation, as before.
+- **Nothing new is stored.** The exercise travels with the request in
+  memory, exactly like the list of missed words: the progress store, the
+  backup format and the telemetry event are unchanged, and the telemetry
+  event still reports counters, never words.
+- **The missed words are listed in the order they were missed**, including on
+  a matching board, where a word missed first could be resolved last.
+- **The summary stays when the re-practice request is refused**, so a word
+  that left the CEFR filter in another tab can be asked again once the
+  filter is restored.
+- **A word whose exercise can no longer be used is asked in a different
+  exercise**, the way the report says: the re-practice session names the
+  alternative instead of leaving it to the rotation, which could ask the
+  word in the very exercise it was missed in.
+- **Both notices of a re-practice session reach the learner**: the words
+  left out of the pool and the words asked in another exercise are reported
+  together, because the interface shows one notice at a time.
+- **The exercise breakdown counts every word the session asked**, including
+  the words that fell back to the rotation.
+
+## Unreleased — the re-practice session says what it could not serve, and it has a name
+
+The summary offers to practise the words you just missed again. That request
+names words, and the pool can refuse some of them: a word whose level you
+switched off between the session and the button, or one whose stored record
+is gone. The session got shorter without saying so — and the session it
+started was called "Phiên học", the same name as every other session.
+
+- **The re-practice request now reports what it could not serve.** The count
+  is computed by the plan, next to the selection that decides what can be
+  asked (`planReviewSession`), and shown twice: as a toast when the session
+  starts, and again in the summary, where it outlives the toast. "1 of the
+  words you asked to review is no longer in the selected CEFR levels and did
+  not enter this session."
+- **The session it starts is named.** The re-practice session is "Ôn lại từ
+  sai" ("Review missed words") in the live header, in the summary and in the
+  dashboard history, instead of the generic "Phiên học".
+- **Nothing new is stored.** The count rides the session's own counters, in
+  memory, and is cleared with the session — the backup format, the progress
+  store and the telemetry event are unchanged, and the telemetry event still
+  reports counters, never words.
+- **The session is still never filled with words you did not ask for.** A
+  re-practice session that can serve one of two words is a one-word session,
+  and it says which word it could not serve.
+
+## Unreleased — the session summary names the words you got wrong, and asks exactly those words again
+
+The summary counted misses ("3 wrong") and never said which words. The
+dashboard's weakest-words list is a different list: a word missed for the
+first time is not on it, and a word that was wrong three months ago may be
+irrelevant today. So a learner who missed three words had nothing to act on
+at the moment the words were still fresh.
+
+- **The summary names the missed words, with their gloss**, and offers to
+  practise them again ("Practise these words again"). The list is derived
+  from the session that just ended and derived again when the summary is
+  drawn, so **nothing about which words were wrong is stored**: the results
+  live in the session's own state and are cleared with it. The session-end
+  telemetry event still reports counters, never words.
+- **Only first-pass answers are listed.** A practice retry and a
+  consolidation turn are extra work on a word the session already asked, so
+  counting them would put the same word on the list twice and teach the
+  wrong lesson ("you missed it" when the learner got it right on the
+  retry). A matching board grades one pair at a time, and each pair is
+  recorded on its own.
+- **The re-practice session asks exactly those words, in the order they were
+  missed.** A word whose CEFR level was switched off between the session and
+  the button is dropped, and a word that lost its stored record is dropped,
+  because the session needs a schedule to update. The session is **never
+  filled with words the learner did not ask for**, so if two of three
+  requested words are unavailable, it is a one-word session and the learner
+  is told so rather than being given a substitute.
+- **Every session type now opens through one helper**, so the XP baseline,
+  the reset of the session-scoped state and the first card are defined once
+  and cannot drift apart between the classic, sprint, priority and review
+  sessions.
+- **The English interface no longer leaks Vietnamese** in the places a
+  real-browser audit found: the boot-recovery panel and the no-JavaScript
+  message (both outside the app root, so outside the shell's translation
+  pass), the Search favourite labels, the reset confirmation, and the PWA
+  update and offline prompts. The audit is a browser test that drives the
+  shipped page in English and reads every visible string.
+
 ## Unreleased — the learner is told WHY a word cannot be practised, not just how many
 
 The exercise planner drops a word when no enabled exercise type can be built
@@ -811,7 +923,12 @@ with `PART` unset still runs the complete unsharded learning suite followed by e
 This is still PR-only work: no merge, tag, release, or deployment. Cross-engine
 measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.md`.
 
-- **Current follow-up totals** (convergence recount, refreshed 2026-12-12 — supersedes the per-line recants below; their figures were true on their own lines before the two v1.1.0 implementation lines converged). Python `unittest` **383 OK** (`discover` collects 383: 374 pass, 9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it before discovery). Archive conversion **5/5 pass**. Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (59 files) = **983 pass / 0 fail** (983 declared; the two conditional workflow-scanner cases are skipped in a parser-less local run and counted in CI): `app-composition.test.mjs` (`11`) + `app-initial-state.test.mjs` (`24`) + `audit-scripts.test.mjs` (`27`) + `availability-report.test.mjs` (`18`) + `availability-report-ui.test.mjs` (`4`) + `boot-recovery.test.mjs` (`10`) + `cefr-deck-memo.test.mjs` (`11`) + `confetti.test.mjs` (`4`) + `core-invariants.test.js` (`11`) + `critical-path-invariants.test.js` (`24`) + `dashboard-view.test.mjs` (`18`) + `def04-install-log.test.mjs` (`6`) + `distractor-availability.test.mjs` (`8`) + `exam-anomalies.test.js` (`7`) + `exam-archive-tiers.test.mjs` (`11`) + `exam-detail-loading.test.mjs` (`5`) + `exam-exempt-rubric.test.js` (`7`) + `exam-paper-nav-order.test.mjs` (`6`) + `exam-persistence.test.js` (`36`) + `exam-scored-counts.test.mjs` (`5`) + `exam-scoring.test.js` (`63`) + `exam-view-controller.test.mjs` (`5`) + `exercise-availability-cache.test.mjs` (`6`) + `file-actions.test.mjs` (`24`) + `heap-snapshot-diff.test.mjs` (`7`) + `i18n-translation-cache.test.mjs` (`6`) + `learn-view.test.mjs` (`28`) + `learner-import.test.mjs` (`5`) + `learner-stores.test.mjs` (`24`) + `mutation-harness-controls.test.mjs` (`8`) + `mutation-lock.test.mjs` (`4`) + `page-data-block.test.mjs` (`8`) + `perf-ab-node-parse.test.mjs` (`8`) + `perf-ab-page-boot.test.mjs` (`4`) + `perf-ab-render-latency.test.mjs` (`8`) + `perf-ab-stats.test.mjs` (`9`) + `phrase-view.test.mjs` (`23`) + `plan-equivalence.test.mjs` (`6`) + `pool-stats.test.mjs` (`13`) + `presentation-controller.test.mjs` (`34`) + `rc10-cefr.test.js` (`10`) + `search-view.test.mjs` (`14`) + `sec01-html-escaping.test.js` (`15`) + `sec01-static-interpolations.test.mjs` (`5`) + `sec01-stem-leakage.test.mjs` (`20`) + `session-controller.test.mjs` (`26`) + `settings-view.test.mjs` (`33`) + `shard-browser-suite.test.mjs` (`10`) + `shell-view.test.mjs` (`18`) + `static-app.test.js` (`156`) + `storage-fault-matrix.test.mjs` (`22`) + `storage-multitab-conflict.test.mjs` (`9`) + `study-config-view.test.mjs` (`34`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `typed-text-cache.test.mjs` (`5`) + `v100-senses.test.js` (`8`) + `vocabulary_payload.test.mjs` (`7`) + `workflow-injection-scan.test.mjs` (`22`). The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
+<!-- readiness-counts:changelog:begin (generated by scripts/readiness_counts.py) -->
+- **Current follow-up totals** (measured, not typed by hand: `scripts/readiness_counts.py --write` regenerates this block from the same run that writes the readiness checklist's rows, and `--check` fails when it is stale; it supersedes the per-line recants below, whose figures were true on their own lines before the two v1.1.0 implementation lines converged).
+- Python `unittest` **394 OK** (`discover` collects 394; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
+- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (66 files) = **1091 pass / 0 fail** (1091 declared; a case that skips for want of an optional dependency is counted as declared and runs in CI): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`11`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`6`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-tiers.test.mjs` (`11`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`24`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`48`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`8`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `search-view.test.mjs` (`14`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`33`), `shard-browser-suite.test.mjs` (`10`), `shell-view.test.mjs` (`18`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-config-view.test.mjs` (`35`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-injection-scan.test.mjs` (`22`).
+<!-- readiness-counts:changelog:end -->
+- **Browser suites outside the readiness universe.** The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
 - **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **378 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
 - **Correction (Phase A, 2026-12-07, second pass).** Python `unittest discover` is still
   **378 OK** (Node moved to **786 pass / 0 fail / 0 skipped**, per-suite totals in the generated

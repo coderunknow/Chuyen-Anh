@@ -41,6 +41,8 @@ const TELEMETRY_ENTRY = 'tests/telemetry-entrypoint.test.js';
 // The file-action controller (backup export/import, device settings, reset). It runs in Node against the
 // real src/app modules, so it pins the reset toast and the import commit without a browser.
 const FILE_ACTIONS = 'tests/file-actions.test.mjs';
+// The re-practice contract: the word is asked again in the exercise it was missed in.
+const REVIEW_EXERCISE = 'tests/session-review-exercise.test.mjs';
 
 // `from` must occur exactly once in the target file. `killers` lists the test
 // files that must fail for the mutant to count as killed.
@@ -101,9 +103,16 @@ export const MUTANTS = [
     from: 'record.scoredCount || 0', to: '0', killers: [SCORED_COUNTS] },
 
   // ---- Persistence, storage failure and staged writes (index.html)
-  { id: 'M30', area: 'persistence', file: 'index.html', attacks: 'a failed write is reported as success',
+  { id: 'M30', area: 'persistence', file: 'index.html', source: 'src/app/core/state-and-storage.js',
+    attacks: 'a failed write is reported as success',
     // writeJson's failure path (the one JSON writer every store goes through).
-    from: "  } catch {\n    return false;\n  }\n  // Keep a live tab's concurrency record current", to: "  } catch {\n    return true;\n  }\n  // Keep a live tab's concurrency record current", killers: [CRITICAL, PERSIST] },
+    // The anchor stops before the comment that follows it: the shipped page
+    // carries no comments, so an anchor that crossed one would be found in
+    // the source and not in the bundle, and the mutant would attack only one
+    // of the two.
+    from: "    text = JSON.stringify(value);\n    storage.setItem(key, text);\n  } catch {\n    return false;\n  }\n",
+    to: "    text = JSON.stringify(value);\n    storage.setItem(key, text);\n  } catch {\n    return true;\n  }\n",
+    killers: [CRITICAL, PERSIST] },
   { id: 'M31', area: 'persistence', file: 'index.html', attacks: 'corrupt stored JSON returned raw instead of falling back',
     from: 'return raw ? JSON.parse(raw) : fallback;', to: 'return raw ? raw : fallback;', killers: [CRITICAL, PERSIST, STATIC] },
   { id: 'M32', area: 'persistence', file: 'index.html', attacks: 'staged-write preflight probe margin removed (tight quota is not detected before writing)',
@@ -136,7 +145,17 @@ export const MUTANTS = [
   { id: 'M45', area: 'telemetry', file: 'api/telemetry.js', attacks: 'server forwards unknown client fields instead of rebuilding the payload',
     from: "events: events, environment: environment }", to: "events: events, environment: environment, raw: body }", killers: [TELEMETRY_API, TELEMETRY_ENTRY, CRITICAL] },
   { id: 'M46', area: 'telemetry', file: 'api/telemetry.js', attacks: 'server rejects no oversize body (size cap removed)',
-    from: 'if (size > MAX_BODY_BYTES) {', to: 'if (size > Infinity) {', killers: [TELEMETRY_API, TELEMETRY_ENTRY, CRITICAL] }
+    from: 'if (size > MAX_BODY_BYTES) {', to: 'if (size > Infinity) {', killers: [TELEMETRY_API, TELEMETRY_ENTRY, CRITICAL] },
+
+  // ---- The re-practice session: the word is asked in the exercise it was missed in (PR #118)
+  // The promise the summary and the review request both make. Without the planned exercise the
+  // rotation asks the word in another exercise, so the learner is asked the same word twice without
+  // ever meeting it again the way they missed it. The unit suite reads the plan and the question.
+  { id: 'M50', area: 'review-exercise', file: 'index.html', source: 'src/app/domain/session-plan.js',
+    attacks: 'the planned exercise is dropped, so the word falls back to the classic rotation',
+    from: '    item.exercise = type;\n    item.exercisePlanned = true;',
+    to: '    item.exercisePlanned = true;',
+    killers: [REVIEW_EXERCISE] }
 ];
 
 // Baseline: the unmutated copy must pass every killer set, or the harness is

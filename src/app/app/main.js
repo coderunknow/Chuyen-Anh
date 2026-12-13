@@ -292,7 +292,8 @@ export async function createApp(root) {
   const {
     sessionCtl, enforceStudyPool, updateTimerDom, startPrioritySession, startSession,
     startFirstLookQuiz, currentConsolidationGap, pendingTurnWords, handleAnswer,
-    advanceCard, skipCard, returnToSkipped, refreshCardToggles, repeatCurrent, clearActiveSession
+    advanceCard, skipCard, returnToSkipped, refreshCardToggles, repeatCurrent, clearActiveSession,
+    startReviewSession
   } = sessionFlow;
   // The exam library, practice and history are a self-contained view with its own
   // state; see src/app/exam/exam-view.js.
@@ -368,7 +369,7 @@ export async function createApp(root) {
     },
     actions: {
       advanceCard, clearActiveSession, handleAnswer, renderShell, returnToSkipped, setMeanings, skipCard,
-      startFirstLookQuiz, startPrioritySession, startSession, toggleFavorite, toggleFlagged, updateTimerDom
+      startFirstLookQuiz, startPrioritySession, startSession, startReviewSession, toggleFavorite, toggleFlagged, updateTimerDom
     }
   });
 

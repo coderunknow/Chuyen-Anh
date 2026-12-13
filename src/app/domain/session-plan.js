@@ -1,8 +1,12 @@
 import { MODES, STATES } from '../core/constants.js';
 import { DEFAULT_PREFS } from '../core/state-and-storage.js';
+import { EXERCISE_TO_MODE } from './masks.js';
+import { SESSION_REVIEW_MODE } from './session-results.js';
 import { isDue, shuffle } from './scheduler.js';
+import { exerciseAvailability } from './study-plan.js';
+import { EXERCISE_ORDER, EXERCISE_TYPES } from './study-config.js';
 
-export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due', favorites = new Set(), now = Date.now() } = {}) {
+export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due', favorites = new Set(), reviewIds = null, now = Date.now() } = {}) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
   // PERF: the id -> row map is filled with a loop, and the candidate list is
   // collected in one walk. `entries.map(...)` allocated one two-element array
@@ -42,6 +46,25 @@ export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due'
     }
   } else if (mode === 'random') {
     candidates = shuffle(all).map(make);
+  } else if (mode === SESSION_REVIEW_MODE) {
+    // The re-practice session asks exactly the words the learner just missed,
+    // in the order they were missed. Two rules decide what is in it:
+    //   * the word must still be in the pool (`byId`), so a word whose CEFR
+    //     level was switched off between the session and the button is not
+    //     served from outside the filter;
+    //   * the word must still have a stored record, so the session has a
+    //     schedule to update.
+    // The requested order is kept on purpose: the learner asked for these
+    // words, in this order, and shuffling them would hide which one they
+    // keep missing first.
+    const requested = Array.isArray(reviewIds) ? reviewIds : [];
+    candidates = [];
+    for (const id of requested) {
+      if (!Object.hasOwn(source, id)) continue;
+      const progress = source[id];
+      if (!progress || !byId.has(progress.id)) continue;
+      candidates.push(make(progress));
+    }
   } else {
     const priority = { weak: 0, learning: 1, review: 2, new: 3, mastered: 4 };
     const due = [];
@@ -87,6 +110,171 @@ export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due'
     candidates = interleaved;
   }
   return candidates.slice(0, limit);
+}
+
+// The words a re-practice request asked for, the ones the pool could serve,
+// and how many of them were left out.
+//
+// A review session asks for named words. A word that left the CEFR pool, or
+// lost its stored record, cannot be asked. The count of those words belongs
+// to the plan, not to the caller: the learner asked for a set of words, and
+// the session has to be able to say what that set became. The requested order
+// is kept and a word asked for twice is one word, so the count is a count of
+// words rather than of entries in an array.
+//
+// THE SAME EXERCISE AGAIN. A word is missed in a particular exercise, and
+// being asked the same way again is the whole point of a re-practice session:
+// the learner failed a recognition question, so a spelling question would
+// measure something else. The exercise each word was missed in is therefore
+// carried into the plan (`missedExercises`), and a word is asked again in
+// that exercise whenever the exercise can still be built for it.
+//
+// WHEN IT CANNOT, THE WORD IS STILL ASKED. The exercise may have been
+// switched off, or the word may no longer be buildable in it (the distractor
+// pool moved, the gloss became the answer, the example sentence is gone). The
+// word is then asked in another exercise rather than being dropped: the
+// learner asked for the WORD, and a word that cannot be asked in one
+// exercise can be asked in another. Such a word is counted as degraded, so
+// the caller can tell the learner that the session asked the word in a
+// different way.
+//
+// A word missed on a matching board is not degraded. A board asks four words
+// at once, so one word can never be asked again as a board; such a word is
+// asked in another single-card exercise, which is what it was asked before.
+//
+// WHEN NO EXERCISE IS LEFT, THE WORD IS LEFT OUT. The exercises the learner
+// has switched on are the only ones a session may ask. When the learner has
+// switched off every exercise that can be built for a word, there is no
+// question to ask it in, and the word is left out of the review and named in
+// the report. This is the same rule the priority session follows, and the
+// same reason: a word that cannot be asked is not a word the session asked.
+//
+// The re-practice session promises that a word whose exercise can no longer
+// be used is asked in a DIFFERENT exercise. Leaving the choice to the
+// classic rotation does not keep that promise: the rotation can land on the
+// very exercise the word was missed in (a spelling word is asked as a
+// spelling question again), and the learner is asked the same question twice
+// while the report says it changed.
+//
+// The alternative is named here, so it is a real choice: an exercise the
+// learner has switched on, that the word can be built in. A matching board
+// is not one of them - a board needs four words, and this session asks one
+// word at a time.
+function alternativeExercise(missedType, item, vocabulary, enabled) {
+  for (const type of EXERCISE_ORDER) {
+    if (type === missedType || type === EXERCISE_TYPES.MATCH) continue;
+    if (enabled !== null && enabled[type] !== true) continue;
+    if (!exerciseAvailability(type, item, vocabulary)) continue;
+    return type;
+  }
+  return null;
+}
+
+// The exercises a word may be asked in: the ones the learner has switched
+// on, that can be built for the word. A matching board is not one of them -
+// a board needs four words, and this session asks one word at a time.
+//
+// The list is the answer to the question the classic rotation could not
+// answer: the rotation picked a question type for itself and asked the word
+// in it, whether the learner had that type switched on or not. A learner who
+// had switched the spelling exercise off was asked a spelling question
+// anyway, and the switch did nothing. The rotation is kept - a session of
+// board misses is not a session of the same question - but it is restricted
+// to this list.
+function enabledExercises(item, vocabulary, enabled) {
+  const types = [];
+  for (const type of EXERCISE_ORDER) {
+    if (type === EXERCISE_TYPES.MATCH) continue;
+    if (enabled !== null && enabled[type] !== true) continue;
+    if (!exerciseAvailability(type, item, vocabulary)) continue;
+    types.push(type);
+  }
+  return types;
+}
+
+export function planReviewSession(vocabulary, progressMap, requestedIds, options = {}) {
+  const requested = [...new Set((Array.isArray(requestedIds) ? requestedIds : [])
+    .filter(id => typeof id === 'string' && id))];
+  const pool = requested.length
+    ? selectSession(vocabulary, progressMap, {
+      size: requested.length,
+      mode: SESSION_REVIEW_MODE,
+      reviewIds: requested
+    })
+    : [];
+  // The exercise each word was missed in, keyed by the word's id. A word that
+  // was missed in an exercise the planner cannot rebuild has no entry here.
+  const missed = options.missedExercises && typeof options.missedExercises === 'object'
+    ? options.missedExercises : null;
+  // The exercise types the learner has switched on. A re-practice session must
+  // not ask an exercise the learner has turned off, even when that is the
+  // exercise the word was missed in.
+  const enabled = options.exercises && typeof options.exercises === 'object' ? options.exercises : null;
+  const sameExercise = [];
+  const degraded = [];
+  const rotated = [];
+  // The words that cannot be asked at all: the learner has switched off every
+  // exercise that can be built for them.
+  const dropped = [];
+  for (const item of pool) {
+    const id = item?.vocab?.id;
+    const type = missed && id ? String(missed[id] ?? '') : '';
+    // No single-card exercise was recorded for this word: it was missed on a
+    // matching board (which asks four words at once and cannot be rebuilt
+    // for one word), or the miss was not attributed to an exercise at all.
+    // The classic rotation asks it, and the rotation rotates over the
+    // recognition, recall and spelling questions whether the learner has
+    // those switched on or not. The exercises it may be asked in are named
+    // here instead, so the rotation cannot ask one that is switched off.
+    if (!type || !Object.hasOwn(EXERCISE_TO_MODE, type)) {
+      const allowed = enabledExercises(item, vocabulary, enabled);
+      if (!allowed.length) {
+        dropped.push({ id, word: item?.vocab?.word, entry: item?.vocab || item, reason: 'no-enabled-exercise' });
+        continue;
+      }
+      item.allowedExercises = allowed;
+      rotated.push(id);
+      continue;
+    }
+    // The exercise the learner switched off, or the one the word can no
+    // longer be built in.
+    if ((enabled !== null && enabled[type] !== true)
+      || !exerciseAvailability(type, item, vocabulary)) {
+      // The word is asked in another exercise, and the report says so. The
+      // alternative is named here when one can be built; when none can, the
+      // learner has switched off every exercise this word can be asked in,
+      // and there is nothing left to ask it in.
+      const alternative = alternativeExercise(type, item, vocabulary, enabled);
+      if (!alternative) {
+        dropped.push({ id, word: item?.vocab?.word, entry: item?.vocab || item, reason: 'no-enabled-exercise' });
+        continue;
+      }
+      item.exercise = alternative;
+      item.exercisePlanned = true;
+      degraded.push(id);
+      continue;
+    }
+    item.exercise = type;
+    item.exercisePlanned = true;
+    sameExercise.push(id);
+  }
+  // The words the session can ask. A word left out is not in the session, and
+  // the plan says which ones and why, so the report can name them.
+  const droppedIds = new Set(dropped.map(entry => entry.id));
+  const selected = droppedIds.size
+    ? pool.filter(item => !droppedIds.has(item?.vocab?.id))
+    : pool;
+  return {
+    requested,
+    selected,
+    // The words the pool could not serve: they left the CEFR levels. A word
+    // left out because no exercise is left is counted apart, in `dropped`.
+    omitted: requested.length - pool.length,
+    sameExercise,
+    degraded,
+    rotated,
+    dropped
+  };
 }
 
 // "Học cấp tốc" is a pacing mode, not a shorter lesson. It fills the learner's
@@ -327,29 +515,10 @@ export function queuePractice(session, item) {
   return true;
 }
 
-// A never-studied card is introduced before it is graded. Without that step the
-// first graded answer is a guess between four options, and a lucky guess would
-// be recorded as a successful retrieval and move the review schedule forward.
-export function needsFirstLook(item) {
-  return Boolean(item && item.progress && !item.practice && !item.consolidation && !item.taught
-    && item.progress.state === STATES.NEW);
-}
-
-// A matching board grades several words in one turn, so its introduction rule
-// is per pair: every still-new pair is introduced before the board is played,
-// exactly as a single new card is introduced before its question. Pairs that
-// already carry graded history need no introduction.
-export function matchFirstLookPairs(turn) {
-  if (!turn?.match || !Array.isArray(turn.pairs)) return [];
-  return turn.pairs.filter(pair => pair?.progress?.state === STATES.NEW && !pair.taught);
-}
-
-// One first-look contract for every turn shape: single cards delegate to
-// needsFirstLook, matching boards to their still-new pairs.
-export function turnNeedsFirstLook(item) {
-  if (item?.match) return matchFirstLookPairs(item).length > 0;
-  return needsFirstLook(item);
-}
+// The introduction rule lives in its own leaf module, because the study
+// planner needs it too and the study planner is reachable from here. The
+// session planner forwards it for the import sites that already used it.
+export { matchFirstLookPairs, needsFirstLook, turnNeedsFirstLook } from './first-look.js';
 
 // Only an unrevealed card whose answer is still hidden may be graded by picking
 // an option or typing; a revealed card can only be graded by explicit

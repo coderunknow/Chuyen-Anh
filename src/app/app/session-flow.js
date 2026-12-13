@@ -16,12 +16,13 @@ import { gradeAnswer } from '../domain/grading.js';
 import { streakCountsAnswer } from '../domain/grading.js';
 import { bringSessionCardToFront } from '../domain/question-builder.js';
 import { updateProgress } from '../domain/scheduler.js';
-import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintRetrievalDemand } from '../domain/session-plan.js';
+import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, planReviewSession, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintRetrievalDemand } from '../domain/session-plan.js';
 import { EXERCISE_ORDER, EXERCISE_TYPES } from '../domain/study-config.js';
 import { buildExercisePlan, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
 import { availabilityReport } from '../domain/availability-report.js';
+import { SESSION_REVIEW_MODE, exerciseOutcomes, recordTurnResult } from '../domain/session-results.js';
 import { calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadges } from '../domain/timer-and-progress.js';
-import { translateUiText } from '../i18n/english-ui.js';
+import { translateUiText, reviewStartNotice } from '../i18n/english-ui.js';
 import { saveHistory } from '../storage/learner-data.js';
 import { saveSeenBadges } from '../storage/study-settings.js';
 import { launchConfetti } from '../ui/confetti.js';
@@ -38,7 +39,10 @@ export function createSessionFlow({ state, derived, actions }) {
       renderCard: container => actions.renderFlashcard(container),
       updateStreak: () => actions.updateStreak(),
       persist: () => actions.persist(),
-      noteProgressChange: () => actions.noteProgressChange()
+      noteProgressChange: () => actions.noteProgressChange(),
+      // A matching turn grades one pair at a time; each graded pair is
+      // recorded like any other first-pass turn.
+      recordTurnResult: result => recordTurnResult(state.sessionStats?.results, result)
     }
   });
 
@@ -136,25 +140,8 @@ export function createSessionFlow({ state, derived, actions }) {
       };
     });
     const words = turns.reduce((total, turn) => total + (turn.match ? turn.pairs.length : 1), 0);
-    state.session = turns;
-    state.skippedIds = new Set();
-    state.sessionBadges = [];
-    sessionCtl.clearMatch();
-    state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
-    state.sessionStats = {
+    openSession(turns, mode, {
       total: words,
-      correct: 0,
-      wrong: 0,
-      practiceTotal: 0,
-      practiceCorrect: 0,
-      practiceWrong: 0,
-      consolidationTotal: 0,
-      consolidationCorrect: 0,
-      consolidationWrong: 0,
-      completedTurns: 0,
-      turnSeq: 0,
-      startedAt: Date.now(),
-      mode,
       queued: selection.items.length,
       plannedTurns: turns.length,
       exerciseCounts: plan.counts,
@@ -176,17 +163,8 @@ export function createSessionFlow({ state, derived, actions }) {
       poolCounts: selection.counts,
       focus: selection.focus,
       groups: selection.groups,
-      timed: config.timed,
       timeLimit: sessionTimeLimit(words, config)
-    };
-    state.sessionSummary = null;
-    // A session is only useful where it is rendered: starting one from Settings
-    // (or anywhere else) must move the learner to the study view instead of
-    // leaving an invisible session and a hidden timer behind.
-    state.view = 'learn';
-    nextQuestion();
-    sessionCtl.startTimer(state.sessionStats.timeLimit);
-    actions.renderShell();
+    });
   }
 
   function updateTimerDom(secondsLeft, limit) {
@@ -218,6 +196,36 @@ export function createSessionFlow({ state, derived, actions }) {
     return fresh;
   }
 
+  // Opens a session: the queue, the counters, the timer and the first card.
+  // Every session type ends here, so the counters a session starts with are
+  // defined in one place: the three counters that are the same for all of
+  // them, and the ones the caller adds afterwards (the priority session adds
+  // the exercise counts and the dropped words).
+  //
+  // `extra` overrides the counters the caller knows better. The classic
+  // sessions queue one card per turn, so `selected.length` is their word
+  // count; the priority session queues planned turns, where one turn can be
+  // a four-word matching board, so it passes its own word count.
+  function openSession(selected, mode, extra = {}) {
+    state.session = selected;
+    state.sessionBadges = [];
+    // Session-scoped state from an earlier session must not leak into this one.
+    state.skippedIds = new Set();
+    sessionCtl.clearMatch();
+    // The XP baseline belongs to this session: without it the summary reports
+    // the whole lifetime total as if it had been earned in this one session.
+    state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
+    state.sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode, queued: selected.length, timed: state.studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, state.studyConfig), results: [], ...extra };
+    state.sessionSummary = null;
+    // A session is only useful where it is rendered: starting one from Settings
+    // (or anywhere else) must move the learner to the study view instead of
+    // leaving an invisible session and a hidden timer behind.
+    state.view = 'learn';
+    nextQuestion();
+    sessionCtl.startTimer(state.sessionStats.timeLimit);
+    actions.renderShell();
+  }
+
   function startSession(type) {
     state.lastAnswer = null;
     if (type === 'sprint') {
@@ -225,18 +233,7 @@ export function createSessionFlow({ state, derived, actions }) {
       // it never falls back to a fixed, smaller lesson.
       const selected = selectSprintSession(actions.cefrDeck(), state.progress, { size: state.prefs.sessionSize });
       if (!selected.length) { actions.toast('Chưa có từ phù hợp cho phiên cấp tốc. Hãy thử chế độ khác.'); return; }
-      state.session = selected;
-      state.sessionBadges = [];
-      // Session-scoped state from an earlier session must not leak into this one.
-      state.skippedIds = new Set();
-      sessionCtl.clearMatch();
-      state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
-      state.sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode: 'sprint', queued: selected.length, timed: state.studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, state.studyConfig) };
-      state.sessionSummary = null;
-      state.view = 'learn';
-      nextQuestion();
-      sessionCtl.startTimer(state.sessionStats.timeLimit);
-      actions.renderShell();
+      openSession(selected, 'sprint');
       return;
     }
     const sizes = { quick10: 10, quick20: 20, quick30: 30 };
@@ -258,19 +255,82 @@ export function createSessionFlow({ state, derived, actions }) {
           : 'Chưa có từ phù hợp cho phiên này. Hãy thử chế độ khác.');
       return;
     }
-    state.session = selected;
-    state.sessionBadges = [];
-    state.skippedIds = new Set();
-    sessionCtl.clearMatch();
-    // The XP baseline belongs to this session: without it the summary reports
-    // the whole lifetime total as if it had been earned in this one session.
-    state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
-    state.sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode, queued: selected.length, timed: state.studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, state.studyConfig) };
-    state.sessionSummary = null;
-    state.view = 'learn';
-    nextQuestion();
-    sessionCtl.startTimer(state.sessionStats.timeLimit);
-    actions.renderShell();
+    openSession(selected, mode);
+  }
+
+  // Asks the words the learner just missed again, and nothing else.
+  //
+  // The list comes from the session that just ended, so it is the learner's
+  // own misses and not a re-derived guess. Words that left the CEFR pool in
+  // the meantime are dropped by the selection, and the learner is told how
+  // many were left out rather than being given a shorter session silently.
+  //
+  // Each word is asked again in the exercise it was missed in, whenever that
+  // exercise can still be built for it and is still switched on. A word whose
+  // exercise cannot be rebuilt is still asked, in the classic rotation, and
+  // the learner is told how many words were asked in a different way.
+  function startReviewSession(ids, missedExercises = null) {
+    state.lastAnswer = null;
+    const plan = planReviewSession(actions.cefrDeck(), state.progress, ids, {
+      missedExercises,
+      exercises: state.studyConfig?.exercises
+    });
+    if (!plan.requested.length) {
+      actions.toast('Không có từ nào để ôn lại trong phiên vừa rồi.');
+      return;
+    }
+    if (!plan.selected.length) {
+      // The words are there, but nothing can be asked in an exercise the
+      // learner has switched on: say that, and not that the words left the
+      // CEFR levels.
+      actions.toast(plan.dropped.length
+        ? 'Dạng bài đang bật không hợp với các từ này. Hãy bật thêm một dạng bài khác.'
+        : 'Các từ bạn vừa trả lời sai không còn nằm trong mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.');
+      return;
+    }
+    // The learner asked for these words by name. A word that left the CEFR
+    // pool, or lost its stored record, cannot be asked - and a session that is
+    // quietly shorter than the request reads as a bug rather than as a
+    // filter. The count is reported when the session starts and again in the
+    // summary, where it stays readable after the toast is gone.
+    // The words that could not be asked in the exercise they were missed in.
+    // They are still asked, in another exercise: the learner asked for the
+    // word, and a word asked in a different exercise is better than a word
+    // silently asked in a different one.
+    //
+    // BOTH notices go into ONE toast. The interface shows a single toast at a
+    // time, so two toasts meant the second one replaced the first, and a
+    // request that both left a word out and changed another word's exercise
+    // told the learner about the exercise and not about the word.
+    const startNotice = reviewStartNotice(plan.omitted, plan.degraded.length, state.language,
+      plan.dropped.length);
+    if (startNotice) actions.toast(startNotice);
+    // How many words each exercise asked, so the summary can break the
+    // session down the way the priority session's summary does.
+    const exerciseCounts = {};
+    for (const item of plan.selected) {
+      const type = item?.exercise;
+      if (!type) continue;
+      exerciseCounts[type] = (exerciseCounts[type] || 0) + 1;
+    }
+    openSession(plan.selected, SESSION_REVIEW_MODE, {
+      ...(plan.omitted > 0 ? { reviewOmitted: plan.omitted } : {}),
+      ...(plan.degraded.length ? { reviewFallback: plan.degraded.length } : {}),
+      ...(plan.sameExercise.length ? { reviewSameExercise: plan.sameExercise.length } : {}),
+      // The words that could not be asked at all: the learner has switched
+      // off every exercise that can be built for them. The summary names
+      // them, with the reason, so the request does not quietly become
+      // shorter than the learner asked for.
+      ...(plan.dropped.length ? {
+        dropped: plan.dropped.length,
+        droppedWords: plan.dropped.map(entry => ({
+          word: entry.word,
+          reason: availabilityReport(entry.entry || entry, actions.cefrDeck(),
+            EXERCISE_ORDER.filter(type => state.studyConfig?.exercises?.[type] === true)).primary
+        }))
+      } : {}),
+      exerciseCounts
+    });
   }
 
   function nextQuestion() {
@@ -302,13 +362,28 @@ export function createSessionFlow({ state, derived, actions }) {
     // Options and cloze blanks come from the same pool the session was drawn
     // from, so a level the learner excluded cannot reappear as a distractor.
     state.question = state.firstLook ? null : generateQuestion(item, actions.cefrDeck(), questionModeFor(item));
+    // The exercise of the question that is on screen. A question that was
+    // displayed and never graded is still a word the session asked, and the
+    // breakdown of the session has to count it: the timed session that
+    // expires on a displayed question counts that word in its total.
+    //
+    // Only a first pass is counted. A practice retry and a consolidation are
+    // extra work on a word the session has already asked, and that word was
+    // counted when it was asked the first time. A timer that expires on the
+    // retry would otherwise count the same word twice.
+    const firstPass = !item.practice && !item.consolidation;
+    if (state.sessionStats) {
+      state.sessionStats.displayedExercise = firstPass ? (state.question?.exercise || '') : '';
+    }
     if (state.question?.unavailable) {
       // A question that cannot be built (for example a four-option turn
       // without three distinct distractors) is counted and skipped ungraded;
-      // it is never shown short and never scored.
+      // it is never shown short and never scored. It is not a word the
+      // session asked, so the pending marker does not name it either.
       if (state.sessionStats) {
         state.sessionStats.dropped = (state.sessionStats.dropped || 0) + 1;
         state.sessionStats.total = Math.max(0, (state.sessionStats.total || 0) - 1);
+        state.sessionStats.displayedExercise = '';
       }
       state.session.shift();
       return nextQuestion();
@@ -393,6 +468,9 @@ export function createSessionFlow({ state, derived, actions }) {
       correct = grade.correct;
     }
     const firstPass = !item.practice && !item.consolidation;
+    // The question on screen has been graded: it is no longer pending, so it
+    // is not counted again as a displayed question.
+    if (state.sessionStats) state.sessionStats.displayedExercise = '';
     // The demand this question was actually asked at, read before the answer
     // changes the stored state. A consolidation carries the level it was queued at.
     const demand = item.demand || (firstPass && state.sessionStats.mode === 'sprint'
@@ -406,6 +484,23 @@ export function createSessionFlow({ state, derived, actions }) {
       state.progress[item.vocab.id] = updated;
       item.progress = updated;
       actions.noteProgressChange();
+      // Which word was missed, so the summary can name it and offer to ask it
+      // again. Only first-pass turns are recorded: a practice retry and a
+      // consolidation turn are extra work on a word the session already asked.
+      recordTurnResult(state.sessionStats?.results, {
+        id: item.vocab?.id,
+        word: item.vocab?.word,
+        meaning: item.vocab?.meaning,
+        pos: item.vocab?.pos,
+        // The exercise the question was ACTUALLY asked in. The generated
+        // question knows its own exercise identity; a classic session's queue
+        // item does not, so the question is the authority and the queue item
+        // is only the fallback. Without this, every classic turn was recorded
+        // as "no exercise", and the summary could not say what kind of
+        // question the learner got wrong.
+        exercise: state.question?.exercise || item.exercise,
+        correct
+      });
       if (!correct && queuePractice(state.session, item)) state.sessionStats.practiceTotal += 1;
       if (state.sessionStats.mode === 'sprint'
         && needsConsolidationTurn({ correct, demand })
@@ -464,6 +559,9 @@ export function createSessionFlow({ state, derived, actions }) {
     // A skipped card stays unanswered: it is remembered here so the summary can
     // count it as pending rather than as a wrong answer, and it can be reopened.
     state.skippedIds.add(state.session[0].vocab.id);
+    // The skipped question is no longer on screen. The word is pending, and
+    // it may be asked again: counting it now would count it twice.
+    if (state.sessionStats) state.sessionStats.displayedExercise = '';
     state.lastAnswer = null;
     skipSessionCard(state.session, state.sessionStats?.completedTurns || 0, SPRINT_CONSOLIDATION_GAP);
     nextQuestion();
@@ -566,8 +664,30 @@ export function createSessionFlow({ state, derived, actions }) {
     // A perfect session of at least five graded words is a real milestone; a
     // single answer or a reopened summary is not.
     if (!expired && total >= 5 && accuracy === 100) launchConfetti();
+    // The exercise breakdown of a re-practice session is counted from the
+    // recorded turns, not from the plan. The plan can only name the exercise
+    // of the words it asked in the exercise they were missed in; the words
+    // that fell back to the classic rotation are asked in an exercise the
+    // plan could not name, so counting the plan would leave them out of the
+    // report and the report would say the session asked fewer words than it
+    // did. The other sessions keep the counts of their plan.
+    // The exercise breakdown is counted from the recorded turns, for every
+    // session. It says what the session ASKED - words, one count each - and
+    // how many of those were right, so the report shows where the mistakes
+    // were and not only how many there were.
+    //
+    // A question that was displayed and never graded - the timed session
+    // that expires on the screen - is still a word the session asked, and
+    // the session counted it in its total, so it is counted here too.
+    const outcomes = exerciseOutcomes(state.sessionStats.results);
+    const displayed = String(state.sessionStats.displayedExercise || '');
+    if (displayed) outcomes.total[displayed] = (outcomes.total[displayed] || 0) + 1;
+    const exerciseCounts = outcomes.total;
+    const exerciseCorrect = outcomes.correct;
     state.sessionSummary = {
       ...state.sessionStats,
+      exerciseCounts,
+      exerciseCorrect,
       accuracy,
       duration,
       unanswered,
@@ -601,6 +721,10 @@ export function createSessionFlow({ state, derived, actions }) {
     startPrioritySession,
     celebrateIfEarned,
     startSession,
+    // The re-practice session. It has to be returned, not just defined: the
+    // summary's button calls it through `actions`, and a function that is not
+    // in this object is `undefined` for the caller that destructures it.
+    startReviewSession,
     nextQuestion,
     questionModeFor,
     markIntroduced,

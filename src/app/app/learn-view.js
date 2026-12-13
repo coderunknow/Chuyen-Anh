@@ -19,9 +19,10 @@ import { escapeHtml } from '../core/state-and-storage.js';
 import { handOffForDisplay } from '../domain/masks.js';
 import { entryCefrBadgesHtml } from '../domain/cefr.js';
 import { consolidationResultNote, consolidationTurnNote, matchFirstLookPairs, selectSprintSession, sprintEligibleCount } from '../domain/session-plan.js';
+import { missedExerciseMap, missedTurnSummary, missedWordIds } from '../domain/session-results.js';
 import { EXERCISE_LABELS, EXERCISE_ORDER, EXERCISE_TYPES } from '../domain/study-config.js';
 import { BADGE_DEFINITIONS, calculateXp, formatClock, xpLevel } from '../domain/timer-and-progress.js';
-import { availabilityReasonLabel, formatCount } from '../i18n/english-ui.js';
+import { availabilityReasonLabel, formatCount, reviewExerciseNotice, reviewOmittedNotice } from '../i18n/english-ui.js';
 import { MEANING_MODES } from '../storage/study-settings.js';
 import { exampleHtml, formatDuration, formatNextReview, vocabularyMetadataHtml } from '../ui/format.js';
 import { iconMarkup, recommendedSession } from '../ui/icons.js';
@@ -459,9 +460,21 @@ export function createLearnView({ state, data, actions }) {
 
   function renderSummary(container) {
     const summary = state.sessionSummary;
+    // The breakdown of the session: how many words each exercise asked, and
+    // how many of those were right. The count alone says what the session
+    // did; the pair says where the mistakes were.
     const exerciseRows = EXERCISE_ORDER
       .filter(type => (summary.exerciseCounts?.[type] || 0) > 0)
-      .map(type => `<li><span>${escapeHtml(EXERCISE_LABELS[type])}</span><strong>${summary.exerciseCounts[type]}</strong></li>`)
+      .map(type => {
+        const asked = summary.exerciseCounts[type];
+        const right = summary.exerciseCorrect?.[type];
+        const detail = Number.isFinite(right) && right < asked
+          ? `<small class="summary-breakdown-detail">${escapeHtml(state.language === 'en'
+            ? `${right} of ${asked} right`
+            : `${right}/${asked} đúng`)}</small>`
+          : '';
+        return `<li><span>${escapeHtml(EXERCISE_LABELS[type])}</span><strong>${asked}</strong>${detail}</li>`;
+      })
       .join('');
     // The words that were eligible but could not be asked, with the reason.
     // The list is capped: a session can drop many words at once (a whole
@@ -475,6 +488,37 @@ export function createLearnView({ state, data, actions }) {
         : 'Các từ không vào phiên này')}</summary><ul>${droppedShown.map(item => `<li><span>${escapeHtml(item.word || '')}</span><small>${escapeHtml(availabilityReasonLabel(item.reason, state.language))}</small></li>`).join('')}</ul>${droppedList.length > droppedShown.length ? `<p class="summary-note">${escapeHtml(formatCount(droppedList.length - droppedShown.length))} ${escapeHtml(state.language === 'en' ? 'more' : 'từ nữa')}</p>` : ''}</details>`
       : '';
     const earned = (summary.badges || []).filter(badge => badge.earned);
+    // A re-practice session asked for words by name. The ones the pool could
+    // not serve are counted here, so the report says what the request became
+    // instead of only what it did not.
+    const omittedNotice = reviewOmittedNotice(summary.reviewOmitted, state.language);
+    const omittedRows = omittedNotice ? `<p class="summary-note">${escapeHtml(omittedNotice)}</p>` : '';
+    // The words of a re-practice session that had to be asked in a different
+    // exercise than the one they were missed in. They were asked, so the
+    // session is not shorter than it promised - but the learner is told that
+    // the exercise changed rather than finding out from the question.
+    const exerciseNotice = reviewExerciseNotice(summary.reviewFallback, state.language);
+    const reviewExerciseRows = exerciseNotice ? `<p class="summary-note">${escapeHtml(exerciseNotice)}</p>` : '';
+    // The words the learner got wrong in this session, with the means to act
+    // on them. A count ("3 wrong") says what happened; this says which words
+    // it happened to, and asks them again on request.
+    //
+    // The exercise each word was missed in is named next to it: "you missed it
+    // in a four-option question" is a different problem from "you missed it
+    // in a spelling question", and the re-practice session asks the word
+    // again in that same exercise.
+    const missed = missedTurnSummary(summary.results);
+    // Every missed word carries its own button. The learner often wants to
+    // go back to ONE word - the one they have just read the definition of -
+    // and not to the whole set, and the button asks exactly that word, in
+    // the exercise it was missed in.
+    const missedRows = missed.shown.length
+      ? `<details class="summary-missed" open><summary>${escapeHtml(state.language === 'en'
+        ? `Words you missed (${missed.count})`
+        : `Từ bạn trả lời sai (${missed.count})`)}</summary><ul>${missed.shown.map(entry => `<li><span class="vocab-word">${escapeHtml(entry.word || '')}</span>${entry.meaning ? `<span class="vocab-meaning">${escapeHtml(entry.meaning)}</span>` : ''}${entry.exercise ? `<small class="summary-exercise">${escapeHtml(EXERCISE_LABELS[entry.exercise] || entry.exercise)}</small>` : ''}<button type="button" class="btn subtle small summary-word-action" data-review-word="${escapeHtml(entry.id || '')}" aria-label="${escapeHtml(state.language === 'en'
+          ? `Practise ${entry.word || 'this word'} again`
+          : `Ôn lại từ ${entry.word || 'này'}`)}">${escapeHtml(state.language === 'en' ? 'Practise again' : 'Ôn lại từ này')}</button></li>`).join('')}</ul>${missed.hidden ? `<p class="summary-note">${escapeHtml(formatCount(missed.hidden))} ${escapeHtml(state.language === 'en' ? 'more' : 'từ nữa')}</p>` : ''}<div class="actions"><button class="btn primary small" id="review-missed">${escapeHtml(state.language === 'en' ? 'Practise these words again' : 'Ôn lại các từ này')}</button></div></details>`
+      : '';
     const newBadges = (summary.newBadges || [])
       .map(id => earned.find(badge => badge.id === id) || BADGE_DEFINITIONS.find(badge => badge.id === id))
       .filter(Boolean);
@@ -494,6 +538,9 @@ export function createLearnView({ state, data, actions }) {
           ${summary.practiceTotal ? `<p>Luyện lại: ${summary.practiceCorrect} đúng · ${summary.practiceWrong} chưa đúng / ${summary.practiceTotal} lượt. Không tính vào độ chính xác lần đầu hay lịch ôn.</p>` : ''}
           ${summary.consolidationTotal ? `<p>Củng cố: ${summary.consolidationCorrect} đúng · ${summary.consolidationWrong} chưa đúng / ${summary.consolidationTotal} lượt, kiểm tra lại sau vài thẻ khác. Không tính vào độ chính xác lần đầu hay lịch ôn.</p>` : ''}
           ${summary.dropped ? `<p class="summary-note">${summary.dropped} từ đủ điều kiện không có dạng bài phù hợp nên không vào phiên này.</p>${droppedRows}` : ''}
+          ${omittedRows}
+          ${reviewExerciseRows}
+          ${missedRows}
           <div class="summary-extra">
             <div class="summary-xp"><span>XP nhận trong phiên</span><strong>+${summary.xpGained}</strong><small>Tổng ${summary.xpTotal} XP</small></div>
             ${earned.length ? `<div class="summary-badges"><span>Huy hiệu đã đạt</span><div>${earned.map(badge => `<span class="badge ${newBadges.some(item => item.id === badge.id) ? 'badge--new' : ''}" title="${escapeHtml(badge.description)}">${escapeHtml(badge.label)}</span>`).join('')}</div></div>` : ''}
@@ -505,6 +552,34 @@ export function createLearnView({ state, data, actions }) {
     </div>`;
     container.querySelector('#again').addEventListener('click', () => { state.sessionSummary = null; state.view = 'learn'; actions.renderShell(); });
     container.querySelector('#summary-dashboard').addEventListener('click', () => { state.view = 'dashboard'; state.sessionSummary = null; actions.renderShell(); });
+    // The re-practice button asks exactly the words that were missed, in the
+    // order they were missed. It is a session like any other: the same queue,
+    // the same grading, the same schedule.
+    // The per-word button asks exactly that word, in the exercise it was
+    // missed in. The exercise travels with the request, the way it does for
+    // the whole set.
+    for (const button of container.querySelectorAll('[data-review-word]')) {
+      button.addEventListener('click', () => {
+        const id = button.dataset?.reviewWord || button.getAttribute?.('data-review-word') || '';
+        const entry = missed.shown.find(item => String(item.id) === String(id));
+        if (!entry) return;
+        const exercises = {};
+        if (entry.exercise) exercises[entry.id] = entry.exercise;
+        actions.startReviewSession([entry.id], exercises);
+      });
+    }
+    container.querySelector('#review-missed')?.addEventListener('click', () => {
+      const ids = missedWordIds(summary.results);
+      // The exercise each word was missed in travels with the request, so the
+      // re-practice session can ask the word again the same way.
+      const missedExercises = missedExerciseMap(summary.results);
+      // The summary is NOT cleared here. `openSession` clears it when a
+      // session actually starts, so a request the pool cannot serve at all
+      // (every missed word left the CEFR filter in another tab) leaves the
+      // summary on screen and the learner can try again once the filter is
+      // restored.
+      actions.startReviewSession(ids, missedExercises);
+    });
   }
 
   function unansweredLabel(summary) {

@@ -1,8 +1,8 @@
 # Engineering Handoff for Next Agent — `coderunknow/Chuyen-Anh`
 
 > **SUPERSEDED — 2026-12-03.** The snapshot below (prepared 2026-11-08, `v1.0.0-rc10` era) is kept for history only and no longer describes `main`.
-> **Current state pointer:** `main` = `2035df8` ships `APP_VERSION = 'v1.0.0'` and `DEPLOY_HOLD = v1.0.0` (published and deployed). The v1.1.0 Phase A implementation lives on branch `arena/fd7bda2b-chuyen-anh` (PR against `main`, unmerged). See `docs/phase-a/PHASE_A_REPORT.md` for scope, evidence, limitations and the verdict, and `docs/perf/README.md` for the performance protocol.
-> Items below that name `main`, `APP_VERSION`, `DEPLOY_HOLD`, PR numbers, or run IDs are historical facts as of 2026-11-08 and must be re-verified before use.
+> **Current state pointer (re-verified 2026-12-12):** `main` = `dde95a9` (the merge of PR #117) ships `APP_VERSION = 'v1.0.0'` and `DEPLOY_HOLD = v1.0.0` (published and deployed). **The v1.1.0 Phase A implementation is on `main`** — `docs/phase-a/PHASE_A_REPORT.md`, `docs/phase-a/PHASE_A_EXIT_2026-12-09.md` and the whole `scripts/perf_*` + `scripts/mutation_critical_paths.mjs` evidence toolchain are in the `main` tree, so the branch `arena/fd7bda2b-chuyen-anh` this pointer used to name is **merged, not pending**. The only open branch is `arena/9210d2c0-chuyen-anh` (PR #118, the session-summary missed-word feature, the re-practice omission report, and the same-exercise re-practice: the word you got wrong is asked again in the exercise you got it wrong in). See `docs/phase-a/PHASE_A_REPORT.md` for scope, evidence, limitations and the verdict, and `docs/perf/README.md` for the performance protocol.
+> **TD-04 note.** The debt item that asked for a current-state check on this file is closed by the pointer above: it now names the real `main` SHA, the real branch topology and the real version pins, and the body below is explicitly historical. Items below that name `main`, `APP_VERSION`, `DEPLOY_HOLD`, PR numbers, or run IDs are historical facts as of 2026-11-08 and must be re-verified before use.
 
 ---
 

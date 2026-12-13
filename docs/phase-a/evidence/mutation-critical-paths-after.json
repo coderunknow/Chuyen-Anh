@@ -1,7 +1,7 @@
 {
   "generatedBy": "scripts/mutation_critical_paths.mjs",
-  "total": 33,
-  "killed": 33,
+  "total": 34,
+  "killed": 34,
   "survived": 0,
   "inconclusive": 0,
   "rows": [
@@ -476,6 +476,19 @@
       ],
       "killedBy": [
         "tests/critical-path-invariants.test.js"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M50",
+      "area": "review-exercise",
+      "file": "index.html",
+      "attacks": "the planned exercise is dropped, so the word falls back to the classic rotation",
+      "killers": [
+        "tests/session-review-exercise.test.mjs"
+      ],
+      "killedBy": [
+        "tests/session-review-exercise.test.mjs"
       ],
       "status": "killed"
     }

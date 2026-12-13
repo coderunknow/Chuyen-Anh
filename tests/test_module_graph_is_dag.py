@@ -105,6 +105,11 @@ class ModuleGraphIsADag(unittest.TestCase):
             "domain/typed-headword.js": ["domain/masks.js", "domain/study-plan.js"],
             "core/text-fingerprint.js": ["domain/phrases.js", "storage/learner-data.js"],
             "exam/exam-text.js": ["exam/answer-keys.js", "exam/rubric-grading.js"],
+            # The introduction rule is shared by the session planner and the study
+            # planner. The session planner also reaches the study planner for the
+            # availability rules, so the introduction rule sits in its own leaf and
+            # neither planner imports the other.
+            "domain/first-look.js": ["domain/session-plan.js", "domain/study-plan.js"],
         }
         for rule, users in rules.items():
             self.assertIn(rule, edges, f"{rule} is in the manifest")
@@ -127,6 +132,9 @@ class ModuleGraphIsADag(unittest.TestCase):
             ("domain/phrases.js", "storage/learner-data.js"),
             # answer-keys reached rubric-grading only for the text contract, now an exam leaf.
             ("exam/answer-keys.js", "exam/rubric-grading.js"),
+            # study-plan reached session-plan only for the introduction rule, now a
+            # domain leaf; the direction the session planner needs is the other one.
+            ("domain/study-plan.js", "domain/session-plan.js"),
         ]
         for source, target in removed_edges:
             self.assertNotIn(target, edges[source], f"{source} must not import {target} again")

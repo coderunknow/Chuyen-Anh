@@ -89,8 +89,25 @@ test('the shell carries a classic-script watcher that needs no module to run', (
   assert.match(classic[0], /setTimeout\(function \(\) \{ reveal\(''\); \}, 15000\)/,
     'a stalled boot is revealed by a bounded watcher, not shown for ever');
   // The watcher must not read or write learner storage: it runs when storage may be broken.
-  assert.doesNotMatch(classic[0], /localStorage|sessionStorage|indexedDB/,
-    'the recovery watcher never touches learner storage');
+  // The interface-language preference is the one exception, and it is a deliberate
+  // one: the panel sits outside the app root, so the module's localizer cannot
+  // reach it, and the module may be exactly what failed. Reading that single
+  // display key tells the panel which language to speak without touching a
+  // single byte of learning data.
+  assert.doesNotMatch(classic[0], /sessionStorage|indexedDB/,
+    'the recovery watcher uses no storage but the language preference');
+  assert.doesNotMatch(classic[0], /\.(setItem|removeItem|clear)\s*\(/,
+    'the recovery watcher never writes to storage');
+  for (const key of ['progress', 'prefs', 'favorites', 'history', 'streak']) {
+    assert.doesNotMatch(classic[0], new RegExp(`chuyen-anh\\.${key}\\.`),
+      `the recovery watcher never reads the learner ${key} store`);
+  }
+  const languageRead = classic[0].match(/try\s*\{\s*stored\s*=\s*localStorage\.getItem\(([^)]*)\)/);
+  assert.ok(languageRead, 'the language preference is read inside a guard');
+  assert.match(languageRead[1], /chuyen-anh\.language\.v1/,
+    'the only storage key the watcher reads is the interface-language preference');
+  assert.match(classic[0], /catch\s*\([^)]*\)\s*\{\s*stored\s*=\s*null/,
+    'a storage that refuses to be read leaves the panel on its default text');
 });
 
 test('the application announces boot outcomes to the shell', () => {

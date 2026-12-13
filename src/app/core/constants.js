@@ -88,6 +88,10 @@ export const SESSION_LABELS = Object.freeze({
   favorites: 'Yêu thích',
   mixed: 'Phiên nhanh',
   sprint: 'Học cấp tốc',
+  // The re-practice session the summary offers: the words the learner just
+  // missed, asked again and nothing else. It had no label of its own, so the
+  // live header and the summary both fell back to the generic "Phiên học".
+  review: 'Ôn lại từ sai',
   quick10: 'Nhanh 10 từ',
   quick20: '20 từ',
   quick30: '30 từ'

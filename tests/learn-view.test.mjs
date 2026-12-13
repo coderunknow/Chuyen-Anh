@@ -173,6 +173,7 @@ function harness({ session = [], question = null, stats = {}, timers, clock, cef
     startFirstLookQuiz() { calls.push(['startFirstLookQuiz']); },
     startPrioritySession() { calls.push(['startPrioritySession']); },
     startSession() { calls.push(['startSession']); },
+    startReviewSession(ids, missedExercises) { calls.push(['startReviewSession', ids, missedExercises]); },
     toggleFavorite() { calls.push(['toggleFavorite']); },
     toggleFlagged() { calls.push(['toggleFlagged']); },
     updateTimerDom() { calls.push(['updateTimerDom']); }
@@ -645,4 +646,260 @@ test('the exit control leaves the session through the injected actions in order'
   h.view.renderFlashcard(h.container);
   h.container.querySelector('#exit-session').click();
   assert.deepEqual(h.calls, [['clearActiveSession'], ['renderShell']]);
+});
+
+// ---------------------------------------------------------------- missed words
+
+// The summary names the words the learner got wrong and offers to ask them
+// again. A count ("1 sai") says what happened; naming the word says which
+// one, and the button turns the report into practice.
+test('the summary names the words the learner missed', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 2,
+    results: [
+      { id: 'w1', word: 'lantern', meaning: 'ngọn đèn', pos: 'n', exercise: 'mc4', correct: false },
+      { id: 'w2', word: 'harbour', meaning: 'cảng', pos: 'n', exercise: 'mc4', correct: false },
+      { id: 'w3', word: 'pebble', meaning: 'sỏi', pos: 'n', exercise: 'spelling', correct: true }
+    ]
+  });
+  h.view.renderSummary(h.container);
+  const text = h.container.text();
+  assert.match(text, /Từ bạn trả lời sai \(2\)/, 'the block names the count');
+  assert.match(text, /lantern/, 'the missed word is named');
+  assert.match(text, /ngọn đèn/, 'the gloss of the missed word is shown');
+  assert.doesNotMatch(text, /pebble/, 'a word that was answered correctly is not listed');
+});
+
+test('the summary has no missed-word block when nothing was missed', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({ wrong: 0, results: [{ id: 'w3', word: 'pebble', correct: true }] });
+  h.view.renderSummary(h.container);
+  assert.doesNotMatch(h.container.text(), /Từ bạn trả lời sai/);
+});
+
+test('the missed-word block is in English on an English page', () => {
+  const h = harness();
+  h.state.language = 'en';
+  h.state.sessionSummary = summary({
+    wrong: 1,
+    results: [{ id: 'w1', word: 'lantern', meaning: 'ngọn đèn', pos: 'n', exercise: 'mc4', correct: false }]
+  });
+  h.view.renderSummary(h.container);
+  const text = h.container.text();
+  assert.match(text, /Words you missed \(1\)/);
+  assert.match(text, /Practise these words again/);
+});
+
+test('the re-practice button asks exactly the missed words', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 2,
+    results: [
+      { id: 'w1', word: 'lantern', correct: false },
+      { id: 'w2', word: 'harbour', correct: false },
+      { id: 'w3', word: 'pebble', correct: true }
+    ]
+  });
+  h.view.renderSummary(h.container);
+  h.container.querySelector('#review-missed').click();
+  const call = h.calls.find(entry => entry[0] === 'startReviewSession');
+  assert.ok(call, 'the re-practice session is started');
+  assert.deepEqual(call[1], ['w1', 'w2'], 'only the missed words are asked again');
+});
+
+test('the summary stays until the re-practice session actually starts', () => {
+  // The request can be refused (every missed word left the CEFR filter in
+  // another tab). Clearing the summary before the request would leave the
+  // learner with nothing and no way to try again, so the summary is cleared
+  // by `openSession`, when a session really starts.
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 1,
+    results: [{ id: 'w1', word: 'lantern', correct: false }]
+  });
+  h.view.renderSummary(h.container);
+  h.container.querySelector('#review-missed').click();
+  assert.notEqual(h.state.sessionSummary, null, 'the summary is still there after a refused request');
+  assert.ok(h.container.querySelector('#review-missed'), 'the button is still there to try again');
+});
+
+test('the summary caps the missed list and says how many were left out', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 12,
+    results: Array.from({ length: 12 }, (_, index) => ({
+      id: `w${index}`, word: `word${index}`, meaning: `nghĩa ${index}`, correct: false
+    }))
+  });
+  h.view.renderSummary(h.container);
+  const text = h.container.text();
+  assert.match(text, /word0/);
+  assert.doesNotMatch(text, /word8/, 'the list is capped');
+  assert.match(text, /4 từ nữa/, 'the number left out is still reported');
+});
+
+// A re-practice request names words, and the pool can refuse some of them.
+// The summary of that session says how many were left out, so the report is
+// still there after the toast that announced it is gone.
+test('the summary reports the words a re-practice request could not serve', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({ mode: 'review', reviewOmitted: 2 });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(),
+    /2 từ đã yêu cầu ôn lại không còn nằm trong mức CEFR đang chọn nên không vào phiên này/);
+});
+
+test('the omission report is in English on an English page', () => {
+  const h = harness();
+  h.state.language = 'en';
+  h.state.sessionSummary = summary({ mode: 'review', reviewOmitted: 1 });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(),
+    /1 of the words you asked to review is no longer in the selected CEFR levels/);
+});
+
+test('a session that served every requested word reports no omission', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({ mode: 'review', reviewOmitted: 0 });
+  h.view.renderSummary(h.container);
+  assert.doesNotMatch(h.container.text(), /từ đã yêu cầu ôn lại/);
+});
+
+test('the re-practice session is named in the summary', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({ mode: 'review' });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(), /Ôn lại từ sai/, 'the session has a name of its own');
+  assert.doesNotMatch(h.container.text(), /· Phiên học/, 'not the generic fallback');
+});
+
+// The exercise a word was missed in is named next to it, and it travels with
+// the re-practice request so the word can be asked again the same way.
+test('the summary names the exercise each word was missed in', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 1,
+    results: [{ id: 'w1', word: 'lantern', meaning: 'ngọn đèn', exercise: 'fill_en', correct: false }]
+  });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(), /Gõ từ/, 'the exercise the word was missed in is named');
+});
+
+test('a word with no recorded exercise is named without one', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 1,
+    results: [{ id: 'w1', word: 'lantern', meaning: 'ngọn đèn', correct: false }]
+  });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(), /lantern/);
+  assert.doesNotMatch(h.container.text(), /Gõ từ/, 'no exercise is invented');
+});
+
+test('the re-practice request carries the exercise each word was missed in', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 2,
+    results: [
+      { id: 'w1', word: 'lantern', exercise: 'fill_en', correct: false },
+      { id: 'w2', word: 'harbour', exercise: 'mc_en_vi', correct: false },
+      { id: 'w3', word: 'pebble', exercise: 'mc_vi_en', correct: true }
+    ]
+  });
+  h.view.renderSummary(h.container);
+  h.container.querySelector('#review-missed').click();
+  const call = h.calls.find(entry => entry[0] === 'startReviewSession');
+  assert.ok(call, 'the re-practice session is started');
+  assert.deepEqual(call[2], { w1: 'fill_en', w2: 'mc_en_vi' },
+    'only the missed words carry the exercise they were missed in');
+});
+
+test('the summary reports the words a re-practice session had to ask differently', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({ mode: 'review', reviewFallback: 2 });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(), /2 từ được hỏi lại bằng dạng bài khác/);
+});
+
+test('the different-exercise report is in English on an English page', () => {
+  const h = harness();
+  h.state.language = 'en';
+  h.state.sessionSummary = summary({ mode: 'review', reviewFallback: 1 });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(), /1 of the words you asked to review is asked again in a different exercise/);
+});
+
+// ---------------------------------------------------------------- the per-word action
+
+test('every missed word carries a button that asks exactly that word again', () => {
+  // The learner often wants to go back to ONE word - the one they have just
+  // read the definition of - and not to the whole set.
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 2,
+    results: [
+      { id: 'w1', word: 'lantern', exercise: 'fill_en', correct: false },
+      { id: 'w2', word: 'harbour', exercise: 'mc_en_vi', correct: false }
+    ]
+  });
+  h.view.renderSummary(h.container);
+  const buttons = h.container.querySelectorAll('[data-review-word]');
+  assert.equal(buttons.length, 2, 'each missed word carries its own action');
+  buttons[1].click();
+  const call = h.calls.find(entry => entry[0] === 'startReviewSession');
+  assert.ok(call, 'the re-practice session is started');
+  assert.deepEqual(call[1], ['w2'], 'only that word is asked again');
+  assert.deepEqual(call[2], { w2: 'mc_en_vi' },
+    'the word is asked in the exercise it was missed in');
+});
+
+test('a word with no recorded exercise is asked again without one', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 1,
+    results: [{ id: 'w1', word: 'lantern', exercise: '', correct: false }]
+  });
+  h.view.renderSummary(h.container);
+  h.container.querySelectorAll('[data-review-word]')[0].click();
+  const call = h.calls.find(entry => entry[0] === 'startReviewSession');
+  assert.deepEqual(call[1], ['w1']);
+  assert.deepEqual(call[2], {}, 'there is no exercise to ask the word in');
+});
+
+test('the per-word button names the word, so it is not "a button" to a screen reader', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 1,
+    results: [{ id: 'w1', word: 'lantern', exercise: 'fill_en', correct: false }]
+  });
+  h.view.renderSummary(h.container);
+  const button = h.container.querySelectorAll('[data-review-word]')[0];
+  assert.match(button.attrs.get('aria-label'), /lantern/, 'the word is named');
+  assert.equal(button.attrs.get('type'), 'button', 'it is a button, not a link');
+});
+
+// ------------------------------------------------------------------- the breakdown
+
+test('the breakdown says how many of each exercise were right', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    exerciseCounts: { fill_en: 3, mc_en_vi: 1 },
+    exerciseCorrect: { fill_en: 1, mc_en_vi: 1 }
+  });
+  h.view.renderSummary(h.container);
+  const text = h.container.text();
+  assert.match(text, /1\/3 đúng/, 'the exercise with the mistakes says so');
+  assert.doesNotMatch(text, /1\/1 đúng/, 'an exercise answered right says nothing');
+});
+
+test('the breakdown says the same in English', () => {
+  const h = harness();
+  h.state.language = 'en';
+  h.state.sessionSummary = summary({
+    exerciseCounts: { fill_en: 3, mc_en_vi: 1 },
+    exerciseCorrect: { fill_en: 1, mc_en_vi: 1 }
+  });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(), /1 of 3 right/);
 });

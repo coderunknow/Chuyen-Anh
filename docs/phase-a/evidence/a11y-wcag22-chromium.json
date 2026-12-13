@@ -2674,7 +2674,7 @@
         },
         {
           "target": "#exam-submit",
-          "min": 7.03,
+          "min": 7,
           "need": 4.5,
           "text": "Nộp bài",
           "fg": [
@@ -2686,7 +2686,7 @@
           "bg": [
             59,
             69,
-            212
+            213
           ],
           "pass": true,
           "unmeasured": null
@@ -5276,7 +5276,7 @@
         },
         {
           "target": "#export-setting",
-          "min": 8.07,
+          "min": 8.06,
           "need": 4.5,
           "text": "Xuất bản sao JSON",
           "fg": [
@@ -5286,8 +5286,8 @@
           ],
           "alpha": 1,
           "bg": [
-            153,
-            163,
+            156,
+            162,
             255
           ],
           "pass": true,
@@ -8572,7 +8572,7 @@
         },
         {
           "target": ".brand-name",
-          "min": 16.04,
+          "min": 16.14,
           "need": 4.5,
           "text": "Chuyên Anh",
           "fg": [
@@ -8583,7 +8583,7 @@
           "alpha": 1,
           "bg": [
             246,
-            247,
+            248,
             253
           ],
           "pass": true,
@@ -8990,7 +8990,7 @@
         },
         {
           "target": "#sprint-title",
-          "min": 16.37,
+          "min": 16.4,
           "need": 3,
           "text": "Học cấp tốc · 20 từ / phiên",
           "fg": [
@@ -9000,7 +9000,7 @@
           ],
           "alpha": 1,
           "bg": [
-            250,
+            251,
             249,
             254
           ],
@@ -9997,6 +9997,6 @@
   ],
   "browser": {
     "engine": "chromium",
-    "version": "138.0.7204.0"
+    "version": "158.0.8127.0"
   }
 }

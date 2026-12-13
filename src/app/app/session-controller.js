@@ -17,6 +17,7 @@
 import { maskAnswerInPrompt } from '../domain/masks.js';
 import { applyMatchSelection, streakCountsAnswer } from '../domain/grading.js';
 import { shuffle, updateProgress } from '../domain/scheduler.js';
+import { EXERCISE_TYPES } from '../domain/study-config.js';
 import { remainingSeconds } from '../domain/timer-and-progress.js';
 
 const TICK_MS = 1000;
@@ -32,6 +33,10 @@ export function createSessionController({
   clock = () => Date.now(),
   timers = defaultTimers
 }) {
+  // The recorder for a graded pair is optional: the controller grades and
+  // schedules the pair either way, and only the summary needs the record. A
+  // caller without it gets the old behaviour, not a crash.
+  const recordPairOutcome = typeof actions?.recordTurnResult === 'function' ? actions.recordTurnResult : () => {};
   // Timer: one handle for the whole session. Starting again stops the previous interval first.
   let timerHandle = null;
   let deadline = null;
@@ -81,6 +86,10 @@ export function createSessionController({
   function expire() {
     if (!state.session || !state.sessionStats) { stopTimer(); return; }
     stopTimer();
+    // A board the clock cut short still has its graded pairs: they were
+    // answered, so they are recorded. The pairs that were never resolved stay
+    // pending and are never written.
+    flushMatchRecords();
     state.view = 'learn';
     const pendingWords = state.session.reduce((total, turn) => total + (turn.match
       ? turn.pairs.filter(pair => !pair.resolved).length
@@ -110,8 +119,21 @@ export function createSessionController({
       meanings: shuffle(turn.pairs.map(pair => ({ id: pair.vocab.id, text: maskAnswerInPrompt(pair.vocab.meaning, pair.vocab.word) }))),
       selectedWord: null,
       selectedMeaning: null,
-      wrongSeq: 0,
-      wrongAt: null
+      // The miss counter continues where the board left off. A board that is
+      // rebuilt (the CEFR filter changed under it) keeps the pairs it has
+      // already graded, and a new miss must not take a sequence number one
+      // of them already has: two pairs with the same sequence would be
+      // flushed in the wrong order.
+      wrongSeq: turn.pairs.reduce((max, pair) => (
+        Number.isInteger(pair.missSeq) && pair.missSeq > max ? pair.missSeq : max
+      ), 0),
+      wrongAt: null,
+      // The board's graded pairs, waiting to be written. The summary promises
+      // the missed words "in the order they were missed", and the learner does
+      // not resolve the pairs in that order: a wrong claim can come first and
+      // its pair can be resolved last. The records are therefore buffered and
+      // written in miss order when the board ends.
+      records: []
     };
   }
 
@@ -129,7 +151,16 @@ export function createSessionController({
     return matchState;
   }
 
+  // The board is gone: the turn was rebuilt, the session was cleared, or the
+  // next turn started.
+  //
+  // The pairs that were GRADED keep their record. They were answered, their
+  // progress was updated, and a word that was graded and then lost with the
+  // board must still be in the missed list - otherwise it cannot enter the
+  // re-practice session, and it cannot be graded again to make up for it.
+  // The pairs that were never resolved stay pending and are never written.
   function clearMatch() {
+    flushMatchRecords();
     matchState = null;
   }
 
@@ -142,10 +173,53 @@ export function createSessionController({
     pair.progress = updated;
     pair.resolved = true;
     actions.noteProgressChange();
+    // A matching turn grades one pair at a time, and each pair is a word the
+    // learner can miss. The record is what lets the summary name the words
+    // that were missed on the board, and offer to ask them again.
+    //
+    // The record is BUFFERED, not written: the board's words are listed in
+    // the order the learner missed them, and the learner resolves the pairs
+    // in whatever order the board lets them. The buffer is flushed in miss
+    // order when the board ends, so the order the learner saw is the order
+    // the summary lists and the review session asks.
+    if (matchState) {
+      matchState.records.push({
+        result: {
+          id: pair.vocab.id,
+          word: pair.vocab.word,
+          meaning: pair.vocab.meaning,
+          pos: pair.vocab.pos,
+          exercise: EXERCISE_TYPES.MATCH,
+          correct
+        },
+        // The sequence of the claim that missed this pair. A pair that was
+        // never missed keeps its resolution order, after the missed ones.
+        missSeq: Number.isInteger(pair.missSeq) ? pair.missSeq : null,
+        order: matchState.records.length
+      });
+    }
+
     const stats = state.sessionStats;
     stats.completedTurns = (stats.completedTurns || 0) + 1;
     if (correct) stats.correct += 1; else stats.wrong += 1;
     if (state.skippedIds.has(id)) state.skippedIds.delete(id);
+  }
+
+  // Writes the board's graded pairs, in the order the learner missed them.
+  //
+  // A pair that was claimed wrongly is listed first, in the order of the
+  // claims; a pair that was never missed keeps its resolution order and
+  // follows them. Every graded pair is written exactly once, and a pair the
+  // clock cut short is never written: it is pending, not wrong.
+  function flushMatchRecords() {
+    if (!matchState) return;
+    const records = matchState.records;
+    matchState.records = [];
+    records
+      .slice()
+      .sort((a, b) => (a.missSeq ?? Number.MAX_SAFE_INTEGER) - (b.missSeq ?? Number.MAX_SAFE_INTEGER)
+        || a.order - b.order)
+      .forEach(entry => recordPairOutcome(entry.result));
   }
 
   // Only a completed attempt reaches this function: applyMatchSelection has already decided that the click
@@ -164,6 +238,8 @@ export function createSessionController({
       if (streakCountsAnswer({ firstPass: resolvedCorrectly, correct: resolvedCorrectly })) actions.updateStreak();
       actions.persist();
       if (pairs.every(pair => pair.resolved)) {
+        // The board is finished: its pairs are written in miss order.
+        flushMatchRecords();
         state.answered = true;
         state.answerResult = {
           match: true,
@@ -179,6 +255,10 @@ export function createSessionController({
     // missed. The word that owns the meaning tile made no claim and keeps its own first pass untouched.
     wordPair.missed = true;
     matchState.wrongSeq += 1;
+    // The FIRST claim that missed this pair fixes its place in the order. A
+    // second wrong claim on the same word does not move it: the learner
+    // missed it once, and the summary lists it once.
+    if (!Number.isInteger(wordPair.missSeq)) wordPair.missSeq = matchState.wrongSeq;
     matchState.wrongAt = { word: attempt.wordId, meaning: attempt.meaningId, seq: matchState.wrongSeq };
     actions.renderCard(container);
   }

@@ -79,7 +79,7 @@ function card(id, extra = {}) {
 function harness({ session = null, sessionStats = null } = {}) {
   const clock = fakeClock();
   const timers = fakeTimers();
-  const calls = { showTime: [], finish: [], renderCard: [], updateStreak: 0, persist: 0 };
+  const calls = { showTime: [], finish: [], renderCard: [], updateStreak: 0, persist: 0, recorded: [] };
   const state = {
     session,
     sessionStats,
@@ -97,7 +97,8 @@ function harness({ session = null, sessionStats = null } = {}) {
     renderCard: container => calls.renderCard.push(container),
     updateStreak: () => { calls.updateStreak += 1; },
     persist: () => { calls.persist += 1; },
-    noteProgressChange: () => { calls.noteProgressChange = (calls.noteProgressChange || 0) + 1; }
+    noteProgressChange: () => { calls.noteProgressChange = (calls.noteProgressChange || 0) + 1; },
+    recordTurnResult: result => { calls.recorded.push(result); }
   };
   const ctl = createSessionController({ state, actions, clock: clock.now, timers });
   return { ctl, state, calls, clock, timers };
@@ -322,6 +323,53 @@ test('a correct pair is graded once: progress, stats, persistence and streak all
   assert.equal(state.skippedIds.has('a'), false, 'a skipped card that was answered leaves the skipped list');
   assert.equal(calls.renderCard.at(-1), container, 'the resolution renders into the same card');
   assert.equal(state.answered, false, 'one pair of two: the turn is not finished');
+  // The graded pair is recorded so the summary can name the words the
+  // learner missed on the board. The board's records are written when the
+  // board ends, so the words are listed in the order they were missed and
+  // not in the order the pairs were resolved.
+  assert.equal(calls.recorded.length, 0, 'the board is not finished, so nothing is written yet');
+  ctl.choose('word', 'b', container);
+  ctl.choose('meaning', 'b', container);
+  assert.equal(calls.recorded.length, 2, 'the board writes its graded pairs when it ends');
+  assert.deepEqual(calls.recorded[0], {
+    id: 'a', word: 'apple', meaning: 'quả táo', pos: undefined, exercise: 'match', correct: true
+  });
+});
+
+test('the board writes its pairs in the order the learner missed them', () => {
+  // The learner claims "a" against the wrong meaning, then claims "b"
+  // against the wrong meaning, and resolves "b" first. The board must write
+  // the misses in the order they happened, not the order they were resolved.
+  const turn = matchTurn(['a', 'b']);
+  const { ctl, calls } = harness({ session: [turn], sessionStats: stats({ total: 2 }) });
+  ctl.startTurn(turn, false);
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'b', {});   // "a" is claimed wrongly
+  ctl.choose('word', 'b', {});
+  ctl.choose('meaning', 'a', {});   // "b" is claimed wrongly
+  ctl.choose('word', 'b', {});
+  ctl.choose('meaning', 'b', {});   // "b" is resolved first
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'a', {});   // "a" is resolved last
+  assert.deepEqual(calls.recorded.map(entry => entry.id), ['a', 'b'],
+    'the words are written in the order they were missed');
+  assert.deepEqual(calls.recorded.map(entry => entry.correct), [false, false],
+    'both claims were wrong');
+});
+
+test('a board the clock cut short writes the pairs it graded and drops the pending ones', () => {
+  const turn = matchTurn(['a', 'b']);
+  const stat = stats({ total: 2 });
+  const { ctl, calls, timers, clock } = harness({ session: [turn], sessionStats: stat });
+  ctl.startTurn(turn, false);
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'a', {});   // "a" is resolved
+  ctl.startTimer(60);
+  clock.t += 61_000;               // the clock runs out with "b" still open
+  timers.fire();
+  assert.deepEqual(calls.recorded.map(entry => entry.id), ['a'],
+    'the graded pair is written; the pending one is not');
+  assert.equal(calls.finish.length, 1, 'the session ends');
 });
 
 test('a wrong claim flashes the pair and leaves both pairs open', () => {
@@ -491,4 +539,61 @@ test('createApp no longer owns the countdown or the board, and hands them to the
   assert.match(flow, /const sessionCtl = createSessionController\(\{/);
   assert.match(flow, /showTime: \(seconds, timeLimit\) => updateTimerDom\(seconds, timeLimit\)/);
   assert.match(flow, /renderCard: container => actions\.renderFlashcard\(container\)/);
+});
+
+test('a board that is rebuilt keeps the pairs it graded', () => {
+  // The CEFR filter changed under a half-solved board: the board is cleared
+  // and built again. The pair that was graded was answered - its progress
+  // was updated - so it must still be written. A word that was graded and
+  // then lost with the board would vanish from the missed list, and it
+  // cannot be graded again to make up for it.
+  const turn = matchTurn(['a', 'b']);
+  const { ctl, calls } = harness({ session: [turn], sessionStats: stats({ total: 2 }) });
+  ctl.startTurn(turn, false);
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'b', {});   // "a" is claimed wrongly
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'a', {});   // "a" is resolved, and graded wrong
+  assert.deepEqual(calls.recorded, [], 'the board has not ended, so nothing is written yet');
+
+  // The board is cleared and built again for the same turn.
+  ctl.clearMatch();
+  assert.deepEqual(calls.recorded.map(entry => entry.id), ['a'],
+    'the graded pair is written when the board goes, so it is not lost');
+  assert.deepEqual(calls.recorded.map(entry => entry.correct), [false]);
+});
+
+test('a rebuilt board does not write a pair twice', () => {
+  const turn = matchTurn(['a', 'b']);
+  const { ctl, calls } = harness({ session: [turn], sessionStats: stats({ total: 2 }) });
+  ctl.startTurn(turn, false);
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'b', {});   // "a" is claimed wrongly
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'a', {});   // "a" is resolved, and graded wrong
+  ctl.clearMatch();
+  ctl.startTurn(turn, false);
+  ctl.clearMatch();
+  assert.deepEqual(calls.recorded.map(entry => entry.id), ['a'], 'the pair is written once');
+});
+
+test('the miss counter continues across a rebuilt board', () => {
+  // "a" is missed before the rebuild, "b" after it. Both must not take the
+  // same sequence number, or the flush can order them the wrong way.
+  const turn = matchTurn(['a', 'b']);
+  const { ctl, calls } = harness({ session: [turn], sessionStats: stats({ total: 2 }) });
+  ctl.startTurn(turn, false);
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'b', {});   // "a" is claimed wrongly
+  ctl.clearMatch();                 // the CEFR filter changed under the board
+  ctl.startTurn(turn, false);       // the board is built again
+  ctl.choose('word', 'b', {});
+  ctl.choose('meaning', 'a', {});   // "b" is claimed wrongly
+  ctl.choose('word', 'b', {});
+  ctl.choose('meaning', 'b', {});   // "b" is resolved first
+  ctl.choose('word', 'a', {});
+  ctl.choose('meaning', 'a', {});   // "a" is resolved last
+  const written = calls.recorded.map(entry => entry.id);
+  assert.deepEqual(written, ['a', 'b'], 'the words are written in the order they were missed');
+  assert.equal(new Set(written).size, written.length, 'no word is written twice');
 });

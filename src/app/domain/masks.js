@@ -334,13 +334,70 @@ export function generateQuestion(item, vocabulary, modeHint = null) {
     answer: forMode === MODES.RECOGNITION || forMode === MODES.FILL_VI || forMode === MODES.FLASHCARD ? entry.meaning : entry.word,
     aliases, unavailable: true, unavailableReason: reason
   });
+  // The modes this word can be asked in. The conditions are the generator's
+  // own: the rotation must not ask a question the generator would refuse
+  // (a gloss that is the answer, a word that cannot be typed, a recognition
+  // question with no distractor to offer, a word with no example sentence).
+  //
+  // EVERY mode is answered here. A mode this function does not know about is
+  // reported as impossible, and a mode that is reported as impossible is
+  // dropped from the rotation: the cloze question was missing from this
+  // list for a while, and the words that carry an example sentence were
+  // never asked a cloze question again.
+  const modePossible = (candidate) => {
+    if (candidate === MODES.RECOGNITION) return !degenerateGloss && distractors(vocabulary, entry, 'meaning').length > 0;
+    if (candidate === MODES.RECALL) return usableGloss && distractors(vocabulary, entry, 'word').length > 0;
+    if (candidate === MODES.SPELLING) return isTypableHeadword(entry.word) && usableGloss;
+    if (candidate === MODES.CLOZE) return Boolean(cloze);
+    if (candidate === MODES.FILL_VI) return !glossSegmentEqualsWord(entry) && Boolean(String(entry.meaning || '').trim());
+    if (candidate === MODES.FLASHCARD) return true;
+    return false;
+  };
   let mode = Object.values(MODES).includes(modeHint) ? modeHint
     : exerciseHint && EXERCISE_TO_MODE[exerciseHint] ? EXERCISE_TO_MODE[exerciseHint] : null;
+  // The exercise the rotation chose, when the rotation chose one. The
+  // exercise a question carries is the exercise it was asked in, and the
+  // rotation names one of its own.
+  let plannedExercise = null;
   if (!mode) {
-    // The classic rotation is kept for the sessions that do not use the
-    // mixed-exercise planner, so their verified behaviour does not change.
-    const choices = cloze ? [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING, MODES.CLOZE] : [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING];
-    mode = choices[(progress.correctCount + progress.wrongCount) % choices.length];
+    // The exercises this word may be asked in, when the plan named them: the
+    // re-practice session names the exercises the learner has switched on,
+    // so the rotation cannot ask an exercise that is switched off.
+    //
+    // The plan also names the exercise for a word whose own exercise can no
+    // longer be used, so the rotation never has to work out which exercise
+    // to skip: a word that was missed in an exercise that is gone is asked in
+    // the exercise the plan chose, and that exercise is a different one.
+    const candidates = [];
+    for (const type of Array.isArray(item.allowedExercises) ? item.allowedExercises : []) {
+      const candidateMode = EXERCISE_TO_MODE[type];
+      if (!candidateMode) continue;
+      // Two exercise types can share a mode (`mc4` asks through the
+      // recognition path), and the mode is what the rotation counts.
+      if (candidates.some(entry => entry.mode === candidateMode)) continue;
+      candidates.push({ mode: candidateMode, exercise: type });
+    }
+    if (!candidates.length) {
+      // The classic rotation is kept for the sessions that do not use the
+      // mixed-exercise planner: the same question types, in the same order.
+      const choices = cloze ? [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING, MODES.CLOZE] : [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING];
+      for (const choice of choices) candidates.push({ mode: choice, exercise: MODE_TO_EXERCISE[choice] });
+    }
+    // A rotation that picks a question the generator cannot build is not a
+    // rotation: the generator falls back to another mode, so the turn asked
+    // is not the turn the rotation chose, and the count of each exercise in
+    // the summary is off by one. The modes that cannot be built are left
+    // out of the rotation, so it rotates over the questions this word can
+    // actually be asked in.
+    //
+    // When NO mode can be built the list is kept as it is: the generator
+    // knows how to fall back from there, and an empty list has no rotation
+    // at all.
+    const buildable = candidates.filter(entry => modePossible(entry.mode));
+    const pool = buildable.length ? buildable : candidates;
+    const chosen = pool[(progress.correctCount + progress.wrongCount) % pool.length];
+    mode = chosen.mode;
+    plannedExercise = chosen.exercise;
   }
   if (mode === MODES.CLOZE && !cloze) {
     // No recorded example at all keeps the documented recognition fallback.
@@ -371,7 +428,15 @@ export function generateQuestion(item, vocabulary, modeHint = null) {
   }
   // A planned turn keeps its own exercise identity (`mc4` generates through
   // the recognition path but is still an `mc4` turn for counts and labels).
-  const base = { id: entry.id, exercise: exerciseHint || MODE_TO_EXERCISE[mode] };
+  //
+  // The identity is kept only while the question IS that exercise. A turn the
+  // generator had to fall back from - a spelling question for a headword
+  // that cannot be typed, a recall question for a gloss that is the answer -
+  // is a different question, and calling it the exercise the plan named
+  // would count a turn in the breakdown of an exercise it was not asked in.
+  const planned = plannedExercise && EXERCISE_TO_MODE[plannedExercise] === mode
+    ? plannedExercise : MODE_TO_EXERCISE[mode];
+  const base = { id: entry.id, exercise: exerciseHint || planned };
 
   if (mode === MODES.RECOGNITION) {
     // Option glosses are masked with the *prompt* word: the correct gloss

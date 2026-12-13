@@ -100,6 +100,8 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Đã chuyển sang chỉ từ vựng: phiên cụm từ đang mở đã kết thúc, tiến độ cụm từ vẫn được giữ.': 'Switched to words only: the open phrase session ended and phrase progress is kept.',
   'Cấu hình đang là “Chỉ từ vựng” nên kho cụm từ không vào phiên học. Đổi lại thành “Từ + cụm từ” trong mục Học nếu bạn muốn luyện cụm từ.': 'The configuration is “Words only”, so the phrase bank never enters a study session. Switch back to “Words + phrases” under Study to practise phrases.',
   'Các từ yêu thích của bạn đều nằm ngoài mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.': 'All your favourite words are outside the selected CEFR levels. Re-enable their levels under Study.',
+  'Không có từ nào để ôn lại trong phiên vừa rồi.': 'There are no words to review from the last session.',
+  'Các từ bạn vừa trả lời sai không còn nằm trong mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.': 'The words you answered incorrectly are no longer in the selected CEFR levels. Re-enable their levels under Study.',
   'Nhanh 10 từ': 'Quick 10 words',
   'Một phiên ngắn để bắt đầu.': 'A short session to get started.',
   'Phiên vừa phải cho một lượt ôn.': 'A moderate review session.',
@@ -333,6 +335,12 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Dữ liệu trên máy vừa được thay đổi ở một tab khác; chưa ghi gì. Hãy đóng tab kia rồi nhập lại.': 'The data on this device was just changed in another tab; nothing was written. Close that tab, then import again.',
   'Không thể lưu dữ liệu vừa nhập và việc khôi phục có thể chưa hoàn tất; dữ liệu trên máy có thể chưa nhất quán.': 'Could not save the imported data and the rollback may be incomplete; data on this device may be inconsistent.',
   'Xóa toàn bộ tiến độ flashcard, yêu thích, chuỗi ngày và lịch sử học trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.': 'Delete all flashcard progress, favorites, streak, and study history on this device? Separately stored exam practice history, if any, will not be deleted.',
+  // The reset confirmation names everything the reset touches, including the
+  // hard-word list and the phrase progress, so the learner knows what is
+  // about to be deleted. The native confirm dialog is outside the app root,
+  // so the module's localizer never reaches it: the message is translated
+  // where it is written.
+  'Xóa toàn bộ tiến độ flashcard, tiến độ cụm từ, yêu thích, chuỗi ngày, lịch sử học và danh sách từ khó trên thiết bị này? Lịch sử luyện đề đã lưu riêng (nếu có) sẽ không bị xóa.': 'Delete all flashcard progress, phrase progress, favorites, streak, study history and hard-word list on this device? Separately stored exam practice history, if any, will not be deleted.',
   'Không thể xóa dữ liệu trên thiết bị này; dữ liệu cũ vẫn có thể còn trong bộ nhớ trình duyệt.': 'Could not delete data on this device; some previous data may remain in browser storage.',
   'Import thất bại:': 'Import failed:',
   'Tệp sao lưu phải là một đối tượng JSON.': 'The backup file must contain a JSON object.',
@@ -366,6 +374,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Ôn đến hạn': 'Due review',
   'Phiên nhanh': 'Quick session',
   'Học cấp tốc': 'Study sprint',
+  'Ôn lại từ sai': 'Review missed words',
   'Phiên học': 'Study session',
   'Ví dụ': 'Example',
   'lật': 'reveal',
@@ -461,6 +470,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Không có từ nào thuộc nhóm đang bật': 'No words belong to the enabled groups',
   'Không có từ nào thuộc nhóm đang bật. Hãy bật thêm nhóm từ hoặc đổi trọng tâm.': 'No words belong to the enabled groups. Turn on another group or change the focus.',
   'Dạng bài đang bật chưa có dữ liệu phù hợp với các từ đã chọn. Hãy bật thêm một dạng bài khác.': 'The enabled exercises have no matching data for these words. Turn on another exercise type.',
+  'Dạng bài đang bật không hợp với các từ này. Hãy bật thêm một dạng bài khác.': 'The enabled exercises do not fit these words. Turn on another exercise type.',
   'Chưa có từ khó nào được đánh dấu. Hãy đánh dấu từ bằng biểu tượng cờ trong phiên học.': 'No hard words are marked yet. Mark a word with the flag button during a session.',
   'Hãy bật thêm nhóm từ hoặc đổi trọng tâm.': 'Enable another group or choose a different focus.',
   'Ứng dụng không tự chọn một nhóm khác thay bạn.': 'The app will not pick another group for you.',
@@ -917,7 +927,8 @@ export const AVAILABILITY_REASON_LABELS = Object.freeze({
     'not-typable': 'từ không gõ được',
     'no-cloze-example': 'thiếu câu ví dụ',
     'no-board-space': 'hết chỗ cho bảng nối cặp',
-    'duplicate-board-pair': 'nghĩa trùng với một thẻ trong bảng nối cặp'
+    'duplicate-board-pair': 'nghĩa trùng với một thẻ trong bảng nối cặp',
+    'no-exercise-enabled': 'không có dạng bài nào được bật'
   },
   en: {
     'no-meaning': 'no gloss',
@@ -928,7 +939,8 @@ export const AVAILABILITY_REASON_LABELS = Object.freeze({
     'not-typable': 'the headword cannot be typed',
     'no-cloze-example': 'no example sentence',
     'no-board-space': 'no matching-board space left',
-    'duplicate-board-pair': 'the gloss duplicates a tile on the matching board'
+    'duplicate-board-pair': 'the gloss duplicates a tile on the matching board',
+    'no-exercise-enabled': 'no exercise type is switched on'
   }
 });
 
@@ -975,6 +987,82 @@ export function acceptsShortcutKey(event) {
 export function pluralCount(count, singular, plural) {
   const value = Number(count);
   return `${count} ${value === 1 ? singular : plural}`;
+}
+
+// The words a re-practice request asked for that the pool could not serve.
+//
+// A review session asks for named words. A word that left the CEFR pool, or
+// lost its stored record, cannot be asked - and a session that is quietly
+// shorter than the request reads as a bug, not as a filter. The count is
+// therefore reported, in the learner's language, both where the review
+// session starts and where it ends. The notice is empty when nothing was
+// left out, so a caller can render it unconditionally.
+export function reviewOmittedNotice(count, language = 'vi') {
+  const total = Math.floor(Number(count));
+  if (!Number.isFinite(total) || total <= 0) return '';
+  if (language === 'en') {
+    const number = formatCount(total, 'en');
+    return `${number} of the words you asked to review ${total === 1 ? 'is' : 'are'} no longer in the selected CEFR levels and did not enter this session.`;
+  }
+  return `${formatCount(total, 'vi')} từ đã yêu cầu ôn lại không còn nằm trong mức CEFR đang chọn nên không vào phiên này.`;
+}
+
+// The words of a re-practice session that could not be asked in the exercise
+// the learner missed them in.
+//
+// A word is asked again in the exercise it was failed in, so the learner
+// practises the thing they actually got wrong. That exercise can be
+// unavailable - it may have been switched off, or the word may no longer be
+// buildable in it. The word is still asked, in another exercise, and the
+// learner is told that it happened: a session that quietly asks a word in a
+// different way than the summary said it would is the kind of quiet that
+// erodes trust in the rest of the report.
+export function reviewExerciseNotice(count, language = 'vi') {
+  const total = Math.floor(Number(count));
+  if (!Number.isFinite(total) || total <= 0) return '';
+  if (language === 'en') {
+    const number = formatCount(total, 'en');
+    return `${number} of the words you asked to review ${total === 1 ? 'is' : 'are'} asked again in a different exercise, because the one you missed is no longer available.`;
+  }
+  return `${formatCount(total, 'vi')} từ được hỏi lại bằng dạng bài khác vì dạng bài bạn đã sai không còn dùng được.`;
+}
+
+// The words of a re-practice session that could not be asked AT ALL.
+//
+// A word is left out when no exercise the learner has switched on can be
+// built for it. The word is not asked in a different exercise: there is no
+// different exercise to ask it in. That is a different thing from the two
+// notices above - a word that left the CEFR levels is not in the pool, and a
+// word asked in another exercise IS in the session - so it gets its own
+// sentence, and the learner hears about it when the session starts, not only
+// when they read the summary at the end.
+export function reviewDroppedNotice(count, language = 'vi') {
+  const total = Math.floor(Number(count));
+  if (!Number.isFinite(total) || total <= 0) return '';
+  if (language === 'en') {
+    const number = formatCount(total, 'en');
+    return `${number} of the words you asked to review ${total === 1 ? 'is' : 'are'} not asked at all, because no exercise you have switched on can be built for ${total === 1 ? 'it' : 'them'}.`;
+  }
+  return `${formatCount(total, 'vi')} từ đã yêu cầu ôn lại không được hỏi vì không có dạng bài nào đang bật có dữ liệu phù hợp cho từ đó.`;
+}
+
+// All the notices of a re-practice session, in ONE message.
+//
+// The interface shows one toast at a time: a second toast replaces the first.
+// Two separate notices therefore meant that a request which both left a word
+// out AND changed another word's exercise showed only the second one, and
+// the learner never heard about the word that was left out. The notices are
+// combined here, so one toast carries all of them, and the counts survive
+// into the summary either way.
+export function reviewStartNotice(omitted = 0, degraded = 0, language = 'vi', dropped = 0) {
+  const parts = [];
+  const omission = reviewOmittedNotice(omitted, language);
+  if (omission) parts.push(omission);
+  const exercise = reviewExerciseNotice(degraded, language);
+  if (exercise) parts.push(exercise);
+  const leftOut = reviewDroppedNotice(dropped, language);
+  if (leftOut) parts.push(leftOut);
+  return parts.join(' ');
 }
 
 // Interface strings repeat: every render rewrites the same labels, so the lookup is memoised. The
