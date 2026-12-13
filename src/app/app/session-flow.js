@@ -20,9 +20,9 @@ import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, has
 import { EXERCISE_ORDER, EXERCISE_TYPES } from '../domain/study-config.js';
 import { buildExercisePlan, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
 import { availabilityReport } from '../domain/availability-report.js';
-import { SESSION_REVIEW_MODE, recordTurnResult } from '../domain/session-results.js';
+import { SESSION_REVIEW_MODE, exerciseBreakdown, recordTurnResult } from '../domain/session-results.js';
 import { calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadges } from '../domain/timer-and-progress.js';
-import { translateUiText, reviewExerciseNotice, reviewOmittedNotice } from '../i18n/english-ui.js';
+import { translateUiText, reviewStartNotice } from '../i18n/english-ui.js';
 import { saveHistory } from '../storage/learner-data.js';
 import { saveSeenBadges } from '../storage/study-settings.js';
 import { launchConfetti } from '../ui/confetti.js';
@@ -288,12 +288,17 @@ export function createSessionFlow({ state, derived, actions }) {
     // quietly shorter than the request reads as a bug rather than as a
     // filter. The count is reported when the session starts and again in the
     // summary, where it stays readable after the toast is gone.
-    if (plan.omitted > 0) actions.toast(reviewOmittedNotice(plan.omitted, state.language));
     // The words that could not be asked in the exercise they were missed in.
     // They are still asked, in another exercise: the learner asked for the
     // word, and a word asked in a different exercise is better than a word
     // silently asked in a different one.
-    if (plan.degraded.length) actions.toast(reviewExerciseNotice(plan.degraded.length, state.language));
+    //
+    // BOTH notices go into ONE toast. The interface shows a single toast at a
+    // time, so two toasts meant the second one replaced the first, and a
+    // request that both left a word out and changed another word's exercise
+    // told the learner about the exercise and not about the word.
+    const startNotice = reviewStartNotice(plan.omitted, plan.degraded.length, state.language);
+    if (startNotice) actions.toast(startNotice);
     // How many words each exercise asked, so the summary can break the
     // session down the way the priority session's summary does.
     const exerciseCounts = {};
@@ -620,8 +625,19 @@ export function createSessionFlow({ state, derived, actions }) {
     // A perfect session of at least five graded words is a real milestone; a
     // single answer or a reopened summary is not.
     if (!expired && total >= 5 && accuracy === 100) launchConfetti();
+    // The exercise breakdown of a re-practice session is counted from the
+    // recorded turns, not from the plan. The plan can only name the exercise
+    // of the words it asked in the exercise they were missed in; the words
+    // that fell back to the classic rotation are asked in an exercise the
+    // plan could not name, so counting the plan would leave them out of the
+    // report and the report would say the session asked fewer words than it
+    // did. The other sessions keep the counts of their plan.
+    const exerciseCounts = state.sessionStats.mode === SESSION_REVIEW_MODE
+      ? exerciseBreakdown(state.sessionStats.results)
+      : state.sessionStats.exerciseCounts;
     state.sessionSummary = {
       ...state.sessionStats,
+      exerciseCounts,
       accuracy,
       duration,
       unanswered,

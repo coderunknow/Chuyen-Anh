@@ -39,6 +39,15 @@ for every word.
 - **The summary stays when the re-practice request is refused**, so a word
   that left the CEFR filter in another tab can be asked again once the
   filter is restored.
+- **A word whose exercise can no longer be used is asked in a different
+  exercise**, the way the report says: the re-practice session names the
+  alternative instead of leaving it to the rotation, which could ask the
+  word in the very exercise it was missed in.
+- **Both notices of a re-practice session reach the learner**: the words
+  left out of the pool and the words asked in another exercise are reported
+  together, because the interface shows one notice at a time.
+- **The exercise breakdown counts every word the session asked**, including
+  the words that fell back to the rotation.
 
 ## Unreleased — the re-practice session says what it could not serve, and it has a name
 

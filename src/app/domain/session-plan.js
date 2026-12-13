@@ -4,6 +4,7 @@ import { EXERCISE_TO_MODE } from './masks.js';
 import { SESSION_REVIEW_MODE } from './session-results.js';
 import { isDue, shuffle } from './scheduler.js';
 import { exerciseAvailability } from './study-plan.js';
+import { EXERCISE_ORDER, EXERCISE_TYPES } from './study-config.js';
 
 export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due', favorites = new Set(), reviewIds = null, now = Date.now() } = {}) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
@@ -140,6 +141,29 @@ export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due'
 // A word missed on a matching board is not degraded. A board asks four words
 // at once, so one word can never be asked again as a board; such a word is
 // asked in the classic rotation, which is what it was asked before.
+// An exercise a word can be asked in, that is NOT the one it was missed in.
+//
+// The re-practice session promises that a word whose exercise can no longer
+// be used is asked in a DIFFERENT exercise. Leaving the choice to the
+// classic rotation does not keep that promise: the rotation can land on the
+// very exercise the word was missed in (a spelling word is asked as a
+// spelling question again), and the learner is asked the same question twice
+// while the report says it changed.
+//
+// The alternative is named here, so it is a real choice: an exercise the
+// learner has switched on, that the word can be built in. A matching board
+// is not one of them - a board needs four words, and this session asks one
+// word at a time.
+function alternativeExercise(missedType, item, vocabulary, enabled) {
+  for (const type of EXERCISE_ORDER) {
+    if (type === missedType || type === EXERCISE_TYPES.MATCH) continue;
+    if (enabled !== null && enabled[type] !== true) continue;
+    if (!exerciseAvailability(type, item, vocabulary)) continue;
+    return type;
+  }
+  return null;
+}
+
 export function planReviewSession(vocabulary, progressMap, requestedIds, options = {}) {
   const requested = [...new Set((Array.isArray(requestedIds) ? requestedIds : [])
     .filter(id => typeof id === 'string' && id))];
@@ -174,6 +198,17 @@ export function planReviewSession(vocabulary, progressMap, requestedIds, options
     // longer be built in.
     if ((enabled !== null && enabled[type] !== true)
       || !exerciseAvailability(type, item, vocabulary)) {
+      // The word is asked in another exercise, and the report says so. The
+      // alternative is named here when one can be built; when none can, the
+      // rotation is told to skip the exercise the word was missed in, so the
+      // word is still asked in a different exercise.
+      const alternative = alternativeExercise(type, item, vocabulary, enabled);
+      if (alternative) {
+        item.exercise = alternative;
+        item.exercisePlanned = true;
+      } else {
+        item.exerciseAvoid = type;
+      }
       degraded.push(id);
       continue;
     }

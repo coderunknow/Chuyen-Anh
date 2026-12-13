@@ -340,7 +340,18 @@ export function generateQuestion(item, vocabulary, modeHint = null) {
     // The classic rotation is kept for the sessions that do not use the
     // mixed-exercise planner, so their verified behaviour does not change.
     const choices = cloze ? [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING, MODES.CLOZE] : [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING];
-    mode = choices[(progress.correctCount + progress.wrongCount) % choices.length];
+    // A word whose exercise can no longer be used must not be asked in that
+    // exercise again: the rotation skips the mode that would ask it there.
+    // Without this the word is asked exactly the way it was missed, while the
+    // report says the exercise changed.
+    const avoid = item.exerciseAvoid && EXERCISE_TO_MODE[item.exerciseAvoid]
+      ? EXERCISE_TO_MODE[item.exerciseAvoid] : null;
+    if (avoid && choices.length > 1) {
+      const pool = choices.filter(choice => choice !== avoid);
+      mode = pool[(progress.correctCount + progress.wrongCount) % pool.length];
+    } else {
+      mode = choices[(progress.correctCount + progress.wrongCount) % choices.length];
+    }
   }
   if (mode === MODES.CLOZE && !cloze) {
     // No recorded example at all keeps the documented recognition fallback.

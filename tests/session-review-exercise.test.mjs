@@ -51,7 +51,10 @@ const PROGRESS = {
   w4: { id: 'w4', state: 'review', correctCount: 3, wrongCount: 0, nextReview: 1, interval: 5, ease: 2.5, difficulty: 0.3 }
 };
 
-function harness({ language = 'vi', exercises = { mc_en_vi: true, mc_vi_en: true, fill_en: true } } = {}) {
+function harness({ language = 'vi', exercises = { mc_en_vi: true, mc_vi_en: true, fill_en: true }, poolIds = null } = {}) {
+  // The pool the learner is asked from: a word that left the CEFR filter is
+  // not in it any more, and the re-practice request may still name it.
+  const pool = poolIds ? VOCAB.filter(entry => poolIds.includes(entry.id)) : VOCAB;
   const progress = ensureProgress({}, VOCAB);
   for (const [id, record] of Object.entries(PROGRESS)) progress[id] = { ...progress[id], ...record };
   const toasts = [];
@@ -90,9 +93,9 @@ function harness({ language = 'vi', exercises = { mc_en_vi: true, mc_vi_en: true
     persist: () => {},
     recordTelemetry: () => {},
     stats: () => ({ total: 0, eligible: 0, due: 0, new: 0, weak: 0, mastered: 0, accuracy: 0 }),
-    cefrDeck: () => VOCAB,
+    cefrDeck: () => pool,
     cefrEmptyMessage: () => '',
-    studyPoolIds: () => new Set(VOCAB.map(entry => entry.id)),
+    studyPoolIds: () => new Set(pool.map(entry => entry.id)),
     noteProgressChange: () => {}
   };
   const flow = createSessionFlow({
@@ -185,7 +188,44 @@ test('an exercise the learner switched off is not asked again', () => {
   assert.deepEqual(plan.sameExercise, []);
   assert.deepEqual(plan.degraded, ['w1'], 'the word is degraded, not dropped');
   assert.equal(plan.selected.length, 1, 'the word is still asked');
-  assert.equal(plan.selected[0].exercise, undefined, 'it is asked in the classic rotation');
+  assert.equal(plan.selected[0].exercise, 'mc_en_vi',
+    'it is asked in another exercise, not the one it was missed in');
+  assert.equal(plan.selected[0].exercisePlanned, true);
+});
+
+test('a degraded word is really asked in a different exercise', () => {
+  // The word was missed in a spelling question and the learner has switched
+  // that exercise off. The question on screen must be a different exercise:
+  // the classic rotation can land on the spelling question again, and the
+  // report says the exercise changed.
+  //
+  // w3 is asked a recall question by the classic rotation (1 + 0 = 1), so a
+  // word that is only asked "in another exercise" by the rotation would be
+  // asked in mc_vi_en. The planner names the exercise instead: one the
+  // learner has switched on and the word can be built in.
+  const h = harness({ exercises: { mc_en_vi: true, fill_en: false } });
+  h.flow.startReviewSession(['w3'], { w3: 'fill_en' });
+  assert.equal(h.state.session.length, 1);
+  assert.notEqual(h.state.question.exercise, 'fill_en',
+    'the word is not asked in the exercise it was missed in');
+  assert.equal(h.state.question.exercise, 'mc_en_vi',
+    'the word is asked in the exercise the planner named');
+});
+
+test('a word whose exercise cannot be built is asked in another exercise too', () => {
+  // A deck of one word has no distractor, so the recognition exercise cannot
+  // be built for it. The rotation must not ask it in that exercise again.
+  const alone = [VOCAB[0]];
+  const plan = planReviewSession(alone, PROGRESS, ['w1'], {
+    missedExercises: { w1: 'mc_en_vi' },
+    exercises: { mc_en_vi: true }
+  });
+  assert.deepEqual(plan.degraded, ['w1']);
+  assert.equal(plan.selected.length, 1, 'the word is still in the session');
+  assert.equal(plan.selected[0].exercise, undefined,
+    'no other exercise can be built for the word');
+  assert.equal(plan.selected[0].exerciseAvoid, 'mc_en_vi',
+    'the rotation is told to skip the exercise the word was missed in');
 });
 
 test('an exercise the word can no longer be built in degrades, and the word is still asked', () => {
@@ -250,4 +290,50 @@ test('the notice is written in the language the learner is reading', () => {
   assert.equal(reviewExerciseNotice(3, 'en'),
     '3 of the words you asked to review are asked again in a different exercise, because the one you missed is no longer available.');
   assert.match(reviewExerciseNotice(1, 'vi'), /^1 từ được hỏi lại bằng dạng bài khác/);
+});
+
+/* ----------------------------------------------------------- both notices at once */
+
+test('a request that omits a word and degrades another reports both in one toast', () => {
+  // The interface shows one toast at a time: a second toast replaces the
+  // first. Two separate notices meant the learner heard about the exercise
+  // and never heard about the word that was left out.
+  const h = harness({ exercises: { mc_en_vi: true, fill_en: false }, poolIds: ['w1', 'w2'] });
+  h.flow.startReviewSession(['w1', 'w3'], { w1: 'fill_en' });
+  assert.equal(h.toasts.length, 1, 'one toast carries both notices');
+  const message = h.toasts[0].message;
+  assert.match(message, /từ đã yêu cầu ôn lại/, 'the omission is reported');
+  assert.match(message, /dạng bài khác/, 'the change of exercise is reported');
+  assert.equal(h.state.sessionStats.reviewOmitted, 1);
+  assert.equal(h.state.sessionStats.reviewFallback, 1);
+});
+
+test('a request that only degrades reports one notice', () => {
+  const h = harness({ exercises: { mc_en_vi: true, fill_en: false } });
+  h.flow.startReviewSession(['w1'], { w1: 'fill_en' });
+  assert.equal(h.toasts.length, 1);
+  assert.match(h.toasts[0].message, /dạng bài khác/);
+  assert.doesNotMatch(h.toasts[0].message, /từ đã yêu cầu ôn lại/);
+});
+
+/* ------------------------------------------------------------- the breakdown */
+
+test('the exercise breakdown counts every word the session asked', () => {
+  // w1 has no recorded exercise, so it is asked by the classic rotation. The
+  // plan cannot name the exercise it gets, so the breakdown is counted from
+  // the turns that were actually asked.
+  const h = harness();
+  h.flow.startReviewSession(['w1']);
+  h.flow.handleAnswer(null, false);
+  h.flow.finishSession();
+  assert.deepEqual(h.state.sessionSummary.exerciseCounts, { mc_en_vi: 1 },
+    'the word the plan could not name is counted in the breakdown');
+});
+
+test('the breakdown counts a planned word in the exercise it was asked in', () => {
+  const h = harness();
+  h.flow.startReviewSession(['w2'], { w2: 'fill_en' });
+  h.flow.handleAnswer(null, true);
+  h.flow.finishSession();
+  assert.deepEqual(h.state.sessionSummary.exerciseCounts, { fill_en: 1 });
 });

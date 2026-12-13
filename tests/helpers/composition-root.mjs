@@ -79,18 +79,86 @@ export function balancedBlock(src, open) {
   return '';
 }
 
+// The property texts of an object literal, at the TOP level only.
+//
+// A nested object's properties belong to that object, not to this one, and a
+// value is not a property of its own. The text is split at the commas that
+// separate the top-level properties, and each part is one property.
+function topLevelProperties(blockSrc) {
+  const indexes = codeIndexes(blockSrc);
+  if (!indexes.length) return [];
+  const parts = [];
+  const first = blockSrc[indexes[0]];
+  if (first !== '{') {
+    // A fragment rather than a literal: split it at its top-level commas.
+    let start = 0;
+    let depth = 0;
+    for (const i of indexes) {
+      const ch = blockSrc[i];
+      if (ch === '{' || ch === '[' || ch === '(') { depth += 1; continue; }
+      if (ch === '}' || ch === ']' || ch === ')') { depth -= 1; continue; }
+      if (ch === ',' && depth === 0) { parts.push(blockSrc.slice(start, i)); start = i + 1; }
+    }
+    parts.push(blockSrc.slice(start));
+    return parts;
+  }
+  let depth = 0;
+  let start = null;
+  for (const i of indexes) {
+    const ch = blockSrc[i];
+    if (ch === '{' || ch === '[' || ch === '(') {
+      depth += 1;
+      if (depth === 1 && start === null) start = i + 1;
+      continue;
+    }
+    if (ch === '}' || ch === ']' || ch === ')') {
+      depth -= 1;
+      if (depth === 0 && start !== null) { parts.push(blockSrc.slice(start, i)); start = null; }
+      continue;
+    }
+    if (ch === ',' && depth === 1 && start !== null) {
+      parts.push(blockSrc.slice(start, i));
+      start = i + 1;
+    }
+  }
+  return parts;
+}
+
+// The text of a property, without the comments and the strings around it.
+//
+// A property is often introduced by a comment ("the re-practice session ...
+// it has to be returned"), and the comment is not part of the property.
+function codeText(text) {
+  return [...codeIndexes(text)].map(index => text[index]).join('');
+}
+
+// The key of one property text, or null when the property has no name of its
+// own (a spread, a computed key).
+function propertyKey(text) {
+  const trimmed = codeText(text).trim();
+  if (!trimmed || trimmed.startsWith('...')) return null;
+  // An accessor (`get session() {...}`, `set session(value) {...}`) names the
+  // property after the keyword: the composition root hands the views their
+  // state through getters, so these are ordinary keys.
+  const accessor = /^(?:get|set)\s+([A-Za-z_$][\w$]*)\s*\(/.exec(trimmed);
+  if (accessor) return accessor[1];
+  const match = /^([A-Za-z_$][\w$]*)\s*(:|\(|$)/.exec(trimmed);
+  return match ? match[1] : null;
+}
+
 // The keys of an object literal: `name`, `name: value` and `name()` methods.
+//
+// ONLY the direct keys of the literal count. A value is not a key: in
+// `{ renamed: startReviewSession }` the literal has ONE key, `renamed`, and
+// the audit that reads the returned names must not find `startReviewSession`
+// there — otherwise renaming a returned property would pass the very audit
+// that says the factory still returns it, and the wiring would break at the
+// click. The keys of a nested object are the nested object's own.
 export function objectKeys(blockSrc) {
   const keys = new Set();
-  for (const i of codeIndexes(blockSrc)) {
-    const prev = blockSrc[i - 1];
-    if (prev && !/[\s{,;(]/.test(prev)) continue;
-    const match = /^([A-Za-z_$][\w$]*)/.exec(blockSrc.slice(i, i + 80));
-    if (!match) continue;
-    const name = match[1];
-    let j = i + name.length;
-    while (j < blockSrc.length && /\s/.test(blockSrc[j])) j += 1;
-    if (':,})('.includes(blockSrc[j])) keys.add(name);
+  for (const property of topLevelProperties(blockSrc)) {
+    const key = propertyKey(property);
+    if (key) keys.add(key);
   }
   return keys;
 }
@@ -109,9 +177,10 @@ export function factoryBody(moduleFile, factoryName) {
 export function returnedNames(body) {
   const start = body.lastIndexOf('return {');
   if (start === -1) return [];
-  const block = body.slice(start);
-  const end = block.indexOf('};');
-  return [...objectKeys(end === -1 ? block : block.slice(0, end))];
+  // The whole literal, braces included: a `};` inside a nested object does
+  // not end the returned object.
+  const block = balancedBlock(body, body.indexOf('{', start));
+  return [...objectKeys(block)];
 }
 
 // How `main.js` creates a factory: the whole call's argument object.

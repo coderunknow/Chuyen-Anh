@@ -1024,6 +1024,23 @@ export function reviewExerciseNotice(count, language = 'vi') {
   return `${formatCount(total, 'vi')} từ được hỏi lại bằng dạng bài khác vì dạng bài bạn đã sai không còn dùng được.`;
 }
 
+// Both notices of a re-practice session, in ONE message.
+//
+// The interface shows one toast at a time: a second toast replaces the first.
+// Two separate notices therefore meant that a request which both left a word
+// out AND changed another word's exercise showed only the second one, and
+// the learner never heard about the word that was left out. The notices are
+// combined here, so one toast carries both, and the counts survive into the
+// summary either way.
+export function reviewStartNotice(omitted = 0, degraded = 0, language = 'vi') {
+  const parts = [];
+  const omission = reviewOmittedNotice(omitted, language);
+  if (omission) parts.push(omission);
+  const exercise = reviewExerciseNotice(degraded, language);
+  if (exercise) parts.push(exercise);
+  return parts.join(' ');
+}
+
 // Interface strings repeat: every render rewrites the same labels, so the lookup is memoised. The
 // cache is bounded (a Map used as an LRU) because the input is not always a fixed label - it can be
 // learner text in a message - and an unbounded cache would hold every distinct string for the

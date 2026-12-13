@@ -36,6 +36,7 @@ import {
   collectModules,
   factoryBody,
   inputKeys,
+  objectKeys,
   readModule,
   returnedNames,
   usedInputNames
@@ -103,4 +104,39 @@ test('the audit reaches the view that started it', () => {
   const learnView = readModule('app/learn-view.js');
   assert.ok(usedInputNames(learnView, 'actions').includes('startReviewSession'),
     'the summary view must call actions.startReviewSession');
+});
+
+/* ---------------------------------------------------------------- the scanner */
+
+test('the scanner reads the direct keys of an object, and nothing else', () => {
+  // A value is not a key. The audit that reads the returned names must not
+  // find a name in a value, or renaming a returned property would pass the
+  // audit that says the factory still returns it.
+  const keys = objectKeys('{ renamed: startReviewSession }');
+  assert.deepEqual([...keys], ['renamed'], 'the value is not a key');
+  assert.ok(!keys.has('startReviewSession'));
+
+  // A shorthand property IS a key: that is how the factories return them.
+  assert.deepEqual([...objectKeys('{ startReviewSession, other: 1 }')],
+    ['startReviewSession', 'other']);
+
+  // The keys of a nested object belong to the nested object.
+  assert.deepEqual([...objectKeys('{ actions: { toast: 1, render: 2 }, state: {} }')],
+    ['actions', 'state']);
+
+  // A comment before a property is not part of it.
+  assert.deepEqual([...objectKeys('{ // the name\n  startReviewSession }')],
+    ['startReviewSession']);
+
+  // An accessor names the property after the keyword.
+  assert.deepEqual([...objectKeys('{ get session() { return 1; } }')], ['session']);
+});
+
+test('a renamed returned property is caught by the audit', () => {
+  // The mutation the scanner has to catch: the factory still defines the
+  // function, but no longer returns it under the name the root destructures.
+  const body = factoryBody('app/session-flow.js', 'createSessionFlow');
+  const mutated = body.replace('    startReviewSession,', '    renamed: startReviewSession,');
+  assert.ok(!returnedNames(mutated).includes('startReviewSession'),
+    'the renamed property is not reported as the returned name');
 });

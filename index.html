@@ -3513,6 +3513,23 @@ export function reviewExerciseNotice(count, language = 'vi') {
   return `${formatCount(total, 'vi')} từ được hỏi lại bằng dạng bài khác vì dạng bài bạn đã sai không còn dùng được.`;
 }
 
+// Both notices of a re-practice session, in ONE message.
+//
+// The interface shows one toast at a time: a second toast replaces the first.
+// Two separate notices therefore meant that a request which both left a word
+// out AND changed another word's exercise showed only the second one, and
+// the learner never heard about the word that was left out. The notices are
+// combined here, so one toast carries both, and the counts survive into the
+// summary either way.
+export function reviewStartNotice(omitted = 0, degraded = 0, language = 'vi') {
+  const parts = [];
+  const omission = reviewOmittedNotice(omitted, language);
+  if (omission) parts.push(omission);
+  const exercise = reviewExerciseNotice(degraded, language);
+  if (exercise) parts.push(exercise);
+  return parts.join(' ');
+}
+
 // Interface strings repeat: every render rewrites the same labels, so the lookup is memoised. The
 // cache is bounded (a Map used as an LRU) because the input is not always a fixed label - it can be
 // learner text in a message - and an unbounded cache would hold every distinct string for the
@@ -4020,6 +4037,30 @@ export function missedExerciseMap(results) {
     map[entry.id] = exercise;
   }
   return map;
+}
+
+// How many words each exercise asked, counted from the recorded turns.
+//
+// The plan can only name the exercise of the words it planned. A re-practice
+// session also asks the words it could not plan - the ones with no recorded
+// exercise, which fall back to the classic rotation - and the plan cannot
+// name the exercise they get, because it is decided when the question is
+// generated. A breakdown counted from the plan therefore leaves those words
+// out of the report, and the report says the session asked fewer words than
+// it did.
+//
+// The recorded turns know: each one carries the exercise the question was
+// really asked in. Only first-pass turns are recorded, so a practice retry
+// and a consolidation turn are not counted again, and a word asked twice is
+// counted once.
+export function exerciseBreakdown(results) {
+  const counts = {};
+  for (const entry of Array.isArray(results) ? results : []) {
+    const exercise = String(entry?.exercise ?? '');
+    if (!exercise) continue;
+    counts[exercise] = (counts[exercise] || 0) + 1;
+  }
+  return counts;
 }
 
 // How many results to show in the summary.
@@ -4797,7 +4838,18 @@ export function generateQuestion(item, vocabulary, modeHint = null) {
     // The classic rotation is kept for the sessions that do not use the
     // mixed-exercise planner, so their verified behaviour does not change.
     const choices = cloze ? [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING, MODES.CLOZE] : [MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING];
-    mode = choices[(progress.correctCount + progress.wrongCount) % choices.length];
+    // A word whose exercise can no longer be used must not be asked in that
+    // exercise again: the rotation skips the mode that would ask it there.
+    // Without this the word is asked exactly the way it was missed, while the
+    // report says the exercise changed.
+    const avoid = item.exerciseAvoid && EXERCISE_TO_MODE[item.exerciseAvoid]
+      ? EXERCISE_TO_MODE[item.exerciseAvoid] : null;
+    if (avoid && choices.length > 1) {
+      const pool = choices.filter(choice => choice !== avoid);
+      mode = pool[(progress.correctCount + progress.wrongCount) % pool.length];
+    } else {
+      mode = choices[(progress.correctCount + progress.wrongCount) % choices.length];
+    }
   }
   if (mode === MODES.CLOZE && !cloze) {
     // No recorded example at all keeps the documented recognition fallback.
@@ -6171,6 +6223,29 @@ export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due'
 // A word missed on a matching board is not degraded. A board asks four words
 // at once, so one word can never be asked again as a board; such a word is
 // asked in the classic rotation, which is what it was asked before.
+// An exercise a word can be asked in, that is NOT the one it was missed in.
+//
+// The re-practice session promises that a word whose exercise can no longer
+// be used is asked in a DIFFERENT exercise. Leaving the choice to the
+// classic rotation does not keep that promise: the rotation can land on the
+// very exercise the word was missed in (a spelling word is asked as a
+// spelling question again), and the learner is asked the same question twice
+// while the report says it changed.
+//
+// The alternative is named here, so it is a real choice: an exercise the
+// learner has switched on, that the word can be built in. A matching board
+// is not one of them - a board needs four words, and this session asks one
+// word at a time.
+function alternativeExercise(missedType, item, vocabulary, enabled) {
+  for (const type of EXERCISE_ORDER) {
+    if (type === missedType || type === EXERCISE_TYPES.MATCH) continue;
+    if (enabled !== null && enabled[type] !== true) continue;
+    if (!exerciseAvailability(type, item, vocabulary)) continue;
+    return type;
+  }
+  return null;
+}
+
 export function planReviewSession(vocabulary, progressMap, requestedIds, options = {}) {
   const requested = [...new Set((Array.isArray(requestedIds) ? requestedIds : [])
     .filter(id => typeof id === 'string' && id))];
@@ -6205,6 +6280,17 @@ export function planReviewSession(vocabulary, progressMap, requestedIds, options
     // longer be built in.
     if ((enabled !== null && enabled[type] !== true)
       || !exerciseAvailability(type, item, vocabulary)) {
+      // The word is asked in another exercise, and the report says so. The
+      // alternative is named here when one can be built; when none can, the
+      // rotation is told to skip the exercise the word was missed in, so the
+      // word is still asked in a different exercise.
+      const alternative = alternativeExercise(type, item, vocabulary, enabled);
+      if (alternative) {
+        item.exercise = alternative;
+        item.exercisePlanned = true;
+      } else {
+        item.exerciseAvoid = type;
+      }
       degraded.push(id);
       continue;
     }
@@ -15008,12 +15094,17 @@ export function createSessionFlow({ state, derived, actions }) {
     // quietly shorter than the request reads as a bug rather than as a
     // filter. The count is reported when the session starts and again in the
     // summary, where it stays readable after the toast is gone.
-    if (plan.omitted > 0) actions.toast(reviewOmittedNotice(plan.omitted, state.language));
     // The words that could not be asked in the exercise they were missed in.
     // They are still asked, in another exercise: the learner asked for the
     // word, and a word asked in a different exercise is better than a word
     // silently asked in a different one.
-    if (plan.degraded.length) actions.toast(reviewExerciseNotice(plan.degraded.length, state.language));
+    //
+    // BOTH notices go into ONE toast. The interface shows a single toast at a
+    // time, so two toasts meant the second one replaced the first, and a
+    // request that both left a word out and changed another word's exercise
+    // told the learner about the exercise and not about the word.
+    const startNotice = reviewStartNotice(plan.omitted, plan.degraded.length, state.language);
+    if (startNotice) actions.toast(startNotice);
     // How many words each exercise asked, so the summary can break the
     // session down the way the priority session's summary does.
     const exerciseCounts = {};
@@ -15340,8 +15431,19 @@ export function createSessionFlow({ state, derived, actions }) {
     // A perfect session of at least five graded words is a real milestone; a
     // single answer or a reopened summary is not.
     if (!expired && total >= 5 && accuracy === 100) launchConfetti();
+    // The exercise breakdown of a re-practice session is counted from the
+    // recorded turns, not from the plan. The plan can only name the exercise
+    // of the words it asked in the exercise they were missed in; the words
+    // that fell back to the classic rotation are asked in an exercise the
+    // plan could not name, so counting the plan would leave them out of the
+    // report and the report would say the session asked fewer words than it
+    // did. The other sessions keep the counts of their plan.
+    const exerciseCounts = state.sessionStats.mode === SESSION_REVIEW_MODE
+      ? exerciseBreakdown(state.sessionStats.results)
+      : state.sessionStats.exerciseCounts;
     state.sessionSummary = {
       ...state.sessionStats,
+      exerciseCounts,
       accuracy,
       duration,
       unanswered,

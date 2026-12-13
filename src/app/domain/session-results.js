@@ -98,6 +98,30 @@ export function missedExerciseMap(results) {
   return map;
 }
 
+// How many words each exercise asked, counted from the recorded turns.
+//
+// The plan can only name the exercise of the words it planned. A re-practice
+// session also asks the words it could not plan - the ones with no recorded
+// exercise, which fall back to the classic rotation - and the plan cannot
+// name the exercise they get, because it is decided when the question is
+// generated. A breakdown counted from the plan therefore leaves those words
+// out of the report, and the report says the session asked fewer words than
+// it did.
+//
+// The recorded turns know: each one carries the exercise the question was
+// really asked in. Only first-pass turns are recorded, so a practice retry
+// and a consolidation turn are not counted again, and a word asked twice is
+// counted once.
+export function exerciseBreakdown(results) {
+  const counts = {};
+  for (const entry of Array.isArray(results) ? results : []) {
+    const exercise = String(entry?.exercise ?? '');
+    if (!exercise) continue;
+    counts[exercise] = (counts[exercise] || 0) + 1;
+  }
+  return counts;
+}
+
 // How many results to show in the summary.
 //
 // The list is a report, not a wall: a session can miss twenty words, and
