@@ -41,6 +41,8 @@ const TELEMETRY_ENTRY = 'tests/telemetry-entrypoint.test.js';
 // The file-action controller (backup export/import, device settings, reset). It runs in Node against the
 // real src/app modules, so it pins the reset toast and the import commit without a browser.
 const FILE_ACTIONS = 'tests/file-actions.test.mjs';
+// The re-practice contract: the word is asked again in the exercise it was missed in.
+const REVIEW_EXERCISE = 'tests/session-review-exercise.test.mjs';
 
 // `from` must occur exactly once in the target file. `killers` lists the test
 // files that must fail for the mutant to count as killed.
@@ -136,7 +138,17 @@ export const MUTANTS = [
   { id: 'M45', area: 'telemetry', file: 'api/telemetry.js', attacks: 'server forwards unknown client fields instead of rebuilding the payload',
     from: "events: events, environment: environment }", to: "events: events, environment: environment, raw: body }", killers: [TELEMETRY_API, TELEMETRY_ENTRY, CRITICAL] },
   { id: 'M46', area: 'telemetry', file: 'api/telemetry.js', attacks: 'server rejects no oversize body (size cap removed)',
-    from: 'if (size > MAX_BODY_BYTES) {', to: 'if (size > Infinity) {', killers: [TELEMETRY_API, TELEMETRY_ENTRY, CRITICAL] }
+    from: 'if (size > MAX_BODY_BYTES) {', to: 'if (size > Infinity) {', killers: [TELEMETRY_API, TELEMETRY_ENTRY, CRITICAL] },
+
+  // ---- The re-practice session: the word is asked in the exercise it was missed in (PR #118)
+  // The promise the summary and the review request both make. Without the planned exercise the
+  // rotation asks the word in another exercise, so the learner is asked the same word twice without
+  // ever meeting it again the way they missed it. The unit suite reads the plan and the question.
+  { id: 'M50', area: 'review-exercise', file: 'index.html', source: 'src/app/domain/session-plan.js',
+    attacks: 'the planned exercise is dropped, so the word falls back to the classic rotation',
+    from: '    item.exercise = type;\n    item.exercisePlanned = true;',
+    to: '    item.exercisePlanned = true;',
+    killers: [REVIEW_EXERCISE] }
 ];
 
 // Baseline: the unmutated copy must pass every killer set, or the harness is
