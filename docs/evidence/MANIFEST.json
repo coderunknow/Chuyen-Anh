@@ -127,8 +127,8 @@
     },
     {
       "path": "docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json",
-      "sha256": "324370678f1ed6b27dd0a30586474cf73ee454930066619343ee713c47e40e26",
-      "bytes": 8279,
+      "sha256": "4b01de5d9d766072ba81f0718783d6a831b464d0732f65e4e30d86f0610f8a40",
+      "bytes": 9622,
       "generator": "scripts/perf_ab_render_latency.mjs",
       "generatorSha256": "6f140519c2a0ed980c46fdb99bd1c8988da0bd1115f9927f56ceb25909b76465",
       "inputs": [
