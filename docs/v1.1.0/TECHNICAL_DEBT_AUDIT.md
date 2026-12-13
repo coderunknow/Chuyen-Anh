@@ -79,6 +79,13 @@ Use exact behavioral assertions (not loose bounds like `<=`) and ensure test col
 **Regression risk:** None (documentation only).
 **Rollback:** Restore previous file from git.
 
+**Status note (2026-12-12).** TD-04 is closed. `HANDOFF_NEXT_AGENT.md` keeps its historical body
+(marked superseded) and its pointer now names the real `main` (`dde95a9`, the merge of PR #117), the
+real version pins (`APP_VERSION = 'v1.0.0'`, `DEPLOY_HOLD = v1.0.0`) and the real branch topology:
+**the v1.1.0 Phase A implementation is on `main`**, so the branch the pointer used to name as
+"unmerged" is merged, and the only open branch is `arena/9210d2c0-chuyen-anh` (PR #118). The
+historical content was preserved, not rewritten, per the append-only convention.
+
 ---
 
 ## 2. High priority (Phase A/B)

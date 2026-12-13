@@ -1085,6 +1085,9 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
 }
 .summary-missed .vocab-word { color: var(--text); }
 .summary-missed .vocab-meaning { flex: 1 1 140px; white-space: normal; overflow-wrap: anywhere; }
+/* The exercise the word was missed in: a quiet tag, because it names the kind
+   of question rather than the mistake. */
+.summary-missed .summary-exercise { color: var(--faint); font-size: .72rem; white-space: nowrap; }
 .summary-missed .actions { margin-top: 10px; justify-content: flex-start; }
 
 /* ------------------------------------------------------------- dashboard */
@@ -2027,6 +2030,10 @@ export const SESSION_LABELS = Object.freeze({
   favorites: 'Yêu thích',
   mixed: 'Phiên nhanh',
   sprint: 'Học cấp tốc',
+  // The re-practice session the summary offers: the words the learner just
+  // missed, asked again and nothing else. It had no label of its own, so the
+  // live header and the summary both fell back to the generic "Phiên học".
+  review: 'Ôn lại từ sai',
   quick10: 'Nhanh 10 từ',
   quick20: '20 từ',
   quick30: '30 từ'
@@ -2851,6 +2858,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Ôn đến hạn': 'Due review',
   'Phiên nhanh': 'Quick session',
   'Học cấp tốc': 'Study sprint',
+  'Ôn lại từ sai': 'Review missed words',
   'Phiên học': 'Study session',
   'Ví dụ': 'Example',
   'lật': 'reveal',
@@ -3462,6 +3470,44 @@ export function pluralCount(count, singular, plural) {
   return `${count} ${value === 1 ? singular : plural}`;
 }
 
+// The words a re-practice request asked for that the pool could not serve.
+//
+// A review session asks for named words. A word that left the CEFR pool, or
+// lost its stored record, cannot be asked - and a session that is quietly
+// shorter than the request reads as a bug, not as a filter. The count is
+// therefore reported, in the learner's language, both where the review
+// session starts and where it ends. The notice is empty when nothing was
+// left out, so a caller can render it unconditionally.
+export function reviewOmittedNotice(count, language = 'vi') {
+  const total = Math.floor(Number(count));
+  if (!Number.isFinite(total) || total <= 0) return '';
+  if (language === 'en') {
+    const number = formatCount(total, 'en');
+    return `${number} of the words you asked to review ${total === 1 ? 'is' : 'are'} no longer in the selected CEFR levels and did not enter this session.`;
+  }
+  return `${formatCount(total, 'vi')} từ đã yêu cầu ôn lại không còn nằm trong mức CEFR đang chọn nên không vào phiên này.`;
+}
+
+// The words of a re-practice session that could not be asked in the exercise
+// the learner missed them in.
+//
+// A word is asked again in the exercise it was failed in, so the learner
+// practises the thing they actually got wrong. That exercise can be
+// unavailable - it may have been switched off, or the word may no longer be
+// buildable in it. The word is still asked, in another exercise, and the
+// learner is told that it happened: a session that quietly asks a word in a
+// different way than the summary said it would is the kind of quiet that
+// erodes trust in the rest of the report.
+export function reviewExerciseNotice(count, language = 'vi') {
+  const total = Math.floor(Number(count));
+  if (!Number.isFinite(total) || total <= 0) return '';
+  if (language === 'en') {
+    const number = formatCount(total, 'en');
+    return `${number} of the words you asked to review ${total === 1 ? 'is' : 'are'} asked again in a different exercise, because the one you missed is no longer available.`;
+  }
+  return `${formatCount(total, 'vi')} từ được hỏi lại bằng dạng bài khác vì dạng bài bạn đã sai không còn dùng được.`;
+}
+
 // Interface strings repeat: every render rewrites the same labels, so the lookup is memoised. The
 // cache is bounded (a Map used as an LRU) because the input is not always a fixed label - it can be
 // learner text in a message - and an unbounded cache would hold every distinct string for the
@@ -3953,6 +3999,24 @@ export function missedWordIds(results) {
   return missedTurns(results).map(entry => entry.id);
 }
 
+// The exercise each missed word was missed in, keyed by the word's id.
+//
+// A re-practice session asks the word again in the exercise the learner
+// failed it in, so the identity has to survive the session that recorded it:
+// the summary knows which words were missed, and the planner needs to know in
+// which exercise. A word with no recorded exercise is not in the map: there is
+// nothing to ask again in, and the planner falls back to the classic
+// rotation for it.
+export function missedExerciseMap(results) {
+  const map = {};
+  for (const entry of missedTurns(results)) {
+    const exercise = String(entry.exercise ?? '');
+    if (!exercise) continue;
+    map[entry.id] = exercise;
+  }
+  return map;
+}
+
 // How many results to show in the summary.
 //
 // The list is a report, not a wall: a session can miss twenty words, and
@@ -3967,392 +4031,6 @@ export function missedTurnSummary(results, limit = MISSED_TURNS_SHOWN) {
   const missed = missedTurns(results);
   const shown = missed.slice(0, Math.max(0, limit));
   return { shown, count: missed.length, hidden: Math.max(0, missed.length - shown.length) };
-}
-
-export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due', favorites = new Set(), reviewIds = null, now = Date.now() } = {}) {
-  const entries = Array.isArray(vocabulary) ? vocabulary : [];
-  // PERF: the id -> row map is filled with a loop, and the candidate list is
-  // collected in one walk. `entries.map(...)` allocated one two-element array
-  // per row, `Object.values(progressMap)` allocated one array of every stored
-  // record and `.filter(valid)` a second one — for a deck of 3,020 rows and a
-  // progress map of 8,112 records, on every session start.
-  const byId = new Map();
-  for (const entry of entries) byId.set(entry.id, entry);
-  const make = progress => ({ vocab: byId.get(progress.id), progress });
-  const all = [];
-  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
-  for (const id in source) {
-    if (!Object.hasOwn(source, id)) continue;
-    const progress = source[id];
-    if (progress && byId.has(progress.id)) all.push(progress);
-  }
-  const limit = Number.isFinite(Number(size)) ? Math.max(0, Math.floor(Number(size))) : 0;
-  const favoriteIds = favorites && typeof favorites.has === 'function' ? favorites : new Set(Array.isArray(favorites) ? favorites : []);
-  let candidates;
-
-  if (mode === 'new') {
-    candidates = [];
-    for (const progress of all) {
-      if (progress.state === STATES.NEW) candidates.push(make(progress));
-    }
-  } else if (mode === 'weak') {
-    const weak = [];
-    for (const progress of all) {
-      if (progress.state === STATES.WEAK) weak.push(progress);
-    }
-    weak.sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
-    candidates = weak.map(make);
-  } else if (mode === 'favorites') {
-    candidates = [];
-    for (const progress of all) {
-      if (favoriteIds.has(progress.id)) candidates.push(make(progress));
-    }
-  } else if (mode === 'random') {
-    candidates = shuffle(all).map(make);
-  } else if (mode === SESSION_REVIEW_MODE) {
-    // The re-practice session asks exactly the words the learner just missed,
-    // in the order they were missed. Two rules decide what is in it:
-    //   * the word must still be in the pool (`byId`), so a word whose CEFR
-    //     level was switched off between the session and the button is not
-    //     served from outside the filter;
-    //   * the word must still have a stored record, so the session has a
-    //     schedule to update.
-    // The requested order is kept on purpose: the learner asked for these
-    // words, in this order, and shuffling them would hide which one they
-    // keep missing first.
-    const requested = Array.isArray(reviewIds) ? reviewIds : [];
-    candidates = [];
-    for (const id of requested) {
-      if (!Object.hasOwn(source, id)) continue;
-      const progress = source[id];
-      if (!progress || !byId.has(progress.id)) continue;
-      candidates.push(make(progress));
-    }
-  } else {
-    const priority = { weak: 0, learning: 1, review: 2, new: 3, mastered: 4 };
-    const due = [];
-    for (const progress of all) {
-      if (isDue(progress, now)) due.push(progress);
-    }
-    due.sort((a, b) => priority[a.state] - priority[b.state]
-      || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
-    if (mode === 'due') {
-      // A targeted due session must not introduce not-yet-due cards merely to fill its size.
-      candidates = due.map(make);
-    } else {
-      const selectedIds = new Set();
-      for (const progress of due) selectedIds.add(progress.id);
-      const fill = [];
-      for (const progress of all) {
-        if (!selectedIds.has(progress.id)) fill.push(progress);
-      }
-      fill.sort((a, b) => priority[a.state] - priority[b.state] || a.nextReview - b.nextReview);
-      candidates = [];
-      for (const progress of due) candidates.push(make(progress));
-      for (const progress of fill) candidates.push(make(progress));
-    }
-  }
-
-  // Interleave states for non-due sessions without losing weak-word priority.
-  if (mode === 'new' || mode === 'favorites') {
-    const buckets = new Map();
-    candidates.forEach(item => {
-      if (!buckets.has(item.progress.state)) buckets.set(item.progress.state, []);
-      buckets.get(item.progress.state).push(item);
-    });
-    const interleaved = [];
-    let index = 0;
-    while (interleaved.length < candidates.length) {
-      let added = false;
-      for (const bucket of buckets.values()) {
-        if (bucket[index]) { interleaved.push(bucket[index]); added = true; }
-      }
-      if (!added) break;
-      index += 1;
-    }
-    candidates = interleaved;
-  }
-  return candidates.slice(0, limit);
-}
-
-// "Học cấp tốc" is a pacing mode, not a shorter lesson. It fills the learner's
-// configured session size (the same explicit target the other goal sessions use)
-// from the whole eligible pool, so a sprint never queues fewer words merely
-// because it is a sprint. The order is deterministic: due cards first (weak
-// before review), then weak-but-not-due, learning, new, review, mastered.
-// Speed comes from the interaction budget (one graded retrieval per card, a
-// single bounded correction, and automatic advancing after a correct answer),
-// never from silently dropping vocabulary.
-export function selectSprintSession(vocabulary, progressMap, { size = DEFAULT_PREFS.sessionSize, now = Date.now() } = {}) {
-  const entries = Array.isArray(vocabulary) ? vocabulary : [];
-  // PERF: one walk over the stored records, five buckets filled as it goes.
-  // The previous version built the id map from `entries.map(...)` (one array per
-  // row), materialised the progress map as an array, filtered it again, and
-  // then filtered the remainder five more times — one array per state bucket.
-  // This runs on every redraw of the study home, not only when a sprint starts.
-  const byId = new Map();
-  for (const entry of entries) byId.set(entry.id, entry);
-  const make = progress => ({ vocab: byId.get(progress.id), progress });
-  const limit = Number.isFinite(Number(size)) ? Math.max(0, Math.floor(Number(size))) : 0;
-  if (limit === 0) return [];
-  const priority = { weak: 0, learning: 1, review: 2, new: 3, mastered: 4 };
-  const due = [];
-  const weak = [];
-  const learning = [];
-  const newCards = [];
-  const review = [];
-  const mastered = [];
-  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
-  for (const id in source) {
-    if (!Object.hasOwn(source, id)) continue;
-    const progress = source[id];
-    if (!progress || !byId.has(progress.id)) continue;
-    // A due card is listed once, in the due bucket: the state buckets hold the
-    // cards that are not due yet, so a weak-but-due card is not counted twice.
-    if (isDue(progress, now)) { due.push(progress); continue; }
-    if (progress.state === STATES.WEAK) weak.push(progress);
-    else if (progress.state === STATES.LEARNING) learning.push(progress);
-    else if (progress.state === STATES.NEW) newCards.push(progress);
-    else if (progress.state === STATES.REVIEW) review.push(progress);
-    else if (progress.state === STATES.MASTERED) mastered.push(progress);
-  }
-  due.sort((a, b) => priority[a.state] - priority[b.state] || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
-  weak.sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
-  learning.sort((a, b) => a.nextReview - b.nextReview);
-  newCards.sort((a, b) => a.nextReview - b.nextReview);
-  review.sort((a, b) => a.nextReview - b.nextReview);
-  mastered.sort((a, b) => a.nextReview - b.nextReview);
-  const ordered = [];
-  for (const bucket of [due, weak, learning, newCards, review, mastered]) {
-    for (const progress of bucket) ordered.push(progress);
-  }
-  const result = [];
-  for (const progress of ordered) {
-    if (result.length >= limit) break;
-    result.push(make(progress));
-  }
-  return result;
-}
-
-// Total pool the sprint can draw from, independent of the session-size target.
-export function sprintEligibleCount(vocabulary, progressMap) {
-  // PERF: the count only asks "is this stored record's word in the deck?".
-  // The previous version built a Set of every deck id and then looked every
-  // stored record up in it; the set was rebuilt on every call. A Set of the
-  // deck's ids is still the right shape (the deck is large and the records are
-  // many), but it is only worth building when the deck is non-empty, and the
-  // walk of the stored records now uses the map's own values, which is one
-  // array instead of a `for...in` walk plus an own-property check per key.
-  const deck = Array.isArray(vocabulary) ? vocabulary : [];
-  if (deck.length === 0) return 0;
-  const ids = new Set();
-  for (const entry of deck) ids.add(entry?.id);
-  let count = 0;
-  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
-  for (const progress of Object.values(source)) {
-    if (progress && ids.has(progress.id)) count += 1;
-  }
-  return count;
-}
-
-// The sprint asks each word at a retrieval level the learner has actually earned,
-// instead of rotating question types by attempt count. The levels form a difficulty
-// ladder: recognition (choose the meaning) -> recall (choose the word) -> spelling
-// (produce the word). `updateProgress` sets `weak` on every wrong answer, so the
-// stored state is a reliable record of the last graded outcome and no new persisted
-// field is needed. A `new` word keeps recognition: its first graded contact happens
-// immediately after the introduction (entry #23), and a production-first attempt
-// would record an unsupported guess as a failure.
-export const RETRIEVAL_LADDER = Object.freeze([MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING]);
-// How many other cards are answered between a first pass and its consolidation.
-export const SPRINT_CONSOLIDATION_GAP = 3;
-
-export function sprintRetrievalDemand(progress) {
-  const state = progress?.state;
-  const streak = Number(progress?.streak) || 0;
-  if (state === STATES.MASTERED) return MODES.SPELLING;
-  if (state === STATES.REVIEW) return streak >= 3 ? MODES.SPELLING : MODES.RECALL;
-  if (state === STATES.LEARNING) return MODES.RECALL;
-  // `weak` means the last graded answer was wrong: step back to the supported
-  // level so the word can be rebuilt before production is asked for again.
-  return MODES.RECOGNITION;
-}
-
-// A consolidation is the second, delayed retrieval of the same word. It is asked
-// one level higher after a success, and never lower than recall after a miss, so
-// the extra turn always asks for at least as much as the corrective retry does.
-export function consolidationDemand({ correct, demand } = {}) {
-  const index = RETRIEVAL_LADDER.indexOf(demand);
-  const floor = RETRIEVAL_LADDER.indexOf(MODES.RECALL);
-  if (index < 0) return RETRIEVAL_LADDER[floor];
-  if (correct === true) return RETRIEVAL_LADDER[Math.min(RETRIEVAL_LADDER.length - 1, index + 1)];
-  return RETRIEVAL_LADDER[Math.max(index, floor)];
-}
-
-// One delayed re-retrieval per sprint word, and only when the first pass was not
-// already a produced answer: a correct spelling needs no reminder, while a word
-// that was missed or merely recognised has not been recalled after a gap yet.
-export function needsConsolidationTurn({ correct, demand, practice = false, consolidation = false } = {}) {
-  if (practice || consolidation) return false;
-  if (correct !== true) return true;
-  return demand !== MODES.SPELLING;
-}
-
-export function consolidationTurnNote(actualGap = SPRINT_CONSOLIDATION_GAP) {
-  const gap = Number.isFinite(actualGap) ? Math.max(0, Math.floor(actualGap)) : SPRINT_CONSOLIDATION_GAP;
-  if (gap === 0) {
-    return 'Lượt củng cố cuối phiên: kiểm tra lại từ này ngay ở mức khó hơn vì không còn thẻ nào khác phía sau. Lượt này không đổi lịch ôn hay độ chính xác lần đầu.';
-  }
-  if (gap < SPRINT_CONSOLIDATION_GAP) {
-    return `Lượt củng cố cuối phiên: nhắc lại từ này sau ${gap} thẻ còn lại ở mức khó hơn. Lượt này không đổi lịch ôn hay độ chính xác lần đầu.`;
-  }
-  return 'Lượt củng cố: nhắc lại từ này sau vài thẻ khác ở mức khó hơn. Lượt này không đổi lịch ôn hay độ chính xác lần đầu.';
-}
-
-export function consolidationResultNote(correct, actualGap = SPRINT_CONSOLIDATION_GAP) {
-  if (!correct) {
-    return 'Củng cố chưa đạt: lịch ôn vẫn theo lần trả lời đầu tiên; từ sẽ gặp lại khi đến hạn.';
-  }
-  const gap = Number.isFinite(actualGap) ? Math.max(0, Math.floor(actualGap)) : SPRINT_CONSOLIDATION_GAP;
-  if (gap === 0) {
-    return 'Củng cố đạt: bạn đã nhớ lại từ này ở lượt kiểm tra cuối phiên. Lịch ôn và độ chính xác lần đầu được giữ nguyên.';
-  }
-  if (gap < SPRINT_CONSOLIDATION_GAP) {
-    return `Củng cố đạt: bạn đã nhớ lại từ này sau ${gap} thẻ còn lại cuối phiên. Lịch ôn và độ chính xác lần đầu được giữ nguyên.`;
-  }
-  return 'Củng cố đạt: bạn đã nhớ lại từ này sau vài thẻ khác. Lịch ôn và độ chính xác lần đầu được giữ nguyên.';
-}
-
-// Insert the re-retrieval behind `gap` other cards whenever the remaining unseen
-// queue makes `gap` achievable, and at `nonPracticeEnd` near the end of the
-// session so final unseen cards run ahead of trailing consolidations and inherit
-// those consolidations as real spacing. Never drops a consolidation turn, even
-// when 0, 1, or 2 cards remain, and always keeps corrective retries last.
-export function queueConsolidation(session, item, demand, gap = SPRINT_CONSOLIDATION_GAP, firstPassTurn = null) {
-  if (!Array.isArray(session) || !session.includes(item)) return false;
-  if (item.practice || item.consolidation || item.consolidationQueued) return false;
-  item.consolidationQueued = true;
-  let nonPracticeEnd = session.length;
-  while (nonPracticeEnd > 1 && session[nonPracticeEnd - 1]?.practice) nonPracticeEnd -= 1;
-  let unseenRemaining = 0;
-  for (let i = 1; i < nonPracticeEnd; i += 1) {
-    if (!session[i]?.practice && !session[i]?.consolidation) unseenRemaining += 1;
-  }
-  const index = unseenRemaining > gap
-    ? Math.min(gap + 1, nonPracticeEnd)
-    : nonPracticeEnd;
-  session.splice(index, 0, {
-    vocab: item.vocab,
-    progress: item.progress,
-    consolidation: true,
-    demand,
-    firstPassTurn: Number.isInteger(firstPassTurn) ? firstPassTurn : null,
-    scheduledAfter: Math.max(0, index - 1)
-  });
-  return true;
-}
-
-// Rotates a skipped non-consolidation card to the back of `session` while
-// keeping any queued consolidation behind enough non-skipped cards to preserve
-// its remaining required gap whenever enough other cards exist, without ever
-// leaving `skipped` at index 0 when another card is available.
-export function skipSessionCard(session, completedTurns = 0, gap = SPRINT_CONSOLIDATION_GAP) {
-  const current = session?.[0];
-  if (!current || current.consolidation) return false;
-  if (session.length <= 1) return true;
-  const skipped = session.shift();
-  session.push(skipped);
-  const consolidations = [];
-  const rest = [];
-  for (let i = 0; i < session.length; i += 1) {
-    if (session[i]?.consolidation) consolidations.push(session[i]);
-    else rest.push(session[i]);
-  }
-  if (!consolidations.length) return true;
-  session.length = 0;
-  session.push(...rest);
-  for (const c of consolidations) {
-    const elapsed = Number.isInteger(c.firstPassTurn)
-      ? Math.max(0, completedTurns - c.firstPassTurn - 1)
-      : Math.max(0, gap - (Number.isFinite(c.scheduledAfter) ? c.scheduledAfter : gap));
-    const needed = Math.max(0, gap - elapsed);
-    // Two-part rule (mirrored by the replay oracle in static-app.test.js):
-    // `needed` decays with EVERY graded turn (elapsed uses sessionStats
-    // .completedTurns — a graded practice retry of another word is real
-    // retrieval evidence for the session, while a skipped card never grades
-    // and never closes the gap), and the INSERTION POINT below counts only
-    // REAL intervening first-pass retrievals so the consolidation is placed
-    // behind at least `needed` real cards. An unsatisfied consolidation must
-    // never jump ahead of a real first-pass card that is still queued — the
-    // old absolute-position clamp put it at the front when skips dominated
-    // the queue, collapsing the gap to 0.
-    let realSeen = 0;
-    let target = session.length;
-    for (let i = 0; i < session.length; i += 1) {
-      if (session[i]?.practice || session[i]?.consolidation) continue;
-      realSeen += 1;
-      if (realSeen >= needed) { target = i + 1; break; }
-    }
-    session.splice(target, 0, c);
-  }
-  return true;
-}
-
-// Worst case for a sprint: one first pass, one consolidation and one corrective
-// retry per queued word. Tests assert the bound so no path can grow it silently.
-export function sprintTurnBudget(size) {
-  const limit = Number.isFinite(Number(size)) ? Math.max(0, Math.floor(Number(size))) : 0;
-  return limit * 3;
-}
-
-export function queuePractice(session, item) {
-  if (!Array.isArray(session) || !session.includes(item)) return false;
-  if (item.practice || item.consolidation || item.practiceQueued) return false;
-  item.practiceQueued = true;
-  session.push({ vocab: item.vocab, progress: item.progress, practice: true });
-  return true;
-}
-
-// A never-studied card is introduced before it is graded. Without that step the
-// first graded answer is a guess between four options, and a lucky guess would
-// be recorded as a successful retrieval and move the review schedule forward.
-export function needsFirstLook(item) {
-  return Boolean(item && item.progress && !item.practice && !item.consolidation && !item.taught
-    && item.progress.state === STATES.NEW);
-}
-
-// A matching board grades several words in one turn, so its introduction rule
-// is per pair: every still-new pair is introduced before the board is played,
-// exactly as a single new card is introduced before its question. Pairs that
-// already carry graded history need no introduction.
-export function matchFirstLookPairs(turn) {
-  if (!turn?.match || !Array.isArray(turn.pairs)) return [];
-  return turn.pairs.filter(pair => pair?.progress?.state === STATES.NEW && !pair.taught);
-}
-
-// One first-look contract for every turn shape: single cards delegate to
-// needsFirstLook, matching boards to their still-new pairs.
-export function turnNeedsFirstLook(item) {
-  if (item?.match) return matchFirstLookPairs(item).length > 0;
-  return needsFirstLook(item);
-}
-
-// Only an unrevealed card whose answer is still hidden may be graded by picking
-// an option or typing; a revealed card can only be graded by explicit
-// self-assessment, so the reported result never comes from the shown answer.
-export function canGradeBySelection({ answered = false, revealed = false, hasQuestion = false } = {}) {
-  return Boolean(hasQuestion && !answered && !revealed);
-}
-
-// A spelling submission must contain typed text. A blank or whitespace-only
-// submission is not an attempt: grading it wrong would inflate the error counters
-// and queue corrective practice for a question the learner never answered.
-export function hasSubmissionAnswer(question, answer) {
-  if (!question) return false;
-  if (question.mode === MODES.SPELLING || question.mode === MODES.FILL_VI) {
-    return Boolean(String(answer ?? '').trim());
-  }
-  return typeof answer === 'string' && answer.length > 0;
 }
 
 /* =====================================================================
@@ -5189,6 +4867,45 @@ export function generateQuestion(item, vocabulary, modeHint = null) {
     usable: other => !sentenceWords.has(normalize(other.word))
   }).map(other => ({ id: other.id, text: other.word, correct: false }))]);
   return { ...base, mode: MODES.CLOZE, prompt: clozePrompt, subPrompt: `${entry.pos} · chọn từ phù hợp`, options, answer: entry.word, aliases, example };
+}
+
+// The introduction rule for a never-studied card.
+//
+// WHY IT IS ITS OWN MODULE. Two modules need this rule: the session planner
+// asks whether a turn still owes the learner its introduction, and the study
+// planner asks the same question when it decides whether the introduction
+// stage is visible at all. The session planner also needs the availability
+// rules, and those live with the study planner -- so if this rule stayed in
+// the session planner, the two planners would import each other and the
+// application graph would carry a cycle again.
+//
+// The rule itself is unchanged. It lives here, both former participants import
+// this leaf instead of each other, and the session planner forwards it for
+// the import sites that already used it.
+
+
+// A never-studied card is introduced before it is graded. Without that step the
+// first graded answer is a guess between four options, and a lucky guess would
+// be recorded as a successful retrieval and move the review schedule forward.
+export function needsFirstLook(item) {
+  return Boolean(item && item.progress && !item.practice && !item.consolidation && !item.taught
+    && item.progress.state === STATES.NEW);
+}
+
+// A matching board grades several words in one turn, so its introduction rule
+// is per pair: every still-new pair is introduced before the board is played,
+// exactly as a single new card is introduced before its question. Pairs that
+// already carry graded history need no introduction.
+export function matchFirstLookPairs(turn) {
+  if (!turn?.match || !Array.isArray(turn.pairs)) return [];
+  return turn.pairs.filter(pair => pair?.progress?.state === STATES.NEW && !pair.taught);
+}
+
+// One first-look contract for every turn shape: single cards delegate to
+// needsFirstLook, matching boards to their still-new pairs.
+export function turnNeedsFirstLook(item) {
+  if (item?.match) return matchFirstLookPairs(item).length > 0;
+  return needsFirstLook(item);
 }
 
 /* ------------------------------ CEFR filter ------------------------------- */
@@ -6312,6 +6029,455 @@ export function buildExercisePlan(items, {
   }
 
   return { turns, counts, dropped, enabled };
+}
+
+export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due', favorites = new Set(), reviewIds = null, now = Date.now() } = {}) {
+  const entries = Array.isArray(vocabulary) ? vocabulary : [];
+  // PERF: the id -> row map is filled with a loop, and the candidate list is
+  // collected in one walk. `entries.map(...)` allocated one two-element array
+  // per row, `Object.values(progressMap)` allocated one array of every stored
+  // record and `.filter(valid)` a second one — for a deck of 3,020 rows and a
+  // progress map of 8,112 records, on every session start.
+  const byId = new Map();
+  for (const entry of entries) byId.set(entry.id, entry);
+  const make = progress => ({ vocab: byId.get(progress.id), progress });
+  const all = [];
+  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  for (const id in source) {
+    if (!Object.hasOwn(source, id)) continue;
+    const progress = source[id];
+    if (progress && byId.has(progress.id)) all.push(progress);
+  }
+  const limit = Number.isFinite(Number(size)) ? Math.max(0, Math.floor(Number(size))) : 0;
+  const favoriteIds = favorites && typeof favorites.has === 'function' ? favorites : new Set(Array.isArray(favorites) ? favorites : []);
+  let candidates;
+
+  if (mode === 'new') {
+    candidates = [];
+    for (const progress of all) {
+      if (progress.state === STATES.NEW) candidates.push(make(progress));
+    }
+  } else if (mode === 'weak') {
+    const weak = [];
+    for (const progress of all) {
+      if (progress.state === STATES.WEAK) weak.push(progress);
+    }
+    weak.sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
+    candidates = weak.map(make);
+  } else if (mode === 'favorites') {
+    candidates = [];
+    for (const progress of all) {
+      if (favoriteIds.has(progress.id)) candidates.push(make(progress));
+    }
+  } else if (mode === 'random') {
+    candidates = shuffle(all).map(make);
+  } else if (mode === SESSION_REVIEW_MODE) {
+    // The re-practice session asks exactly the words the learner just missed,
+    // in the order they were missed. Two rules decide what is in it:
+    //   * the word must still be in the pool (`byId`), so a word whose CEFR
+    //     level was switched off between the session and the button is not
+    //     served from outside the filter;
+    //   * the word must still have a stored record, so the session has a
+    //     schedule to update.
+    // The requested order is kept on purpose: the learner asked for these
+    // words, in this order, and shuffling them would hide which one they
+    // keep missing first.
+    const requested = Array.isArray(reviewIds) ? reviewIds : [];
+    candidates = [];
+    for (const id of requested) {
+      if (!Object.hasOwn(source, id)) continue;
+      const progress = source[id];
+      if (!progress || !byId.has(progress.id)) continue;
+      candidates.push(make(progress));
+    }
+  } else {
+    const priority = { weak: 0, learning: 1, review: 2, new: 3, mastered: 4 };
+    const due = [];
+    for (const progress of all) {
+      if (isDue(progress, now)) due.push(progress);
+    }
+    due.sort((a, b) => priority[a.state] - priority[b.state]
+      || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
+    if (mode === 'due') {
+      // A targeted due session must not introduce not-yet-due cards merely to fill its size.
+      candidates = due.map(make);
+    } else {
+      const selectedIds = new Set();
+      for (const progress of due) selectedIds.add(progress.id);
+      const fill = [];
+      for (const progress of all) {
+        if (!selectedIds.has(progress.id)) fill.push(progress);
+      }
+      fill.sort((a, b) => priority[a.state] - priority[b.state] || a.nextReview - b.nextReview);
+      candidates = [];
+      for (const progress of due) candidates.push(make(progress));
+      for (const progress of fill) candidates.push(make(progress));
+    }
+  }
+
+  // Interleave states for non-due sessions without losing weak-word priority.
+  if (mode === 'new' || mode === 'favorites') {
+    const buckets = new Map();
+    candidates.forEach(item => {
+      if (!buckets.has(item.progress.state)) buckets.set(item.progress.state, []);
+      buckets.get(item.progress.state).push(item);
+    });
+    const interleaved = [];
+    let index = 0;
+    while (interleaved.length < candidates.length) {
+      let added = false;
+      for (const bucket of buckets.values()) {
+        if (bucket[index]) { interleaved.push(bucket[index]); added = true; }
+      }
+      if (!added) break;
+      index += 1;
+    }
+    candidates = interleaved;
+  }
+  return candidates.slice(0, limit);
+}
+
+// The words a re-practice request asked for, the ones the pool could serve,
+// and how many of them were left out.
+//
+// A review session asks for named words. A word that left the CEFR pool, or
+// lost its stored record, cannot be asked. The count of those words belongs
+// to the plan, not to the caller: the learner asked for a set of words, and
+// the session has to be able to say what that set became. The requested order
+// is kept and a word asked for twice is one word, so the count is a count of
+// words rather than of entries in an array.
+//
+// THE SAME EXERCISE AGAIN. A word is missed in a particular exercise, and
+// being asked the same way again is the whole point of a re-practice session:
+// the learner failed a recognition question, so a spelling question would
+// measure something else. The exercise each word was missed in is therefore
+// carried into the plan (`missedExercises`), and a word is asked again in
+// that exercise whenever the exercise can still be built for it.
+//
+// WHEN IT CANNOT, THE WORD IS STILL ASKED. The exercise may have been
+// switched off, or the word may no longer be buildable in it (the distractor
+// pool moved, the gloss became the answer, the example sentence is gone). The
+// word then falls back to the classic rotation rather than being dropped:
+// the learner asked for the WORD, and a word that cannot be asked in one
+// exercise can be asked in another. Such a word is counted as degraded, so
+// the caller can tell the learner that the session asked the word in a
+// different way.
+//
+// A word missed on a matching board is not degraded. A board asks four words
+// at once, so one word can never be asked again as a board; such a word is
+// asked in the classic rotation, which is what it was asked before.
+export function planReviewSession(vocabulary, progressMap, requestedIds, options = {}) {
+  const requested = [...new Set((Array.isArray(requestedIds) ? requestedIds : [])
+    .filter(id => typeof id === 'string' && id))];
+  const selected = requested.length
+    ? selectSession(vocabulary, progressMap, {
+      size: requested.length,
+      mode: SESSION_REVIEW_MODE,
+      reviewIds: requested
+    })
+    : [];
+  // The exercise each word was missed in, keyed by the word's id. A word that
+  // was missed in an exercise the planner cannot rebuild has no entry here.
+  const missed = options.missedExercises && typeof options.missedExercises === 'object'
+    ? options.missedExercises : null;
+  // The exercise types the learner has switched on. A re-practice session must
+  // not ask an exercise the learner has turned off, even when that is the
+  // exercise the word was missed in.
+  const enabled = options.exercises && typeof options.exercises === 'object' ? options.exercises : null;
+  const sameExercise = [];
+  const degraded = [];
+  const rotated = [];
+  for (const item of selected) {
+    const id = item?.vocab?.id;
+    const type = missed && id ? String(missed[id] ?? '') : '';
+    // No exercise was recorded for this word, so there is nothing to ask it
+    // in: the classic rotation asks it.
+    if (!type || !Object.hasOwn(EXERCISE_TO_MODE, type)) {
+      rotated.push(id);
+      continue;
+    }
+    // The exercise the learner switched off, or the one the word can no
+    // longer be built in.
+    if ((enabled !== null && enabled[type] !== true)
+      || !exerciseAvailability(type, item, vocabulary)) {
+      degraded.push(id);
+      continue;
+    }
+    item.exercise = type;
+    item.exercisePlanned = true;
+    sameExercise.push(id);
+  }
+  return {
+    requested,
+    selected,
+    omitted: requested.length - selected.length,
+    sameExercise,
+    degraded,
+    rotated
+  };
+}
+
+// "Học cấp tốc" is a pacing mode, not a shorter lesson. It fills the learner's
+// configured session size (the same explicit target the other goal sessions use)
+// from the whole eligible pool, so a sprint never queues fewer words merely
+// because it is a sprint. The order is deterministic: due cards first (weak
+// before review), then weak-but-not-due, learning, new, review, mastered.
+// Speed comes from the interaction budget (one graded retrieval per card, a
+// single bounded correction, and automatic advancing after a correct answer),
+// never from silently dropping vocabulary.
+export function selectSprintSession(vocabulary, progressMap, { size = DEFAULT_PREFS.sessionSize, now = Date.now() } = {}) {
+  const entries = Array.isArray(vocabulary) ? vocabulary : [];
+  // PERF: one walk over the stored records, five buckets filled as it goes.
+  // The previous version built the id map from `entries.map(...)` (one array per
+  // row), materialised the progress map as an array, filtered it again, and
+  // then filtered the remainder five more times — one array per state bucket.
+  // This runs on every redraw of the study home, not only when a sprint starts.
+  const byId = new Map();
+  for (const entry of entries) byId.set(entry.id, entry);
+  const make = progress => ({ vocab: byId.get(progress.id), progress });
+  const limit = Number.isFinite(Number(size)) ? Math.max(0, Math.floor(Number(size))) : 0;
+  if (limit === 0) return [];
+  const priority = { weak: 0, learning: 1, review: 2, new: 3, mastered: 4 };
+  const due = [];
+  const weak = [];
+  const learning = [];
+  const newCards = [];
+  const review = [];
+  const mastered = [];
+  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  for (const id in source) {
+    if (!Object.hasOwn(source, id)) continue;
+    const progress = source[id];
+    if (!progress || !byId.has(progress.id)) continue;
+    // A due card is listed once, in the due bucket: the state buckets hold the
+    // cards that are not due yet, so a weak-but-due card is not counted twice.
+    if (isDue(progress, now)) { due.push(progress); continue; }
+    if (progress.state === STATES.WEAK) weak.push(progress);
+    else if (progress.state === STATES.LEARNING) learning.push(progress);
+    else if (progress.state === STATES.NEW) newCards.push(progress);
+    else if (progress.state === STATES.REVIEW) review.push(progress);
+    else if (progress.state === STATES.MASTERED) mastered.push(progress);
+  }
+  due.sort((a, b) => priority[a.state] - priority[b.state] || a.nextReview - b.nextReview || b.wrongCount - a.wrongCount);
+  weak.sort((a, b) => b.wrongCount - a.wrongCount || a.nextReview - b.nextReview);
+  learning.sort((a, b) => a.nextReview - b.nextReview);
+  newCards.sort((a, b) => a.nextReview - b.nextReview);
+  review.sort((a, b) => a.nextReview - b.nextReview);
+  mastered.sort((a, b) => a.nextReview - b.nextReview);
+  const ordered = [];
+  for (const bucket of [due, weak, learning, newCards, review, mastered]) {
+    for (const progress of bucket) ordered.push(progress);
+  }
+  const result = [];
+  for (const progress of ordered) {
+    if (result.length >= limit) break;
+    result.push(make(progress));
+  }
+  return result;
+}
+
+// Total pool the sprint can draw from, independent of the session-size target.
+export function sprintEligibleCount(vocabulary, progressMap) {
+  // PERF: the count only asks "is this stored record's word in the deck?".
+  // The previous version built a Set of every deck id and then looked every
+  // stored record up in it; the set was rebuilt on every call. A Set of the
+  // deck's ids is still the right shape (the deck is large and the records are
+  // many), but it is only worth building when the deck is non-empty, and the
+  // walk of the stored records now uses the map's own values, which is one
+  // array instead of a `for...in` walk plus an own-property check per key.
+  const deck = Array.isArray(vocabulary) ? vocabulary : [];
+  if (deck.length === 0) return 0;
+  const ids = new Set();
+  for (const entry of deck) ids.add(entry?.id);
+  let count = 0;
+  const source = progressMap && typeof progressMap === 'object' ? progressMap : {};
+  for (const progress of Object.values(source)) {
+    if (progress && ids.has(progress.id)) count += 1;
+  }
+  return count;
+}
+
+// The sprint asks each word at a retrieval level the learner has actually earned,
+// instead of rotating question types by attempt count. The levels form a difficulty
+// ladder: recognition (choose the meaning) -> recall (choose the word) -> spelling
+// (produce the word). `updateProgress` sets `weak` on every wrong answer, so the
+// stored state is a reliable record of the last graded outcome and no new persisted
+// field is needed. A `new` word keeps recognition: its first graded contact happens
+// immediately after the introduction (entry #23), and a production-first attempt
+// would record an unsupported guess as a failure.
+export const RETRIEVAL_LADDER = Object.freeze([MODES.RECOGNITION, MODES.RECALL, MODES.SPELLING]);
+// How many other cards are answered between a first pass and its consolidation.
+export const SPRINT_CONSOLIDATION_GAP = 3;
+
+export function sprintRetrievalDemand(progress) {
+  const state = progress?.state;
+  const streak = Number(progress?.streak) || 0;
+  if (state === STATES.MASTERED) return MODES.SPELLING;
+  if (state === STATES.REVIEW) return streak >= 3 ? MODES.SPELLING : MODES.RECALL;
+  if (state === STATES.LEARNING) return MODES.RECALL;
+  // `weak` means the last graded answer was wrong: step back to the supported
+  // level so the word can be rebuilt before production is asked for again.
+  return MODES.RECOGNITION;
+}
+
+// A consolidation is the second, delayed retrieval of the same word. It is asked
+// one level higher after a success, and never lower than recall after a miss, so
+// the extra turn always asks for at least as much as the corrective retry does.
+export function consolidationDemand({ correct, demand } = {}) {
+  const index = RETRIEVAL_LADDER.indexOf(demand);
+  const floor = RETRIEVAL_LADDER.indexOf(MODES.RECALL);
+  if (index < 0) return RETRIEVAL_LADDER[floor];
+  if (correct === true) return RETRIEVAL_LADDER[Math.min(RETRIEVAL_LADDER.length - 1, index + 1)];
+  return RETRIEVAL_LADDER[Math.max(index, floor)];
+}
+
+// One delayed re-retrieval per sprint word, and only when the first pass was not
+// already a produced answer: a correct spelling needs no reminder, while a word
+// that was missed or merely recognised has not been recalled after a gap yet.
+export function needsConsolidationTurn({ correct, demand, practice = false, consolidation = false } = {}) {
+  if (practice || consolidation) return false;
+  if (correct !== true) return true;
+  return demand !== MODES.SPELLING;
+}
+
+export function consolidationTurnNote(actualGap = SPRINT_CONSOLIDATION_GAP) {
+  const gap = Number.isFinite(actualGap) ? Math.max(0, Math.floor(actualGap)) : SPRINT_CONSOLIDATION_GAP;
+  if (gap === 0) {
+    return 'Lượt củng cố cuối phiên: kiểm tra lại từ này ngay ở mức khó hơn vì không còn thẻ nào khác phía sau. Lượt này không đổi lịch ôn hay độ chính xác lần đầu.';
+  }
+  if (gap < SPRINT_CONSOLIDATION_GAP) {
+    return `Lượt củng cố cuối phiên: nhắc lại từ này sau ${gap} thẻ còn lại ở mức khó hơn. Lượt này không đổi lịch ôn hay độ chính xác lần đầu.`;
+  }
+  return 'Lượt củng cố: nhắc lại từ này sau vài thẻ khác ở mức khó hơn. Lượt này không đổi lịch ôn hay độ chính xác lần đầu.';
+}
+
+export function consolidationResultNote(correct, actualGap = SPRINT_CONSOLIDATION_GAP) {
+  if (!correct) {
+    return 'Củng cố chưa đạt: lịch ôn vẫn theo lần trả lời đầu tiên; từ sẽ gặp lại khi đến hạn.';
+  }
+  const gap = Number.isFinite(actualGap) ? Math.max(0, Math.floor(actualGap)) : SPRINT_CONSOLIDATION_GAP;
+  if (gap === 0) {
+    return 'Củng cố đạt: bạn đã nhớ lại từ này ở lượt kiểm tra cuối phiên. Lịch ôn và độ chính xác lần đầu được giữ nguyên.';
+  }
+  if (gap < SPRINT_CONSOLIDATION_GAP) {
+    return `Củng cố đạt: bạn đã nhớ lại từ này sau ${gap} thẻ còn lại cuối phiên. Lịch ôn và độ chính xác lần đầu được giữ nguyên.`;
+  }
+  return 'Củng cố đạt: bạn đã nhớ lại từ này sau vài thẻ khác. Lịch ôn và độ chính xác lần đầu được giữ nguyên.';
+}
+
+// Insert the re-retrieval behind `gap` other cards whenever the remaining unseen
+// queue makes `gap` achievable, and at `nonPracticeEnd` near the end of the
+// session so final unseen cards run ahead of trailing consolidations and inherit
+// those consolidations as real spacing. Never drops a consolidation turn, even
+// when 0, 1, or 2 cards remain, and always keeps corrective retries last.
+export function queueConsolidation(session, item, demand, gap = SPRINT_CONSOLIDATION_GAP, firstPassTurn = null) {
+  if (!Array.isArray(session) || !session.includes(item)) return false;
+  if (item.practice || item.consolidation || item.consolidationQueued) return false;
+  item.consolidationQueued = true;
+  let nonPracticeEnd = session.length;
+  while (nonPracticeEnd > 1 && session[nonPracticeEnd - 1]?.practice) nonPracticeEnd -= 1;
+  let unseenRemaining = 0;
+  for (let i = 1; i < nonPracticeEnd; i += 1) {
+    if (!session[i]?.practice && !session[i]?.consolidation) unseenRemaining += 1;
+  }
+  const index = unseenRemaining > gap
+    ? Math.min(gap + 1, nonPracticeEnd)
+    : nonPracticeEnd;
+  session.splice(index, 0, {
+    vocab: item.vocab,
+    progress: item.progress,
+    consolidation: true,
+    demand,
+    firstPassTurn: Number.isInteger(firstPassTurn) ? firstPassTurn : null,
+    scheduledAfter: Math.max(0, index - 1)
+  });
+  return true;
+}
+
+// Rotates a skipped non-consolidation card to the back of `session` while
+// keeping any queued consolidation behind enough non-skipped cards to preserve
+// its remaining required gap whenever enough other cards exist, without ever
+// leaving `skipped` at index 0 when another card is available.
+export function skipSessionCard(session, completedTurns = 0, gap = SPRINT_CONSOLIDATION_GAP) {
+  const current = session?.[0];
+  if (!current || current.consolidation) return false;
+  if (session.length <= 1) return true;
+  const skipped = session.shift();
+  session.push(skipped);
+  const consolidations = [];
+  const rest = [];
+  for (let i = 0; i < session.length; i += 1) {
+    if (session[i]?.consolidation) consolidations.push(session[i]);
+    else rest.push(session[i]);
+  }
+  if (!consolidations.length) return true;
+  session.length = 0;
+  session.push(...rest);
+  for (const c of consolidations) {
+    const elapsed = Number.isInteger(c.firstPassTurn)
+      ? Math.max(0, completedTurns - c.firstPassTurn - 1)
+      : Math.max(0, gap - (Number.isFinite(c.scheduledAfter) ? c.scheduledAfter : gap));
+    const needed = Math.max(0, gap - elapsed);
+    // Two-part rule (mirrored by the replay oracle in static-app.test.js):
+    // `needed` decays with EVERY graded turn (elapsed uses sessionStats
+    // .completedTurns — a graded practice retry of another word is real
+    // retrieval evidence for the session, while a skipped card never grades
+    // and never closes the gap), and the INSERTION POINT below counts only
+    // REAL intervening first-pass retrievals so the consolidation is placed
+    // behind at least `needed` real cards. An unsatisfied consolidation must
+    // never jump ahead of a real first-pass card that is still queued — the
+    // old absolute-position clamp put it at the front when skips dominated
+    // the queue, collapsing the gap to 0.
+    let realSeen = 0;
+    let target = session.length;
+    for (let i = 0; i < session.length; i += 1) {
+      if (session[i]?.practice || session[i]?.consolidation) continue;
+      realSeen += 1;
+      if (realSeen >= needed) { target = i + 1; break; }
+    }
+    session.splice(target, 0, c);
+  }
+  return true;
+}
+
+// Worst case for a sprint: one first pass, one consolidation and one corrective
+// retry per queued word. Tests assert the bound so no path can grow it silently.
+export function sprintTurnBudget(size) {
+  const limit = Number.isFinite(Number(size)) ? Math.max(0, Math.floor(Number(size))) : 0;
+  return limit * 3;
+}
+
+export function queuePractice(session, item) {
+  if (!Array.isArray(session) || !session.includes(item)) return false;
+  if (item.practice || item.consolidation || item.practiceQueued) return false;
+  item.practiceQueued = true;
+  session.push({ vocab: item.vocab, progress: item.progress, practice: true });
+  return true;
+}
+
+// The introduction rule lives in its own leaf module, because the study
+// planner needs it too and the study planner is reachable from here. The
+// session planner forwards it for the import sites that already used it.
+// matchFirstLookPairs: declared once in first-look.js; nothing to forward in the flattened scope
+// needsFirstLook: declared once in first-look.js; nothing to forward in the flattened scope
+// turnNeedsFirstLook: declared once in first-look.js; nothing to forward in the flattened scope
+
+// Only an unrevealed card whose answer is still hidden may be graded by picking
+// an option or typing; a revealed card can only be graded by explicit
+// self-assessment, so the reported result never comes from the shown answer.
+export function canGradeBySelection({ answered = false, revealed = false, hasQuestion = false } = {}) {
+  return Boolean(hasQuestion && !answered && !revealed);
+}
+
+// A spelling submission must contain typed text. A blank or whitespace-only
+// submission is not an attempt: grading it wrong would inflate the error counters
+// and queue corrective practice for a question the learner never answered.
+export function hasSubmissionAnswer(question, answer) {
+  if (!question) return false;
+  if (question.mode === MODES.SPELLING || question.mode === MODES.FILL_VI) {
+    return Boolean(String(answer ?? '').trim());
+  }
+  return typeof answer === 'string' && answer.length > 0;
 }
 
 // Why a word cannot be practised.
@@ -13528,14 +13694,30 @@ export function createLearnView({ state, data, actions }) {
         : 'Các từ không vào phiên này')}</summary><ul>${droppedShown.map(item => `<li><span>${escapeHtml(item.word || '')}</span><small>${escapeHtml(availabilityReasonLabel(item.reason, state.language))}</small></li>`).join('')}</ul>${droppedList.length > droppedShown.length ? `<p class="summary-note">${escapeHtml(formatCount(droppedList.length - droppedShown.length))} ${escapeHtml(state.language === 'en' ? 'more' : 'từ nữa')}</p>` : ''}</details>`
       : '';
     const earned = (summary.badges || []).filter(badge => badge.earned);
+    // A re-practice session asked for words by name. The ones the pool could
+    // not serve are counted here, so the report says what the request became
+    // instead of only what it did not.
+    const omittedNotice = reviewOmittedNotice(summary.reviewOmitted, state.language);
+    const omittedRows = omittedNotice ? `<p class="summary-note">${escapeHtml(omittedNotice)}</p>` : '';
+    // The words of a re-practice session that had to be asked in a different
+    // exercise than the one they were missed in. They were asked, so the
+    // session is not shorter than it promised - but the learner is told that
+    // the exercise changed rather than finding out from the question.
+    const exerciseNotice = reviewExerciseNotice(summary.reviewFallback, state.language);
+    const reviewExerciseRows = exerciseNotice ? `<p class="summary-note">${escapeHtml(exerciseNotice)}</p>` : '';
     // The words the learner got wrong in this session, with the means to act
     // on them. A count ("3 wrong") says what happened; this says which words
     // it happened to, and asks them again on request.
+    //
+    // The exercise each word was missed in is named next to it: "you missed it
+    // in a four-option question" is a different problem from "you missed it
+    // in a spelling question", and the re-practice session asks the word
+    // again in that same exercise.
     const missed = missedTurnSummary(summary.results);
     const missedRows = missed.shown.length
       ? `<details class="summary-missed" open><summary>${escapeHtml(state.language === 'en'
         ? `Words you missed (${missed.count})`
-        : `Từ bạn trả lời sai (${missed.count})`)}</summary><ul>${missed.shown.map(entry => `<li><span class="vocab-word">${escapeHtml(entry.word || '')}</span>${entry.meaning ? `<span class="vocab-meaning">${escapeHtml(entry.meaning)}</span>` : ''}</li>`).join('')}</ul>${missed.hidden ? `<p class="summary-note">${escapeHtml(formatCount(missed.hidden))} ${escapeHtml(state.language === 'en' ? 'more' : 'từ nữa')}</p>` : ''}<div class="actions"><button class="btn primary small" id="review-missed">${escapeHtml(state.language === 'en' ? 'Practise these words again' : 'Ôn lại các từ này')}</button></div></details>`
+        : `Từ bạn trả lời sai (${missed.count})`)}</summary><ul>${missed.shown.map(entry => `<li><span class="vocab-word">${escapeHtml(entry.word || '')}</span>${entry.meaning ? `<span class="vocab-meaning">${escapeHtml(entry.meaning)}</span>` : ''}${entry.exercise ? `<small class="summary-exercise">${escapeHtml(EXERCISE_LABELS[entry.exercise] || entry.exercise)}</small>` : ''}</li>`).join('')}</ul>${missed.hidden ? `<p class="summary-note">${escapeHtml(formatCount(missed.hidden))} ${escapeHtml(state.language === 'en' ? 'more' : 'từ nữa')}</p>` : ''}<div class="actions"><button class="btn primary small" id="review-missed">${escapeHtml(state.language === 'en' ? 'Practise these words again' : 'Ôn lại các từ này')}</button></div></details>`
       : '';
     const newBadges = (summary.newBadges || [])
       .map(id => earned.find(badge => badge.id === id) || BADGE_DEFINITIONS.find(badge => badge.id === id))
@@ -13556,6 +13738,8 @@ export function createLearnView({ state, data, actions }) {
           ${summary.practiceTotal ? `<p>Luyện lại: ${summary.practiceCorrect} đúng · ${summary.practiceWrong} chưa đúng / ${summary.practiceTotal} lượt. Không tính vào độ chính xác lần đầu hay lịch ôn.</p>` : ''}
           ${summary.consolidationTotal ? `<p>Củng cố: ${summary.consolidationCorrect} đúng · ${summary.consolidationWrong} chưa đúng / ${summary.consolidationTotal} lượt, kiểm tra lại sau vài thẻ khác. Không tính vào độ chính xác lần đầu hay lịch ôn.</p>` : ''}
           ${summary.dropped ? `<p class="summary-note">${summary.dropped} từ đủ điều kiện không có dạng bài phù hợp nên không vào phiên này.</p>${droppedRows}` : ''}
+          ${omittedRows}
+          ${reviewExerciseRows}
           ${missedRows}
           <div class="summary-extra">
             <div class="summary-xp"><span>XP nhận trong phiên</span><strong>+${summary.xpGained}</strong><small>Tổng ${summary.xpTotal} XP</small></div>
@@ -13573,8 +13757,11 @@ export function createLearnView({ state, data, actions }) {
     // the same grading, the same schedule.
     container.querySelector('#review-missed')?.addEventListener('click', () => {
       const ids = missedWordIds(summary.results);
+      // The exercise each word was missed in travels with the request, so the
+      // re-practice session can ask the word again the same way.
+      const missedExercises = missedExerciseMap(summary.results);
       state.sessionSummary = null;
-      actions.startReviewSession(ids);
+      actions.startReviewSession(ids, missedExercises);
     });
   }
 
@@ -14741,23 +14928,50 @@ export function createSessionFlow({ state, derived, actions }) {
   // own misses and not a re-derived guess. Words that left the CEFR pool in
   // the meantime are dropped by the selection, and the learner is told how
   // many were left out rather than being given a shorter session silently.
-  function startReviewSession(ids) {
+  //
+  // Each word is asked again in the exercise it was missed in, whenever that
+  // exercise can still be built for it and is still switched on. A word whose
+  // exercise cannot be rebuilt is still asked, in the classic rotation, and
+  // the learner is told how many words were asked in a different way.
+  function startReviewSession(ids, missedExercises = null) {
     state.lastAnswer = null;
-    const requested = (Array.isArray(ids) ? ids : []).filter(id => typeof id === 'string' && id);
-    if (!requested.length) {
+    const plan = planReviewSession(actions.cefrDeck(), state.progress, ids, {
+      missedExercises,
+      exercises: state.studyConfig?.exercises
+    });
+    if (!plan.requested.length) {
       actions.toast('Không có từ nào để ôn lại trong phiên vừa rồi.');
       return;
     }
-    const selected = selectSession(actions.cefrDeck(), state.progress, {
-      size: requested.length,
-      mode: SESSION_REVIEW_MODE,
-      reviewIds: requested
-    });
-    if (!selected.length) {
+    if (!plan.selected.length) {
       actions.toast('Các từ bạn vừa trả lời sai không còn nằm trong mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.');
       return;
     }
-    openSession(selected, SESSION_REVIEW_MODE);
+    // The learner asked for these words by name. A word that left the CEFR
+    // pool, or lost its stored record, cannot be asked - and a session that is
+    // quietly shorter than the request reads as a bug rather than as a
+    // filter. The count is reported when the session starts and again in the
+    // summary, where it stays readable after the toast is gone.
+    if (plan.omitted > 0) actions.toast(reviewOmittedNotice(plan.omitted, state.language));
+    // The words that could not be asked in the exercise they were missed in.
+    // They are still asked, in another exercise: the learner asked for the
+    // word, and a word asked in a different exercise is better than a word
+    // silently asked in a different one.
+    if (plan.degraded.length) actions.toast(reviewExerciseNotice(plan.degraded.length, state.language));
+    // How many words each exercise asked, so the summary can break the
+    // session down the way the priority session's summary does.
+    const exerciseCounts = {};
+    for (const item of plan.selected) {
+      const type = item?.exercise;
+      if (!type) continue;
+      exerciseCounts[type] = (exerciseCounts[type] || 0) + 1;
+    }
+    openSession(plan.selected, SESSION_REVIEW_MODE, {
+      ...(plan.omitted > 0 ? { reviewOmitted: plan.omitted } : {}),
+      ...(plan.degraded.length ? { reviewFallback: plan.degraded.length } : {}),
+      ...(plan.sameExercise.length ? { reviewSameExercise: plan.sameExercise.length } : {}),
+      exerciseCounts
+    });
   }
 
   function nextQuestion() {
@@ -14901,7 +15115,13 @@ export function createSessionFlow({ state, derived, actions }) {
         word: item.vocab?.word,
         meaning: item.vocab?.meaning,
         pos: item.vocab?.pos,
-        exercise: item.exercise,
+        // The exercise the question was ACTUALLY asked in. The generated
+        // question knows its own exercise identity; a classic session's queue
+        // item does not, so the question is the authority and the queue item
+        // is only the fallback. Without this, every classic turn was recorded
+        // as "no exercise", and the summary could not say what kind of
+        // question the learner got wrong.
+        exercise: state.question?.exercise || item.exercise,
         correct
       });
       if (!correct && queuePractice(state.session, item)) state.sessionStats.practiceTotal += 1;
@@ -15099,6 +15319,10 @@ export function createSessionFlow({ state, derived, actions }) {
     startPrioritySession,
     celebrateIfEarned,
     startSession,
+    // The re-practice session. It has to be returned, not just defined: the
+    // summary's button calls it through `actions`, and a function that is not
+    // in this object is `undefined` for the caller that destructures it.
+    startReviewSession,
     nextQuestion,
     questionModeFor,
     markIntroduced,

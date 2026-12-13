@@ -1,5 +1,65 @@
 # Changelog
 
+## Unreleased — the words you got wrong are asked again in the exercise you got them wrong in
+
+The re-practice session asked the right words, in the wrong way. A word you
+missed in a spelling question was asked again as a multiple-choice question,
+because the exercise you failed was never recorded: the generated question
+knew what it was, but the recorded turn took the exercise from the queue
+item, which a classic session never fills in. So every classic turn was
+recorded as "no exercise", the summary could not say what kind of question
+you got wrong, and the re-practice session fell back to the classic rotation
+for every word.
+
+- **The exercise a word was missed in is now recorded.** The graded turn
+  takes the exercise of the question that was actually asked, and only falls
+  back to the queue item's own exercise when there is no question — which is
+  the matching board, whose four words are recorded per pair.
+- **The re-practice session asks each word in that same exercise**, when
+  that exercise is still switched on and can still be built for that word.
+  A word you missed in a four-option question is asked in a four-option
+  question again.
+- **When it cannot, the word is still asked, and you are told.** If the
+  exercise has been switched off, or the word can no longer be built in it
+  (the distractor pool moved, the gloss became the answer, the example
+  sentence is gone), the word falls back to the classic rotation rather than
+  being dropped — and the count is reported when the session starts and
+  again in the summary.
+- **The summary names the exercise next to each missed word**, so "you got
+  this wrong" is never the end of the sentence.
+- **A word missed on a matching board is not a degradation.** A board asks
+  four words at once, so one word can never be asked again as a board; it is
+  asked in the classic rotation, as before.
+- **Nothing new is stored.** The exercise travels with the request in
+  memory, exactly like the list of missed words: the progress store, the
+  backup format and the telemetry event are unchanged, and the telemetry
+  event still reports counters, never words.
+
+## Unreleased — the re-practice session says what it could not serve, and it has a name
+
+The summary offers to practise the words you just missed again. That request
+names words, and the pool can refuse some of them: a word whose level you
+switched off between the session and the button, or one whose stored record
+is gone. The session got shorter without saying so — and the session it
+started was called "Phiên học", the same name as every other session.
+
+- **The re-practice request now reports what it could not serve.** The count
+  is computed by the plan, next to the selection that decides what can be
+  asked (`planReviewSession`), and shown twice: as a toast when the session
+  starts, and again in the summary, where it outlives the toast. "1 of the
+  words you asked to review is no longer in the selected CEFR levels and did
+  not enter this session."
+- **The session it starts is named.** The re-practice session is "Ôn lại từ
+  sai" ("Review missed words") in the live header, in the summary and in the
+  dashboard history, instead of the generic "Phiên học".
+- **Nothing new is stored.** The count rides the session's own counters, in
+  memory, and is cleared with the session — the backup format, the progress
+  store and the telemetry event are unchanged, and the telemetry event still
+  reports counters, never words.
+- **The session is still never filled with words you did not ask for.** A
+  re-practice session that can serve one of two words is a one-word session,
+  and it says which word it could not serve.
+
 ## Unreleased — the session summary names the words you got wrong, and asks exactly those words again
 
 The summary counted misses ("3 wrong") and never said which words. The

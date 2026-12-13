@@ -80,6 +80,24 @@ export function missedWordIds(results) {
   return missedTurns(results).map(entry => entry.id);
 }
 
+// The exercise each missed word was missed in, keyed by the word's id.
+//
+// A re-practice session asks the word again in the exercise the learner
+// failed it in, so the identity has to survive the session that recorded it:
+// the summary knows which words were missed, and the planner needs to know in
+// which exercise. A word with no recorded exercise is not in the map: there is
+// nothing to ask again in, and the planner falls back to the classic
+// rotation for it.
+export function missedExerciseMap(results) {
+  const map = {};
+  for (const entry of missedTurns(results)) {
+    const exercise = String(entry.exercise ?? '');
+    if (!exercise) continue;
+    map[entry.id] = exercise;
+  }
+  return map;
+}
+
 // How many results to show in the summary.
 //
 // The list is a report, not a wall: a session can miss twenty words, and

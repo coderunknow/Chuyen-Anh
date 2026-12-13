@@ -374,6 +374,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Ôn đến hạn': 'Due review',
   'Phiên nhanh': 'Quick session',
   'Học cấp tốc': 'Study sprint',
+  'Ôn lại từ sai': 'Review missed words',
   'Phiên học': 'Study session',
   'Ví dụ': 'Example',
   'lật': 'reveal',
@@ -983,6 +984,44 @@ export function acceptsShortcutKey(event) {
 export function pluralCount(count, singular, plural) {
   const value = Number(count);
   return `${count} ${value === 1 ? singular : plural}`;
+}
+
+// The words a re-practice request asked for that the pool could not serve.
+//
+// A review session asks for named words. A word that left the CEFR pool, or
+// lost its stored record, cannot be asked - and a session that is quietly
+// shorter than the request reads as a bug, not as a filter. The count is
+// therefore reported, in the learner's language, both where the review
+// session starts and where it ends. The notice is empty when nothing was
+// left out, so a caller can render it unconditionally.
+export function reviewOmittedNotice(count, language = 'vi') {
+  const total = Math.floor(Number(count));
+  if (!Number.isFinite(total) || total <= 0) return '';
+  if (language === 'en') {
+    const number = formatCount(total, 'en');
+    return `${number} of the words you asked to review ${total === 1 ? 'is' : 'are'} no longer in the selected CEFR levels and did not enter this session.`;
+  }
+  return `${formatCount(total, 'vi')} từ đã yêu cầu ôn lại không còn nằm trong mức CEFR đang chọn nên không vào phiên này.`;
+}
+
+// The words of a re-practice session that could not be asked in the exercise
+// the learner missed them in.
+//
+// A word is asked again in the exercise it was failed in, so the learner
+// practises the thing they actually got wrong. That exercise can be
+// unavailable - it may have been switched off, or the word may no longer be
+// buildable in it. The word is still asked, in another exercise, and the
+// learner is told that it happened: a session that quietly asks a word in a
+// different way than the summary said it would is the kind of quiet that
+// erodes trust in the rest of the report.
+export function reviewExerciseNotice(count, language = 'vi') {
+  const total = Math.floor(Number(count));
+  if (!Number.isFinite(total) || total <= 0) return '';
+  if (language === 'en') {
+    const number = formatCount(total, 'en');
+    return `${number} of the words you asked to review ${total === 1 ? 'is' : 'are'} asked again in a different exercise, because the one you missed is no longer available.`;
+  }
+  return `${formatCount(total, 'vi')} từ được hỏi lại bằng dạng bài khác vì dạng bài bạn đã sai không còn dùng được.`;
 }
 
 // Interface strings repeat: every render rewrites the same labels, so the lookup is memoised. The

@@ -173,7 +173,7 @@ function harness({ session = [], question = null, stats = {}, timers, clock, cef
     startFirstLookQuiz() { calls.push(['startFirstLookQuiz']); },
     startPrioritySession() { calls.push(['startPrioritySession']); },
     startSession() { calls.push(['startSession']); },
-    startReviewSession(ids) { calls.push(['startReviewSession', ids]); },
+    startReviewSession(ids, missedExercises) { calls.push(['startReviewSession', ids, missedExercises]); },
     toggleFavorite() { calls.push(['toggleFavorite']); },
     toggleFlagged() { calls.push(['toggleFlagged']); },
     updateTimerDom() { calls.push(['updateTimerDom']); }
@@ -722,4 +722,95 @@ test('the summary caps the missed list and says how many were left out', () => {
   assert.match(text, /word0/);
   assert.doesNotMatch(text, /word8/, 'the list is capped');
   assert.match(text, /4 từ nữa/, 'the number left out is still reported');
+});
+
+// A re-practice request names words, and the pool can refuse some of them.
+// The summary of that session says how many were left out, so the report is
+// still there after the toast that announced it is gone.
+test('the summary reports the words a re-practice request could not serve', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({ mode: 'review', reviewOmitted: 2 });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(),
+    /2 từ đã yêu cầu ôn lại không còn nằm trong mức CEFR đang chọn nên không vào phiên này/);
+});
+
+test('the omission report is in English on an English page', () => {
+  const h = harness();
+  h.state.language = 'en';
+  h.state.sessionSummary = summary({ mode: 'review', reviewOmitted: 1 });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(),
+    /1 of the words you asked to review is no longer in the selected CEFR levels/);
+});
+
+test('a session that served every requested word reports no omission', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({ mode: 'review', reviewOmitted: 0 });
+  h.view.renderSummary(h.container);
+  assert.doesNotMatch(h.container.text(), /từ đã yêu cầu ôn lại/);
+});
+
+test('the re-practice session is named in the summary', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({ mode: 'review' });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(), /Ôn lại từ sai/, 'the session has a name of its own');
+  assert.doesNotMatch(h.container.text(), /· Phiên học/, 'not the generic fallback');
+});
+
+// The exercise a word was missed in is named next to it, and it travels with
+// the re-practice request so the word can be asked again the same way.
+test('the summary names the exercise each word was missed in', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 1,
+    results: [{ id: 'w1', word: 'lantern', meaning: 'ngọn đèn', exercise: 'fill_en', correct: false }]
+  });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(), /Gõ từ/, 'the exercise the word was missed in is named');
+});
+
+test('a word with no recorded exercise is named without one', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 1,
+    results: [{ id: 'w1', word: 'lantern', meaning: 'ngọn đèn', correct: false }]
+  });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(), /lantern/);
+  assert.doesNotMatch(h.container.text(), /Gõ từ/, 'no exercise is invented');
+});
+
+test('the re-practice request carries the exercise each word was missed in', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 2,
+    results: [
+      { id: 'w1', word: 'lantern', exercise: 'fill_en', correct: false },
+      { id: 'w2', word: 'harbour', exercise: 'mc_en_vi', correct: false },
+      { id: 'w3', word: 'pebble', exercise: 'mc_vi_en', correct: true }
+    ]
+  });
+  h.view.renderSummary(h.container);
+  h.container.querySelector('#review-missed').click();
+  const call = h.calls.find(entry => entry[0] === 'startReviewSession');
+  assert.ok(call, 'the re-practice session is started');
+  assert.deepEqual(call[2], { w1: 'fill_en', w2: 'mc_en_vi' },
+    'only the missed words carry the exercise they were missed in');
+});
+
+test('the summary reports the words a re-practice session had to ask differently', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({ mode: 'review', reviewFallback: 2 });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(), /2 từ được hỏi lại bằng dạng bài khác/);
+});
+
+test('the different-exercise report is in English on an English page', () => {
+  const h = harness();
+  h.state.language = 'en';
+  h.state.sessionSummary = summary({ mode: 'review', reviewFallback: 1 });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(), /1 of the words you asked to review is asked again in a different exercise/);
 });

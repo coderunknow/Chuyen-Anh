@@ -1,7 +1,9 @@
 import { MODES, STATES } from '../core/constants.js';
 import { DEFAULT_PREFS } from '../core/state-and-storage.js';
+import { EXERCISE_TO_MODE } from './masks.js';
 import { SESSION_REVIEW_MODE } from './session-results.js';
 import { isDue, shuffle } from './scheduler.js';
+import { exerciseAvailability } from './study-plan.js';
 
 export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due', favorites = new Set(), reviewIds = null, now = Date.now() } = {}) {
   const entries = Array.isArray(vocabulary) ? vocabulary : [];
@@ -107,6 +109,86 @@ export function selectSession(vocabulary, progressMap, { size = 20, mode = 'due'
     candidates = interleaved;
   }
   return candidates.slice(0, limit);
+}
+
+// The words a re-practice request asked for, the ones the pool could serve,
+// and how many of them were left out.
+//
+// A review session asks for named words. A word that left the CEFR pool, or
+// lost its stored record, cannot be asked. The count of those words belongs
+// to the plan, not to the caller: the learner asked for a set of words, and
+// the session has to be able to say what that set became. The requested order
+// is kept and a word asked for twice is one word, so the count is a count of
+// words rather than of entries in an array.
+//
+// THE SAME EXERCISE AGAIN. A word is missed in a particular exercise, and
+// being asked the same way again is the whole point of a re-practice session:
+// the learner failed a recognition question, so a spelling question would
+// measure something else. The exercise each word was missed in is therefore
+// carried into the plan (`missedExercises`), and a word is asked again in
+// that exercise whenever the exercise can still be built for it.
+//
+// WHEN IT CANNOT, THE WORD IS STILL ASKED. The exercise may have been
+// switched off, or the word may no longer be buildable in it (the distractor
+// pool moved, the gloss became the answer, the example sentence is gone). The
+// word then falls back to the classic rotation rather than being dropped:
+// the learner asked for the WORD, and a word that cannot be asked in one
+// exercise can be asked in another. Such a word is counted as degraded, so
+// the caller can tell the learner that the session asked the word in a
+// different way.
+//
+// A word missed on a matching board is not degraded. A board asks four words
+// at once, so one word can never be asked again as a board; such a word is
+// asked in the classic rotation, which is what it was asked before.
+export function planReviewSession(vocabulary, progressMap, requestedIds, options = {}) {
+  const requested = [...new Set((Array.isArray(requestedIds) ? requestedIds : [])
+    .filter(id => typeof id === 'string' && id))];
+  const selected = requested.length
+    ? selectSession(vocabulary, progressMap, {
+      size: requested.length,
+      mode: SESSION_REVIEW_MODE,
+      reviewIds: requested
+    })
+    : [];
+  // The exercise each word was missed in, keyed by the word's id. A word that
+  // was missed in an exercise the planner cannot rebuild has no entry here.
+  const missed = options.missedExercises && typeof options.missedExercises === 'object'
+    ? options.missedExercises : null;
+  // The exercise types the learner has switched on. A re-practice session must
+  // not ask an exercise the learner has turned off, even when that is the
+  // exercise the word was missed in.
+  const enabled = options.exercises && typeof options.exercises === 'object' ? options.exercises : null;
+  const sameExercise = [];
+  const degraded = [];
+  const rotated = [];
+  for (const item of selected) {
+    const id = item?.vocab?.id;
+    const type = missed && id ? String(missed[id] ?? '') : '';
+    // No exercise was recorded for this word, so there is nothing to ask it
+    // in: the classic rotation asks it.
+    if (!type || !Object.hasOwn(EXERCISE_TO_MODE, type)) {
+      rotated.push(id);
+      continue;
+    }
+    // The exercise the learner switched off, or the one the word can no
+    // longer be built in.
+    if ((enabled !== null && enabled[type] !== true)
+      || !exerciseAvailability(type, item, vocabulary)) {
+      degraded.push(id);
+      continue;
+    }
+    item.exercise = type;
+    item.exercisePlanned = true;
+    sameExercise.push(id);
+  }
+  return {
+    requested,
+    selected,
+    omitted: requested.length - selected.length,
+    sameExercise,
+    degraded,
+    rotated
+  };
 }
 
 // "Học cấp tốc" is a pacing mode, not a shorter lesson. It fills the learner's
@@ -347,29 +429,10 @@ export function queuePractice(session, item) {
   return true;
 }
 
-// A never-studied card is introduced before it is graded. Without that step the
-// first graded answer is a guess between four options, and a lucky guess would
-// be recorded as a successful retrieval and move the review schedule forward.
-export function needsFirstLook(item) {
-  return Boolean(item && item.progress && !item.practice && !item.consolidation && !item.taught
-    && item.progress.state === STATES.NEW);
-}
-
-// A matching board grades several words in one turn, so its introduction rule
-// is per pair: every still-new pair is introduced before the board is played,
-// exactly as a single new card is introduced before its question. Pairs that
-// already carry graded history need no introduction.
-export function matchFirstLookPairs(turn) {
-  if (!turn?.match || !Array.isArray(turn.pairs)) return [];
-  return turn.pairs.filter(pair => pair?.progress?.state === STATES.NEW && !pair.taught);
-}
-
-// One first-look contract for every turn shape: single cards delegate to
-// needsFirstLook, matching boards to their still-new pairs.
-export function turnNeedsFirstLook(item) {
-  if (item?.match) return matchFirstLookPairs(item).length > 0;
-  return needsFirstLook(item);
-}
+// The introduction rule lives in its own leaf module, because the study
+// planner needs it too and the study planner is reachable from here. The
+// session planner forwards it for the import sites that already used it.
+export { matchFirstLookPairs, needsFirstLook, turnNeedsFirstLook } from './first-look.js';
 
 // Only an unrevealed card whose answer is still hidden may be graded by picking
 // an option or typing; a revealed card can only be graded by explicit

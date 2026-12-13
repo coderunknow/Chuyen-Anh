@@ -35,12 +35,16 @@ CHECKLIST = ROOT / "audit" / "v100" / "FINAL_READINESS_CHECKLIST.md"
 # here, and the test below fails if a named suite disappears.
 DEPLOY_SCOPE_MJS = (
     "availability-report-ui.test.mjs",
+    "composition-root-inputs.test.mjs",
     "availability-report.test.mjs",
     "exercise-availability-cache.test.mjs",
     "perf-ab-stats.test.mjs",
     "plan-equivalence.test.mjs",
     "pool-stats.test.mjs",
+    "session-flow-exports.test.mjs",
     "session-results.test.mjs",
+    "session-review-omission.test.mjs",
+    "session-review-exercise.test.mjs",
     "typed-text-cache.test.mjs",
 )
 

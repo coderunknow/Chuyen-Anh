@@ -16,13 +16,13 @@ import { gradeAnswer } from '../domain/grading.js';
 import { streakCountsAnswer } from '../domain/grading.js';
 import { bringSessionCardToFront } from '../domain/question-builder.js';
 import { updateProgress } from '../domain/scheduler.js';
-import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintRetrievalDemand } from '../domain/session-plan.js';
+import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, planReviewSession, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintRetrievalDemand } from '../domain/session-plan.js';
 import { EXERCISE_ORDER, EXERCISE_TYPES } from '../domain/study-config.js';
 import { buildExercisePlan, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
 import { availabilityReport } from '../domain/availability-report.js';
 import { SESSION_REVIEW_MODE, recordTurnResult } from '../domain/session-results.js';
 import { calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadges } from '../domain/timer-and-progress.js';
-import { translateUiText } from '../i18n/english-ui.js';
+import { translateUiText, reviewExerciseNotice, reviewOmittedNotice } from '../i18n/english-ui.js';
 import { saveHistory } from '../storage/learner-data.js';
 import { saveSeenBadges } from '../storage/study-settings.js';
 import { launchConfetti } from '../ui/confetti.js';
@@ -264,23 +264,50 @@ export function createSessionFlow({ state, derived, actions }) {
   // own misses and not a re-derived guess. Words that left the CEFR pool in
   // the meantime are dropped by the selection, and the learner is told how
   // many were left out rather than being given a shorter session silently.
-  function startReviewSession(ids) {
+  //
+  // Each word is asked again in the exercise it was missed in, whenever that
+  // exercise can still be built for it and is still switched on. A word whose
+  // exercise cannot be rebuilt is still asked, in the classic rotation, and
+  // the learner is told how many words were asked in a different way.
+  function startReviewSession(ids, missedExercises = null) {
     state.lastAnswer = null;
-    const requested = (Array.isArray(ids) ? ids : []).filter(id => typeof id === 'string' && id);
-    if (!requested.length) {
+    const plan = planReviewSession(actions.cefrDeck(), state.progress, ids, {
+      missedExercises,
+      exercises: state.studyConfig?.exercises
+    });
+    if (!plan.requested.length) {
       actions.toast('Không có từ nào để ôn lại trong phiên vừa rồi.');
       return;
     }
-    const selected = selectSession(actions.cefrDeck(), state.progress, {
-      size: requested.length,
-      mode: SESSION_REVIEW_MODE,
-      reviewIds: requested
-    });
-    if (!selected.length) {
+    if (!plan.selected.length) {
       actions.toast('Các từ bạn vừa trả lời sai không còn nằm trong mức CEFR đang chọn. Hãy bật lại mức của chúng trong mục Học.');
       return;
     }
-    openSession(selected, SESSION_REVIEW_MODE);
+    // The learner asked for these words by name. A word that left the CEFR
+    // pool, or lost its stored record, cannot be asked - and a session that is
+    // quietly shorter than the request reads as a bug rather than as a
+    // filter. The count is reported when the session starts and again in the
+    // summary, where it stays readable after the toast is gone.
+    if (plan.omitted > 0) actions.toast(reviewOmittedNotice(plan.omitted, state.language));
+    // The words that could not be asked in the exercise they were missed in.
+    // They are still asked, in another exercise: the learner asked for the
+    // word, and a word asked in a different exercise is better than a word
+    // silently asked in a different one.
+    if (plan.degraded.length) actions.toast(reviewExerciseNotice(plan.degraded.length, state.language));
+    // How many words each exercise asked, so the summary can break the
+    // session down the way the priority session's summary does.
+    const exerciseCounts = {};
+    for (const item of plan.selected) {
+      const type = item?.exercise;
+      if (!type) continue;
+      exerciseCounts[type] = (exerciseCounts[type] || 0) + 1;
+    }
+    openSession(plan.selected, SESSION_REVIEW_MODE, {
+      ...(plan.omitted > 0 ? { reviewOmitted: plan.omitted } : {}),
+      ...(plan.degraded.length ? { reviewFallback: plan.degraded.length } : {}),
+      ...(plan.sameExercise.length ? { reviewSameExercise: plan.sameExercise.length } : {}),
+      exerciseCounts
+    });
   }
 
   function nextQuestion() {
@@ -424,7 +451,13 @@ export function createSessionFlow({ state, derived, actions }) {
         word: item.vocab?.word,
         meaning: item.vocab?.meaning,
         pos: item.vocab?.pos,
-        exercise: item.exercise,
+        // The exercise the question was ACTUALLY asked in. The generated
+        // question knows its own exercise identity; a classic session's queue
+        // item does not, so the question is the authority and the queue item
+        // is only the fallback. Without this, every classic turn was recorded
+        // as "no exercise", and the summary could not say what kind of
+        // question the learner got wrong.
+        exercise: state.question?.exercise || item.exercise,
         correct
       });
       if (!correct && queuePractice(state.session, item)) state.sessionStats.practiceTotal += 1;
@@ -622,6 +655,10 @@ export function createSessionFlow({ state, derived, actions }) {
     startPrioritySession,
     celebrateIfEarned,
     startSession,
+    // The re-practice session. It has to be returned, not just defined: the
+    // summary's button calls it through `actions`, and a function that is not
+    // in this object is `undefined` for the caller that destructures it.
+    startReviewSession,
     nextQuestion,
     questionModeFor,
     markIntroduced,

@@ -1076,6 +1076,9 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
 }
 .summary-missed .vocab-word { color: var(--text); }
 .summary-missed .vocab-meaning { flex: 1 1 140px; white-space: normal; overflow-wrap: anywhere; }
+/* The exercise the word was missed in: a quiet tag, because it names the kind
+   of question rather than the mistake. */
+.summary-missed .summary-exercise { color: var(--faint); font-size: .72rem; white-space: nowrap; }
 .summary-missed .actions { margin-top: 10px; justify-content: flex-start; }
 
 /* ------------------------------------------------------------- dashboard */

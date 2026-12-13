@@ -3,7 +3,7 @@ import { normalize } from '../core/state-and-storage.js';
 import { glossEqualsWord, glossPromptUsable, glossSegmentEqualsWord, maskAnswerInPrompt, usableClozeExample } from './masks.js';
 import { countDistractorCandidates, hasDistractor } from './question-builder.js';
 import { isDue } from './scheduler.js';
-import { turnNeedsFirstLook } from './session-plan.js';
+import { turnNeedsFirstLook } from './first-look.js';
 import { DEFAULT_EXERCISES, EXERCISE_ORDER, EXERCISE_TYPES, MATCH_PAIRS_PER_BOARD, OPTION_COUNT, PRIORITY_FOCUS_SHARE, STUDY_GROUPS, STUDY_GROUP_ORDER } from './study-config.js';
 import { MEANING_MODES, sanitizePresentation } from '../storage/study-settings.js';
 import { isTypableHeadword } from './typed-headword.js';
