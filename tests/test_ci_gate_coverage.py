@@ -261,6 +261,22 @@ class CiGateCoverageTests(unittest.TestCase):
         self.assertEqual(cases, stated,
                          f"checklist states {stated} unit tests; discover collects {cases}")
 
+    def test_the_count_gate_runs_when_only_a_quoted_document_changes(self) -> None:
+        """A changelog-only edit must still run the readiness count gate.
+
+        The changelog now carries a generated block of the measured test counts,
+        so a hand-edited total in it is a stale claim exactly like one in the
+        checklist. If `CHANGELOG.md` were missing from the shared path filter, a
+        changelog-only commit would never reach the gate that rejects it.
+        """
+        anchor_start = CI.index("paths: &ci-paths")
+        anchor = CI[anchor_start:CI.index("DEPLOY_HOLD", anchor_start)]
+        for required in ("CHANGELOG.md", "scripts/readiness_counts.py",
+                         "audit/v100/FINAL_READINESS_CHECKLIST.md"):
+            self.assertIn(f'"{required}"', anchor,
+                          f"the shared ci-paths anchor must include {required}, or a change to "
+                          "that document never runs the readiness count gate")
+
     def test_every_test_definition_is_collectable(self) -> None:
         """A test the runner cannot see is not a test.
 
