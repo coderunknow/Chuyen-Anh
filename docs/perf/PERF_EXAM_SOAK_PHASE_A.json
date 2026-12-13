@@ -1,11 +1,11 @@
 {
   "build": {
     "path": "index.html",
-    "bytes": 15523630,
-    "sha256": "813235ac8904f52dc923e435118df9aab85c886b2e6de47f622c23a53af20a6d"
+    "bytes": 15532613,
+    "sha256": "ae0af04ab61d89a81200d7165624b23dfe31f8135976b2f5a0a83e2d6b405532"
   },
   "environment": {
-    "browser": "Chromium 133.0.6943.0",
+    "browser": "Chromium 158.0.8127.0",
     "node": "v22.22.3",
     "platform": "linux",
     "release": "6.1.158+",
@@ -50,34 +50,34 @@
           "turns": 70,
           "dispatchMs": {
             "n": 70,
-            "median": 1.3,
-            "p95": 2.1,
-            "min": 1,
-            "max": 4.9
+            "median": 1.1,
+            "p95": 1.6,
+            "min": 0.2,
+            "max": 2.1
           },
           "frameMs": {
             "n": 70,
-            "median": 21.25,
-            "p95": 30.5,
-            "min": 4.4,
-            "max": 32.9
+            "median": 23.2,
+            "p95": 24.4,
+            "min": 3.9,
+            "max": 28.2
           }
         },
         "answer": {
           "turns": 70,
           "dispatchMs": {
             "n": 70,
-            "median": 6.85,
-            "p95": 10.8,
-            "min": 6.2,
-            "max": 17.7
+            "median": 5.9,
+            "p95": 7.1,
+            "min": 5.2,
+            "max": 9.5
           },
           "frameMs": {
             "n": 70,
-            "median": 20.05,
-            "p95": 33.2,
-            "min": 18.3,
-            "max": 34.6
+            "median": 21.6,
+            "p95": 23.3,
+            "min": 16.5,
+            "max": 30.9
           }
         }
       },
@@ -89,34 +89,34 @@
           "turns": 55,
           "dispatchMs": {
             "n": 55,
-            "median": 2,
-            "p95": 2.9,
-            "min": 1.7,
-            "max": 3
+            "median": 1.5,
+            "p95": 2,
+            "min": 0.4,
+            "max": 2.7
           },
           "frameMs": {
             "n": 55,
-            "median": 19.7,
-            "p95": 33,
-            "min": 2.7,
-            "max": 33.2
+            "median": 23.1,
+            "p95": 24,
+            "min": 6.4,
+            "max": 24.2
           }
         },
         "answer": {
           "turns": 55,
           "dispatchMs": {
             "n": 55,
-            "median": 7.7,
-            "p95": 10.7,
-            "min": 7,
-            "max": 11.7
+            "median": 6.1,
+            "p95": 7.8,
+            "min": 5.5,
+            "max": 9.6
           },
           "frameMs": {
             "n": 55,
-            "median": 22,
-            "p95": 33.1,
-            "min": 13.9,
-            "max": 37.3
+            "median": 21.4,
+            "p95": 29.1,
+            "min": 15.7,
+            "max": 32.6
           }
         }
       },
@@ -128,44 +128,44 @@
           "turns": 66,
           "dispatchMs": {
             "n": 66,
-            "median": 0.7,
-            "p95": 1.1,
-            "min": 0.2,
-            "max": 1.4
+            "median": 0.5,
+            "p95": 0.8,
+            "min": 0.1,
+            "max": 0.9
           },
           "frameMs": {
             "n": 66,
-            "median": 20.55,
-            "p95": 22.5,
-            "min": 12.7,
-            "max": 23.8
+            "median": 23.95,
+            "p95": 25,
+            "min": 4.4,
+            "max": 33.1
           }
         },
         "answer": {
           "turns": 66,
           "dispatchMs": {
             "n": 66,
-            "median": 0.8,
-            "p95": 1.2,
-            "min": 0.3,
-            "max": 5.6
+            "median": 0.5,
+            "p95": 0.9,
+            "min": 0.2,
+            "max": 2.2
           },
           "frameMs": {
             "n": 66,
-            "median": 18.8,
-            "p95": 32.4,
-            "min": 2.1,
-            "max": 33.3
+            "median": 22.6,
+            "p95": 23.6,
+            "min": 5.2,
+            "max": 35.3
           }
         }
       }
     ],
     "nextQuestionAll": {
       "n": 191,
-      "median": 1.3,
-      "p95": 2.5,
-      "min": 0.2,
-      "max": 4.9
+      "median": 1,
+      "p95": 1.8,
+      "min": 0.1,
+      "max": 2.7
     }
   },
   "soakError": "page.waitForTimeout: Target page, context or browser has been closed",

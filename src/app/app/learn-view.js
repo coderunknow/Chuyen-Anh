@@ -542,7 +542,11 @@ export function createLearnView({ state, data, actions }) {
       // The exercise each word was missed in travels with the request, so the
       // re-practice session can ask the word again the same way.
       const missedExercises = missedExerciseMap(summary.results);
-      state.sessionSummary = null;
+      // The summary is NOT cleared here. `openSession` clears it when a
+      // session actually starts, so a request the pool cannot serve at all
+      // (every missed word left the CEFR filter in another tab) leaves the
+      // summary on screen and the learner can try again once the filter is
+      // restored.
       actions.startReviewSession(ids, missedExercises);
     });
   }

@@ -706,7 +706,22 @@ test('the re-practice button asks exactly the missed words', () => {
   const call = h.calls.find(entry => entry[0] === 'startReviewSession');
   assert.ok(call, 'the re-practice session is started');
   assert.deepEqual(call[1], ['w1', 'w2'], 'only the missed words are asked again');
-  assert.equal(h.state.sessionSummary, null, 'the summary is closed before the new session starts');
+});
+
+test('the summary stays until the re-practice session actually starts', () => {
+  // The request can be refused (every missed word left the CEFR filter in
+  // another tab). Clearing the summary before the request would leave the
+  // learner with nothing and no way to try again, so the summary is cleared
+  // by `openSession`, when a session really starts.
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 1,
+    results: [{ id: 'w1', word: 'lantern', correct: false }]
+  });
+  h.view.renderSummary(h.container);
+  h.container.querySelector('#review-missed').click();
+  assert.notEqual(h.state.sessionSummary, null, 'the summary is still there after a refused request');
+  assert.ok(h.container.querySelector('#review-missed'), 'the button is still there to try again');
 });
 
 test('the summary caps the missed list and says how many were left out', () => {

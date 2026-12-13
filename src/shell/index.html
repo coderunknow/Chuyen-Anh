@@ -77,6 +77,11 @@
     var stored = null;
     try { stored = localStorage.getItem('chuyen-anh.language.v1'); } catch (error) { stored = null; }
     var TEXT = stored === 'en' ? COPY.en : COPY.vi;
+    // The panel is written in one language, so the element must SAY which one:
+    // assistive technology picks its pronunciation rules from this attribute,
+    // and a Vietnamese page that fails to boot would otherwise read English
+    // words with Vietnamese rules (WCAG 3.1.2, Language of Parts).
+    RECOVERY.setAttribute('lang', stored === 'en' ? 'en' : 'vi');
     if (TITLE) TITLE.textContent = TEXT.title;
     if (HINT) HINT.textContent = TEXT.hint;
     if (DETAIL) DETAIL.textContent = TEXT.detail;
@@ -139,7 +144,7 @@
       this one message carries both languages rather than guessing. It is the
       only user-facing string in the page that cannot follow the setting.
     -->
-    <div class="noscript">Ứng dụng cần JavaScript để chạy flashcard. Hãy bật JavaScript rồi tải lại trang. · This flashcard app needs JavaScript. Enable JavaScript and reload the page.</div>
+    <div class="noscript">Ứng dụng cần JavaScript để chạy flashcard. Hãy bật JavaScript rồi tải lại trang. · <span lang="en">This flashcard app needs JavaScript. Enable JavaScript and reload the page.</span></div>
   </noscript>
   <script id="vocabulary-data" type="application/json">{{VOCAB}}</script>
   <script id="phrase-data" type="application/json">{{PHRASES}}</script>
