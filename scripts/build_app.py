@@ -27,6 +27,8 @@ are unchanged by this step).
 Usage:
   python3 scripts/build_app.py          # write index.html
   python3 scripts/build_app.py --check  # fail if index.html is not what the sources produce
+  python3 scripts/build_app.py --keep-comments --out /tmp/readable.html
+                                         # the same page with the module's comments, for reading
 
 The build is pure: the same inputs always give the same bytes, and nothing reads the
 clock, the environment or the network. The check is what keeps a hand-edited or

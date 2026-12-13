@@ -28,6 +28,7 @@ const url = rel => pathToFileURL(path.join(APP, rel)).href;
 const {
   MISSED_TURNS_SHOWN,
   SESSION_REVIEW_MODE,
+  exerciseOutcomes,
   missedTurnSummary,
   missedTurnIds,
   missedTurns,
@@ -168,4 +169,44 @@ test('the review mode is not one of the goal modes: it never fills up with other
 test('the review mode does not reorder the states: the learner asked for these words in this order', () => {
   const selected = selectSession(VOCAB, PROGRESS, { size: 5, mode: SESSION_REVIEW_MODE, reviewIds: ['b', 'a'] });
   assert.deepEqual(selected.map(item => item.progress.state), ['weak', 'learning']);
+});
+
+/* ------------------------------------------------------------ the breakdown */
+
+// The breakdown counts WORDS. A matching board asks four words at once, so it
+// is four words in the breakdown and one turn in the session's queue: the
+// breakdown partitions the words the session asked, which is what the
+// session's own total counts.
+test('the breakdown counts the words of a matching board, not the boards', () => {
+  const outcomes = exerciseOutcomes([
+    { id: 'w1', exercise: 'match', correct: true },
+    { id: 'w2', exercise: 'match', correct: false },
+    { id: 'w3', exercise: 'match', correct: true },
+    { id: 'w4', exercise: 'match', correct: true },
+    { id: 'w5', exercise: 'mc_en_vi', correct: true }
+  ]);
+  assert.deepEqual(outcomes.total, { match: 4, mc_en_vi: 1 },
+    'the board asked four words');
+  assert.deepEqual(outcomes.correct, { match: 3, mc_en_vi: 1 },
+    'three of the four words were matched right');
+});
+
+test('an exercise with nothing right in it is counted as zero, not left out', () => {
+  // "0 of 3 right" is exactly the line the learner needs to see, so the
+  // exercise must be in the breakdown even when nothing in it was right.
+  const outcomes = exerciseOutcomes([
+    { id: 'w1', exercise: 'spelling', correct: false },
+    { id: 'w2', exercise: 'spelling', correct: false }
+  ]);
+  assert.deepEqual(outcomes.total, { spelling: 2 });
+  assert.deepEqual(outcomes.correct, { spelling: 0 });
+});
+
+test('a turn with no exercise is not counted anywhere', () => {
+  const outcomes = exerciseOutcomes([
+    { id: 'w1', exercise: '', correct: true },
+    { id: 'w2', exercise: 'mc_en_vi', correct: false }
+  ]);
+  assert.deepEqual(outcomes.total, { mc_en_vi: 1 });
+  assert.deepEqual(outcomes.correct, { mc_en_vi: 0 });
 });

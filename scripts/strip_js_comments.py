@@ -199,9 +199,3 @@ def _regex_end(source: str, start: int, last_char: str, last_word: str) -> int:
             return -1
         i += 1
     return -1
-
-
-def count_js_comments(source: str) -> tuple[int, int]:
-    """Return (comment bytes removed, bytes kept) for `source`."""
-    stripped = strip_js_comments(source)
-    return len(source) - len(stripped), len(stripped)
