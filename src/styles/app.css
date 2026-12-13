@@ -1079,7 +1079,13 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
 /* The exercise the word was missed in: a quiet tag, because it names the kind
    of question rather than the mistake. */
 .summary-missed .summary-exercise { color: var(--faint); font-size: .72rem; white-space: nowrap; }
+/* The per-word action. It sits at the end of the word's row and never wraps
+   onto a line of its own, so the list still reads as a list of words. */
+.summary-missed .summary-word-action { margin-left: auto; min-height: 30px; padding: 4px 9px; font-size: .72rem; }
 .summary-missed .actions { margin-top: 10px; justify-content: flex-start; }
+/* How many of the words each exercise asked were right. The count alone says
+   what the session did; this says where the mistakes were. */
+.summary-breakdown-detail { color: var(--faint); font-size: .72rem; white-space: nowrap; }
 
 /* ------------------------------------------------------------- dashboard */
 .metric-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }

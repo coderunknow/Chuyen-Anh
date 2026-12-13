@@ -1088,7 +1088,13 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
 /* The exercise the word was missed in: a quiet tag, because it names the kind
    of question rather than the mistake. */
 .summary-missed .summary-exercise { color: var(--faint); font-size: .72rem; white-space: nowrap; }
+/* The per-word action. It sits at the end of the word's row and never wraps
+   onto a line of its own, so the list still reads as a list of words. */
+.summary-missed .summary-word-action { margin-left: auto; min-height: 30px; padding: 4px 9px; font-size: .72rem; }
 .summary-missed .actions { margin-top: 10px; justify-content: flex-start; }
+/* How many of the words each exercise asked were right. The count alone says
+   what the session did; this says where the mistakes were. */
+.summary-breakdown-detail { color: var(--faint); font-size: .72rem; white-space: nowrap; }
 
 /* ------------------------------------------------------------- dashboard */
 .metric-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
@@ -4039,28 +4045,37 @@ export function missedExerciseMap(results) {
   return map;
 }
 
-// How many words each exercise asked, counted from the recorded turns.
+// The exercises the session asked, and how many of those answers were right.
 //
-// The plan can only name the exercise of the words it planned. A re-practice
-// session also asks the words it could not plan - the ones with no recorded
-// exercise, which fall back to the classic rotation - and the plan cannot
-// name the exercise they get, because it is decided when the question is
-// generated. A breakdown counted from the plan therefore leaves those words
-// out of the report, and the report says the session asked fewer words than
-// it did.
+// Counted from the recorded turns: only first-pass turns are recorded, so a
+// practice retry and a consolidation turn are not counted again, and a word
+// asked twice is counted once. The counts are WORDS: a matching board of
+// four pairs is four words, which is what the session's own total counts.
 //
-// The recorded turns know: each one carries the exercise the question was
-// really asked in. Only first-pass turns are recorded, so a practice retry
-// and a consolidation turn are not counted again, and a word asked twice is
-// counted once.
-export function exerciseBreakdown(results) {
-  const counts = {};
+// The plan cannot say this. It can only name the exercise of the words it
+// planned: a re-practice session also asks the words it could not plan - the
+// ones with no recorded exercise, which fall back to the classic rotation -
+// and the plan cannot name the exercise they get, because it is decided when
+// the question is generated. A breakdown counted from the plan therefore
+// leaves those words out, and says the session asked fewer words than it
+// did.
+//
+// The right answers are counted with them, because a count of words is a
+// count of questions, not of mistakes: "four spelling questions" says
+// nothing about where the session went wrong, and "three of the four were
+// right" does.
+export function exerciseOutcomes(results) {
+  const total = {};
+  const correct = {};
   for (const entry of Array.isArray(results) ? results : []) {
     const exercise = String(entry?.exercise ?? '');
     if (!exercise) continue;
-    counts[exercise] = (counts[exercise] || 0) + 1;
+    total[exercise] = (total[exercise] || 0) + 1;
+    // The exercise is recorded even when nothing was right in it: "0 of 3
+    // right" is exactly the line the learner needs to see.
+    correct[exercise] = (correct[exercise] || 0) + (entry.correct ? 1 : 0);
   }
-  return counts;
+  return { total, correct };
 }
 
 // How many results to show in the summary.
@@ -13857,9 +13872,21 @@ export function createLearnView({ state, data, actions }) {
 
   function renderSummary(container) {
     const summary = state.sessionSummary;
+    // The breakdown of the session: how many words each exercise asked, and
+    // how many of those were right. The count alone says what the session
+    // did; the pair says where the mistakes were.
     const exerciseRows = EXERCISE_ORDER
       .filter(type => (summary.exerciseCounts?.[type] || 0) > 0)
-      .map(type => `<li><span>${escapeHtml(EXERCISE_LABELS[type])}</span><strong>${summary.exerciseCounts[type]}</strong></li>`)
+      .map(type => {
+        const asked = summary.exerciseCounts[type];
+        const right = summary.exerciseCorrect?.[type];
+        const detail = Number.isFinite(right) && right < asked
+          ? `<small class="summary-breakdown-detail">${escapeHtml(state.language === 'en'
+            ? `${right} of ${asked} right`
+            : `${right}/${asked} đúng`)}</small>`
+          : '';
+        return `<li><span>${escapeHtml(EXERCISE_LABELS[type])}</span><strong>${asked}</strong>${detail}</li>`;
+      })
       .join('');
     // The words that were eligible but could not be asked, with the reason.
     // The list is capped: a session can drop many words at once (a whole
@@ -13893,10 +13920,16 @@ export function createLearnView({ state, data, actions }) {
     // in a spelling question", and the re-practice session asks the word
     // again in that same exercise.
     const missed = missedTurnSummary(summary.results);
+    // Every missed word carries its own button. The learner often wants to
+    // go back to ONE word - the one they have just read the definition of -
+    // and not to the whole set, and the button asks exactly that word, in
+    // the exercise it was missed in.
     const missedRows = missed.shown.length
       ? `<details class="summary-missed" open><summary>${escapeHtml(state.language === 'en'
         ? `Words you missed (${missed.count})`
-        : `Từ bạn trả lời sai (${missed.count})`)}</summary><ul>${missed.shown.map(entry => `<li><span class="vocab-word">${escapeHtml(entry.word || '')}</span>${entry.meaning ? `<span class="vocab-meaning">${escapeHtml(entry.meaning)}</span>` : ''}${entry.exercise ? `<small class="summary-exercise">${escapeHtml(EXERCISE_LABELS[entry.exercise] || entry.exercise)}</small>` : ''}</li>`).join('')}</ul>${missed.hidden ? `<p class="summary-note">${escapeHtml(formatCount(missed.hidden))} ${escapeHtml(state.language === 'en' ? 'more' : 'từ nữa')}</p>` : ''}<div class="actions"><button class="btn primary small" id="review-missed">${escapeHtml(state.language === 'en' ? 'Practise these words again' : 'Ôn lại các từ này')}</button></div></details>`
+        : `Từ bạn trả lời sai (${missed.count})`)}</summary><ul>${missed.shown.map(entry => `<li><span class="vocab-word">${escapeHtml(entry.word || '')}</span>${entry.meaning ? `<span class="vocab-meaning">${escapeHtml(entry.meaning)}</span>` : ''}${entry.exercise ? `<small class="summary-exercise">${escapeHtml(EXERCISE_LABELS[entry.exercise] || entry.exercise)}</small>` : ''}<button type="button" class="btn subtle small summary-word-action" data-review-word="${escapeHtml(entry.id || '')}" aria-label="${escapeHtml(state.language === 'en'
+          ? `Practise ${entry.word || 'this word'} again`
+          : `Ôn lại từ ${entry.word || 'này'}`)}">${escapeHtml(state.language === 'en' ? 'Practise again' : 'Ôn lại từ này')}</button></li>`).join('')}</ul>${missed.hidden ? `<p class="summary-note">${escapeHtml(formatCount(missed.hidden))} ${escapeHtml(state.language === 'en' ? 'more' : 'từ nữa')}</p>` : ''}<div class="actions"><button class="btn primary small" id="review-missed">${escapeHtml(state.language === 'en' ? 'Practise these words again' : 'Ôn lại các từ này')}</button></div></details>`
       : '';
     const newBadges = (summary.newBadges || [])
       .map(id => earned.find(badge => badge.id === id) || BADGE_DEFINITIONS.find(badge => badge.id === id))
@@ -13934,6 +13967,19 @@ export function createLearnView({ state, data, actions }) {
     // The re-practice button asks exactly the words that were missed, in the
     // order they were missed. It is a session like any other: the same queue,
     // the same grading, the same schedule.
+    // The per-word button asks exactly that word, in the exercise it was
+    // missed in. The exercise travels with the request, the way it does for
+    // the whole set.
+    for (const button of container.querySelectorAll('[data-review-word]')) {
+      button.addEventListener('click', () => {
+        const id = button.dataset?.reviewWord || button.getAttribute?.('data-review-word') || '';
+        const entry = missed.shown.find(item => String(item.id) === String(id));
+        if (!entry) return;
+        const exercises = {};
+        if (entry.exercise) exercises[entry.id] = entry.exercise;
+        actions.startReviewSession([entry.id], exercises);
+      });
+    }
     container.querySelector('#review-missed')?.addEventListener('click', () => {
       const ids = missedWordIds(summary.results);
       // The exercise each word was missed in travels with the request, so the
@@ -15490,18 +15536,23 @@ export function createSessionFlow({ state, derived, actions }) {
     // plan could not name, so counting the plan would leave them out of the
     // report and the report would say the session asked fewer words than it
     // did. The other sessions keep the counts of their plan.
-    let exerciseCounts = state.sessionStats.exerciseCounts;
-    if (state.sessionStats.mode === SESSION_REVIEW_MODE) {
-      exerciseCounts = exerciseBreakdown(state.sessionStats.results);
-      // A question that was displayed and never graded - the timed session
-      // that expires on the screen - is still a word the session asked, and
-      // the session counted it in its total.
-      const displayed = String(state.sessionStats.displayedExercise || '');
-      if (displayed) exerciseCounts[displayed] = (exerciseCounts[displayed] || 0) + 1;
-    }
+    // The exercise breakdown is counted from the recorded turns, for every
+    // session. It says what the session ASKED - words, one count each - and
+    // how many of those were right, so the report shows where the mistakes
+    // were and not only how many there were.
+    //
+    // A question that was displayed and never graded - the timed session
+    // that expires on the screen - is still a word the session asked, and
+    // the session counted it in its total, so it is counted here too.
+    const outcomes = exerciseOutcomes(state.sessionStats.results);
+    const displayed = String(state.sessionStats.displayedExercise || '');
+    if (displayed) outcomes.total[displayed] = (outcomes.total[displayed] || 0) + 1;
+    const exerciseCounts = outcomes.total;
+    const exerciseCorrect = outcomes.correct;
     state.sessionSummary = {
       ...state.sessionStats,
       exerciseCounts,
+      exerciseCorrect,
       accuracy,
       duration,
       unanswered,

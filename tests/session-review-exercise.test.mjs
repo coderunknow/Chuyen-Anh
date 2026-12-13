@@ -366,3 +366,17 @@ test('the breakdown counts a question that was displayed and never graded', () =
   assert.deepEqual(h.state.sessionSummary.exerciseCounts, { fill_en: 1 },
     'the displayed question is counted in the breakdown');
 });
+
+test('the summary counts how many of each exercise were right', () => {
+  const h = harness();
+  h.flow.startReviewSession(['w1', 'w2']);
+  h.flow.handleAnswer(null, false);   // w1 is wrong
+  h.flow.nextQuestion();
+  h.flow.handleAnswer(null, true);    // w2 is right
+  h.flow.finishSession();
+  const summary = h.state.sessionSummary;
+  assert.deepEqual(summary.exerciseCounts, { mc_en_vi: 1, mc_vi_en: 1 },
+    'each word is counted in the exercise it was asked in');
+  assert.deepEqual(summary.exerciseCorrect, { mc_en_vi: 0, mc_vi_en: 1 },
+    'the right answers are counted with them');
+});

@@ -20,7 +20,7 @@ import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, has
 import { EXERCISE_ORDER, EXERCISE_TYPES } from '../domain/study-config.js';
 import { buildExercisePlan, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
 import { availabilityReport } from '../domain/availability-report.js';
-import { SESSION_REVIEW_MODE, exerciseBreakdown, recordTurnResult } from '../domain/session-results.js';
+import { SESSION_REVIEW_MODE, exerciseOutcomes, recordTurnResult } from '../domain/session-results.js';
 import { calculateXp, evaluateBadges, formatClock, sessionTimeLimit, unseenBadges } from '../domain/timer-and-progress.js';
 import { translateUiText, reviewStartNotice } from '../i18n/english-ui.js';
 import { saveHistory } from '../storage/learner-data.js';
@@ -643,18 +643,23 @@ export function createSessionFlow({ state, derived, actions }) {
     // plan could not name, so counting the plan would leave them out of the
     // report and the report would say the session asked fewer words than it
     // did. The other sessions keep the counts of their plan.
-    let exerciseCounts = state.sessionStats.exerciseCounts;
-    if (state.sessionStats.mode === SESSION_REVIEW_MODE) {
-      exerciseCounts = exerciseBreakdown(state.sessionStats.results);
-      // A question that was displayed and never graded - the timed session
-      // that expires on the screen - is still a word the session asked, and
-      // the session counted it in its total.
-      const displayed = String(state.sessionStats.displayedExercise || '');
-      if (displayed) exerciseCounts[displayed] = (exerciseCounts[displayed] || 0) + 1;
-    }
+    // The exercise breakdown is counted from the recorded turns, for every
+    // session. It says what the session ASKED - words, one count each - and
+    // how many of those were right, so the report shows where the mistakes
+    // were and not only how many there were.
+    //
+    // A question that was displayed and never graded - the timed session
+    // that expires on the screen - is still a word the session asked, and
+    // the session counted it in its total, so it is counted here too.
+    const outcomes = exerciseOutcomes(state.sessionStats.results);
+    const displayed = String(state.sessionStats.displayedExercise || '');
+    if (displayed) outcomes.total[displayed] = (outcomes.total[displayed] || 0) + 1;
+    const exerciseCounts = outcomes.total;
+    const exerciseCorrect = outcomes.correct;
     state.sessionSummary = {
       ...state.sessionStats,
       exerciseCounts,
+      exerciseCorrect,
       accuracy,
       duration,
       unanswered,

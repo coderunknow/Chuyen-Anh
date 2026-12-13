@@ -202,6 +202,36 @@ async function main() {
     assert.equal(missedExercises.length, 1 && missedExercises[0].length > 0 ? 1 : 0, 1,
       `the summary names the exercise the word was missed in: ${JSON.stringify(missedExercises)}`);
 
+    // Every missed word carries its own action, next to the word. The
+    // learner often wants to go back to ONE word and not to the whole set.
+    const wordActions = await page.evaluate(() => [...document.querySelectorAll('.summary-missed [data-review-word]')]
+      .map(node => ({
+        word: node.getAttribute('data-review-word'),
+        label: node.getAttribute('aria-label') || '',
+        type: node.getAttribute('type') || ''
+      })));
+    assert.equal(wordActions.length, 1,
+      `every missed word carries its own action: ${JSON.stringify(wordActions)}`);
+    assert.equal(wordActions[0].type, 'button', 'the action is a button');
+    assert.ok(wordActions[0].label.includes(target.word),
+      `the action names the word it asks again: ${JSON.stringify(wordActions[0])}`);
+
+    // The breakdown says how many of each exercise were right. A count alone
+    // says what the session did; the pair says where the mistakes were.
+    const breakdown = await page.evaluate(() => [...document.querySelectorAll('.summary-breakdown li')]
+      .map(node => ({
+        label: node.querySelector('span')?.textContent?.trim() || '',
+        asked: node.querySelector('strong')?.textContent?.trim() || '',
+        detail: node.querySelector('.summary-breakdown-detail')?.textContent?.trim() || ''
+      })));
+    assert.ok(breakdown.length >= 1,
+      `the summary breaks the session down by exercise: ${JSON.stringify(breakdown)}`);
+    assert.ok(breakdown.every(row => Number(row.asked) >= 1),
+      `every exercise in the breakdown was asked at least once: ${JSON.stringify(breakdown)}`);
+    const missedRow = breakdown.find(row => row.detail.includes('0') && row.detail.includes(String(row.asked)));
+    assert.ok(missedRow,
+      `the exercise the word was missed in says that nothing in it was right: ${JSON.stringify(breakdown)}`);
+
     // The button. THIS is the assertion the unit tests could not make: on the
     // pre-fix build this click called `undefined` and nothing happened.
     const reviewButton = page.locator('#review-missed');

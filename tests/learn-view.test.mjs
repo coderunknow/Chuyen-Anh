@@ -829,3 +829,77 @@ test('the different-exercise report is in English on an English page', () => {
   h.view.renderSummary(h.container);
   assert.match(h.container.text(), /1 of the words you asked to review is asked again in a different exercise/);
 });
+
+// ---------------------------------------------------------------- the per-word action
+
+test('every missed word carries a button that asks exactly that word again', () => {
+  // The learner often wants to go back to ONE word - the one they have just
+  // read the definition of - and not to the whole set.
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 2,
+    results: [
+      { id: 'w1', word: 'lantern', exercise: 'fill_en', correct: false },
+      { id: 'w2', word: 'harbour', exercise: 'mc_en_vi', correct: false }
+    ]
+  });
+  h.view.renderSummary(h.container);
+  const buttons = h.container.querySelectorAll('[data-review-word]');
+  assert.equal(buttons.length, 2, 'each missed word carries its own action');
+  buttons[1].click();
+  const call = h.calls.find(entry => entry[0] === 'startReviewSession');
+  assert.ok(call, 'the re-practice session is started');
+  assert.deepEqual(call[1], ['w2'], 'only that word is asked again');
+  assert.deepEqual(call[2], { w2: 'mc_en_vi' },
+    'the word is asked in the exercise it was missed in');
+});
+
+test('a word with no recorded exercise is asked again without one', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 1,
+    results: [{ id: 'w1', word: 'lantern', exercise: '', correct: false }]
+  });
+  h.view.renderSummary(h.container);
+  h.container.querySelectorAll('[data-review-word]')[0].click();
+  const call = h.calls.find(entry => entry[0] === 'startReviewSession');
+  assert.deepEqual(call[1], ['w1']);
+  assert.deepEqual(call[2], {}, 'there is no exercise to ask the word in');
+});
+
+test('the per-word button names the word, so it is not "a button" to a screen reader', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    wrong: 1,
+    results: [{ id: 'w1', word: 'lantern', exercise: 'fill_en', correct: false }]
+  });
+  h.view.renderSummary(h.container);
+  const button = h.container.querySelectorAll('[data-review-word]')[0];
+  assert.match(button.attrs.get('aria-label'), /lantern/, 'the word is named');
+  assert.equal(button.attrs.get('type'), 'button', 'it is a button, not a link');
+});
+
+// ------------------------------------------------------------------- the breakdown
+
+test('the breakdown says how many of each exercise were right', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({
+    exerciseCounts: { fill_en: 3, mc_en_vi: 1 },
+    exerciseCorrect: { fill_en: 1, mc_en_vi: 1 }
+  });
+  h.view.renderSummary(h.container);
+  const text = h.container.text();
+  assert.match(text, /1\/3 đúng/, 'the exercise with the mistakes says so');
+  assert.doesNotMatch(text, /1\/1 đúng/, 'an exercise answered right says nothing');
+});
+
+test('the breakdown says the same in English', () => {
+  const h = harness();
+  h.state.language = 'en';
+  h.state.sessionSummary = summary({
+    exerciseCounts: { fill_en: 3, mc_en_vi: 1 },
+    exerciseCorrect: { fill_en: 1, mc_en_vi: 1 }
+  });
+  h.view.renderSummary(h.container);
+  assert.match(h.container.text(), /1 of 3 right/);
+});

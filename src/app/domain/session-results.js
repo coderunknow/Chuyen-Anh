@@ -98,28 +98,37 @@ export function missedExerciseMap(results) {
   return map;
 }
 
-// How many words each exercise asked, counted from the recorded turns.
+// The exercises the session asked, and how many of those answers were right.
 //
-// The plan can only name the exercise of the words it planned. A re-practice
-// session also asks the words it could not plan - the ones with no recorded
-// exercise, which fall back to the classic rotation - and the plan cannot
-// name the exercise they get, because it is decided when the question is
-// generated. A breakdown counted from the plan therefore leaves those words
-// out of the report, and the report says the session asked fewer words than
-// it did.
+// Counted from the recorded turns: only first-pass turns are recorded, so a
+// practice retry and a consolidation turn are not counted again, and a word
+// asked twice is counted once. The counts are WORDS: a matching board of
+// four pairs is four words, which is what the session's own total counts.
 //
-// The recorded turns know: each one carries the exercise the question was
-// really asked in. Only first-pass turns are recorded, so a practice retry
-// and a consolidation turn are not counted again, and a word asked twice is
-// counted once.
-export function exerciseBreakdown(results) {
-  const counts = {};
+// The plan cannot say this. It can only name the exercise of the words it
+// planned: a re-practice session also asks the words it could not plan - the
+// ones with no recorded exercise, which fall back to the classic rotation -
+// and the plan cannot name the exercise they get, because it is decided when
+// the question is generated. A breakdown counted from the plan therefore
+// leaves those words out, and says the session asked fewer words than it
+// did.
+//
+// The right answers are counted with them, because a count of words is a
+// count of questions, not of mistakes: "four spelling questions" says
+// nothing about where the session went wrong, and "three of the four were
+// right" does.
+export function exerciseOutcomes(results) {
+  const total = {};
+  const correct = {};
   for (const entry of Array.isArray(results) ? results : []) {
     const exercise = String(entry?.exercise ?? '');
     if (!exercise) continue;
-    counts[exercise] = (counts[exercise] || 0) + 1;
+    total[exercise] = (total[exercise] || 0) + 1;
+    // The exercise is recorded even when nothing was right in it: "0 of 3
+    // right" is exactly the line the learner needs to see.
+    correct[exercise] = (correct[exercise] || 0) + (entry.correct ? 1 : 0);
   }
-  return counts;
+  return { total, correct };
 }
 
 // How many results to show in the summary.
