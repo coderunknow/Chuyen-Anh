@@ -2584,3 +2584,12 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
    - **The composition-root scanner reads direct keys only** (`tests/helpers/composition-root.mjs`): values, nested keys and call names are no longer reported as keys; accessors are counted under their own name.
 2. **Negative controls.** Two toasts again → 1 test fails; the plan's counts again → 1 test fails; no alternative exercise → 2 tests fail; the old scanner → the renamed-property test fails.
 3. **Local gates.** Build: **56 modules, 570 top-level names, 0 reviewed import cycles**, `index.html` at **15,542,316 bytes**. Node **1,061 declared, 1,054 passed, 0 failed, 7 skipped**. Python **383 passed, 0 failed** (9 skipped). Chromium: `browser-missed-review`, `browser-review-omission`, `browser-english-ui` and `browser-pwa` all passed. Readiness checklist regenerated: **PASS (388/388)**, **PASS (1061/1061)**.
+
+## 2026-12-13 — the bound evidence, regenerated against the final build
+
+1. **The evidence pass ran once, on an idle machine, against the final build** (`index.html`, 15,542,316 bytes, SHA-256 `bddd56b9e5ab9347f6c445f73dd116edee367ed742fe143e63b05f395d498ddc`). An earlier attempt overlapped a second pass and was discarded: two passes shared the same ledger and the same artifact paths, so their measurements could not be trusted. The clean pass is the one recorded here.
+2. **Every step of the pass returned 0**: the 30-minute exam soak, the baseline protocol, the startup trace, the interaction latency, the five A/Bs (node parse, page boot, exam open, render latency, redraw path), the WCAG 2.2 AA gate, and the mutation matrix.
+3. **The WCAG 2.2 AA gate passed**: 27 states, 48 non-text contrast measurements, 485 axe-undecidable text runs measured from painted pixels, 0 failing, with the keyboard, reflow and reduced-motion checks.
+4. **The mutation matrix is 34 / 34 killed, 0 survived, 0 inconclusive** — including the new **M50** (the planned exercise is dropped, so the word falls back to the classic rotation), killed by `tests/session-review-exercise.test.mjs`.
+5. **The manifest was rewritten after the artifacts were regenerated**, never before: `docs/evidence/MANIFEST.json` now records `buildSha256 = bddd56b9e5ab9347f6c445f73dd116edee367ed742fe143e63b05f395d498ddc` and `buildBytes = 15542316`, and `scripts/evidence_manifest.py --check` reports **0 failures, 0 unbound artifacts**.
+6. **The local gates after the regeneration**: Node **1,061 declared, 1,054 passed, 0 failed, 7 skipped**; Python **383 passed, 0 failed** (9 skipped).

@@ -1,6 +1,6 @@
 {
   "protocolVersion": 1,
-  "generatedAt": "2026-12-12T12:12:25.074Z",
+  "generatedAt": "2026-12-13T06:49:21.591Z",
   "trees": {
     "before": "/tmp/baseline-dde95a9",
     "after": "."
@@ -23,31 +23,31 @@
   },
   "before": {
     "n": 21,
-    "medianMs": 14.38,
-    "meanMs": 14.77,
-    "sdMs": 1.83,
-    "p95Ms": 18.4,
-    "minMs": 12.61,
-    "maxMs": 19.74,
+    "medianMs": 13.72,
+    "meanMs": 14.23,
+    "sdMs": 1.55,
+    "p95Ms": 16.72,
+    "minMs": 12.56,
+    "maxMs": 18.48,
     "ci95Ms": [
-      13.4,
-      15.36
+      12.89,
+      14.55
     ]
   },
   "after": {
     "n": 21,
-    "medianMs": 13.98,
-    "meanMs": 14.69,
-    "sdMs": 1.76,
-    "p95Ms": 17.43,
-    "minMs": 12.07,
-    "maxMs": 18.28,
+    "medianMs": 13.94,
+    "meanMs": 14.01,
+    "sdMs": 1.05,
+    "p95Ms": 15.31,
+    "minMs": 12.19,
+    "maxMs": 15.68,
     "ci95Ms": [
-      13.03,
-      14.92
+      13.38,
+      14.5
     ]
   },
-  "medianShiftPct": -2.8,
+  "medianShiftPct": 1.6,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise"
 }

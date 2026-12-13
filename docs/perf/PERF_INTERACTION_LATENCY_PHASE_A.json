@@ -1,12 +1,12 @@
 {
   "protocolVersion": 1,
-  "generatedAt": "2026-12-12T12:45:18.189Z",
+  "generatedAt": "2026-12-13T06:39:18.323Z",
   "runs": 10,
   "variant": "shipped",
   "build": {
     "path": "index.html",
-    "bytes": 15520224,
-    "sha256": "0f383e2135bc67400285a130d731663208fc883a191bb95c508cda696682450f"
+    "bytes": 15542316,
+    "sha256": "bddd56b9e5ab9347f6c445f73dd116edee367ed742fe143e63b05f395d498ddc"
   },
   "environment": {
     "node": "v22.22.3",
@@ -16,7 +16,7 @@
     "cpuModel": "Intel(R) Xeon(R) Processor @ 2.60GHz",
     "cpuCount": 2,
     "totalMemMb": 3940,
-    "browser": "133.0.6943.0",
+    "browser": "158.0.8127.0",
     "deviceProfile": "desktop Linux sandbox; Android/low-end device NOT measured (DP-04 unknown)"
   },
   "protocol": {
@@ -43,28 +43,28 @@
       "paintChangedOnSample": true,
       "rendered": {
         "n": 10,
-        "median": 108.5,
-        "p95": 127.1,
-        "min": 91.1,
-        "max": 127.1,
+        "median": 99.1,
+        "p95": 114.8,
+        "min": 84.9,
+        "max": 114.8,
         "unit": "ms",
         "scope": "input event to the first animation frame after the DOM changed"
       },
       "dispatch": {
         "n": 10,
-        "median": 24.4,
-        "p95": 25.9,
-        "min": 22.9,
-        "max": 25.9,
+        "median": 24.1,
+        "p95": 26.4,
+        "min": 23.5,
+        "max": 26.4,
         "unit": "ms",
         "scope": "input event to the page handler returning (the older proxy, for comparison)"
       },
       "domMutated": {
         "n": 10,
-        "median": 27.3,
-        "p95": 28.5,
-        "min": 25.5,
-        "max": 28.5,
+        "median": 26.7,
+        "p95": 30.2,
+        "min": 26.2,
+        "max": 30.2,
         "unit": "ms",
         "scope": "input event to the first DOM mutation"
       }
@@ -79,28 +79,28 @@
       "paintChangedOnSample": true,
       "rendered": {
         "n": 10,
-        "median": 130.9,
-        "p95": 138,
-        "min": 115.2,
-        "max": 138,
+        "median": 125.4,
+        "p95": 146.6,
+        "min": 97.5,
+        "max": 146.6,
         "unit": "ms",
         "scope": "input event to the first animation frame after the DOM changed"
       },
       "dispatch": {
         "n": 10,
-        "median": 59.1,
-        "p95": 66.6,
-        "min": 53.4,
-        "max": 66.6,
+        "median": 53,
+        "p95": 66.1,
+        "min": 50.1,
+        "max": 66.1,
         "unit": "ms",
         "scope": "input event to the page handler returning (the older proxy, for comparison)"
       },
       "domMutated": {
         "n": 10,
-        "median": 59,
-        "p95": 66.5,
-        "min": 53.4,
-        "max": 66.5,
+        "median": 52.9,
+        "p95": 66.1,
+        "min": 50.1,
+        "max": 66.1,
         "unit": "ms",
         "scope": "input event to the first DOM mutation"
       }
@@ -115,28 +115,28 @@
       "paintChangedOnSample": true,
       "rendered": {
         "n": 10,
-        "median": 65.6,
-        "p95": 81.1,
-        "min": 54,
-        "max": 81.1,
+        "median": 52.2,
+        "p95": 68.9,
+        "min": 43.4,
+        "max": 68.9,
         "unit": "ms",
         "scope": "input event to the first animation frame after the DOM changed"
       },
       "dispatch": {
         "n": 10,
-        "median": 7.3,
-        "p95": 12.8,
-        "min": 5.5,
-        "max": 12.8,
+        "median": 7.4,
+        "p95": 8.2,
+        "min": 6.9,
+        "max": 8.2,
         "unit": "ms",
         "scope": "input event to the page handler returning (the older proxy, for comparison)"
       },
       "domMutated": {
         "n": 10,
-        "median": 7.3,
-        "p95": 12.8,
-        "min": 5.5,
-        "max": 12.8,
+        "median": 7.4,
+        "p95": 8.2,
+        "min": 6.9,
+        "max": 8.2,
         "unit": "ms",
         "scope": "input event to the first DOM mutation"
       }
@@ -151,28 +151,28 @@
       "paintChangedOnSample": true,
       "rendered": {
         "n": 10,
-        "median": 46.9,
-        "p95": 63.6,
-        "min": 45.8,
-        "max": 63.6,
+        "median": 47,
+        "p95": 47.4,
+        "min": 46.2,
+        "max": 47.4,
         "unit": "ms",
         "scope": "input event to the first animation frame after the DOM changed"
       },
       "dispatch": {
         "n": 10,
-        "median": 24.2,
-        "p95": 28.4,
-        "min": 22.6,
-        "max": 28.4,
+        "median": 24.1,
+        "p95": 24.5,
+        "min": 23.7,
+        "max": 24.5,
         "unit": "ms",
         "scope": "input event to the page handler returning (the older proxy, for comparison)"
       },
       "domMutated": {
         "n": 10,
-        "median": 25.5,
-        "p95": 30.2,
-        "min": 23.7,
-        "max": 30.2,
+        "median": 25.6,
+        "p95": 26.5,
+        "min": 24.9,
+        "max": 26.5,
         "unit": "ms",
         "scope": "input event to the first DOM mutation"
       }
@@ -187,28 +187,28 @@
       "paintChangedOnSample": true,
       "rendered": {
         "n": 10,
-        "median": 163.3,
-        "p95": 183.3,
-        "min": 152.4,
-        "max": 183.3,
+        "median": 142.9,
+        "p95": 150.2,
+        "min": 135.2,
+        "max": 150.2,
         "unit": "ms",
         "scope": "input event to the first animation frame after the DOM changed"
       },
       "dispatch": {
         "n": 10,
-        "median": 57.5,
-        "p95": 71.2,
-        "min": 50.1,
-        "max": 71.2,
+        "median": 41.2,
+        "p95": 44,
+        "min": 39.1,
+        "max": 44,
         "unit": "ms",
         "scope": "input event to the page handler returning (the older proxy, for comparison)"
       },
       "domMutated": {
         "n": 10,
-        "median": 57.4,
-        "p95": 71.1,
-        "min": 50.1,
-        "max": 71.1,
+        "median": 41.1,
+        "p95": 44,
+        "min": 39.1,
+        "max": 44,
         "unit": "ms",
         "scope": "input event to the first DOM mutation"
       }
