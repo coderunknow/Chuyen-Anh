@@ -145,3 +145,30 @@ test('stripping a function keeps its tokens', () => {
       `the tokens of the function survive the strip: ${source}`);
   }
 });
+
+test('the tokenizer reads JavaScript the way JavaScript reads it', () => {
+  // The tokenizer is the REFERENCE the comparison above uses. A reference
+  // that misreads JavaScript is not a reference: it accepted a source and a
+  // corrupted text as the same program, and it could not tell two programs
+  // apart.
+  //
+  // A regular expression after the closing parenthesis of a control
+  // condition: a statement starts there, and a statement can start with a
+  // regular expression.
+  assert.deepEqual(tokensOf('if (true) /[//]/.test("");'),
+    ['if', '(', 'true', ')', '/[//]/', '.', 'test', '(', '""', ')', ';']);
+  // The closing parenthesis of an EXPRESSION is followed by a division.
+  assert.deepEqual(tokensOf('(a + b) / c'),
+    ['(', 'a', '+', 'b', ')', '/', 'c']);
+  // A completed operand is followed by a division, not by a regular
+  // expression: `return 'x' / 2` is a division.
+  assert.deepEqual(tokensOf("return 'x' / 2"),
+    ['return', "'x'", '/', '2']);
+  // A position that expects a value starts a regular expression.
+  assert.deepEqual(tokensOf('return /re/.test(s)'),
+    ['return', '/re/', '.', 'test', '(', 's', ')']);
+  // The operators are read with the longest-token rule, so `a+++b` and
+  // `a +++b` are different programs.
+  assert.notDeepEqual(tokensOf('a +/**/++b'), tokensOf('a+++b'));
+  assert.deepEqual(tokensOf('a+++b'), ['a', '++', '+', 'b']);
+});
