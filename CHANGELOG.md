@@ -125,11 +125,13 @@ entry relies on cannot be typed stale.
   a real signal row.
 - The four new switches were exercised in the browser only at their defaults; turning the
   heatmap or the spotlight off is tested at module level.
-- `tests/a11y-wcag22-gate.cjs` passes, and `tests/browser-learning.cjs` is clean through
-  the axe and translation scenarios for all six views in both themes, but the *full*
-  learning run did not finish in this sandbox (2 CPU, 3.9 GB): it stopped inside
-  `About and Privacy links are reachable` on a browser-closed error, not an assertion. The
-  remaining scenarios are unverified locally — read the hosted shards.
+- Both browser suites pass on the build this entry ships: `tests/a11y-wcag22-gate.cjs`
+  (axe over 27 states, 72 non-text contrast measurements, 488 text runs measured from
+  painted pixels, keyboard, 320 px reflow, reduced motion) and the full
+  `tests/browser-learning.cjs` (35 phases, 364 s instrumented, chromium). One earlier run
+  died on a sandbox resource limit rather than an assertion, which is why the claim below
+  was written as a non-claim first.
+- Firefox and WebKit were not run locally — those are the hosted matrix only.
 - No screen reader was used (DP-24): the visually-hidden activity table and the signal rows
   have no AT output recorded.
 - No real device run: Safari, iOS and Android WebView are untested, so the offline behaviour
@@ -141,7 +143,10 @@ entry relies on cannot be typed stale.
 - `python3 scripts/evidence_manifest.py --check` fails on this branch: 19 artifacts were
   measured against the previous build. That is the finding the repaired
   `remeasure-evidence.yml` exists to close, and re-binding those bytes by hand would replace
-  a visible red gate with a false green one.
+  a visible red gate with a false green one. Re-measuring a *single* artifact locally was
+  tried and reverted: the manifest checks two things per artifact (its recorded hash and the
+  build it names), so one fresh artifact whose binding is still old turns 19 findings into
+  20 and makes the file less trustworthy, not more.
 
 
 ## Unreleased — the words you got wrong are asked again in the exercise you got them wrong in

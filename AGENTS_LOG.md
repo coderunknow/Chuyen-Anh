@@ -2771,6 +2771,8 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
      and no 30-minute memory soak (impractical on 2 CPUs / 3.9 GB; the heap figure is the warm-load measurement).
    * Hosted CI on this branch, and the CodeRabbit findings on the resulting pull request, were not yet observed when
      this entry was written; they are recorded in a later entry or in the pull-request thread, not assumed here.
+     (Later in the same session: the hosted `checks` job reproduces the local evidence-manifest failure and nothing
+     else, and the review round is entry 11.)
    * The evidence artifacts (`docs/perf/PERF_*`, `docs/phase-a/evidence/a11y-wcag22-chromium.json`,
      `mutation-critical-paths-after.json`) are still the measurements of the previous build; only
      `PERF_BASELINE_PHASE_A.json`-class re-measurement could not be completed inside this session's window because
@@ -2815,3 +2817,20 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
       while the checklist's own PASS denominator said 5/5; `test_audit_document_counts`
       caught the disagreement. The counts were regenerated in an environment with both
       requirement files installed.
+12. **A red evidence gate must be left red, and re-measuring one artifact is worse than
+    re-measuring none.** `python3 scripts/evidence_manifest.py --check` reported 19 stale
+    artifacts on this branch. Two wrong fixes were available and both were refused:
+    `--write` (re-binds every artifact to bytes that were not measured against this build —
+    a permanently false record), and hand-running one generator to "partially" refresh the
+    evidence. The second one is the instructive failure: after re-running
+    `tests/a11y-wcag22-gate.cjs` into `docs/phase-a/evidence/`, the manifest reported **20**
+    findings, not 18 — because it checks two dimensions per artifact (the recorded hash, and
+    the build the artifact names), and a fresh artifact with an old binding fails the first
+    check on top of the eighteen that still fail the second. The committed artifact was
+    reverted; `remeasure-evidence.yml` regenerates all of them and re-binds the manifest in
+    one commit, which is the only state in which the file means something.
+13. **Both browser suites pass on the shipped build.** `tests/browser-learning.cjs` completed
+    a full run (35 phases, 364 s instrumented, chromium) after the review fixes, and the WCAG
+    gate passes. The earlier "did not finish" line in this log was true of a resource-starved
+    attempt, and it stayed in the docs until a clean run replaced it — writing the claim first
+    and the result later is the order that keeps a report honest.
