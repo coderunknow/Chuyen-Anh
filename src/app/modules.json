@@ -48,6 +48,7 @@
   "app/study-config-view.js",
   "app/session-controller.js",
   "app/learn-view.js",
+  "domain/study-signals.js",
   "app/dashboard-view.js",
   "app/search-view.js",
   "app/phrase-view.js",

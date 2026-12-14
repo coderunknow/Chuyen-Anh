@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+// The release identity is read from the source that declares it, not typed here.
+// Imported as a CommonJS helper (default interop) because the module already binds
+// the name `createRequire` further down.
+import releaseVersion from './helpers/release_version.cjs';
+const { declaredVersion } = releaseVersion;
 
 const root = new URL('../', import.meta.url);
 const html = await readFile(new URL('index.html', root), 'utf8');
@@ -234,7 +239,16 @@ test('interface language is stored independently and is not added to prefs or th
   assert.equal(saveLanguage('en', storage), true);
   assert.equal(storage.getItem('chuyen-anh.language.v1'), 'en');
   assert.equal(loadLanguage(storage), 'en');
-  assert.deepEqual(loadPrefs(storage), { sessionSize: 20, keyboardShortcuts: true, darkMode: false, lookupCefrNarrow: false, channel: 'stable' });
+  // The default profile shape, listed literally: a switch added to DEFAULT_PREFS must
+  // be a deliberate act here too, because the settings page, PRIVACY.md and the import
+  // validator all have to know about it before it may exist.
+  assert.deepEqual(loadPrefs(storage), {
+    sessionSize: 20, keyboardShortcuts: true, darkMode: false, lookupCefrNarrow: false, channel: 'stable',
+    panelSignals: false, panelActivity: true, panelWeakSpotlight: true, celebrations: true
+  });
+  assert.deepEqual(loadPrefs(storage), { ...DEFAULT_PREFS }, 'an empty store reads as the declared defaults');
+  assert.equal(Object.hasOwn(loadPrefs(storage), 'language'), false,
+    'the interface language is a separate store, never a preference');
   assert.equal(saveLanguage('fr', storage), false, 'unsupported locales are rejected');
   assert.equal(loadLanguage(storage), 'en', 'an invalid choice must not overwrite the saved locale');
   assert.equal(loadLanguage({ getItem() { throw new Error('blocked'); } }), 'vi');
@@ -901,6 +915,10 @@ test('an exported backup round-trips through the importer without loss or mutati
   for (const correct of [true, true, true, true, true, true, false, true]) scheduled = updateProgress(scheduled, correct, 1200, 1_700_000_000_000);
   const progress = { ...Object.fromEntries(vocab.map(entry => [entry.id, createInitialProgress(entry.id, 0)])), '1': scheduled };
   const streak = { current: 3, longest: 5, lastDate: '2026-10-13' };
+  // A v1.0.0-shaped profile: the five keys that release stored, and none of the
+  // v1.1.0 switches. It must import without loss — the five values survive and the
+  // switches arrive as the defaults, because a backup is allowed to be silent about a
+  // preference its release did not know.
   const prefs = { sessionSize: 20, keyboardShortcuts: true, darkMode: false, lookupCefrNarrow: false, channel: 'stable' };
   const history = [
     { date: '2026-10-12T00:00:00.000Z', total: 10, correct: 8, wrong: 2, accuracy: 80, mode: 'yêu thích', durationSec: 120 },
@@ -915,7 +933,10 @@ test('an exported backup round-trips through the importer without loss or mutati
   // The scheduler's own output must survive the importer byte for byte.
   assert.deepEqual(imported.progress['1'], scheduled);
   assert.deepEqual(imported.streak, streak);
-  assert.deepEqual(imported.prefs, prefs);
+  assert.deepEqual(imported.prefs, { ...DEFAULT_PREFS, ...prefs },
+    'a legacy profile keeps its five values and gains the new switches at their defaults');
+  assert.deepEqual(Object.keys(imported.prefs).sort(), Object.keys(DEFAULT_PREFS).sort(),
+    'import cannot install a prefs key the loader would never produce');
   assert.deepEqual(imported.history, history);
   assert.deepEqual([...imported.favorites], ['2']);
   // Vietnamese text in user data survives the round trip.
@@ -930,7 +951,17 @@ test('an exported backup round-trips through the importer without loss or mutati
     streak: imported.streak
   });
   const stripVolatile = ({ exportedAt, ...rest }) => rest;
-  assert.deepEqual(stripVolatile(second), stripVolatile(first), 'a repeated import/export must not mutate the bundle');
+  // The first pass normalises a legacy profile: every block but prefs is byte-identical,
+  // and prefs gains exactly the switches the new release knows about at their defaults.
+  assert.deepEqual(stripVolatile(second), { ...stripVolatile(first), prefs: { ...DEFAULT_PREFS, ...prefs } },
+    'a legacy backup loses nothing and gains only the documented defaults');
+  // From there the bundle is a fixed point: exporting what the importer produced must
+  // reproduce it, or the round trip would drift a little on every device.
+  const third = exportProgressBundle({
+    progress: ensureProgress(imported.progress, vocab, 0),
+    prefs: imported.prefs, favorites: imported.favorites, history: imported.history, streak: imported.streak
+  });
+  assert.deepEqual(stripVolatile(third), stripVolatile(second), 'a repeated import/export must not mutate the bundle');
   // Only the volatile timestamp may differ between two exports.
   assert.notEqual(second.exportedAt, undefined);
 
@@ -1730,7 +1761,11 @@ test('exported exam results report exactly what the learner did and what could b
   const result = buildExamResultJson(session, record, keys, [], { now: 6000 });
   assert.equal(result.app, 'Chuyên Anh');
   assert.equal(result.version, APP_VERSION, 'the result carries the application version');
-  assert.equal(result.version, 'v1.0.0');
+  // Not a typed release literal: that made every version bump a test edit and passed
+  // either way. The binding that can actually break is page-vs-sources, so that is
+  // what is checked (a stale index.html after a bump in src/ is the real failure).
+  assert.equal(APP_VERSION, declaredVersion(),
+    'the built page reports the version src/app/core/constants.js declares');
   assert.equal(result.schemaVersion, '2.0.0');
   assert.equal(result.summary.total, 3);
   // q3 has no stored answer key, so it is excluded from the denominator instead
@@ -4518,28 +4553,43 @@ test('every shipped version literal agrees with APP_VERSION', async () => {
   const declared = appScript[1].match(/const APP_VERSION = '([^']+)'/);
   assert.ok(declared, 'the application declares a version');
   const shipped = declared[1];
-  assert.match(shipped, /^v\d+\.\d+\.\d+(-rc\d+)?$/, 'the version is a readable tag');
+  // The grammar scripts/app_release_gate.py and scripts/deploy_gate.py use to pick a
+  // release channel. The pattern here was narrower than both — it named only `-rcN` —
+  // so the tree could carry a version every gate classified while this test refused
+  // to name it. Same arms, same order: dev, beta, rc.
+  assert.match(shipped, /^v\d+\.\d+\.\d+(?:-(?:dev|beta|rc)\d+)?$/, 'the version is a tag the gates can resolve');
   const token = /v\d+\.\d+\.\d+(?:-[a-z]+\d*)?/g;
-  const pick = (text, pattern) => [...text.matchAll(pattern)].map(match => match[0].replace(/\\/g, ''));
-  const place = async (name, pattern, required = true) => {
+  const namesOnVersionLines = async (name, pattern) => {
     const text = await readFile(new URL(name, root), 'utf8');
-    const named = text.replace(/\\/g, '').split('\n').filter(line => pattern.test(line))
+    return text.replace(/\\/g, '').split('\n').filter(line => pattern.test(line))
       .flatMap(line => [...line.matchAll(token)].map(match => match[0]));
-    // browser-exams.cjs may legitimately name no version; every other file must.
-    if (required) assert.ok(named.length > 0, `${name} names the shipped version`);
-    return named.map(named => `${name}: ${named}`);
   };
-  const pins = [
-    ...(await place('index.html', /const APP_VERSION = /)),
-    ...(await place('PRIVACY.md', /Áp dụng cho/)),
-    ...(await place('tests/static-app.test.js', /result\.version, /)),
-    ...(await place('tests/browser-learning.cjs', /#app-version|aboutText, \/|report\.appVersion/)),
-    ...(await place('tests/browser-exams.cjs', /#app-version|aboutText, \/|report\.appVersion/, false)),
-    ...(await place('tests/test_sprint_exam_features.py', /APP_VERSION = '/)),
-    // tests/test_deploy_gate.py is exempt per the comment above: its tag
-    // fixtures feed DEPLOY_HOLD and name other releases on purpose; that file
-    // pins the hold and its channel explicitly.
-  ];
+  // Files that MUST carry the literal: the shipped page and the privacy scope.
+  const pins = [];
+  for (const [name, pattern] of [
+    ['index.html', /const APP_VERSION = /],
+    ['PRIVACY.md', /Áp dụng cho/],
+  ]) {
+    const named = await namesOnVersionLines(name, pattern);
+    assert.ok(named.length > 0, `${name} names the shipped version`);
+    pins.push(...named.map(value => `${name}: ${value}`));
+  }
+  // Files that must NOT carry one: they read the declaration instead. A version
+  // literal in a test is a second place a release has to be typed, and its absence
+  // is what let service-worker.js drift to v1.1.0-dev1 while the page still reported
+  // v1.0.0 (DESIGN_LOG, 2026-12-10). Bumping the release must not need an edit here.
+  for (const [name, pattern] of [
+    ['tests/static-app.test.js', /result\.version, |APP_VERSION,$/],
+    ['tests/browser-learning.cjs', /#app-version'\)\.innerText\(\)/],
+    ['tests/browser-exams.cjs', /#app-version'\)\.innerText\(\)/],
+    ['tests/test_sprint_exam_features.py', /APP_VERSION = '/],
+    ['tests/service-worker.test.cjs', /assert\.equal\(WORKER_VERSION, appVersion/],
+  ]) {
+    const named = await namesOnVersionLines(name, pattern);
+    assert.deepEqual(named, [],
+      `${name} hardcodes a release literal on a version-check line; read it from `
+      + 'src/app/core/constants.js (tests/helpers/release_version.cjs) instead');
+  }
   const stale = pins.filter(entry => !entry.endsWith(shipped));
   assert.deepEqual(stale, [], 'no shipped file still names an older version');
   // v1.0.0 is released, so the hold names it. deploy_gate.py is channel-aware:
@@ -4549,12 +4599,21 @@ test('every shipped version literal agrees with APP_VERSION', async () => {
   // app_release_gate.py still holds Pages until `v1.0.0` is published in its
   // channel AND a separate dispatch confirms `stable_deploy_authorized=true`.
   const hold = (await readFile(new URL('DEPLOY_HOLD', root), 'utf8')).trim();
-  assert.equal(hold, 'v1.0.0', 'the hold names the current release');
-  assert.equal(shipped, 'v1.0.0', 'this build ships the released identity');
   // A hold must name a release tag, never a branch or a range: the gate matches
   // the exact tag and reads the channel from the prerelease suffix.
   assert.match(hold, /^v\d+\.\d+\.\d+(?:-(?:dev|beta|rc)\d+)?$/,
     'the hold names a release tag the gate can resolve');
+  assert.equal(hold, 'v1.0.0', 'the hold still names the published stable release');
+  // v1.1.0-dev1 is a development milestone (owner decision DP-30): it is not tagged,
+  // not released and not deployed. A build whose identity is ahead of the hold is
+  // therefore EXPECTED to be held back from Pages by scripts/app_release_gate.py,
+  // which is exactly what the two asserts below state. The old pair asserted the
+  // build shipped the released identity, which is false for every development build
+  // and true only on a release commit — so it could not protect anything in between.
+  assert.match(shipped, /^v\d+\.\d+\.\d+-dev\d+$/, 'this build ships a development identity');
+  assert.notEqual(shipped, hold,
+    'a development build must not carry the released identity: app_release_gate.py compares '
+    + 'APP_VERSION against a published release, and an equal pair would publish it');
 });
 
 /* ------------------------------ CEFR filter ------------------------------- */

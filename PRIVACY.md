@@ -1,11 +1,15 @@
 # Privacy — Chuyên Anh
 
-_Áp dụng cho `v1.0.0` (bản stable đã publish ngày 2026-12-01) và mọi bản dựng từ mã nguồn này._
+_Áp dụng cho `v1.1.0-dev1` — bản dựng hiện hành của mã nguồn này — và mọi bản dựng khác được sinh
+từ cùng mã nguồn, kể cả bản stable đang phục vụ trên GitHub Pages (v1.0.0, publish ngày 2026-12-01)._
 
 ## Tóm tắt
 
 Ứng dụng là **một tệp HTML duy nhất**. Không có tài khoản, không có mã theo dõi của bên thứ ba và không nhúng khóa bí mật. Dữ liệu học
 (tiến độ, yêu thích, chuỗi ngày, cấu hình phiên) chỉ nằm trong `localStorage` của trình duyệt bạn đang dùng, và không bao giờ được gửi đi.
+Từ `v1.1.0-dev1`, hai khối hiển thị cũng nằm ở đó: `chuyen-anh.prefs.v1` (bốn công tắc mới: bật/tắt từng thành phần trên trang Tổng quan và hiệu ứng
+ăn mừng, theo bạn trong tệp sao lưu tiến độ) và `chuyen-anh.signals.v1` (những gợi ý bạn đã ẩn, chỉ lưu trên thiết bị này, không nằm trong tệp
+sao lưu). Cả hai chỉ chứa mã từ và số đếm do ứng dụng ghi lại — không chứa đáp án, không chứa văn bản bạn gõ.
 
 Bản dựng này thêm **nhật ký chẩn đoán tùy chọn**, mặc định **tắt**. Từ rc5, nhật ký có thể được gửi tới máy chủ của chính dự án bằng
 một nút bấm riêng; mục “Gửi nhật ký chẩn đoán” bên dưới mô tả chính xác đường đi và thời hạn lưu.
@@ -76,7 +80,10 @@ Câu hỏi hoặc yêu cầu về dữ liệu: [GitHub Issues](https://github.co
 ## English summary
 
 The app is a single HTML file: no account, no third-party analytics, no embedded secret. Learning data stays in this browser's
-`localStorage` and is never transmitted. The **diagnostics log is opt-in and off by default**; when you enable it, it stores at
+`localStorage` and is never transmitted. Since `v1.1.0-dev1` two display blocks live there too: `chuyen-anh.prefs.v1` (the four new
+switches that turn individual Overview components and celebration effects on or off, which travel inside the progress backup) and
+`chuyen-anh.signals.v1` (the hints you hid, stored on this device only and excluded from the backup). Neither holds answers or typed
+text; both hold word ids and counters the app recorded. The **diagnostics log is opt-in and off by default**; when you enable it, it stores at
 most 200 events (timestamp, kind, short name, up to six numeric counters, a scrubbed error message) in `localStorage`. It never
 records answers, typed text, search queries, backup contents, learning progress, user agent, device ids, timezone, IP address, or
 an exact viewport size.

@@ -398,12 +398,17 @@ test('reset: a declined confirmation changes nothing and writes nothing', () => 
 // ---------------------------------------------------------------------------------------------------------------
 // Regression: importFile merges the imported preferences over DEFAULT_PREFS. The module used that name without
 // importing it (a ReferenceError in the module source, hidden by the single-file build). It is now imported.
-test('regression: a backup with partial prefs is merged over DEFAULT_PREFS, with no global name needed', async () => {
+test('regression: a backup with partial prefs is completed from DEFAULT_PREFS, with no global name needed', async () => {
   const h = makeHarness();
-  await h.controller.importFile(eventWith(fileOf(backupText({ prefs: { theme: 'dark' } }))));
+  await h.controller.importFile(eventWith(fileOf(backupText({ prefs: { theme: 'dark', sessionSize: 10 } }))));
   assert.equal(lastToast(h.log).type, 'success');
-  assert.equal(h.values.prefs.theme, 'dark', 'the imported value wins');
-  assert.equal(h.values.prefs.sessionSize, DEFAULT_PREFS.sessionSize, 'a missing preference takes its default');
+  assert.equal(h.values.prefs.sessionSize, 10, 'a known preference keeps the imported value');
+  assert.equal(h.values.prefs.keyboardShortcuts, DEFAULT_PREFS.keyboardShortcuts, 'a missing preference takes its default');
+  // The whitelist, not the spread: `{ ...DEFAULT_PREFS, ...prefs }` used to carry any
+  // key a backup named into the profile store, where it was written back on every
+  // save and never read. A key this version does not know is dropped at the boundary.
+  assert.equal(Object.hasOwn(h.values.prefs, 'theme'), false, 'an unknown key is not persisted');
+  assert.deepEqual(Object.keys(h.values.prefs).sort(), Object.keys(DEFAULT_PREFS).sort());
 });
 
 test('regression: file-actions.js imports DEFAULT_PREFS from its owning module', async () => {

@@ -28,7 +28,18 @@ export const DEFAULT_PREFS = Object.freeze({
   lookupCefrNarrow: false,
   // 'stable' is the released build; 'preview' opts into the preview channel.
   // Default 'stable' keeps every existing device's behaviour unchanged.
-  channel: 'stable'
+  channel: 'stable',
+  // v1.1.0 E1 — the personalisation and celebration components are individually
+  // switchable (roadmap §9 Phase E). The rule is "defaults off unless evidence
+  // supports on" for anything NEW, and "unchanged" for anything already shipped:
+  // switching the heatmap or the celebrations off by default would take features
+  // away from existing learners without any evidence that they are unwanted, which
+  // the roadmap lists as a change that needs proof. `panelSignals` is the only
+  // default-off entry because the panel it gates does not exist before this release.
+  panelSignals: false,
+  panelActivity: true,
+  panelWeakSpotlight: true,
+  celebrations: true
 });
 
 // Precomputed once: the ASCII test is the hot path, because every English

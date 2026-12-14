@@ -185,6 +185,17 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .sprint-banner { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: linear-gradient(135deg, var(--primary-soft), var(--surface-soft)); margin-bottom: 16px; }
 @media (max-width: 480px) { .sprint-banner { padding: 12px; gap: 10px; } .sprint-banner .sprint-longdesc { display: none; } }
 .sprint-badge { display: inline-block; padding: 3px 8px; border-radius: 99px; background: var(--primary); color: #fff; font-size: .68rem; font-weight: 800; letter-spacing: .06em; }
+/* v1.1.0 E3 — the learning-signal panel. Rows wrap instead of truncating so the
+   evidence sentence stays readable at 320 CSS px (WCAG 2.2 reflow), and the dismiss
+   button keeps a 24x24 minimum target (WCAG 2.2 target size). */
+.signal-panel { display: grid; gap: 6px; }
+.signal-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); font-size: .8rem; }
+.signal-copy { display: grid; gap: 2px; min-width: 0; }
+.signal-copy .vocab-word { overflow-wrap: anywhere; }
+.signal-kind { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+.signal-kind--falseMastery { color: var(--danger); }
+.signal-evidence { color: var(--muted); font-size: .74rem; overflow-wrap: anywhere; }
+.signal-row .btn { min-width: 24px; min-height: 24px; }
 .weak-spotlight { display: grid; gap: 6px; }
 .weak-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); font-size: .8rem; }
 .exam-result-summary { padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }

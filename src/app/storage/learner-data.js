@@ -4,21 +4,48 @@ import { sanitizeProgress } from '../domain/scheduler.js';
 import { PROGRESS_BACKUP_MAX_BYTES } from './device-settings.js';
 import { sanitizeStudyConfig } from './study-settings.js';
 
+// The prefs block is a whitelist, not a passthrough. `{...DEFAULT_PREFS, ...stored}`
+// used to copy every key a file or an older build had written into live state, and
+// `savePrefs` then persisted them again: a backup opened with
+// `prefs: { __proto__: … }`-shaped junk, or a key a future version renames, survived
+// the round trip inside the object the app reads. Only declared keys are kept, and
+// each is re-validated against its own type.
+// A preference switch is trusted only when the stored value is an actual boolean.
+// `value !== false` (the pre-v1.1.0 reading) let anything truthy stand in for "on",
+// so a hand-edited or extension-written profile could switch a component back on
+// over the learner's explicit off. A non-boolean now falls back to the default, which
+// is the one value this version can describe honestly.
+function booleanPref(key) {
+  return value => (typeof value === 'boolean' ? value : DEFAULT_PREFS[key]);
+}
+
+export const PREF_TYPES = Object.freeze({
+  sessionSize: value => ([10, 20, 30, 50].includes(Number(value)) ? Number(value) : DEFAULT_PREFS.sessionSize),
+  keyboardShortcuts: booleanPref('keyboardShortcuts'),
+  darkMode: booleanPref('darkMode'),
+  lookupCefrNarrow: booleanPref('lookupCefrNarrow'),
+  channel: value => (['stable', 'preview'].includes(value) ? value : DEFAULT_PREFS.channel),
+  panelSignals: booleanPref('panelSignals'),
+  panelActivity: booleanPref('panelActivity'),
+  panelWeakSpotlight: booleanPref('panelWeakSpotlight'),
+  celebrations: booleanPref('celebrations')
+});
+
+export function sanitizePrefs(value) {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const next = {};
+  for (const key of Object.keys(PREF_TYPES)) {
+    next[key] = PREF_TYPES[key](source[key]);
+  }
+  return next;
+}
+
 export function loadPrefs(storage = memorySafeStorage()) {
-  const value = readJson(storage, STORAGE_KEYS.prefs, {});
-  return {
-    ...DEFAULT_PREFS,
-    ...(value && typeof value === 'object' ? value : {}),
-    sessionSize: [10, 20, 30, 50].includes(Number(value?.sessionSize)) ? Number(value.sessionSize) : DEFAULT_PREFS.sessionSize,
-    keyboardShortcuts: value?.keyboardShortcuts !== false,
-    darkMode: value?.darkMode === true,
-    lookupCefrNarrow: value?.lookupCefrNarrow === true,
-    channel: ['stable', 'preview'].includes(value?.channel) ? value.channel : DEFAULT_PREFS.channel
-  };
+  return sanitizePrefs(readJson(storage, STORAGE_KEYS.prefs, {}));
 }
 
 export function savePrefs(prefs, storage = memorySafeStorage()) {
-  return writeJson(storage, STORAGE_KEYS.prefs, { ...DEFAULT_PREFS, ...prefs });
+  return writeJson(storage, STORAGE_KEYS.prefs, sanitizePrefs(prefs));
 }
 
 export function loadFavorites(storage = memorySafeStorage()) {
@@ -141,8 +168,23 @@ export function validateImportPayload(payload, validIds = null) {
   const streak = sanitizeStreak(payload.streak);
   if (!streak) throw new Error('Chuỗi ngày học liên tiếp không hợp lệ.');
   if (payload.prefs !== undefined && (!payload.prefs || typeof payload.prefs !== 'object' || Array.isArray(payload.prefs))) throw new Error('Cài đặt không hợp lệ.');
+  // The keys a v1 file may name. `sanitizePrefs` above is the loader's whitelist;
+  // here a WRONG TYPE is a corrupt file and must be refused, not quietly defaulted,
+  // because a restored profile that silently lost its settings reads as a success.
+  // An ABSENT key is not an error: files written before v1.1.0-dev1 name none of the
+  // new switches, and they must keep importing (answer 77 declined a migration gate,
+  // not backward compatibility).
   const importedPrefs = { ...DEFAULT_PREFS, ...(payload.prefs || {}) };
   if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
+    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
+  }
+  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'celebrations', 'lookupCefrNarrow']) {
+    if (payload.prefs && Object.hasOwn(payload.prefs, key) && typeof payload.prefs[key] !== 'boolean') {
+      throw new Error('Cài đặt chứa giá trị không hợp lệ.');
+    }
+  }
+  if (payload.prefs && Object.hasOwn(payload.prefs, 'channel')
+    && !['stable', 'preview'].includes(payload.prefs.channel)) {
     throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   }
   if (payload.study !== undefined && (!payload.study || typeof payload.study !== 'object' || Array.isArray(payload.study))) {
@@ -168,7 +210,9 @@ export function validateImportPayload(payload, validIds = null) {
   return {
     progress,
     skippedUnknownIds,
-    prefs: { ...importedPrefs, sessionSize: Number(importedPrefs.sessionSize) },
+    // Re-validated through the same whitelist the loader uses, so an import cannot
+    // install a prefs object with keys `loadPrefs` would never produce.
+    prefs: sanitizePrefs(payload.prefs),
     favorites: new Set(validIds ? payload.favorites.filter(id => validIds.has(id)) : payload.favorites),
     history: history.slice(-HISTORY_LIMIT),
     streak,

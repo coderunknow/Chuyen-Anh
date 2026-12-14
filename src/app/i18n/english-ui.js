@@ -740,6 +740,31 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Đã lưu hiệu chỉnh người học và tính lại kết quả.': 'Your correction was saved and the result recalculated.',
   'Không thể nhập lịch sử đề: X': 'The exam history could not be imported: X',
   'Nhập cài đặt thiết bị thất bại: X': 'Device settings import failed: X',
+  // v1.1.0 E1/E3 — the personalisation switches and the learning-signal panel.
+  // Every string is a whole label or a whole sentence: the walker translates text
+  // nodes, so a half-sentence entry would rewrite vocabulary instead of the UI.
+  'Tín hiệu học tập': 'Learning signals',
+  'Chưa có tín hiệu nào': 'No signals yet',
+  'Cần ít nhất vài lượt chấm để ứng dụng nhận ra một pattern đáng nói tới.': 'A few graded turns are needed before the app can spot a pattern worth mentioning.',
+  'Ẩn gợi ý này': 'Hide this hint',
+  'Mỗi dòng là một con số đã ghi lại, không phải dự đoán. Ẩn chỉ ẩn đúng bằng chứng đó; nếu số liệu thay đổi, gợi ý quay lại.': 'Every line is a number the app recorded, not a prediction. Hiding silences exactly that evidence; if the numbers change, the hint comes back.',
+  'Tùy chọn hiển thị': 'Display options',
+  'Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Bốn chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.': 'Switch each component on or off. Turning one off only hides it: no progress is deleted, no review schedule or score changes. These four switches sit in the settings block of the progress backup, so they travel with you to another device; the hints you hide stay on this device and are not part of the backup.',
+  'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.': 'The app points out words worth returning to, with the recorded numbers behind each one (missed repeatedly, long untouched, marked mastered yet still missed). Off by default; every hint has a Hide button and returns if the numbers change.',
+  'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.': 'Confetti when a badge unlocks or a five-word session is perfect. If the device already requests reduced motion, no animation runs even when this is on.',
+  // v1.1.0 fix — the study-activity panel heading (DP-23 interface completeness).
+  // The panel shipped with the heatmap and never got an entry, so its heading stayed
+  // Vietnamese in the English interface; tests/browser-learning.cjs catches it on the
+  // dashboard walk.
+  'Nhiệt độ học tập': 'Study activity',
+  'Hiệu ứng ăn mừng': 'Celebration effects',
+  'Bản đồ nhiệt học tập': 'Study activity heatmap',
+  'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.': 'The per-day colour grid on the Overview page for recent weeks.',
+  'Danh sách từ yếu cần cải thiện': 'Weak-word spotlight',
+  'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.': 'The five most-missed words shown on the Overview page.',
+  'Không thể lưu tùy chọn này.': 'Could not save this option.',
+  'Không thể lưu tùy chọn ẩn tín hiệu.': 'Could not save the hidden signal.',
+  'Đang ở mức Thành thạo nhưng đã sai': 'Marked mastered but still missed',
 });
 
 // Store labels a partial reset can name. Scoped to the sentence pattern below, never a global

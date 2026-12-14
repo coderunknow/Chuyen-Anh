@@ -3398,3 +3398,88 @@ The node-parse A/B against the frozen baseline `dde95a9` reported the branch **3
    * **`currentStreak` read the wrong streak.** The first version set `current` from the running `run` at index 0, which is 1 at that point — but the streak *ending today* spans today plus the older consecutive days. It is now counted forward from index 0 into the older days. The test "current streak is 0 when today has no study" and "consecutive active days ending today" caught it.
 5. **Wiring and the gates.** The module is registered in `modules.json` immediately after `study-goal.js` (its only import), keeping the DAG clean (58 modules, 589 top-level names, 0 cycles). `main.js` exposes `data.studyActivity()` (heatmap + summary derived from the same cells, so they cannot disagree); the dashboard renders a full-width heatmap panel with a Monday-first weekday header, intensity-coloured cells with date+count tooltips, and a bilingual summary line. The heatmap uses a green intensity gradient defined in all four theme palettes (light/dark × classic/modern). The dashboard site is `runtime:`-verified, so the new markup is covered by the runtime browser verification and the unit suite rather than the SEC-01 static register (confirmed: re-running the register `--write` adds nothing for the heatmap). `tests/study-activity.test.mjs` was added to `ci.yml` and the readiness checklist; `readiness_counts.py --write` regenerated the Node count (1103→**1117**, 67→68 files).
 6. **Not tested here.** The heatmap's visual rendering was verified by the unit and wiring gates, not in a real browser; no browser-E2E assertion covers the new panel yet.
+
+## 2026-12-14 (later) — individually switchable components, evidence-labelled signals, and two gates the previous run left red
+
+1. **What this entry adds.** Two Phase E items in one build (`v1.1.0-dev1`, the owner's answer to DP-30).
+   **E1 — per-component switches** (`GM-01`, `GM-04`): `panelActivity`, `panelWeakSpotlight`, `panelSignals`
+   and `celebrations` are now preferences that `src/app/app/dashboard-view.js` and `src/app/app/session-flow.js`
+   read, rendered as four switches in a new Settings section. **E3 — learning signals** (`PERS-01`, answer 73): a
+   new leaf module `src/app/domain/study-signals.js` reads the stored counters and produces up to five ranked rows
+   (past-due review, repeated miss off the weak list, stored-as-mastered-but-still-missed, long-untouched), each
+   naming the numbers it came from. Nothing estimates a skill level, and nothing writes to a progress record.
+2. **Why the defaults are asymmetric.** The roadmap asks for default-off personalisation, and switching the
+   already-shipped heatmap or the celebrations off by default would remove a feature from every existing device
+   with no evidence that anyone wants it gone. So only the panel that does not exist before this release
+   (`panelSignals`) is default-off; the three that shipped keep their behaviour and become switchable. The rule is
+   written into `DEFAULT_PREFS`, not left to be inferred from four scattered literals.
+3. **Dismissal is bound to the evidence, not the word.** A hidden row stores
+   `{ "<kind>:<wordId>": { fingerprint: "<kind>:<evidence value>", at } }`. If the evidence changes, the row
+   reappears without any "restore" control — the feature cannot accumulate hidden state that no UI can undo. This
+   is also why the store is **excluded** from the v1 progress backup and from `SYNCED_STORAGE_KEYS`: it is
+   presentation, per device, like the interface language. Documented as a new `display-local` class in
+   `docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md`, which is what `tests/storage-inventory.test.cjs` sweeps and
+   compares; `tests/study-signals.test.mjs` asserts the exclusion from both directions (a dismissal is not a
+   preference key, and `buildImportBundle` never names the key).
+4. **The prefs block became a whitelist.** It used to be `{ ...DEFAULT_PREFS, ...stored }`, which meant any key a
+   backup or an extension named was installed into the profile store and written back on every save, forever,
+   while nothing read it; and switches read `value !== false`, so `keyboardShortcuts: "yes"` turned a feature on
+   for a learner who had turned it off. `PREF_TYPES` now declares one validator per key and `sanitizePrefs` is the
+   only path in (`loadPrefs`, `savePrefs`, `validateImportPayload`). A non-boolean falls back to the *default*,
+   which is the one value this version can describe honestly. `validateImportPayload` keeps the fail-closed
+   contract in the only direction that is safe for old files: an **absent** key is not an error (a v1.0.0 backup
+   must keep importing), a **wrongly typed** one is. `tests/static-app.test.js` now states the resulting invariant
+   precisely — a legacy backup loses nothing and gains only the documented defaults, and from the second export
+   onward the bundle is a fixed point.
+5. **Two red gates at the base commit, found while wiring the features.** These were not introduced here; they
+   were being masked.
+   * `tests/browser-learning.cjs` failed on `Settings has no untranslated beta5 copy` and
+     `the dashboard has no untranslated beta5 copy`: the study-activity panel's heading `Nhiệt độ học tập` shipped
+     with the heatmap and never got an `EN_UI_TRANSLATIONS` entry, so the English interface printed a Vietnamese
+     heading. `DP-23` (interface completeness) was therefore not met by the previous run.
+   * The same suite's `RT-03` axe audit reported `aria-prohibited-attr` (serious) on the heatmap cells:
+     the grid carries `role="img"` with its own label, so every descendant is presentational and a per-cell
+     `aria-label`/`title` is a name an assistive technology is told to ignore — 91 squares announced as nothing.
+     Fixed by making the grid `aria-hidden` decoration (`role="group"` for the visible label) and giving the data a
+     `visually-hidden` table (date × words practised, one row per active day, an explicit empty-state sentence when
+     there is none). A text alternative for a visualisation is the requirement; 91 unnamed spans never was one.
+   * **Neither failure was visible before this change**: both assertions sit after the earlier failure point in the
+     same script, so the run aborted before reaching them. A suite that stops at the first failure can hide a
+     second defect; that is recorded here rather than being treated as a pass.
+6. **Version identity.** `APP_VERSION` is `v1.1.0-dev1` and the literal now lives in
+   `src/app/core/constants.js`, `service-worker.js`, the generated `index.html` and `PRIVACY.md`. Suites read it
+   through `tests/helpers/release_version.cjs` (Node) or a regex on the declaration (Python, `tests/test_sprint_exam_features.py`),
+   and `tests/static-app.test.js` fails if a version literal reappears on a version-check line. `tests/test_deploy_gate.py`
+   no longer asserts `version == 'v1.0.0'`; it asserts the *pairing* — the page's identity must equal what the
+   sources declare, and while that identity is a prerelease the `DEPLOY_HOLD` marker must name a published stable
+   release, because a hold naming an unreleased build can never be satisfied and would keep Pages held until
+   someone edited the marker under pressure.
+7. **Release-engineering fixes.** `scripts/shard_browser_suite.mjs`'s `LAYOUT` line numbers were recomputed for the
+   edited browser suite (`--check` passes again), `.github/workflows/remeasure-evidence.yml` was rewritten to run
+   every recorded generator under `set -e`, to measure the baseline against the *previous* commit's own tree, and to
+   `--write` then `--check` the manifest; it was added to the shared `ci-paths` filter in `ci.yml`. The hosted run
+   on `main` was failing at `Run Python unit tests` because of the stale version literal, so this is a real fix, not
+   a cosmetic workflow edit.
+8. **New tests.** `tests/study-signals.test.mjs` (28 cases): every rule and its exact boundary, one-row-per-word,
+   the ranking, the cap, pool scoping, a record whose word left the deck, evidence that quotes only stored numbers,
+   locale-independent ordering, `__proto__` and other hostile stored shapes, the dismissal round-trip, the
+   fingerprint return, the whitelist, the legacy-backup import, and the render wiring for all four switches. It
+   caught two live bugs while it was being written: the sanitizer's `[a-z]+:` key pattern silently discarded every
+   `recurringMiss:` and `falseMastery:` dismissal (the Hide button looked like it worked and the row came back), and
+   `evaluateStudySignals` read an own `__proto__` key as a learner record.
+9. **What was NOT tested.**
+   * The E3 panel is **off by default**, so the real-browser page walks (`browser-learning.cjs`,
+     `browser-english-ui.cjs`, the a11y gate) do not render it: its markup is verified by
+     `tests/study-signals.test.mjs` and `tests/dashboard-view.test.mjs` against a fake container, not in a browser.
+     No screenshot, no axe run and no keyboard-traversal result exists for the signal rows or their Hide button.
+   * The heatmap text alternative WAS re-verified in a real browser: `tests/browser-learning.cjs` ran its `RT-03`
+     axe audit across all six views in light and dark on the committed build and reported no violation (the run then
+     failed later, on an `About` assertion that still typed `v1.0.0`; that literal is now derived too).
+     `tests/a11y-wcag22-gate.cjs` also passed on the same build — 27 states, 72 non-text contrast measurements, 488
+     axe-undecidable text runs, keyboard traversal, 320 px reflow and reduced motion — which now covers the four new
+     Settings switches but still not the dashboard, so the heatmap evidence is the `RT-03` run, not this gate.
+   * The four new switches were not exercised by the hosted browser matrix in this session (it runs the shards of
+     `browser-learning.cjs`; the switches render at their defaults there, and only their defaults).
+   * No mobile-device or screen-reader verification was performed. `target-size` (24×24) for the new rows is
+     asserted only by the CSS rule that the a11y gate would measure.
+   * Perf was measured on a 2-CPU/3.9 GB sandbox with the recorded serial protocol, not on CI hardware.

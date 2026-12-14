@@ -32,6 +32,12 @@ function vocabularyById(vocabulary) {
 // format: markup helpers owned by main.js (meaning switch, passive gloss, study config, exam history).
 // actions: every write and side effect, owned by main.js.
 export function createSettingsView({ live, data, format, actions }) {
+  // One row shape for every switch, so a new component toggle cannot drift away from
+  // the accessible naming the existing switches use (label + description wired to the
+  // input through aria-labelledby / aria-describedby).
+  function switchRow(id, labelId, helpId, label, help, checked) {
+    return `<div class="setting-row"><div><b id="${labelId}">${translateUiText(label, live.language)}</b><small id="${helpId}">${translateUiText(help, live.language)}</small></div><label class="switch"><input type="checkbox" id="${id}" aria-labelledby="${labelId}" aria-describedby="${helpId}" ${checked ? 'checked' : ''}><span aria-hidden="true"></span></label></div>`;
+  }
   function renderSettings(container) {
     const flagged = live.flagged;
     const theme = live.theme;
@@ -60,6 +66,13 @@ export function createSettingsView({ live, data, format, actions }) {
         <div class="setting-row"><div><b id="meanings-label">Nghĩa tiếng Việt trước khi trả lời</b><small id="meanings-help">“Chỉ sau khi trả lời” bỏ qua phần giới thiệu từ mới/cụm từ và không in nghĩa trong các danh sách (Tra cứu, từ yếu, từ khó, cụm từ). Gợi ý bắt buộc của câu hỏi vẫn hiện — ví dụ nghĩa tiếng Việt trong câu hỏi Việt → Anh, hay định nghĩa trong bài điền từ. Nghĩa luôn hiện sau khi bạn trả lời, nên điểm, lịch ôn và số lượt luyện không đổi.</small></div>${format.meaningSwitchMarkup('setting-meanings')}</div>
         <div class="setting-row"><div><b id="interface-label">Kiểu giao diện</b><small id="interface-help">Classic là giao diện quen thuộc; Modern là bố cục mới với cùng dữ liệu và cùng luật học. Đổi kiểu không kết thúc phiên đang học và không đổi tiến độ.</small></div>${interfaceSwitchMarkup(presentation.interface, 'setting-interface', 'ui-switch ui-switch--settings')}</div>
         <div class="setting-row"><div><b id="channel-label">${translateUiText('Kênh phiên bản', language)}</b><small id="channel-help">${translateUiText('“Ổn định” là bản phát hành công khai; “Xem trước” là kênh bản dựng sắp tới. Mặc định là ổn định.', language)}</small></div><select class="setting-select" id="channel-setting" aria-labelledby="channel-label" aria-describedby="channel-help" style="width:150px;max-width:45%"><option value="stable" ${channel === 'stable' ? 'selected' : ''}>${translateUiText('Ổn định', language)}</option><option value="preview" ${channel === 'preview' ? 'selected' : ''}>${translateUiText('Xem trước', language)}</option></select></div>
+      </div></section>
+      <section class="panel" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">Tùy chọn hiển thị</div><div class="panel-body">
+        <p class="settings-copy">Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Bốn chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.</p>
+        ${switchRow('signals-setting', 'signal-label', 'signal-help', 'Tín hiệu học tập', 'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.', prefs.panelSignals)}
+        ${switchRow('celebrations-setting', 'celebrations-label', 'celebrations-help', 'Hiệu ứng ăn mừng', 'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.', prefs.celebrations !== false)}
+        ${switchRow('activity-setting', 'activity-label', 'activity-help', 'Bản đồ nhiệt học tập', 'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.', prefs.panelActivity !== false)}
+        ${switchRow('weak-spotlight-setting', 'weak-spotlight-label', 'weak-spotlight-help', 'Danh sách từ yếu cần cải thiện', 'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.', prefs.panelWeakSpotlight !== false)}
       </div></section>
       <section class="panel"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
         <p class="settings-copy">Cấu hình này được dùng cho “Phiên ưu tiên” trên trang Học và được giữ sau khi tải lại.</p>
@@ -111,6 +124,22 @@ export function createSettingsView({ live, data, format, actions }) {
       data.root.querySelector('#language-setting')?.focus({ preventScroll: true });
       actions.toast('Ngôn ngữ giao diện đã được lưu.', 'success');
     });
+    // Each switch writes exactly one preference key through the validating setter,
+    // and a rejected write is rolled back in the DOM instead of leaving a switch
+    // showing a state the store does not have.
+    for (const [selector, key] of [['#signals-setting', 'panelSignals'], ['#celebrations-setting', 'celebrations'],
+      ['#activity-setting', 'panelActivity'], ['#weak-spotlight-setting', 'panelWeakSpotlight']]) {
+      const input = container.querySelector(selector);
+      if (!input) continue;
+      input.addEventListener('change', event => {
+        if (!actions.setPreference(key, event.target.checked)) {
+          event.target.checked = !event.target.checked;
+          actions.toast('Không thể lưu tùy chọn này.', 'error');
+          return;
+        }
+        actions.renderShell();
+      });
+    }
     actions.bindStudyConfig(container, { prefix: 'settings' });
     actions.bindExamHistory(container);
     container.querySelectorAll('[data-unflag]').forEach(button => button.addEventListener('click', () => {

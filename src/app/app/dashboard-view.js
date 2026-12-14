@@ -15,6 +15,7 @@
 // formatting inputs, and hostile stored values).
 
 import { STATES } from '../core/constants.js';
+import { translateUiText } from '../i18n/english-ui.js';
 import { XP_RULES, calculateXp, evaluateBadges, xpLevel } from '../domain/timer-and-progress.js';
 
 // The deck never changes during a session, so its id -> row map is built once
@@ -59,20 +60,59 @@ export function createDashboardView({ state, data, format, actions }) {
     const { heatmap, summary } = activity;
     // Weekday column labels for a Monday-first grid.
     const dowLabels = en ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    // The grid is decoration: an empty span per day, coloured by count. Its data
+    // reaches assistive technology through the hidden table below, not through 91
+    // unnamed squares. The per-cell `title` stays for the mouse pointer, and the
+    // cells are `aria-hidden` because a descendant of a labelled group with no text
+    // of its own is noise — axe 4.14 reports exactly that (aria-prohibited-attr)
+    // while the container still carried role="img".
     const cellsHtml = heatmap.weeks.map(row =>
       `<div class="heat-week">${row.map(cell => {
         const tip = `${cell.key} · ${format.formatCount(cell.count)} ${en ? 'words' : 'từ'}`;
-        return `<span class="heat-cell heat-l${cell.level}" title="${esc(tip)}" aria-label="${esc(tip)}"></span>`;
+        return `<span class="heat-cell heat-l${cell.level}" aria-hidden="true" title="${esc(tip)}"></span>`;
       }).join('')}</div>`).join('');
+    const days = heatmap.weeks.flat().filter(cell => cell.count > 0);
+    const activityTable = days.length
+      ? `<table class="visually-hidden"><caption>${en ? 'Study activity by day' : 'Hoạt động học tập theo ngày'}</caption>`
+        + `<thead><tr><th scope="col">${en ? 'Date' : 'Ngày'}</th><th scope="col">${en ? 'Words practised' : 'Số từ đã luyện'}</th></tr></thead><tbody>`
+        + days.map(cell => `<tr><th scope="row">${esc(cell.key)}</th><td>${format.formatCount(cell.count)}</td></tr>`).join('')
+        + '</tbody></table>'
+      : `<p class="visually-hidden">${en ? 'No study recorded in the days shown.' : 'Không có ngày nào được ghi nhận trong khoảng hiển thị.'}</p>`;
     const summaryText = en
       ? `${summary.activeDays} active day${summary.activeDays === 1 ? '' : 's'} · streak ${summary.currentStreak} · best ${format.formatCount(summary.best)}`
       : `${summary.activeDays} ngày học · chuỗi ${summary.currentStreak} ngày · cao nhất ${format.formatCount(summary.best)} từ`;
     return `<section class="panel"><div class="panel-heading">Nhiệt độ học tập</div><div class="panel-body activity-panel">
-      <div class="heat-grid" role="img" aria-label="${esc(en ? 'Study activity over the last weeks' : 'Hoạt động học tập trong các tuần gần đây')}">
+      <div class="heat-grid" role="group" aria-label="${esc(en ? 'Study activity over the last weeks' : 'Hoạt động học tập trong các tuần gần đây')}">
+      ${activityTable}
         <div class="heat-dow">${dowLabels.map(d => `<span>${esc(d)}</span>`).join('')}</div>
         ${cellsHtml}
       </div>
       <p class="metric-hint">${esc(summaryText)}. ${esc(en ? 'One square is one day; colour is how many distinct words were practised.' : 'Mỗi ô là một ngày; màu sắc là số từ khác nhau đã luyện.')}</p>
+    </div></section>`;
+  }
+
+  // The v1.1.0 E3 panel. One row per signal: the word, the kind, and the numbers
+  // the claim rests on, with a dismiss button that silences exactly that evidence
+  // (see domain/study-signals.js — the fingerprint, not the word).
+  //
+  // The rows are ordered by the module, so the view never re-sorts: a view that
+  // re-ordered them would disagree with the tests and with the dismiss semantics.
+  function renderSignalsPanel(signals) {
+    const en = state.language === 'en';
+    if (!signals.length) {
+      return `<section class="panel"><div class="panel-heading">${translateUiText('Tín hiệu học tập', state.language)}</div><div class="panel-body">
+        <div class="empty" role="status"><strong>${translateUiText('Chưa có tín hiệu nào', state.language)}</strong>${translateUiText('Cần ít nhất vài lượt chấm để ứng dụng nhận ra một pattern đáng nói tới.', state.language)}</div>
+      </div></section>`;
+    }
+    const rows = signals.map(signal => `<div class="signal-row">
+        <span class="signal-copy"><b>${esc(signal.word)}</b>
+          <span class="signal-kind signal-kind--${esc(signal.kind)}">${esc(signal.label)}</span>
+          <small class="signal-evidence">${esc(signal.evidence)}</small></span>
+        <button class="btn small" data-signal-dismiss="${esc(signal.dismissKey)}">${translateUiText('Ẩn gợi ý này', state.language)}</button>
+      </div>`).join('');
+    return `<section class="panel"><div class="panel-heading">${translateUiText('Tín hiệu học tập', state.language)}</div><div class="panel-body signal-panel">
+      ${rows}
+      <p class="metric-hint">${translateUiText('Mỗi dòng là một con số đã ghi lại, không phải dự đoán. Ẩn chỉ ẩn đúng bằng chứng đó; nếu số liệu thay đổi, gợi ý quay lại.', state.language)}</p>
     </div></section>`;
   }
 
@@ -88,6 +128,10 @@ export function createDashboardView({ state, data, format, actions }) {
     const activity = data.studyActivity();
     const mastery = currentStats.total ? Math.round(currentStats.mastered / currentStats.total * 100) : 0;
     const badges = evaluateBadges({ stats: currentStats, streak: state.streak, xp, seen: state.seenBadges });
+    // E1: every optional panel is individually switchable, and the switch is read
+    // here rather than at the call site so a hidden panel costs no computation.
+    const prefs = state.prefs || {};
+    const signals = prefs.panelSignals ? data.studySignals() : [];
     const colors = {
       new: 'var(--chart-new)', learning: 'var(--chart-learning)', weak: 'var(--chart-weak)',
       review: 'var(--chart-review)', mastered: 'var(--chart-mastered)'
@@ -117,7 +161,7 @@ export function createDashboardView({ state, data, format, actions }) {
       const entry = deckIndex.get(record.id);
       return entry ? { entry, progress: record } : null;
     }).filter(Boolean);
-    const weakSpotlight = weakList.length
+    const weakSpotlight = prefs.panelWeakSpotlight !== false && weakList.length
       ? `<section class="panel"><div class="panel-heading">Từ yếu cần cải thiện</div><div class="panel-body weak-spotlight">${weakList.map(item => `<div class="weak-row"><span><b class="vocab-word">${esc(item.entry.word)}</b> · ${format.passiveGlossSegment(item.entry, { className: 'vocab-meaning weak-row-meaning', content: `<small>${esc(item.entry.meaning)}</small>` })}</span><span style="color:var(--danger);font-weight:700">${esc(item.progress.wrongCount)} lần sai</span></div>`).join('')}<button class="btn small" data-session="weak" style="margin-top:8px">Ôn từ yếu</button></div></section>`
       : '';
     const metric = (value, label, hint) => `<div class="metric-card"><strong>${esc(value)}</strong><span class="metric-label">${esc(label)}</span><span class="metric-hint">${esc(hint)}</span></div>`;
@@ -160,7 +204,8 @@ export function createDashboardView({ state, data, format, actions }) {
         </div></section>
       </div>`;
       })()}
-      ${renderActivityPanel(activity, state, format, esc)}
+      ${prefs.panelActivity !== false ? renderActivityPanel(activity, state, format, esc) : ''}
+      ${prefs.panelSignals ? renderSignalsPanel(signals) : ''}
       <div class="two-col">
         <section class="panel"><div class="panel-heading">Điểm kinh nghiệm</div><div class="panel-body xp-panel">
           <div class="xp-amount"><strong>${esc(xp)}</strong><span>XP · cấp ${esc(level.level)}</span></div>
@@ -177,6 +222,10 @@ export function createDashboardView({ state, data, format, actions }) {
         <section class="panel"><div class="section-header"><h2 class="section-title">Lịch sử phiên học</h2><span style="color:var(--muted);font-size:.73rem">${state.history.length} phiên</span></div><div class="history">${recent.length ? recent.map(item => `<div class="history-row"><div><b>${esc(modeText(item.mode))}</b><small>${format.formatDate(item.date, state.language)} · ${esc(item.total)} thẻ</small></div><strong>${esc(item.accuracy)}%</strong></div>`).join('') : '<div class="empty" style="padding:20px;border:0">Chưa có phiên học.</div>'}</div></section>
       </div>`;
     container.querySelectorAll('[data-session="weak"]').forEach(button => button.addEventListener('click', () => actions.startSession('weak')));
+    container.querySelectorAll('[data-signal-dismiss]').forEach(button => button.addEventListener('click', () => {
+      actions.dismissSignal(button.dataset.signalDismiss);
+      actions.renderShell();
+    }));
   }
   return { renderDashboard };
 }

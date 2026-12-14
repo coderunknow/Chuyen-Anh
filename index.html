@@ -194,6 +194,17 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .sprint-banner { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: linear-gradient(135deg, var(--primary-soft), var(--surface-soft)); margin-bottom: 16px; }
 @media (max-width: 480px) { .sprint-banner { padding: 12px; gap: 10px; } .sprint-banner .sprint-longdesc { display: none; } }
 .sprint-badge { display: inline-block; padding: 3px 8px; border-radius: 99px; background: var(--primary); color: #fff; font-size: .68rem; font-weight: 800; letter-spacing: .06em; }
+/* v1.1.0 E3 — the learning-signal panel. Rows wrap instead of truncating so the
+   evidence sentence stays readable at 320 CSS px (WCAG 2.2 reflow), and the dismiss
+   button keeps a 24x24 minimum target (WCAG 2.2 target size). */
+.signal-panel { display: grid; gap: 6px; }
+.signal-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); font-size: .8rem; }
+.signal-copy { display: grid; gap: 2px; min-width: 0; }
+.signal-copy .vocab-word { overflow-wrap: anywhere; }
+.signal-kind { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+.signal-kind--falseMastery { color: var(--danger); }
+.signal-evidence { color: var(--muted); font-size: .74rem; overflow-wrap: anywhere; }
+.signal-row .btn { min-width: 24px; min-height: 24px; }
 .weak-spotlight { display: grid; gap: 6px; }
 .weak-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); font-size: .8rem; }
 .exam-result-summary { padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
@@ -2031,7 +2042,7 @@ export const MODES = Object.freeze({
   FLASHCARD: 'flashcard'
 });
 
-export const APP_VERSION = 'v1.0.0';
+export const APP_VERSION = 'v1.1.0-dev1';
 export const LICENSE_NAME = 'MIT License';
 export const LICENSE_COPYRIGHT = '© 2026 coderunknow';
 export const LICENSE_TEXT = `MIT License
@@ -2174,7 +2185,18 @@ export const DEFAULT_PREFS = Object.freeze({
   lookupCefrNarrow: false,
   
   
-  channel: 'stable'
+  channel: 'stable',
+  
+  
+  
+  
+  
+  
+  
+  panelSignals: false,
+  panelActivity: true,
+  panelWeakSpotlight: true,
+  celebrations: true
 });
 
 
@@ -3288,6 +3310,31 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Đã lưu hiệu chỉnh người học và tính lại kết quả.': 'Your correction was saved and the result recalculated.',
   'Không thể nhập lịch sử đề: X': 'The exam history could not be imported: X',
   'Nhập cài đặt thiết bị thất bại: X': 'Device settings import failed: X',
+  
+  
+  
+  'Tín hiệu học tập': 'Learning signals',
+  'Chưa có tín hiệu nào': 'No signals yet',
+  'Cần ít nhất vài lượt chấm để ứng dụng nhận ra một pattern đáng nói tới.': 'A few graded turns are needed before the app can spot a pattern worth mentioning.',
+  'Ẩn gợi ý này': 'Hide this hint',
+  'Mỗi dòng là một con số đã ghi lại, không phải dự đoán. Ẩn chỉ ẩn đúng bằng chứng đó; nếu số liệu thay đổi, gợi ý quay lại.': 'Every line is a number the app recorded, not a prediction. Hiding silences exactly that evidence; if the numbers change, the hint comes back.',
+  'Tùy chọn hiển thị': 'Display options',
+  'Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Bốn chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.': 'Switch each component on or off. Turning one off only hides it: no progress is deleted, no review schedule or score changes. These four switches sit in the settings block of the progress backup, so they travel with you to another device; the hints you hide stay on this device and are not part of the backup.',
+  'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.': 'The app points out words worth returning to, with the recorded numbers behind each one (missed repeatedly, long untouched, marked mastered yet still missed). Off by default; every hint has a Hide button and returns if the numbers change.',
+  'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.': 'Confetti when a badge unlocks or a five-word session is perfect. If the device already requests reduced motion, no animation runs even when this is on.',
+  
+  
+  
+  
+  'Nhiệt độ học tập': 'Study activity',
+  'Hiệu ứng ăn mừng': 'Celebration effects',
+  'Bản đồ nhiệt học tập': 'Study activity heatmap',
+  'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.': 'The per-day colour grid on the Overview page for recent weeks.',
+  'Danh sách từ yếu cần cải thiện': 'Weak-word spotlight',
+  'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.': 'The five most-missed words shown on the Overview page.',
+  'Không thể lưu tùy chọn này.': 'Could not save this option.',
+  'Không thể lưu tùy chọn ẩn tín hiệu.': 'Could not save the hidden signal.',
+  'Đang ở mức Thành thạo nhưng đã sai': 'Marked mastered but still missed',
 });
 
 
@@ -8182,21 +8229,48 @@ export function recordPhraseAttempt(phraseProgress = {}, id, correct, now = Date
   return base;
 }
 
+
+
+
+
+
+
+
+
+
+
+
+function booleanPref(key) {
+  return value => (typeof value === 'boolean' ? value : DEFAULT_PREFS[key]);
+}
+
+export const PREF_TYPES = Object.freeze({
+  sessionSize: value => ([10, 20, 30, 50].includes(Number(value)) ? Number(value) : DEFAULT_PREFS.sessionSize),
+  keyboardShortcuts: booleanPref('keyboardShortcuts'),
+  darkMode: booleanPref('darkMode'),
+  lookupCefrNarrow: booleanPref('lookupCefrNarrow'),
+  channel: value => (['stable', 'preview'].includes(value) ? value : DEFAULT_PREFS.channel),
+  panelSignals: booleanPref('panelSignals'),
+  panelActivity: booleanPref('panelActivity'),
+  panelWeakSpotlight: booleanPref('panelWeakSpotlight'),
+  celebrations: booleanPref('celebrations')
+});
+
+export function sanitizePrefs(value) {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const next = {};
+  for (const key of Object.keys(PREF_TYPES)) {
+    next[key] = PREF_TYPES[key](source[key]);
+  }
+  return next;
+}
+
 export function loadPrefs(storage = memorySafeStorage()) {
-  const value = readJson(storage, STORAGE_KEYS.prefs, {});
-  return {
-    ...DEFAULT_PREFS,
-    ...(value && typeof value === 'object' ? value : {}),
-    sessionSize: [10, 20, 30, 50].includes(Number(value?.sessionSize)) ? Number(value.sessionSize) : DEFAULT_PREFS.sessionSize,
-    keyboardShortcuts: value?.keyboardShortcuts !== false,
-    darkMode: value?.darkMode === true,
-    lookupCefrNarrow: value?.lookupCefrNarrow === true,
-    channel: ['stable', 'preview'].includes(value?.channel) ? value.channel : DEFAULT_PREFS.channel
-  };
+  return sanitizePrefs(readJson(storage, STORAGE_KEYS.prefs, {}));
 }
 
 export function savePrefs(prefs, storage = memorySafeStorage()) {
-  return writeJson(storage, STORAGE_KEYS.prefs, { ...DEFAULT_PREFS, ...prefs });
+  return writeJson(storage, STORAGE_KEYS.prefs, sanitizePrefs(prefs));
 }
 
 export function loadFavorites(storage = memorySafeStorage()) {
@@ -8319,8 +8393,23 @@ export function validateImportPayload(payload, validIds = null) {
   const streak = sanitizeStreak(payload.streak);
   if (!streak) throw new Error('Chuỗi ngày học liên tiếp không hợp lệ.');
   if (payload.prefs !== undefined && (!payload.prefs || typeof payload.prefs !== 'object' || Array.isArray(payload.prefs))) throw new Error('Cài đặt không hợp lệ.');
+  
+  
+  
+  
+  
+  
   const importedPrefs = { ...DEFAULT_PREFS, ...(payload.prefs || {}) };
   if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
+    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
+  }
+  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'celebrations', 'lookupCefrNarrow']) {
+    if (payload.prefs && Object.hasOwn(payload.prefs, key) && typeof payload.prefs[key] !== 'boolean') {
+      throw new Error('Cài đặt chứa giá trị không hợp lệ.');
+    }
+  }
+  if (payload.prefs && Object.hasOwn(payload.prefs, 'channel')
+    && !['stable', 'preview'].includes(payload.prefs.channel)) {
     throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   }
   if (payload.study !== undefined && (!payload.study || typeof payload.study !== 'object' || Array.isArray(payload.study))) {
@@ -8346,7 +8435,9 @@ export function validateImportPayload(payload, validIds = null) {
   return {
     progress,
     skippedUnknownIds,
-    prefs: { ...importedPrefs, sessionSize: Number(importedPrefs.sessionSize) },
+    
+    
+    prefs: sanitizePrefs(payload.prefs),
     favorites: new Set(validIds ? payload.favorites.filter(id => validIds.has(id)) : payload.favorites),
     history: history.slice(-HISTORY_LIMIT),
     streak,
@@ -8688,7 +8779,12 @@ function prefersReducedMotion() {
   }
 }
 
-export function launchConfetti() {
+
+
+
+
+export function launchConfetti({ enabled = true } = {}) {
+  if (enabled === false) return;
   if (typeof document === 'undefined' || prefersReducedMotion()) return;
   document.querySelector('.confetti-layer')?.remove();
   
@@ -14579,6 +14675,237 @@ export function createLearnView({ state, data, actions }) {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export const SIGNAL_STORAGE_KEY = 'chuyen-anh.signals.v1';
+
+export const SIGNAL_KINDS = Object.freeze(['overdue', 'recurringMiss', 'falseMastery', 'dormant']);
+
+
+
+export const SIGNAL_LIMIT = 5;
+export const SIGNALS_DEFAULT_ENABLED = false;
+
+
+
+
+const SIGNAL_DAY_MS = 24 * 60 * 60 * 1000;
+
+export const SIGNAL_RULES = Object.freeze({
+  overdueDays: 3,
+  recurringMisses: 2,
+  dormantDays: 30,
+  falseMasteryMisses: 2
+});
+
+
+
+
+const KIND_RANK = Object.freeze({ falseMastery: 0, recurringMiss: 1, dormant: 2, overdue: 3 });
+
+export const SIGNAL_LABELS = Object.freeze({
+  overdue: { vi: 'Đã lỡ hạn ôn', en: 'Past its review date' },
+  recurringMiss: { vi: 'Sai nhiều lần ngoài danh sách yếu', en: 'Missed repeatedly, off the weak list' },
+  falseMastery: { vi: 'Đang đánh dấu thành thạo nhưng vẫn sai', en: 'Marked mastered but still missed' },
+  dormant: { vi: 'Bỏ bê từ lâu', en: 'Untouched for a long time' }
+});
+
+ 
+export function signalKey(id, kind) {
+  return `${kind}:${id}`;
+}
+
+function dayText(days, language) {
+  return language === 'en'
+    ? `${days} day${days === 1 ? '' : 's'}`
+    : `${days} ngày`;
+}
+
+
+
+
+
+
+export function evidenceFingerprint(signal) {
+  return `${signal.kind}:${signal.evidenceValue}`;
+}
+
+function push(list, entry) {
+  if (entry) list.push(entry);
+}
+
+
+
+
+
+
+
+
+
+export function evaluateStudySignals({ progress = null, poolIds = null, rowsById = null,
+  language = 'vi', now = Date.now(), limit = SIGNAL_LIMIT } = {}) {
+  if (!progress || typeof progress !== 'object' || Array.isArray(progress)) return [];
+  const found = [];
+  for (const id in progress) {
+    if (!Object.hasOwn(progress, id)) continue;
+    
+    
+    if (id === '__proto__') continue;
+    if (poolIds && !poolIds.has(id)) continue;
+    const record = progress[id];
+    if (!record || typeof record !== 'object') continue;
+    if (record.state === STATES.NEW) continue; 
+    const entry = rowsById ? rowsById.get(id) : { id, word: id };
+    if (!entry) continue;
+    const word = typeof entry.word === 'string' ? entry.word : null;
+    if (!word) continue;
+    const correctCount = Number.isFinite(record.correctCount) ? Math.max(0, Math.floor(record.correctCount)) : 0;
+    const wrongCount = Number.isFinite(record.wrongCount) ? Math.max(0, Math.floor(record.wrongCount)) : 0;
+    const lastReviewed = Number.isFinite(record.lastReviewed) ? record.lastReviewed : null;
+    const nextReview = Number.isFinite(record.nextReview) ? record.nextReview : null;
+
+    if (record.state === STATES.MASTERED && wrongCount >= SIGNAL_RULES.falseMasteryMisses) {
+      push(found, { id, kind: 'falseMastery', word, strength: wrongCount,
+        evidenceValue: wrongCount,
+        evidence: language === 'en'
+          ? `Recorded as mastered, yet missed ${wrongCount} of ${correctCount + wrongCount} first-pass turns.`
+          : `Đang ở mức Thành thạo nhưng đã sai ${wrongCount}/${correctCount + wrongCount} lượt chấm đầu.` });
+      
+      
+      
+      continue;
+    }
+    if (record.state !== STATES.WEAK && wrongCount >= SIGNAL_RULES.recurringMisses) {
+      push(found, { id, kind: 'recurringMiss', word, strength: wrongCount,
+        evidenceValue: wrongCount,
+        evidence: language === 'en'
+          ? `Missed ${wrongCount} times and never listed under "weak words" (state: ${record.state}).`
+          : `Đã sai ${wrongCount} lần mà không nằm trong danh sách Từ yếu (trạng thái: ${record.state}).` });
+      continue;
+    }
+    if (record.state === STATES.LEARNING && lastReviewed !== null
+      && now - lastReviewed >= SIGNAL_RULES.dormantDays * SIGNAL_DAY_MS) {
+      const idleDays = Math.floor((now - lastReviewed) / SIGNAL_DAY_MS);
+      push(found, { id, kind: 'dormant', word, strength: idleDays,
+        evidenceValue: idleDays,
+        evidence: language === 'en'
+          ? `Studied ${correctCount + wrongCount} times, last practised ${idleDays} days ago.`
+          : `Đã học ${correctCount + wrongCount} lượt, lần luyện cuối cách đây ${idleDays} ngày.` });
+      continue;
+    }
+    if (nextReview !== null && now - nextReview >= SIGNAL_RULES.overdueDays * SIGNAL_DAY_MS) {
+      const lateDays = Math.floor((now - nextReview) / SIGNAL_DAY_MS);
+      push(found, { id, kind: 'overdue', word, strength: lateDays,
+        evidenceValue: lateDays,
+        evidence: language === 'en'
+          ? `Due ${lateDays} days ago and not opened since.`
+          : `Đến hạn từ ${lateDays} ngày trước và chưa được mở lại.` });
+    }
+  }
+  found.sort((a, b) => (KIND_RANK[a.kind] - KIND_RANK[b.kind]) || (b.strength - a.strength)
+    || a.word.localeCompare(b.word, 'en'));
+  
+  
+  
+  return found.slice(0, Math.max(0, Number(limit) || 0)).map(signal => ({
+    ...signal,
+    label: SIGNAL_LABELS[signal.kind][language === 'en' ? 'en' : 'vi'],
+    dismissKey: signalKey(signal.id, signal.kind)
+  }));
+}
+
+
+
+
+
+
+
+
+export function sanitizeSignalDismissals(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const clean = {};
+  for (const key of Object.keys(value)) {
+    if (!Object.hasOwn(value, key)) continue;
+    const row = value[key];
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const kind = key.split(':')[0];
+    
+    
+    
+    
+    
+    if (!SIGNAL_KINDS.includes(kind) || !/^[A-Za-z]+:.+$/.test(key)) continue;
+    if (typeof row.fingerprint !== 'string' || !row.fingerprint) continue;
+    const at = Number.isFinite(row.at) && row.at >= 0 ? Math.floor(row.at) : 0;
+    clean[key] = { fingerprint: row.fingerprint, at };
+  }
+  return clean;
+}
+
+export function loadSignalDismissals(storage = memorySafeStorage()) {
+  return sanitizeSignalDismissals(readJson(storage, SIGNAL_STORAGE_KEY, {}));
+}
+
+export function saveSignalDismissals(dismissals, storage = memorySafeStorage()) {
+  return writeJson(storage, SIGNAL_STORAGE_KEY, sanitizeSignalDismissals(dismissals));
+}
+
+ 
+export function visibleSignals(signals, dismissals = {}) {
+  const dismissed = dismissals && typeof dismissals === 'object' ? dismissals : {};
+  return signals.filter(signal => {
+    const row = dismissed[signalKey(signal.id, signal.kind)];
+    return !row || row.fingerprint !== evidenceFingerprint(signal);
+  });
+}
+
+ 
+export function dismissSignal(dismissals, signal, now = Date.now()) {
+  const next = { ...(dismissals && typeof dismissals === 'object' ? dismissals : {}) };
+  
+  
+  
+  if (!signal || typeof signal !== 'object' || !signal.id || !SIGNAL_KINDS.includes(signal.kind)) return next;
+  next[signalKey(signal.id, signal.kind)] = {
+    fingerprint: evidenceFingerprint(signal),
+    at: Number.isFinite(now) ? Math.floor(now) : 0
+  };
+  return sanitizeSignalDismissals(next);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const deckIndexCache = new WeakMap();
 function deckById(deck) {
   let index = deckIndexCache.get(deck);
@@ -14617,20 +14944,59 @@ export function createDashboardView({ state, data, format, actions }) {
     const { heatmap, summary } = activity;
     
     const dowLabels = en ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    
+    
+    
+    
+    
+    
     const cellsHtml = heatmap.weeks.map(row =>
       `<div class="heat-week">${row.map(cell => {
         const tip = `${cell.key} · ${format.formatCount(cell.count)} ${en ? 'words' : 'từ'}`;
-        return `<span class="heat-cell heat-l${cell.level}" title="${esc(tip)}" aria-label="${esc(tip)}"></span>`;
+        return `<span class="heat-cell heat-l${cell.level}" aria-hidden="true" title="${esc(tip)}"></span>`;
       }).join('')}</div>`).join('');
+    const days = heatmap.weeks.flat().filter(cell => cell.count > 0);
+    const activityTable = days.length
+      ? `<table class="visually-hidden"><caption>${en ? 'Study activity by day' : 'Hoạt động học tập theo ngày'}</caption>`
+        + `<thead><tr><th scope="col">${en ? 'Date' : 'Ngày'}</th><th scope="col">${en ? 'Words practised' : 'Số từ đã luyện'}</th></tr></thead><tbody>`
+        + days.map(cell => `<tr><th scope="row">${esc(cell.key)}</th><td>${format.formatCount(cell.count)}</td></tr>`).join('')
+        + '</tbody></table>'
+      : `<p class="visually-hidden">${en ? 'No study recorded in the days shown.' : 'Không có ngày nào được ghi nhận trong khoảng hiển thị.'}</p>`;
     const summaryText = en
       ? `${summary.activeDays} active day${summary.activeDays === 1 ? '' : 's'} · streak ${summary.currentStreak} · best ${format.formatCount(summary.best)}`
       : `${summary.activeDays} ngày học · chuỗi ${summary.currentStreak} ngày · cao nhất ${format.formatCount(summary.best)} từ`;
     return `<section class="panel"><div class="panel-heading">Nhiệt độ học tập</div><div class="panel-body activity-panel">
-      <div class="heat-grid" role="img" aria-label="${esc(en ? 'Study activity over the last weeks' : 'Hoạt động học tập trong các tuần gần đây')}">
+      <div class="heat-grid" role="group" aria-label="${esc(en ? 'Study activity over the last weeks' : 'Hoạt động học tập trong các tuần gần đây')}">
+      ${activityTable}
         <div class="heat-dow">${dowLabels.map(d => `<span>${esc(d)}</span>`).join('')}</div>
         ${cellsHtml}
       </div>
       <p class="metric-hint">${esc(summaryText)}. ${esc(en ? 'One square is one day; colour is how many distinct words were practised.' : 'Mỗi ô là một ngày; màu sắc là số từ khác nhau đã luyện.')}</p>
+    </div></section>`;
+  }
+
+  
+  
+  
+  
+  
+  
+  function renderSignalsPanel(signals) {
+    const en = state.language === 'en';
+    if (!signals.length) {
+      return `<section class="panel"><div class="panel-heading">${translateUiText('Tín hiệu học tập', state.language)}</div><div class="panel-body">
+        <div class="empty" role="status"><strong>${translateUiText('Chưa có tín hiệu nào', state.language)}</strong>${translateUiText('Cần ít nhất vài lượt chấm để ứng dụng nhận ra một pattern đáng nói tới.', state.language)}</div>
+      </div></section>`;
+    }
+    const rows = signals.map(signal => `<div class="signal-row">
+        <span class="signal-copy"><b>${esc(signal.word)}</b>
+          <span class="signal-kind signal-kind--${esc(signal.kind)}">${esc(signal.label)}</span>
+          <small class="signal-evidence">${esc(signal.evidence)}</small></span>
+        <button class="btn small" data-signal-dismiss="${esc(signal.dismissKey)}">${translateUiText('Ẩn gợi ý này', state.language)}</button>
+      </div>`).join('');
+    return `<section class="panel"><div class="panel-heading">${translateUiText('Tín hiệu học tập', state.language)}</div><div class="panel-body signal-panel">
+      ${rows}
+      <p class="metric-hint">${translateUiText('Mỗi dòng là một con số đã ghi lại, không phải dự đoán. Ẩn chỉ ẩn đúng bằng chứng đó; nếu số liệu thay đổi, gợi ý quay lại.', state.language)}</p>
     </div></section>`;
   }
 
@@ -14646,6 +15012,10 @@ export function createDashboardView({ state, data, format, actions }) {
     const activity = data.studyActivity();
     const mastery = currentStats.total ? Math.round(currentStats.mastered / currentStats.total * 100) : 0;
     const badges = evaluateBadges({ stats: currentStats, streak: state.streak, xp, seen: state.seenBadges });
+    
+    
+    const prefs = state.prefs || {};
+    const signals = prefs.panelSignals ? data.studySignals() : [];
     const colors = {
       new: 'var(--chart-new)', learning: 'var(--chart-learning)', weak: 'var(--chart-weak)',
       review: 'var(--chart-review)', mastered: 'var(--chart-mastered)'
@@ -14675,7 +15045,7 @@ export function createDashboardView({ state, data, format, actions }) {
       const entry = deckIndex.get(record.id);
       return entry ? { entry, progress: record } : null;
     }).filter(Boolean);
-    const weakSpotlight = weakList.length
+    const weakSpotlight = prefs.panelWeakSpotlight !== false && weakList.length
       ? `<section class="panel"><div class="panel-heading">Từ yếu cần cải thiện</div><div class="panel-body weak-spotlight">${weakList.map(item => `<div class="weak-row"><span><b class="vocab-word">${esc(item.entry.word)}</b> · ${format.passiveGlossSegment(item.entry, { className: 'vocab-meaning weak-row-meaning', content: `<small>${esc(item.entry.meaning)}</small>` })}</span><span style="color:var(--danger);font-weight:700">${esc(item.progress.wrongCount)} lần sai</span></div>`).join('')}<button class="btn small" data-session="weak" style="margin-top:8px">Ôn từ yếu</button></div></section>`
       : '';
     const metric = (value, label, hint) => `<div class="metric-card"><strong>${esc(value)}</strong><span class="metric-label">${esc(label)}</span><span class="metric-hint">${esc(hint)}</span></div>`;
@@ -14718,7 +15088,8 @@ export function createDashboardView({ state, data, format, actions }) {
         </div></section>
       </div>`;
       })()}
-      ${renderActivityPanel(activity, state, format, esc)}
+      ${prefs.panelActivity !== false ? renderActivityPanel(activity, state, format, esc) : ''}
+      ${prefs.panelSignals ? renderSignalsPanel(signals) : ''}
       <div class="two-col">
         <section class="panel"><div class="panel-heading">Điểm kinh nghiệm</div><div class="panel-body xp-panel">
           <div class="xp-amount"><strong>${esc(xp)}</strong><span>XP · cấp ${esc(level.level)}</span></div>
@@ -14735,6 +15106,10 @@ export function createDashboardView({ state, data, format, actions }) {
         <section class="panel"><div class="section-header"><h2 class="section-title">Lịch sử phiên học</h2><span style="color:var(--muted);font-size:.73rem">${state.history.length} phiên</span></div><div class="history">${recent.length ? recent.map(item => `<div class="history-row"><div><b>${esc(modeText(item.mode))}</b><small>${format.formatDate(item.date, state.language)} · ${esc(item.total)} thẻ</small></div><strong>${esc(item.accuracy)}%</strong></div>`).join('') : '<div class="empty" style="padding:20px;border:0">Chưa có phiên học.</div>'}</div></section>
       </div>`;
     container.querySelectorAll('[data-session="weak"]').forEach(button => button.addEventListener('click', () => actions.startSession('weak')));
+    container.querySelectorAll('[data-signal-dismiss]').forEach(button => button.addEventListener('click', () => {
+      actions.dismissSignal(button.dataset.signalDismiss);
+      actions.renderShell();
+    }));
   }
   return { renderDashboard };
 }
@@ -15047,6 +15422,12 @@ function vocabularyById(vocabulary) {
 
 
 export function createSettingsView({ live, data, format, actions }) {
+  
+  
+  
+  function switchRow(id, labelId, helpId, label, help, checked) {
+    return `<div class="setting-row"><div><b id="${labelId}">${translateUiText(label, live.language)}</b><small id="${helpId}">${translateUiText(help, live.language)}</small></div><label class="switch"><input type="checkbox" id="${id}" aria-labelledby="${labelId}" aria-describedby="${helpId}" ${checked ? 'checked' : ''}><span aria-hidden="true"></span></label></div>`;
+  }
   function renderSettings(container) {
     const flagged = live.flagged;
     const theme = live.theme;
@@ -15075,6 +15456,13 @@ export function createSettingsView({ live, data, format, actions }) {
         <div class="setting-row"><div><b id="meanings-label">Nghĩa tiếng Việt trước khi trả lời</b><small id="meanings-help">“Chỉ sau khi trả lời” bỏ qua phần giới thiệu từ mới/cụm từ và không in nghĩa trong các danh sách (Tra cứu, từ yếu, từ khó, cụm từ). Gợi ý bắt buộc của câu hỏi vẫn hiện — ví dụ nghĩa tiếng Việt trong câu hỏi Việt → Anh, hay định nghĩa trong bài điền từ. Nghĩa luôn hiện sau khi bạn trả lời, nên điểm, lịch ôn và số lượt luyện không đổi.</small></div>${format.meaningSwitchMarkup('setting-meanings')}</div>
         <div class="setting-row"><div><b id="interface-label">Kiểu giao diện</b><small id="interface-help">Classic là giao diện quen thuộc; Modern là bố cục mới với cùng dữ liệu và cùng luật học. Đổi kiểu không kết thúc phiên đang học và không đổi tiến độ.</small></div>${interfaceSwitchMarkup(presentation.interface, 'setting-interface', 'ui-switch ui-switch--settings')}</div>
         <div class="setting-row"><div><b id="channel-label">${translateUiText('Kênh phiên bản', language)}</b><small id="channel-help">${translateUiText('“Ổn định” là bản phát hành công khai; “Xem trước” là kênh bản dựng sắp tới. Mặc định là ổn định.', language)}</small></div><select class="setting-select" id="channel-setting" aria-labelledby="channel-label" aria-describedby="channel-help" style="width:150px;max-width:45%"><option value="stable" ${channel === 'stable' ? 'selected' : ''}>${translateUiText('Ổn định', language)}</option><option value="preview" ${channel === 'preview' ? 'selected' : ''}>${translateUiText('Xem trước', language)}</option></select></div>
+      </div></section>
+      <section class="panel" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">Tùy chọn hiển thị</div><div class="panel-body">
+        <p class="settings-copy">Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Bốn chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.</p>
+        ${switchRow('signals-setting', 'signal-label', 'signal-help', 'Tín hiệu học tập', 'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.', prefs.panelSignals)}
+        ${switchRow('celebrations-setting', 'celebrations-label', 'celebrations-help', 'Hiệu ứng ăn mừng', 'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.', prefs.celebrations !== false)}
+        ${switchRow('activity-setting', 'activity-label', 'activity-help', 'Bản đồ nhiệt học tập', 'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.', prefs.panelActivity !== false)}
+        ${switchRow('weak-spotlight-setting', 'weak-spotlight-label', 'weak-spotlight-help', 'Danh sách từ yếu cần cải thiện', 'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.', prefs.panelWeakSpotlight !== false)}
       </div></section>
       <section class="panel"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
         <p class="settings-copy">Cấu hình này được dùng cho “Phiên ưu tiên” trên trang Học và được giữ sau khi tải lại.</p>
@@ -15126,6 +15514,22 @@ export function createSettingsView({ live, data, format, actions }) {
       data.root.querySelector('#language-setting')?.focus({ preventScroll: true });
       actions.toast('Ngôn ngữ giao diện đã được lưu.', 'success');
     });
+    
+    
+    
+    for (const [selector, key] of [['#signals-setting', 'panelSignals'], ['#celebrations-setting', 'celebrations'],
+      ['#activity-setting', 'panelActivity'], ['#weak-spotlight-setting', 'panelWeakSpotlight']]) {
+      const input = container.querySelector(selector);
+      if (!input) continue;
+      input.addEventListener('change', event => {
+        if (!actions.setPreference(key, event.target.checked)) {
+          event.target.checked = !event.target.checked;
+          actions.toast('Không thể lưu tùy chọn này.', 'error');
+          return;
+        }
+        actions.renderShell();
+      });
+    }
     actions.bindStudyConfig(container, { prefix: 'settings' });
     actions.bindExamHistory(container);
     container.querySelectorAll('[data-unflag]').forEach(button => button.addEventListener('click', () => {
@@ -15706,7 +16110,7 @@ export function createSessionFlow({ state, derived, actions }) {
     const labels = badges.filter(badge => fresh.includes(badge.id)).map(badge => badge.label);
     for (const id of fresh) if (!state.sessionBadges.includes(id)) state.sessionBadges.push(id);
     actions.toast(`Huy hiệu mới: ${labels.join(' · ')}`, 'success');
-    launchConfetti();
+    launchConfetti({ enabled: state.prefs?.celebrations !== false });
     return fresh;
   }
 
@@ -16177,7 +16581,8 @@ export function createSessionFlow({ state, derived, actions }) {
     const badges = evaluateBadges({ stats: actions.stats(), streak: state.streak, xp: xpNow, seen: state.seenBadges });
     
     
-    if (!expired && total >= 5 && accuracy === 100) launchConfetti();
+    if (!expired && total >= 5 && accuracy === 100
+      && state.prefs?.celebrations !== false) launchConfetti();
     
     
     
@@ -16275,8 +16680,18 @@ export async function createApp(root) {
   }
   const storage = memorySafeStorage();
   
+  
+  
+  const deckIndex = new Map();
+  
+  
+  
+  let signalDismissals = {};
+  
   const initial = buildInitialAppState({ rows: loaded.data, phraseBank, phraseBankError, storage });
   const { familyHeadOf, vocabulary, archivedIds, deck, deckIds, validIds, phrases } = initial;
+  for (const row of loaded.data) deckIndex.set(row.id, row);
+  signalDismissals = loadSignalDismissals(storage);
   
   let { language, progress, prefs, favorites, history, streak, studyConfig, cefrSelection, flagged, theme, seenBadges, presentation, telemetryConsent, telemetryLog, phraseProgress } = initial;
   
@@ -16612,6 +17027,7 @@ export async function createApp(root) {
       get streak() { return streak; },
       get seenBadges() { return seenBadges; },
       get studyConfig() { return studyConfig; },
+      get prefs() { return prefs; },
       get language() { return language; }
     },
     data: {
@@ -16634,10 +17050,36 @@ export async function createApp(root) {
         const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT);
         const cells = heatmap.weeks.flat().reverse(); 
         return { heatmap, summary: activitySummary(cells) };
-      }
+      },
+      
+      
+      
+      
+      studySignals: () => visibleSignals(evaluateStudySignals({
+        progress, poolIds: studyPoolIds(), rowsById: deckIndex, language, now: Date.now()
+      }), signalDismissals)
     },
     format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
-    actions: { startSession }
+    actions: {
+      startSession,
+      renderShell,
+      
+      
+      
+      dismissSignal(key) {
+        if (!Object.hasOwn(signalDismissals, key) && !key) return false;
+        
+        
+        
+        if (!/^(overdue|recurringMiss|falseMastery|dormant):.+$/.test(String(key || ''))) return false;
+        const known = evaluateStudySignals({ progress, poolIds: studyPoolIds(), rowsById: deckIndex, language });
+        const match = known.find(signal => signalKey(signal.id, signal.kind) === key);
+        if (!match) return false;
+        signalDismissals = dismissSignal(signalDismissals, match);
+        if (!saveSignalDismissals(signalDismissals, storage)) toast('Không thể lưu tùy chọn ẩn tín hiệu.', 'error');
+        return true;
+      }
+    }
   });
 
   
@@ -16710,6 +17152,16 @@ export async function createApp(root) {
       setLanguage: value => presentationCtl.setLanguage(value),
       setTheme: value => presentationCtl.setThemeChoice(value),
       setKeyboardShortcuts(checked) { prefs.keyboardShortcuts = checked; persist(); },
+      
+      
+      
+      setPreference(key, value) {
+        if (typeof value !== 'boolean') return false;
+        if (key !== 'panelSignals' && key !== 'panelActivity' && key !== 'panelWeakSpotlight' && key !== 'celebrations') return false;
+        prefs[key] = value;
+        persist();
+        return true;
+      },
       setSessionSize(size) {
         prefs.sessionSize = size;
         studyConfig = sanitizeStudyConfig({ ...studyConfig, size });

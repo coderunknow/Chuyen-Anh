@@ -1,0 +1,232 @@
+// Learning signals — the v1.1.0 E3 workstream (roadmap §9 Phase E).
+//
+// WHAT THIS IS. Four short statements about a word the learner is *already*
+// studying, each derived only from numbers the app itself recorded:
+//
+//   overdue        the review date passed at least SIGNAL_RULES.overdueDays ago
+//   recurringMiss  missed at least SIGNAL_RULES.recurringMisses times and the
+//                  word is NOT in the weak list, so the dashboard did not show it
+//   falseMastery   stored as `mastered` while still carrying misses
+//   dormant        studied once, still `learning`, untouched for SIGNAL_RULES.dormantDays
+//
+// WHY IT IS ALLOWED. The roadmap requires every personalisation signal to show its
+// evidence (answer 73), to be dismissible, and to default to off (DP-18). Nothing
+// here estimates a skill level or changes the scheduler: the panel is a reading of
+// stored counters, so a learner can check each line against the card itself.
+//
+// WHY THESE FOUR AND NOT MORE. A signal that repeats a figure already on the screen
+// is noise, so `recurringMiss` deliberately excludes the words the "Từ yếu" spotlight
+// already lists, and `overdue` excludes the "Đang đến hạn" metric by requiring the
+// date to be *days* past rather than merely past.
+//
+// DISMISSAL SEMANTICS. A dismissal records the evidence it saw (the fingerprint),
+// not the word. If the numbers move again the signal returns by itself, which is
+// why there is no "restore dismissed signals" control to build, forget or test.
+// Dismissals live in their own storage key and are deliberately NOT part of the v1
+// progress backup: like the CEFR filter and the interface language they describe
+// how this device presents the dashboard, not what the learner knows. Keeping them
+// out of the backup is what allows this feature to ship without a schema change,
+// a migration or a rollback document (§8.4 of the roadmap gates those on stored
+// *learning* data changing shape).
+//
+// Tests: tests/study-signals.test.mjs (every rule, its boundary, the fingerprint
+// return, hostile stored shapes, and the dismiss/reappear cycle).
+
+import { STATES } from '../core/constants.js';
+import { memorySafeStorage, readJson, writeJson } from '../core/state-and-storage.js';
+
+export const SIGNAL_STORAGE_KEY = 'chuyen-anh.signals.v1';
+
+export const SIGNAL_KINDS = Object.freeze(['overdue', 'recurringMiss', 'falseMastery', 'dormant']);
+
+// The panel is a prompt to act, not a leaderboard. Five rows keeps it under one
+// screen fold at 390x844 (the mobile viewport the accessibility audits use).
+export const SIGNAL_LIMIT = 5;
+export const SIGNALS_DEFAULT_ENABLED = false;
+
+// Prefixed: the build concatenates every module into ONE scope, so a bare `DAY_MS`
+// would collide with the constancy of the same name in domain/study-activity.js
+// (scripts/check_app_modules.mjs refuses a duplicate top-level name for exactly that).
+const SIGNAL_DAY_MS = 24 * 60 * 60 * 1000;
+
+export const SIGNAL_RULES = Object.freeze({
+  overdueDays: 3,
+  recurringMisses: 2,
+  dormantDays: 30,
+  falseMasteryMisses: 2
+});
+
+// Ordered by how much they should interrupt the learner. `falseMastery` leads:
+// it is the only signal that contradicts a figure the dashboard already shows
+// as success, so leaving it last would bury the one line worth reading.
+const KIND_RANK = Object.freeze({ falseMastery: 0, recurringMiss: 1, dormant: 2, overdue: 3 });
+
+export const SIGNAL_LABELS = Object.freeze({
+  overdue: { vi: 'Đã lỡ hạn ôn', en: 'Past its review date' },
+  recurringMiss: { vi: 'Sai nhiều lần ngoài danh sách yếu', en: 'Missed repeatedly, off the weak list' },
+  falseMastery: { vi: 'Đang đánh dấu thành thạo nhưng vẫn sai', en: 'Marked mastered but still missed' },
+  dormant: { vi: 'Bỏ bê từ lâu', en: 'Untouched for a long time' }
+});
+
+/** The identity of one signal for one word: one row can only be dismissed once. */
+export function signalKey(id, kind) {
+  return `${kind}:${id}`;
+}
+
+function dayText(days, language) {
+  return language === 'en'
+    ? `${days} day${days === 1 ? '' : 's'}`
+    : `${days} ngày`;
+}
+
+/**
+ * The numbers a dismissal is bound to. A signal whose evidence changed is a
+ * different claim, so it must be able to appear again without the learner
+ * clearing anything. Only the digits the evidence sentence quotes are kept.
+ */
+export function evidenceFingerprint(signal) {
+  return `${signal.kind}:${signal.evidenceValue}`;
+}
+
+function push(list, entry) {
+  if (entry) list.push(entry);
+}
+
+/**
+ * Every signal the stored evidence supports, ranked and capped.
+ *
+ * `poolIds` is the set the learner is actually studying; passing nothing means
+ * "no pool restriction" (used by the unit tests and by any caller that has already
+ * narrowed the records). `rowsById` maps a word id to its row for the headword;
+ * a missing row drops the signal rather than naming a word the learner cannot open.
+ */
+export function evaluateStudySignals({ progress = null, poolIds = null, rowsById = null,
+  language = 'vi', now = Date.now(), limit = SIGNAL_LIMIT } = {}) {
+  if (!progress || typeof progress !== 'object' || Array.isArray(progress)) return [];
+  const found = [];
+  for (const id in progress) {
+    if (!Object.hasOwn(progress, id)) continue;
+    // Same guard domain/pool-stats.js and domain/study-goal.js carry: a stored map
+    // whose own key is `__proto__` is hostile input, not a word the learner knows.
+    if (id === '__proto__') continue;
+    if (poolIds && !poolIds.has(id)) continue;
+    const record = progress[id];
+    if (!record || typeof record !== 'object') continue;
+    if (record.state === STATES.NEW) continue; // nothing learned yet, nothing to signal
+    const entry = rowsById ? rowsById.get(id) : { id, word: id };
+    if (!entry) continue;
+    const word = typeof entry.word === 'string' ? entry.word : null;
+    if (!word) continue;
+    const correctCount = Number.isFinite(record.correctCount) ? Math.max(0, Math.floor(record.correctCount)) : 0;
+    const wrongCount = Number.isFinite(record.wrongCount) ? Math.max(0, Math.floor(record.wrongCount)) : 0;
+    const lastReviewed = Number.isFinite(record.lastReviewed) ? record.lastReviewed : null;
+    const nextReview = Number.isFinite(record.nextReview) ? record.nextReview : null;
+
+    if (record.state === STATES.MASTERED && wrongCount >= SIGNAL_RULES.falseMasteryMisses) {
+      push(found, { id, kind: 'falseMastery', word, strength: wrongCount,
+        evidenceValue: wrongCount,
+        evidence: language === 'en'
+          ? `Recorded as mastered, yet missed ${wrongCount} of ${correctCount + wrongCount} first-pass turns.`
+          : `Đang ở mức Thành thạo nhưng đã sai ${wrongCount}/${correctCount + wrongCount} lượt chấm đầu.` });
+      // A word cannot also be "dormant" or "overdue" in the same row: the first
+      // signal is the actionable one, and stacking two lines for one word reads
+      // as two problems when the learner has one.
+      continue;
+    }
+    if (record.state !== STATES.WEAK && wrongCount >= SIGNAL_RULES.recurringMisses) {
+      push(found, { id, kind: 'recurringMiss', word, strength: wrongCount,
+        evidenceValue: wrongCount,
+        evidence: language === 'en'
+          ? `Missed ${wrongCount} times and never listed under "weak words" (state: ${record.state}).`
+          : `Đã sai ${wrongCount} lần mà không nằm trong danh sách Từ yếu (trạng thái: ${record.state}).` });
+      continue;
+    }
+    if (record.state === STATES.LEARNING && lastReviewed !== null
+      && now - lastReviewed >= SIGNAL_RULES.dormantDays * SIGNAL_DAY_MS) {
+      const idleDays = Math.floor((now - lastReviewed) / SIGNAL_DAY_MS);
+      push(found, { id, kind: 'dormant', word, strength: idleDays,
+        evidenceValue: idleDays,
+        evidence: language === 'en'
+          ? `Studied ${correctCount + wrongCount} times, last practised ${idleDays} days ago.`
+          : `Đã học ${correctCount + wrongCount} lượt, lần luyện cuối cách đây ${idleDays} ngày.` });
+      continue;
+    }
+    if (nextReview !== null && now - nextReview >= SIGNAL_RULES.overdueDays * SIGNAL_DAY_MS) {
+      const lateDays = Math.floor((now - nextReview) / SIGNAL_DAY_MS);
+      push(found, { id, kind: 'overdue', word, strength: lateDays,
+        evidenceValue: lateDays,
+        evidence: language === 'en'
+          ? `Due ${lateDays} days ago and not opened since.`
+          : `Đến hạn từ ${lateDays} ngày trước và chưa được mở lại.` });
+    }
+  }
+  found.sort((a, b) => (KIND_RANK[a.kind] - KIND_RANK[b.kind]) || (b.strength - a.strength)
+    || a.word.localeCompare(b.word, 'en'));
+  // `label` and `dismissKey` are resolved last, so the ranking above never reads a
+  // translated string (a locale-dependent sort would reorder rows when the
+  // interface language changes).
+  return found.slice(0, Math.max(0, Number(limit) || 0)).map(signal => ({
+    ...signal,
+    label: SIGNAL_LABELS[signal.kind][language === 'en' ? 'en' : 'vi'],
+    dismissKey: signalKey(signal.id, signal.kind)
+  }));
+}
+
+/**
+ * Stored dismissals: `{ [signalKey]: { fingerprint, at } }`.
+ *
+ * Anything unreadable becomes empty rather than throwing, because this is a
+ * display preference: losing it must never block the dashboard. A value written by
+ * a future app version is dropped rather than trusted.
+ */
+export function sanitizeSignalDismissals(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const clean = {};
+  for (const key of Object.keys(value)) {
+    if (!Object.hasOwn(value, key)) continue;
+    const row = value[key];
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const kind = key.split(':')[0];
+    // An unknown kind cannot be re-displayed by this version, and a key without a
+    // word id would suppress nothing: both are dropped instead of stored forever.
+    // The kind class is `[A-Za-z]` because two kinds are camelCase — `[a-z]+` here
+    // silently discarded every `recurringMiss:` and `falseMastery:` dismissal, so the
+    // Hide button appeared to do nothing for the two most useful signals.
+    if (!SIGNAL_KINDS.includes(kind) || !/^[A-Za-z]+:.+$/.test(key)) continue;
+    if (typeof row.fingerprint !== 'string' || !row.fingerprint) continue;
+    const at = Number.isFinite(row.at) && row.at >= 0 ? Math.floor(row.at) : 0;
+    clean[key] = { fingerprint: row.fingerprint, at };
+  }
+  return clean;
+}
+
+export function loadSignalDismissals(storage = memorySafeStorage()) {
+  return sanitizeSignalDismissals(readJson(storage, SIGNAL_STORAGE_KEY, {}));
+}
+
+export function saveSignalDismissals(dismissals, storage = memorySafeStorage()) {
+  return writeJson(storage, SIGNAL_STORAGE_KEY, sanitizeSignalDismissals(dismissals));
+}
+
+/** Rows still worth showing: a dismissal only suppresses the evidence it saw. */
+export function visibleSignals(signals, dismissals = {}) {
+  const dismissed = dismissals && typeof dismissals === 'object' ? dismissals : {};
+  return signals.filter(signal => {
+    const row = dismissed[signalKey(signal.id, signal.kind)];
+    return !row || row.fingerprint !== evidenceFingerprint(signal);
+  });
+}
+
+/** Immutable update: the caller re-renders from the returned map. */
+export function dismissSignal(dismissals, signal, now = Date.now()) {
+  const next = { ...(dismissals && typeof dismissals === 'object' ? dismissals : {}) };
+  // Nothing to key means nothing to hide. Returning the input untouched beats storing
+  // a row no signal can ever match (and keeps the caller from throwing on a stale
+  // button after a data change).
+  if (!signal || typeof signal !== 'object' || !signal.id || !SIGNAL_KINDS.includes(signal.kind)) return next;
+  next[signalKey(signal.id, signal.kind)] = {
+    fingerprint: evidenceFingerprint(signal),
+    at: Number.isFinite(now) ? Math.floor(now) : 0
+  };
+  return sanitizeSignalDismissals(next);
+}

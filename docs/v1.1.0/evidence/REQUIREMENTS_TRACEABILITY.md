@@ -89,7 +89,7 @@ Source wording: `evidence/OWNER_ANSWERS_RECORD.md` (verbatim owner answers, supp
 | ENG-PRIORITY | Owner priorities: stability and correctness; technical-debt reduction; architecture and modularity; performance and resource efficiency; UX and accessibility. | §0 priorities | All | All | Applied to every workstream | Decided (owner) |
 | D>C>A | Selection recorded as "D > C > A". Descriptions of the options not supplied. | DP-27 | — | — | Not mapped to any workstream | UNRESOLVED (DP-27) |
 | PR90 | PR #90 stays open; not modified. | DP-01 | — | — | PR #90 open and unmodified | Decided (owner) |
-| VERSION | No tag, release or deployment; APP_VERSION stays v1.0.0 (standing instruction). The name `v1.1.0-dev1` was proposed in clarification 3; no answer given. | DP-30 | — | — | No version change without owner decision | UNRESOLVED (DP-30) |
+| VERSION | No tag, release or deployment. The owner answered clarification 3 on 2026-12-14 (“Bump version v1.1.0-dev1”), so `APP_VERSION` is the dev build identity while `DEPLOY_HOLD` stays `v1.0.0`. | DP-30 | — | `src/app/core/constants.js`, `tests/helpers/release_version.cjs`, `tests/test_deploy_gate.py` | Version literal coupled, not typed into tests | ANSWERED (DP-30, 2026-12-14) |
 | CLAR-1 | Stability versus product change; quality gate per module (clarification question; no answer). | DP-27 | — | — | Awaiting answer | UNANSWERED |
 | CLAR-2 | Desktop and cloud as mandatory parts of one product with shared progress and offline study (clarification question; no answer). | DP-29 | — | — | Awaiting answer | UNANSWERED (DP-29) |
-| CLAR-3 | Meaning of v1.1.0-dev1 (clarification question; no answer). | DP-30 | — | — | Awaiting answer | UNANSWERED (DP-30) |
+| CLAR-3 | Meaning of v1.1.0-dev1 — answered 2026-12-14: the identity of the current build, not a release. | DP-30 | — | `docs/v1.1.0/DECISIONS_PENDING.md` §DP-30 | Recorded with the standing no-deploy rule | ANSWERED (DP-30) |

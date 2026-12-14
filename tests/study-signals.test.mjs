@@ -1,0 +1,481 @@
+// Learning signals and the individually switchable dashboard components
+// (src/app/domain/study-signals.js, plus the E1 preference switches).
+//
+// Three groups of invariants, in the order the feature can fail:
+//   1. the rules — each signal needs its evidence, at its exact boundary, one row
+//      per word, ranked, capped, and phrased only from numbers that are stored;
+//   2. the dismissal — bound to the evidence, not to the word; immune to hostile
+//      stored shapes; and reversible by the data changing on its own;
+//   3. the switches — the whitelist the profile store accepts, the backup contract
+//      that must not break, and the render that must obey them.
+//
+// `now` is always an explicit argument. Any test that used the wall clock would
+// pass today and fail after the threshold it claims to check.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.join(here, '..');
+const APP = path.join(ROOT, 'src', 'app');
+const url = rel => pathToFileURL(path.join(APP, rel)).href;
+
+const {
+  SIGNAL_LIMIT, SIGNAL_RULES, SIGNAL_STORAGE_KEY,
+  dismissSignal, evaluateStudySignals, evidenceFingerprint, loadSignalDismissals,
+  sanitizeSignalDismissals, saveSignalDismissals, signalKey, visibleSignals
+} = await import(url('domain/study-signals.js'));
+const { DEFAULT_PREFS } = await import(url('core/state-and-storage.js'));
+const { PREF_TYPES, loadPrefs, sanitizePrefs, savePrefs, validateImportPayload } = await import(url('storage/learner-data.js'));
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.parse('2026-12-14T09:00:00Z');
+
+// A stored record as the scheduler writes it: only the fields the rules read.
+const record = (state, { correct = 0, wrong = 0, last = NOW, next = NOW + DAY } = {}) => ({
+  state, correctCount: correct, wrongCount: wrong, lastReviewed: last, nextReview: next,
+  streak: 0, interval: 1, ease: 2.5, difficulty: 0.5
+});
+
+const rows = (...pairs) => new Map(pairs.map(([id, word]) => [id, { id, word, meaning: word }]));
+
+// Run the rules over `{ id: record }` with a deck that names every id.
+function signals(progress, options = {}) {
+  return evaluateStudySignals({
+    progress, rowsById: rows(...Object.keys(progress).map(id => [id, `word-${id}`])),
+    now: NOW, ...options
+  });
+}
+
+// -------------------------------------------------------------- 1. the rules
+
+test('overdue: only fires once the review date is days past, not merely past', () => {
+  const justLate = { a: record('review', { correct: 3, next: NOW - (SIGNAL_RULES.overdueDays - 1) * DAY - 60000 }) };
+  assert.deepEqual(signals(justLate), [], 'one day short of the threshold is not a signal');
+
+  const atThreshold = { a: record('review', { correct: 3, next: NOW - SIGNAL_RULES.overdueDays * DAY }) };
+  const found = signals(atThreshold);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].kind, 'overdue');
+  assert.equal(found[0].evidenceValue, SIGNAL_RULES.overdueDays, 'the fingerprint counts whole days');
+});
+
+test('recurringMiss: repeated misses count only when the word is off the weak list', () => {
+  const below = signals({ a: record('review', { correct: 4, wrong: SIGNAL_RULES.recurringMisses - 1 }) });
+  assert.deepEqual(below, [], 'one miss short of the threshold is not a signal');
+
+  const weak = signals({ a: record('weak', { correct: 0, wrong: 9, next: NOW + 30 * DAY }) });
+  assert.deepEqual(weak, [], 'the weak spotlight already lists this word; a second line is noise');
+
+  const found = signals({ a: record('review', { correct: 2, wrong: SIGNAL_RULES.recurringMisses, next: NOW + 30 * DAY }) });
+  assert.equal(found.length, 1);
+  assert.equal(found[0].kind, 'recurringMiss');
+  assert.match(found[0].evidence, /2 lần/, 'the evidence quotes the stored count');
+});
+
+test('falseMastery: mastered plus recorded misses, and it outranks every other kind', () => {
+  const clean = signals({ a: record('mastered', { correct: 40, wrong: SIGNAL_RULES.falseMasteryMisses - 1, next: NOW + 60 * DAY }) });
+  assert.deepEqual(clean, [], 'a mastered word with one early miss is normal, not a contradiction');
+
+  const found = signals({ a: record('mastered', { correct: 18, wrong: SIGNAL_RULES.falseMasteryMisses, next: NOW + 60 * DAY }) });
+  assert.equal(found[0].kind, 'falseMastery');
+  assert.match(found[0].evidence, /2\/20/, 'the evidence shows misses against total turns');
+});
+
+test('dormant: needs a learning word, a real review, and the idle window', () => {
+  assert.deepEqual(signals({ a: record('learning', { correct: 1, last: NOW - (SIGNAL_RULES.dormantDays - 1) * DAY, next: NOW + DAY }) }),
+    [], 'one day inside the window is not abandonment');
+  const found = signals({ a: record('learning', { correct: 1, last: NOW - SIGNAL_RULES.dormantDays * DAY, next: NOW + 30 * DAY }) });
+  assert.equal(found[0].kind, 'dormant');
+  assert.equal(found[0].evidenceValue, SIGNAL_RULES.dormantDays);
+  assert.deepEqual(signals({ a: record('new', { correct: 0, wrong: 0, last: null, next: null }) }),
+    [], 'a word never studied cannot be abandoned');
+});
+
+test('rules: a word yields at most one row, and the kinds are ranked by urgency', () => {
+  const progress = {
+    m: record('mastered', { correct: 5, wrong: 4, next: NOW - 40 * DAY }),
+    r: record('review', { correct: 1, wrong: 3, next: NOW + 30 * DAY }),
+    d: record('learning', { correct: 1, wrong: 1, last: NOW - 60 * DAY, next: NOW - 5 * DAY }),
+    o: record('review', { correct: 2, wrong: 0, next: NOW - 4 * DAY })
+  };
+  assert.deepEqual(signals(progress).map(signal => signal.id), ['m', 'r', 'd', 'o'],
+    'falseMastery, then recurringMiss, then dormant, then overdue — and only one row each');
+  assert.deepEqual(signals(progress).map(signal => signal.kind), ['falseMastery', 'recurringMiss', 'dormant', 'overdue']);
+});
+
+test('rules: within a kind the strongest evidence leads, ties break on the word', () => {
+  const progress = {
+    a: record('review', { correct: 1, wrong: 2, next: NOW + 30 * DAY }),
+    b: record('review', { correct: 1, wrong: 7, next: NOW + 30 * DAY }),
+    c: record('review', { correct: 1, wrong: 7, next: NOW + 30 * DAY })
+  };
+  const ids = signals(progress).map(signal => signal.id);
+  assert.deepEqual([ids[0], ids[1]], ['b', 'c'], 'the larger miss count is shown first');
+  assert.equal(ids[2], 'a');
+});
+
+test('rules: the panel is capped so it stays a prompt and not a leaderboard', () => {
+  const progress = {};
+  for (let i = 0; i < 12; i++) progress[`w${i}`] = record('review', { correct: 0, wrong: 3, next: NOW + 30 * DAY });
+  assert.equal(signals(progress).length, SIGNAL_LIMIT);
+  assert.equal(signals(progress, { limit: 2 }).length, 2);
+  assert.deepEqual(signals(progress, { limit: 0 }), [], 'a zero limit renders nothing');
+});
+
+test('rules: only the pool the learner studies is considered, and unknown words are never named', () => {
+  const progress = { in: record('review', { correct: 0, wrong: 3, next: NOW + 30 * DAY }), out: record('review', { correct: 0, wrong: 9, next: NOW + 30 * DAY }) };
+  assert.deepEqual(signals(progress, { poolIds: new Set(['in']) }).map(s => s.id), ['in'],
+    'a CEFR-filtered-out word must not resurface on the dashboard');
+
+  // A record whose word is no longer in the deck: naming it would offer nothing to open.
+  const orphan = evaluateStudySignals({ progress: { gone: progress.out }, rowsById: new Map(), now: NOW });
+  assert.deepEqual(orphan, []);
+});
+
+test('rules: an evidence sentence never states a number the record does not hold', () => {
+  const found = signals({ a: record('mastered', { correct: 11, wrong: 4, next: NOW + 60 * DAY }) });
+  const numbers = found[0].evidence.match(/\d+/g).map(Number);
+  assert.deepEqual(numbers.sort((x, y) => x - y), [4, 15], 'misses and total turns, both from stored counters');
+});
+
+test('rules: labels and evidence follow the interface language without re-ranking', () => {
+  const progress = {
+    a: record('review', { correct: 1, wrong: 3, next: NOW + 30 * DAY }),
+    b: record('mastered', { correct: 1, wrong: 2, next: NOW + 60 * DAY })
+  };
+  const vi = signals(progress, { language: 'vi' });
+  const en = signals(progress, { language: 'en' });
+  assert.deepEqual(vi.map(s => s.id), en.map(s => s.id), 'the order is locale-independent');
+  assert.equal(vi[0].label, 'Đang đánh dấu thành thạo nhưng vẫn sai');
+  assert.equal(en[0].label, 'Marked mastered but still missed');
+  assert.match(en[1].evidence, /^Missed 3 times/);
+});
+
+test('rules: hostile stored progress yields nothing instead of throwing', () => {
+  const payloads = [null, undefined, 'string', 42, [], [1, 2], new Date(NOW), true];
+  for (const progress of payloads) assert.deepEqual(signals({}), [], `${typeof progress} is not a progress map`);
+  for (const value of payloads) {
+    assert.deepEqual(signals({ a: value }), [], `a ${typeof value} record is skipped`);
+  }
+  const malformed = {
+    a: record('review', { correct: 'x', wrong: 'y', next: 'z' }),
+    b: { state: 'mastered', correctCount: NaN, wrongCount: Infinity, lastReviewed: null, nextReview: null },
+    c: { state: 'weak', correctCount: -5, wrongCount: -5 },
+    d: { state: 'learning' }
+  };
+  // Coerced, not trusted: negative counts clamp to 0 and never reach a threshold,
+  // and a word with no usable numbers produces no claim.
+  assert.deepEqual(signals(malformed).map(s => s.id), [], 'no signal from no evidence');
+});
+
+test('rules: an inherited or bogus "__proto__" record is not a signal', () => {
+  const progress = JSON.parse('{"__proto__": {"state":"mastered","correctCount":0,"wrongCount":9,"lastReviewed":null,"nextReview":null}}');
+  const found = evaluateStudySignals({ progress, rowsById: rows(['__proto__', 'polluted']), now: NOW });
+  assert.deepEqual(found, [], 'a prototype-polluted key must not be read as learner data');
+});
+
+// ------------------------------------------------------------ 2. dismissal
+
+test('dismissal: a row is suppressed by exactly the evidence it showed', () => {
+  const progress = { a: record('review', { correct: 1, wrong: 2, next: NOW + 30 * DAY }) };
+  const shown = signals(progress);
+  const dismissed = dismissSignal({}, shown[0]);
+  assert.equal(visibleSignals(shown, dismissed).length, 0, 'dismissed while the numbers stand');
+  assert.deepEqual(Object.keys(dismissed), [signalKey('a', 'recurringMiss')]);
+
+  // The learner answers again: a *new* claim, so it is shown again by itself.
+  const after = signals({ a: record('review', { correct: 1, wrong: 5, next: NOW + 30 * DAY }) });
+  assert.equal(visibleSignals(after, dismissed).length, 1, 'changed evidence re-surfaces the signal');
+});
+
+test('dismissal: every kind can be hidden — a camelCase kind used to be dropped silently', () => {
+  // The sanitizer's key pattern was `[a-z]+:`, which no `recurringMiss:` or
+  // `falseMastery:` key ever matched. The button looked like it worked, and the row
+  // came back on the next render.
+  const cases = {
+    falseMastery: record('mastered', { correct: 1, wrong: 3, next: NOW + 60 * DAY }),
+    recurringMiss: record('review', { correct: 1, wrong: 3, next: NOW + 30 * DAY }),
+    dormant: record('learning', { correct: 1, wrong: 0, last: NOW - 60 * DAY, next: NOW + 30 * DAY }),
+    overdue: record('review', { correct: 1, wrong: 0, next: NOW - 5 * DAY })
+  };
+  for (const [kind, value] of Object.entries(cases)) {
+    const shown = signals({ w: value });
+    assert.equal(shown[0]?.kind, kind, `fixture must produce a ${kind} signal`);
+    const dismissed = dismissSignal({}, shown[0]);
+    assert.ok(Object.keys(dismissed).length === 1, `${kind} dismissal survived the sanitizer`);
+    assert.equal(visibleSignals(shown, dismissed).length, 0, `${kind} is hidden after dismissal`);
+  }
+});
+
+test('dismissal: the store shape is device-local and survives a round-trip', () => {
+  const store = new Map();
+  const storage = {
+    getItem: key => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+    removeItem: key => store.delete(key)
+  };
+  const signal = { id: 'ab', kind: 'overdue', evidenceValue: 9 };
+  assert.equal(saveSignalDismissals(dismissSignal({}, signal, NOW), storage), true);
+  assert.deepEqual(JSON.parse(store.get(SIGNAL_STORAGE_KEY)), { 'overdue:ab': { fingerprint: 'overdue:9', at: NOW } },
+    'written under its own store key, and nowhere else');
+  assert.ok(![...store.keys()].includes('chuyen-anh.prefs.v1'), 'a dismissal is not a preference');
+  const loaded = loadSignalDismissals(storage);
+  assert.equal(loaded['overdue:ab'].fingerprint, 'overdue:9');
+
+  // The fingerprint is the whole point: it names the evidence, not the language.
+  assert.equal(evidenceFingerprint(signal), 'overdue:9');
+  assert.deepEqual(loadSignalDismissals({ getItem: () => 'not json {', setItem: () => {} }), {},
+    'unreadable storage reads as "nothing dismissed", never as a broken dashboard');
+});
+
+test('dismissal: hostile stored shapes are dropped, not trusted', () => {
+  const hostiles = [null, 'string', 7, [], [{ fingerprint: 'overdue:1' }], new Date(NOW)];
+  for (const value of hostiles) assert.deepEqual(sanitizeSignalDismissals(value), {});
+
+  assert.deepEqual(sanitizeSignalDismissals({
+    'overdue:a': { fingerprint: 'overdue:1' },               // kept
+    'mystery:a': { fingerprint: 'mystery:1' },                // unknown kind
+    'overdue:': { fingerprint: 'overdue:1' },                 // no word id
+    'overdue:b': { fingerprint: '' },                          // empty fingerprint
+    'overdue:c': 'yes',                                        // not an object
+    'overdue:d': { fingerprint: 42, at: 'soon' },              // wrong types
+    'recurringMiss:e': { fingerprint: 'recurringMiss:2', at: -3 },
+    'falseMastery:f': { fingerprint: 'falseMastery:1', at: 1234.7 }
+  }), {
+    'overdue:a': { fingerprint: 'overdue:1', at: 0 },
+    'recurringMiss:e': { fingerprint: 'recurringMiss:2', at: 0 },
+    'falseMastery:f': { fingerprint: 'falseMastery:1', at: 1234 }
+  }, 'only rows this version can re-display are kept; an unusable clock is normalised to 0 '
+    + 'because the fingerprint, not the timestamp, is what suppresses the row');
+});
+
+test('dismissal: the call is immutable and refuses a signal it cannot key', () => {
+  const before = { 'overdue:x': { fingerprint: 'overdue:1', at: 0 } };
+  const next = dismissSignal(before, { id: 'y', kind: 'dormant', evidenceValue: 40 }, NOW);
+  assert.deepEqual(Object.keys(before), ['overdue:x'], 'the caller\'s map is untouched');
+  assert.deepEqual(Object.keys(next).sort(), ['dormant:y', 'overdue:x']);
+  assert.deepEqual(dismissSignal(before, null), before, 'a missing signal changes nothing');
+  assert.equal(dismissSignal(before, { id: 'x', kind: 'overdue', evidenceValue: 9 }, NaN)['overdue:x'].at, 0,
+    'a non-finite clock writes 0 instead of NaN');
+});
+
+test('dismissal: visibleSignals survives a missing or malformed dismissal map', () => {
+  const shown = [{ id: 'a', kind: 'overdue', evidenceValue: 4 }, { id: 'b', kind: 'dormant', evidenceValue: 40 }];
+  for (const bad of [null, undefined, 'string', 7, []]) assert.equal(visibleSignals(shown, bad).length, 2);
+  assert.equal(visibleSignals(shown, { a: { fingerprint: 'overdue:4' } }).length, 2,
+    'a dismissal must be keyed by kind as well as word');
+});
+
+// ----------------------------------------------------------- 3. the switches
+
+test('switches: the documented defaults keep shipped behaviour and gate only the new panel', () => {
+  assert.equal(DEFAULT_PREFS.panelSignals, false, 'the signal panel is off until the learner turns it on');
+  assert.equal(DEFAULT_PREFS.panelActivity, true, 'existing panels stay on: hiding them by default would remove features');
+  assert.equal(DEFAULT_PREFS.panelWeakSpotlight, true);
+  assert.equal(DEFAULT_PREFS.celebrations, true);
+  assert.deepEqual(Object.keys(DEFAULT_PREFS).sort(), Object.keys(PREF_TYPES).sort(),
+    'every stored preference must have a whitelist entry, or a bump cannot store it');
+});
+
+test('switches: the store accepts only its own keys and its own types', () => {
+  const stored = sanitizePrefs({
+    panelSignals: true, panelActivity: 'yes', celebrations: 1, unknownFromFuture: { nested: true }, sessionSize: 999
+  });
+  assert.equal(stored.panelSignals, true, 'a real boolean round-trips');
+  assert.equal(stored.panelActivity, DEFAULT_PREFS.panelActivity,
+    'a truthy string is not a boolean: it falls back to the default rather than being read as "on"');
+  assert.equal(stored.celebrations, DEFAULT_PREFS.celebrations, 'same for 1');
+  assert.ok(!('unknownFromFuture' in stored), 'a key this version does not know is dropped, not persisted');
+  assert.equal(stored.sessionSize, DEFAULT_PREFS.sessionSize, 'an out-of-range session size falls back');
+  assert.deepEqual(sanitizePrefs(null), { ...DEFAULT_PREFS }, 'absent prefs read as defaults');
+});
+
+test('switches: a save/load round-trip keeps a learner who turned everything off', () => {
+  const store = new Map();
+  const storage = {
+    getItem: key => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+    removeItem: key => store.delete(key)
+  };
+  const off = { ...DEFAULT_PREFS, panelSignals: true, panelActivity: false, panelWeakSpotlight: false, celebrations: false };
+  assert.equal(savePrefs(off, storage), true);
+  assert.deepEqual(loadPrefs(storage), off);
+  // A hostile writer (an extension, a hand-edited profile) can neither switch a
+  // component on nor override the learner's explicit choices with a non-boolean.
+  store.set('chuyen-anh.prefs.v1', JSON.stringify({ panelSignals: 'true', celebrations: {}, darkMode: 1 }));
+  assert.deepEqual(loadPrefs(storage), DEFAULT_PREFS);
+  store.set('chuyen-anh.prefs.v1', JSON.stringify({ celebrations: false, panelActivity: 'yes' }));
+  assert.deepEqual(loadPrefs(storage), { ...DEFAULT_PREFS, celebrations: false });
+});
+
+test('switches: an old v1 backup without the new keys still imports', () => {
+  const base = {
+    app: 'chuyen-anh-flashcard', version: 1,
+    progress: { a: { state: 'review', correctCount: 1, wrongCount: 0, lastReviewed: NOW, nextReview: NOW + DAY, interval: 1, ease: 2.5, difficulty: 0.5 } },
+    favorites: [], history: [], streak: { current: 1, longest: 1, lastDate: '2026-12-14' }
+  };
+  const validIds = new Set(['a']);
+  for (const prefs of [undefined, {}, { sessionSize: 10 }, { panelSignals: true }]) {
+    const payload = { ...base, prefs };
+    const result = validateImportPayload(payload, validIds);
+    assert.equal(result.prefs.panelSignals, prefs?.panelSignals === true, `${JSON.stringify(prefs)} imports`);
+    assert.equal(result.prefs.celebrations, true, 'absent switches fall back to the defaults, not to off');
+  }
+});
+
+test('switches: a wrong-typed prefs value is refused instead of quietly defaulted', () => {
+  const base = {
+    app: 'chuyen-anh-flashcard', version: 1,
+    progress: { a: { state: 'review', correctCount: 1, wrongCount: 0, lastReviewed: NOW, nextReview: NOW + DAY, interval: 1, ease: 2.5, difficulty: 0.5 } },
+    favorites: [], history: [], streak: { current: 1, longest: 1, lastDate: '2026-12-14' }
+  };
+  for (const prefs of [{ panelSignals: 'true' }, { celebrations: 1 }, { panelActivity: null },
+    { panelWeakSpotlight: 'on' }, { lookupCefrNarrow: 'yes' }, { channel: 'nightly' },
+    { sessionSize: 7 }, { keyboardShortcuts: 'yes' }, { darkMode: 'dark' }]) {
+    assert.throws(() => validateImportPayload({ ...base, prefs }), /Cài đặt/,
+      `${JSON.stringify(prefs)} must be reported as a corrupt backup`);
+  }
+  // A non-object prefs block is still the pre-existing error, not a type crash.
+  assert.throws(() => validateImportPayload({ ...base, prefs: 'nope' }), /Cài đặt không hợp lệ\./);
+});
+
+test('switches: the signal store is excluded from the v1 backup contract', () => {
+  // Adding a key to the backup would change its schema and need a migration and a
+  // rollback document; keeping it device-local is what lets the feature ship.
+  const bundle = JSON.stringify(Object.keys({
+    ...loadPrefs({ getItem: () => null }),
+    ...loadSignalDismissals({ getItem: () => null })
+  }));
+  assert.ok(!bundle.includes(SIGNAL_STORAGE_KEY), 'a dismissal is not a preference key');
+  const source = fs.readFileSync(path.join(APP, 'storage', 'learner-data.js'), 'utf8');
+  assert.ok(!source.includes(SIGNAL_STORAGE_KEY),
+    'buildImportBundle must keep writing only the v1-contract keys');
+});
+
+// ------------------------------------------------- 4. render + wiring proofs
+
+test('render: the dashboard obeys each switch and binds the dismiss button', async () => {
+  const { createDashboardView } = await import(url('app/dashboard-view.js'));
+  const { escapeHtml } = await import(url('core/state-and-storage.js'));
+  const shown = [{ id: 'a', kind: 'recurringMiss', word: 'Ambiguous', evidence: 'Đã sai 2 lần mà không nằm trong danh sách Từ yếu (trạng thái: review).', label: 'Sai nhiều lần ngoài danh sách yếu', dismissKey: 'recurringMiss:a' }];
+  const state = {
+    progress: {}, history: [], streak: { current: 0, longest: 0, lastDate: null }, seenBadges: new Set(),
+    studyConfig: { dailyGoal: 0 }, language: 'vi', prefs: null
+  };
+  const data = {
+    deck: [{ id: 'a', word: 'Ambiguous', meaning: 'mơ hồ' }],
+    studyStats: () => ({}), lifetimeStats: () => ({}), studyPoolIds: () => new Set(['a']),
+    dailyGoalProgress: () => ({ active: false, ratio: 0, studied: 0, target: 0 }),
+    dueForecast: () => ({ today: 0, tomorrow: 0, week: 0 }),
+    studyActivity: () => ({
+      heatmap: { weeks: [[{ key: '2026-12-13', count: 2, level: 1 }, { key: '2026-12-14', count: 3, level: 2 }]] },
+      summary: { activeDays: 2, currentStreak: 2, best: 3 }
+    }),
+    studySignals: () => shown
+  };
+  const calls = [];
+  const view = createDashboardView({
+    state, data, format: { escapeHtml, formatCount: value => String(value), formatDate: () => '', stateLabel: () => '', sessionModeLabel: () => '', passiveGlossSegment: () => '' },
+    actions: { startSession: () => {}, renderShell: () => calls.push('render'), dismissSignal: key => calls.push(`dismiss:${key}`) }
+  });
+
+  const render = prefs => {
+    state.prefs = prefs;
+    const bindings = {};
+    const container = {
+      innerHTML: '',
+      querySelectorAll(selector) {
+        if (selector !== '[data-signal-dismiss]') return [];
+        bindings.selector = selector;
+        return [{ dataset: { signalDismiss: 'recurringMiss:a' }, addEventListener(type, fn) { bindings[type] = fn; } }];
+      }
+    };
+    view.renderDashboard(container);
+    return { html: container.innerHTML, bindings };
+  };
+
+  // Off by default: the panel renders nothing and the signals are not even computed.
+  state.prefs = { ...DEFAULT_PREFS };
+  let computed = 0;
+  data.studySignals = () => { computed++; return shown; };
+  let out = render({ ...DEFAULT_PREFS });
+  assert.equal(computed, 0, 'a hidden panel must not pay for the computation');
+  assert.ok(!out.html.includes('Tín hiệu học tập'));
+
+  out = render({ ...DEFAULT_PREFS, panelSignals: true });
+  assert.equal(computed, 1, 'turning it on reads the signals exactly once per render');
+  assert.match(out.html, /Tín hiệu học tập/);
+  assert.match(out.html, /Ambiguous/);
+  assert.match(out.html, /data-signal-dismiss="recurringMiss:a"/);
+  out.bindings.click({});
+  assert.deepEqual(calls.slice(-2), ['dismiss:recurringMiss:a', 'render'],
+    'the button dismisses the row it was drawn for, then redraws');
+
+  // The other two switches gate their own blocks and nothing else.
+  const noActivity = render({ ...DEFAULT_PREFS, panelSignals: true, panelActivity: false });
+  assert.ok(!noActivity.html.includes('heat-grid'), 'the heatmap is hidden');
+  assert.match(noActivity.html, /Tín hiệu học tập/, 'hiding the heatmap must not hide the signals');
+  const noWeak = render({ ...DEFAULT_PREFS, panelSignals: true, panelWeakSpotlight: false });
+  assert.ok(!noWeak.html.includes('weak-spotlight'), 'the weak spotlight is hidden');
+  assert.match(noWeak.html, /heat-grid/, 'and the heatmap is still there');
+  const everythingOff = render({ ...DEFAULT_PREFS, panelSignals: false, panelActivity: false,
+    panelWeakSpotlight: false });
+  for (const marker of ['heat-grid', 'weak-spotlight', 'Tín hiệu học tập']) {
+    assert.ok(!everythingOff.html.includes(marker), `${marker} is off`);
+  }
+  assert.match(everythingOff.html, /Điểm kinh nghiệm/, 'the metrics that are not switchable remain');
+});
+
+test('render: an empty signal list explains itself instead of showing a blank panel', async () => {
+  const { createDashboardView } = await import(url('app/dashboard-view.js'));
+  const state = {
+    progress: {}, history: [], streak: { current: 0, longest: 0, lastDate: null }, seenBadges: new Set(),
+    studyConfig: { dailyGoal: 0 }, language: 'vi', prefs: { ...DEFAULT_PREFS, panelSignals: true }
+  };
+  const container = { innerHTML: '', querySelectorAll: () => [] };
+  createDashboardView({
+    state,
+    data: {
+      deck: [], studyStats: () => ({}), lifetimeStats: () => ({}), studyPoolIds: () => new Set(),
+      dailyGoalProgress: () => ({ active: false, ratio: 0, studied: 0, target: 0 }),
+    dueForecast: () => ({ today: 0, tomorrow: 0, week: 0 }),
+      studyActivity: () => ({ heatmap: { weeks: [] }, summary: { activeDays: 0, currentStreak: 0, best: 0 } }),
+      studySignals: () => []
+    },
+    format: { escapeHtml: value => String(value), formatCount: value => String(value), formatDate: () => '', stateLabel: () => '', sessionModeLabel: () => '', passiveGlossSegment: () => '' },
+    actions: {}
+  }).renderDashboard(container);
+  assert.match(container.innerHTML, /Chưa có tín hiệu nào/);
+  assert.match(container.innerHTML, /role="status"/, 'the empty state is announced, not just painted');
+});
+
+test('wiring: the celebration switch is read at both confetti sites and the module never throws without a DOM', async () => {
+  const sessionFlow = fs.readFileSync(path.join(APP, 'app', 'session-flow.js'), 'utf8');
+  const badgeCall = sessionFlow.match(/launchConfetti\(\{ enabled: state\.prefs\?\.celebrations !== false \}\)/);
+  assert.ok(badgeCall, 'the badge celebration honours the switch');
+  const perfectCall = sessionFlow.match(/state\.prefs\?\.celebrations !== false\)\s*launchConfetti\(\)/);
+  assert.ok(perfectCall, 'the perfect-session celebration honours the switch');
+  assert.equal((sessionFlow.match(/launchConfetti\(/g) || []).length, 2,
+    'exactly the two gated call sites — a new unguarded confetti call fails here');
+
+  const { launchConfetti } = await import(url('ui/confetti.js'));
+  assert.doesNotThrow(() => launchConfetti({ enabled: false }), 'disabled: returns before touching the DOM');
+  assert.doesNotThrow(() => launchConfetti(), 'no argument keeps the pre-v1.1.0 behaviour');
+});
+
+test('wiring: the module is registered before its consumer in the build order', () => {
+  const order = JSON.parse(fs.readFileSync(path.join(APP, 'modules.json'), 'utf8'));
+  const self = 'domain/study-signals.js';
+  assert.ok(order.includes(self), `${self} must be in src/app/modules.json or the bundle omits it`);
+  for (const consumer of ['app/dashboard-view.js', 'app/main.js']) {
+    assert.ok(order.indexOf(consumer) > order.indexOf(self), `${consumer} imports ${self} and must come after it`);
+  }
+  // The build concatenates modules into one scope: a bare `DAY_MS` exported here would
+  // shadow domain/study-activity.js's const of the same name.
+  const source = fs.readFileSync(path.join(APP, 'domain', 'study-signals.js'), 'utf8');
+  assert.match(source, /const SIGNAL_DAY_MS = /, 'the module keeps its day constant prefixed');
+  assert.doesNotMatch(source, /^\s*(?:export )?const DAY_MS = /m, 'no un-prefixed DAY_MS in the shared scope');
+});

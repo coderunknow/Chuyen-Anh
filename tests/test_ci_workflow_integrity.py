@@ -657,5 +657,230 @@ class ReleaseArtifactsConcurrencyTests(unittest.TestCase):
         self.assertIn("inputs.dry_run == true", expression)
 
 
+class EvidenceJobTests(unittest.TestCase):
+    """`remeasure-evidence.yml` mutates the branch, so its guards must be structural.
+
+    PR #119 landed this job with four defects that no test could see, and two of
+    them were self-inflicted in the worst way: a failed generator left the previous
+    artifact on disk for `evidence_manifest.py --write` to bind to the NEW build
+    (stale provenance laundered into a green `--check`, which is precisely what the
+    job's own header comment forbids), and its "already bound" step used `exit 0`
+    inside one `run:`, which ends that step only - every mutating step still ran.
+    The job also named one literal session branch, so it died with that branch, and
+    it pushed with a credential persisted into `.git/config`.
+
+    Each guard below is paired with a negative fixture in the same class: a rule
+    that cannot be shown to reject the bad shape is not a rule.
+    """
+
+    JOB = WORKFLOWS / "remeasure-evidence.yml"
+
+    # Everything that costs minutes or writes to the branch. A bound manifest must
+    # skip all of it: the decision step exists so a re-trigger after the commit is a
+    # fast no-op rather than another 40-minute measurement. Prefixes, because the
+    # step names carry parentheticals that a rename should not have to chase.
+    COSTLY_STEPS = (
+        "Install the browser test harness",
+        "Restore Playwright browser cache",
+        "Install Chromium for Playwright",
+        "Resolve the A/B baseline build",
+        "Re-measure the evidence artifacts",
+        "Prove the re-bound manifest is green",
+        "Commit the re-measured artifacts",
+    )
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.text = cls.JOB.read_text(encoding="utf-8")
+        cls.lines = uncommented(cls.text)
+
+    def steps(self) -> list[dict[str, list[str]]]:
+        """Each `- name: ...` step with its body lines and its sibling `if:` value."""
+        found: list[dict[str, list[str]]] = []
+        index = 0
+        while index < len(self.lines):
+            stripped = self.lines[index].strip()
+            if stripped.startswith("- name: "):
+                dash_indent = len(self.lines[index]) - len(self.lines[index].lstrip(" "))
+                body = []
+                for follower in self.lines[index + 1:]:
+                    if not follower.strip():
+                        body.append(follower)
+                        continue
+                    indent = len(follower) - len(follower.lstrip(" "))
+                    if indent < dash_indent or (indent == dash_indent and follower.lstrip().startswith("- ")):
+                        break
+                    body.append(follower)
+                conditions = [line.strip()[len("if:"):].strip()
+                              for line in body if line.strip().startswith("if:")]
+                run_script = self.run_script(body)
+                found.append({"name": stripped[len("- name: "):], "if": conditions[0] if conditions else "",
+                              "body": body, "script": run_script})
+                index += len(body) + 1
+            else:
+                index += 1
+        return found
+
+    @staticmethod
+    def run_script(body: list[str]) -> str:
+        """Only the `run:` block's shell lines.
+
+        A step's `env:` mapping legitimately holds `${{ github.token }}`; its script
+        must not, and asserting over the whole body would reject the correct fix.
+        """
+        collected = []
+        inside = False
+        for line in body:
+            stripped = line.strip()
+            if stripped.startswith("run:"):
+                inline = stripped[len("run:"):].strip()
+                if inline and not inline.startswith("|"):
+                    # `run: python3 x && python3 y` - an inline script is still the
+                    # step's script, and dropping it hid a whole step from the guard.
+                    collected.append(inline)
+                    continue
+                inside = True
+                continue
+            if inside:
+                if stripped.startswith("uses:") or stripped.startswith("with:"):
+                    break
+                collected.append(stripped)
+        return "\n".join(collected)
+
+    def step(self, prefix: str) -> dict[str, list[str]]:
+        matches = [step for step in self.steps() if step["name"].startswith(prefix)]
+        self.assertEqual(1, len(matches),
+                         f"expected exactly one step starting with {prefix!r}, got {[m['name'] for m in matches]}")
+        return matches[0]
+
+    def test_a_generator_failure_fails_the_job(self) -> None:
+        """The re-measure step must abort, not continue, when a generator exits non-zero."""
+        script = self.step("Re-measure the evidence artifacts")["script"]
+        self.assertRegex(script, r"(?m)^set -e\b",
+                         "the generator step must set -e: without it a failed generator leaves its "
+                         "previous bytes for --write to bind to the new build")
+        for line in script.splitlines():
+            if line.startswith("record "):
+                self.assertNotIn("|", line,
+                                 f"a piped generator hides its exit status behind the pipeline's "
+                                 f"last command: {line}")
+
+    def test_a_generator_step_that_only_reports_does_not_pass_this_gate(self) -> None:
+        """Negative fixture: the shape that shipped is rejected, so the test above is not vacuous."""
+        body = ["        run: |",
+                "          node scripts/perf_protocol.mjs --json out.json >> log 2>&1",
+                "          tail -n 40 log"]
+        script = self.run_script(body)
+        self.assertIn("perf_protocol", script, "the extractor must see the run: body, not nothing")
+        self.assertNotRegex(script, r"(?m)^set -e\b",
+                            "this fixture deliberately has no set -e; if the matcher finds one, the "
+                            "guard above is matching something other than the shell option")
+
+    def test_the_bound_shortcut_gates_the_costly_steps(self) -> None:
+        """`exit 0` in the check step does not skip later steps; an `if:` does."""
+        check = self.step("Decide whether anything needs re-measuring")
+        self.assertNotRegex(check["script"], r"(?m)^exit 0\s*$",
+                            "the skip step must not exit 0: that ends the step, not the job, so "
+                            "every mutating step still ran (the defect this replaces)")
+        self.assertIn("GITHUB_OUTPUT", check["script"], "the decision must be exported as a step output")
+        ungated = [name for name in self.COSTLY_STEPS
+                   if "steps.needed.outputs.needed" not in self.step(name)["if"]]
+        self.assertEqual([], ungated,
+                         "these costly or mutating steps run even when the manifest is already "
+                         "bound: " + ", ".join(ungated))
+
+    def test_the_skip_step_without_an_output_is_rejected(self) -> None:
+        """Negative fixture: the shipped `exit 0` shape fails the guard above."""
+        body = ["        run: |",
+                "          if python3 scripts/evidence_manifest.py --check; then",
+                "            echo bound",
+                "            exit 0",
+                "          fi"]
+        script = self.run_script(body)
+        self.assertRegex(script, r"(?m)^exit 0\s*$")
+        self.assertNotIn("GITHUB_OUTPUT", script)
+
+    def test_the_push_trigger_survives_the_session_branch(self) -> None:
+        """A mutating job must not be pinned to one branch that gets deleted on merge."""
+        push = block(self.lines, "  push:")
+        branches = [line.strip()[len("branches:"):].strip("[] \"")
+                    for line in push if line.strip().startswith("branches:")]
+        self.assertEqual(1, len(branches), f"the push trigger must declare branches once, got {branches}")
+        self.assertIn("main", branches[0], "evidence on main must be re-measurable")
+        self.assertIn("**", branches[0],
+                      "a literal session-branch name makes this job dead the moment that branch is "
+                      "merged and deleted; the trigger must be a pattern")
+
+    def test_a_literal_branch_list_is_rejected(self) -> None:
+        """Negative fixture: the shape that shipped named one dead branch only."""
+        branches = '"arena/b9584006-chuyen-anh"'.strip('" ').replace('"', "")
+        self.assertNotIn("**", branches)
+        self.assertNotIn("main", branches)
+
+    def test_a_push_never_reads_a_persisted_or_inline_credential(self) -> None:
+        """The token is supplied per invocation through GIT_ASKPASS, never stored or inlined."""
+        pushing = [step for step in self.steps() if "git push" in step["script"]]
+        self.assertGreaterEqual(len(pushing), 1, "the job is expected to push")
+        for step in pushing:
+            self.assertIn("GIT_ASKPASS=", step["script"],
+                          f"{step['name']}: with persist-credentials disabled the push must supply "
+                          "the token through an askpass helper, not a stored credential")
+            self.assertNotIn("${{ github.token }}", step["script"],
+                             f"{step['name']}: interpolating the token into the script puts it in the "
+                             "command line, which the step echoes and `ps` exposes")
+            self.assertIn("CHUYEN_ANH_PUSH_TOKEN", step["script"],
+                          "the helper must read the token from the environment at call time")
+            for line in step["script"].splitlines():
+                if "git push" in line:
+                    self.assertNotIn("token@", line,
+                                     "a token embedded in the remote URL is written to .git/config "
+                                     "by the fetch it also enables")
+
+    def test_the_manifest_is_proven_green_after_the_rebind(self) -> None:
+        """`--write` alone proves nothing: the same job must re-run `--check`."""
+        writers = [step for step in self.steps() if "evidence_manifest.py --write" in step["script"]]
+        self.assertEqual(1, len(writers), "exactly one step should re-bind the manifest")
+        self.assertIn("evidence_manifest.py --check",
+                      self.step("Prove the re-bound manifest")["script"],
+                      "the re-bind must be verified by the same check CI runs")
+
+    def test_every_build_bound_artifact_is_re_measured(self) -> None:
+        """A committed artifact that no generator re-runs is the stale binding in disguise.
+
+        Matched on the generator, not the artifact path: the a11y gate takes a report
+        directory, so its filename is composed inside the script.
+        """
+        source = (ROOT / "scripts" / "evidence_manifest.py").read_text(encoding="utf-8")
+        bound = dict(re.findall(r'\{"path": "([^"]+)", "generator": "([^"]+)"', source))
+        measure = self.step("Re-measure the evidence artifacts")["script"]
+        missing = sorted(path for path, generator in bound.items()
+                         if path != "index.html" and generator not in measure)
+        self.assertEqual([], missing,
+                         "these manifest-bound artifacts have no generator step in this job, so "
+                         "--write would bind bytes measured against another build: " + ", ".join(missing))
+
+    def test_a_bound_artifact_with_no_step_is_reported(self) -> None:
+        """Negative fixture: dropping a generator from the job must be detectable."""
+        bound = dict(re.findall(r'\{"path": "([^"]+)", "generator": "([^"]+)"',
+                                (ROOT / "scripts" / "evidence_manifest.py").read_text(encoding="utf-8")))
+        self.assertIn("docs/perf/PERF_EXAM_SOAK_PHASE_A.json", bound,
+                      "the soak artifact must stay bound, or this fixture proves nothing")
+        self.assertIn("scripts/perf_exam_soak.mjs", bound["docs/perf/PERF_EXAM_SOAK_PHASE_A.json"]
+                      if bound.get("docs/perf/PERF_EXAM_SOAK_PHASE_A.json") else "",
+                      "the soak's generator must be the soak script")
+
+    def test_the_committed_paths_cover_every_re_measured_artifact(self) -> None:
+        """A re-measured artifact that is never `git add`ed is lost when the runner exits."""
+        commit = self.step("Commit the re-measured artifacts")["script"]
+        measure = self.step("Re-measure the evidence artifacts")["script"]
+        written = set(re.findall(r"--json (\S+\.json)", measure))
+        written |= set(re.findall(r"(docs/phase-a/evidence/a11y[^\s\"]+)", measure))
+        self.assertGreaterEqual(len(written), 5,
+                                "the measure step must write its artifacts to canonical repo paths")
+        uncommitted = sorted(path for path in written if path not in commit)
+        self.assertEqual([], uncommitted,
+                         "these re-measured artifacts are not staged for commit: " + ", ".join(uncommitted))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -54,7 +54,7 @@ Entry types, each labelled:
 | DP-26 | School field and school filter | AGENT proposal (rev 2) | Proposal only; not a requirement | C1 schema, C6 filter | Optional field; no school filter unless the metadata exists |
 | DP-28 | Requirement vs proposal classification | AGENT; OWNER approval for optional items | Classified (see section) | Proposal features | Not built unless approved |
 | DP-29 | Desktop and cloud as one product (clarification 2) | OWNER | UNANSWERED | — | Assumption not approved |
-| DP-30 | Meaning of v1.1.0-dev1 (clarification 3) | OWNER | UNANSWERED | — | No version change |
+| DP-30 | Meaning of v1.1.0-dev1 (clarification 3) | OWNER | ANSWERED | Build identity of the current tree | None; see section |
 | DP-31 | Phrase bank vs no-new-headwords (answer 66) | OWNER | CONFIRMED (2026-12-03) within stated limits | CQ-03 | Phrase entries only; no headwords |
 | DP-32 | Phonetic-gloss deletion rule (answer 64) | OWNER | CONFIRMED (2026-12-03) within stated limits; option D not applied | CQ-02 | Deletions logged |
 
@@ -420,11 +420,24 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 - **Current planning assumption (not an owner decision):** accounts are optional and sync is in v1.1.0 scope (answers 48, 51). Offline study is the baseline for every platform.
 - **Blocks:** nothing now; it affects F2 design and the D-phase packaging order. Do not treat the assumption as approved.
 
-## DP-30 — Meaning of `v1.1.0-dev1` (CLARIFICATION 3; UNANSWERED)
+## DP-30 — Meaning of `v1.1.0-dev1` (ANSWERED BY THE OWNER, 2026-12-14)
 
 - **Question supplied:** `v1.1.0-dev1` as the first candidate version, with no tag, release or deployment.
-- **Standing instruction:** no tags, releases or deployments; `APP_VERSION` stays `v1.0.0`.
-- **Blocks:** nothing. Any version string change needs an owner decision.
+- **Owner answer, 2026-12-14:** *"Bump version v1.1.0-dev1."* The instruction was given together with the standing
+  rules that still bind this branch (no merge before the goal time, no merge with conflicts or open findings, no
+  unauthorized tag/release/production deploy — §2.1 of `HANDOFF_NEXT_AGENT.md`).
+- **What that decides, and what it does not.** `v1.1.0-dev1` is the identity of the build in this tree:
+  `APP_VERSION` in `src/app/core/constants.js`, the offline cache name in `service-worker.js`, the generated
+  `index.html`, and the version line of `PRIVACY.md`. It is a **development** identity, not a release: no tag, no
+  GitHub release, no Pages deployment, and no dispatch was created for it. `DEPLOY_HOLD` therefore stays `v1.0.0`,
+  the last published stable release — a marker naming an unreleased dev build could never be satisfied, so Pages
+  would stay held until someone edited the marker under pressure (`tests/test_deploy_gate.py` now pins that pairing
+  instead of a literal version).
+- **Release-identity coupling.** The literal now exists in exactly those places. Test suites read it from
+  `tests/helpers/release_version.cjs` (Node) or from `src/app/core/constants.js` (Python), and
+  `tests/static-app.test.js` fails if a version literal reappears on a version-check line, so the next bump cannot
+  be half-applied.
+- **Blocks:** nothing.
 
 ## DP-31 — Phrase bank expansion versus the no-new-headwords rule (CONFIRMED BY OWNER, 2026-12-03)
 

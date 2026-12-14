@@ -199,6 +199,7 @@ function fixture(overrides = {}) {
     setLanguage: spy('setLanguage', () => true),
     setTheme: spy('setTheme', () => true),
     setKeyboardShortcuts: spy('setKeyboardShortcuts'),
+    setPreference: spy('setPreference', () => true),
     setSessionSize: spy('setSessionSize'),
     setVersionChannel: spy('setVersionChannel', () => true),
     unflag: spy('unflag'),
@@ -271,11 +272,68 @@ test('markup: sections render in the documented order with their headings', () =
   const { container } = render();
   const headings = [...container.innerHTML.matchAll(/<div class="panel-heading"[^>]*>([^<]*)<\/div>/g)].map(m => decode(m[1]));
   assert.deepEqual(headings, [
-    'Tùy chọn học', 'Phiên ưu tiên', 'Từ khó', 'Sao lưu tiến độ', 'Cài đặt thiết bị',
+    'Tùy chọn học', 'Tùy chọn hiển thị', 'Phiên ưu tiên', 'Từ khó', 'Sao lưu tiến độ', 'Cài đặt thiết bị',
     'Thông tin dữ liệu', 'Quyền riêng tư & nhật ký chẩn đoán', 'Về ứng dụng'
   ]);
   assert.ok(container.innerHTML.includes('<section id="exam-history"></section>'), 'exam history is injected through format');
   assert.ok(container.innerHTML.includes('<p class="summary">Tóm tắt</p>'), 'priority summary is injected through format');
+});
+
+// v1.1.0 E1 — the component switches. Each one must render from the stored preference,
+// write only its own key through the validating setter, and roll the control back when
+// the write is refused (the theme select already behaves this way; a switch that stayed
+// visually on after a failed write would lie to the learner).
+test('display options: each switch reflects the stored preference and writes only its own key', () => {
+  const { container, calls } = render({
+    state: { prefs: { panelSignals: true, panelActivity: false, panelWeakSpotlight: true, celebrations: false } }
+  });
+  const expected = { '#signals-setting': ['panelSignals', true], '#activity-setting': ['panelActivity', false],
+    '#weak-spotlight-setting': ['panelWeakSpotlight', true], '#celebrations-setting': ['celebrations', false] };
+  for (const [selector, [key, checked]] of Object.entries(expected)) {
+    const box = container.querySelector(selector);
+    assert.ok(box, `${selector} renders`);
+    assert.equal(box.checked, checked, `${selector} shows the stored value`);
+    box.checked = !checked;
+    box.dispatch('change', { target: box });
+    assert.deepEqual(callsNamed(calls, 'setPreference').slice(-1), [['setPreference', key, !checked]],
+      `${key} is written by name, not by position`);
+  }
+  assert.equal(callsNamed(calls, 'renderShell').length, 4, 'a accepted write redraws the shell once per switch');
+});
+
+// Absent preferences must render the shipped defaults, not "all off": a learner who
+// never touched the settings page keeps the heatmap, the spotlight and the celebrations.
+test('display options: a profile written before the switches existed renders their defaults', () => {
+  const { container } = render({ state: { prefs: { sessionSize: 20 } } });
+  assert.equal(container.querySelector('#signals-setting').checked, false, 'the signal panel is opt-in');
+  assert.equal(container.querySelector('#activity-setting').checked, true);
+  assert.equal(container.querySelector('#weak-spotlight-setting').checked, true);
+  assert.equal(container.querySelector('#celebrations-setting').checked, true);
+});
+
+test('display options: a refused write rolls the switch back and says so', () => {
+  const { container, calls } = render({ actions: { setPreference: () => false } });
+  const box = container.querySelector('#signals-setting');
+  box.checked = true;
+  box.dispatch('change', { target: box });
+  assert.equal(box.checked, false, 'the control returns to the stored state');
+  assert.deepEqual(callsNamed(calls, 'toast').map(entry => [entry[1], entry[2]]),
+    [['Không thể lưu tùy chọn này.', 'error']], 'the failed write is reported, not swallowed');
+  assert.equal(callsNamed(calls, 'renderShell').length, 0, 'a failed write does not redraw');
+});
+
+test('display options: every switch is announced and described to assistive technology', () => {
+  const { container } = render();
+  const html = container.innerHTML;
+  for (const [box, stem] of [['signals-setting', 'signal'], ['celebrations-setting', 'celebrations'],
+    ['activity-setting', 'activity'], ['weak-spotlight-setting', 'weak-spotlight']]) {
+    assert.match(html, new RegExp(`id="${box}"[^>]*aria-labelledby="${stem}-label"[^>]*aria-describedby="${stem}-help"`),
+      `${box} must name its label and its help text`);
+    assert.ok(html.includes(`id="${stem}-label"`), `${stem}-label exists for the reference above`);
+    assert.ok(html.includes(`id="${stem}-help"`), `${stem}-help exists for the reference above`);
+  }
+  // The section itself is reachable: a panel with only switches still has a name.
+  assert.match(html, /<section class="panel" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">/);
 });
 
 test('learning options reflect stored language, theme, keyboard and session size', () => {

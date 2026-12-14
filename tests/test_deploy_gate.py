@@ -179,10 +179,27 @@ class HoldMarkerLifecycleTests(unittest.TestCase):
         live = re.search(r"APP_VERSION = '([^']+)'", html)
         self.assertIsNotNone(live, 'the shipped file declares its version')
         version = live.group(1)
-        self.assertEqual(version, 'v1.0.0',
-                         'the shipped build carries the released identity v1.0.0')
-        self.assertEqual(hold, version,
-                         'once the stable release is published the marker names it')
+        # Derived, never typed: the page must carry the identity the sources declare,
+        # so a forgotten `scripts/build_app.py` run fails here instead of a literal
+        # needing an edit at release time (tests/helpers/release_version.cjs).
+        declared = re.search(r"^export const APP_VERSION = '([^']+)';$",
+                             (ROOT / 'src' / 'app' / 'core' / 'constants.js').read_text(encoding='utf-8'),
+                             re.MULTILINE)
+        self.assertIsNotNone(declared, 'src/app/core/constants.js declares APP_VERSION')
+        self.assertEqual(declared.group(1), version,
+                         'the shipped page must carry the identity the sources declare')
+        if '-' in version:
+            # A prerelease identity is never tagged, released or deployed (DP-30), so
+            # a marker naming it could never be satisfied: Pages would stay held until
+            # someone edited DEPLOY_HOLD under pressure. The marker stays pinned to the
+            # last published stable release while a dev build is what the tree carries.
+            self.assertRegex(hold, r'^v\d+\.\d+\.\d+$',
+                             'while the build is a prerelease the marker must name a stable release')
+            self.assertNotEqual(hold, version,
+                                'a prerelease build must not be the release the deploy gate waits for')
+        else:
+            self.assertEqual(hold, version,
+                             'once the stable release is published the marker names it')
         # The hold must be openable exactly in the channel its tag names, and
         # must not be openable in the other one.
         mod = load_module()

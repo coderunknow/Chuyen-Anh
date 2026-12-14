@@ -6,6 +6,7 @@ import { createPoolStatsCache } from '../domain/pool-stats.js';
 import { shouldPrewarmSearchIndex } from '../domain/search.js';
 import { STUDY_SCOPES } from '../domain/study-config.js';
 import { dailyGoalProgress, dueForecast } from '../domain/study-goal.js';
+import { dismissSignal, evaluateStudySignals, loadSignalDismissals, sanitizeSignalDismissals, saveSignalDismissals, signalKey, visibleSignals } from '../domain/study-signals.js';
 import { activityHeatmap, activitySummary, ACTIVITY_WEEKS_DEFAULT } from '../domain/study-activity.js';
 import { meaningConcealed } from '../domain/study-plan.js';
 import { createExamController } from '../exam/exam-view.js';
@@ -46,9 +47,19 @@ export async function createApp(root) {
     phraseBankError = error.message;
   }
   const storage = memorySafeStorage();
+  // id -> row, built once: the deck is fixed after boot. The signal panel names a
+  // headword, and a word that is no longer in the deck must not be named at all
+  // (domain/study-signals.js drops the signal instead).
+  const deckIndex = new Map();
+  // Device-only display state (see docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md): it is
+  // deliberately not part of the v1 progress backup, so no schema changed and an
+  // installed learner keeps their own dismissed rows per device.
+  let signalDismissals = {};
   // Boot-time derived views and persisted stores: see app/initial-state.js.
   const initial = buildInitialAppState({ rows: loaded.data, phraseBank, phraseBankError, storage });
   const { familyHeadOf, vocabulary, archivedIds, deck, deckIds, validIds, phrases } = initial;
+  for (const row of loaded.data) deckIndex.set(row.id, row);
+  signalDismissals = loadSignalDismissals(storage);
   // Mutable bindings: the handlers below reassign these after boot.
   let { language, progress, prefs, favorites, history, streak, studyConfig, cefrSelection, flagged, theme, seenBadges, presentation, telemetryConsent, telemetryLog, phraseProgress } = initial;
   // Every learning consumer draws from this view. The CEFR filter only narrows
@@ -384,6 +395,7 @@ export async function createApp(root) {
       get streak() { return streak; },
       get seenBadges() { return seenBadges; },
       get studyConfig() { return studyConfig; },
+      get prefs() { return prefs; },
       get language() { return language; }
     },
     data: {
@@ -406,10 +418,36 @@ export async function createApp(root) {
         const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT);
         const cells = heatmap.weeks.flat().reverse(); // newest-first for the summary
         return { heatmap, summary: activitySummary(cells) };
-      }
+      },
+      // The E3 signals, already narrowed to the pool the learner studies and with
+      // the rows this device dismissed (per fingerprint) removed. Recomputed on each
+      // redraw like the goal and the forecast: it is a function of the clock, and a
+      // 6,841-row walk is the same cost the weak spotlight already pays.
+      studySignals: () => visibleSignals(evaluateStudySignals({
+        progress, poolIds: studyPoolIds(), rowsById: deckIndex, language, now: Date.now()
+      }), signalDismissals)
     },
     format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
-    actions: { startSession }
+    actions: {
+      startSession,
+      renderShell,
+      // Dismissal is stored eagerly: the panel re-renders from `signalDismissals`,
+      // and a dismissal that only lived until the next reload would be a button
+      // that does nothing but scroll the row away.
+      dismissSignal(key) {
+        if (!Object.hasOwn(signalDismissals, key) && !key) return false;
+        // A key the app never issued (a stale button after a data change, or a
+        // hand-edited store) must not be written: it would grow the store with
+        // entries no signal can ever match.
+        if (!/^(overdue|recurringMiss|falseMastery|dormant):.+$/.test(String(key || ''))) return false;
+        const known = evaluateStudySignals({ progress, poolIds: studyPoolIds(), rowsById: deckIndex, language });
+        const match = known.find(signal => signalKey(signal.id, signal.kind) === key);
+        if (!match) return false;
+        signalDismissals = dismissSignal(signalDismissals, match);
+        if (!saveSignalDismissals(signalDismissals, storage)) toast('Không thể lưu tùy chọn ẩn tín hiệu.', 'error');
+        return true;
+      }
+    }
   });
 
   // Tra cứu (search-view.js) reads the live bindings through `live`, the stable collections through `data`,
@@ -482,6 +520,16 @@ export async function createApp(root) {
       setLanguage: value => presentationCtl.setLanguage(value),
       setTheme: value => presentationCtl.setThemeChoice(value),
       setKeyboardShortcuts(checked) { prefs.keyboardShortcuts = checked; persist(); },
+      // E1 component switches. One setter per switch, validated the same way the
+      // channel setter is: a non-boolean is refused so a hostile DOM write cannot
+      // store a truthy string that `loadPrefs` would then read as `true` forever.
+      setPreference(key, value) {
+        if (typeof value !== 'boolean') return false;
+        if (key !== 'panelSignals' && key !== 'panelActivity' && key !== 'panelWeakSpotlight' && key !== 'celebrations') return false;
+        prefs[key] = value;
+        persist();
+        return true;
+      },
       setSessionSize(size) {
         prefs.sessionSize = size;
         studyConfig = sanitizeStudyConfig({ ...studyConfig, size });
