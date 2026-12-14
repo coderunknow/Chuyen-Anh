@@ -59,7 +59,8 @@ test('overdue: only fires once the review date is days past, not merely past', (
   const found = signals(atThreshold);
   assert.equal(found.length, 1);
   assert.equal(found[0].kind, 'overdue');
-  assert.equal(found[0].evidenceValue, SIGNAL_RULES.overdueDays, 'the fingerprint counts whole days');
+  assert.equal(found[0].evidenceValue, `${SIGNAL_RULES.overdueDays}`,
+    'the fingerprint counts whole days, which is all the sentence quotes');
 });
 
 test('recurringMiss: repeated misses count only when the word is off the weak list', () => {
@@ -89,7 +90,8 @@ test('dormant: needs a learning word, a real review, and the idle window', () =>
     [], 'one day inside the window is not abandonment');
   const found = signals({ a: record('learning', { correct: 1, last: NOW - SIGNAL_RULES.dormantDays * DAY, next: NOW + 30 * DAY }) });
   assert.equal(found[0].kind, 'dormant');
-  assert.equal(found[0].evidenceValue, SIGNAL_RULES.dormantDays);
+  assert.equal(found[0].evidenceValue, `${SIGNAL_RULES.dormantDays}/1`,
+    'idle days AND turns studied: the sentence prints both');
   assert.deepEqual(signals({ a: record('new', { correct: 0, wrong: 0, last: null, next: null }) }),
     [], 'a word never studied cannot be abandoned');
 });
@@ -117,12 +119,59 @@ test('rules: within a kind the strongest evidence leads, ties break on the word'
   assert.equal(ids[2], 'a');
 });
 
-test('rules: the panel is capped so it stays a prompt and not a leaderboard', () => {
+test('rules: an explicit limit caps the list, and no limit returns every candidate', () => {
   const progress = {};
   for (let i = 0; i < 12; i++) progress[`w${i}`] = record('review', { correct: 0, wrong: 3, next: NOW + 30 * DAY });
-  assert.equal(signals(progress).length, SIGNAL_LIMIT);
+  assert.equal(signals(progress).length, 12, 'the rules do not truncate what the learner might still see');
   assert.equal(signals(progress, { limit: 2 }).length, 2);
   assert.deepEqual(signals(progress, { limit: 0 }), [], 'a zero limit renders nothing');
+});
+
+test('display: the panel limit applies AFTER dismissal, so a hidden row promotes the next one', () => {
+  // Capping before filtering was a live bug: with more than SIGNAL_LIMIT candidates,
+  // dismissing the top row left a four-row panel and a fifth candidate invisible, and
+  // after five dismissals the panel read "no signals" while signals remained.
+  const progress = {};
+  for (let i = 0; i < 12; i++) progress[`w${i}`] = record('review', { correct: 0, wrong: 3, next: NOW + 30 * DAY });
+  const all = signals(progress);
+  assert.equal(visibleSignals(all, {}).length, SIGNAL_LIMIT, 'the panel shows five rows');
+  let dismissals = {};
+  for (const signal of all.slice(0, SIGNAL_LIMIT)) dismissals = dismissSignal(dismissals, signal, NOW);
+  const after = visibleSignals(all, dismissals);
+  assert.equal(after.length, SIGNAL_LIMIT, 'the next five candidates fill the panel');
+  assert.deepEqual(after.map(s => s.id), all.slice(SIGNAL_LIMIT, 2 * SIGNAL_LIMIT).map(s => s.id),
+    'promotion follows the ranking, not the leftover order');
+  assert.equal(visibleSignals(all, dismissals, null).length, 12 - SIGNAL_LIMIT,
+    'without a display cap the caller sees every candidate that is not dismissed');
+});
+
+test('fingerprint: every number the sentence quotes belongs to the dismissal', () => {
+  // Codex review, PR #120: a falseMastery row says "missed 2 of 20 first-pass turns".
+  // Answering correctly takes it to 2/21 — the same miss count, a different claim, which
+  // must not stay hidden because the headline number is unchanged.
+  const before = signals({ a: record('mastered', { correct: 18, wrong: 2, next: NOW + 60 * DAY }) });
+  assert.equal(before[0].evidenceValue, '2/20');
+  const dismissed = dismissSignal({}, before[0], NOW);
+  const after = signals({ a: record('mastered', { correct: 19, wrong: 2, next: NOW + 60 * DAY }) });
+  assert.equal(after[0].evidenceValue, '2/21', 'the evidence changed');
+  assert.equal(visibleSignals(after, dismissed).length, 1, 'and the changed claim is shown again');
+
+  // The recurring-miss row prints the stored state too: a word that becomes weak leaves
+  // that claim (it is on the spotlight now), so the old dismissal must not persist.
+  const missed = signals({ b: record('review', { correct: 1, wrong: 3, next: NOW + 30 * DAY }) });
+  assert.equal(missed[0].evidenceValue, '3:review');
+  const hid = dismissSignal({}, missed[0], NOW);
+  const nowWeak = signals({ b: record('weak', { correct: 1, wrong: 3, next: NOW + 30 * DAY }) });
+  assert.deepEqual(nowWeak, [], 'a weak word is not a recurring-miss-off-the-list signal');
+  const stillReview = signals({ b: record('mastered', { correct: 1, wrong: 3, next: NOW + 60 * DAY }) });
+  assert.equal(visibleSignals(stillReview, hid).length, 1, 'a state change re-surfaces the row');
+
+  // Dormancy quotes idle days AND turns studied.
+  const idle = signals({ c: record('learning', { correct: 1, wrong: 0, last: NOW - 60 * DAY, next: NOW + 30 * DAY }) });
+  assert.equal(idle[0].evidenceValue, '60/1');
+  const idleDismissed = dismissSignal({}, idle[0], NOW);
+  const practised = signals({ c: record('learning', { correct: 2, wrong: 0, last: NOW - 60 * DAY, next: NOW + 30 * DAY }) });
+  assert.equal(visibleSignals(practised, idleDismissed).length, 1, 'another turn studied is another claim');
 });
 
 test('rules: only the pool the learner studies is considered, and unknown words are never named', () => {
@@ -217,7 +266,7 @@ test('dismissal: the store shape is device-local and survives a round-trip', () 
     setItem: (key, value) => store.set(key, String(value)),
     removeItem: key => store.delete(key)
   };
-  const signal = { id: 'ab', kind: 'overdue', evidenceValue: 9 };
+  const signal = { id: 'ab', kind: 'overdue', evidenceValue: '9' };
   assert.equal(saveSignalDismissals(dismissSignal({}, signal, NOW), storage), true);
   assert.deepEqual(JSON.parse(store.get(SIGNAL_STORAGE_KEY)), { 'overdue:ab': { fingerprint: 'overdue:9', at: NOW } },
     'written under its own store key, and nowhere else');

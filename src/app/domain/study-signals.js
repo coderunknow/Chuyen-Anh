@@ -82,7 +82,13 @@ function dayText(days, language) {
 /**
  * The numbers a dismissal is bound to. A signal whose evidence changed is a
  * different claim, so it must be able to appear again without the learner
- * clearing anything. Only the digits the evidence sentence quotes are kept.
+ * clearing anything.
+ *
+ * `evidenceValue` is therefore the WHOLE evidence tuple, not its headline number:
+ * a `falseMastery` row says "missed 2 of 20 first-pass turns", and answering
+ * correctly takes it to 2/21 — the same miss count, a different claim. Binding the
+ * dismissal to the miss count alone kept suppressing a sentence the learner had
+ * never seen (found in review), so each rule carries exactly the digits it prints.
  */
 export function evidenceFingerprint(signal) {
   return `${signal.kind}:${signal.evidenceValue}`;
@@ -99,9 +105,14 @@ function push(list, entry) {
  * "no pool restriction" (used by the unit tests and by any caller that has already
  * narrowed the records). `rowsById` maps a word id to its row for the headword;
  * a missing row drops the signal rather than naming a word the learner cannot open.
+ *
+ * `limit` caps this list. The panel must NOT use it: dismissal happens after this call,
+ * so capping here would mean a hidden row shrinks the panel instead of promoting the
+ * next-ranked signal (and five dismissals could empty a panel that still has candidates).
+ * `visibleSignals` applies the display cap after filtering; the default here is unlimited.
  */
 export function evaluateStudySignals({ progress = null, poolIds = null, rowsById = null,
-  language = 'vi', now = Date.now(), limit = SIGNAL_LIMIT } = {}) {
+  language = 'vi', now = Date.now(), limit = null } = {}) {
   if (!progress || typeof progress !== 'object' || Array.isArray(progress)) return [];
   const found = [];
   for (const id in progress) {
@@ -124,7 +135,7 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
 
     if (record.state === STATES.MASTERED && wrongCount >= SIGNAL_RULES.falseMasteryMisses) {
       push(found, { id, kind: 'falseMastery', word, strength: wrongCount,
-        evidenceValue: wrongCount,
+        evidenceValue: `${wrongCount}/${correctCount + wrongCount}`,
         evidence: language === 'en'
           ? `Recorded as mastered, yet missed ${wrongCount} of ${correctCount + wrongCount} first-pass turns.`
           : `Đang ở mức Thành thạo nhưng đã sai ${wrongCount}/${correctCount + wrongCount} lượt chấm đầu.` });
@@ -135,7 +146,9 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
     }
     if (record.state !== STATES.WEAK && wrongCount >= SIGNAL_RULES.recurringMisses) {
       push(found, { id, kind: 'recurringMiss', word, strength: wrongCount,
-        evidenceValue: wrongCount,
+        // the state is printed too: a word that later becomes weak stops being a
+        // recurring-miss-off-the-list claim, and the old row must not suppress that.
+        evidenceValue: `${wrongCount}:${record.state}`,
         evidence: language === 'en'
           ? `Missed ${wrongCount} times and never listed under "weak words" (state: ${record.state}).`
           : `Đã sai ${wrongCount} lần mà không nằm trong danh sách Từ yếu (trạng thái: ${record.state}).` });
@@ -145,7 +158,7 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
       && now - lastReviewed >= SIGNAL_RULES.dormantDays * SIGNAL_DAY_MS) {
       const idleDays = Math.floor((now - lastReviewed) / SIGNAL_DAY_MS);
       push(found, { id, kind: 'dormant', word, strength: idleDays,
-        evidenceValue: idleDays,
+        evidenceValue: `${idleDays}/${correctCount + wrongCount}`,
         evidence: language === 'en'
           ? `Studied ${correctCount + wrongCount} times, last practised ${idleDays} days ago.`
           : `Đã học ${correctCount + wrongCount} lượt, lần luyện cuối cách đây ${idleDays} ngày.` });
@@ -154,7 +167,7 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
     if (nextReview !== null && now - nextReview >= SIGNAL_RULES.overdueDays * SIGNAL_DAY_MS) {
       const lateDays = Math.floor((now - nextReview) / SIGNAL_DAY_MS);
       push(found, { id, kind: 'overdue', word, strength: lateDays,
-        evidenceValue: lateDays,
+        evidenceValue: `${lateDays}`,
         evidence: language === 'en'
           ? `Due ${lateDays} days ago and not opened since.`
           : `Đến hạn từ ${lateDays} ngày trước và chưa được mở lại.` });
@@ -165,7 +178,8 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
   // `label` and `dismissKey` are resolved last, so the ranking above never reads a
   // translated string (a locale-dependent sort would reorder rows when the
   // interface language changes).
-  return found.slice(0, Math.max(0, Number(limit) || 0)).map(signal => ({
+  const cap = limit === null || limit === undefined ? found.length : Math.max(0, Number(limit) || 0);
+  return found.slice(0, cap).map(signal => ({
     ...signal,
     label: SIGNAL_LABELS[signal.kind][language === 'en' ? 'en' : 'vi'],
     dismissKey: signalKey(signal.id, signal.kind)
@@ -208,13 +222,19 @@ export function saveSignalDismissals(dismissals, storage = memorySafeStorage()) 
   return writeJson(storage, SIGNAL_STORAGE_KEY, sanitizeSignalDismissals(dismissals));
 }
 
-/** Rows still worth showing: a dismissal only suppresses the evidence it saw. */
-export function visibleSignals(signals, dismissals = {}) {
+/**
+ * Rows still worth showing: a dismissal only suppresses the evidence it saw, and the
+ * panel is filled to `limit` from the ranked list AFTER that filtering — so hiding the
+ * top row promotes the next candidate instead of leaving a gap.
+ */
+export function visibleSignals(signals, dismissals = {}, limit = SIGNAL_LIMIT) {
   const dismissed = dismissals && typeof dismissals === 'object' ? dismissals : {};
-  return signals.filter(signal => {
+  const kept = signals.filter(signal => {
     const row = dismissed[signalKey(signal.id, signal.kind)];
     return !row || row.fingerprint !== evidenceFingerprint(signal);
   });
+  const cap = limit === null || limit === undefined ? kept.length : Math.max(0, Number(limit) || 0);
+  return kept.slice(0, cap);
 }
 
 /** Immutable update: the caller re-renders from the returned map. */
