@@ -31,6 +31,18 @@ function vocabularyById(vocabulary) {
 // data: values fixed for the life of the app (the word deck, phrase bank and load info).
 // format: markup helpers owned by main.js (meaning switch, passive gloss, study config, exam history).
 // actions: every write and side effect, owned by main.js.
+// The Settings switches for v1.1.0 E1, in display order, as [preference key, selector].
+// The row list and the `switchRow` calls below must agree; `tests/study-signals.test.mjs`
+// asserts that, and that every key here is in COMPONENT_PREF_KEYS — the list the write
+// action validates against. Three hand-maintained copies of the same four names would be
+// the kind of drift this repository pins rather than trusts.
+const COMPONENT_SWITCH_ROWS = Object.freeze([
+  ['panelSignals', '#signals-setting'],
+  ['celebrations', '#celebrations-setting'],
+  ['panelActivity', '#activity-setting'],
+  ['panelWeakSpotlight', '#weak-spotlight-setting']
+]);
+
 export function createSettingsView({ live, data, format, actions }) {
   // One row shape for every switch, so a new component toggle cannot drift away from
   // the accessible naming the existing switches use (label + description wired to the
@@ -69,7 +81,7 @@ export function createSettingsView({ live, data, format, actions }) {
       </div></section>
       <section class="panel" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">Tùy chọn hiển thị</div><div class="panel-body">
         <p class="settings-copy">Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Bốn chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.</p>
-        ${switchRow('signals-setting', 'signal-label', 'signal-help', 'Tín hiệu học tập', 'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.', prefs.panelSignals)}
+        ${switchRow('signals-setting', 'signals-label', 'signals-help', 'Tín hiệu học tập', 'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.', prefs.panelSignals)}
         ${switchRow('celebrations-setting', 'celebrations-label', 'celebrations-help', 'Hiệu ứng ăn mừng', 'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.', prefs.celebrations !== false)}
         ${switchRow('activity-setting', 'activity-label', 'activity-help', 'Bản đồ nhiệt học tập', 'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.', prefs.panelActivity !== false)}
         ${switchRow('weak-spotlight-setting', 'weak-spotlight-label', 'weak-spotlight-help', 'Danh sách từ yếu cần cải thiện', 'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.', prefs.panelWeakSpotlight !== false)}
@@ -127,8 +139,7 @@ export function createSettingsView({ live, data, format, actions }) {
     // Each switch writes exactly one preference key through the validating setter,
     // and a rejected write is rolled back in the DOM instead of leaving a switch
     // showing a state the store does not have.
-    for (const [selector, key] of [['#signals-setting', 'panelSignals'], ['#celebrations-setting', 'celebrations'],
-      ['#activity-setting', 'panelActivity'], ['#weak-spotlight-setting', 'panelWeakSpotlight']]) {
+    for (const [key, selector] of COMPONENT_SWITCH_ROWS) {
       const input = container.querySelector(selector);
       if (!input) continue;
       input.addEventListener('change', event => {

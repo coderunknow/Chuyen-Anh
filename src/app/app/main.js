@@ -1,12 +1,12 @@
 import { sessionModeLabel, stateLabel } from '../core/constants.js';
-import { escapeHtml, memorySafeStorage } from '../core/state-and-storage.js';
+import { COMPONENT_PREF_KEYS, escapeHtml, memorySafeStorage } from '../core/state-and-storage.js';
 import { cefrSelectionSignature, countSensesByCefr, countVocabularyByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
 import { buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, recordPhraseAttempt, savePhraseProgress, selectPhraseSession } from '../domain/phrases.js';
 import { createPoolStatsCache } from '../domain/pool-stats.js';
 import { shouldPrewarmSearchIndex } from '../domain/search.js';
 import { STUDY_SCOPES } from '../domain/study-config.js';
 import { dailyGoalProgress, dueForecast } from '../domain/study-goal.js';
-import { dismissSignal, evaluateStudySignals, loadSignalDismissals, sanitizeSignalDismissals, saveSignalDismissals, signalKey, visibleSignals } from '../domain/study-signals.js';
+import { SIGNAL_KINDS, dismissSignal, evaluateStudySignals, loadSignalDismissals, saveSignalDismissals, signalKey, visibleSignals } from '../domain/study-signals.js';
 import { activityHeatmap, activitySummary, ACTIVITY_WEEKS_DEFAULT } from '../domain/study-activity.js';
 import { meaningConcealed } from '../domain/study-plan.js';
 import { createExamController } from '../exam/exam-view.js';
@@ -439,7 +439,8 @@ export async function createApp(root) {
         // A key the app never issued (a stale button after a data change, or a
         // hand-edited store) must not be written: it would grow the store with
         // entries no signal can ever match.
-        if (!/^(overdue|recurringMiss|falseMastery|dormant):.+$/.test(String(key || ''))) return false;
+        const kind = String(key || '').split(':')[0];
+        if (!SIGNAL_KINDS.includes(kind) || !String(key || '').slice(kind.length + 1)) return false;
         const known = evaluateStudySignals({ progress, poolIds: studyPoolIds(), rowsById: deckIndex, language });
         const match = known.find(signal => signalKey(signal.id, signal.kind) === key);
         if (!match) return false;
@@ -525,7 +526,7 @@ export async function createApp(root) {
       // store a truthy string that `loadPrefs` would then read as `true` forever.
       setPreference(key, value) {
         if (typeof value !== 'boolean') return false;
-        if (key !== 'panelSignals' && key !== 'panelActivity' && key !== 'panelWeakSpotlight' && key !== 'celebrations') return false;
+        if (!COMPONENT_PREF_KEYS.includes(key)) return false;
         prefs[key] = value;
         persist();
         return true;

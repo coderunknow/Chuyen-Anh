@@ -325,7 +325,7 @@ test('display options: a refused write rolls the switch back and says so', () =>
 test('display options: every switch is announced and described to assistive technology', () => {
   const { container } = render();
   const html = container.innerHTML;
-  for (const [box, stem] of [['signals-setting', 'signal'], ['celebrations-setting', 'celebrations'],
+  for (const [box, stem] of [['signals-setting', 'signals'], ['celebrations-setting', 'celebrations'],
     ['activity-setting', 'activity'], ['weak-spotlight-setting', 'weak-spotlight']]) {
     assert.match(html, new RegExp(`id="${box}"[^>]*aria-labelledby="${stem}-label"[^>]*aria-describedby="${stem}-help"`),
       `${box} must name its label and its help text`);

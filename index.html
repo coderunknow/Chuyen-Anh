@@ -2162,6 +2162,14 @@ export const VALID_STATES = new Set(Object.values(STATES));
 
 
 export const PREVIOUS_APP_DEFINITION_PREFIX = 'Previous app definition (data/vocabulary.json): ';
+
+
+
+
+
+
+export const COMPONENT_PREF_KEYS = Object.freeze(['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'celebrations']);
+
 export const STORAGE_KEYS = Object.freeze({
   progress: 'chuyen-anh.progress.v1',
   prefs: 'chuyen-anh.prefs.v1',
@@ -15421,6 +15429,18 @@ function vocabularyById(vocabulary) {
 
 
 
+
+
+
+
+
+const COMPONENT_SWITCH_ROWS = Object.freeze([
+  ['panelSignals', '#signals-setting'],
+  ['celebrations', '#celebrations-setting'],
+  ['panelActivity', '#activity-setting'],
+  ['panelWeakSpotlight', '#weak-spotlight-setting']
+]);
+
 export function createSettingsView({ live, data, format, actions }) {
   
   
@@ -15459,7 +15479,7 @@ export function createSettingsView({ live, data, format, actions }) {
       </div></section>
       <section class="panel" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">Tùy chọn hiển thị</div><div class="panel-body">
         <p class="settings-copy">Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Bốn chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.</p>
-        ${switchRow('signals-setting', 'signal-label', 'signal-help', 'Tín hiệu học tập', 'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.', prefs.panelSignals)}
+        ${switchRow('signals-setting', 'signals-label', 'signals-help', 'Tín hiệu học tập', 'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.', prefs.panelSignals)}
         ${switchRow('celebrations-setting', 'celebrations-label', 'celebrations-help', 'Hiệu ứng ăn mừng', 'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.', prefs.celebrations !== false)}
         ${switchRow('activity-setting', 'activity-label', 'activity-help', 'Bản đồ nhiệt học tập', 'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.', prefs.panelActivity !== false)}
         ${switchRow('weak-spotlight-setting', 'weak-spotlight-label', 'weak-spotlight-help', 'Danh sách từ yếu cần cải thiện', 'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.', prefs.panelWeakSpotlight !== false)}
@@ -15517,8 +15537,7 @@ export function createSettingsView({ live, data, format, actions }) {
     
     
     
-    for (const [selector, key] of [['#signals-setting', 'panelSignals'], ['#celebrations-setting', 'celebrations'],
-      ['#activity-setting', 'panelActivity'], ['#weak-spotlight-setting', 'panelWeakSpotlight']]) {
+    for (const [key, selector] of COMPONENT_SWITCH_ROWS) {
       const input = container.querySelector(selector);
       if (!input) continue;
       input.addEventListener('change', event => {
@@ -17071,7 +17090,8 @@ export async function createApp(root) {
         
         
         
-        if (!/^(overdue|recurringMiss|falseMastery|dormant):.+$/.test(String(key || ''))) return false;
+        const kind = String(key || '').split(':')[0];
+        if (!SIGNAL_KINDS.includes(kind) || !String(key || '').slice(kind.length + 1)) return false;
         const known = evaluateStudySignals({ progress, poolIds: studyPoolIds(), rowsById: deckIndex, language });
         const match = known.find(signal => signalKey(signal.id, signal.kind) === key);
         if (!match) return false;
@@ -17157,7 +17177,7 @@ export async function createApp(root) {
       
       setPreference(key, value) {
         if (typeof value !== 'boolean') return false;
-        if (key !== 'panelSignals' && key !== 'panelActivity' && key !== 'panelWeakSpotlight' && key !== 'celebrations') return false;
+        if (!COMPONENT_PREF_KEYS.includes(key)) return false;
         prefs[key] = value;
         persist();
         return true;

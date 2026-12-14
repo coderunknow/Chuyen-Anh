@@ -23,7 +23,7 @@ const APP = path.join(ROOT, 'src', 'app');
 const url = rel => pathToFileURL(path.join(APP, rel)).href;
 
 const {
-  SIGNAL_LIMIT, SIGNAL_RULES, SIGNAL_STORAGE_KEY,
+  SIGNAL_KINDS, SIGNAL_LIMIT, SIGNAL_RULES, SIGNAL_STORAGE_KEY,
   dismissSignal, evaluateStudySignals, evidenceFingerprint, loadSignalDismissals,
   sanitizeSignalDismissals, saveSignalDismissals, signalKey, visibleSignals
 } = await import(url('domain/study-signals.js'));
@@ -478,4 +478,53 @@ test('wiring: the module is registered before its consumer in the build order', 
   const source = fs.readFileSync(path.join(APP, 'domain', 'study-signals.js'), 'utf8');
   assert.match(source, /const SIGNAL_DAY_MS = /, 'the module keeps its day constant prefixed');
   assert.doesNotMatch(source, /^\s*(?:export )?const DAY_MS = /m, 'no un-prefixed DAY_MS in the shared scope');
+});
+
+// ------------------------------------------------- 5. one list, three users
+
+test('wiring: the switch key list, the Settings rows and the view gates cannot drift apart', () => {
+  const core = fs.readFileSync(path.join(APP, 'core', 'state-and-storage.js'), 'utf8');
+  const settings = fs.readFileSync(path.join(APP, 'app', 'settings-view.js'), 'utf8');
+  const main = fs.readFileSync(path.join(APP, 'app', 'main.js'), 'utf8');
+  const dashboard = fs.readFileSync(path.join(APP, 'app', 'dashboard-view.js'), 'utf8');
+
+  const list = core.match(/export const COMPONENT_PREF_KEYS = Object\.freeze\(\[([^\]]*)\]\);/);
+  assert.ok(list, 'the component switch keys must be declared once, next to the defaults');
+  const declared = list[1].match(/'[a-zA-Z]+'/g).map(value => value.replace(/'/g, ''));
+  assert.deepEqual(declared.slice().sort(), ['celebrations', 'panelActivity', 'panelSignals', 'panelWeakSpotlight'],
+    'the switch set is a deliberate list; adding to it must show up here');
+  for (const key of declared) assert.ok(Object.hasOwn(DEFAULT_PREFS, key), `${key} needs a default`);
+  assert.deepEqual(Object.keys(PREF_TYPES).sort(), Object.keys(DEFAULT_PREFS).sort(),
+    'the whitelist must cover exactly the declared defaults');
+
+  // The Settings page binds its checkboxes from the same list, so a switch cannot exist
+  // in one place and be unwired in another.
+  assert.match(main, /if \(!COMPONENT_PREF_KEYS\.includes\(key\)\) return false;/,
+    'the write action validates the key against the list, not against a second literal set');
+  const rows = settings.match(/const COMPONENT_SWITCH_ROWS = Object\.freeze\(\[([\s\S]*?)\]\);/);
+  assert.ok(rows, 'the Settings rows must be declared as a table');
+  const bound = [...rows[1].matchAll(/'([a-zA-Z]+)', '#([a-z-]+)-setting'/g)].map(m => [m[1], m[2]]);
+  assert.deepEqual(bound.map(([key]) => key).sort(), declared.slice().sort(),
+    'every switch key must have exactly one Settings row');
+  for (const [key, id] of bound) {
+    assert.ok(settings.includes(`switchRow('${id}-setting', '${id}-label'`),
+      `${key} must render through the shared switchRow helper (id ${id}-setting)`);
+  }
+
+  // And the view has to read the switch it claims to honour.
+  for (const key of ['panelActivity', 'panelWeakSpotlight']) {
+    assert.ok(dashboard.includes(`prefs.${key} !== false`), `dashboard-view must gate ${key}`);
+  }
+  assert.ok(dashboard.includes('prefs.panelSignals'), 'dashboard-view must gate panelSignals');
+  assert.ok(main.includes('studySignals: () =>'), 'main.js must inject the signal accessor the dashboard calls');
+});
+
+test('wiring: the signal kind list is the only source of truth for a dismissal key', () => {
+  const main = fs.readFileSync(path.join(APP, 'app', 'main.js'), 'utf8');
+  assert.ok(!/overdue\|recurringMiss\|falseMastery\|dormant/.test(main),
+    'main.js must not re-type the kind list; it imports SIGNAL_KINDS');
+  assert.match(main, /SIGNAL_KINDS\.includes\(kind\)/, 'the dismiss action validates the kind from the module');
+  for (const kind of ['overdue', 'recurringMiss', 'falseMastery', 'dormant']) {
+    assert.ok(SIGNAL_KINDS.includes(kind), `${kind} is a declared kind`);
+  }
 });

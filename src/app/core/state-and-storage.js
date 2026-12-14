@@ -5,6 +5,14 @@ export const VALID_STATES = new Set(Object.values(STATES));
 // It is historical metadata, not the current definition, so it must never be
 // printed as ordinary learner-facing text.
 export const PREVIOUS_APP_DEFINITION_PREFIX = 'Previous app definition (data/vocabulary.json): ';
+// The preference keys that gate a dashboard or celebration component (v1.1.0 E1).
+// Declared once, next to the defaults they select between: the settings page builds
+// its rows from this list, the action that writes a switch validates against it, and a
+// new switch is therefore unusable until it appears here — which is what keeps the
+// whitelist in `sanitizePrefs`, the Settings markup and the view's gates from drifting
+// into three different lists of keys.
+export const COMPONENT_PREF_KEYS = Object.freeze(['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'celebrations']);
+
 export const STORAGE_KEYS = Object.freeze({
   progress: 'chuyen-anh.progress.v1',
   prefs: 'chuyen-anh.prefs.v1',
