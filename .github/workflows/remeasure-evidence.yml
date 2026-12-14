@@ -1,0 +1,80 @@
+# Re-measure the browser-bound evidence artifacts and commit them back.
+#
+# WHY THIS EXISTS. `scripts/evidence_manifest.py --check` binds every generated
+# artifact to the build it was measured against (`index.html`). Any change to
+# `index.html` — including the legitimate app features on this branch — invalidates
+# the build binding of every artifact, and the manifest's own rule is to re-run
+# each artifact before re-binding it (re-recording a binding for an artifact that
+# was not re-run is stale provenance, not evidence). The Node-only artifacts
+# (the A/B parse/boot/exam-open/redraw measurements and the mutation matrix) are
+# re-run on the working tree directly. The artifacts below need a real browser,
+# which this job provides: it installs Chromium exactly as the accessibility and
+# browser jobs do, re-runs each generator against the current `index.html`, and
+# commits the re-measured files back to the branch.
+#
+# This is a manual workflow (`workflow_dispatch`): it re-measures on demand, not
+# on every push, so it never runs as part of the normal CI gate. After it
+# commits, `evidence_manifest.py --write` is run locally to re-bind the manifest
+# to the re-measured artifacts and the current build.
+name: Re-measure browser evidence artifacts
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: remeasure-browser-evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  remeasure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install the browser test harness (no production dependency)
+        run: npm install --no-save --package-lock=false playwright-core@1.55.1 axe-core@4.14.0
+
+      - name: Install Chromium for Playwright
+        timeout-minutes: 8
+        run: npx --yes playwright@1.55.1 install --with-deps chromium
+
+      - name: Re-measure the browser evidence artifacts
+        env:
+          A11Y_REPORT_DIR: docs/phase-a/evidence
+        run: |
+          set -o pipefail
+          # Each generator writes its canonical artifact path. The a11y gate
+          # resolves the Chromium executable from playwright-core and writes
+          # a11y-wcag22-chromium.json into A11Y_REPORT_DIR.
+          node scripts/perf_protocol.mjs --runs 10 --json docs/perf/PERF_BASELINE_PHASE_A.json
+          node scripts/perf_trace_startup.mjs --runs 10 --json docs/perf/PERF_TRACE_STARTUP_PHASE_A.json
+          node scripts/perf_interaction_latency.mjs --runs 10 --json docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json
+          node scripts/perf_exam_soak.mjs --soak-minutes 30 --json docs/perf/PERF_EXAM_SOAK_PHASE_A.json
+          BROWSER_ENGINE=chromium node tests/a11y-wcag22-gate.cjs
+
+      - name: Commit the re-measured artifacts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/perf/PERF_BASELINE_PHASE_A.json \
+                 docs/perf/PERF_TRACE_STARTUP_PHASE_A.json \
+                 docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json \
+                 docs/perf/PERF_EXAM_SOAK_PHASE_A.json \
+                 docs/phase-a/evidence/a11y-wcag22-chromium.json
+          if git diff --cached --quiet; then
+            echo "no browser artifact changed; nothing to commit"
+          else
+            git commit -m "chore: re-measure browser evidence artifacts against current build"
+            git push
+          fi

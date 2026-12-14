@@ -1,12 +1,12 @@
 {
   "protocolVersion": 1,
-  "generatedAt": "2026-12-13T16:21:15.161Z",
+  "generatedAt": "2026-12-14T08:41:46.950Z",
   "trees": {
-    "before": "/tmp/baseline-dde95a9",
+    "before": "/home/user/baseline-dde95a9",
     "after": "."
   },
   "data": "/home/user/Chuyen-Anh/data/vocabulary.json",
-  "samplesPerSide": 21,
+  "samplesPerSide": 15,
   "iterationsPerSample": 7,
   "method": "one measurement per child process (cold V8 each time), the two source trees alternated with a seeded coin; one sample is the median of the iterations of one Learn-home redraw",
   "scope": "the pure domain work of one Learn-home redraw, on the shipped vocabulary: group buckets, priority selection, exercise plan, sprint queue, exercise-availability chips, XP, CEFR counts and filtered view, pool statistics",
@@ -22,32 +22,32 @@
     "progress": 8112
   },
   "before": {
-    "n": 21,
-    "medianMs": 12.29,
-    "meanMs": 12.94,
-    "sdMs": 1.74,
-    "p95Ms": 14.63,
-    "minMs": 10.76,
-    "maxMs": 18.82,
+    "n": 15,
+    "medianMs": 12.13,
+    "meanMs": 12.4,
+    "sdMs": 0.63,
+    "p95Ms": 13.48,
+    "minMs": 11.61,
+    "maxMs": 13.76,
     "ci95Ms": [
-      11.36,
-      13.22
+      11.73,
+      12.53
     ]
   },
   "after": {
-    "n": 21,
-    "medianMs": 12.41,
-    "meanMs": 12.43,
-    "sdMs": 0.9,
-    "p95Ms": 13.76,
-    "minMs": 10.63,
-    "maxMs": 13.98,
+    "n": 15,
+    "medianMs": 13.83,
+    "meanMs": 13.85,
+    "sdMs": 1.68,
+    "p95Ms": 16.61,
+    "minMs": 11.82,
+    "maxMs": 16.82,
     "ci95Ms": [
-      11.93,
-      12.89
+      12.77,
+      14.9
     ]
   },
-  "medianShiftPct": 1,
-  "distinguishableFromNoise": false,
-  "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise"
+  "medianShiftPct": 14,
+  "distinguishableFromNoise": true,
+  "reading": "the two 95% intervals do not overlap; the increase of 14% is measurable at this sample size"
 }
