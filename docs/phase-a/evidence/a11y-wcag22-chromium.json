@@ -236,6 +236,12 @@
     {
       "label": "learn home classic/light",
       "kind": "control-border",
+      "target": "#priority-goal",
+      "ratio": 4.59
+    },
+    {
+      "label": "learn home classic/light",
+      "kind": "control-border",
       "target": "#priority-minutes",
       "ratio": 4.59
     },
@@ -278,6 +284,12 @@
     {
       "label": "settings classic/light",
       "kind": "control-border",
+      "target": "#settings-goal",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "control-border",
       "target": "#settings-minutes",
       "ratio": 4.59
     },
@@ -303,6 +315,12 @@
       "label": "learn home classic/dark",
       "kind": "control-border",
       "target": "#priority-size",
+      "ratio": 5.24
+    },
+    {
+      "label": "learn home classic/dark",
+      "kind": "control-border",
+      "target": "#priority-goal",
       "ratio": 5.24
     },
     {
@@ -345,6 +363,12 @@
       "label": "settings classic/dark",
       "kind": "control-border",
       "target": "#settings-size",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "control-border",
+      "target": "#settings-goal",
       "ratio": 5.24
     },
     {
@@ -380,6 +404,12 @@
     {
       "label": "learn home modern/light",
       "kind": "control-border",
+      "target": "#priority-goal",
+      "ratio": 4.98
+    },
+    {
+      "label": "learn home modern/light",
+      "kind": "control-border",
       "target": "#priority-minutes",
       "ratio": 4.98
     },
@@ -422,6 +452,12 @@
     {
       "label": "settings modern/light",
       "kind": "control-border",
+      "target": "#settings-goal",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "control-border",
       "target": "#settings-minutes",
       "ratio": 4.98
     },
@@ -447,6 +483,12 @@
       "label": "learn home modern/dark",
       "kind": "control-border",
       "target": "#priority-size",
+      "ratio": 4.94
+    },
+    {
+      "label": "learn home modern/dark",
+      "kind": "control-border",
+      "target": "#priority-goal",
       "ratio": 4.94
     },
     {
@@ -489,6 +531,12 @@
       "label": "settings modern/dark",
       "kind": "control-border",
       "target": "#settings-size",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "control-border",
+      "target": "#settings-goal",
       "ratio": 4.94
     },
     {
@@ -704,7 +752,7 @@
         },
         {
           "target": ".eyebrow--brand",
-          "min": 9.48,
+          "min": 9.57,
           "need": 4.5,
           "text": "Chuyên Anh · ôn thi vào 10",
           "fg": [
@@ -714,9 +762,9 @@
           ],
           "alpha": 1,
           "bg": [
-            244,
-            246,
-            250
+            245,
+            247,
+            251
           ],
           "pass": true,
           "unmeasured": null
@@ -742,7 +790,7 @@
         },
         {
           "target": ".page-header > div:nth-child(1) > p",
-          "min": 6.38,
+          "min": 6.32,
           "need": 4.5,
           "text": "Chọn nhóm từ, trọng tâm và dạng bài trướ",
           "fg": [
@@ -752,16 +800,16 @@
           ],
           "alpha": 1,
           "bg": [
-            245,
-            247,
-            251
+            244,
+            246,
+            250
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": ".hero-metric:nth-child(1) > strong",
-          "min": 17.11,
+          "min": 17.01,
           "need": 3,
           "text": "0",
           "fg": [
@@ -772,7 +820,7 @@
           "alpha": 1,
           "bg": [
             254,
-            255,
+            254,
             255
           ],
           "pass": true,
@@ -780,7 +828,7 @@
         },
         {
           "target": ".hero-metric:nth-child(1) > span",
-          "min": 6.83,
+          "min": 6.79,
           "need": 4.5,
           "text": "Đến hạn",
           "fg": [
@@ -791,7 +839,7 @@
           "alpha": 1,
           "bg": [
             254,
-            255,
+            254,
             255
           ],
           "pass": true,
@@ -837,7 +885,7 @@
         },
         {
           "target": ".hero-metric:nth-child(3) > strong",
-          "min": 17.14,
+          "min": 17.11,
           "need": 3,
           "text": "0",
           "fg": [
@@ -847,7 +895,7 @@
           ],
           "alpha": 1,
           "bg": [
-            255,
+            254,
             255,
             255
           ],
@@ -856,7 +904,7 @@
         },
         {
           "target": ".hero-metric:nth-child(3) > span",
-          "min": 6.84,
+          "min": 6.83,
           "need": 4.5,
           "text": "Ngày liên tiếp",
           "fg": [
@@ -866,7 +914,7 @@
           ],
           "alpha": 1,
           "bg": [
-            255,
+            254,
             255,
             255
           ],
@@ -894,7 +942,7 @@
         },
         {
           "target": ".hero-metric:nth-child(4) > span",
-          "min": 6.83,
+          "min": 6.79,
           "need": 4.5,
           "text": "XP · cấp 1",
           "fg": [
@@ -905,7 +953,7 @@
           "alpha": 1,
           "bg": [
             254,
-            255,
+            254,
             255
           ],
           "pass": true,
@@ -1084,7 +1132,7 @@
         },
         {
           "target": ".sprint-badge",
-          "min": 6.02,
+          "min": 6.04,
           "need": 4.5,
           "text": "HỌC CẤP TỐC",
           "fg": [
@@ -1094,7 +1142,7 @@
           ],
           "alpha": 1,
           "bg": [
-            100,
+            99,
             64,
             236
           ],
@@ -1103,7 +1151,7 @@
         },
         {
           "target": "#sprint-title",
-          "min": 16.73,
+          "min": 16.76,
           "need": 3,
           "text": "Học cấp tốc · 20 từ / phiên",
           "fg": [
@@ -1113,7 +1161,7 @@
           ],
           "alpha": 1,
           "bg": [
-            252,
+            253,
             252,
             254
           ],
@@ -1191,7 +1239,7 @@
           "bg": [
             241,
             242,
-            251
+            252
           ],
           "pass": true,
           "unmeasured": null
@@ -2438,7 +2486,7 @@
         },
         {
           "target": "h1",
-          "min": 15.85,
+          "min": 15.98,
           "need": 3,
           "text": "Sở GD&ĐT Thái Nguyên",
           "fg": [
@@ -2448,9 +2496,9 @@
           ],
           "alpha": 1,
           "bg": [
-            244,
-            246,
-            250
+            245,
+            247,
+            251
           ],
           "pass": true,
           "unmeasured": null
@@ -2636,7 +2684,7 @@
         },
         {
           "target": "h1",
-          "min": 15.85,
+          "min": 15.98,
           "need": 3,
           "text": "Sở GD&ĐT Thái Nguyên",
           "fg": [
@@ -2646,9 +2694,9 @@
           ],
           "alpha": 1,
           "bg": [
-            244,
-            246,
-            250
+            245,
+            247,
+            251
           ],
           "pass": true,
           "unmeasured": null
@@ -2674,7 +2722,7 @@
         },
         {
           "target": "#exam-submit",
-          "min": 7,
+          "min": 7.03,
           "need": 4.5,
           "text": "Nộp bài",
           "fg": [
@@ -2686,7 +2734,7 @@
           "bg": [
             59,
             69,
-            213
+            212
           ],
           "pass": true,
           "unmeasured": null
@@ -3089,7 +3137,7 @@
         },
         {
           "target": ".eyebrow--brand",
-          "min": 10.9,
+          "min": 10.99,
           "need": 4.5,
           "text": "Chuyên Anh · ôn thi vào 10",
           "fg": [
@@ -3099,16 +3147,16 @@
           ],
           "alpha": 1,
           "bg": [
-            12,
-            18,
-            33
+            11,
+            17,
+            32
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "h1",
-          "min": 16.51,
+          "min": 16.61,
           "need": 3,
           "text": "Học từ vựng theo trọng tâm của bạn",
           "fg": [
@@ -3119,7 +3167,7 @@
           "alpha": 1,
           "bg": [
             13,
-            19,
+            18,
             34
           ],
           "pass": true,
@@ -3127,7 +3175,7 @@
         },
         {
           "target": ".page-header > div:nth-child(1) > p",
-          "min": 9.2,
+          "min": 9.13,
           "need": 4.5,
           "text": "Chọn nhóm từ, trọng tâm và dạng bài trướ",
           "fg": [
@@ -3137,9 +3185,9 @@
           ],
           "alpha": 1,
           "bg": [
-            11,
-            17,
-            32
+            12,
+            18,
+            33
           ],
           "pass": true,
           "unmeasured": null
@@ -3222,7 +3270,7 @@
         },
         {
           "target": ".hero-metric:nth-child(3) > strong",
-          "min": 15.36,
+          "min": 15.33,
           "need": 3,
           "text": "0",
           "fg": [
@@ -3232,7 +3280,7 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             27,
             44
           ],
@@ -3260,7 +3308,7 @@
         },
         {
           "target": ".hero-metric:nth-child(4) > strong",
-          "min": 15.33,
+          "min": 15.31,
           "need": 3,
           "text": "0",
           "fg": [
@@ -3272,7 +3320,7 @@
           "bg": [
             19,
             27,
-            44
+            45
           ],
           "pass": true,
           "unmeasured": null
@@ -3393,7 +3441,7 @@
         },
         {
           "target": ".recommendation-copy > p",
-          "min": 7.25,
+          "min": 7.27,
           "need": 4.5,
           "text": "Phiên 10 thẻ ưu tiên mục cần củng cố, rồ",
           "fg": [
@@ -3405,7 +3453,7 @@
           "bg": [
             29,
             39,
-            63
+            62
           ],
           "pass": true,
           "unmeasured": null
@@ -3469,7 +3517,7 @@
         },
         {
           "target": ".sprint-badge",
-          "min": 8.05,
+          "min": 8.06,
           "need": 4.5,
           "text": "HỌC CẤP TỐC",
           "fg": [
@@ -3479,8 +3527,8 @@
           ],
           "alpha": 1,
           "bg": [
-            159,
-            161,
+            163,
+            160,
             255
           ],
           "pass": true,
@@ -3488,7 +3536,7 @@
         },
         {
           "target": "#sprint-title",
-          "min": 14.81,
+          "min": 14.83,
           "need": 3,
           "text": "Học cấp tốc · 20 từ / phiên",
           "fg": [
@@ -3498,7 +3546,7 @@
           ],
           "alpha": 1,
           "bg": [
-            22,
+            21,
             30,
             49
           ],
@@ -3564,7 +3612,7 @@
         },
         {
           "target": "#sprint-pool",
-          "min": 7.54,
+          "min": 7.53,
           "need": 4.5,
           "text": "3020 từ đủ điều kiện · xếp 20 · 0 đến hạ",
           "fg": [
@@ -3576,7 +3624,7 @@
           "bg": [
             27,
             36,
-            58
+            59
           ],
           "pass": true,
           "unmeasured": null
@@ -4823,7 +4871,7 @@
         },
         {
           "target": "h1",
-          "min": 16.65,
+          "min": 16.78,
           "need": 3,
           "text": "Sở GD&ĐT Thái Nguyên",
           "fg": [
@@ -4833,9 +4881,9 @@
           ],
           "alpha": 1,
           "bg": [
-            12,
-            18,
-            33
+            11,
+            17,
+            32
           ],
           "pass": true,
           "unmeasured": null
@@ -5021,7 +5069,7 @@
         },
         {
           "target": "h1",
-          "min": 16.65,
+          "min": 16.78,
           "need": 3,
           "text": "Sở GD&ĐT Thái Nguyên",
           "fg": [
@@ -5031,9 +5079,9 @@
           ],
           "alpha": 1,
           "bg": [
-            12,
-            18,
-            33
+            11,
+            17,
+            32
           ],
           "pass": true,
           "unmeasured": null
@@ -5276,7 +5324,7 @@
         },
         {
           "target": "#export-setting",
-          "min": 8.06,
+          "min": 8.07,
           "need": 4.5,
           "text": "Xuất bản sao JSON",
           "fg": [
@@ -5286,8 +5334,8 @@
           ],
           "alpha": 1,
           "bg": [
-            156,
-            162,
+            153,
+            163,
             255
           ],
           "pass": true,
@@ -5702,7 +5750,7 @@
         },
         {
           "target": "#sprint-pool",
-          "min": 6.65,
+          "min": 6.61,
           "need": 4.5,
           "text": "3020 từ đủ điều kiện · xếp 20 · 0 đến hạ",
           "fg": [
@@ -5713,8 +5761,8 @@
           "alpha": 1,
           "bg": [
             252,
-            237,
-            229
+            236,
+            228
           ],
           "pass": true,
           "unmeasured": null
@@ -7289,7 +7337,7 @@
         },
         {
           "target": ".sprint-longdesc",
-          "min": 5.64,
+          "min": 5.69,
           "need": 4.5,
           "text": "Cấp tốc giữ nguyên khối lượng từ bạn đã ",
           "fg": [
@@ -7300,7 +7348,7 @@
           "alpha": 1,
           "bg": [
             55,
-            33,
+            32,
             23
           ],
           "pass": true,
@@ -7308,7 +7356,7 @@
         },
         {
           "target": "#sprint-pool",
-          "min": 7.86,
+          "min": 7.83,
           "need": 4.5,
           "text": "3020 từ đủ điều kiện · xếp 20 · 0 đến hạ",
           "fg": [
@@ -7318,7 +7366,7 @@
           ],
           "alpha": 1,
           "bg": [
-            48,
+            49,
             31,
             22
           ],
@@ -7346,7 +7394,7 @@
         },
         {
           "target": ".sprint-banner > .recommendation-mark[aria-hidden=\"true\"] > span",
-          "min": 8.64,
+          "min": 8.66,
           "need": 4.5,
           "text": "TỪ / PHIÊN",
           "fg": [
@@ -7356,7 +7404,7 @@
           ],
           "alpha": 1,
           "bg": [
-            30,
+            29,
             26,
             19
           ],
@@ -8572,7 +8620,7 @@
         },
         {
           "target": ".brand-name",
-          "min": 16.14,
+          "min": 16.04,
           "need": 4.5,
           "text": "Chuyên Anh",
           "fg": [
@@ -8583,7 +8631,7 @@
           "alpha": 1,
           "bg": [
             246,
-            248,
+            247,
             253
           ],
           "pass": true,
@@ -8914,7 +8962,7 @@
         },
         {
           "target": "#recommendation-title",
-          "min": 15.19,
+          "min": 15.22,
           "need": 3,
           "text": "Bắt đầu với một phiên ngắn",
           "fg": [
@@ -8924,7 +8972,7 @@
           ],
           "alpha": 1,
           "bg": [
-            238,
+            239,
             241,
             251
           ],
@@ -8933,7 +8981,7 @@
         },
         {
           "target": ".recommendation-copy > p",
-          "min": 6.09,
+          "min": 6.08,
           "need": 4.5,
           "text": "Phiên 10 thẻ ưu tiên mục cần củng cố, rồ",
           "fg": [
@@ -8943,7 +8991,7 @@
           ],
           "alpha": 1,
           "bg": [
-            240,
+            239,
             241,
             251
           ],
@@ -8990,7 +9038,7 @@
         },
         {
           "target": "#sprint-title",
-          "min": 16.4,
+          "min": 16.37,
           "need": 3,
           "text": "Học cấp tốc · 20 từ / phiên",
           "fg": [
@@ -9000,7 +9048,7 @@
           ],
           "alpha": 1,
           "bg": [
-            251,
+            250,
             249,
             254
           ],
@@ -9047,7 +9095,7 @@
         },
         {
           "target": "#sprint-pool",
-          "min": 5.23,
+          "min": 5.34,
           "need": 4.5,
           "text": "3020 từ đủ điều kiện · xếp 20 · 0 đến hạ",
           "fg": [
@@ -9057,9 +9105,9 @@
           ],
           "alpha": 1,
           "bg": [
-            220,
             224,
-            246
+            226,
+            247
           ],
           "pass": true,
           "unmeasured": null
@@ -9123,7 +9171,7 @@
         },
         {
           "target": "#learn-scope-help",
-          "min": 4.88,
+          "min": 4.92,
           "need": 4.5,
           "text": "Phiên học dùng cả từ vựng và cụm từ. Mỗi",
           "fg": [
@@ -9133,9 +9181,9 @@
           ],
           "alpha": 1,
           "bg": [
-            242,
-            244,
-            248
+            243,
+            245,
+            249
           ],
           "pass": true,
           "unmeasured": null
@@ -9817,8 +9865,8 @@
     },
     {
       "label": "reflow 320px settings",
-      "undecidedByAxe": 9,
-      "measured": 9,
+      "undecidedByAxe": 8,
+      "measured": 8,
       "failing": 0,
       "rows": [
         {
@@ -9836,25 +9884,6 @@
             88,
             65,
             229
-          ],
-          "pass": true,
-          "unmeasured": null
-        },
-        {
-          "target": ".brand-name",
-          "min": 15.96,
-          "need": 4.5,
-          "text": "Chuyên Anh",
-          "fg": [
-            15,
-            27,
-            51
-          ],
-          "alpha": 1,
-          "bg": [
-            248,
-            246,
-            250
           ],
           "pass": true,
           "unmeasured": null
@@ -9880,7 +9909,7 @@
         },
         {
           "target": "h1",
-          "min": 15.37,
+          "min": 15.46,
           "need": 3,
           "text": "Cài đặt & dữ liệu",
           "fg": [
@@ -9891,7 +9920,7 @@
           "alpha": 1,
           "bg": [
             241,
-            242,
+            243,
             250
           ],
           "pass": true,
@@ -9899,7 +9928,7 @@
         },
         {
           "target": ".page-header > div > p",
-          "min": 6.23,
+          "min": 6.18,
           "need": 4.5,
           "text": "Tiến độ được lưu trong bộ nhớ của trình ",
           "fg": [
@@ -9909,8 +9938,8 @@
           ],
           "alpha": 1,
           "bg": [
+            242,
             243,
-            244,
             250
           ],
           "pass": true,
@@ -9997,6 +10026,6 @@
   ],
   "browser": {
     "engine": "chromium",
-    "version": "158.0.8127.0"
+    "version": "140.0.7339.186"
   }
 }
