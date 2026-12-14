@@ -25,6 +25,8 @@ CI job that runs this file installs no Python dependencies.
 from __future__ import annotations
 
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -859,6 +861,20 @@ class EvidenceJobTests(unittest.TestCase):
                          "these manifest-bound artifacts have no generator step in this job, so "
                          "--write would bind bytes measured against another build: " + ", ".join(missing))
 
+    def test_an_explicit_baseline_ref_is_resolved_to_a_commit(self) -> None:
+        """`base_ref: main` on a dispatched run has no local `main` to name.
+
+        CodeRabbit, PR #120: `actions/checkout` fetches only the triggering ref, so the
+        bare name failed the existence check and the job A/B-ed against `HEAD^1` while
+        reporting that it used the operator's baseline. The fetched commit must be
+        resolved, and the fallback has to be visible in the log.
+        """
+        script = self.step("Resolve the A/B baseline build")["script"]
+        self.assertIn('git cat-file -e "${BASE_REF}^{commit}"', script)
+        self.assertIn('base="$(git rev-parse FETCH_HEAD^{commit})"', script)
+        self.assertRegex(script, r"echo \"A/B baseline build: \$base",
+                         "the step must state which baseline commit it settled on")
+
     def test_a_bound_artifact_with_no_step_is_reported(self) -> None:
         """Negative fixture: dropping a generator from the job must be detectable."""
         bound = dict(re.findall(r'\{"path": "([^"]+)", "generator": "([^"]+)"',
@@ -868,6 +884,54 @@ class EvidenceJobTests(unittest.TestCase):
         self.assertIn("scripts/perf_exam_soak.mjs", bound["docs/perf/PERF_EXAM_SOAK_PHASE_A.json"]
                       if bound.get("docs/perf/PERF_EXAM_SOAK_PHASE_A.json") else "",
                       "the soak's generator must be the soak script")
+
+    def test_the_generated_push_helper_echoes_the_token(self) -> None:
+        """A helper that prints nothing hands git an empty password (CodeRabbit, PR #120).
+
+        The job writes its askpass script through `printf`, and the OUTER printf parses
+        its own format string first: `%s` with no argument expands to nothing, so the
+        file on disk read `printf "\\n"` and both push paths were silently dead — the
+        measurement ran for 40 minutes and its commit could never land. A push is not
+        reachable from a unit test, so the heredoc is extracted from the step and
+        EXECUTED here instead.
+        """
+        script = self.step("Commit the re-measured artifacts")["script"]
+        lines = script.splitlines()
+        self.assertNotIn("printf '#!/bin/sh", script,
+                         "the askpass helper must not be generated through printf")
+        start = [i for i, line in enumerate(lines)
+                 if line.startswith("cat > \"$askpass\" <<'CHUYEN_ANH_ASKPASS'")]
+        self.assertEqual(1, len(start), "the push step must write its askpass helper")
+        end = [i for i in range(start[0] + 1, len(lines)) if lines[i] == "CHUYEN_ANH_ASKPASS"]
+        self.assertEqual(1, len(end), "the askpass heredoc must be terminated")
+        snippet = "\n".join(["set -e", 'askpass="$(mktemp)"'] + lines[start[0]:end[0] + 1] + [
+            'chmod 700 "$askpass"',
+            "out=\"$(\"$askpass\" 'Password: ')\"",
+            'printf "RESOLVED=%s\\n" "$out"',
+            'rm -f "$askpass"',
+        ])
+        handle = tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False)
+        with handle:
+            handle.write(snippet)
+            path = handle.name
+        try:
+            done = subprocess.run(["bash", path], capture_output=True, text=True, timeout=20,
+                                 env={"PATH": "/usr/bin:/bin",
+                                      "CHUYEN_ANH_PUSH_TOKEN": "tok-12345"})
+        finally:
+            Path(path).unlink()
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertEqual("RESOLVED=tok-12345", done.stdout.strip(),
+                         "git prompts for a password; the helper must answer with the token")
+
+    def test_both_push_paths_build_the_helper_the_same_way(self) -> None:
+        """The failure-diagnostics step duplicates the helper; one fix must not miss it."""
+        for prefix in ("Commit the re-measured artifacts", "Commit diagnostics on failure"):
+            script = self.step(prefix)["script"]
+            self.assertIn("CHUYEN_ANH_PUSH_TOKEN\" ;;", script.replace("'", '"'),
+                          prefix + " must supply the token to git through an askpass helper")
+            self.assertIn("case \"$1\" in", script)
+            self.assertIn("*assword*)", script)
 
     def test_the_committed_paths_cover_every_re_measured_artifact(self) -> None:
         """A re-measured artifact that is never `git add`ed is lost when the runner exits."""

@@ -164,7 +164,16 @@ jobs:
           if [ -n "$BASE_REF" ]; then
             # A shallow checkout may not hold the requested object; fetch just it.
             git fetch --depth 1 origin "$BASE_REF" 2>/dev/null || true
-            base="$BASE_REF"
+            # `actions/checkout` fetches the *triggering* ref, so a dispatched
+            # `base_ref: main` has no local `main` to name. Resolve the fetched commit
+            # instead; otherwise the existence check below fails and the job silently
+            # A/Bs against HEAD^1 rather than the ref the operator asked for
+            # (CodeRabbit, PR #120).
+            if git cat-file -e "${BASE_REF}^{commit}" 2>/dev/null; then
+              base="$BASE_REF"
+            elif git rev-parse -q --verify FETCH_HEAD >/dev/null 2>&1; then
+              base="$(git rev-parse FETCH_HEAD^{commit})"
+            fi
           fi
           if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
             base="HEAD^1"
@@ -246,7 +255,17 @@ jobs:
             exit 1
           fi
           askpass="$(mktemp)"
-          printf '#!/bin/sh\ncase "$1" in\n  *assword*) printf "%s\\n" "$CHUYEN_ANH_PUSH_TOKEN" ;;\nesac\n' > "$askpass"
+          # A quoted heredoc, not `printf '...%s...'`: the OUTER printf parses its
+          # format string first, and `%s` with no argument expands to nothing — so the
+          # generated helper used to read `printf "\n"`, i.e. an empty password, and
+          # every push this job makes was rejected (CodeRabbit, PR #120). `tests/
+          # test_ci_workflow_integrity.py` now executes the snippet it writes.
+          cat > "$askpass" <<'CHUYEN_ANH_ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            *assword*) printf '%s\n' "$CHUYEN_ANH_PUSH_TOKEN" ;;
+          esac
+          CHUYEN_ANH_ASKPASS
           chmod 700 "$askpass"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -286,7 +305,17 @@ jobs:
           cp "$RUNNER_TEMP/install-remeasure-chromium.log" diag/ 2>/dev/null || true
           cp "$RUNNER_TEMP/measure.log" diag/ 2>/dev/null || true
           askpass="$(mktemp)"
-          printf '#!/bin/sh\ncase "$1" in\n  *assword*) printf "%s\\n" "$CHUYEN_ANH_PUSH_TOKEN" ;;\nesac\n' > "$askpass"
+          # A quoted heredoc, not `printf '...%s...'`: the OUTER printf parses its
+          # format string first, and `%s` with no argument expands to nothing — so the
+          # generated helper used to read `printf "\n"`, i.e. an empty password, and
+          # every push this job makes was rejected (CodeRabbit, PR #120). `tests/
+          # test_ci_workflow_integrity.py` now executes the snippet it writes.
+          cat > "$askpass" <<'CHUYEN_ANH_ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            *assword*) printf '%s\n' "$CHUYEN_ANH_PUSH_TOKEN" ;;
+          esac
+          CHUYEN_ANH_ASKPASS
           chmod 700 "$askpass"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

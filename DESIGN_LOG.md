@@ -3483,3 +3483,25 @@ The node-parse A/B against the frozen baseline `dde95a9` reported the branch **3
    * No mobile-device or screen-reader verification was performed. `target-size` (24×24) for the new rows is
      asserted only by the CSS rule that the a11y gate would measure.
    * Perf was measured on a 2-CPU/3.9 GB sandbox with the recorded serial protocol, not on CI hardware.
+
+### What changed in review, and what that says about the design
+
+* **A fingerprint must cover the whole claim.** Binding a dismissal to `evidenceValue`
+  alone was binding it to the *headline* number, while the sentence the learner dismissed
+  quotes a second one. `2/20 → 2/21` is the same miss count and a different claim, so the
+  rule became: the fingerprint contains exactly what the evidence text prints, per rule.
+  Cheap to state, and the original version passed 30 tests — because every one of them
+  changed the headline number when it changed any number.
+* **A display limit belongs to the display path.** `evaluateStudySignals` is also the
+  function a future test or export might call for "all signals about this learner";
+  silently truncating it to 5 made dismissal behaviour depend on how many candidates
+  existed. `limit` now defaults to "no cap" there, and `visibleSignals` caps after
+  filtering.
+* **Workflow shell needs behavioural tests.** The `printf`-generated askpass helper was
+  invisible to a text-matching guard: the file contained a plausible `%s`. Extracting the
+  snippet and running it found the bug in one iteration, and the same technique now covers
+  `set -e`, the paths filter, and the baseline resolution.
+* **One list, not three.** A whitelist that has to be written down twice (once as a type
+  table, once as a UI list) drifts; `COMPONENT_PREF_KEYS` / `COMPONENT_SWITCH_ROWS` make
+  the switchable set a single definition that `main.js`, Settings and the tests all read.
+

@@ -2776,3 +2776,42 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
      `PERF_BASELINE_PHASE_A.json`-class re-measurement could not be completed inside this session's window because
      the 30-minute exam soak plus the A/B generators need a quiet machine. `evidence_manifest.py --check` therefore
      fails on this commit by design rather than being made to pass by re-binding stale bytes.
+
+11. **The review bots found two real defects, and both were in the new code.** Recorded
+    here because the interesting part is that neither was visible to any test I had
+    written:
+    * *Codex* — `evidenceFingerprint` hashed only `evidenceValue`, the headline number.
+      A `falseMastery` row reads "missed 2 of 20 first-pass turns"; answering correctly
+      makes it 2/21, the fingerprint is unchanged at `falseMastery:2`, and the row stayed
+      suppressed although the learner had never seen that claim. The module comment had
+      been promising the opposite for the whole time. Each rule now fingerprints every
+      value its sentence prints (`2/20`, `3:review`, `60/1`, `4`), and three tests assert
+      that changing any quoted number re-surfaces the row.
+    * *Codex* — `SIGNAL_LIMIT` was applied by `evaluateStudySignals`, before
+      `visibleSignals` removed dismissed rows, so dismissing the top of a six-candidate
+      list left four rows visible and the fifth candidate unreachable; five dismissals
+      could empty a panel that still had signals. The cap is a display property and now
+      lives in `visibleSignals(signals, dismissals, limit)`, applied after filtering.
+    * *CodeRabbit* — `remeasure-evidence.yml` built its askpass helper with
+      `printf '#!/bin/sh\n...printf "%s\\n"...'`: the OUTER printf parsed its own format
+      string, `%s` with no argument became empty, and the file on disk read
+      `printf "\n"` — git was handed an empty password, so both push paths were dead from
+      the moment I rewrote the job. The helper is now written with a quoted heredoc, and
+      `test_the_generated_push_helper_echoes_the_token` **executes** the heredoc extracted
+      from the workflow and asserts it prints the token; the negative fixture (restoring
+      the `printf` form) fails it. That is the pattern for testing a workflow: assert on
+      behaviour, not on text.
+    * *CodeRabbit* — a dispatched `base_ref: main` had no local `main` (checkout fetches
+      only the triggering ref), so the baseline silently fell back to `HEAD^1` while
+      reporting the operator's choice; the step now resolves `FETCH_HEAD^{commit}`.
+    * *self-review* — three switch-key lists existed at once (`DEFAULT_PREFS`,
+      `PREF_TYPES`, the settings rows) with a hand-written key pattern joining them, and
+      the settings markup had ids that did not match the ids its tests asserted (the
+      settings tests never looked at the markup). `COMPONENT_PREF_KEYS` and
+      `COMPONENT_SWITCH_ROWS` are now the single authority, `main.js` validates against
+      `COMPONENT_PREF_KEYS`, and a test binds every row to a real labelled element.
+    * *self-review* — the local venv lacked `scripts/exams/requirements.txt`, so
+      `test_archive.py` reported 3/5 and the generator wrote that into `CHANGELOG.md`
+      while the checklist's own PASS denominator said 5/5; `test_audit_document_counts`
+      caught the disagreement. The counts were regenerated in an environment with both
+      requirement files installed.

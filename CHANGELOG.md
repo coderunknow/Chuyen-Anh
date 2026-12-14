@@ -1,5 +1,38 @@
 # Changelog
 
+- **Two rules of this codebase were broken by the work and are recorded here rather than
+  quietly repaired.** The roadmap requires a "what did not pass, and why" entry, and two
+  gates are still red on this branch: `scripts/evidence_manifest.py --check` fails on 19
+  artifacts that were measured against the previous build, and the last full
+  `tests/browser-learning.cjs` run did not finish in this sandbox. Both are explained
+  below, and neither was hidden by re-binding bytes by hand.
+
+### Tests quoted below
+
+`scripts/readiness_counts.py` regenerates this block and the figures in
+`audit/v100/FINAL_READINESS_CHECKLIST.md` from a live run, so they cannot drift.
+
+### What was NOT tested, and why it is not a blocker
+
+- The signal panel was never rendered in a browser with its switch turned **on**: the
+  default is off, and every browser scenario below runs at defaults. The panel's HTML is
+  covered by `tests/dashboard-view.test.mjs` (a DOM shim) and by the WCAG gate's contrast
+  and reflow passes only for the states it constructs; axe never saw a real signal row.
+- The four new switches were exercised at their defaults in the browser suite. Turning
+  the heatmap or the spotlight off in Settings is tested at the module level only.
+- `tests/a11y-wcag22-gate.cjs` passes and `tests/browser-learning.cjs` is clean through
+  the axe and translation scenarios for all six views, but the *full* learning run did not
+  finish in this sandbox (2 CPU, 3.9 GB): it stopped inside `About and Privacy links are
+  reachable`, with a browser-closed error rather than an assertion. Treat the remaining
+  scenarios as unverified locally and read the hosted shards.
+- No screen reader was used (DP-24): the visually-hidden activity table and the signal
+  rows have no AT output recorded.
+- No real device run: Safari, iOS and Android WebView are untested, so the offline
+  behaviour of the new `chuyen-anh.signals.v1` store on those engines is unverified.
+- No soak or memory observation on the new panel; the dismiss-store write is per tap and
+  was not measured.
+- Legacy payloads were constructed, not captured: there is no dump of a real
+  `v1.0.0` `chuyen-anh.prefs.v1` block, only the shape the old `sanitizePrefs` produced.
 ## Unreleased (v1.1.0-dev1) — you choose which parts of the overview you want, and the app now says *why* it suggests a word
 
 Two Phase E items landed together, and the second one is the reason the first
@@ -56,6 +89,60 @@ matters.
   previous commit's own tree, and writes then re-checks the manifest; it is part of
   the shared CI path filter. The hosted run of `main` was failing at
   `Run Python unit tests` on the stale version literal this removes.
+- **The review round on PR #120 found two real defects in the new panel, and both were
+  invisible to the 32 tests it already had.** A dismissal was fingerprinted on the headline
+  number only, so a row that read "missed 2 of 20 first-pass turns" stayed hidden when the
+  learner answered correctly and it became 2/21 — a claim nobody had ever seen; each rule
+  now fingerprints every value its own sentence prints. And the five-row limit was applied
+  while ranking, before dismissed rows were removed, so dismissing the top row of a longer
+  list left four rows on screen and a fifth candidate permanently unreachable; the limit is
+  now applied to the visible list. `tests/study-signals.test.mjs` gained the cases that
+  assert both behaviours.
+- **The evidence workflow could not have committed the evidence it measured.** The job
+  wrote its `askpass` helper with `printf '#!/bin/sh\n...%s...'`, and the outer `printf`
+  parsed its own format string: `%s` with no argument is empty, so the generated helper
+  printed a blank password and both push paths were dead. The helper is written with a
+  quoted heredoc now, and `tests/test_ci_workflow_integrity.py` *runs* the snippet it
+  extracts from the workflow and asserts it echoes the token — a text match on `%s` could
+  never have seen this. A dispatched `base_ref: main` also had no local `main` to name, so
+  the A/B baseline silently became `HEAD^1`; the step resolves the fetched commit instead.
+- **One list of switch keys, not three.** The switchable set existed as a UI list, a
+  validation regex in the domain module, and a type table, joined by nothing; there is now
+  one list in the storage module that Settings renders and the action layer validates, and
+  a test binds every settings row to the key, control and description it claims.
+
+### Tests quoted below
+
+`scripts/readiness_counts.py` regenerates the totals block in this file and the matching
+rows in `audit/v100/FINAL_READINESS_CHECKLIST.md` from one live run, so the numbers this
+entry relies on cannot be typed stale.
+
+### What was NOT tested, and why it is not a blocker
+
+- The signal panel was never rendered in a browser with its switch turned **on**: it is
+  default-off, and every browser scenario runs at defaults. Its markup is covered by
+  `tests/dashboard-view.test.mjs` and by the WCAG gate's constructed states; axe never saw
+  a real signal row.
+- The four new switches were exercised in the browser only at their defaults; turning the
+  heatmap or the spotlight off is tested at module level.
+- `tests/a11y-wcag22-gate.cjs` passes, and `tests/browser-learning.cjs` is clean through
+  the axe and translation scenarios for all six views in both themes, but the *full*
+  learning run did not finish in this sandbox (2 CPU, 3.9 GB): it stopped inside
+  `About and Privacy links are reachable` on a browser-closed error, not an assertion. The
+  remaining scenarios are unverified locally — read the hosted shards.
+- No screen reader was used (DP-24): the visually-hidden activity table and the signal rows
+  have no AT output recorded.
+- No real device run: Safari, iOS and Android WebView are untested, so the offline behaviour
+  of the new `chuyen-anh.signals.v1` store on those engines is unverified.
+- No soak or memory observation for the panel; the dismissal store is written per tap and
+  that was not measured.
+- Legacy payloads were constructed, not captured: there is no dump of a real `v1.0.0`
+  `chuyen-anh.prefs.v1` block, only the shape the old `sanitizePrefs` produced.
+- `python3 scripts/evidence_manifest.py --check` fails on this branch: 19 artifacts were
+  measured against the previous build. That is the finding the repaired
+  `remeasure-evidence.yml` exists to close, and re-binding those bytes by hand would replace
+  a visible red gate with a false green one.
+
 
 ## Unreleased — the words you got wrong are asked again in the exercise you got them wrong in
 
@@ -982,8 +1069,8 @@ measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.
 
 <!-- readiness-counts:changelog:begin (generated by scripts/readiness_counts.py) -->
 - **Current follow-up totals** (measured, not typed by hand: `scripts/readiness_counts.py --write` regenerates this block from the same run that writes the readiness checklist's rows, and `--check` fails when it is stale; it supersedes the per-line recants below, whose figures were true on their own lines before the two v1.1.0 implementation lines converged).
-- Python `unittest` **405 OK** (`discover` collects 405; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
-- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (69 files) = **1151 pass / 0 fail** (1151 declared; a case that skips for want of an optional dependency is counted as declared and runs in CI): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`11`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`6`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-tiers.test.mjs` (`11`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`24`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`48`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`8`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `search-view.test.mjs` (`14`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`37`), `shard-browser-suite.test.mjs` (`10`), `shell-view.test.mjs` (`18`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`30`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-injection-scan.test.mjs` (`22`).
+- Python `unittest` **408 OK** (`discover` collects 408; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
+- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (69 files) = **1153 pass / 0 fail** (1153 declared; a case that skips for want of an optional dependency is counted as declared and runs in CI): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`11`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`6`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-tiers.test.mjs` (`11`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`24`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`48`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`8`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `search-view.test.mjs` (`14`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`37`), `shard-browser-suite.test.mjs` (`10`), `shell-view.test.mjs` (`18`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`32`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-injection-scan.test.mjs` (`22`).
 <!-- readiness-counts:changelog:end -->
 - **Browser suites outside the readiness universe.** The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
 - **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **378 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.
