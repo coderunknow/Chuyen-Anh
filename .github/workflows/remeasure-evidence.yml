@@ -149,3 +149,20 @@ jobs:
             git commit -m "chore: re-measure browser evidence artifacts against current build"
             git push
           fi
+
+      # On failure, commit the captured install and measure logs to the branch so
+      # the error is readable from the repository (the Actions log and artifact
+      # hosts are not reachable from every environment, but the branch is).
+      - name: Commit diagnostics on failure
+        if: failure()
+        run: |
+          mkdir -p diag
+          cp "${{ runner.temp }}/install-remeasure-chromium.log" diag/ 2>/dev/null || true
+          cp "${{ runner.temp }}/measure.log" diag/ 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add diag/
+          if ! git diff --cached --quiet; then
+            git commit -m "diag: browser evidence re-measurement failure logs"
+            git push
+          fi
