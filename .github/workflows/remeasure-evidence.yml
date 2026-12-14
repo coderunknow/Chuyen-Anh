@@ -1,4 +1,4 @@
-# Re-measure the browser-bound evidence artifacts and commit them back.
+# Re-measure the browser-bound evidence artifacts, re-bind the manifest, and commit.
 #
 # WHY THIS EXISTS. `scripts/evidence_manifest.py --check` binds every generated
 # artifact to the build it was measured against (`index.html`). Any change to
@@ -9,17 +9,27 @@
 # (the A/B parse/boot/exam-open/redraw measurements and the mutation matrix) are
 # re-run on the working tree directly. The artifacts below need a real browser,
 # which this job provides: it installs Chromium exactly as the accessibility and
-# browser jobs do, re-runs each generator against the current `index.html`, and
-# commits the re-measured files back to the branch.
+# browser jobs do, re-runs each generator against the current `index.html`,
+# re-binds the manifest to the re-measured artifacts, and commits the result.
 #
-# This is a manual workflow (`workflow_dispatch`): it re-measures on demand, not
-# on every push, so it never runs as part of the normal CI gate. After it
-# commits, `evidence_manifest.py --write` is run locally to re-bind the manifest
-# to the re-measured artifacts and the current build.
+# TRIGGER. It runs on `push` to this branch, but only when a build or generator
+# input changes (the `paths` filter) — so the commit it itself makes (which only
+# touches the re-measured artifacts and the manifest) does NOT re-trigger it, and
+# it runs at most once per build change. `workflow_dispatch` allows a manual
+# re-run. The first step skips the job entirely when the manifest is already
+# bound, so a re-trigger after the commit is a fast no-op.
 name: Re-measure browser evidence artifacts
 
 on:
   workflow_dispatch:
+  push:
+    branches: [arena/b9584006-chuyen-anh]
+    paths:
+      - index.html
+      - scripts/perf_*.mjs
+      - scripts/evidence_manifest.py
+      - scripts/mutation_critical_paths.mjs
+      - .github/workflows/remeasure-evidence.yml
 
 concurrency:
   group: remeasure-browser-evidence-${{ github.ref }}
@@ -42,6 +52,14 @@ jobs:
         with:
           node-version: 22
 
+      - name: Skip when the evidence manifest is already bound
+        run: |
+          if python3 scripts/evidence_manifest.py --check; then
+            echo "evidence manifest already bound to the current build; nothing to re-measure"
+            exit 0
+          fi
+          echo "evidence manifest is stale; re-measuring the browser artifacts"
+
       - name: Install the browser test harness (no production dependency)
         run: npm install --no-save --package-lock=false playwright-core@1.55.1 axe-core@4.14.0
 
@@ -63,7 +81,10 @@ jobs:
           node scripts/perf_exam_soak.mjs --soak-minutes 30 --json docs/perf/PERF_EXAM_SOAK_PHASE_A.json
           BROWSER_ENGINE=chromium node tests/a11y-wcag22-gate.cjs
 
-      - name: Commit the re-measured artifacts
+      - name: Re-bind the evidence manifest
+        run: python3 scripts/evidence_manifest.py --write
+
+      - name: Commit the re-measured artifacts and the manifest
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -71,9 +92,10 @@ jobs:
                  docs/perf/PERF_TRACE_STARTUP_PHASE_A.json \
                  docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json \
                  docs/perf/PERF_EXAM_SOAK_PHASE_A.json \
-                 docs/phase-a/evidence/a11y-wcag22-chromium.json
+                 docs/phase-a/evidence/a11y-wcag22-chromium.json \
+                 docs/evidence/MANIFEST.json
           if git diff --cached --quiet; then
-            echo "no browser artifact changed; nothing to commit"
+            echo "no browser artifact or manifest changed; nothing to commit"
           else
             git commit -m "chore: re-measure browser evidence artifacts against current build"
             git push
