@@ -157,13 +157,17 @@ const MOVED_TO_CONTROLLERS = [
 // responsibilities move out, and it may grow only together with a reviewed change to this file.
 const CREATE_APP_FUNCTIONS = [
   'reloadLearnerStores', 'renderLearn', 'renderFlashcard', 'meaningsHidden', 'passiveGloss', 'passiveGlossSegment',
-  'redrawPreservingInput', 'setMeanings', 'applyInterface', 'setInterface', 'persist', 'updateStreak', 'toast',
+  'redrawPreservingInput', 'rerenderKeepingFocus', 'setMeanings', 'applyInterface', 'setInterface', 'persist', 'updateStreak', 'toast',
   'applyTheme', 'noteProgressChange', 'poolStats', 'stats', 'studyPoolIds', 'studyStats', 'wordsOnlyStudy', 'renderShell',
   'meaningSwitchMarkup', 'renderView', 'cefrEmptyMessage', 'studyConfigMarkup', 'prioritySummaryMarkup',
   'bindStudyConfig', 'setStudyScope', 'toggleFlagged', 'toggleFavorite', 'renderDashboard', 'renderSearch',
   'phraseCefrEmptyMessage', 'startPhrasePractice', 'currentPhrase', 'answerPhrase', 'nextPhrase', 'renderPhrases',
   'renderPhrasePractice', 'renderSettings'
 ];
+
+// `rerenderKeepingFocus` was added with PR #120 rather than moved into a controller: like
+// the `redrawPreservingInput` beside it, it is a redraw policy over `renderShell` and the
+// app root, and a controller would have to be handed both to do the same job.
 
 function declaredFunctions(source) {
   return [...source.matchAll(/^  (?:async )?function ([A-Za-z_$][\w$]*)\(/gm)].map(match => match[1]);

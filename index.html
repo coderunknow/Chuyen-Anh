@@ -17116,6 +17116,10 @@ export async function createApp(root) {
       
       
       
+      rerenderKeepingFocus,
+      
+      
+      
       dismissSignal(key) {
         if (!Object.hasOwn(signalDismissals, key) && !key) return false;
         
@@ -17199,27 +17203,7 @@ export async function createApp(root) {
     },
     actions: {
       renderShell,
-      
-      
-      
-      
-      
-      rerenderKeepingFocus(selector) {
-        const active = typeof document !== 'undefined' ? document.activeElement : null;
-        const focusedId = active && active.id && typeof CSS !== 'undefined' && CSS.escape
-          ? `#${CSS.escape(active.id)}` : null;
-        renderShell();
-        const content = root.querySelector('#content');
-        for (const candidate of [focusedId, selector]) {
-          if (!candidate) continue;
-          const node = root.querySelector(candidate);
-          if (node && typeof node.focus === 'function') {
-            node.focus({ preventScroll: true });
-            return;
-          }
-        }
-        if (content && typeof content.focus === 'function') content.focus({ preventScroll: true });
-      },
+      rerenderKeepingFocus,
       toast,
       setLanguage: value => presentationCtl.setLanguage(value),
       setTheme: value => presentationCtl.setThemeChoice(value),
@@ -17451,6 +17435,29 @@ export async function createApp(root) {
         onMeanings: mode => setMeanings(mode)
       }
     });
+  }
+
+  
+  
+  
+  
+  
+  
+  function rerenderKeepingFocus(selector) {
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    const focusedId = active && active.id && typeof CSS !== 'undefined' && CSS.escape
+      ? `#${CSS.escape(active.id)}` : null;
+    renderShell();
+    const content = root.querySelector('#content');
+    for (const candidate of [focusedId, selector]) {
+      if (!candidate) continue;
+      const node = root.querySelector(candidate);
+      if (node && typeof node.focus === 'function') {
+        node.focus({ preventScroll: true });
+        return;
+      }
+    }
+    if (content && typeof content.focus === 'function') content.focus({ preventScroll: true });
   }
 
   function meaningSwitchMarkup(prefix) {
