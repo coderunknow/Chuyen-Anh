@@ -760,6 +760,12 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Hiệu ứng ăn mừng': 'Celebration effects',
   'Bản đồ nhiệt học tập': 'Study activity heatmap',
   'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.': 'The per-day colour grid on the Overview page for recent weeks.',
+  'Điểm kinh nghiệm và cấp độ': 'Experience points and level',
+  'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.':
+    'The XP bar on the Overview page. Turning it off hides the number; points are still awarded and levels still rise.',
+  'Danh hiệu': 'Badges',
+  'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.':
+    'The earned and locked badge grid on the Overview page. Turning it off does not remove any badge you have earned.',
   'Danh sách từ yếu cần cải thiện': 'Weak-word spotlight',
   'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.': 'The five most-missed words shown on the Overview page.',
   'Không thể lưu tùy chọn này.': 'Could not save this option.',

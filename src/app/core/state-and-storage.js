@@ -11,7 +11,8 @@ export const PREVIOUS_APP_DEFINITION_PREFIX = 'Previous app definition (data/voc
 // new switch is therefore unusable until it appears here — which is what keeps the
 // whitelist in `sanitizePrefs`, the Settings markup and the view's gates from drifting
 // into three different lists of keys.
-export const COMPONENT_PREF_KEYS = Object.freeze(['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'celebrations']);
+export const COMPONENT_PREF_KEYS = Object.freeze(['panelSignals', 'panelActivity', 'panelWeakSpotlight',
+  'panelXp', 'panelBadges', 'celebrations']);
 
 export const STORAGE_KEYS = Object.freeze({
   progress: 'chuyen-anh.progress.v1',
@@ -46,6 +47,8 @@ export const DEFAULT_PREFS = Object.freeze({
   // default-off entry because the panel it gates does not exist before this release.
   panelSignals: false,
   panelActivity: true,
+  panelXp: true,
+  panelBadges: true,
   panelWeakSpotlight: true,
   celebrations: true
 });

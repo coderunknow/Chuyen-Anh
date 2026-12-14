@@ -2168,7 +2168,8 @@ export const PREVIOUS_APP_DEFINITION_PREFIX = 'Previous app definition (data/voc
 
 
 
-export const COMPONENT_PREF_KEYS = Object.freeze(['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'celebrations']);
+export const COMPONENT_PREF_KEYS = Object.freeze(['panelSignals', 'panelActivity', 'panelWeakSpotlight',
+  'panelXp', 'panelBadges', 'celebrations']);
 
 export const STORAGE_KEYS = Object.freeze({
   progress: 'chuyen-anh.progress.v1',
@@ -2203,6 +2204,8 @@ export const DEFAULT_PREFS = Object.freeze({
   
   panelSignals: false,
   panelActivity: true,
+  panelXp: true,
+  panelBadges: true,
   panelWeakSpotlight: true,
   celebrations: true
 });
@@ -3338,6 +3341,12 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Hiệu ứng ăn mừng': 'Celebration effects',
   'Bản đồ nhiệt học tập': 'Study activity heatmap',
   'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.': 'The per-day colour grid on the Overview page for recent weeks.',
+  'Điểm kinh nghiệm và cấp độ': 'Experience points and level',
+  'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.':
+    'The XP bar on the Overview page. Turning it off hides the number; points are still awarded and levels still rise.',
+  'Danh hiệu': 'Badges',
+  'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.':
+    'The earned and locked badge grid on the Overview page. Turning it off does not remove any badge you have earned.',
   'Danh sách từ yếu cần cải thiện': 'Weak-word spotlight',
   'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.': 'The five most-missed words shown on the Overview page.',
   'Không thể lưu tùy chọn này.': 'Could not save this option.',
@@ -8261,6 +8270,8 @@ export const PREF_TYPES = Object.freeze({
   panelSignals: booleanPref('panelSignals'),
   panelActivity: booleanPref('panelActivity'),
   panelWeakSpotlight: booleanPref('panelWeakSpotlight'),
+  panelXp: booleanPref('panelXp'),
+  panelBadges: booleanPref('panelBadges'),
   celebrations: booleanPref('celebrations')
 });
 
@@ -8411,7 +8422,7 @@ export function validateImportPayload(payload, validIds = null) {
   if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
     throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   }
-  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'celebrations', 'lookupCefrNarrow']) {
+  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelBadges', 'celebrations', 'lookupCefrNarrow']) {
     if (payload.prefs && Object.hasOwn(payload.prefs, key) && typeof payload.prefs[key] !== 'boolean') {
       throw new Error('Cài đặt chứa giá trị không hợp lệ.');
     }
@@ -15118,16 +15129,16 @@ export function createDashboardView({ state, data, format, actions }) {
       })()}
       ${prefs.panelActivity !== false ? renderActivityPanel(activity, state, format, esc) : ''}
       ${prefs.panelSignals ? renderSignalsPanel(signals) : ''}
-      <div class="two-col">
-        <section class="panel"><div class="panel-heading">Điểm kinh nghiệm</div><div class="panel-body xp-panel">
+      ${(prefs.panelXp !== false || prefs.panelBadges !== false) ? `<div class="two-col">
+        ${prefs.panelXp !== false ? `<section class="panel"><div class="panel-heading">Điểm kinh nghiệm</div><div class="panel-body xp-panel">
           <div class="xp-amount"><strong>${esc(xp)}</strong><span>XP · cấp ${esc(level.level)}</span></div>
           <div class="xp-track" role="progressbar" aria-valuenow="${esc(level.into)}" aria-valuemin="0" aria-valuemax="${esc(level.span)}" aria-label="Tiến độ tới cấp tiếp theo"><span style="width:${Math.round(level.into / level.span * 100)}%"></span></div>
           <p class="metric-hint">+${XP_RULES.correctFirstPass} XP mỗi câu đúng lần đầu · +${XP_RULES.wrongFirstPass} XP mỗi câu sai lần đầu · +${XP_RULES.completedSession} XP mỗi phiên hoàn tất. Lượt luyện lại và củng cố không tạo XP.</p>
-        </div></section>
-        <section class="panel"><div class="panel-heading">Huy hiệu</div><div class="panel-body badge-grid">
+        </div></section>` : ''}
+        ${prefs.panelBadges !== false ? `<section class="panel"><div class="panel-heading">Huy hiệu</div><div class="panel-body badge-grid">
           ${badges.map(badge => `<div class="badge ${badge.earned ? 'badge--earned' : 'badge--locked'}" title="${esc(badge.description)}"><strong>${esc(badge.label)}</strong><span>${esc(badge.description)}</span></div>`).join('')}
-        </div></section>
-      </div>
+        </div></section>` : ''}
+      </div>` : ''}
       ${weakSpotlight}
       <div class="two-col">
         <section class="panel"><div class="section-header"><h2 class="section-title">Phân bố trạng thái</h2><span style="color:var(--muted);font-size:.73rem">${esc(currentStats.learned)} đã học</span></div><div class="panel-body"><div class="bar" role="img" aria-label="${esc(distributionLabel)}">${Object.keys(colors).map(state => `<i aria-hidden="true" style="flex:${Math.max(.001, currentStats[state] / totalForBar)};background:${colors[state]}" title="${esc(format.stateLabel(state))}: ${esc(currentStats[state])}"></i>`).join('')}</div><div class="legend">${Object.keys(colors).map(state => `<span><i aria-hidden="true" style="background:${colors[state]}"></i>${esc(format.stateLabel(state))} · ${esc(currentStats[state])}</span>`).join('')}</div></div></section>
@@ -15467,7 +15478,9 @@ const COMPONENT_SWITCH_ROWS = Object.freeze([
   ['panelSignals', '#signals-setting'],
   ['celebrations', '#celebrations-setting'],
   ['panelActivity', '#activity-setting'],
-  ['panelWeakSpotlight', '#weak-spotlight-setting']
+  ['panelWeakSpotlight', '#weak-spotlight-setting'],
+  ['panelXp', '#xp-setting'],
+  ['panelBadges', '#badges-setting']
 ]);
 
 export function createSettingsView({ live, data, format, actions }) {
@@ -15512,6 +15525,8 @@ export function createSettingsView({ live, data, format, actions }) {
         ${switchRow('celebrations-setting', 'celebrations-label', 'celebrations-help', 'Hiệu ứng ăn mừng', 'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.', prefs.celebrations !== false)}
         ${switchRow('activity-setting', 'activity-label', 'activity-help', 'Bản đồ nhiệt học tập', 'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.', prefs.panelActivity !== false)}
         ${switchRow('weak-spotlight-setting', 'weak-spotlight-label', 'weak-spotlight-help', 'Danh sách từ yếu cần cải thiện', 'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.', prefs.panelWeakSpotlight !== false)}
+        ${switchRow('xp-setting', 'xp-label', 'xp-help', 'Điểm kinh nghiệm và cấp độ', 'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.', prefs.panelXp !== false)}
+        ${switchRow('badges-setting', 'badges-label', 'badges-help', 'Danh hiệu', 'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.', prefs.panelBadges !== false)}
       </div></section>
       <section class="panel"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
         <p class="settings-copy">Cấu hình này được dùng cho “Phiên ưu tiên” trên trang Học và được giữ sau khi tải lại.</p>

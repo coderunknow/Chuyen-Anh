@@ -28,6 +28,8 @@ export const PREF_TYPES = Object.freeze({
   panelSignals: booleanPref('panelSignals'),
   panelActivity: booleanPref('panelActivity'),
   panelWeakSpotlight: booleanPref('panelWeakSpotlight'),
+  panelXp: booleanPref('panelXp'),
+  panelBadges: booleanPref('panelBadges'),
   celebrations: booleanPref('celebrations')
 });
 
@@ -178,7 +180,7 @@ export function validateImportPayload(payload, validIds = null) {
   if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
     throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   }
-  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'celebrations', 'lookupCefrNarrow']) {
+  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelBadges', 'celebrations', 'lookupCefrNarrow']) {
     if (payload.prefs && Object.hasOwn(payload.prefs, key) && typeof payload.prefs[key] !== 'boolean') {
       throw new Error('Cài đặt chứa giá trị không hợp lệ.');
     }

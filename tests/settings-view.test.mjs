@@ -286,10 +286,12 @@ test('markup: sections render in the documented order with their headings', () =
 // visually on after a failed write would lie to the learner).
 test('display options: each switch reflects the stored preference and writes only its own key', () => {
   const { container, calls } = render({
-    state: { prefs: { panelSignals: true, panelActivity: false, panelWeakSpotlight: true, celebrations: false } }
+    state: { prefs: { panelSignals: true, panelActivity: false, panelWeakSpotlight: true, celebrations: false,
+      panelXp: true, panelBadges: false } }
   });
   const expected = { '#signals-setting': ['panelSignals', true], '#activity-setting': ['panelActivity', false],
-    '#weak-spotlight-setting': ['panelWeakSpotlight', true], '#celebrations-setting': ['celebrations', false] };
+    '#weak-spotlight-setting': ['panelWeakSpotlight', true], '#celebrations-setting': ['celebrations', false],
+    '#xp-setting': ['panelXp', true], '#badges-setting': ['panelBadges', false] };
   for (const [selector, [key, checked]] of Object.entries(expected)) {
     const box = container.querySelector(selector);
     assert.ok(box, `${selector} renders`);
@@ -302,7 +304,8 @@ test('display options: each switch reflects the stored preference and writes onl
   assert.equal(callsNamed(calls, 'renderShell').length, 0, 'a switch must not use the plain redraw');
   assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus'),
     [['rerenderKeepingFocus', '#signals-setting'], ['rerenderKeepingFocus', '#activity-setting'],
-     ['rerenderKeepingFocus', '#weak-spotlight-setting'], ['rerenderKeepingFocus', '#celebrations-setting']],
+     ['rerenderKeepingFocus', '#weak-spotlight-setting'], ['rerenderKeepingFocus', '#celebrations-setting'],
+     ['rerenderKeepingFocus', '#xp-setting'], ['rerenderKeepingFocus', '#badges-setting']],
     'each accepted write redraws and names the control that must keep focus');
 });
 
@@ -311,6 +314,8 @@ test('display options: each switch reflects the stored preference and writes onl
 test('display options: a profile written before the switches existed renders their defaults', () => {
   const { container } = render({ state: { prefs: { sessionSize: 20 } } });
   assert.equal(container.querySelector('#signals-setting').checked, false, 'the signal panel is opt-in');
+  assert.equal(container.querySelector('#xp-setting').checked, true, 'XP was already on screen; hiding it by default would take it away');
+  assert.equal(container.querySelector('#badges-setting').checked, true, 'same for the badge grid');
   assert.equal(container.querySelector('#activity-setting').checked, true);
   assert.equal(container.querySelector('#weak-spotlight-setting').checked, true);
   assert.equal(container.querySelector('#celebrations-setting').checked, true);
@@ -332,7 +337,8 @@ test('display options: every switch is announced and described to assistive tech
   const { container } = render();
   const html = container.innerHTML;
   for (const [box, stem] of [['signals-setting', 'signals'], ['celebrations-setting', 'celebrations'],
-    ['activity-setting', 'activity'], ['weak-spotlight-setting', 'weak-spotlight']]) {
+    ['activity-setting', 'activity'], ['weak-spotlight-setting', 'weak-spotlight'],
+    ['xp-setting', 'xp'], ['badges-setting', 'badges']]) {
     assert.match(html, new RegExp(`id="${box}"[^>]*aria-labelledby="${stem}-label"[^>]*aria-describedby="${stem}-help"`),
       `${box} must name its label and its help text`);
     assert.ok(html.includes(`id="${stem}-label"`), `${stem}-label exists for the reference above`);

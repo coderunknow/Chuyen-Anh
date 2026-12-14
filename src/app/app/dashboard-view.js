@@ -206,16 +206,16 @@ export function createDashboardView({ state, data, format, actions }) {
       })()}
       ${prefs.panelActivity !== false ? renderActivityPanel(activity, state, format, esc) : ''}
       ${prefs.panelSignals ? renderSignalsPanel(signals) : ''}
-      <div class="two-col">
-        <section class="panel"><div class="panel-heading">Điểm kinh nghiệm</div><div class="panel-body xp-panel">
+      ${(prefs.panelXp !== false || prefs.panelBadges !== false) ? `<div class="two-col">
+        ${prefs.panelXp !== false ? `<section class="panel"><div class="panel-heading">Điểm kinh nghiệm</div><div class="panel-body xp-panel">
           <div class="xp-amount"><strong>${esc(xp)}</strong><span>XP · cấp ${esc(level.level)}</span></div>
           <div class="xp-track" role="progressbar" aria-valuenow="${esc(level.into)}" aria-valuemin="0" aria-valuemax="${esc(level.span)}" aria-label="Tiến độ tới cấp tiếp theo"><span style="width:${Math.round(level.into / level.span * 100)}%"></span></div>
           <p class="metric-hint">+${XP_RULES.correctFirstPass} XP mỗi câu đúng lần đầu · +${XP_RULES.wrongFirstPass} XP mỗi câu sai lần đầu · +${XP_RULES.completedSession} XP mỗi phiên hoàn tất. Lượt luyện lại và củng cố không tạo XP.</p>
-        </div></section>
-        <section class="panel"><div class="panel-heading">Huy hiệu</div><div class="panel-body badge-grid">
+        </div></section>` : ''}
+        ${prefs.panelBadges !== false ? `<section class="panel"><div class="panel-heading">Huy hiệu</div><div class="panel-body badge-grid">
           ${badges.map(badge => `<div class="badge ${badge.earned ? 'badge--earned' : 'badge--locked'}" title="${esc(badge.description)}"><strong>${esc(badge.label)}</strong><span>${esc(badge.description)}</span></div>`).join('')}
-        </div></section>
-      </div>
+        </div></section>` : ''}
+      </div>` : ''}
       ${weakSpotlight}
       <div class="two-col">
         <section class="panel"><div class="section-header"><h2 class="section-title">Phân bố trạng thái</h2><span style="color:var(--muted);font-size:.73rem">${esc(currentStats.learned)} đã học</span></div><div class="panel-body"><div class="bar" role="img" aria-label="${esc(distributionLabel)}">${Object.keys(colors).map(state => `<i aria-hidden="true" style="flex:${Math.max(.001, currentStats[state] / totalForBar)};background:${colors[state]}" title="${esc(format.stateLabel(state))}: ${esc(currentStats[state])}"></i>`).join('')}</div><div class="legend">${Object.keys(colors).map(state => `<span><i aria-hidden="true" style="background:${colors[state]}"></i>${esc(format.stateLabel(state))} · ${esc(currentStats[state])}</span>`).join('')}</div></div></section>

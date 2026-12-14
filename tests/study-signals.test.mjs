@@ -478,12 +478,31 @@ test('render: the dashboard obeys each switch and binds the dismiss button', asy
   const noWeak = render({ ...DEFAULT_PREFS, panelSignals: true, panelWeakSpotlight: false });
   assert.ok(!noWeak.html.includes('weak-spotlight'), 'the weak spotlight is hidden');
   assert.match(noWeak.html, /heat-grid/, 'and the heatmap is still there');
+  // XP and badges are separate switches: hiding the level bar must not hide the badge grid.
+  const noXp = render({ ...DEFAULT_PREFS, panelSignals: true, panelXp: false });
+  assert.ok(!noXp.html.includes('xp-panel'), 'the XP panel is hidden');
+  assert.match(noXp.html, /badge-grid/, 'the badges remain, because their switch was not touched');
+  const noBadges = render({ ...DEFAULT_PREFS, panelSignals: true, panelBadges: false });
+  assert.ok(!noBadges.html.includes('badge-grid'), 'the badge grid is hidden');
+  assert.match(noBadges.html, /xp-panel/, 'and the XP bar remains');
+  const rewardsOff = render({ ...DEFAULT_PREFS, panelXp: false, panelBadges: false });
+  assert.ok(!rewardsOff.html.includes('xp-panel') && !rewardsOff.html.includes('badge-grid'));
+  assert.ok(!rewardsOff.html.includes('<div class="two-col">\n        \n        '),
+    'an emptied reward row must not leave an empty two-column wrapper behind');
+
   const everythingOff = render({ ...DEFAULT_PREFS, panelSignals: false, panelActivity: false,
-    panelWeakSpotlight: false });
-  for (const marker of ['heat-grid', 'weak-spotlight', 'Tín hiệu học tập']) {
+    panelWeakSpotlight: false, panelXp: false, panelBadges: false });
+  for (const marker of ['heat-grid', 'weak-spotlight', 'Tín hiệu học tập', 'xp-panel', 'badge-grid']) {
     assert.ok(!everythingOff.html.includes(marker), `${marker} is off`);
   }
-  assert.match(everythingOff.html, /Điểm kinh nghiệm/, 'the metrics that are not switchable remain');
+  // What the switches do NOT cover: the five metric cards, the state distribution and the
+  // session history are the record itself, not gamification or personalisation, so there is
+  // no switch that could make a learner's own data disappear from their overview.
+  assert.match(everythingOff.html, /metric-grid/, 'the metric cards are not switchable and remain');
+  assert.match(everythingOff.html, /Phân bố trạng thái/, 'the state distribution remains');
+  assert.match(everythingOff.html, /Lịch sử phiên học/, 'the session history remains');
+  assert.ok(!everythingOff.html.includes('Điểm kinh nghiệm'),
+    'XP is switchable now, so it must be gone when its own switch is off');
 });
 
 test('render: a dismissal returns focus to the row that took its place', async () => {
@@ -595,7 +614,9 @@ test('wiring: the switch key list, the Settings rows and the view gates cannot d
   const list = core.match(/export const COMPONENT_PREF_KEYS = Object\.freeze\(\[([^\]]*)\]\);/);
   assert.ok(list, 'the component switch keys must be declared once, next to the defaults');
   const declared = list[1].match(/'[a-zA-Z]+'/g).map(value => value.replace(/'/g, ''));
-  assert.deepEqual(declared.slice().sort(), ['celebrations', 'panelActivity', 'panelSignals', 'panelWeakSpotlight'],
+  assert.deepEqual(declared.slice().sort(),
+    ['badges', 'celebrations', 'panelActivity', 'panelBadges', 'panelSignals', 'panelWeakSpotlight', 'panelXp']
+      .filter(key => key !== 'badges'),
     'the switch set is a deliberate list; adding to it must show up here');
   for (const key of declared) assert.ok(Object.hasOwn(DEFAULT_PREFS, key), `${key} needs a default`);
   assert.deepEqual(Object.keys(PREF_TYPES).sort(), Object.keys(DEFAULT_PREFS).sort(),
@@ -616,7 +637,7 @@ test('wiring: the switch key list, the Settings rows and the view gates cannot d
   }
 
   // And the view has to read the switch it claims to honour.
-  for (const key of ['panelActivity', 'panelWeakSpotlight']) {
+  for (const key of ['panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelBadges']) {
     assert.ok(dashboard.includes(`prefs.${key} !== false`), `dashboard-view must gate ${key}`);
   }
   assert.ok(dashboard.includes('prefs.panelSignals'), 'dashboard-view must gate panelSignals');
