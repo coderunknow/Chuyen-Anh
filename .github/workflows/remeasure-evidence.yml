@@ -63,6 +63,17 @@ jobs:
       - name: Install the browser test harness (no production dependency)
         run: npm install --no-save --package-lock=false playwright-core@1.55.1 axe-core@4.14.0
 
+      # Restore the shared Playwright browser cache (the same key the accessibility
+      # and browser jobs use), so the Chromium binary is reused rather than
+      # re-downloaded on every run. The install below is the one step that
+      # depends on a network nobody here controls; a cached browser makes it
+      # fast and removes the download as a failure mode.
+      - name: Restore Playwright browser cache (chromium)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.55.1-${{ runner.os }}-chromium
+
       - name: Install Chromium for Playwright
         timeout-minutes: 10
         env:
