@@ -37,7 +37,11 @@ concurrency:
 
 jobs:
   remeasure:
-    runs-on: ubuntu-latest
+    # Pin ubuntu-24.04, not ubuntu-latest: Playwright 1.55.1 only registers
+    # ubuntu20.04..24.04, and ubuntu-latest now resolves to 26.04, which the
+    # install rejects ("Playwright does not support chromium on ubuntu26.04-x64").
+    # The accessibility and browser jobs pin the same runner for the same reason.
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
       contents: write
