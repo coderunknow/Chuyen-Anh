@@ -428,7 +428,9 @@ test('render: the dashboard obeys each switch and binds the dismiss button', asy
   const calls = [];
   const view = createDashboardView({
     state, data, format: { escapeHtml, formatCount: value => String(value), formatDate: () => '', stateLabel: () => '', sessionModeLabel: () => '', passiveGlossSegment: () => '' },
-    actions: { startSession: () => {}, renderShell: () => calls.push('render'), dismissSignal: key => calls.push(`dismiss:${key}`) }
+    actions: { startSession: () => {}, renderShell: () => calls.push('render'),
+      rerenderKeepingFocus: selector => calls.push(`focus:${selector}`),
+      dismissSignal: key => calls.push(`dismiss:${key}`) }
   });
 
   const render = prefs => {
@@ -459,9 +461,15 @@ test('render: the dashboard obeys each switch and binds the dismiss button', asy
   assert.match(out.html, /Tín hiệu học tập/);
   assert.match(out.html, /Ambiguous/);
   assert.match(out.html, /data-signal-dismiss="recurringMiss:a"/);
+  // CodeRabbit (PR #120): the redraw used to throw focus at `#content`, so a keyboard
+  // learner lost their place the moment they used one of their own controls.
+  assert.match(out.html, /id="signal-dismiss-0" data-signal-dismiss="recurringMiss:a"/,
+    'each dismiss control has an address focus can be returned to');
+  assert.match(out.html, /<div class="panel-heading" id="signals-heading" tabindex="-1">/,
+    'the panel heading is focusable as the fallback when the list empties');
   out.bindings.click({});
-  assert.deepEqual(calls.slice(-2), ['dismiss:recurringMiss:a', 'render'],
-    'the button dismisses the row it was drawn for, then redraws');
+  assert.deepEqual(calls.slice(-2), ['dismiss:recurringMiss:a', 'focus:#signals-heading'],
+    'the button dismisses its own row and returns focus to the heading: it was the last row');
 
   // The other two switches gate their own blocks and nothing else.
   const noActivity = render({ ...DEFAULT_PREFS, panelSignals: true, panelActivity: false });
@@ -476,6 +484,53 @@ test('render: the dashboard obeys each switch and binds the dismiss button', asy
     assert.ok(!everythingOff.html.includes(marker), `${marker} is off`);
   }
   assert.match(everythingOff.html, /Điểm kinh nghiệm/, 'the metrics that are not switchable remain');
+});
+
+test('render: a dismissal returns focus to the row that took its place', async () => {
+  // The panel is positional: hiding row 1 of 2 promotes row 2 into position 1, so focus
+  // must follow the POSITION, not the dismissed word — otherwise a learner tabbing
+  // through a list of five lands above the rows they have not yet seen.
+  const { createDashboardView } = await import(url('app/dashboard-view.js'));
+  const { escapeHtml } = await import(url('core/state-and-storage.js'));
+  const shown = [
+    { id: 'a', kind: 'recurringMiss', word: 'Ambiguous', evidence: 'Đã sai 2 lần.', label: 'Sai nhiều lần', dismissKey: 'recurringMiss:a' },
+    { id: 'b', kind: 'overdue', word: 'Reluctant', evidence: 'Quá hạn 4 ngày.', label: 'Đến hạn', dismissKey: 'overdue:b' }
+  ];
+  const state = { progress: {}, history: [], streak: { current: 0, longest: 0, lastDate: null },
+    seenBadges: new Set(), studyConfig: { dailyGoal: 0 }, language: 'vi',
+    prefs: { ...DEFAULT_PREFS, panelSignals: true } };
+  const calls = [];
+  const data = {
+    deck: [{ id: 'a', word: 'Ambiguous', meaning: 'mơ hồ' }, { id: 'b', word: 'Reluctant', meaning: 'miễn cưỡng' }],
+    studyStats: () => ({}), lifetimeStats: () => ({}), studyPoolIds: () => new Set(['a', 'b']),
+    dailyGoalProgress: () => ({ active: false, ratio: 0, studied: 0, target: 0 }),
+    dueForecast: () => ({ today: 0, tomorrow: 0, week: 0 }),
+    studyActivity: () => ({ heatmap: { weeks: [] }, summary: { activeDays: 0, currentStreak: 0, best: 0 } }),
+    studySignals: () => shown
+  };
+  const view = createDashboardView({
+    state, data,
+    format: { escapeHtml, formatCount: value => String(value), formatDate: () => '', stateLabel: () => '',
+      sessionModeLabel: () => '', passiveGlossSegment: () => '' },
+    actions: { startSession: () => {}, renderShell: () => calls.push('render'),
+      rerenderKeepingFocus: selector => calls.push(`focus:${selector}`),
+      dismissSignal: key => calls.push(`dismiss:${key}`) }
+  });
+  const buttons = shown.map((signal, index) => ({
+    id: `signal-dismiss-${index}`, dataset: { signalDismiss: signal.dismissKey }, handler: null,
+    addEventListener(type, fn) { if (type === 'click') this.handler = fn; }
+  }));
+  const container = { innerHTML: '', querySelectorAll: selector => (selector === '[data-signal-dismiss]' ? buttons : []) };
+  view.renderDashboard(container);
+  assert.equal(buttons.filter(button => button.handler).length, 2, 'every row binds its own dismissal');
+
+  buttons[0].handler({});
+  assert.deepEqual(calls.slice(-2), ['dismiss:recurringMiss:a', 'focus:#signal-dismiss-0'],
+    'the surviving row moved up to position 0, and focus moves with it');
+  calls.length = 0;
+  buttons[1].handler({});
+  assert.deepEqual(calls.slice(-2), ['dismiss:overdue:b', 'focus:#signal-dismiss-0'],
+    'dismissing the last row of a pair lands on the row above, not on nothing');
 });
 
 test('render: an empty signal list explains itself instead of showing a blank panel', async () => {

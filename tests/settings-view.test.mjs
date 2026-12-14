@@ -195,6 +195,7 @@ function fixture(overrides = {}) {
   const spy = (name, impl = () => undefined) => (...args) => { calls.push([name, ...args]); return impl(...args); };
   const actions = {
     renderShell: spy('renderShell'),
+    rerenderKeepingFocus: spy('rerenderKeepingFocus'),
     toast: spy('toast'),
     setLanguage: spy('setLanguage', () => true),
     setTheme: spy('setTheme', () => true),
@@ -298,7 +299,11 @@ test('display options: each switch reflects the stored preference and writes onl
     assert.deepEqual(callsNamed(calls, 'setPreference').slice(-1), [['setPreference', key, !checked]],
       `${key} is written by name, not by position`);
   }
-  assert.equal(callsNamed(calls, 'renderShell').length, 4, 'a accepted write redraws the shell once per switch');
+  assert.equal(callsNamed(calls, 'renderShell').length, 0, 'a switch must not use the plain redraw');
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus'),
+    [['rerenderKeepingFocus', '#signals-setting'], ['rerenderKeepingFocus', '#activity-setting'],
+     ['rerenderKeepingFocus', '#weak-spotlight-setting'], ['rerenderKeepingFocus', '#celebrations-setting']],
+    'each accepted write redraws and names the control that must keep focus');
 });
 
 // Absent preferences must render the shipped defaults, not "all off": a learner who
@@ -320,6 +325,7 @@ test('display options: a refused write rolls the switch back and says so', () =>
   assert.deepEqual(callsNamed(calls, 'toast').map(entry => [entry[1], entry[2]]),
     [['Không thể lưu tùy chọn này.', 'error']], 'the failed write is reported, not swallowed');
   assert.equal(callsNamed(calls, 'renderShell').length, 0, 'a failed write does not redraw');
+  assert.equal(callsNamed(calls, 'rerenderKeepingFocus').length, 0, 'nor moves focus anywhere');
 });
 
 test('display options: every switch is announced and described to assistive technology', () => {

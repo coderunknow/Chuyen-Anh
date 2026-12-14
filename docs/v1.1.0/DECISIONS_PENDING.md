@@ -455,6 +455,32 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 - **Implementation:** CQ-02 logs every deletion with its source and can revert it. No deletion is made without the log.
 - **Blocks:** nothing beyond CQ-02 execution.
 
+## DP-33 — Focus restoration on in-place redraws (OPEN, raised by review of PR #120, 2026-12-14)
+
+- **Finding.** `renderView()` ends by focusing `#content`, which is correct when the learner
+  changes view and wrong when they only flip a control: the element they were holding is
+  replaced and focus jumps to the top of the page. CodeRabbit reported it for the four
+  component switches and the signal dismiss button (`index.html` sites); both are new in this
+  branch and both are fixed.
+- **What is fixed here.** One action, `rerenderKeepingFocus(selector)` in `src/app/app/main.js`:
+  capture the focused control by id, redraw, restore that control; if it is gone (a dismissed
+  row) restore the caller's fallback, else `#content`. The switches name themselves; a dismissal
+  names the row that promoted into its position, or `#signals-heading` (which gained
+  `tabindex="-1"`) when the list empties. Two tests in `tests/study-signals.test.mjs` and one in
+  `tests/settings-view.test.mjs` pin the choice of focus target; the focus *mechanics* are
+  exercised only by the hosted browser matrix, since the Node suites use DOM shims.
+- **What is NOT changed, and why it is a decision.** The same defect exists on the controls that
+  shipped before this branch: `#theme-setting`, `#size-setting`, `#channel-setting`, `#keys-setting`,
+  the unflag buttons and the study-config controls each call `actions.renderShell()` and lose
+  focus. The language control already restores focus (`settings-view.js:136`), which shows the
+  pattern was intended to be general. Converting the rest is a mechanical, low-risk sweep, but it
+  touches interaction paths this PR has no tests for, and PR #120 is already large. **Owner
+  choice: (A) accept a follow-up PR that migrates every in-place settings control to
+  `rerenderKeepingFocus` and adds a keyboard scenario for each to `browser-learning.cjs`; or
+  (B) leave them and record the accessibility defect.** Recommendation: A, before v1.1.0-beta1,
+  because a keyboard learner currently loses their place in Settings on every change.
+- **Blocks:** nothing in this PR. Blocks the "E1 is complete" claim in the roadmap if left as B.
+
 ---
 
 ## Decision log (summary)

@@ -106,6 +106,14 @@ matters.
   extracts from the workflow and asserts it echoes the token — a text match on `%s` could
   never have seen this. A dispatched `base_ref: main` also had no local `main` to name, so
   the A/B baseline silently became `HEAD^1`; the step resolves the fetched commit instead.
+- **A keyboard learner used to lose their place the moment they used one of the new
+  controls** (CodeRabbit, PR #120). Flipping a component switch, or hiding a signal, redraws
+  the view — and the redraw puts focus on the top of the page, so the control they had just
+  operated vanished from the tab order. There is now one `rerenderKeepingFocus` action: each
+  switch names itself, and a dismissal returns focus to the row that took its place, or to the
+  panel heading when the list empties. The same defect exists on settings controls that shipped
+  before this branch (`#theme-setting`, `#size-setting`, `#channel-setting`, the unflag buttons);
+  that sweep is recorded as DP-33 rather than folded into this release.
 - **One list of switch keys, not three.** The switchable set existed as a UI list, a
   validation regex in the domain module, and a type table, joined by nothing; there is now
   one list in the storage module that Settings renders and the action layer validates, and

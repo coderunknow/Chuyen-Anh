@@ -2834,3 +2834,16 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     gate passes. The earlier "did not finish" line in this log was true of a resource-starved
     attempt, and it stayed in the docs until a clean run replaced it — writing the claim first
     and the result later is the order that keeps a report honest.
+14. **Focus is part of the interface, and a DOM shim cannot see it.** CodeRabbit's third
+    finding — a switch or a dismissal redrawing the view and moving focus to `#content` — passed
+    every unit test I had, because the Node suites assert against markup and recorded calls, and
+    `renderView()`'s `content.focus()` is in a different module from the handler that triggers it.
+    The fix is a single `rerenderKeepingFocus(selector)` action (capture by id, redraw, restore,
+    then fall back to the caller's target, then to `#content`), used by the four switches and by
+    the dismiss binding, with `#signals-heading` given `tabindex="-1"` so an emptied list still
+    has a landing point. Two lessons kept: (a) the pre-existing settings controls have the same
+    defect, and converting them is now DP-33 instead of a silent omission, because the language
+    control at `settings-view.js:136` proves the pattern was always meant to be general; (b) what
+    the unit tests can pin is the *choice of focus target*, which is the decision — the mechanics
+    belong to the hosted browser matrix, and the report says so rather than claiming a keyboard
+    test that does not exist.

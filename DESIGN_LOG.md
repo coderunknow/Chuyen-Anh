@@ -3505,3 +3505,10 @@ The node-parse A/B against the frozen baseline `dde95a9` reported the branch **3
   table, once as a UI list) drifts; `COMPONENT_PREF_KEYS` / `COMPONENT_SWITCH_ROWS` make
   the switchable set a single definition that `main.js`, Settings and the tests all read.
 
+* **Focus restoration is a per-action contract.** A redraw has two very different meanings
+  — "the learner went somewhere else" and "the learner changed something here" — and the view
+  layer cannot tell them apart, because both arrive as `renderShell()`. So the distinction is
+  made at the call site: navigation keeps the jump to `#content`, in-place changes opt into
+  `rerenderKeepingFocus(selector)`. A generic "always preserve focus" rule would have broken
+  the intended behaviour of navigation, and a rule buried in `renderView()` could not know
+  what to focus when the dismissed element no longer exists.

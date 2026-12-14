@@ -517,6 +517,27 @@ export async function createApp(root) {
     },
     actions: {
       renderShell,
+      // An in-place redraw used to move focus to `#content`, which is right when the
+      // learner changes VIEW and wrong when they flip a switch: the control they are
+      // holding vanished from the tab order the moment they used it (CodeRabbit,
+      // PR #120). Redraw, then put focus back on the control that survives, on the
+      // caller's fallback, or on `#content` when neither exists (a dismissed last row).
+      rerenderKeepingFocus(selector) {
+        const active = typeof document !== 'undefined' ? document.activeElement : null;
+        const focusedId = active && active.id && typeof CSS !== 'undefined' && CSS.escape
+          ? `#${CSS.escape(active.id)}` : null;
+        renderShell();
+        const content = root.querySelector('#content');
+        for (const candidate of [focusedId, selector]) {
+          if (!candidate) continue;
+          const node = root.querySelector(candidate);
+          if (node && typeof node.focus === 'function') {
+            node.focus({ preventScroll: true });
+            return;
+          }
+        }
+        if (content && typeof content.focus === 'function') content.focus({ preventScroll: true });
+      },
       toast,
       setLanguage: value => presentationCtl.setLanguage(value),
       setTheme: value => presentationCtl.setThemeChoice(value),

@@ -148,7 +148,9 @@ export function createSettingsView({ live, data, format, actions }) {
           actions.toast('Không thể lưu tùy chọn này.', 'error');
           return;
         }
-        actions.renderShell();
+        // The switch itself is the focus target: turning the panel off must not throw a
+        // keyboard learner to the top of the page while four switches remain on screen.
+        actions.rerenderKeepingFocus(selector);
       });
     }
     actions.bindStudyConfig(container, { prefix: 'settings' });

@@ -100,17 +100,17 @@ export function createDashboardView({ state, data, format, actions }) {
   function renderSignalsPanel(signals) {
     const en = state.language === 'en';
     if (!signals.length) {
-      return `<section class="panel"><div class="panel-heading">${translateUiText('Tín hiệu học tập', state.language)}</div><div class="panel-body">
+      return `<section class="panel"><div class="panel-heading" id="signals-heading" tabindex="-1">${translateUiText('Tín hiệu học tập', state.language)}</div><div class="panel-body">
         <div class="empty" role="status"><strong>${translateUiText('Chưa có tín hiệu nào', state.language)}</strong>${translateUiText('Cần ít nhất vài lượt chấm để ứng dụng nhận ra một pattern đáng nói tới.', state.language)}</div>
       </div></section>`;
     }
-    const rows = signals.map(signal => `<div class="signal-row">
+    const rows = signals.map((signal, index) => `<div class="signal-row">
         <span class="signal-copy"><b>${esc(signal.word)}</b>
           <span class="signal-kind signal-kind--${esc(signal.kind)}">${esc(signal.label)}</span>
           <small class="signal-evidence">${esc(signal.evidence)}</small></span>
-        <button class="btn small" data-signal-dismiss="${esc(signal.dismissKey)}">${translateUiText('Ẩn gợi ý này', state.language)}</button>
+        <button class="btn small" id="signal-dismiss-${index}" data-signal-dismiss="${esc(signal.dismissKey)}">${translateUiText('Ẩn gợi ý này', state.language)}</button>
       </div>`).join('');
-    return `<section class="panel"><div class="panel-heading">${translateUiText('Tín hiệu học tập', state.language)}</div><div class="panel-body signal-panel">
+    return `<section class="panel"><div class="panel-heading" id="signals-heading" tabindex="-1">${translateUiText('Tín hiệu học tập', state.language)}</div><div class="panel-body signal-panel">
       ${rows}
       <p class="metric-hint">${translateUiText('Mỗi dòng là một con số đã ghi lại, không phải dự đoán. Ẩn chỉ ẩn đúng bằng chứng đó; nếu số liệu thay đổi, gợi ý quay lại.', state.language)}</p>
     </div></section>`;
@@ -222,9 +222,18 @@ export function createDashboardView({ state, data, format, actions }) {
         <section class="panel"><div class="section-header"><h2 class="section-title">Lịch sử phiên học</h2><span style="color:var(--muted);font-size:.73rem">${state.history.length} phiên</span></div><div class="history">${recent.length ? recent.map(item => `<div class="history-row"><div><b>${esc(modeText(item.mode))}</b><small>${format.formatDate(item.date, state.language)} · ${esc(item.total)} thẻ</small></div><strong>${esc(item.accuracy)}%</strong></div>`).join('') : '<div class="empty" style="padding:20px;border:0">Chưa có phiên học.</div>'}</div></section>
       </div>`;
     container.querySelectorAll('[data-session="weak"]').forEach(button => button.addEventListener('click', () => actions.startSession('weak')));
-    container.querySelectorAll('[data-signal-dismiss]').forEach(button => button.addEventListener('click', () => {
+    // Hiding a row removes the control the learner is standing on, so the redraw has to
+    // say where focus goes next: the row that slid into this position, or the panel
+    // heading when the dismissed row was the last one. Leaving it on `#content` strands
+    // a keyboard learner at the top of the dashboard mid-list.
+    const dismissButtons = [...container.querySelectorAll('[data-signal-dismiss]')];
+    dismissButtons.forEach((button, index) => button.addEventListener('click', () => {
+      const remaining = dismissButtons.length - 1;
+      const fallback = remaining > 0
+        ? `#signal-dismiss-${Math.min(index, remaining - 1)}`
+        : '#signals-heading';
       actions.dismissSignal(button.dataset.signalDismiss);
-      actions.renderShell();
+      actions.rerenderKeepingFocus(fallback);
     }));
   }
   return { renderDashboard };
