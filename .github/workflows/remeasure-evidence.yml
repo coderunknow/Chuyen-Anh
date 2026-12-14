@@ -97,14 +97,27 @@ jobs:
           A11Y_REPORT_DIR: docs/phase-a/evidence
         run: |
           set -o pipefail
+          : > "${{ runner.temp }}/measure.log"
           # Each generator writes its canonical artifact path. The a11y gate
           # resolves the Chromium executable from playwright-core and writes
-          # a11y-wcag22-chromium.json into A11Y_REPORT_DIR.
-          node scripts/perf_protocol.mjs --runs 10 --json docs/perf/PERF_BASELINE_PHASE_A.json
-          node scripts/perf_trace_startup.mjs --runs 10 --json docs/perf/PERF_TRACE_STARTUP_PHASE_A.json
-          node scripts/perf_interaction_latency.mjs --runs 10 --json docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json
-          node scripts/perf_exam_soak.mjs --soak-minutes 30 --json docs/perf/PERF_EXAM_SOAK_PHASE_A.json
-          BROWSER_ENGINE=chromium node tests/a11y-wcag22-gate.cjs
+          # a11y-wcag22-chromium.json into A11Y_REPORT_DIR. Output is captured
+          # to a log so a failure is readable from the uploaded artifact.
+          node scripts/perf_protocol.mjs --runs 10 --json docs/perf/PERF_BASELINE_PHASE_A.json >> "${{ runner.temp }}/measure.log" 2>&1
+          node scripts/perf_trace_startup.mjs --runs 10 --json docs/perf/PERF_TRACE_STARTUP_PHASE_A.json >> "${{ runner.temp }}/measure.log" 2>&1
+          node scripts/perf_interaction_latency.mjs --runs 10 --json docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json >> "${{ runner.temp }}/measure.log" 2>&1
+          node scripts/perf_exam_soak.mjs --soak-minutes 30 --json docs/perf/PERF_EXAM_SOAK_PHASE_A.json >> "${{ runner.temp }}/measure.log" 2>&1
+          BROWSER_ENGINE=chromium node tests/a11y-wcag22-gate.cjs >> "${{ runner.temp }}/measure.log" 2>&1
+          tail -n 40 "${{ runner.temp }}/measure.log"
+
+      - name: Upload diagnostics (always)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: remeasure-diagnostics
+          path: |
+            ${{ runner.temp }}/install-remeasure-chromium.log
+            ${{ runner.temp }}/measure.log
+          if-no-files-found: ignore
 
       - name: Re-bind the evidence manifest
         run: python3 scripts/evidence_manifest.py --write
