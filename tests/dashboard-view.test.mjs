@@ -27,7 +27,9 @@ const { calculateStats } = await import(url('domain/scheduler.js'));
 const { stateLabel, sessionModeLabel } = await import(url('core/constants.js'));
 const { escapeHtml } = await import(url('core/state-and-storage.js'));
 const { formatCount } = await import(url('i18n/english-ui.js'));
-const { formatDate } = await import(url('ui/format.js'));
+const { formatDate, dateKey } = await import(url('ui/format.js'));
+const { dailyGoalProgress, dueForecast } = await import(url('domain/study-goal.js'));
+const { activityHeatmap, activitySummary, ACTIVITY_WEEKS_DEFAULT } = await import(url('domain/study-activity.js'));
 
 const PAST = 1700000000000;
 const FUTURE = 4102444800000;
@@ -69,17 +71,23 @@ function makeContainer() {
 }
 
 function build({ deck = [], progress = {}, history = [], streak = { current: 0, longest: 0, lastDate: null },
-  seenBadges = new Set(), language = 'vi', poolIds = null } = {}) {
+  seenBadges = new Set(), language = 'vi', poolIds = null, studyConfig = { dailyGoal: 0 } } = {}) {
   const pool = poolIds ?? new Set(deck.map(entry => entry.id));
   const poolRecords = Object.fromEntries(Object.entries(progress).filter(([id]) => pool.has(id)));
   const calls = [];
   const view = createDashboardView({
-    state: { progress, history, streak, seenBadges, language },
+    state: { progress, history, streak, seenBadges, studyConfig, language },
     data: {
       deck,
       studyStats: () => calculateStats(poolRecords),
       lifetimeStats: () => calculateStats(progress),
-      studyPoolIds: () => new Set(pool)
+      studyPoolIds: () => new Set(pool),
+      dailyGoalProgress: () => dailyGoalProgress(progress, studyConfig.dailyGoal, dateKey()),
+      dueForecast: () => dueForecast(progress, new Set(pool)),
+      studyActivity: () => {
+        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT);
+        return { heatmap, summary: activitySummary(heatmap.weeks.flat().reverse()) };
+      }
     },
     format,
     actions: { startSession: type => calls.push(type) }

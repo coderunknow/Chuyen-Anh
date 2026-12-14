@@ -1,5 +1,6 @@
 import { memorySafeStorage, readJson, writeJson } from '../core/state-and-storage.js';
 import { EXERCISE_ORDER, SESSION_SIZES, STUDY_GROUP_ORDER, STUDY_SCOPES, STUDY_STORAGE_KEYS, defaultStudyConfig } from '../domain/study-config.js';
+import { sanitizeDailyGoal } from '../domain/study-goal.js';
 
 export const THEMES = Object.freeze(['system', 'light', 'dark']);
 
@@ -39,7 +40,10 @@ export function sanitizeStudyConfig(value) {
     size,
     scope,
     timed: value.timed === true,
-    timerMinutes
+    timerMinutes,
+    // The daily goal is clamped on load, so a stored value above the cap or a
+    // non-numeric one degrades to a valid goal rather than being dropped.
+    dailyGoal: sanitizeDailyGoal(value?.dailyGoal)
   };
 }
 

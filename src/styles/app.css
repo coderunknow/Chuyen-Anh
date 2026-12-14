@@ -33,6 +33,11 @@
   --chart-weak: #bc554d;
   --chart-review: #548bb8;
   --chart-mastered: #338f63;
+  --heat-0: #eef3f0;
+  --heat-1: #cfe7da;
+  --heat-2: #9fd3b4;
+  --heat-3: #5fb888;
+  --heat-4: #2e9d68;
   --shadow: 0 18px 46px rgba(20, 41, 35, .085);
   --shadow-sm: 0 4px 16px rgba(20, 41, 35, .055);
   --radius: 20px;
@@ -74,6 +79,11 @@
   --chart-weak: #d86d64;
   --chart-review: #69a9da;
   --chart-mastered: #47ad79;
+  --heat-0: #1e302b;
+  --heat-1: #21402f;
+  --heat-2: #2c6649;
+  --heat-3: #3f9468;
+  --heat-4: #7bd5a7;
   --shadow: 0 20px 50px rgba(0, 0, 0, .28);
   --shadow-sm: 0 4px 16px rgba(0, 0, 0, .2);
 }
@@ -673,6 +683,11 @@ html[data-ui="modern"] .vocab-row--no-gloss { grid-template-columns: minmax(140p
   --chart-weak: #c0574e;
   --chart-review: #4f7fbe;
   --chart-mastered: #2f8f65;
+  --heat-0: #eef1f8;
+  --heat-1: #d4e3d8;
+  --heat-2: #a6cfb6;
+  --heat-3: #6fb587;
+  --heat-4: #2f8f65;
   --shadow: 0 22px 50px rgba(15, 27, 51, .10);
   --shadow-sm: 0 2px 10px rgba(15, 27, 51, .055);
   --shadow-lift: 0 18px 38px rgba(15, 27, 51, .13);
@@ -1110,6 +1125,30 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
   background: var(--surface-soft); font-size: .72rem; color: var(--muted);
 }
 .badge strong { color: var(--text); font-size: .78rem; }
+.goal-panel { display: grid; gap: 10px; justify-items: center; }
+.goal-ring-wrap { display: flex; align-items: center; gap: 16px; }
+.goal-ring { width: 96px; height: 96px; display: block; }
+.goal-ring-text { font-family: var(--font-serif); font-size: 1.5rem; font-weight: 700; fill: var(--text); font-variant-numeric: tabular-nums; }
+.goal-ring-caption { color: var(--text); font-size: .8rem; font-weight: 700; }
+.forecast-panel { display: grid; gap: 6px; }
+.forecast-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 11px; border-radius: 9px; background: var(--surface-soft); font-size: .76rem; }
+.forecast-row span { color: var(--muted); }
+.forecast-row strong { color: var(--primary-strong); font-variant-numeric: tabular-nums; }
+/* Study-activity heatmap: a Monday-aligned calendar grid. Each cell is one
+   day; the colour is its intensity level (0 empty → 4 the window's busiest
+   day). The palette is relative to the window's own maximum, so it always
+   uses its full range regardless of the learner's absolute volume. */
+.activity-panel { display: grid; gap: 12px; }
+.heat-grid { display: grid; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
+.heat-dow { display: grid; grid-template-columns: repeat(7, 14px); gap: 4px; font-size: .62rem; color: var(--muted); }
+.heat-dow span { text-align: center; }
+.heat-week { display: grid; grid-template-columns: repeat(7, 14px); gap: 4px; }
+.heat-cell { width: 14px; height: 14px; border-radius: 3px; background: var(--heat-0); display: block; }
+.heat-l0 { background: var(--heat-0); }
+.heat-l1 { background: var(--heat-1); }
+.heat-l2 { background: var(--heat-2); }
+.heat-l3 { background: var(--heat-3); }
+.heat-l4 { background: var(--heat-4); }
 .badge--earned { border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); background: var(--accent-soft); }
 .badge--earned strong { color: var(--accent); }
 /* A parent opacity faded the text itself below WCAG contrast (2.77:1).
@@ -1356,6 +1395,11 @@ html[data-ui="modern"] {
   --chart-weak: #b4544a;
   --chart-review: #45749f;
   --chart-mastered: #2c8163;
+  --heat-0: #f3efe7;
+  --heat-1: #e0e7db;
+  --heat-2: #c4d9c6;
+  --heat-3: #8fc49b;
+  --heat-4: #2c8163;
   --shadow: 6px 6px 0 color-mix(in srgb, var(--text) 9%, transparent);
   --shadow-sm: 3px 3px 0 color-mix(in srgb, var(--text) 10%, transparent);
   --shadow-lift: 8px 8px 0 color-mix(in srgb, var(--text) 13%, transparent);
@@ -1405,6 +1449,11 @@ html[data-ui="modern"][data-theme="dark"] {
   --chart-weak: #d5796d;
   --chart-review: #74a6d6;
   --chart-mastered: #58b992;
+  --heat-0: #23221c;
+  --heat-1: #2c402f;
+  --heat-2: #3f6b4d;
+  --heat-3: #5fa079;
+  --heat-4: #8fd9a8;
   --shadow: 6px 6px 0 rgba(0, 0, 0, .45);
   --shadow-sm: 3px 3px 0 rgba(0, 0, 0, .4);
   --shadow-lift: 8px 8px 0 rgba(0, 0, 0, .52);
