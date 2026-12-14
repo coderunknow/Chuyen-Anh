@@ -2847,3 +2847,16 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     the unit tests can pin is the *choice of focus target*, which is the decision — the mechanics
     belong to the hosted browser matrix, and the report says so rather than claiming a keyboard
     test that does not exist.
+15. **The wiring guard earned its keep twice in one hour.** Fixing the focus defect meant
+    turning an inline `actions` property into a `createApp` function. Doing that removed it from
+    the *dashboard's* action object, and `tests/session-flow-exports.test.mjs` — "every action a
+    module uses is provided by the composition root", a source-scan test — failed before a single
+    browser or build step ran. Then `tests/app-composition.test.mjs`'s ratchet asked for the new
+    function to be listed with a reason, which is where the note about why this is a redraw
+    policy rather than controller logic now lives. The sequence is worth recording because the
+    bug it caught was invisible to every other layer: the panel is default-off, so no browser
+    scenario clicks a dismiss button, and the unit tests use DOM shims — the failure would have
+    reached a learner who turned the panel on and tapped "Ẩn gợi ý này". Two rules follow from it:
+    a new action belongs in every `actions:` literal that consumes it (the guard enforces this),
+    and a default-off component's interactions are covered by wiring tests, not by the browser
+    matrix, until it ships on.
