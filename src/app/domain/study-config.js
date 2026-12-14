@@ -115,6 +115,21 @@ export const DEFAULT_EXERCISES = Object.freeze({
 // switching back restores every phrase with its own progress untouched.
 export const STUDY_SCOPES = Object.freeze(['words-phrases', 'words']);
 
+// Daily study goal. The learner may set a target number of words to study in
+// one calendar day; 0 (the default) means the goal is off. The value is a
+// count of distinct headwords whose last graded review landed on that day, so
+// answering one word twice in a day still counts it once. The cap keeps the
+// goal a realistic number rather than an unbounded input, and a value above it
+// is clamped on load rather than rejected (a stored goal above the cap is
+// still a goal, just a smaller one). These constants are declared before
+// `defaultStudyConfig` because that function reads `DAILY_GOAL_DEFAULT` when
+// `DEFAULT_STUDY_CONFIG` is frozen at module-eval time.
+export const DAILY_GOAL_DEFAULT = 0;
+export const DAILY_GOAL_MIN = 0;
+export const DAILY_GOAL_MAX = 200;
+// The choices offered in the settings panel. 0 is the explicit "off" option.
+export const DAILY_GOAL_CHOICES = Object.freeze([0, 10, 20, 30, 50, 100, 200]);
+
 export function defaultStudyConfig() {
   return {
     groups: { due: true, weak: true, new: true, review: true },
@@ -123,7 +138,9 @@ export function defaultStudyConfig() {
     size: 20,
     scope: 'words-phrases',
     timed: false,
-    timerMinutes: 0
+    timerMinutes: 0,
+    // 0 = the daily goal is off; a positive number is a word-per-day target.
+    dailyGoal: DAILY_GOAL_DEFAULT
   };
 }
 

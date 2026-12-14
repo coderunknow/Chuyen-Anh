@@ -5,13 +5,15 @@ import { buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases
 import { createPoolStatsCache } from '../domain/pool-stats.js';
 import { shouldPrewarmSearchIndex } from '../domain/search.js';
 import { STUDY_SCOPES } from '../domain/study-config.js';
+import { dailyGoalProgress, dueForecast } from '../domain/study-goal.js';
+import { activityHeatmap, activitySummary, ACTIVITY_WEEKS_DEFAULT } from '../domain/study-activity.js';
 import { meaningConcealed } from '../domain/study-plan.js';
 import { createExamController } from '../exam/exam-view.js';
 import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/english-ui.js';
 import { sendTelemetryReport } from '../services/telemetry.js';
 import { loadVocabulary, saveFavorites, savePrefs } from '../storage/learner-data.js';
 import { INTERFACE_MODES, MEANING_MODES, sanitizeStudyConfig, saveFlagged, savePresentation, saveStudyConfig } from '../storage/study-settings.js';
-import { formatDate } from '../ui/format.js';
+import { dateKey, formatDate } from '../ui/format.js';
 import { buildInitialAppState } from './initial-state.js';
 import { createLearnerStores } from './learner-stores.js';
 import { createPresentationController } from './presentation-controller.js';
@@ -381,9 +383,31 @@ export async function createApp(root) {
       get history() { return history; },
       get streak() { return streak; },
       get seenBadges() { return seenBadges; },
+      get studyConfig() { return studyConfig; },
       get language() { return language; }
     },
-    data: { deck, studyStats, lifetimeStats: stats, studyPoolIds },
+    data: {
+      deck,
+      studyStats,
+      lifetimeStats: stats,
+      studyPoolIds,
+      // The daily-goal ring and the review forecast are derived from the live
+      // progress and the live CEFR pool; both are functions of the clock, so
+      // they are recomputed on each redraw (the dashboard renders fresh every
+      // time) rather than memoised here.
+      dailyGoalProgress: () => dailyGoalProgress(progress, studyConfig.dailyGoal, dateKey()),
+      dueForecast: () => dueForecast(progress, studyPoolIds()),
+      // The study-activity heatmap and its consistency summary. Both are
+      // functions of the clock, so they are recomputed on each redraw like the
+      // goal and forecast. The summary is derived from the heatmap's own cell
+      // counts (flattened newest-first) so the two never disagree about the
+      // window or the day boundary.
+      studyActivity: () => {
+        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT);
+        const cells = heatmap.weeks.flat().reverse(); // newest-first for the summary
+        return { heatmap, summary: activitySummary(cells) };
+      }
+    },
     format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
     actions: { startSession }
   });

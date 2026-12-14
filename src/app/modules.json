@@ -10,6 +10,8 @@
   "domain/pool-stats.js",
   "domain/session-results.js",
   "domain/study-config.js",
+  "domain/study-goal.js",
+  "domain/study-activity.js",
   "domain/typed-headword.js",
   "domain/question-builder.js",
   "domain/masks.js",

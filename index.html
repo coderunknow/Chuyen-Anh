@@ -42,6 +42,11 @@
   --chart-weak: #bc554d;
   --chart-review: #548bb8;
   --chart-mastered: #338f63;
+  --heat-0: #eef3f0;
+  --heat-1: #cfe7da;
+  --heat-2: #9fd3b4;
+  --heat-3: #5fb888;
+  --heat-4: #2e9d68;
   --shadow: 0 18px 46px rgba(20, 41, 35, .085);
   --shadow-sm: 0 4px 16px rgba(20, 41, 35, .055);
   --radius: 20px;
@@ -83,6 +88,11 @@
   --chart-weak: #d86d64;
   --chart-review: #69a9da;
   --chart-mastered: #47ad79;
+  --heat-0: #1e302b;
+  --heat-1: #21402f;
+  --heat-2: #2c6649;
+  --heat-3: #3f9468;
+  --heat-4: #7bd5a7;
   --shadow: 0 20px 50px rgba(0, 0, 0, .28);
   --shadow-sm: 0 4px 16px rgba(0, 0, 0, .2);
 }
@@ -682,6 +692,11 @@ html[data-ui="modern"] .vocab-row--no-gloss { grid-template-columns: minmax(140p
   --chart-weak: #c0574e;
   --chart-review: #4f7fbe;
   --chart-mastered: #2f8f65;
+  --heat-0: #eef1f8;
+  --heat-1: #d4e3d8;
+  --heat-2: #a6cfb6;
+  --heat-3: #6fb587;
+  --heat-4: #2f8f65;
   --shadow: 0 22px 50px rgba(15, 27, 51, .10);
   --shadow-sm: 0 2px 10px rgba(15, 27, 51, .055);
   --shadow-lift: 0 18px 38px rgba(15, 27, 51, .13);
@@ -1119,6 +1134,30 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
   background: var(--surface-soft); font-size: .72rem; color: var(--muted);
 }
 .badge strong { color: var(--text); font-size: .78rem; }
+.goal-panel { display: grid; gap: 10px; justify-items: center; }
+.goal-ring-wrap { display: flex; align-items: center; gap: 16px; }
+.goal-ring { width: 96px; height: 96px; display: block; }
+.goal-ring-text { font-family: var(--font-serif); font-size: 1.5rem; font-weight: 700; fill: var(--text); font-variant-numeric: tabular-nums; }
+.goal-ring-caption { color: var(--text); font-size: .8rem; font-weight: 700; }
+.forecast-panel { display: grid; gap: 6px; }
+.forecast-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 11px; border-radius: 9px; background: var(--surface-soft); font-size: .76rem; }
+.forecast-row span { color: var(--muted); }
+.forecast-row strong { color: var(--primary-strong); font-variant-numeric: tabular-nums; }
+/* Study-activity heatmap: a Monday-aligned calendar grid. Each cell is one
+   day; the colour is its intensity level (0 empty → 4 the window's busiest
+   day). The palette is relative to the window's own maximum, so it always
+   uses its full range regardless of the learner's absolute volume. */
+.activity-panel { display: grid; gap: 12px; }
+.heat-grid { display: grid; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
+.heat-dow { display: grid; grid-template-columns: repeat(7, 14px); gap: 4px; font-size: .62rem; color: var(--muted); }
+.heat-dow span { text-align: center; }
+.heat-week { display: grid; grid-template-columns: repeat(7, 14px); gap: 4px; }
+.heat-cell { width: 14px; height: 14px; border-radius: 3px; background: var(--heat-0); display: block; }
+.heat-l0 { background: var(--heat-0); }
+.heat-l1 { background: var(--heat-1); }
+.heat-l2 { background: var(--heat-2); }
+.heat-l3 { background: var(--heat-3); }
+.heat-l4 { background: var(--heat-4); }
 .badge--earned { border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); background: var(--accent-soft); }
 .badge--earned strong { color: var(--accent); }
 /* A parent opacity faded the text itself below WCAG contrast (2.77:1).
@@ -1365,6 +1404,11 @@ html[data-ui="modern"] {
   --chart-weak: #b4544a;
   --chart-review: #45749f;
   --chart-mastered: #2c8163;
+  --heat-0: #f3efe7;
+  --heat-1: #e0e7db;
+  --heat-2: #c4d9c6;
+  --heat-3: #8fc49b;
+  --heat-4: #2c8163;
   --shadow: 6px 6px 0 color-mix(in srgb, var(--text) 9%, transparent);
   --shadow-sm: 3px 3px 0 color-mix(in srgb, var(--text) 10%, transparent);
   --shadow-lift: 8px 8px 0 color-mix(in srgb, var(--text) 13%, transparent);
@@ -1414,6 +1458,11 @@ html[data-ui="modern"][data-theme="dark"] {
   --chart-weak: #d5796d;
   --chart-review: #74a6d6;
   --chart-mastered: #58b992;
+  --heat-0: #23221c;
+  --heat-1: #2c402f;
+  --heat-2: #3f6b4d;
+  --heat-3: #5fa079;
+  --heat-4: #8fd9a8;
   --shadow: 6px 6px 0 rgba(0, 0, 0, .45);
   --shadow-sm: 3px 3px 0 rgba(0, 0, 0, .4);
   --shadow-lift: 8px 8px 0 rgba(0, 0, 0, .52);
@@ -3054,6 +3103,16 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Chưa có phiên học.': 'No sessions yet.',
   'Lịch sử phiên học': 'Session history',
   'Lượt luyện lại và củng cố không tạo XP.': 'Practice retries and consolidation turns earn no XP.',
+  'Mục tiêu học tập hôm nay': 'Today’s study goal',
+  'Dự báo lượt ôn': 'Review forecast',
+  'Đang đến hạn': 'Due now',
+  'Trong hôm nay': 'Later today',
+  '3 ngày tới': 'In 3 days',
+  '7 ngày tới': 'In 7 days',
+  'Sau 7 ngày': 'After 7 days',
+  'Mục tiêu học mỗi ngày': 'Daily study goal',
+  'Không đặt mục tiêu': 'No goal',
+  'từ / ngày': 'words / day',
   'Ôn từ yếu': 'Review weak words',
   'XP nhận trong phiên': 'XP earned this session',
   'Dạng bài trong phiên': 'Exercise types in this session',
@@ -4238,6 +4297,21 @@ export const DEFAULT_EXERCISES = Object.freeze({
 
 export const STUDY_SCOPES = Object.freeze(['words-phrases', 'words']);
 
+
+
+
+
+
+
+
+
+
+export const DAILY_GOAL_DEFAULT = 0;
+export const DAILY_GOAL_MIN = 0;
+export const DAILY_GOAL_MAX = 200;
+
+export const DAILY_GOAL_CHOICES = Object.freeze([0, 10, 20, 30, 50, 100, 200]);
+
 export function defaultStudyConfig() {
   return {
     groups: { due: true, weak: true, new: true, review: true },
@@ -4246,7 +4320,9 @@ export function defaultStudyConfig() {
     size: 20,
     scope: 'words-phrases',
     timed: false,
-    timerMinutes: 0
+    timerMinutes: 0,
+    
+    dailyGoal: DAILY_GOAL_DEFAULT
   };
 }
 
@@ -4267,6 +4343,364 @@ export const STUDY_STORAGE_KEYS = Object.freeze({
   
   cefr: 'chuyen-anh.cefr.v1'
 });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export function localDateKey(timestamp) {
+  const date = timestamp instanceof Date ? timestamp : new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return '';
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+
+function endOfDay(timestamp) {
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return timestamp;
+  date.setHours(23, 59, 59, 999);
+  return date.getTime();
+}
+
+
+
+
+
+
+
+export function sanitizeDailyGoal(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return DAILY_GOAL_DEFAULT;
+  const goal = Math.floor(number);
+  if (goal <= DAILY_GOAL_MIN) return DAILY_GOAL_MIN;
+  return Math.min(DAILY_GOAL_MAX, goal);
+}
+
+
+
+
+
+export function wordsStudiedOnDay(progressMap, dayKey) {
+  
+  
+  
+  
+  
+  
+  if (!progressMap || typeof progressMap !== 'object' || Array.isArray(progressMap)) return 0;
+  const records = progressMap;
+  const seen = new Set();
+  for (const id in records) {
+    
+    
+    if (!Object.hasOwn(records, id)) continue;
+    const record = records[id];
+    if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+    const last = record.lastReviewed;
+    if (typeof last !== 'number' || !Number.isFinite(last)) continue;
+    if (localDateKey(last) !== dayKey) continue;
+    seen.add(id);
+  }
+  return seen.size;
+}
+
+
+
+
+
+
+
+
+export function dailyGoalProgress(progressMap, goal, dayKey) {
+  const safeGoal = sanitizeDailyGoal(goal);
+  const studied = wordsStudiedOnDay(progressMap, dayKey);
+  const active = safeGoal > 0;
+  return {
+    goal: safeGoal,
+    studied,
+    active,
+    done: active && studied >= safeGoal,
+    ratio: active ? Math.min(1, studied / safeGoal) : 0
+  };
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export function dueForecast(progressMap, poolIds, now = Date.now()) {
+  const result = {
+    total: 0,
+    scheduled: 0,
+    dueNow: 0,
+    laterToday: 0,
+    due3Days: 0,
+    due7Days: 0,
+    dueLater: 0,
+    dueToday: 0
+  };
+  if (!progressMap || typeof progressMap !== 'object') return result;
+  if (!poolIds || typeof poolIds.has !== 'function') return result;
+  const records = progressMap;
+  const endToday = endOfDay(now);
+  const day3 = now + 3 * 24 * 60 * 60 * 1000;
+  const day7 = now + 7 * 24 * 60 * 60 * 1000;
+  for (const id of poolIds) {
+    if (!Object.hasOwn(records, id)) continue;
+    const record = records[id];
+    if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+    result.total += 1;
+    const next = record.nextReview;
+    if (typeof next !== 'number' || !Number.isFinite(next)) continue;
+    result.scheduled += 1;
+    if (next <= now) result.dueNow += 1;
+    else if (next <= endToday) result.laterToday += 1;
+    else if (next <= day3) result.due3Days += 1;
+    else if (next <= day7) result.due7Days += 1;
+    else result.dueLater += 1;
+  }
+  result.dueToday = result.dueNow + result.laterToday;
+  return result;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export const ACTIVITY_WEEKS_DEFAULT = 12;
+
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+
+
+
+
+
+
+function mondayOf(timestamp) {
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return timestamp;
+  date.setHours(0, 0, 0, 0);
+  const diff = (date.getDay() + 6) % 7; 
+  date.setDate(date.getDate() - diff);
+  return date.getTime();
+}
+
+
+
+
+
+
+
+
+
+function activityDayMap(progressMap, startTs, now) {
+  const map = new Map();
+  if (!progressMap || typeof progressMap !== 'object' || Array.isArray(progressMap)) return map;
+  const records = progressMap;
+  const startKey = localDateKey(startTs);
+  for (const id in records) {
+    if (!Object.hasOwn(records, id)) continue;
+    const record = records[id];
+    if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+    const last = record.lastReviewed;
+    if (typeof last !== 'number' || !Number.isFinite(last)) continue;
+    const key = localDateKey(last);
+    
+    
+    
+    if (key < startKey) continue;
+    let bucket = map.get(key);
+    if (!bucket) { bucket = new Set(); map.set(key, bucket); }
+    bucket.add(id);
+  }
+  return map;
+}
+
+
+
+
+
+
+export function activityCounts(progressMap, now = Date.now(), days = ACTIVITY_WEEKS_DEFAULT * 7) {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - (days - 1));
+  const dayMap = activityDayMap(progressMap, start.getTime(), now);
+  const out = [];
+  for (let i = 0; i < days; i++) {
+    const date = new Date(start.getTime() + i * DAY_MS);
+    const key = localDateKey(date.getTime());
+    out.push({ key, count: dayMap.get(key) ? dayMap.get(key).size : 0 });
+  }
+  
+  
+  return out.reverse();
+}
+
+
+
+
+
+
+
+
+
+
+
+export function activitySummary(counts) {
+  const series = Array.isArray(counts) ? counts : [];
+  let total = 0;
+  let activeDays = 0;
+  let best = 0;
+  let bestKey = '';
+  let longest = 0;
+  let run = 0;
+  for (let i = 0; i < series.length; i++) {
+    const count = Number(series[i] && series[i].count);
+    const key = series[i] && series[i].key ? series[i].key : '';
+    total += Number.isFinite(count) ? count : 0;
+    const active = Number.isFinite(count) && count > 0;
+    if (active) {
+      activeDays += 1;
+      run += 1;
+      if (run > longest) longest = run;
+      if (count > best) { best = count; bestKey = key; }
+    } else {
+      run = 0;
+    }
+  }
+  
+  
+  
+  
+  
+  let current = 0;
+  for (let i = 0; i < series.length; i++) {
+    const count = Number(series[i] && series[i].count);
+    if (Number.isFinite(count) && count > 0) current += 1;
+    else break;
+  }
+  return {
+    total,
+    activeDays,
+    best,
+    bestKey,
+    avgPerActive: activeDays ? Math.round(total / activeDays) : 0,
+    currentStreak: current,
+    longestStreak: longest,
+    windowDays: series.length
+  };
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export function activityHeatmap(progressMap, now = Date.now(), weeks = ACTIVITY_WEEKS_DEFAULT) {
+  const safeWeeks = Math.max(1, Math.floor(weeks));
+  
+  
+  
+  
+  const start = mondayOf(now) - (safeWeeks - 1) * 7 * DAY_MS;
+  const dayMap = activityDayMap(progressMap, start, now);
+  const cells = [];
+  let max = 0;
+  let total = 0;
+  let activeDays = 0;
+  for (let i = 0; i < safeWeeks * 7; i++) {
+    const ts = start + i * DAY_MS;
+    const key = localDateKey(ts);
+    const bucket = dayMap.get(key);
+    const count = bucket ? bucket.size : 0;
+    if (count > max) max = count;
+    total += count;
+    if (count > 0) activeDays += 1;
+    cells.push({ key, count, dow: new Date(ts).getDay() });
+  }
+  const rows = [];
+  for (let r = 0; r < safeWeeks; r++) {
+    rows.push(cells.slice(r * 7, r * 7 + 7).map(cell => ({
+      key: cell.key,
+      count: cell.count,
+      dow: cell.dow,
+      level: cell.count === 0 ? 0 : Math.min(4, Math.max(1, Math.ceil(cell.count / max * 4)))
+    })));
+  }
+  return { weeks: rows, max, total, activeDays, firstKey: cells[0].key, lastKey: cells[cells.length - 1].key };
+}
 
 
 
@@ -5528,7 +5962,10 @@ export function sanitizeStudyConfig(value) {
     size,
     scope,
     timed: value.timed === true,
-    timerMinutes
+    timerMinutes,
+    
+    
+    dailyGoal: sanitizeDailyGoal(value?.dailyGoal)
   };
 }
 
@@ -12986,6 +13423,9 @@ export function createStudyConfigView({ storage, state, data, actions }) {
         <label class="config-field" for="${prefix}-size"><span>Số từ mỗi phiên</span>
           <select id="${prefix}-size" class="select">${SESSION_SIZES.map(size => `<option value="${size}" ${state.studyConfig.size === size ? 'selected' : ''}>${size} từ</option>`).join('')}</select>
         </label>
+        <label class="config-field" for="${prefix}-goal"><span>${translateUiText('Mục tiêu học mỗi ngày', state.language)}</span>
+          <select id="${prefix}-goal" class="select">${DAILY_GOAL_CHOICES.map(value => `<option value="${value}" ${sanitizeDailyGoal(state.studyConfig.dailyGoal) === value ? 'selected' : ''}>${value === 0 ? translateUiText('Không đặt mục tiêu', state.language) : `${value} ${translateUiText('từ / ngày', state.language)}`}</option>`).join('')}</select>
+        </label>
         <div class="config-field">
           <label class="switch-row" for="${prefix}-timed"><span>Bấm giờ như bài kiểm tra</span>
             <span class="switch"><input type="checkbox" id="${prefix}-timed" ${state.studyConfig.timed ? 'checked' : ''} aria-describedby="${prefix}-timer-help"><span aria-hidden="true"></span></span>
@@ -13207,6 +13647,15 @@ export function createStudyConfigView({ storage, state, data, actions }) {
       state.studyConfig.size = Number(event.target.value);
       if (!saveStudyConfig(state.studyConfig, storage)) actions.toast('Không thể lưu cấu hình phiên học.', 'error');
       redraw();
+    });
+    container.querySelector(`#${prefix}-goal`)?.addEventListener('change', event => {
+      
+      
+      const goal = sanitizeDailyGoal(Number(event.target.value));
+      state.studyConfig = sanitizeStudyConfig({ ...state.studyConfig, dailyGoal: goal });
+      if (!saveStudyConfig(state.studyConfig, storage)) actions.toast('Không thể lưu cấu hình phiên học.', 'error');
+      redraw();
+      container.querySelector(`#${prefix}-goal`)?.focus({ preventScroll: true });
     });
     container.querySelector(`#${prefix}-timed`)?.addEventListener('change', event => {
       state.studyConfig.timed = event.target.checked;
@@ -14153,6 +14602,38 @@ export function createDashboardView({ state, data, format, actions }) {
     return typeof label === 'string' ? label : 'Phiên học';
   }
 
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  function renderActivityPanel(activity, state, format, esc) {
+    const en = state.language === 'en';
+    const { heatmap, summary } = activity;
+    
+    const dowLabels = en ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    const cellsHtml = heatmap.weeks.map(row =>
+      `<div class="heat-week">${row.map(cell => {
+        const tip = `${cell.key} · ${format.formatCount(cell.count)} ${en ? 'words' : 'từ'}`;
+        return `<span class="heat-cell heat-l${cell.level}" title="${esc(tip)}" aria-label="${esc(tip)}"></span>`;
+      }).join('')}</div>`).join('');
+    const summaryText = en
+      ? `${summary.activeDays} active day${summary.activeDays === 1 ? '' : 's'} · streak ${summary.currentStreak} · best ${format.formatCount(summary.best)}`
+      : `${summary.activeDays} ngày học · chuỗi ${summary.currentStreak} ngày · cao nhất ${format.formatCount(summary.best)} từ`;
+    return `<section class="panel"><div class="panel-heading">Nhiệt độ học tập</div><div class="panel-body activity-panel">
+      <div class="heat-grid" role="img" aria-label="${esc(en ? 'Study activity over the last weeks' : 'Hoạt động học tập trong các tuần gần đây')}">
+        <div class="heat-dow">${dowLabels.map(d => `<span>${esc(d)}</span>`).join('')}</div>
+        ${cellsHtml}
+      </div>
+      <p class="metric-hint">${esc(summaryText)}. ${esc(en ? 'One square is one day; colour is how many distinct words were practised.' : 'Mỗi ô là một ngày; màu sắc là số từ khác nhau đã luyện.')}</p>
+    </div></section>`;
+  }
+
   function renderDashboard(container) {
     
     
@@ -14160,6 +14641,9 @@ export function createDashboardView({ state, data, format, actions }) {
     const lifetime = data.lifetimeStats();
     const xp = calculateXp({ progressMap: state.progress, history: state.history });
     const level = xpLevel(xp);
+    const goal = data.dailyGoalProgress(state.progress, state.studyConfig?.dailyGoal ?? 0);
+    const forecast = data.dueForecast(state.progress, data.studyPoolIds());
+    const activity = data.studyActivity();
     const mastery = currentStats.total ? Math.round(currentStats.mastered / currentStats.total * 100) : 0;
     const badges = evaluateBadges({ stats: currentStats, streak: state.streak, xp, seen: state.seenBadges });
     const colors = {
@@ -14206,6 +14690,35 @@ export function createDashboardView({ state, data, format, actions }) {
         ${metric(currentStats.weak, 'Từ yếu cần cải thiện', 'Trong phạm vi mức CEFR đang chọn')}
         ${metric(state.streak.current, 'Chuỗi ngày học', `Dài nhất ${state.streak.longest} ngày`)}
       </section>
+      ${(() => {
+        
+        
+        
+        const RING_R = 34;
+        const RING_C = 2 * Math.PI * RING_R;
+        const dash = goal.active ? Math.round(goal.ratio * RING_C) : 0;
+        const goalCaption = goal.active
+          ? `${format.formatCount(goal.studied)}/${format.formatCount(goal.goal)} ${state.language === 'en' ? 'words' : 'từ'}${goal.done ? (state.language === 'en' ? ' · goal met' : ' · đã đạt mục tiêu') : ''}`
+          : (state.language === 'en' ? 'No goal set' : 'Chưa đặt mục tiêu');
+        return `<div class="two-col">
+        <section class="panel"><div class="panel-heading">Mục tiêu học tập hôm nay</div><div class="panel-body goal-panel">
+          <div class="goal-ring-wrap">
+            <svg viewBox="0 0 90 90" class="goal-ring" role="img" aria-label="${esc(state.language === 'en' ? `Daily goal progress ${format.formatCount(goal.studied)} of ${format.formatCount(goal.goal)}` : `Tiến độ mục tiêu hôm nay ${format.formatCount(goal.studied)} trên ${format.formatCount(goal.goal)}`)}">
+              <circle cx="45" cy="45" r="${RING_R}" fill="none" stroke="var(--surface-soft)" stroke-width="9"></circle>
+              <circle cx="45" cy="45" r="${RING_R}" fill="none" stroke="var(--primary)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${dash} ${RING_C}" transform="rotate(-90 45 45)"></circle>
+              <text x="45" y="51" text-anchor="middle" class="goal-ring-text">${goal.active ? esc(format.formatCount(goal.studied)) : '—'}</text>
+            </svg>
+            <div class="goal-ring-caption">${esc(goalCaption)}</div>
+          </div>
+          <p class="metric-hint">${esc(state.language === 'en' ? 'Distinct words practised today. Set a goal in Study settings.' : 'Số từ khác nhau đã luyện hôm nay. Cài mục tiêu ở phần Cài đặt phiên học.')}</p>
+        </div></section>
+        <section class="panel"><div class="panel-heading">Dự báo lượt ôn</div><div class="panel-body forecast-panel">
+          ${[['Đang đến hạn', forecast.dueNow], ['Trong hôm nay', forecast.laterToday], ['3 ngày tới', forecast.due3Days], ['7 ngày tới', forecast.due7Days], ['Sau 7 ngày', forecast.dueLater]].map(([label, value]) => `<div class="forecast-row"><span>${esc(label)}</span><strong>${esc(format.formatCount(value))}</strong></div>`).join('')}
+          <p class="metric-hint">${esc(state.language === 'en' ? `${format.formatCount(forecast.scheduled)} of ${format.formatCount(forecast.total)} pool words carry a review time.` : `${format.formatCount(forecast.scheduled)} trong ${format.formatCount(forecast.total)} từ thuộc mức đang chọn có lịch ôn.`)}</p>
+        </div></section>
+      </div>`;
+      })()}
+      ${renderActivityPanel(activity, state, format, esc)}
       <div class="two-col">
         <section class="panel"><div class="panel-heading">Điểm kinh nghiệm</div><div class="panel-body xp-panel">
           <div class="xp-amount"><strong>${esc(xp)}</strong><span>XP · cấp ${esc(level.level)}</span></div>
@@ -16098,9 +16611,31 @@ export async function createApp(root) {
       get history() { return history; },
       get streak() { return streak; },
       get seenBadges() { return seenBadges; },
+      get studyConfig() { return studyConfig; },
       get language() { return language; }
     },
-    data: { deck, studyStats, lifetimeStats: stats, studyPoolIds },
+    data: {
+      deck,
+      studyStats,
+      lifetimeStats: stats,
+      studyPoolIds,
+      
+      
+      
+      
+      dailyGoalProgress: () => dailyGoalProgress(progress, studyConfig.dailyGoal, dateKey()),
+      dueForecast: () => dueForecast(progress, studyPoolIds()),
+      
+      
+      
+      
+      
+      studyActivity: () => {
+        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT);
+        const cells = heatmap.weeks.flat().reverse(); 
+        return { heatmap, summary: activitySummary(cells) };
+      }
+    },
     format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
     actions: { startSession }
   });

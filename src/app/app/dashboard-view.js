@@ -44,6 +44,38 @@ export function createDashboardView({ state, data, format, actions }) {
     return typeof label === 'string' ? label : 'Phiên học';
   }
 
+  // The study-activity heatmap panel.
+  //
+  // The grid is rendered oldest-week-first, Monday columns, so it reads as a
+  // calendar. Each cell's colour is its intensity level (0 = empty, 4 = the
+  // window's busiest day); the palette is relative to the window's own maximum,
+  // so it always uses its full range. The date in the tooltip is the cell's
+  // `YYYY-MM-DD` key, and the count is the distinct words studied that day —
+  // escaped, so a malformed stored value can change a number but not create
+  // markup. The summary line reports the consistency figures from the same
+  // window so the grid and the numbers cannot disagree.
+  function renderActivityPanel(activity, state, format, esc) {
+    const en = state.language === 'en';
+    const { heatmap, summary } = activity;
+    // Weekday column labels for a Monday-first grid.
+    const dowLabels = en ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    const cellsHtml = heatmap.weeks.map(row =>
+      `<div class="heat-week">${row.map(cell => {
+        const tip = `${cell.key} · ${format.formatCount(cell.count)} ${en ? 'words' : 'từ'}`;
+        return `<span class="heat-cell heat-l${cell.level}" title="${esc(tip)}" aria-label="${esc(tip)}"></span>`;
+      }).join('')}</div>`).join('');
+    const summaryText = en
+      ? `${summary.activeDays} active day${summary.activeDays === 1 ? '' : 's'} · streak ${summary.currentStreak} · best ${format.formatCount(summary.best)}`
+      : `${summary.activeDays} ngày học · chuỗi ${summary.currentStreak} ngày · cao nhất ${format.formatCount(summary.best)} từ`;
+    return `<section class="panel"><div class="panel-heading">Nhiệt độ học tập</div><div class="panel-body activity-panel">
+      <div class="heat-grid" role="img" aria-label="${esc(en ? 'Study activity over the last weeks' : 'Hoạt động học tập trong các tuần gần đây')}">
+        <div class="heat-dow">${dowLabels.map(d => `<span>${esc(d)}</span>`).join('')}</div>
+        ${cellsHtml}
+      </div>
+      <p class="metric-hint">${esc(summaryText)}. ${esc(en ? 'One square is one day; colour is how many distinct words were practised.' : 'Mỗi ô là một ngày; màu sắc là số từ khác nhau đã luyện.')}</p>
+    </div></section>`;
+  }
+
   function renderDashboard(container) {
     // Active-pool metrics come from the filtered pool; accuracy, streak, XP and
     // badges are lifetime figures and keep the whole-deck population.
@@ -51,6 +83,9 @@ export function createDashboardView({ state, data, format, actions }) {
     const lifetime = data.lifetimeStats();
     const xp = calculateXp({ progressMap: state.progress, history: state.history });
     const level = xpLevel(xp);
+    const goal = data.dailyGoalProgress(state.progress, state.studyConfig?.dailyGoal ?? 0);
+    const forecast = data.dueForecast(state.progress, data.studyPoolIds());
+    const activity = data.studyActivity();
     const mastery = currentStats.total ? Math.round(currentStats.mastered / currentStats.total * 100) : 0;
     const badges = evaluateBadges({ stats: currentStats, streak: state.streak, xp, seen: state.seenBadges });
     const colors = {
@@ -97,6 +132,35 @@ export function createDashboardView({ state, data, format, actions }) {
         ${metric(currentStats.weak, 'Từ yếu cần cải thiện', 'Trong phạm vi mức CEFR đang chọn')}
         ${metric(state.streak.current, 'Chuỗi ngày học', `Dài nhất ${state.streak.longest} ngày`)}
       </section>
+      ${(() => {
+        // The daily-goal ring. A learner with no goal (the default) sees an
+        // empty ring rather than a full one: `ratio` is 0 when the goal is off,
+        // so the ring cannot claim a goal the learner never set.
+        const RING_R = 34;
+        const RING_C = 2 * Math.PI * RING_R;
+        const dash = goal.active ? Math.round(goal.ratio * RING_C) : 0;
+        const goalCaption = goal.active
+          ? `${format.formatCount(goal.studied)}/${format.formatCount(goal.goal)} ${state.language === 'en' ? 'words' : 'từ'}${goal.done ? (state.language === 'en' ? ' · goal met' : ' · đã đạt mục tiêu') : ''}`
+          : (state.language === 'en' ? 'No goal set' : 'Chưa đặt mục tiêu');
+        return `<div class="two-col">
+        <section class="panel"><div class="panel-heading">Mục tiêu học tập hôm nay</div><div class="panel-body goal-panel">
+          <div class="goal-ring-wrap">
+            <svg viewBox="0 0 90 90" class="goal-ring" role="img" aria-label="${esc(state.language === 'en' ? `Daily goal progress ${format.formatCount(goal.studied)} of ${format.formatCount(goal.goal)}` : `Tiến độ mục tiêu hôm nay ${format.formatCount(goal.studied)} trên ${format.formatCount(goal.goal)}`)}">
+              <circle cx="45" cy="45" r="${RING_R}" fill="none" stroke="var(--surface-soft)" stroke-width="9"></circle>
+              <circle cx="45" cy="45" r="${RING_R}" fill="none" stroke="var(--primary)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${dash} ${RING_C}" transform="rotate(-90 45 45)"></circle>
+              <text x="45" y="51" text-anchor="middle" class="goal-ring-text">${goal.active ? esc(format.formatCount(goal.studied)) : '—'}</text>
+            </svg>
+            <div class="goal-ring-caption">${esc(goalCaption)}</div>
+          </div>
+          <p class="metric-hint">${esc(state.language === 'en' ? 'Distinct words practised today. Set a goal in Study settings.' : 'Số từ khác nhau đã luyện hôm nay. Cài mục tiêu ở phần Cài đặt phiên học.')}</p>
+        </div></section>
+        <section class="panel"><div class="panel-heading">Dự báo lượt ôn</div><div class="panel-body forecast-panel">
+          ${[['Đang đến hạn', forecast.dueNow], ['Trong hôm nay', forecast.laterToday], ['3 ngày tới', forecast.due3Days], ['7 ngày tới', forecast.due7Days], ['Sau 7 ngày', forecast.dueLater]].map(([label, value]) => `<div class="forecast-row"><span>${esc(label)}</span><strong>${esc(format.formatCount(value))}</strong></div>`).join('')}
+          <p class="metric-hint">${esc(state.language === 'en' ? `${format.formatCount(forecast.scheduled)} of ${format.formatCount(forecast.total)} pool words carry a review time.` : `${format.formatCount(forecast.scheduled)} trong ${format.formatCount(forecast.total)} từ thuộc mức đang chọn có lịch ôn.`)}</p>
+        </div></section>
+      </div>`;
+      })()}
+      ${renderActivityPanel(activity, state, format, esc)}
       <div class="two-col">
         <section class="panel"><div class="panel-heading">Điểm kinh nghiệm</div><div class="panel-body xp-panel">
           <div class="xp-amount"><strong>${esc(xp)}</strong><span>XP · cấp ${esc(level.level)}</span></div>

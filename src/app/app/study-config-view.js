@@ -15,9 +15,10 @@
 import { STATES } from '../core/constants.js';
 import { escapeHtml } from '../core/state-and-storage.js';
 import { CEFR_LABELS, CEFR_LABELS_EN, CEFR_SELECTOR_OPTIONS, CEFR_UNCLASSIFIED, filterPhrasesByCefr, filterVocabularyByCefr, saveCefrSelection, selectedCefrLevels, toggleCefrLevel } from '../domain/cefr.js';
-import { EXERCISE_ORDER, EXERCISE_SHORT_LABELS, EXERCISE_TYPES, MATCH_PAIRS_PER_BOARD, SESSION_SIZES, STUDY_GROUP_LABELS, STUDY_GROUP_ORDER } from '../domain/study-config.js';
+import { DAILY_GOAL_CHOICES, EXERCISE_ORDER, EXERCISE_SHORT_LABELS, EXERCISE_TYPES, MATCH_PAIRS_PER_BOARD, SESSION_SIZES, STUDY_GROUP_LABELS, STUDY_GROUP_ORDER } from '../domain/study-config.js';
 import { buildExercisePlan, countStudyGroups, enabledStudyGroups, exercisePoolAvailability, selectPrioritySession, studyGroupCandidates } from '../domain/study-plan.js';
 import { summarizeAvailability } from '../domain/availability-report.js';
+import { sanitizeDailyGoal } from '../domain/study-goal.js';
 import { formatClock, sessionTimeLimit } from '../domain/timer-and-progress.js';
 import { availabilityReasonLabel, formatCount, translateUiText } from '../i18n/english-ui.js';
 import { sanitizeStudyConfig, saveStudyConfig } from '../storage/study-settings.js';
@@ -198,6 +199,9 @@ export function createStudyConfigView({ storage, state, data, actions }) {
       <div class="config-row">
         <label class="config-field" for="${prefix}-size"><span>Số từ mỗi phiên</span>
           <select id="${prefix}-size" class="select">${SESSION_SIZES.map(size => `<option value="${size}" ${state.studyConfig.size === size ? 'selected' : ''}>${size} từ</option>`).join('')}</select>
+        </label>
+        <label class="config-field" for="${prefix}-goal"><span>${translateUiText('Mục tiêu học mỗi ngày', state.language)}</span>
+          <select id="${prefix}-goal" class="select">${DAILY_GOAL_CHOICES.map(value => `<option value="${value}" ${sanitizeDailyGoal(state.studyConfig.dailyGoal) === value ? 'selected' : ''}>${value === 0 ? translateUiText('Không đặt mục tiêu', state.language) : `${value} ${translateUiText('từ / ngày', state.language)}`}</option>`).join('')}</select>
         </label>
         <div class="config-field">
           <label class="switch-row" for="${prefix}-timed"><span>Bấm giờ như bài kiểm tra</span>
@@ -420,6 +424,15 @@ export function createStudyConfigView({ storage, state, data, actions }) {
       state.studyConfig.size = Number(event.target.value);
       if (!saveStudyConfig(state.studyConfig, storage)) actions.toast('Không thể lưu cấu hình phiên học.', 'error');
       redraw();
+    });
+    container.querySelector(`#${prefix}-goal`)?.addEventListener('change', event => {
+      // The goal is a stored study-config field: sanitize on the way in so a
+      // clamped or non-numeric choice can never produce an invalid config.
+      const goal = sanitizeDailyGoal(Number(event.target.value));
+      state.studyConfig = sanitizeStudyConfig({ ...state.studyConfig, dailyGoal: goal });
+      if (!saveStudyConfig(state.studyConfig, storage)) actions.toast('Không thể lưu cấu hình phiên học.', 'error');
+      redraw();
+      container.querySelector(`#${prefix}-goal`)?.focus({ preventScroll: true });
     });
     container.querySelector(`#${prefix}-timed`)?.addEventListener('change', event => {
       state.studyConfig.timed = event.target.checked;
