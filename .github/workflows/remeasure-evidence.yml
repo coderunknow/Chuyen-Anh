@@ -64,8 +64,33 @@ jobs:
         run: npm install --no-save --package-lock=false playwright-core@1.55.1 axe-core@4.14.0
 
       - name: Install Chromium for Playwright
-        timeout-minutes: 8
-        run: npx --yes playwright@1.55.1 install --with-deps chromium
+        timeout-minutes: 10
+        env:
+          INSTALL_LOG: ${{ runner.temp }}/install-remeasure-chromium.log
+          INSTALL_ATTEMPTS: 3
+          INSTALL_ATTEMPT_SECONDS: 180
+        run: |
+          set -o pipefail
+          : > "$INSTALL_LOG"
+          installed=0
+          for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
+            echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=chromium job=remeasure" >> "$INSTALL_LOG"
+            # No pipe: a piped `timeout npx ... | tee` does not bound the attempt, because the
+            # apt-get that --with-deps starts inherits the pipe's write end and keeps it open.
+            # The log is written to a file and printed after the loop so nothing is lost.
+            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps chromium >> "$INSTALL_LOG" 2>&1; then
+              installed=1
+              break
+            fi
+            echo "install attempt $attempt failed or exceeded ${INSTALL_ATTEMPT_SECONDS}s" >> "$INSTALL_LOG"
+            sleep 5
+          done
+          cat "$INSTALL_LOG"
+          if [ "$installed" -ne 1 ]; then
+            echo "::error::could not install chromium in $INSTALL_ATTEMPTS attempts; see the install log"
+            exit 1
+          fi
+          echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$INSTALL_LOG"
 
       - name: Re-measure the browser evidence artifacts
         env:
