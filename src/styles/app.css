@@ -97,7 +97,13 @@
 
 
 * { box-sizing: border-box; }
-html { min-width: 320px; font-family: var(--font); background: var(--bg); color: var(--text); }
+html { min-width: 320px; font-family: var(--font); background: var(--bg); color: var(--text);
+  /* The header is `position: sticky`, so when the browser scrolls a focused control to the top of
+     the viewport it lands *under* it - WCAG 2.2 SC 2.4.11 wants at least part of the target left
+     visible, and 2.4.12 wants all of it. Padding the scrollport by the tallest header this sheet
+     uses (72px) plus a margin keeps the control clear of it, and the same at the bottom for the
+     fixed update prompt and toasts. Measured by `tests/a11y-wcag22-gate.cjs`, not asserted. */
+  scroll-padding-top: 88px; scroll-padding-bottom: 96px; }
 body { margin: 0; min-height: 100vh; line-height: 1.58; background: radial-gradient(circle at 4% -8%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 34rem), var(--bg); }
 button, input, select { font: inherit; }
 button { cursor: pointer; }

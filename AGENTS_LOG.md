@@ -2951,3 +2951,21 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     missed the first, so `readiness_counts.py --write` is what surfaced it — which is also the only
     reason the numbers it writes are worth generating rather than typing: it executes every suite and
     reports what it measured, 1171 pass / 2 fail, including the failure I had just introduced.
+22. **A gate that agrees with itself only on one machine is measuring the machine.** The hosted
+    `accessibility` job on `e85f132` failed while the identical local run passed, and the hosted log
+    made it look like a real defect: `target-size … button[data-session="flagged"] … partially
+    obscured (smallest space is 135.2px by 17.9px)`. The button's own CSS gives it `min-height: 42px`;
+    17.9 px was how much of it remained inside a 320×640 viewport. axe's target rules score the
+    *visible* box, so any control straddling the fold is judged only on its visible strip — and which
+    controls straddle depends on the font metrics of the runner, which differed (hosted Chromium 140
+    with Ubuntu's fallbacks, local Chromium 133 with a private fontconfig). The same root cause
+    explains why 15/15 browser shards passed hosted while this one job fell over. Three rules taken
+    from it: (a) a viewport dimension that the *rule* does not care about (height, for a width-based
+    reflow check) must not be able to change the verdict — the pass is now 320×4000, and a guard
+    asserts every interactive element is wholly in view before axe runs, so the harness reports its
+    own blind spot instead of hiding it; (b) never reconcile a local/hosted disagreement by relaxing
+    the threshold — the threshold was right, the measurement area was wrong; (c) the same run also
+    exposed something genuinely missing: nothing in the gate measured WCAG 2.2 SC 2.4.11, and the
+    app's sticky header is exactly the pattern that fails it, so `scroll-padding` was added and the
+    traversal now hit-tests each focus stop against the header (rectangles alone produce false
+    positives for the header's own controls and for the skip link, which is painted above it).

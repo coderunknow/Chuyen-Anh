@@ -101,6 +101,25 @@ last bullet.
   also what a speech-input user needs: "click star" was never going to match
   "Thêm yêu thích: meticulous". The gate treats *undecidable* as failing, which is why this was
   reported instead of waived, and `tests/search-view.test.mjs` pins the structure (18/18).
+- **The narrow-width pass stopped measuring the fold, and the focus pass now measures the header.**
+  The hosted `accessibility` job failed on the same build that passed locally, and the log said why:
+  `target-size … button[data-session="flagged"] … insufficient size because it is partially obscured
+  (smallest space is 135.2px by 17.9px)`. That button is 42 px tall — 17.9 px was the strip left
+  *visible below the bottom edge of the 320×640 test viewport*. axe scores a target's visible box, so
+  the harness was failing the page for the part of the control it had not scrolled to, and whether a
+  row straddled that edge depends on font metrics the two runners do not share (hosted Chromium
+  140.0.7339.186 against a fallback font, local Chromium 133 with the sandbox's own). The reflow
+  viewport is now 320 **x 4000** — the rule is about width, not height — plus a guard that asserts
+  every interactive element is wholly inside the viewport before the audit, so a fold can never again
+  be reported as an obscured target, on either runner.
+- **WCAG 2.2 SC 2.4.11 (Focus Not Obscured) was not measured at all**, and the app had the
+  precondition for failing it: the header is `position: sticky`, so when the browser scrolls a
+  focused control to the top of the viewport it can land underneath it. `html` gained
+  `scroll-padding-top: 88px` / `scroll-padding-bottom: 96px` (taller than the largest header and the
+  fixed toast this sheet uses), and the keyboard traversal now hit-tests each focus stop against the
+  header's stacking — a control *inside* the header and the skip link, which is painted above it, are
+  correctly not obscured — and fails the gate if any focused control is entirely behind it. Partial
+  overlaps are recorded in the evidence rather than asserted, because full visibility is 2.4.12 (AAA).
 - **CI's Chromium install no longer depends on `apt` being free.** The `remeasure-evidence` job
   failed on 2026-12-14 with `E: Could not get lock /var/lib/apt/lists/lock … code 100`: the
   runner's own background package update holds that lock while `playwright install --with-deps`

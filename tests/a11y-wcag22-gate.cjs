@@ -114,6 +114,32 @@ async function auditGenericNaming(page, label) {
   assert.deepEqual(offenders, [], `ARIA: aria-label on a generic element without a role in "${label}"`);
 }
 
+// Fold guard for the 320 px pass: every interactive element must be wholly inside the viewport, so
+// a target-size failure can only mean the page hides a control, never that the harness clipped one.
+// Measured on the live page because axe itself does not say which of the two happened.
+async function assertTargetsUnfolded(page, label) {
+  const clipped = await page.evaluate(() => {
+    const out = [];
+    for (const el of document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) continue;
+      // Wholly outside the viewport is the off-screen-hiding convention (a skip link parked at
+      // left:-9999px), not a fold. Only a control that is *partly* visible is at risk of being
+      // scored as an obscured target.
+      if (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) continue;
+      const visible = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+      const visibleWidth = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
+      if (visible < r.height - 1 || visibleWidth < r.width - 1) {
+        out.push(`${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}.${String(el.className || '').split(' ')[0]} ${Math.round(r.height)}px tall, ${Math.round(Math.max(0, visible))}px visible`);
+      }
+    }
+    return out;
+  });
+  assert.deepEqual(clipped, [], `the 320 px viewport folds a control in "${label}" (a fold reads as an obscured target to axe): ${clipped.join('; ')}`);
+}
+
 async function auditState(page, label) {
   await auditGenericNaming(page, label);
   const result = await runAxe(page);
@@ -237,7 +263,29 @@ function focusProbe() {
     shadowOk = focusedShadow !== idleShadow && shadowAlpha(focusedShadow) > 0.1;
   }
   const key = `${el.tagName}#${el.id}.${String(el.className).split(' ')[0]}|${(el.innerText || el.getAttribute('aria-label') || '').trim().slice(0, 30)}`;
-  return { key, visibleFocus: outlineOk || shadowOk, outline: outlineOk ? `${cs.outlineWidth} ${cs.outlineColor}` : null, shadow: shadowOk };
+  // WCAG 2.2 SC 2.4.11 (Focus Not Obscured - Minimum, AA): a sticky header can park itself over the
+  // control the learner has just tabbed to. axe has no rule for this, so it is measured against the
+  // real stacking geometry: how many pixels of the focused box sit under the header's box.
+  let obscuredBy = 0;
+  let hiddenBy = false;
+  const bar = document.querySelector('.topbar');
+  if (bar && !bar.contains(el)) {
+    const r = el.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    const overlap = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top);
+    if (r.height > 0 && overlap > 1) {
+      // Rectangles alone are not enough: a control stacked *above* the header (the skip link is
+      // fixed at z-index 60, the bar is 10) overlaps it without being obscured by it. Hit-testing
+      // the centre point says who is really on top, and the hit may be a descendant of the control
+      // (a labelled row) rather than the control itself.
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (hit && (hit === bar || bar.contains(hit)) && !el.contains(hit)) {
+        obscuredBy = Math.round(overlap);
+        hiddenBy = overlap >= r.height - 1;
+      }
+    }
+  }
+  return { key, visibleFocus: outlineOk || shadowOk, outline: outlineOk ? `${cs.outlineWidth} ${cs.outlineColor}` : null, shadow: shadowOk, obscuredBy, hiddenBy };
 }
 
 async function main() {
@@ -465,6 +513,8 @@ async function main() {
       let run = 0;
       let maxRun = 0;
       const unfocusable = [];
+      const obscured = [];
+      const hidden = [];
       for (let i = 0; i < 150; i += 1) {
         await page.keyboard.press('Tab');
         const stop = await page.evaluate(focusProbe);
@@ -474,11 +524,22 @@ async function main() {
         seen.push(stop.key);
         distinct.add(stop.key);
         if (!stop.visibleFocus) unfocusable.push(stop.key);
+        if (stop.hiddenBy) hidden.push(stop.key);
+        else if (stop.obscuredBy) obscured.push(`${stop.key} (${stop.obscuredBy}px under the sticky header)`);
       }
-      report.keyboard.push({ presses: 150, distinctStops: distinct.size, maxConsecutiveOnSameStop: maxRun, stopsWithoutVisibleFocus: unfocusable.length });
+      report.keyboard.push({
+        presses: 150, distinctStops: distinct.size, maxConsecutiveOnSameStop: maxRun,
+        stopsWithoutVisibleFocus: unfocusable.length,
+        focusObscuredPartiallyByHeader: obscured, focusHiddenEntirelyByHeader: hidden
+      });
       assert.ok(distinct.size >= 20, `keyboard traversal reached only ${distinct.size} distinct stops on the learn view`);
       assert.ok(maxRun < 3, `keyboard focus stayed on one control for ${maxRun + 1} presses (trap?)`);
       assert.deepEqual(unfocusable, [], `focusable controls without a visible focus indicator: ${unfocusable.join('; ')}`);
+      // SC 2.4.11 fails when *none* of the target is visible. The partial overlaps are recorded
+      // rather than asserted: 2.4.12 (AAA) wants the whole target, and a row of results can be
+      // legitimately scrolled under a translucent bar mid-list, but a control that is entirely
+      // behind the header is unusable to the learner who tabbed to it.
+      assert.deepEqual(hidden, [], `focused controls entirely hidden behind the sticky header (SC 2.4.11): ${hidden.join('; ')}`);
 
       const motion = await page.evaluate(() => {
         const bad = [];
@@ -494,7 +555,14 @@ async function main() {
       await page.close();
     }
     {
-      const page = await browser.newPage({ viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+      // The width is the rule (WCAG 1.4.10 reflow at 320 CSS px). The height is not: it is set so
+      // the whole audited page sits inside the viewport, because axe scores a target's *visible*
+      // box — hosted run 4f4b64f reported `button[data-session="flagged"]` as "partially obscured
+      // (135.2px by 17.9px)" at 320x640, which was the bottom fold cutting the control, not the
+      // page hiding it. Chromium 140 and Chromium 133 pick different fallback fonts for the same
+      // stack, so a straddling row can appear only in CI; the guard below turns that class of
+      // harness artifact into an explicit, local-and-hosted-stable assertion.
+      const page = await browser.newPage({ viewport: { width: 320, height: 4000 }, reducedMotion: 'reduce' });
       // Reflow with pronunciation ON. The pages audited above inherit the boot-time preference
       // write, and this one used to get none — so the Speaker button, the only control this
       // release adds *inside a row and inside a heading line*, was never measured at the narrowest
@@ -511,12 +579,14 @@ async function main() {
         const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
         report.reflow.push({ view, viewport: 320, ...widths });
         assert.ok(widths.scroll <= widths.client, `reflow at 320 CSS px: ${view} overflows horizontally (${widths.scroll} > ${widths.client})`);
+        await assertTargetsUnfolded(page, `reflow 320px ${view}`);
         await auditState(page, `reflow 320px ${view}`);
       }
       await page.locator('[data-view="search"]').click();
       await page.waitForSelector('#search-field', { state: 'attached', timeout: 30_000 });
       await page.fill('#search-field', 'water');
       await page.waitForSelector('.vocab-row .speak-btn', { timeout: 30_000 });
+      await assertTargetsUnfolded(page, 'reflow 320px search with speaker button');
       // 2.5.8 target size at the narrowest width: an icon-only control in a dense row is the one
       // place a 24x24 box can silently shrink, and axe cannot see layout at all.
       const targets = await page.evaluate(() => [...document.querySelectorAll('.vocab-row .speak-btn')].map(button => {
