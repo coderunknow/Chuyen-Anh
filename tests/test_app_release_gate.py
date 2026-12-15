@@ -1,5 +1,6 @@
 """The staged application must have a published release in its own channel."""
 import importlib.util
+import subprocess
 import json
 import pathlib
 import tempfile
@@ -10,6 +11,19 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('app_release_gate', ROOT / 'scripts/app_release_gate.py')
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
+
+
+def outputs(text: str) -> dict[str, str]:
+    """The GITHUB_OUTPUT key/value pairs the gate wrote, as a dict.
+
+    Parsed rather than compared as one string: the gate now writes three outputs, and a test that
+    asserts each key separately cannot be satisfied by an accidental extra line or a reordered file.
+    """
+    rows = {}
+    for line in text.strip().splitlines():
+        key, _, value = line.partition('=')
+        rows[key.strip()] = value.strip()
+    return rows
 
 
 class AppReleaseGateTests(unittest.TestCase):
@@ -221,10 +235,22 @@ class AppReleaseGateTests(unittest.TestCase):
         self.assertIn('python3 scripts/app_release_gate.py', text)
         self.assertIn('STABLE_DEPLOY_AUTHORIZED:', text)
         self.assertIn('inputs.stable_deploy_authorized == true', text)
-        for step in ('Stage web app and PWA assets', 'Configure Pages', 'Upload Pages artifact', 'Deploy'):
-            snippet = text.split(f'- name: {step}', 1)[1][:250]
-            self.assertIn("steps.gate.outputs.deploy == 'true'", snippet)
-            self.assertIn("steps.app_release.outputs.deploy == 'true'", snippet)
+        publish = 'steps.gate.outputs.deploy == \'true\''
+        app_gate = 'steps.app_release.outputs.deploy == \'true\''
+        preview_gate = 'steps.app_release.outputs.preview == \'true\''
+        for step in ('Stage the Pages site for the release channels', 'Configure Pages',
+                     'Upload Pages artifact', 'Deploy'):
+            snippet = text.split(f'- name: {step}', 1)[1][:400]
+            self.assertIn(publish, snippet, step)
+            self.assertIn(app_gate, snippet, step)
+            self.assertIn(preview_gate, snippet, step)
+        # The added authorisation must not become a way around the hold: every publish step still
+        # requires the DEPLOY_HOLD gate, and the preview branch cannot stage a root by itself.
+        self.assertEqual(text.count(publish), 4, 'exactly the four publish steps may be conditional')
+        self.assertIn('python3 scripts/stage_pages_site.py --site _site --mode app', text)
+        self.assertIn('--mode preview --stable "$STABLE_TAG"', text)
+        self.assertNotIn('cp index.html manifest.webmanifest service-worker.js _site/', text,
+                         'staging must go through the tested script, not inline shell')
 
     def test_main_holds_published_stable_release_until_separately_authorized(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -257,9 +283,132 @@ class AppReleaseGateTests(unittest.TestCase):
                      patch.object(gate, 'release_is_published', return_value=published), \
                      patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                      patch.object(gate, 'stable_tag_matches_deployment', return_value=True), \
+                     patch.object(gate, 'newest_published_stable', return_value='v1.0.0'), \
                      patch.dict('os.environ', env, clear=True):
                     self.assertEqual(gate.main(), 0)
-                    self.assertEqual(out.read_text(encoding='utf-8').strip(), expected)
+                    self.assertEqual(outputs(out.read_text(encoding='utf-8')).get('deploy'),
+                                     expected.split('=', 1)[1], out.read_text(encoding='utf-8'))
+
+    def test_an_unpublished_prerelease_opens_only_the_preview_channel(self):
+        """The beta ships to /preview/ while the root keeps the published stable build.
+
+        No tag and no GitHub release is created for this: it is the one case where a build publishes
+        while its own release is unpublished, so it is confined to the preview directory and to a
+        root the gate can name.
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory) / 'gh-output.txt'
+            env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo'}
+            out.write_text('', encoding='utf-8')
+            with patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
+                 patch.object(gate, 'release_is_published', return_value=False), \
+                 patch.object(gate, 'deployed_commit', return_value='a' * 40), \
+                 patch.object(gate, 'newest_published_stable', return_value='v1.0.0'), \
+                 patch.dict('os.environ', env, clear=True):
+                self.assertEqual(gate.main(), 0)
+            written = outputs(out.read_text(encoding='utf-8'))
+            self.assertEqual(written.get('deploy'), 'false', 'the root is not overwritten by an unpublished beta')
+            self.assertEqual(written.get('preview'), 'true')
+            self.assertEqual(written.get('stable_tag'), 'v1.0.0')
+
+    def test_served_versions_matches_the_site_shape_the_gate_publishes(self):
+        """The smoke test derives its expectation from this function, so it must agree with the gate."""
+        cases = [
+            # A stable build owns the whole site; there is no separate preview copy of it.
+            ('v1.0.0', ('v1.0.0', None)),
+            # A prerelease whose release IS published behaves as before: it is the site.
+            ('v1.1.0-beta1', ('v1.1.0-beta1', None)),
+        ]
+        for version, expected in cases:
+            with self.subTest(version=version, published=True), \
+                 patch.object(gate, 'release_is_published', return_value=True), \
+                 patch.object(gate, 'newest_published_stable', side_effect=AssertionError('not consulted')):
+                self.assertEqual(gate.served_versions(version, 'owner/repo'), expected)
+        # An unpublished prerelease: root stays stable, the beta moves to /preview/.
+        with patch.object(gate, 'release_is_published', return_value=False), \
+             patch.object(gate, 'newest_published_stable', return_value='v1.0.0'):
+            self.assertEqual(gate.served_versions('v1.1.0-beta1', 'owner/repo'), ('v1.0.0', 'v1.1.0-beta1'))
+        # No identifiable stable release => no root expectation (a finding, never a silent pass).
+        for stable in (None, ''):
+            with self.subTest(stable=stable), \
+                 patch.object(gate, 'release_is_published', return_value=False), \
+                 patch.object(gate, 'newest_published_stable', return_value=stable):
+                self.assertEqual(gate.served_versions('v1.1.0-beta1', 'owner/repo'), (None, 'v1.1.0-beta1'))
+        # An unclassifiable version cannot be probed at all.
+        for version in (None, '', 'bogus', 'v1.0.0-rc99x'):
+            with self.subTest(version=version):
+                self.assertEqual(gate.served_versions(version, 'owner/repo'), (None, None))
+
+    def test_newest_published_stable_fails_closed(self):
+        rows = json.dumps([{'tag': 'v1.0.0', 'at': '2026-11-30T00:00:00Z'},
+                           {'tag': 'v1.1.0-beta1', 'at': '2026-12-01T00:00:00Z'}])
+        with patch.object(gate.subprocess, 'run', lambda *a, **k: subprocess.CompletedProcess(a, 0, rows, '')):
+            self.assertEqual(gate.newest_published_stable('owner/repo'), 'v1.0.0')
+        for payload, label in (('not json', 'unparsable'), ('{}', 'not a list'),
+                               ('[{"tag": "v1.0.0"}]', 'no date'),
+                               ('[{"tag": "v1.0.0", "at": "yesterday"}]', 'unreadable date'),
+                               ('[{"tag": "v1.0.0-rc1", "at": "2026-11-30T00:00:00Z"}]', 'no stable entry')):
+            with self.subTest(case=label), \
+                 patch.object(gate.subprocess, 'run', lambda *a, **k: subprocess.CompletedProcess(a, 0, payload, '')):
+                self.assertIsNone(gate.newest_published_stable('owner/repo'))
+        for failure in (subprocess.TimeoutExpired(['gh'], 1), OSError('no gh')):
+            with self.subTest(error=type(failure).__name__), \
+                 patch.object(gate.subprocess, 'run', side_effect=failure):
+                self.assertIsNone(gate.newest_published_stable('owner/repo'))
+        with patch.object(gate.subprocess, 'run', lambda *a, **k: subprocess.CompletedProcess(a, 1, '', 'boom')):
+            self.assertIsNone(gate.newest_published_stable('owner/repo'))
+        for repo in ('', 'nope', 'a/b/c'):
+            with self.subTest(repo=repo):
+                self.assertIsNone(gate.newest_published_stable(repo))
+
+
+    def test_the_preview_channel_never_opens_without_an_identifiable_stable(self):
+        # Without a stable tag the root would have nothing to serve, so the whole publish is held.
+        for stable in (None, ''):
+            with self.subTest(stable=stable), tempfile.TemporaryDirectory() as directory:
+                out = pathlib.Path(directory) / 'gh-output.txt'
+                out.write_text('', encoding='utf-8')
+                with patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
+                     patch.object(gate, 'release_is_published', return_value=False), \
+                     patch.object(gate, 'deployed_commit', return_value='a' * 40), \
+                     patch.object(gate, 'newest_published_stable', return_value=stable), \
+                     patch.dict('os.environ', {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo'}, clear=True):
+                    self.assertEqual(gate.main(), 0)
+                written = outputs(out.read_text(encoding='utf-8'))
+                self.assertEqual(written.get('deploy'), 'false')
+                self.assertEqual(written.get('preview'), 'false')
+                self.assertEqual(written.get('stable_tag'), '')
+
+    def test_the_preview_channel_never_opens_for_stable_or_unclassified_versions(self):
+        cases = [
+            ('v1.0.0', False, {}),                                            # unpublished stable
+            ('v1.0.0', True, {'STABLE_DEPLOY_AUTHORIZED': 'true'}),           # authorised stable
+            (None, False, {'FORCE_DEPLOY': 'true'}),                          # unclassified + force
+            ('v1.1.0-beta1', False, {'FORCE_DEPLOY': 'true'}),                # force already decides the root
+            ('v1.1.0-beta1', True, {}),                                       # published prerelease owns the root
+        ]
+        for version, published, extra in cases:
+            with self.subTest(version=version, published=published, extra=extra), \
+                 tempfile.TemporaryDirectory() as directory:
+                out = pathlib.Path(directory) / 'gh-output.txt'
+                out.write_text('', encoding='utf-8')
+                queried = []
+
+                def record(repo):
+                    queried.append(repo)
+                    return 'v1.0.0'
+
+                with patch.object(gate, 'app_version', return_value=version), \
+                     patch.object(gate, 'release_is_published', return_value=published), \
+                     patch.object(gate, 'deployed_commit', return_value='a' * 40), \
+                     patch.object(gate, 'stable_tag_matches_deployment', return_value=True), \
+                     patch.object(gate, 'newest_published_stable', side_effect=record), \
+                     patch.dict('os.environ', {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo', **extra}, clear=True):
+                    self.assertEqual(gate.main(), 0)
+                written = outputs(out.read_text(encoding='utf-8'))
+                self.assertEqual(written.get('preview'), 'false', written)
+                self.assertEqual(written.get('stable_tag'), '', written)
+                self.assertEqual(queried, [], 'a build that owns the root must not spend a query on the preview path')
 
     def test_stable_sha_mismatch_holds_even_with_every_authorization(self):
         """Publication, stable authorization and force are all satisfied — and the
@@ -280,7 +429,10 @@ class AppReleaseGateTests(unittest.TestCase):
                          patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                          patcher, patch.dict('os.environ', env, clear=True):
                         self.assertEqual(gate.main(), 0)
-                        self.assertEqual(out.read_text(encoding='utf-8').strip(), 'deploy=false')
+                        written = outputs(out.read_text(encoding='utf-8'))
+                        self.assertEqual(written.get('deploy'), 'false')
+                        self.assertEqual(written.get('preview'), 'false',
+                                         'a SHA mismatch on a stable build must not open any publish path')
 
     def test_prerelease_deploy_is_not_gated_on_the_stable_tag(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -290,6 +442,10 @@ class AppReleaseGateTests(unittest.TestCase):
                  patch.object(gate, 'release_is_published', return_value=True), \
                  patch.object(gate, 'deployed_commit', side_effect=AssertionError('prerelease must not query')), \
                  patch.object(gate, 'stable_tag_matches_deployment', side_effect=AssertionError('prerelease must not query')), \
+                 patch.object(gate, 'newest_published_stable', side_effect=AssertionError('a deployed prerelease needs no preview root')), \
                  patch.dict('os.environ', env, clear=True):
                 self.assertEqual(gate.main(), 0)
-            self.assertEqual(out.read_text(encoding='utf-8').strip(), 'deploy=true')
+            written = outputs(out.read_text(encoding='utf-8'))
+            self.assertEqual(written.get('deploy'), 'true')
+            self.assertEqual(written.get('preview'), 'false',
+                             'a published prerelease IS the site; it does not also need a preview copy')

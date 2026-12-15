@@ -134,8 +134,17 @@ jobs:
             echo "::error::index.html does not declare exactly one valid APP_VERSION"
             exit 1
           fi
-          echo "expected=$expected" >> "$GITHUB_OUTPUT"
-          echo "Probing $expected (APP_VERSION declared in index.html)" >> "$GITHUB_STEP_SUMMARY"
+          # `served_versions` is the same rule the deploy gate uses to choose the site shape, so the
+          # smoke test can never expect a root that the deploy job never published.
+          root="$(python3 -c "import sys; from scripts.app_release_gate import served_versions; print(served_versions(sys.argv[1], sys.argv[2])[0] or '')" "$expected" "$GITHUB_REPOSITORY")"
+          preview="$(python3 -c "import sys; from scripts.app_release_gate import served_versions; print(served_versions(sys.argv[1], sys.argv[2])[1] or '')" "$expected" "$GITHUB_REPOSITORY")"
+          if [ -n "$preview" ] && [ -z "$root" ]; then
+            echo "::error::$expected is an unpublished prerelease and no published stable release could be identified"
+            exit 1
+          fi
+          echo "expected=${root:-$expected}" >> "$GITHUB_OUTPUT"
+          echo "preview=$preview" >> "$GITHUB_OUTPUT"
+          echo "Probing ${root:-$expected} at the root${preview:+ and $preview under /preview/} (APP_VERSION declared in index.html)" >> "$GITHUB_STEP_SUMMARY"
 
       # A pull_request cannot use the steps above (they would race the deploy),
       # so it used to fall back to the DEPLOY_HOLD tag. That fallback is only
@@ -174,10 +183,26 @@ jobs:
           echo "deployed=$sha declared=$version" >> "$GITHUB_STEP_SUMMARY"
           # Only a PR that changes this workflow can be expected to watch the
           # other assertions; the version itself must match what is served.
-          echo "expected=$version" >> "$GITHUB_OUTPUT"
+          root="$(python3 -c "import sys; from scripts.app_release_gate import served_versions; print(served_versions(sys.argv[1], sys.argv[2])[0] or '')" "$version" "$GITHUB_REPOSITORY")"
+          preview="$(python3 -c "import sys; from scripts.app_release_gate import served_versions; print(served_versions(sys.argv[1], sys.argv[2])[1] or '')" "$version" "$GITHUB_REPOSITORY")"
+          echo "expected=${root:-$version}" >> "$GITHUB_OUTPUT"
+          echo "preview=$preview" >> "$GITHUB_OUTPUT"
           if [ "$sha" = "$BASE_SHA" ]; then
             echo "deployment is the pull request base commit" >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      # The preview channel only exists when the deployed build is an unpublished prerelease; both
+      # expectation steps above then emit `preview`. The URL is composed from the probe's own default
+      # site, so a future change of host cannot leave this step pointing at a stale origin.
+      - name: Probe the preview build
+        if: steps.expected.outputs.preview != '' || steps.deployed.outputs.preview != ''
+        env:
+          EXPECTED_VERSION: ${{ steps.expected.outputs.preview || steps.deployed.outputs.preview }}
+        run: |
+          set -e
+          url="$(python3 -c "import sys; sys.path.insert(0, 'tests'); import pages_smoke; print(pages_smoke.DEFAULT_SITE.rstrip('/') + '/preview/')")"
+          echo "Probing the preview build at $url" >> "$GITHUB_STEP_SUMMARY"
+          PAGES_URL="$url" python3 tests/pages_smoke.py
 
       - name: Probe the published application
         env:

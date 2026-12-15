@@ -18,6 +18,8 @@ import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 VERSION = re.compile(r'v\d+\.\d+\.\d+(?:-(?:dev|beta|rc)\d+)?\Z')
+# A stable tag has no prerelease suffix; the preview channel needs one of these to keep at the root.
+STABLE_RE = re.compile(r'v\d+\.\d+\.\d+\Z')
 # Full commit SHA only: an abbreviated SHA names a commit, it is not the commit.
 COMMIT = re.compile(r'[0-9a-f]{40}(?:[0-9a-f]{24})?\Z')
 DECLARATION = re.compile(r'^\s*export\s+const\s+APP_VERSION\s*=\s*[\'"]([^\'"]+)[\'"]\s*;', re.MULTILINE)
@@ -214,6 +216,72 @@ def stable_tag_matches_deployment(version: str, repo: str, deployed: str) -> boo
     return bool(tag_assets) and tag_assets == deployed_assets
 
 
+def newest_published_stable(repo: str) -> str | None:
+    """The tag of the newest published, non-draft, non-prerelease stable release, or None.
+
+    Only the preview decision needs this, and it needs it absolutely: the preview deployment keeps
+    the site root serving the newest published stable build, so if that tag cannot be identified the
+    preview must not publish at all. Fail closed — a query error, a timeout, an unreadable payload,
+    a non-string date, or a release list with no stable entry is None. Sorting by published_at (not
+    by name) is deliberate: `v1.0.10` sorts below `v1.0.9` as text.
+    """
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo or ''):
+        return None
+    try:
+        result = subprocess.run(
+            ['gh', 'api', '--paginate', f'repos/{repo}/releases',
+             '--jq', '[.[] | select(.draft == false and .prerelease == false) | {tag: .tag_name, at: .published_at}]'],
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False, timeout=TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    try:
+        rows = json.loads(result.stdout)
+    except ValueError:
+        return None
+    if not isinstance(rows, list):
+        return None
+    candidates: list[tuple[str, str]] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            return None
+        tag, published = row.get('tag'), row.get('at')
+        if not STABLE_RE.fullmatch(tag or '') or not isinstance(published, str):
+            continue
+        try:
+            moment = datetime.datetime.fromisoformat(published.replace('Z', '+00:00'))
+        except ValueError:
+            return None
+        if moment.tzinfo is None:
+            return None
+        candidates.append((tag, moment.isoformat()))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[1], reverse=True)
+    return candidates[0][0]
+
+def served_versions(version: str | None, repo: str) -> tuple[str | None, str | None]:
+    """What the live site must declare at its root, and what /preview/ must declare.
+
+    The deploy gate publishes one of two shapes, and the smoke test has to expect the same one:
+      * a stable build, or a prerelease whose release is published  -> this build owns the whole site;
+      * an UNPUBLISHED prerelease (the preview channel)             -> the root keeps the newest
+        published stable release and this build appears under /preview/.
+
+    Returns (root_version, preview_version), with preview None when there is no preview path. It
+    fails closed: an unclassifiable version yields (None, None) so a caller cannot probe a page whose
+    identity is unknown, and a preview channel with no identifiable stable release yields (None,
+    version) — there is nothing to expect at the root, which is a finding, not a pass.
+    """
+    if not version or not VERSION.fullmatch(version):
+        return (None, None)
+    if '-' not in version:
+        return (version, None)
+    if release_is_published(version, repo):
+        return (version, None)
+    return (newest_published_stable(repo) or None, version)
+
 def main() -> int:
     """Evaluate application release publication and stable-deploy authorization for GitHub Actions.
 
@@ -263,10 +331,32 @@ def main() -> int:
     else:
         allowed = True
         reason = f'exact release {version} published in the correct channel'
+    # The preview channel: an unpublished prerelease build may be published at <root>/preview while
+    # the site root keeps serving the newest published STABLE build. This is deliberately additive —
+    # it never changes `deploy`, so an authorised stable release still becomes the whole site exactly
+    # as before, and a published prerelease dispatched for testing is unaffected.
+    #
+    # Conditions, all required: the app version is a well-formed prerelease (so it cannot be a stable
+    # build arriving by accident), the stable release gate held it (not `force`, which is an explicit
+    # maintainer decision about the root), and the newest published stable tag can actually be read.
+    # No git tag and no GitHub release is created by this path; nothing here authorises a stable
+    # deploy, and `stable_deploy_authorized` never appears in it.
+    preview = (not allowed and not force and version is not None and '-' in version
+               and VERSION.fullmatch(version) is not None)
+    stable_tag = ''
+    if preview:
+        stable_tag = newest_published_stable(repo) or ''
+        if not stable_tag:
+            preview = False
+            reason += '; preview channel held (no published stable release could be identified)'
     print(f'app-release gate: deploy={str(allowed).lower()} ({reason})')
+    if preview:
+        print(f'app-release gate: preview=true (root stays {stable_tag}, this build {version} is published under /preview/)')
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
             output.write(f'deploy={str(allowed).lower()}\n')
+            output.write(f'preview={str(preview).lower()}\n')
+            output.write(f'stable_tag={stable_tag}\n')
     return 0
 
 

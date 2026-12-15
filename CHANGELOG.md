@@ -37,7 +37,34 @@
   was not measured.
 - Legacy payloads were constructed, not captured: there is no dump of a real
   `v1.0.0` `chuyen-anh.prefs.v1` block, only the shape the old `sanitizePrefs` produced.
-## Unreleased (v1.1.0-dev1) — the app can say the word out loud, and Settings stops throwing focus away
+## Unreleased (v1.1.0-beta1) — the app can say the word out loud, Settings stops throwing focus away, and the preview channel is reachable
+
+### Added
+
+- **A learner can now see and choose the release channel.** `APP_VERSION` is `v1.1.0-beta1`, and
+  `src/app/core/constants.js` declares the channel versions the Settings screen names:
+  `LATEST_STABLE_VERSION = 'v1.0.0'` (the site root) and `LATEST_PREVIEW_VERSION = 'v1.1.0-beta1'`
+  (this build). The version-channel select used to store a word and show nothing; it now lists a
+  version per channel, marks which build is actually running, and links to the other one with a
+  **relative** path — `preview/` from the root, `../` from the preview directory. No hostname is
+  assumed and no request is made, so the same file is correct on the project page, a custom domain, a
+  local `_site`, and from `file://`. Both builds share one origin, so saved progress carries over with
+  no migration (`tests/release-channels.test.mjs` 8 tests, `tests/settings-view.test.mjs` +2).
+- **Pages can publish a preview without a tag or a release.** `scripts/app_release_gate.py` gained a
+  second, strictly narrower decision beside `deploy`: `preview=true` plus `stable_tag`, granted **only**
+  for a well-formed prerelease whose own release is unpublished — never under `force_deploy`, never for
+  a stable or unclassifiable version. `scripts/stage_pages_site.py` stages two shapes: `app` (four
+  files, this build at the root — the behaviour until now) and `preview` (root re-staged **byte for byte
+  from the published stable tag**, with each file's git blob id recomputed and compared, and this build
+  copied to `preview/`). If no published stable can be identified the preview is refused: the site can
+  never be published preview-only and lose its stable root. 8 controls in
+  `tests/test_stage_pages_site.py`, including a tampered blob and a root that quietly became the beta.
+- **CI verifies the declared versions.** `scripts/validate_release_channels.py --check` (offline:
+  declaration counts, channel forms, `LATEST_PREVIEW_VERSION == APP_VERSION`, page and
+  `service-worker.js` rebuilt) and `--against-github` (the declared stable must equal the newest
+  published stable release, chosen by `published_at` rather than by name). Both run in `checks`; 16
+  controls in `tests/test_validate_release_channels.py`.
+
 
 The second new feature on this branch, plus the accessibility follow-up that PR #120's own
 review opened (DP-33). Two facts worth stating up front: pronunciation is **not** derived from

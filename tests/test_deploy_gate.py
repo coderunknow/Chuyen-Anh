@@ -236,11 +236,15 @@ class DeployWorkflowContractTests(unittest.TestCase):
         self.assertIn('ref: main', text[checkout:checkout + 180],
                       'release-triggered dispatches must deploy main, not an older tag ref')
         self.assertIn("if: steps.gate.outputs.deploy == 'true'", text)
-        for step in ('Stage web app and PWA assets', 'Configure Pages', 'Upload Pages artifact', 'Deploy'):
+        for step in ('Stage the Pages site for the release channels', 'Configure Pages',
+                     'Upload Pages artifact', 'Deploy'):
             marker = f'- name: {step}'
             index = text.index(marker)
-            self.assertIn("if: steps.gate.outputs.deploy == 'true'", text[index:index + 200],
+            self.assertIn("if: steps.gate.outputs.deploy == 'true'", text[index:index + 400],
                           f'the "{step}" step must be gated')
+            # The preview channel may publish only under the same hold gate, never beside it.
+            self.assertIn("steps.app_release.outputs.preview == 'true'", text[index:index + 400],
+                          f'the "{step}" step must also honour the preview authorisation')
         self.assertIn('force_deploy', text)
         self.assertNotIn('types: [published]', text,
                          'release tags must dispatch the deploy workflow on main through a separate workflow')
@@ -248,15 +252,22 @@ class DeployWorkflowContractTests(unittest.TestCase):
         self.assertIn('DEPLOY_HOLD', text)
         self.assertIn('scripts/deploy_gate.py', text)
         # Tests run before the gate can skip publishing, so a held merge still verifies content.
-        self.assertLess(text.index('Run Python unit tests'), text.index('Stage web app and PWA assets'))
+        self.assertLess(text.index('Run Python unit tests'), text.index('Stage the Pages site for the release channels'))
 
     def test_pages_artifact_contains_the_complete_pwa_support_set(self):
         text = (ROOT / '.github' / 'workflows' / 'deploy.yml').read_text(encoding='utf-8')
-        stage = text.split('- name: Stage web app and PWA assets', 1)[1].split('- name: Configure Pages', 1)[0]
+        stage = text.split('- name: Stage the Pages site for the release channels', 1)[1].split('- name: Configure Pages', 1)[0]
+        # The file list itself moved into scripts/stage_pages_site.py (it needs byte-level verification
+        # against the stable tag), so the workflow contract is: the tested script runs in both modes,
+        # and the step still counts the staged files independently.
+        self.assertIn('scripts/stage_pages_site.py --site _site --mode app', stage)
+        self.assertIn('--mode preview', stage)
+        self.assertIn('expected=4', stage, 'the single-build site must still stage exactly four files')
+        self.assertIn('expected=8', stage, 'a preview publish adds the same four files under /preview/')
+        self.assertIn('find _site -type f', stage, 'staging fails if a runtime file is missing or added silently')
+        listing = (ROOT / 'scripts' / 'stage_pages_site.py').read_text(encoding='utf-8')
         for required in ('index.html', 'manifest.webmanifest', 'service-worker.js', 'assets/pwa-icon.svg'):
-            self.assertIn(required, stage, f'the Pages artifact includes {required}')
-        self.assertIn('"$(find _site -type f | wc -l)" -eq 4', stage,
-                      'staging fails if a PWA runtime file is missing or unexpected output is added')
+            self.assertIn(required, listing, f'the Pages artifact includes {required}')
 
     def test_static_checks_cover_the_release_and_gate_scripts(self):
         text = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')

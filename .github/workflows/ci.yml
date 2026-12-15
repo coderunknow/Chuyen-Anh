@@ -21,6 +21,13 @@ on:
       - "tests/evidence_manifest_controls.py"
       - "scripts/validate_module_graph.py"
       - "scripts/check_app_modules.mjs"
+      # Release identity: the app declares its channel versions, and these two scripts are what keep
+      # the declaration honest (offline consistency and the GitHub comparison). A change to either, or
+      # to the deploy/hold gates they share code with, must re-run the checks that read them.
+      - "scripts/validate_release_channels.py"
+      - "scripts/app_release_gate.py"
+      - "scripts/deploy_gate.py"
+      - "scripts/stage_pages_site.py"
       - "scripts/graph_checks/**"
       # The mutation runner is the harness the M-series evidence and the skip/stale checks depend
       # on: changing it without re-running the checks would leave the evidence describing a

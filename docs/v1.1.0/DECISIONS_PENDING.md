@@ -425,7 +425,12 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 ## DP-30 — Meaning of `v1.1.0-dev1` (ANSWERED BY THE OWNER, 2026-12-14)
 
 - **Question supplied:** `v1.1.0-dev1` as the first candidate version, with no tag, release or deployment.
-- **Owner answer, 2026-12-14:** *"Bump version v1.1.0-dev1."* The instruction was given together with the standing
+- **Owner answer, 2026-12-14:** *"Bump version v1.1.0-dev1."*
+- **Owner answer, 2026-12-15 (supersedes the dev identity for this release):** *"The version must be exact
+  `v1.1.0-beta1` for this PR."* `APP_VERSION`, the service-worker cache name, and `LATEST_PREVIEW_VERSION`
+  all moved together (coupled by `tests/release-channels.test.mjs` and `scripts/validate_release_channels.py
+  --check`), and no tag or GitHub release was created — the beta reaches learners through the preview path
+  recorded in **DP-36**. The instruction was given together with the standing
   rules that still bind this branch (no merge before the goal time, no merge with conflicts or open findings, no
   unauthorized tag/release/production deploy — §2.1 of `HANDOFF_NEXT_AGENT.md`).
 - **What that decides, and what it does not.** `v1.1.0-dev1` is the identity of the build in this tree:
@@ -575,6 +580,41 @@ measured run counts are unchanged with one full gate run. **Option B:** leave it
 in the first commit after v1.1.0 ships, and certainly before any theme adds a colour space outside
 `srgb` — that is the change that would make the two disagree. Revisit: a new colour notation in the
 sheet, or a second caller of the sampler.
+
+
+### DP-36 — Pages serves two channels from one site: stable at the root, beta under /preview/ (ACCEPTED, owner, 2026-12-15)
+
+- **Asked by:** the owner, when asked what should happen at merge time for `v1.1.0-beta1`: *"Deploy
+  v1.1.0-beta1 as a preview on GitHub Pages without creating a git tag or GitHub release yet, while
+  keeping the ability to switch between the preview build and v1.0.0 on Pages."*
+- **Decision.** One Pages site, two builds: the site **root** serves the newest published stable
+  (`v1.0.0`, staged byte-for-byte from that tag and blob-verified), and **`/preview/`** serves the
+  prerelease being deployed. Switching happens in Settings → Kênh phiên bản, which names a version per
+  channel and links to the other build by relative path. No tag and no GitHub release is created for
+  `v1.1.0-beta1` by this decision.
+- **Why this shape.** GitHub Pages gives a repository one site, so "keep the ability to switch" can
+  only mean two paths in one artifact. Serving the root from the tag rather than rebuilding it is what
+  makes the stable side trustworthy: `index.html` is generated from `src/`, so the branch cannot
+  reproduce the released bytes, and an approximate root would mean existing learners — whose installed
+  service worker has scope `/` — silently receiving the beta. Relative links (not hostnames) keep the
+  same file correct on a project page, a custom domain, a local `_site`, and `file://`.
+- **What it costs, stated plainly.**
+  - The **stable root predates this feature**, so the switch is one-directional: preview → stable is a
+    link in Settings; stable → preview is a URL in these docs and the release notes. It resolves itself
+    at the next stable release, which will carry the row.
+  - Both builds share one origin, so they share the progress store. The preview build writes keys the
+    stable build has never seen; `src/app/storage/learner-data.js` treats an absent key as normal
+    (v1.1.0-dev1 note at line ~179), and the storage-inventory suite covers reading a newer payload,
+    but a learner who moves to the beta and back is relying on that tolerance, which is **not** verified
+    by a real round-trip in a browser.
+  - The deploy site is now 8 files instead of 4, and the root's bytes depend on a GitHub API query. The
+    script fails closed when that query fails, and `tests/test_stage_pages_site.py` pins it.
+- **Rejected options.** Publishing the beta over the root (destroys the stable site for returning
+  users); a second Pages environment (not available for project pages); fetching the release list at
+  runtime (breaks the app's offline, no-network invariant).
+- **Revisit when** `v1.1.0` is released as stable: the root then serves it, `/preview/` should stop
+  being published or be repointed at the next prerelease, and `LATEST_STABLE_VERSION` must be bumped in
+  the same commit (CI's `--against-github` step fails if it is not).
 
 ---
 

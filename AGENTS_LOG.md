@@ -3088,3 +3088,21 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     shards across chromium, firefox and webkit, plus `accessibility`, all success**, and the vocabulary
     block's 24 commands — including `check_app_modules.mjs` and `module_graph_negative_controls.py`,
     which had never run in any previous push — now complete.
+
+33. **v1.1.0-beta1: the preview channel became a thing a learner can see.** The version-channel select
+    had been shipped as a preference with no consequence (it stored `stable`/`preview`, rendered a
+    code, and nothing consumed it). It now names a version per channel and links to the other build by
+    relative path, and Pages gained a preview publication path that needs no tag and no release:
+    `app_release_gate.py` decides `preview=true` + `stable_tag` (only for an unpublished prerelease,
+    never under force, never for stable or unclassified), and `stage_pages_site.py` re-stages the root
+    from the published stable tag with **every byte's git blob id recomputed and compared** before
+    copying this build to `preview/`. Ordering matters: `deploy=true` still means "this build IS the
+    site" and takes precedence, so a published prerelease is unaffected. `pages-smoke.yml` derives its
+    expectation from `served_versions()` — one function shared by the gate and the probe, so they
+    cannot disagree about which version the root should declare. `DEPLOY_HOLD` stays `v1.0.0`
+    deliberately: the hold gate must be **open** for a preview publish to happen at all, because the
+    root it stages is the held-against release. Lesson recorded here: adding a publish path is mostly
+    a test-rewrite exercise — `test_workflow_requires_both_gates_at_every_publish_step`,
+    `test_pages_artifact_contains_the_complete_pwa_support_set` and the smoke pins all asserted the
+    old inline shell, and each was updated to assert the same invariant in its new place (both gates at
+    every publish step; the four-file count as an independent tripwire) rather than loosened.
