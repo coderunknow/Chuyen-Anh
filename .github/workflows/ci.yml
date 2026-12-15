@@ -202,21 +202,6 @@ jobs:
       # and embedded HTML" as the culprit and `check_app_modules` plus the module-graph negative
       # controls never executed on the runner at all. Evidence that is stale because the build moved
       # must still stop a merge, which is why this is a step and not a warning.
-      # Kept out of the vocabulary block on purpose. This file's last case asserts that the committed
-      # manifest matches the repository, which is deliberately red while `DEPLOY_HOLD` awaits the
-      # re-measurement job — so inside a 25-command block it hid the three checks that followed it and
-      # made their coverage look like it had passed. Same rule as the freshness step below: an
-      # intentionally-red check runs in its own step, after the checks that must stay readable.
-      - name: Evidence manifest controls (negative controls + currentness)
-        run: |
-          set -e
-          python3 tests/evidence_manifest_controls.py || {
-            echo "::error::tests/evidence_manifest_controls.py failed. If the case is test_committed_manifest_is_current, that is the known DEPLOY_HOLD staleness awaiting the remeasure job; any other case means an evidence integrity control stopped working."
-            exit 1
-          }
-
-      - name: Check evidence manifest freshness (blocking)
-        run: python3 scripts/evidence_manifest.py --check
 
       - name: Run Python unit tests
         # The suite's own dependencies are declared in tests/requirements.txt
@@ -294,6 +279,23 @@ jobs:
   # It runs on chromium only: axe-core's results come from the DOM, not the
   # engine, and the three-engine matrix already executes the functional suites.
   # The positive control inside the gate makes a silent axe failure fail too.
+
+      - name: Check evidence manifest freshness (blocking)
+        run: python3 scripts/evidence_manifest.py --check
+      # Kept out of the vocabulary block on purpose. This file's last case asserts that the committed
+      # manifest matches the repository, which is deliberately red while `DEPLOY_HOLD` awaits the
+      # re-measurement job — so inside a 25-command block it hid the three checks that followed it and
+      # made their coverage look like it had passed. Same rule as the freshness step below: an
+      # intentionally-red check runs in its own step, after the checks that must stay readable.
+      - name: Evidence manifest controls (negative controls + currentness)
+        run: |
+          set -e
+          python3 tests/evidence_manifest_controls.py || {
+            echo "::error::tests/evidence_manifest_controls.py failed. If the case is test_committed_manifest_is_current, that is the known DEPLOY_HOLD staleness awaiting the remeasure job; any other case means an evidence integrity control stopped working."
+            exit 1
+          }
+
+
   accessibility:
     name: accessibility (WCAG 2.2 AA gate)
     runs-on: ubuntu-24.04
