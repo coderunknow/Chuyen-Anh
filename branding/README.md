@@ -1,40 +1,28 @@
-# Chuyên Anh — official brand assets
+# Chuyên Anh — brand assets
 
-The emblem was selected from three generated concepts on 2026-11-28 (card-flip
-monogram, "Â" glyph, exam-bank roundel — the roundel won). Vector work and all
-text are rendered programmatically (hand-authored SVG + DejaVu Sans), so the
-Vietnamese diacritics are exact. Note: NO favicon or meta wiring exists in
-`index.html` yet — the self-contained-single-file contract (static-app forbids
-`<link>`) defers it; see the deferred-wiring note below.
+## Current identity: 2026
 
-| File | Purpose |
-| --- | --- |
-| `logo-exam-bank-emblem.png` | Master emblem (1536², generated art) |
-| `logo-roundel.png` | 810² square crop of the emblem (center `810x810+363+363`); circular clip is applied by consumers |
-| `favicon.svg` | Hand-authored simplified single-card mark — the emblem redrawn for 16–32 px legibility (fanned cards blur into a blob at favicon sizes) |
-| `favicon.ico` | 16/32/48 multi-size ICO |
-| `favicon-16.png` / `favicon-32.png` | PNG favicons |
-| `apple-touch-icon.png` | 180² on the app background `#F5F7FB` |
-| `logo-lockup.png` / `logo-lockup-dark.png` | Horizontal lockup, light/dark text (transparent) |
-| `social-preview.png` | 1280×640 GitHub social card — a CANDIDATE for `og:image`; not referenced by any tracked HTML (wiring is deferred with the favicons) |
+The selected 2026 identity is documented in [IDENTITY.md](2026/IDENTITY.md). It introduces the **Convergent Aperture** system: two opposing structured planes framing a central point of recall.
 
-Palette (sampled from the master): violet `#41307A`, deep violet `#37276D`
-(dark variant text `#C9BCF2`), arc `#6C5AA6` (dark `#C9BCF2`), emerald
-`#1C6F5B` (dark subtitle `#7FD8BD`), mint `#9AD6C4`, card white `#FDFEFD`,
-app background `#F5F7FB`.
+Current vector masters:
+- [Standalone emblem](2026/emblem.svg), [monochrome emblem](2026/emblem-monochrome.svg), and [dark-surface emblem](2026/emblem-dark.svg)
+- [Wordmark](2026/wordmark.svg) and [dark wordmark](2026/wordmark-dark.svg)
+- [Light horizontal lockup](2026/lockup-light.svg) and [dark horizontal lockup](2026/lockup-dark.svg)
+- [Simplified favicon](2026/favicon.svg)
 
-Deferred wiring: adopting the favicons needs either an inline data-URI in
-`index.html` (which keeps the static-app self-contained-single-file test
-passing, because the invariant forbids `<link>` tags, not inline data) or a
-deliberate relaxation of that test invariant to permit a linked file — either
-way an owner decision is required first. Until then the app ships without tab
-icons and without `og:`/`twitter:` meta tags. Note on the social card:
-uploading `social-preview.png` via repo Settings → Social preview changes how
-REPOSITORY links (github.com/coderunknow/Chuyen-Anh) unfurl only — app URLs
-keep plain unfurls until the app's own `og:`/`twitter:` metadata is wired.
+The SVG masters use transparent backgrounds, no external dependencies, and the exact UTF-8 wordmark **Chuyên Anh**. PNG exports at practical sizes are supplied in the companion downloadable bundle.
 
-Regeneration: raster sizes come from `favicon.svg` via `resvg-py`
-(`svg_to_bytes`) and ImageMagick; the lockups/social card are composed with
-ImageMagick using DejaVu Sans (`/usr/share/fonts/truetype/dejavu/`) for exact
-diacritics. `logo-exam-bank-emblem.png` is the AI-generated master — keep it
-byte-stable; every other asset derives from it or from `favicon.svg`.
+## Previous identity retained for rollback
+
+The prior exam-bank roundel and its exports remain unchanged at the root of this directory. They are retained as legacy assets until the replacement is accepted:
+- logo-exam-bank-emblem.png
+- logo-roundel.png
+- logo-lockup.png / logo-lockup-dark.png
+- favicon.svg, favicon.ico, favicon-16.png, favicon-32.png
+- apple-touch-icon.png and social-preview.png
+
+## Offline integration constraint
+
+The app remains a standalone HTML file with embedded data. Its static-app test rejects `<link>` elements and external script sources. This change updates the repository README image reference to the SVG lockup, but deliberately does not add an external stylesheet, script, font, or linked favicon. Favicon wiring and replacing the in-app `CA` header tile require a separately validated inline-only change to `index.html`.
+
+See [the 2026 identity rationale and selection](2026/IDENTITY.md).
