@@ -185,9 +185,12 @@ last bullet.
   only annotation was "Process completed with exit code 1"; the cause came from
   `GET /repos/{owner}/{repo}/actions/jobs/{job_id}`, which returns each step's name and conclusion —
   the endpoint that makes Actions diagnosable from this sandbox without the log blob host. The control
-  file now runs in its own step immediately before the freshness step, with a `::error::` line naming
-  which case is expected to be red, so a broken evidence control cannot be mistaken for the known
-  staleness.
+  file now runs in its own step, last in the job together with the freshness step, with a `::error::`
+  line naming which case is expected to be red. The first attempt placed it *before* the remaining
+  steps, which moved the silencing instead of removing it — python unittest, the node suites, DEF-05,
+  the mutation matrix and the injection scan were all skipped behind it. An intentional red has to be
+  the last thing in its job, after every check whose silence would read as a pass.
+
 - **A bare relative require took down all fifteen hosted browser jobs.** The failure-announcer helper
   was loaded as `require('./workflow-annotation.cjs')`, which resolves against the *file being run* —
   and a generated shard lives in `tests/.shards/`, where that path does not exist. `--check` stayed

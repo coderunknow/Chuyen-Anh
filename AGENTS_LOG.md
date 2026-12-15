@@ -3079,3 +3079,12 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     only safe at the *end* of its own step; anywhere else it is a silencer. Hosted at `bdd3ba8`:
     `accessibility` **success**, 15/15 browser shards **success** — the archived-row contrast fix and
     the `tests/helpers/` relocation are both confirmed on the hosted images, not just locally.
+
+32. **Relocating an intentional red is a placement problem, not a step problem.** The first move put
+    `tests/evidence_manifest_controls.py` — red by design during `DEPLOY_HOLD` — in its own step
+    *before* the rest of the job, and hosted then skipped python unittest, the node suites, DEF-05, the
+    mutation matrix and the injection scan behind it. A silencer moved earlier is still a silencer; the
+    rule is last step in the job. Hosted at `f94c6bf` also confirms the good half: **15/15 browser
+    shards across chromium, firefox and webkit, plus `accessibility`, all success**, and the vocabulary
+    block's 24 commands — including `check_app_modules.mjs` and `module_graph_negative_controls.py`,
+    which had never run in any previous push — now complete.
