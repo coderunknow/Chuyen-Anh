@@ -217,6 +217,11 @@ jobs:
       - name: Verify the declared release channels
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
+          # `--against-github` asks GitHub which stable releases exist. The token is exported
+          # explicitly (the same way the deploy gates do it) because a `gh` query that cannot
+          # authenticate is otherwise indistinguishable from a repository that has no published
+          # stable release, and the check must not fail closed for the wrong reason.
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/validate_release_channels.py --check
           python3 scripts/validate_release_channels.py --against-github

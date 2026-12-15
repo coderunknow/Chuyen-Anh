@@ -269,6 +269,17 @@ class DeployWorkflowContractTests(unittest.TestCase):
         for required in ('index.html', 'manifest.webmanifest', 'service-worker.js', 'assets/pwa-icon.svg'):
             self.assertIn(required, listing, f'the Pages artifact includes {required}')
 
+    def test_the_release_channel_check_can_ask_github_what_is_published(self):
+        # `--against-github` is the half that catches a constant claiming a stable that was never
+        # published. It is a `gh api` query, so the step needs the runtime token exported: without it
+        # the query returns nothing and the step reports "no published stable release", which sends
+        # the reader to the release process instead of to the workflow.
+        text = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')
+        step = text.split('- name: Verify the declared release channels', 1)[1].split('- name: ', 1)[0]
+        self.assertIn('GH_TOKEN: ${{ github.token }}', step)
+        self.assertIn('GITHUB_REPOSITORY: ${{ github.repository }}', step)
+        self.assertIn('scripts/validate_release_channels.py --against-github', step)
+
     def test_static_checks_cover_the_release_and_gate_scripts(self):
         text = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')
         self.assertIn('scripts/release_artifacts.py', text)

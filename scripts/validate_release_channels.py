@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -34,7 +35,9 @@ PAGE = ROOT / 'index.html'
 WORKER = ROOT / 'service-worker.js'
 STABLE_FORM = re.compile(r'^v\d+\.\d+\.\d+$')
 PRERELEASE_FORM = re.compile(r'^v\d+\.\d+\.\d+-(dev|beta|rc)\d+$')
-TIMEOUT = 20
+# A paginated release list over a cold runner: 20 s was tight enough that a slow answer read as a
+# release-process failure. The check still fails closed on a timeout, with the timeout named.
+TIMEOUT = 60
 
 
 def declaration(name: str, text: str) -> str | None:
@@ -121,26 +124,44 @@ def offline_checks() -> list[str]:
     return findings
 
 
-def gh_json(args: list[str]) -> object | None:
+def gh_json(args: list[str]) -> tuple[object | None, str | None]:
+    """Run `gh api`, returning (payload, reason). The reason is never None-safe to skip.
+
+    An unreadable query must not look like "this repository has no stable releases": the first is a
+    CI or credentials problem and the second is a release-process problem, and a single `None` return
+    collapsed them into one message that sent the next reader to the wrong file. Actions logs are not
+    reachable from here, so the distinction is carried in the annotation text itself.
+    """
     try:
         result = subprocess.run(['gh', 'api', *args], text=True, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, check=False, timeout=TIMEOUT)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
+                                stderr=subprocess.PIPE, check=False, timeout=TIMEOUT)
+    except OSError as error:
+        return None, f'gh could not be run at all: {error}'
+    except subprocess.TimeoutExpired:
+        return None, f'gh api did not answer within {TIMEOUT}s'
     if result.returncode != 0:
-        return None
+        detail = (result.stderr or '').strip().replace('\n', ' ')[:200]
+        return None, f'gh api exited {result.returncode}: {detail or "no stderr"}'
     try:
-        return json.loads(result.stdout)
-    except ValueError:
-        return None
+        return json.loads(result.stdout), None
+    except ValueError as error:
+        return None, f'gh api did not return JSON: {error}'
 
 
-def published_stables(repo: str) -> list[tuple[str, str]]:
-    """[(tag, published_at)] for published, non-draft, non-prerelease releases in the newest-first order."""
-    payload = gh_json(['--paginate', f'repos/{repo}/releases'])
+def gh_error(reason: str | None) -> str:
+    """The same reason, phrased for a reader who has only the annotation."""
+    return ('the published releases could not be read from GitHub: '
+            + (reason or 'the query returned nothing readable'))
+
+
+def published_stables(repo: str) -> tuple[list[tuple[str, str]], str | None]:
+    """[(tag, published_at)] for published stable releases, newest first, plus a failure reason."""
+    payload, reason = gh_json(['--paginate', f'repos/{repo}/releases'])
     rows: list[tuple[str, str]] = []
+    if reason is not None:
+        return [], reason
     if not isinstance(payload, list):
-        return []
+        return [], 'the releases endpoint returned a ' + type(payload).__name__ + ', not a list'
     seen: set[str] = set()
     for release in payload:
         if not isinstance(release, dict):
@@ -157,17 +178,19 @@ def published_stables(repo: str) -> list[tuple[str, str]]:
         return datetime.datetime.fromisoformat(row[1].replace('Z', '+00:00'))
     try:
         rows.sort(key=key, reverse=True)
-    except ValueError:
-        return []
-    return rows
+    except ValueError as error:
+        return [], f'a published_at timestamp is not parseable: {error}'
+    return rows, None
 
 
 def github_checks(stable_declared: str, repo: str) -> list[str]:
     if not repo or not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo):
         return ['GITHUB_REPOSITORY is not set to owner/name: cannot verify the declared stable release']
-    stables = published_stables(repo)
+    stables, reason = published_stables(repo)
     if not stables:
-        return ['no published stable release could be read from GitHub (missing gh, a query error, or an unreadable payload)']
+        return [gh_error(reason) if reason is not None else
+                'no published stable release exists in this repository, so LATEST_STABLE_VERSION '
+                f'{stable_declared!r} cannot be the newest one']
     newest, published_at = stables[0]
     findings: list[str] = []
     if newest != stable_declared:
@@ -176,12 +199,14 @@ def github_checks(stable_declared: str, repo: str) -> list[str]:
     return findings
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    # argv is a parameter, not an implicit sys.argv read: the annotation contract below has to drive
+    # this function with a chosen flag without hijacking the test runner's own arguments.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true', help='offline self-consistency (no network)')
     parser.add_argument('--against-github', action='store_true',
                         help='also compare the declared stable version with the published releases')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not (args.check or args.against_github):
         parser.error('choose --check and/or --against-github')
 
@@ -189,11 +214,15 @@ def main() -> int:
     source = read(CONSTANTS) if CONSTANTS.exists() else ''
     app = declaration('APP_VERSION', source) or ''
     stable = declaration('LATEST_STABLE_VERSION', source) or ''
-    if args.against_github and not findings:
-        findings += github_checks(stable, __import__('os').environ.get('GITHUB_REPOSITORY', ''))
+    # Both halves run even when the first is red: one push has to reveal everything that is wrong,
+    # because the Actions log itself is not readable from here and each round trip costs a run.
+    if args.against_github:
+        findings += github_checks(stable, os.environ.get('GITHUB_REPOSITORY', ''))
 
     for finding in findings:
-        print(f'FAIL: {finding}')
+        # `::error::` on stderr is what surfaces in the check-run annotations, which are the only
+        # remote diagnosis channel this repository has.
+        print(f'::error::{finding}', file=sys.stderr)
     if findings:
         print(f'release channels: {len(findings)} finding(s)')
         return 1

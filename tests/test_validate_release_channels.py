@@ -6,6 +6,9 @@ mutates one declared value and asserts the exact finding comes back.
 """
 from __future__ import annotations
 
+import contextlib
+import io
+
 import importlib.util
 import pathlib
 import sys
@@ -117,26 +120,52 @@ class GithubTests(unittest.TestCase):
 
     def test_newest_stable_is_chosen_by_published_at_not_by_name(self):
         # v1.0.1 published before v1.0.0: the date decides, drafts and non-stable forms are ignored.
-        with mock.patch.object(vrc, 'gh_json', return_value=self.RELEASES):
-            self.assertEqual([tag for tag, _ in vrc.published_stables('o/r')], ['v1.0.0', 'v1.0.1'])
+        with mock.patch.object(vrc, 'gh_json', return_value=(self.RELEASES, None)):
+            rows, reason = vrc.published_stables('o/r')
+            self.assertIsNone(reason)
+            self.assertEqual([tag for tag, _ in rows], ['v1.0.0', 'v1.0.1'])
 
     def test_a_mismatch_with_the_published_stable_is_a_finding(self):
-        with mock.patch.object(vrc, 'gh_json', return_value=self.RELEASES):
+        with mock.patch.object(vrc, 'gh_json', return_value=(self.RELEASES, None)):
             findings = vrc.github_checks('v0.9.0', 'o/r')
         self.assertTrue(any('newest published stable release is' in f for f in findings), findings)
 
     def test_the_matching_declaration_passes(self):
-        with mock.patch.object(vrc, 'gh_json', return_value=self.RELEASES):
+        with mock.patch.object(vrc, 'gh_json', return_value=(self.RELEASES, None)):
             self.assertEqual(vrc.github_checks('v1.0.0', 'o/r'), [])
 
     def test_no_queryable_releases_fails_closed(self):
         for payload in (None, [], 'not json', [{'tag_name': 'v1.0.0'}]):
-            with mock.patch.object(vrc, 'gh_json', return_value=payload):
+            with mock.patch.object(vrc, 'gh_json', return_value=(payload, None)):
                 self.assertTrue(vrc.github_checks('v1.0.0', 'o/r'), payload)
+
+    def test_a_query_failure_is_not_reported_as_a_missing_release(self):
+        # "GitHub answered and there is no stable" and "GitHub could not be asked" need different
+        # fixes, and the annotation is the only thing a reader gets. Collapsing them sends the next
+        # person to the release process when the problem is credentials.
+        with mock.patch.object(vrc, 'gh_json', return_value=(None, 'gh api exited 1: Bad credentials')):
+            findings = vrc.github_checks('v1.0.0', 'o/r')
+        self.assertEqual(len(findings), 1, findings)
+        self.assertIn('could not be read from GitHub', findings[0])
+        self.assertIn('Bad credentials', findings[0])
+        self.assertNotIn('no published stable release exists', findings[0])
+        with mock.patch.object(vrc, 'gh_json', return_value=([], None)):
+            findings = vrc.github_checks('v1.0.0', 'o/r')
+        self.assertIn('no published stable release exists', findings[0])
+
+    def test_findings_reach_the_check_run_annotations(self):
+        # Actions logs are unreachable from this workspace; the annotation stream is the only remote
+        # diagnosis channel, so a finding that only prints to stdout is a finding nobody reads.
+        buffer = io.StringIO()
+        with mock.patch.object(vrc, 'offline_checks', return_value=['the declared stable is wrong']), \
+                contextlib.redirect_stderr(buffer):
+            code = vrc.main(['--check'])
+        self.assertEqual(code, 1)
+        self.assertIn('::error::the declared stable is wrong', buffer.getvalue())
 
     def test_an_unreadable_timestamp_fails_closed(self):
         rows = [{'tag_name': 'v1.0.0', 'draft': False, 'prerelease': False, 'published_at': 'yesterday'}]
-        with mock.patch.object(vrc, 'gh_json', return_value=rows):
+        with mock.patch.object(vrc, 'gh_json', return_value=(rows, None)):
             self.assertTrue(vrc.github_checks('v1.0.0', 'o/r'))
 
     def test_a_missing_repository_identity_fails_closed(self):
