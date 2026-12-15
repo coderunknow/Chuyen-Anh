@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const playwright = require('playwright-core');
-const { announceFailure } = require('./workflow-annotation.cjs');
+const { announceFailure } = require(path.join(__dirname, 'helpers/workflow-annotation.cjs'));
 
 const ARCHIVED_TAG = 'curation:archived';
 const HOSTILE = '<img src=x onerror="window.__pwned=true">';

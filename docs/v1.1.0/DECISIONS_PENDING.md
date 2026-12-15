@@ -562,6 +562,20 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 | DP-25 | USER | Decided | — | Telemetry text |
 | DP-26 | AGENT proposal | Proposal only | C1, C6 | School field optional |
 
+
+### DP-35 — the pixel sampler still parses colours on its own (OPEN, AGENT, 2026-12-14)
+
+`tests/helpers/css-color.cjs` is the single colour parser for the gate's style-derived contrast probe
+and is unit-tested. `tests/a11y-rendered-contrast.cjs` keeps its own equivalent parser, written inline
+because its body is serialised into `page.evaluate`. It is correct for the notations the app emits
+today — it is the code that caught the original 4.46:1 failure — but two definitions of "what is a
+colour" is how this incident took three gate runs to diagnose. **Option A:** migrate the sampler (it
+already receives `parseColorSrc` in its evaluate argument) and delete the inline copy, then confirm the
+measured run counts are unchanged with one full gate run. **Option B:** leave it. **Recommendation:** A,
+in the first commit after v1.1.0 ships, and certainly before any theme adds a colour space outside
+`srgb` — that is the change that would make the two disagree. Revisit: a new colour notation in the
+sheet, or a second caller of the sampler.
+
 ---
 
 **End of decisions.** Related: `ROADMAP_V1.1.0.md`, `ARCHITECTURE_PROPOSAL_V1.1.0.md`, `PRODUCT_SPEC_V1.1.0.md`, `RISK_REGISTER.md`, `evidence/REQUIREMENTS_TRACEABILITY.md`.

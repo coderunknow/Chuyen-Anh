@@ -95,6 +95,25 @@ export const LAYOUT = {
   mainCloseStart: 3516    // `} catch (error) {` ... end of file
 };
 
+// A `require('./helper.cjs')` inside the suite resolves against the directory of the *file being
+// executed*, and a generated shard lives in tests/.shards/. That path cannot be rewritten by
+// buildShard, because the generator only knows the `path.join(__dirname, '…')` form it rewrites, so a
+// plain relative require silently breaks every shard with MODULE_NOT_FOUND — twice now (PR #107 with
+// helpers/bounded_scenario.cjs, and 2026-12-15 with helpers/workflow-annotation.cjs, where fifteen
+// hosted browser jobs died while this check stayed green because it only looked at the good form).
+// Rejecting the bad form is the only way the check stops depending on someone remembering it.
+export function relativeRequireProblems(lines) {
+  const problems = [];
+  for (const [index, line] of lines.entries()) {
+    const match = /\brequire\(\s*'(\.\/|\.\.\/)[^']*'\s*\)/.exec(line);
+    if (!match) continue;
+    if (/^\s*\/\//.test(line)) continue;
+    problems.push(`line ${index + 1}: require('${match[0].slice(match[0].indexOf("'") + 1, match[0].lastIndexOf("'"))}') is a bare relative path, which a generated shard in tests/.shards cannot resolve — use require(path.join(__dirname, '…')) so the generator can rewrite it`);
+  }
+  return problems;
+}
+
+
 function readSuite() {
   const lines = fs.readFileSync(SUITE, 'utf8').split('\n');
   return lines;
@@ -118,6 +137,7 @@ function assertLayout(lines) {
   // tests/.shards/helpers/bounded_scenario.cjs, and all fifteen browser jobs died with
   // MODULE_NOT_FOUND while this layout check stayed green. A require target is part of the
   // layout, so it is checked here rather than discovered in CI.
+  problems.push(...relativeRequireProblems(lines));
   const suiteDir = path.dirname(SUITE);
   for (const [index, line] of lines.entries()) {
     if (!/^\s*const .*= require\(path\.join\(__dirname, '([^']+)'\)\)/.test(line)) continue;

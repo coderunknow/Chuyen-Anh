@@ -1311,7 +1311,15 @@ mark { padding: 0 2px; border-radius: 4px; background: color-mix(in srgb, var(--
 .state-archived { color: var(--muted); background: var(--surface-soft); border: 1px dashed var(--border-strong); }
 .vocab-row--archived { border-style: dashed; background: transparent; }
 .vocab-row--archived:hover { border-color: var(--border-strong); }
-.vocab-row--archived .vocab-word { color: var(--muted); }
+/* Hosted chromium 140 scored the headword of an archived row at 4.46:1 - under the 4.5:1 floor -
+   because it sampled the muted ink against the search highlight (`rgb(212,203,248)`) whose box
+   overlaps the span, where the local runner sampled the row background. The dashed border and the
+   "Lưu trữ" pill are what mark a row as outside the deck; the headword is still the thing a learner
+   scans a result list for, so it mixes toward the body ink instead: 5.6:1 over the highlight, 7.9:1
+   over the page background. Same treatment for the gloss, which is highlighted the same way when the
+   query matches Vietnamese text. */
+.vocab-row--archived .vocab-word,
+.vocab-row--archived .vocab-meaning { color: color-mix(in srgb, var(--muted) 45%, var(--text)); }
 
 /* ----------------------------------------------------------------- about */
 .about-body { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }

@@ -3015,3 +3015,57 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     sat above the second insertion, which is only safe because `--check` verified it). Any edit to a
     browser suite must end with `node scripts/shard_browser_suite.mjs --check`, the same way any edit
     to the app must end with `build_app.py --check`.
+27. **Generated files change the meaning of a path, so a layout check that only validates the good
+    form validates nothing.** `tests/browser-learning.cjs` is partitioned into `tests/.shards/*.cjs`
+    and each shard is executed from that directory, so `require('./helpers/x.cjs')` in the source means
+    something different once it is copied: the helper moved to `tests/helpers/` and resolved, then the
+    shard looked for `tests/.shards/helpers/` and did not. All fifteen hosted browser jobs died with
+    `MODULE_NOT_FOUND` while `shard_browser_suite.mjs --check` reported a clean partition, because its
+    require-target inspection matched only `require(path.join(__dirname, '…'))` — the form the
+    generator rewrites — and simply ignored the form it could not. The file already carried a comment
+    describing this exact incident from PR #107; the comment had no teeth. Now the tool rejects bare
+    relative requires outright (`relativeRequireProblems`), with cases in
+    `tests/shard-browser-suite.test.mjs`, and the proof was not the green check but resolving a
+    *generated* shard's require on disk and `require()`-ing it. Rule: when a check enumerates a
+    whitelist of acceptable syntaxes, assert that everything outside the whitelist is impossible —
+    otherwise the check measures the cases it already handles.
+
+28. **A measurement gap presents as a product failure.** Making the archived row's ink theme-relative
+    with `color-mix()` is what surfaced it: Chromium serialises the result as
+    `color(srgb 0.168235 0.218824 0.316471)`, the gate's pixel sampler only parsed `rgb()/rgba()`, and
+    every mixed-colour text run came back `unmeasured` — which the gate treats as failing, so a CSS
+    edit produced a wall of "rendered-background contrast failed" lines about elements whose contrast
+    was fine. The lesson is not to soften that assertion (unmeasured *must* stay failing, otherwise the
+    sampler's blind spots become free), but to notice that the complaint was about the tool: teach the
+    parser the notations the platform produces, and keep reporting a colour space it genuinely cannot
+    convert as a gap. The companion case is the same failure seen from the other side — hosted
+    attributed a `mark`'s background to the span containing it and scored 4.46:1 where local attributed
+    the row background and scored 6.38:1. When a measurement depends on which pixels a particular
+    rasteriser chose, the durable fix is a *second*, style-derived assertion that any runner computes
+    identically; that is now in the gate for the ink-over-highlight pairing, for Latin and Vietnamese
+    queries, and it refuses to pass when it finds nothing to measure.
+
+29. **A probe added to settle a disagreement has to be checked against that disagreement.** The
+    style-derived contrast assertion went in to end the hosted-vs-local argument about the archived
+    row's ink. Its first version returned the first *opaque* ancestor as the background, which for a
+    24%-alpha highlight over a white row is plain white: it reported **10.99:1** for the exact pairing
+    hosted had flagged at **4.46:1**. The assertion was green while measuring something else. Fixed by
+    compositing every translucent layer down, and by asserting `overlays.length >= 3` so an empty
+    result list can never pass vacuously. Then two parser bugs surfaced in the new code: splitting
+    `0.42 0.25 0.94 / 0.24` on `\s+|\/` produces empty tokens around the slash, and the compositing
+    helper dropped the alpha slot — both arrived at the assertion as `NaN:1` rather than as a parsing
+    error. Colour parsing now exists once, in `tests/helpers/css-color.cjs`, injected into the browser
+    as source and covered by `tests/css-color-parser.test.mjs` (6), including the round trip — because
+    a function that closes over anything cannot be rebuilt inside `page.evaluate`, and no node test
+    would ever notice. The pixel sampler still carries its own copy: **DP-35**.
+
+30. **A probe must be checked against the element that is actually painted.** The style-derived
+    contrast assertion read `getComputedStyle(owner).color` — the `.vocab-word` / `.vocab-meaning`
+    ink — for a `<mark>` whose own rule sets `color: var(--text)`. So it graded a pairing nobody sees:
+    4.74:1 for a gloss that paints at 11.87:1. Caught only by dumping the computed colour of the mark
+    itself next to its owner's, which is now the first thing the probe records. It reports both numbers
+    (`ratio` for the painted ink, asserted; `ownerRatio` for the inherited one, recorded) because the
+    hosted sampler's 4.46:1 complaint *was* an owner-ink number, and the difference between the two is
+    exactly the thing a future `mark` rule change would erase. Gate runs on this branch: 8 PASS (552
+    runs, pre-ink-fix), 9 FAIL (parser could not read `color(srgb …)`), 10 PASS (649), 11–12 FAIL
+    (`NaN:1`), 13–15 PASS (649 runs, shared parser, painted-ink probe).

@@ -10,7 +10,7 @@
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { announceFailure, escapeWorkflowMessage, formatWorkflowError } from './workflow-annotation.cjs';
+import { announceFailure, escapeWorkflowMessage, formatWorkflowError } from './helpers/workflow-annotation.cjs';
 
 test('a workflow message cannot carry raw line breaks or percent signs', () => {
   // `%` first: escaping it last would re-encode the `%` of the sequences just written.
@@ -54,7 +54,13 @@ test('the browser suites are wired to the channel', () => {
   // would fail hosted with no diagnosable annotation and no test to say so.
   for (const file of ['a11y-wcag22-gate.cjs', 'browser-speech.cjs', 'browser-learning.cjs']) {
     const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
-    assert.match(source, /require\('\.\/workflow-annotation\.cjs'\)/, `${file} does not load the announcer`);
+    // The form matters, not just the load: `require('./x.cjs')` resolves against the *generated
+    // shard's* directory, so a plain relative require breaks all fifteen browser jobs with
+    // MODULE_NOT_FOUND while `--check` stays green (PR #107, and again on 2026-12-15 with this very
+    // helper). Only `path.join(__dirname, 'helpers/…')` is rewritten by scripts/shard_browser_suite.mjs
+    // and verified by its require-target check.
+    assert.match(source, /require\(path\.join\(__dirname, 'helpers\/workflow-annotation\.cjs'\)\)/,
+      `${file} does not load the announcer by a path the shard generator can rewrite`);
     assert.match(source, /announceFailure\(error, \{ label: '[^']+' \}\)/, `${file} does not announce its failure`);
   }
 });

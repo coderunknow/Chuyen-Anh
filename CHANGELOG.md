@@ -25,9 +25,9 @@
   page with it gone, and a Tra cứu result list at 320 px — the state that found a shipped
   favourite-toggle defect, below).
 - `tests/a11y-wcag22-gate.cjs` and `tests/browser-learning.cjs` both pass on the shipped build of
-  this branch: 32 audited states, 156 non-text contrast measurements and 550 axe-undecidable text
-  runs measured from painted pixels (0 failing), and 35 learning phases in 368.1 s on Chromium
-  133. Firefox and WebKit are genuinely unavailable in this sandbox, so the three-engine matrix
+  this branch: 32 audited states, 156 non-text contrast measurements and 649 axe-undecidable text
+  runs measured from painted pixels (0 failing), plus 6 + 46 style-derived search-highlight
+  measurements (Latin and Vietnamese queries), and 35 learning phases in 368.1 s on Chromium 133. Firefox and WebKit are genuinely unavailable in this sandbox, so the three-engine matrix
   runs hosted only — the local numbers above are Chromium-only evidence, not a substitute.
 - No screen reader was used (DP-24): the visually-hidden activity table and the signal
   rows have no AT output recorded.
@@ -146,6 +146,45 @@ last bullet.
   token the workflow already has — no new permissions, no log download. `tests/workflow-annotation.test.mjs`
   covers the escaping, the truncation, the environment gate, an `undefined` rejection, and a source
   check that all three suites are still wired (6 tests; node universe 1186 pass / 0 fail).
+- **Archived result rows had ink that could not clear 4.5:1 over the app's own search highlight**, and
+  only the hosted runner saw it: `4.46:1` for `.vocab-row--archived .vocab-word`, measured against
+  `rgb(212,203,248)` — the `mark` whose box overlaps the span. Locally the same build passed, because
+  the pixel sampler attributed the *row* background to that text run instead; axe's undecidable
+  contrast is settled by sampling painted pixels, and two Chromium versions attributed the overlap
+  differently. Two changes came out of it. The archived row's headword and gloss now mix toward the
+  body ink (`color-mix(in srgb, var(--muted) 45%, var(--text))` → 7.66:1 over the highlight, 10.96:1
+  over the page) rather than sitting four hundredths under the floor, and the gate gained a
+  **runner-independent** assertion for the pairing: it computes the ratio from *computed styles* —
+  ink composited over the resolved background of its own ancestor chain — for every `mark` in a
+  result list, for a Latin query and for a Vietnamese one (the gloss is highlighted by the same rule),
+  and refuses to pass vacuously if fewer than three highlights are found.
+- **`color-mix()` broke the contrast sampler, and it looked like the app had regressed.** Chromium
+  serialises a mixed colour as `color(srgb 0.168235 0.218824 0.316471)`; `a11y-rendered-contrast.cjs`
+  only understood `rgb()/rgba()`, so every element painted with a mixed colour came back
+  *"unmeasured (text colour is not an sRGB value)"* — and the gate counts unmeasured as failing. The
+  parser now accepts the `color(srgb …)` and percentage forms, keeps the alpha handling, and still
+  reports `unmeasured` honestly for a colour space it cannot convert (a real gap is better than a
+  guessed number). A tool that cannot read a value reports it as missing, which is how a style change
+  arrives dressed as an accessibility regression. Teaching it that one format exposed two more bugs in
+  the same measurement path, found by the follow-up gate runs: the gate's new style-derived probe split
+  `0.42 0.25 0.94 / 0.24` on `\s+|\/` — an alternation that yields **empty tokens around the slash**, so
+  `parseFloat('')` was `NaN` and the assertion reported a `NaN:1` contrast ratio — and its compositing
+  helper returned three channels, dropping the alpha slot a second pass reads. Colour parsing now lives
+  once, in `tests/helpers/css-color.cjs`, is injected into the probe as source (the path the browser
+  actually takes) and is covered by `tests/css-color-parser.test.mjs` (6 tests, including that round
+  trip). The probe's first version also returned the *opaque* ancestor as the background, so it scored
+  the flagged archived pairing at 10.99:1 while the app was still failing it at 4.46:1: a green
+  assertion describing the wrong situation. It now layers every translucent ancestor down — and the
+  pixel sampler keeps its own parser, which is recorded as **DP-35** rather than left implicit.
+- **A bare relative require took down all fifteen hosted browser jobs.** The failure-announcer helper
+  was loaded as `require('./workflow-annotation.cjs')`, which resolves against the *file being run* —
+  and a generated shard lives in `tests/.shards/`, where that path does not exist. `--check` stayed
+  green because the layout check only inspected the `require(path.join(__dirname, '…'))` form it knows
+  how to rewrite: exactly the failure mode the file documents for PR #107, reproduced a year later by
+  the commit that was meant to make failures diagnosable. The helper moved to `tests/helpers/` and is
+  now loaded through `__dirname`; `relativeRequireProblems()` rejects the bare form in the suite, two
+  cases were added to `tests/shard-browser-suite.test.mjs` (12/12), and a generated shard's require was
+  resolved on disk and loaded in Node to prove the runner's path works.
 - **CI's Chromium install no longer depends on `apt` being free.** The `remeasure-evidence` job
   failed on 2026-12-14 with `E: Could not get lock /var/lib/apt/lists/lock … code 100`: the
   runner's own background package update holds that lock while `playwright install --with-deps`
@@ -1220,7 +1259,7 @@ measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.
 <!-- readiness-counts:changelog:begin (generated by scripts/readiness_counts.py) -->
 - **Current follow-up totals** (measured, not typed by hand: `scripts/readiness_counts.py --write` regenerates this block from the same run that writes the readiness checklist's rows, and `--check` fails when it is stale; it supersedes the per-line recants below, whose figures were true on their own lines before the two v1.1.0 implementation lines converged).
 - Python `unittest` **411 OK** (`discover` collects 411; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
-- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (71 files) = **1186 pass / 0 fail** (1186 declared; a case that skips for want of an optional dependency is counted as declared and runs in CI): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`6`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-tiers.test.mjs` (`11`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`24`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`52`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`8`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`12`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `search-view.test.mjs` (`18`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`42`), `shard-browser-suite.test.mjs` (`10`), `shell-view.test.mjs` (`18`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`33`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-annotation.test.mjs` (`6`), `workflow-injection-scan.test.mjs` (`22`).
+- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (72 files) = **1194 pass / 0 fail** (1194 declared; a case that skips for want of an optional dependency is counted as declared and runs in CI): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `css-color-parser.test.mjs` (`6`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`6`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-tiers.test.mjs` (`11`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`24`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`52`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`8`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`12`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `search-view.test.mjs` (`18`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`42`), `shard-browser-suite.test.mjs` (`12`), `shell-view.test.mjs` (`18`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`33`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-annotation.test.mjs` (`6`), `workflow-injection-scan.test.mjs` (`22`).
 <!-- readiness-counts:changelog:end -->
 - **Browser suites outside the readiness universe.** The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
 - **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **378 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.

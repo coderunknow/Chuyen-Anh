@@ -25,14 +25,15 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const playwright = require('playwright-core');
-const { announceFailure } = require('./workflow-annotation.cjs');
+const { announceFailure } = require(path.join(__dirname, 'helpers/workflow-annotation.cjs'));
 const { measureRenderedContrast } = require('./a11y-rendered-contrast.cjs');
+const { parseCssColor, overColor } = require('./helpers/css-color.cjs');
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, '../index.html'));
 const REPORT_DIR = process.env.A11Y_REPORT_DIR || '';
-const report = { tool: 'axe-core', axeVersion: null, tags: WCAG_TAGS, states: [], nonText: [], keyboard: [], reflow: [], reducedMotion: [], positiveControl: null, incompleteTotal: 0, renderedContrast: [] };
+const report = { tool: 'axe-core', axeVersion: null, tags: WCAG_TAGS, states: [], nonText: [], keyboard: [], reflow: [], reducedMotion: [], overlays: [], positiveControl: null, incompleteTotal: 0, renderedContrast: [] };
 
 async function launch() {
   const engine = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
@@ -620,6 +621,86 @@ async function main() {
       for (const target of targets) {
         assert.ok(target.width >= 24 && target.height >= 24,
           `WCAG 2.5.8 at 320 px: the row speaker button is ${target.width}x${target.height}`);
+      }
+      // The pairing that only the hosted runner noticed: an archived row's muted ink, and the search
+      // highlight whose box overlaps the same span. Decided from **computed styles**, not painted
+      // pixels, because pixel sampling attributes a background to a text run differently between
+      // Chromium versions — the same build measured 4.46:1 hosted (fail) and passed locally, where
+      // the sampler chose the row background instead. A style-derived ratio is the same number on
+      // every runner, so this assertion cannot disagree with itself about the build it is testing.
+      const overlayProbe = ({ parseColorSrc, overColorSrc }) => {
+        // One shared parser, injected as source because this body runs in the page. The first copy of
+        // this logic lived here and split `0.42 0.25 0.94 / 0.24` on `\s+|\/`, which yields empty
+        // tokens around the alpha slash — `parseFloat('')` is NaN and reached the assertion as a
+        // NaN:1 contrast ratio rather than a parser bug.
+        const parse = new Function(`return ${parseColorSrc}`)();
+        const over = new Function(`return ${overColorSrc}`)();
+        const opaqueBehind = el => {
+          // Composite every translucent layer down to the first opaque ancestor. Returning that
+          // ancestor on its own was the other bug: a 24%-alpha highlight over a white row came back
+          // as plain white, which is the lenient answer and exactly the pairing the hosted sampler
+          // complained about.
+          let acc = null;
+          for (let node = el; node; node = node.parentElement) {
+            const c = parse(getComputedStyle(node).backgroundColor);
+            if (!c || c[3] === 0) continue;
+            if (c[3] >= 1) return acc ? over(acc, c) : c;
+            acc = over(c, acc || [255, 255, 255, 1]);
+          }
+          return acc || [255, 255, 255, 1];
+        };
+        const channel = v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+        const luminance = c => 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
+        const ratio = (a, b) => { const l1 = luminance(a), l2 = luminance(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+        const rows = [];
+        for (const mark of document.querySelectorAll('.vocab-row mark')) {
+          const owner = mark.closest('.vocab-word, .vocab-meaning');
+          if (!owner) continue;
+          // The painted ink is the mark's OWN colour — `mark { color: var(--text) }` overrides the
+          // muted ink it inherits. Reading the ancestor instead measured a pairing nobody sees, and
+          // it is how this probe nearly shipped an assertion about the wrong element.
+          const ink = parse(getComputedStyle(mark).color);
+          if (!ink) continue;
+          const bg = opaqueBehind(mark);
+          const ownerInk = parse(getComputedStyle(owner).color);
+          rows.push({
+            owner: `${owner.className.split(' ')[0]}${owner.closest('.vocab-row--archived') ? ' (archived)' : ''}`,
+            ink: ink.map(Math.round), background: bg.slice(0, 3).map(Math.round),
+            ratio: Math.round(ratio(ink, bg) * 100) / 100,
+            // Reported, not asserted: what the row would inherit if `mark` ever lost its colour
+            // declaration. Kept visible because this is the number the hosted sampler reported.
+            ownerInk: ownerInk ? ownerInk.map(Math.round) : null,
+            ownerRatio: ownerInk ? Math.round(ratio(ownerInk, bg) * 100) / 100 : null
+          });
+        }
+        return rows;
+      };
+      const overlayArgs = {
+        parseColorSrc: parseCssColor.toString(), overColorSrc: overColor.toString()
+      };
+      const overlays = await page.evaluate(overlayProbe, overlayArgs);
+      report.overlays = overlays;
+      // Not vacuously: a result list with no highlight would make the loop above assert nothing.
+      assert.ok(overlays.length >= 3, `search highlights measured for ink-over-highlight contrast: ${overlays.length}`);
+      // `mark { color: var(--text) }` is load-bearing for the highlight's contrast: without it the
+      // glyph inherits the row's muted ink. Assert the rule is doing that work, not just that the
+      // pixels look fine today.
+      assert.ok(overlays.some(row => row.ownerInk && row.ink.join() !== row.ownerInk.join()),
+        'the highlight paints with its own ink rather than the row colour it inherits');
+      for (const row of overlays) {
+        assert.ok(row.ratio >= 4.5, `WCAG 1.4.3: ${row.owner} highlight ink ${row.ink} over ${row.background} is ${row.ratio}:1 (needs 4.5:1)`);
+      }
+      // The gloss is highlighted by the same rule when the query matches Vietnamese text, which is a
+      // different element with a different inherited colour — so it is a different case, and the
+      // archived-row ink fix has to hold there too.
+      await page.fill('#search-field', 'nước');
+      await page.waitForSelector('.vocab-row mark', { timeout: 30_000 });
+      const glossOverlays = await page.evaluate(overlayProbe, overlayArgs);
+      report.overlaysGloss = glossOverlays;
+      assert.ok(glossOverlays.some(row => row.owner.includes('vocab-meaning')),
+        `a Vietnamese query highlighted the gloss: ${glossOverlays.map(r => r.owner).join(', ')}`);
+      for (const row of glossOverlays) {
+        assert.ok(row.ratio >= 4.5, `WCAG 1.4.3 (gloss): ${row.owner} ink ${row.ink} under ${row.background} is ${row.ratio}:1 (needs 4.5:1)`);
       }
       const searchWidths = report.reflow[report.reflow.length - 1];
       assert.ok(searchWidths.scroll <= searchWidths.client,

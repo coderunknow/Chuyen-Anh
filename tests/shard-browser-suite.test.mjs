@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { LAYOUT, buildShard, verifyPartition } from '../scripts/shard_browser_suite.mjs';
+import { LAYOUT, buildShard, relativeRequireProblems, verifyPartition } from '../scripts/shard_browser_suite.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 // The deadline wrapper is CommonJS because the browser suite requires it.
@@ -191,4 +191,25 @@ test('the generator rewrites helper requires by pattern, not by known name', () 
     'the helper rewrite must capture any helper name');
   assert.ok(!source.includes("helpers\\/fresh_world\\.cjs'"),
     'no single helper name may be the only thing the rewrite knows about');
+});
+
+// The suite's own require forms are part of the layout contract: a generated shard lives in
+// tests/.shards/, so a bare relative require resolves there and fails with MODULE_NOT_FOUND in every
+// hosted browser job (fifteen of them on 2026-12-15), while a `path.join(__dirname, '…')` require is
+// rewritten by the generator and verified against the filesystem.
+test('a bare relative require in the suite is reported', () => {
+  const problems = relativeRequireProblems([
+    "const a = require('./helpers/x.cjs');",
+    "  const b = require('../lib/y.js');",
+    "const good = require(path.join(__dirname, 'helpers/z.cjs'));",
+    '// a comment mentioning require(\'./old.cjs\') documents history and runs nothing'
+  ]);
+  assert.equal(problems.length, 2, problems.join(' | '));
+  assert.match(problems[0], /line 1:.*cannot resolve/);
+  assert.match(problems[1], /line 2:/, 'the second offender keeps its own line number');
+});
+
+test('the shipped suite passes the relative-require rule it enforces', () => {
+  assert.deepEqual(relativeRequireProblems(suiteLines), [],
+    'browser-learning.cjs must require its helpers through __dirname so every generated shard resolves them');
 });
