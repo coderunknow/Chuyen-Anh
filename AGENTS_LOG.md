@@ -2983,3 +2983,35 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     Two corollaries kept: an intentional failure belongs *last* in any sequence that must still report
     the rest, and a test that reads YAML must handle the inline `- run: cmd` form, because a parser
     that only handles `run: |` will cheerfully assert on an empty script.
+24. **Fixing a measurement artifact needs the measurement, not a plausible number.** The hosted WCAG
+    gate reported a touch target as "partially obscured (135.2px by 17.9px)" for a control whose CSS
+    floor is 42 px — the 17.9 px was what the 320×640 test viewport left visible. The first response
+    was to make the test viewport tall (4000 px), which passed locally and failed hosted anyway:
+    measuring the actual pages at 320 px wide showed Settings is 9,688 CSS px tall and Exams 6,434, so
+    a fixed height did not remove the fold, it relocated it to a line the runner's font metrics
+    decide. The gate now fits the viewport to the rendered content per state, asserts the fit (a page
+    taller than the cap fails with its own numbers instead of blaming a control), and requires every
+    interactive element to be wholly in view before axe runs. Two generalizations: a magic dimension
+    chosen to be "big enough" is the same bug one level up — the value has to be derived from the
+    thing being measured; and a harness whose result depends on the runner's font stack should be
+    repaired by making the dependence impossible, never by widening the tolerance.
+
+25. **When the log is unreachable, the annotation is the log.** Diagnosing the hosted a11y failure
+    was blocked twice over: `actions/jobs/{id}/logs` redirects to a blob host outside this sandbox's
+    network allowlist, and the job's only API-visible content was "Process completed with exit code
+    1". The fix is not new permissions or a new upload — it is to make the suite emit a `::error::`
+    workflow command on failure, because annotations are returned by the check-runs API that is
+    already reachable with the token the workflow has. Written once as `tests/workflow-annotation.cjs`,
+    wired into all three browser suites, gated on `GITHUB_ACTIONS` so local runs stay readable, and
+    escaped for the workflow-command grammar. Worth remembering as a design constraint for any CI in
+    a restricted environment: **every failure path needs a channel that survives the environment's
+    network policy**, or the failure is undiagnosable and will be fixed by guessing.
+
+26. **Line-number layouts are code.** `scripts/shard_browser_suite.mjs` partitions
+    `tests/browser-learning.cjs` by hard-coded line numbers, so adding a single `require` near the top
+    of the suite invalidated all five shards, and the failure was reported by the layout check rather
+    than silently shipping a truncated shard — the reason the check exists. Shifted every value by the
+    diff's hunk arithmetic (+1 above the tail insertion, +4 below it — and in fact all recorded values
+    sat above the second insertion, which is only safe because `--check` verified it). Any edit to a
+    browser suite must end with `node scripts/shard_browser_suite.mjs --check`, the same way any edit
+    to the app must end with `build_app.py --check`.

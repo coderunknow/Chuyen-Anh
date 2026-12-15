@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const playwright = require('playwright-core');
+const { announceFailure } = require('./workflow-annotation.cjs');
 const { declaredVersion } = require(path.join(__dirname, 'helpers/release_version.cjs'));
 const { withFreshWorldScenario } = require(path.join(__dirname, 'helpers/fresh_world.cjs'));
 const { makeBoundedScenario } = require(path.join(__dirname, 'helpers/bounded_scenario.cjs'));
@@ -3524,5 +3525,8 @@ async function main() {
 }
 main().catch(error => {
   console.error(error);
+  // The exit code alone is not diagnosable when the Actions log cannot be fetched: this is what
+  // the check-runs annotations API returns.
+  announceFailure(error, { label: 'browser-learning' });
   process.exitCode = 1;
 });

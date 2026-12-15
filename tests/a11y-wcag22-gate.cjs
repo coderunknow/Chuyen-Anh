@@ -25,6 +25,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const playwright = require('playwright-core');
+const { announceFailure } = require('./workflow-annotation.cjs');
 const { measureRenderedContrast } = require('./a11y-rendered-contrast.cjs');
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -555,14 +556,15 @@ async function main() {
       await page.close();
     }
     {
-      // The width is the rule (WCAG 1.4.10 reflow at 320 CSS px). The height is not: it is set so
+      // Height is fitted to the content before every audit (see `fitViewport`).
+            // The width is the rule (WCAG 1.4.10 reflow at 320 CSS px). The height is not: it is set so
       // the whole audited page sits inside the viewport, because axe scores a target's *visible*
       // box — hosted run 4f4b64f reported `button[data-session="flagged"]` as "partially obscured
       // (135.2px by 17.9px)" at 320x640, which was the bottom fold cutting the control, not the
       // page hiding it. Chromium 140 and Chromium 133 pick different fallback fonts for the same
       // stack, so a straddling row can appear only in CI; the guard below turns that class of
       // harness artifact into an explicit, local-and-hosted-stable assertion.
-      const page = await browser.newPage({ viewport: { width: 320, height: 4000 }, reducedMotion: 'reduce' });
+      const page = await browser.newPage({ viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
       // Reflow with pronunciation ON. The pages audited above inherit the boot-time preference
       // write, and this one used to get none — so the Speaker button, the only control this
       // release adds *inside a row and inside a heading line*, was never measured at the narrowest
@@ -573,11 +575,29 @@ async function main() {
         Object.defineProperty(window, 'speechSynthesis', { configurable: true, get: () => api });
         localStorage.setItem('chuyen-anh.prefs.v1', JSON.stringify({ sessionSize: 10, speech: true, speechAccent: 'en-GB' }));
       });
+      // A fixed tall viewport is not enough: this sheet's Settings page is ~9,700 CSS px tall at
+      // 320 px wide locally, and the height a given runner produces depends on its font metrics.
+      // Any control that straddles the bottom edge is scored by axe on the strip left visible, which
+      // is how a 4,000 px viewport reproduced the very artifact it was meant to remove on the hosted
+      // run. The viewport is therefore fitted to the rendered content per state, so the audited
+      // page has no fold at all — on chromium 133, chromium 140 or webkit.
+      const fitViewport = async (label) => {
+        const height = await page.evaluate(() => Math.min(12000, Math.max(640, document.documentElement.scrollHeight + 48)));
+        await page.setViewportSize({ width: 320, height });
+        await page.waitForTimeout(80);
+        // Prove the fold is gone rather than assuming it: if a page ever grows past the cap, the
+        // gate says so in its own words instead of letting axe blame a control for the harness.
+        const unfolded = await page.evaluate(() => ({ scroll: document.documentElement.scrollHeight, view: innerHeight }));
+        assert.ok(unfolded.scroll <= unfolded.view + 1,
+          `${label}: ${unfolded.scroll}px of content does not fit a ${unfolded.view}px test viewport, so a control could straddle the fold and be scored as an obscured target`);
+        return height;
+      };
       await page.goto(origin);
       for (const [view, selector] of [['learn', null], ['exams', '[data-view="exams"]'], ['settings', '[data-view="settings"]']]) {
         if (selector) { await page.locator(selector).click(); await page.waitForTimeout(150); }
+        const viewportHeight = await fitViewport(`reflow 320px ${view}`);
         const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
-        report.reflow.push({ view, viewport: 320, ...widths });
+        report.reflow.push({ view, viewport: 320, viewportHeight, ...widths });
         assert.ok(widths.scroll <= widths.client, `reflow at 320 CSS px: ${view} overflows horizontally (${widths.scroll} > ${widths.client})`);
         await assertTargetsUnfolded(page, `reflow 320px ${view}`);
         await auditState(page, `reflow 320px ${view}`);
@@ -586,6 +606,7 @@ async function main() {
       await page.waitForSelector('#search-field', { state: 'attached', timeout: 30_000 });
       await page.fill('#search-field', 'water');
       await page.waitForSelector('.vocab-row .speak-btn', { timeout: 30_000 });
+      const searchHeight = await fitViewport('reflow 320px search with speaker button');
       await assertTargetsUnfolded(page, 'reflow 320px search with speaker button');
       // 2.5.8 target size at the narrowest width: an icon-only control in a dense row is the one
       // place a 24x24 box can silently shrink, and axe cannot see layout at all.
@@ -593,7 +614,7 @@ async function main() {
         const box = button.getBoundingClientRect();
         return { width: Math.round(box.width), height: Math.round(box.height) };
       }));
-      report.reflow.push({ view: 'search + speaker button', viewport: 320, ...(await page.evaluate(() => ({
+      report.reflow.push({ view: 'search + speaker button', viewport: 320, viewportHeight: searchHeight, ...(await page.evaluate(() => ({
         scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }))) });
       assert.ok(targets.length >= 3, `search rows rendered with a speak button: ${targets.length}`);
       for (const target of targets) {
@@ -620,5 +641,8 @@ async function main() {
 
 main().catch(error => {
   console.error(error && error.stack ? error.stack : error);
+  // The exit code alone is not diagnosable when the Actions log cannot be fetched: this is what
+  // the check-runs annotations API returns.
+  announceFailure(error, { label: 'a11y-wcag22-gate' });
   process.exitCode = 1;
 });

@@ -39,24 +39,24 @@ const SUITE = path.join(root, 'tests/browser-learning.cjs');
 // Line ranges are 1-based and inclusive, and are asserted below against the
 // source text so a future edit fails loudly instead of silently mis-slicing.
 export const LAYOUT = {
-  moduleHeadEnd: 140,      // everything before the blank line above `async function main() {`
-  mainOpen: 142,           // `async function main() {`
-  prologueStart: 143,
+  moduleHeadEnd: 141,      // everything before the blank line above `async function main() {`
+  mainOpen: 143,           // `async function main() {`
+  prologueStart: 144,
   // Line 113 is the blank line closing `main() {`'s indentation block; it is kept
   // as part of the prologue so nothing between the opener and scenario 1 is lost.
   // The prologue also carries the first navigation and the "all CEFR levels"
   // init script (lines 133-148). Every shard needs both: a page that has loaded
   // the app, and a device profile whose study filter does not hide the legacy
   // ids the suite drives. They are setup, not scenarios, so they run per shard.
-  prologueEnd: 176,
+  prologueEnd: 177,
   // Lines 149-229 are the homepage + timed-practice scenarios, which happen to
   // sit before the helper block; 230 is the blank separator line. The helper
   // declarations themselves are 231-292. Those leading scenarios belong to
   // shard 1, and crucially they still run *first*, because a shard is emitted as
   // prologue -> leading scenarios -> helpers -> its own scenarios. Scenario order
   // inside a shard is therefore the same order as the full suite.
-  helpersStart: 259,
-  helpersEnd: 343,        // key/read/seed/next/.../startQuizFromIntroduction
+  helpersStart: 260,
+  helpersEnd: 344,        // key/read/seed/next/.../startQuizFromIntroduction
   // The five scenario ranges include each phase marker with the scenario it
   // names: search/favorite (984-985), blank spelling (1578-1579), RC2
   // remediation (2372-2373), and the WCAG axe block (2950-2951). The leading
@@ -73,26 +73,26 @@ export const LAYOUT = {
   //   2372-2949 9.4 + 44.6 + 35.6   ≈ 101s before the capture-helper refactor
   //   2950-3438 75.8 + 34.7         ≈ 121s before the capture-helper refactor
   shards: [
-    { name: '1', start: 344, end: 1011 },
-    { name: '2', start: 1012, end: 1605 },
-    { name: '3', start: 1606, end: 2399 },
-    { name: '4', start: 2400, end: 2983 },
-    { name: '5', start: 2984, end: 3514 }
+    { name: '1', start: 345, end: 1012 },
+    { name: '2', start: 1013, end: 1606 },
+    { name: '3', start: 1607, end: 2400 },
+    { name: '4', start: 2401, end: 2984 },
+    { name: '5', start: 2985, end: 3515 }
   ],
   // Scenarios that run before the helper declarations and need no helpers.
-  leading: { start: 177, end: 257 },
+  leading: { start: 178, end: 258 },
   // Blank structural separators: counted by the partition, never emitted.
   separators: [
-    { name: 'main/prologue separator', line: 141 },
-    { name: 'helper separator', line: 258 }
+    { name: 'main/prologue separator', line: 142 },
+    { name: 'helper separator', line: 259 }
   ],
   // Fixture wiring established in earlier scenarios is restored by the prelude
   // in later shards, so they do not depend on another shard's execution.
-  dialogPolicyLine: 1056,   // page.on('dialog', …accept()) installed by the reset scenario
-  backupExport: { download: 1070, bytes: 1072 },  // activeBackup = the app's own export
-  phaseReportLine: 3512,  // full-suite diagnostics call; generated shards report their own phase timings
-  errorAssertLine: 3511,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
-  mainCloseStart: 3515    // `} catch (error) {` ... end of file
+  dialogPolicyLine: 1057,   // page.on('dialog', …accept()) installed by the reset scenario
+  backupExport: { download: 1071, bytes: 1073 },  // activeBackup = the app's own export
+  phaseReportLine: 3513,  // full-suite diagnostics call; generated shards report their own phase timings
+  errorAssertLine: 3512,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
+  mainCloseStart: 3516    // `} catch (error) {` ... end of file
 };
 
 function readSuite() {

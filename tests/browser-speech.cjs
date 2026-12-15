@@ -15,6 +15,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const playwright = require('playwright-core');
+const { announceFailure } = require('./workflow-annotation.cjs');
 
 const ARCHIVED_TAG = 'curation:archived';
 const HOSTILE = '<img src=x onerror="window.__pwned=true">';
@@ -343,5 +344,8 @@ async function main() {
 
 main().catch(error => {
   console.error(error);
+  // The exit code alone is not diagnosable when the Actions log cannot be fetched: this is what
+  // the check-runs annotations API returns.
+  announceFailure(error, { label: 'browser-speech' });
   process.exitCode = 1;
 });
