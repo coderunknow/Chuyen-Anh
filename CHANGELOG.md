@@ -120,6 +120,17 @@ last bullet.
   header's stacking — a control *inside* the header and the skip link, which is painted above it, are
   correctly not obscured — and fails the gate if any focused control is entirely behind it. Partial
   overlaps are recorded in the evidence rather than asserted, because full visibility is 2.4.12 (AAA).
+- **The static-checks job was asserting less than it claimed.** Its first step ran 27 commands in one
+  `run:` block, and the deliberately-red `evidence_manifest.py --check` sat 22nd of them: GitHub's
+  shell aborts the step on the first non-zero command, so every gate written *below* it — including
+  `check_app_modules.mjs` and the module-graph negative controls — never executed on the runner once
+  the build moved and the manifest went stale. Two runs in a row reported "Check vocabulary sources
+  and embedded HTML" as the failure while the actual cause was a line near its end. The manifest check
+  is now its own final step, still blocking, and `tests/test_ci_workflow_integrity.py` gained
+  `StepMaskingTests` (three cases plus a verified negative control: reverting the isolation fails two
+  of them). The parser bug found on the way is worth keeping too — a step written `- run: <command>`
+  on one line has no following script lines, and a step extractor that only understands the block form
+  reports a real step as empty and passes.
 - **CI's Chromium install no longer depends on `apt` being free.** The `remeasure-evidence` job
   failed on 2026-12-14 with `E: Could not get lock /var/lib/apt/lists/lock … code 100`: the
   runner's own background package update holds that lock while `playwright install --with-deps`

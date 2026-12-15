@@ -2969,3 +2969,17 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     app's sticky header is exactly the pattern that fails it, so `scroll-padding` was added and the
     traversal now hit-tests each focus stop against the header (rectangles alone produce false
     positives for the header's own controls and for the skip link, which is painted above it).
+23. **A check that runs after an intentionally-red command is not a check; it is a comment.** The
+    `checks` job kept reporting "Check vocabulary sources and embedded HTML" as the failure, and the
+    explanation was structural rather than factual: 27 commands shared one `run:` block and the
+    deliberately-stale evidence-manifest check was 22nd, so with `bash -e` the last five — the module
+    gate and the graph negative controls among them — were never executed. The job was green-looking
+    about nothing and red-looking about the wrong thing. Reproducing the step's commands locally in
+    order made this obvious in ninety seconds, because locally *everything before* the manifest check
+    passes: the hosted failure was the designed red, and it had been swallowing real coverage. Fixed
+    by isolating the manifest check into its own final blocking step and pinning the rule in
+    `StepMaskingTests`, whose value was confirmed the only way that counts — revert the fix in a
+    scratch copy and watch the guard fail (2 failures), then restore and diff to prove byte-identity.
+    Two corollaries kept: an intentional failure belongs *last* in any sequence that must still report
+    the rest, and a test that reads YAML must handle the inline `- run: cmd` form, because a parser
+    that only handles `run: |` will cheerfully assert on an empty script.

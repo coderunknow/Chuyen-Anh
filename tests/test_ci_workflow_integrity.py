@@ -947,5 +947,83 @@ class EvidenceJobTests(unittest.TestCase):
                          "these re-measured artifacts are not staged for commit: " + ", ".join(uncommitted))
 
 
+
+class StepMaskingTests(unittest.TestCase):
+    """A blocking check inside a shared `run:` block silences everything written after it.
+
+    GitHub's default shell for a `run:` step is `bash -e`, so the first non-zero command ends the
+    step. That is right for ordinary checks and quietly wrong for a check that is expected to be red:
+    on 2026-12-15 the `checks` job failed on `evidence_manifest.py --check` — deliberately, because
+    the build had moved and the bound artifacts were stale — and the 26 commands sharing that block
+    reported nothing. `check_app_modules.mjs` and the module-graph negative controls, both of which
+    the same block was written to run *after* it, never executed on the runner. Nothing looked wrong;
+    the job simply asserted less than the file claimed.
+    """
+
+    def steps(self) -> list[dict[str, str]]:
+        lines = ci_text().splitlines()
+        found: list[dict[str, str]] = []
+        for index, line in enumerate(lines):
+            if not line.strip().startswith("- name: "):
+                continue
+            dash_indent = len(line) - len(line.lstrip(" "))
+            body = []
+            for follower in lines[index + 1:]:
+                if not follower.strip():
+                    body.append(follower)
+                    continue
+                indent = len(follower) - len(follower.lstrip(" "))
+                if indent < dash_indent or (indent == dash_indent and follower.lstrip().startswith("- ")):
+                    break
+                body.append(follower)
+            script_lines = []
+            inside = False
+            for follower in body:
+                if follower.strip().startswith("run:"):
+                    inside = True
+                    inline = follower.strip()[len("run:"):].strip()
+                    # `- run: python3 scripts/x.py` is a valid step; only the block form (`run: |`)
+                    # puts the script on the following lines, and skipping the inline one silently
+                    # reported a step as having no commands at all.
+                    if inline and not inline.startswith("|"):
+                        script_lines.append("          " + inline)
+                    continue
+                if inside:
+                    if follower.strip() and (len(follower) - len(follower.lstrip(" "))) < 10:
+                        inside = False
+                        continue
+                    script_lines.append(follower)
+            found.append({"name": line.split("- name: ", 1)[1].strip(), "script": "\n".join(script_lines)})
+        return found
+
+    def test_the_stale_evidence_check_isolated_to_its_own_step(self) -> None:
+        carriers = [step for step in self.steps() if "evidence_manifest.py --check" in step["script"]]
+        self.assertEqual(1, len(carriers),
+                         "exactly one step should run the manifest check, and it should be alone in it")
+        commands = [line.strip() for line in carriers[0]["script"].splitlines()
+                    if line.strip() and not line.strip().startswith("#")]
+        self.assertEqual(["python3 scripts/evidence_manifest.py --check"], commands,
+                         "the deliberately-red-able check must not share its step: a failing command "
+                         "ends the step, so anything after it silently stops being checked")
+
+    def test_no_run_block_continues_after_the_manifest_check(self) -> None:
+        for step in self.steps():
+            lines = [line for line in step["script"].splitlines() if line.strip()]
+            for position, line in enumerate(lines):
+                if "evidence_manifest.py --check" not in line or line.strip().startswith("#"):
+                    continue
+                after = [nxt.strip() for nxt in lines[position + 1:] if not nxt.strip().startswith("#")]
+                self.assertEqual([], after,
+                                 f"{step['name']}: {len(after)} command(s) are written after the "
+                                 "manifest check in the same block and can never run once it fails")
+
+    def test_the_negative_control_and_module_gates_survive_the_isolation(self) -> None:
+        """The commands that were being hidden are still present in the job."""
+        scripts = "\n".join(step["script"] for step in self.steps())
+        for gate in ("tests/evidence_manifest_controls.py", "scripts/check_app_modules.mjs",
+                     "scripts/graph_checks/module_graph_negative_controls.py"):
+            self.assertIn(gate, scripts, f"{gate} dropped from the checks job")
+
+
 if __name__ == "__main__":
     unittest.main()

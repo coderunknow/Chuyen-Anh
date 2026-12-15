@@ -193,10 +193,18 @@ jobs:
           python scripts/rc4_vocabulary_audit.py --check
           python scripts/audit_exam_provenance.py --check
           python scripts/build_app.py --check
-          python3 scripts/evidence_manifest.py --check
           python3 tests/evidence_manifest_controls.py
           node scripts/check_app_modules.mjs
           python3 scripts/graph_checks/module_graph_negative_controls.py
+
+      # The manifest check gets its own step, and stays blocking. A `run:` block aborts on its
+      # first failing command, so while it shared a block with 26 other checks its failure hid every
+      # command written below it: on the 2026-12-15 runs the job reported "Check vocabulary sources
+      # and embedded HTML" as the culprit and `check_app_modules` plus the module-graph negative
+      # controls never executed on the runner at all. Evidence that is stale because the build moved
+      # must still stop a merge, which is why this is a step and not a warning.
+      - name: Check evidence manifest freshness (blocking)
+        run: python3 scripts/evidence_manifest.py --check
 
       - name: Run Python unit tests
         # The suite's own dependencies are declared in tests/requirements.txt
