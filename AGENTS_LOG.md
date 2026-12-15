@@ -3069,3 +3069,13 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     exactly the thing a future `mark` rule change would erase. Gate runs on this branch: 8 PASS (552
     runs, pre-ink-fix), 9 FAIL (parser could not read `color(srgb …)`), 10 PASS (649), 11–12 FAIL
     (`NaN:1`), 13–15 PASS (649 runs, shared parser, painted-ink probe).
+
+31. **`GET /repos/{owner}/{repo}/actions/jobs/{job_id}` returns the conclusion of every step in a
+    job.** That is the diagnosis channel this repo has been missing: no log download, no blob host,
+    no `gh run view --log`. Use it before guessing. It is what showed that `checks` at `bdd3ba8` was
+    not failing on the intentional manifest red at the end but at step 4 — the vocabulary block —
+    because `tests/evidence_manifest_controls.py`'s currentness case (red by design during
+    `DEPLOY_HOLD`) sat at command 23 of 25 and aborted the two checks after it. An intentional red is
+    only safe at the *end* of its own step; anywhere else it is a silencer. Hosted at `bdd3ba8`:
+    `accessibility` **success**, 15/15 browser shards **success** — the archived-row contrast fix and
+    the `tests/helpers/` relocation are both confirmed on the hosted images, not just locally.

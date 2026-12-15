@@ -176,6 +176,18 @@ last bullet.
   the flagged archived pairing at 10.99:1 while the app was still failing it at 4.46:1: a green
   assertion describing the wrong situation. It now layers every translucent ancestor down — and the
   pixel sampler keeps its own parser, which is recorded as **DP-35** rather than left implicit.
+- **An intentional red sitting in the middle of a block silenced three checks after it.**
+  `tests/evidence_manifest_controls.py` ends with a case asserting the committed evidence manifest
+  matches the repository — the same invariant the dedicated blocking freshness step guards, and the
+  one that is knowingly red while `DEPLOY_HOLD` waits for the re-measurement job. It was the 23rd of
+  25 commands in the "Check vocabulary sources and embedded HTML" step, so `checks` failed there and
+  `check_app_modules.mjs` and `module_graph_negative_controls.py` never ran, on every push. The job's
+  only annotation was "Process completed with exit code 1"; the cause came from
+  `GET /repos/{owner}/{repo}/actions/jobs/{job_id}`, which returns each step's name and conclusion —
+  the endpoint that makes Actions diagnosable from this sandbox without the log blob host. The control
+  file now runs in its own step immediately before the freshness step, with a `::error::` line naming
+  which case is expected to be red, so a broken evidence control cannot be mistaken for the known
+  staleness.
 - **A bare relative require took down all fifteen hosted browser jobs.** The failure-announcer helper
   was loaded as `require('./workflow-annotation.cjs')`, which resolves against the *file being run* —
   and a generated shard lives in `tests/.shards/`, where that path does not exist. `--check` stayed
