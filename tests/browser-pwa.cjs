@@ -16,7 +16,8 @@ const MIME = {
 let failureStage = 'startup';
 let serveUpdatedWorker = false;
 
-// The worker's cache name is `${CACHE_PREFIX}${APP_VERSION}`, and this suite is the only place
+// The worker's cache name is `${CACHE_PREFIX}${channel}${APP_VERSION}` (the channel segment keeps
+// a preview build from deleting the stable build's offline cache — DP-36), and this suite is the only place
 // that observes the real Cache Storage of a browser. Hardcoding the version here meant a release
 // that bumped the worker silently broke the suite's central assertion (or, worse, kept it passing
 // against a name no worker ever creates), so both names are read from / rewritten in the shipped
@@ -135,8 +136,13 @@ async function main() {
         icon: Boolean(icon)
       };
     });
-    assert.ok(cached.cacheNames.some(name => name === `${workerPrefix()}${workerVersion()}`),
-      `versioned PWA cache installed: ${cached.cacheNames.join(', ')}`);
+    // Matched by shape rather than by an exact string, because the exact name depends on the
+    // scope this local server registers the worker under. What this suite must prove is that the
+    // installed cache is the worker's own: prefixed by the file's prefix, suffixed by its version.
+    const versioned = cached.cacheNames.filter(name => name.startsWith(workerPrefix())
+      && name.endsWith(workerVersion()));
+    assert.equal(versioned.length, 1,
+      `exactly one versioned PWA cache installed: ${cached.cacheNames.join(', ')}`);
     // The built page is ~15.5 MB; the SW's 503 fallback page is a few hundred
     // bytes, so anything above 10 MB proves the real application was cached.
     assert.ok(cached.appBytes > 10_000_000, `full offline HTML cached (${cached.appBytes} bytes)`);

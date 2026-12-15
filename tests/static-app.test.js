@@ -4606,13 +4606,18 @@ test('every shipped version literal agrees with APP_VERSION', async () => {
   assert.match(hold, /^v\d+\.\d+\.\d+(?:-(?:dev|beta|rc)\d+)?$/,
     'the hold names a release tag the gate can resolve');
   assert.equal(hold, 'v1.0.0', 'the hold still names the published stable release');
-  // v1.1.0-dev1 is a development milestone (owner decision DP-30): it is not tagged,
-  // not released and not deployed. A build whose identity is ahead of the hold is
-  // therefore EXPECTED to be held back from Pages by scripts/app_release_gate.py,
-  // which is exactly what the two asserts below state. The old pair asserted the
-  // build shipped the released identity, which is false for every development build
-  // and true only on a release commit — so it could not protect anything in between.
-  assert.match(shipped, /^v\d+\.\d+\.\d+-dev\d+$/, 'this build ships a development identity');
+  // This build is a development milestone (owner decision DP-30, re-scored the same way
+  // for v1.1.0-beta1): it is not tagged, not released, and Pages must hold it back. A
+  // build whose identity is ahead of the hold is therefore EXPECTED to be refused by
+  // scripts/app_release_gate.py, which is exactly what the two asserts below state. The
+  // old pair asserted the build shipped the released identity, which is false for every
+  // development build and true only on a release commit — so it could not protect
+  // anything in between. The identity may name any prerelease channel the gates resolve
+  // (dev, beta, rc), because DP-36 publishes a beta as a preview build without ever
+  // publishing its identity as stable; what must never happen is a build that carries a
+  // STABLE identity while that stable is unpublished, which the second assert covers.
+  assert.match(shipped, /^v\d+\.\d+\.\d+-(?:dev|beta|rc)\d+$/,
+    'this build ships a prerelease identity, never a released stable one');
   assert.notEqual(shipped, hold,
     'a development build must not carry the released identity: app_release_gate.py compares '
     + 'APP_VERSION against a published release, and an equal pair would publish it');

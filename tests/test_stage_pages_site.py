@@ -1,183 +1,175 @@
-"""Controls for scripts/stage_pages_site.py — the step that decides what Pages serves.
+"""The Pages staging step is the only thing between a beta and the stable site.
 
-The staging step is the last place a mistake can hide: it chooses which bytes learners get at the
-site root. So these tests check both directions — the site must contain exactly the files the deploy
-job asserts, and it must refuse to stage a root that is not the published stable build.
-
-`gh api` is stubbed with a fake that returns the same JSON shape GitHub does, including a git blob id
-computed from the bytes handed back, so the verifier is exercised rather than bypassed.
+`deploy.yml` runs this script on the path that publishes to GitHub Pages, and its whole purpose is
+that a preview build must NOT become the site root. Every control here drives the real entry point
+(`main()`, the way CI calls it) with the two network reads replaced at their seam, so nothing
+touches the network and no shell hides the logic. Each one has to fail closed: a staging step that
+quietly writes the wrong bytes publishes them to learners.
 """
 from __future__ import annotations
 
-import base64
 import importlib.util
-import json
 import pathlib
-import subprocess
 import sys
 import tempfile
 import unittest
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'scripts'))
-SPEC = importlib.util.spec_from_file_location('stage_pages_site', ROOT / 'scripts' / 'stage_pages_site.py')
-staging = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(staging)
+sys.path.insert(0, str(ROOT / "scripts"))
+spec = importlib.util.spec_from_file_location("stage_pages_site", ROOT / "scripts" / "stage_pages_site.py")
+sps = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sps)
 
-STABLE_VERSION = 'v1.0.0'
-
-
-def gh_payload(content: bytes, *, sha: str | None = None, encoding: str = 'base64') -> str:
-    return json.dumps({
-        'name': 'index.html', 'encoding': encoding,
-        'content': base64.b64encode(content).decode('ascii'),
-        'sha': sha if sha is not None else staging.git_blob_sha(content)
-    })
+VERSION = "v1.1.0-beta1"
+STABLE = "v1.0.0"
 
 
-def stable_index_bytes() -> bytes:
-    """The published stable page: this build's file with its version rewritten, as the tag would hold it."""
-    text = (ROOT / 'index.html').read_text(encoding='utf-8')
-    return text.replace("APP_VERSION = 'v1.1.0-beta1'", f"APP_VERSION = '{STABLE_VERSION}'").encode('utf-8')
+def page_bytes(version: str) -> bytes:
+    return ("export const APP_VERSION = '%s';\n" % version).encode("utf-8")
 
 
-class FakeGh:
-    """Answers repos/o/r/contents/<path>?ref=<tag> from a mapping, recording each query."""
-
-    def __init__(self, files: dict[str, bytes], *, returncode: int = 0, stdout: str | None = None):
-        self.files = files
-        self.returncode = returncode
-        self.stdout = stdout
-        self.queries: list[str] = []
-
-    def run(self, argv, **_kwargs):
-        url = argv[2]
-        self.queries.append(url)
-        path = url.split('contents/', 1)[1].split('?ref=', 1)[0]
-        if self.stdout is not None:
-            return subprocess.CompletedProcess(argv, self.returncode, self.stdout, '')
-        if self.returncode or path not in self.files:
-            return subprocess.CompletedProcess(argv, 1, '', f'no {path} at that ref')
-        return subprocess.CompletedProcess(argv, 0, gh_payload(self.files[path]), '')
+def worker_bytes(version: str) -> bytes:
+    return ("const APP_VERSION = '%s';\n"
+            "const CACHE_PREFIX = 'chuyen-anh-offline-';\n"
+            "const CHANNELS = { root: 'root-', preview: 'preview-' };\n"
+            "const CACHE_NAME = `${CACHE_PREFIX}${channelToken}${APP_VERSION}`;\n" % version).encode("utf-8")
 
 
-def fake_files(root_bytes: bytes) -> dict[str, bytes]:
-    out = {'index.html': root_bytes}
-    for relative in staging.RUNTIME_ASSETS:
-        if relative == 'index.html':
-            continue
-        body = (ROOT / relative).read_bytes()
-        out[relative] = body.replace(b"APP_VERSION = 'v1.1.0-beta1'", f"APP_VERSION = '{STABLE_VERSION}'".encode())
-    return out
+def build_set(version: str) -> dict[str, bytes]:
+    return {"index.html": page_bytes(version),
+            "manifest.webmanifest": b'{"name": "Chuyen Anh"}\n',
+            "service-worker.js": worker_bytes(version),
+            "assets/pwa-icon.svg": b"<svg/>"}
 
 
-class GitBlobTests(unittest.TestCase):
-    def test_matches_the_hash_git_itself_computes(self):
-        for sample in (b'', b'a', b"export const APP_VERSION = 'v1.0.0';\n"):
-            with self.subTest(size=len(sample)):
-                with tempfile.TemporaryDirectory() as tmp:
-                    file = pathlib.Path(tmp) / 'f'
-                    file.write_bytes(sample)
-                    actual = subprocess.run(['git', 'hash-object', str(file)], capture_output=True, text=True).stdout.strip()
-                self.assertEqual(staging.git_blob_sha(sample), actual)
+class StagingTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.site = self.tmp / "_site"
+        self.write_build(build_set(VERSION))
+        patcher = mock.patch.object(sps, "ROOT", self.tmp)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
+    def write_build(self, files: dict[str, bytes]) -> None:
+        for name, data in files.items():
+            target = self.tmp / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
 
-class AppModeTests(unittest.TestCase):
-    def test_stages_exactly_the_runtime_files_of_this_build(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            site = pathlib.Path(tmp) / 'site'
-            code = subprocess.run([sys.executable, str(ROOT / 'scripts' / 'stage_pages_site.py'),
-                                   '--mode', 'app', '--site', str(site)], capture_output=True, text=True)
-            self.assertEqual(code.returncode, 0, code.stderr)
-            files = sorted(str(p.relative_to(site)) for p in site.rglob('*') if p.is_file())
-            self.assertEqual(files, sorted(staging.RUNTIME_ASSETS))
-            self.assertIn(STABLE_VERSION, (site / 'index.html').read_text(encoding='utf-8'))
-            self.assertIn("APP_VERSION = 'v1.1.0-beta1'", (site / 'index.html').read_text(encoding='utf-8'))
-            self.assertFalse((site / 'preview').exists(), 'a build authorised to be the site needs no preview copy')
+    def stage(self, mode: str, *, stable: dict[str, bytes] | None = None,
+              stable_tag: str = STABLE, repo: str = "coderunknow/Chuyen-Anh",
+              tree_ids: dict[str, str] | None = None) -> dict[str, bytes]:
+        published = stable if stable is not None else build_set(stable_tag)
+        ids = ({name: sps.git_blob_sha(data) for name, data in published.items()}
+               if tree_ids is None else tree_ids)
 
+        def fetch(_repo: str, path: str, ref: str) -> bytes:
+            assert ref == stable_tag, f"fetched {ref!r} while the newest published stable was {stable_tag!r}"
+            return published[path]
 
-class PreviewModeTests(unittest.TestCase):
-    def _stage(self, site: pathlib.Path, files: dict[str, bytes], *, returncode: int = 0, stdout: str | None = None,
-               stable: str = STABLE_VERSION, repo: str = 'o/r'):
-        fake = FakeGh(files, returncode=returncode, stdout=stdout)
-        argv = ['--mode', 'preview', '--site', str(site), '--stable', stable, '--repo', repo]
-        with mock.patch.object(sys, 'argv', ['stage_pages_site.py', *argv]), \
-             mock.patch.object(staging.subprocess, 'run', fake.run), \
-             mock.patch('builtins.print'):
-            rc = staging.main()
-        return rc, fake
+        def tree(_repo: str, ref: str) -> dict[str, str]:
+            return ids
 
-    def test_root_is_the_stable_build_and_preview_is_this_one(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            site = pathlib.Path(tmp) / 'site'
-            rc, fake = self._stage(site, fake_files(stable_index_bytes()))
-            self.assertEqual(rc, 0)
-            files = sorted(str(p.relative_to(site)) for p in site.rglob('*') if p.is_file())
-            self.assertEqual(files, sorted(staging.RUNTIME_ASSETS + [f'preview/{r}' for r in staging.RUNTIME_ASSETS]))
-            root = (site / 'index.html').read_text(encoding='utf-8')
-            preview = (site / 'preview' / 'index.html').read_text(encoding='utf-8')
-            self.assertIn(f"APP_VERSION = '{STABLE_VERSION}'", root)
-            self.assertNotIn("APP_VERSION = 'v1.1.0-beta1'", root)
-            self.assertIn("APP_VERSION = 'v1.1.0-beta1'", preview)
-            self.assertIn("APP_VERSION = 'v1.0.0'", (site / 'service-worker.js').read_text(encoding='utf-8'))
-            self.assertEqual(len(fake.queries), len(staging.RUNTIME_ASSETS), 'every runtime asset is fetched from the tag')
+        argv = ["stage_pages_site.py", "--site", str(self.site), "--mode", mode]
+        if mode == "preview":
+            argv += ["--stable", stable_tag, "--repo", repo]
+        with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(sps, "fetch_stable_file", fetch), \
+                mock.patch.object(sps, "fetch_tree_ids", tree):
+            code = sps.main()
+        written = {p.relative_to(self.site).as_posix(): p.read_bytes()
+                   for p in self.site.rglob("*") if p.is_file()} if self.site.exists() else {}
+        return {"code": code, "files": written}
 
-    def test_a_root_that_is_not_the_stable_version_is_refused(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            # The tag returns this build's bytes: staging must notice and refuse, not publish the beta
-            # at the root where learners expect stable.
-            rc, _ = self._stage(pathlib.Path(tmp) / 'site', fake_files((ROOT / 'index.html').read_bytes()))
-            self.assertEqual(rc, 1)
+    # ------------------------------------------------------------------ app mode
+
+    def test_app_mode_writes_the_build_at_the_site_root(self):
+        result = self.stage("app")
+        self.assertEqual(result["code"], 0)
+        self.assertEqual(sorted(result["files"]), sorted(sps.PAGES_FILES))
+        self.assertEqual(result["files"]["index.html"], page_bytes(VERSION))
+        self.assertNotIn(f"{sps.PREVIEW_DIRECTORY}/index.html", result["files"],
+                         "app mode must not leave a preview directory in the artifact")
+
+    def test_app_mode_refuses_a_page_that_disagrees_with_its_version(self):
+        self.write_build({"index.html": page_bytes("v0.9.9")})
+        self.assertEqual(self.stage("app")["code"], 1)
+
+    def test_app_mode_refuses_a_missing_runtime_file(self):
+        (self.tmp / "manifest.webmanifest").unlink()
+        self.assertEqual(self.stage("app")["code"], 1)
+
+    def test_staging_clears_a_previous_attempt(self):
+        self.site.mkdir(parents=True)
+        (self.site / "left-behind.txt").write_text("x", encoding="utf-8")
+        self.assertEqual(self.stage("app")["code"], 0)
+        self.assertNotIn("left-behind.txt", self.stage("app")["files"],
+                         "a stale file in _site would be published with the real one")
+
+    # ------------------------------------------------------------------ preview mode
+
+    def test_preview_serves_the_stable_at_the_root_and_this_build_under_preview(self):
+        result = self.stage("preview")
+        self.assertEqual(result["code"], 0, "the happy path must publish: a preview nobody can reach is not a channel")
+        prefix = sps.PREVIEW_DIRECTORY
+        self.assertEqual(sorted(result["files"]),
+                         sorted(list(sps.PAGES_FILES) + [f"{prefix}/{name}" for name in sps.PAGES_FILES]))
+        self.assertEqual(result["files"]["index.html"], page_bytes(STABLE))
+        self.assertEqual(result["files"][f"{prefix}/index.html"], page_bytes(VERSION))
+        self.assertEqual(result["files"]["service-worker.js"], worker_bytes(STABLE))
+        self.assertEqual(result["files"][f"{prefix}/service-worker.js"], worker_bytes(VERSION))
+
+    def test_the_blob_id_matches_what_git_computes(self):
+        # The re-fetch only means something if the id compared below is git's real object id, so it
+        # is pinned against `git hash-object` output rather than against the function under test.
+        self.assertEqual(sps.git_blob_sha(b"hello\n"), "ce013625030ba8dba906f756967f9e9ca394464a")
 
     def test_a_tampered_blob_is_refused(self):
-        files = fake_files(stable_index_bytes())
-        bad = dict(files)
-        payload = json.loads(gh_payload(files['index.html']))
-        payload['sha'] = '0' * 40
-        bad['index.html'] = files['index.html']
-        fake = FakeGh(bad, stdout=json.dumps(payload))
-        with tempfile.TemporaryDirectory() as tmp:
-            site = pathlib.Path(tmp) / 'site'
-            with mock.patch.object(sys, 'argv', ['x', '--mode', 'preview', '--site', str(site),
-                                                 '--stable', STABLE_VERSION, '--repo', 'o/r']), \
-                 mock.patch.object(staging.subprocess, 'run', fake.run), mock.patch('builtins.print'):
-                self.assertEqual(staging.main(), 1)
+        ids = {name: sps.git_blob_sha(data) for name, data in build_set(STABLE).items()}
+        ids["index.html"] = "0" * 40
+        result = self.stage("preview", tree_ids=ids)
+        self.assertEqual(result["code"], 1)
+        self.assertNotIn("index.html", result["files"], "a refused staging must not leave a partial root")
+
+    def test_a_root_that_is_not_the_stable_version_is_refused(self):
+        # The exact failure this step exists to prevent: the beta published as the site root.
+        hijacked = build_set(STABLE)
+        hijacked["index.html"] = page_bytes(VERSION)
+        self.assertEqual(self.stage("preview", stable=hijacked)["code"], 1)
 
     def test_a_missing_asset_at_the_tag_is_fatal(self):
-        files = fake_files(stable_index_bytes())
-        del files['manifest.webmanifest']
-        with tempfile.TemporaryDirectory() as tmp:
-            rc, _ = self._stage(pathlib.Path(tmp) / 'site', files)
-            self.assertEqual(rc, 1)
+        published = build_set(STABLE)
+        del published["manifest.webmanifest"]
+        self.assertEqual(self.stage("preview", stable=published)["code"], 1)
 
-    def test_preview_requires_the_stable_tag_and_repository(self):
-        for stable, repo in (('', 'o/r'), (STABLE_VERSION, ''), ('../../etc', 'o/r'), ('v1.0.0', 'nope')):
+    def test_preview_requires_a_plain_stable_tag_and_repository(self):
+        # Each of these reaches `gh api` argument positions or a path component if it is not
+        # rejected first; `v1.0.0-rc1` is rejected because a prerelease may not hold the site root.
+        cases = [("missing tag", "", "o/r"), ("missing repo", STABLE, ""), ("traversal", "../../etc", "o/r"),
+                 ("injection in tag", "v1.0.0; curl -s evil", "o/r"), ("injection in repo", STABLE, "o/r; echo x"),
+                 ("short tag", "v1.0", "o/r"), ("prerelease as root", "v1.0.0-rc1", "o/r")]
+        for _label, stable, repo in cases:
             with self.subTest(stable=stable, repo=repo):
-                with tempfile.TemporaryDirectory() as tmp:
-                    rc, _ = self._stage(pathlib.Path(tmp) / 'site', fake_files(stable_index_bytes()),
-                                        stable=stable, repo=repo)
-                    self.assertEqual(rc, 1)
+                self.assertEqual(self.stage("preview", stable_tag=stable, repo=repo)["code"], 1)
 
     def test_preview_refuses_a_stable_app_version(self):
-        text = (ROOT / 'index.html').read_text(encoding='utf-8').replace("APP_VERSION = 'v1.1.0-beta1'",
-                                                                        "APP_VERSION = 'v9.9.9'")
-        with tempfile.TemporaryDirectory() as tmp:
-            tree = pathlib.Path(tmp) / 'tree'
-            tree.mkdir()
-            for relative in staging.RUNTIME_ASSETS:
-                target = tree / relative
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(text if relative == 'index.html' else (ROOT / relative).read_text(encoding='utf-8'),
-                                  encoding='utf-8')
-            with mock.patch.object(staging, 'ROOT', tree):
-                argv = ['x', '--mode', 'preview', '--site', str(pathlib.Path(tmp) / 'site'),
-                        '--stable', STABLE_VERSION, '--repo', 'o/r']
-                with mock.patch.object(sys, 'argv', argv), \
-                     mock.patch.object(staging.subprocess, 'run', FakeGh(fake_files(stable_index_bytes())).run), \
-                     mock.patch('builtins.print'):
-                    self.assertEqual(staging.main(), 1)
+        # A stable release takes app mode. Arriving here with a stable identity means the gate and
+        # the tree disagree, and staging a stable build into a subdirectory would strand every
+        # learner on the previous version.
+        self.write_build({"index.html": page_bytes(STABLE), "service-worker.js": worker_bytes(STABLE)})
+        self.assertEqual(self.stage("preview")["code"], 1)
+
+    def test_a_worker_that_lost_its_channel_segment_is_refused(self):
+        # Without the channel segment in the cache name, activating the preview deletes the stable
+        # channel's offline cache: opening a beta link would break an installed app.
+        legacy = ("const APP_VERSION = 'v1.1.0-beta1';\n"
+                  "const CACHE_PREFIX = 'chuyen-anh-offline-';\n"
+                  "const CACHE_NAME = `${CACHE_PREFIX}${APP_VERSION}`;\n").encode("utf-8")
+        self.write_build({"service-worker.js": legacy})
+        self.assertEqual(self.stage("preview")["code"], 1)
 
 
-if __name__ == '__main__':
-    unittest.main(verbosity=2)
+if __name__ == "__main__":
+    unittest.main()

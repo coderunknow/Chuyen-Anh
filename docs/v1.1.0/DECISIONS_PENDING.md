@@ -602,6 +602,20 @@ sheet, or a second caller of the sampler.
   - The **stable root predates this feature**, so the switch is one-directional: preview → stable is a
     link in Settings; stable → preview is a URL in these docs and the release notes. It resolves itself
     at the next stable release, which will carry the row.
+  - **CacheStorage is keyed by origin, not by directory**, so two builds on one site would have
+    shared one offline cache namespace: the service worker's activate sweep deleted every
+    `chuyen-anh-offline-*` cache except its own, which meant opening the beta link destroyed a
+    stable learner's offline copy of the page (and the next stable deploy would have destroyed the
+    preview's). `service-worker.js` now derives a channel segment from its own registration scope
+    (`root-` at the site root, `preview-` under `/preview/`) and each worker sweeps only what it
+    owns; the root also keeps retiring the pre-DP-36 names, so no 15 MB cache is orphaned.
+    `scripts/validate_release_channels.py` fails the build if the worker stops naming the preview
+    directory, because a silent drift there re-opens exactly this hazard, and
+    `tests/service-worker.test.cjs` asserts neither channel can delete the other's cache.
+    The one direction this cannot fix is the **already published `v1.0.0` worker**, which predates
+    the segment: if it activates while a preview exists it can still delete the preview's cache.
+    That costs a re-download and self-heals on the next preview deploy; it cannot reach the stable
+    cache, which was the dangerous direction.
   - Both builds share one origin, so they share the progress store. The preview build writes keys the
     stable build has never seen; `src/app/storage/learner-data.js` treats an absent key as normal
     (v1.1.0-dev1 note at line ~179), and the storage-inventory suite covers reading a newer payload,

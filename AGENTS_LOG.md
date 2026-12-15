@@ -3106,3 +3106,22 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     `test_pages_artifact_contains_the_complete_pwa_support_set` and the smoke pins all asserted the
     old inline shell, and each was updated to assert the same invariant in its new place (both gates at
     every publish step; the four-file count as an independent tripwire) rather than loosened.
+
+34. **Two builds on one origin share everything except a URL — including the offline cache.** Adding
+    the preview directory made a latent assumption in `service-worker.js` false: its activate sweep
+    deletes every `chuyen-anh-offline-*` cache except its own, and CacheStorage is keyed by **origin**,
+    not by directory. The result was that a learner who merely opened the beta link lost the offline
+    copy of the stable app, and the next stable deploy would have deleted the preview's cache in the
+    other direction. Nothing in the suite could see it, because each worker was only ever tested alone.
+    The fix is a channel segment derived from `self.registration.scope` (`root-` / `preview-`), with the
+    root still allowed to retire the pre-DP-36 names so no 15 MB cache is orphaned; the test now asserts
+    the *disjointness* of the two ownership sets rather than the shape of one name. Two things worth
+    keeping: (a) the hazard cannot be fully closed for the already-published `v1.0.0` worker, whose
+    bytes are the point of a stable root — the cost is recorded in DP-36 instead of hidden by a caveat;
+    (b) a verifier that greps for a literal the code composes at runtime reads it as missing, so
+    `validate_release_channels.py` checks that the worker *names the preview directory* and
+    `stage_pages_site.py` checks the declarations that build the cache name, not the name itself.
+    Second lesson from the same change: running `readiness_counts.py --write` while a suite was red
+    produced a self-contradicting tree (the generated CHANGELOG block recorded the failing Node total,
+    and `--check` then failed three documents against it). The order is suites green → `--write` →
+    `--check`; the generator has no fixed point when it is measured against a failure it is quoting.

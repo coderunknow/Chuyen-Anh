@@ -103,6 +103,21 @@ def offline_checks() -> list[str]:
         if worker != app:
             findings.append(f'service-worker.js declares APP_VERSION {worker!r} but the app is {app!r}: '
                             'the offline cache would keep serving the previous build')
+        # The worker and the app must agree on which directory IS the preview channel. The page
+        # builds its switch links from PREVIEW_DIRECTORY; the worker decides whose offline caches it
+        # may delete by matching that same directory in its registration scope. If they disagree, a
+        # build served from /preview/ believes it is the site root and sweeps the stable channel's
+        # cache away on activation — an installed learner loses their offline page because someone
+        # opened a beta link.
+        token = directory.rstrip('/')
+        # Quoted anywhere in the worker: today it declares the channel as `preview: 'preview-'`,
+        # and the check must survive the token being embedded in a longer string.
+        if not re.search("'[^']*\\b%s\\b[^']*'" % re.escape(token), read(WORKER)):
+            findings.append(
+                f'service-worker.js does not name the preview directory {directory.rstrip("/")!r}, '
+                'so a build served from that directory would be treated as the site root and delete '
+                'the stable channel\'s offline cache'
+            )
     return findings
 
 

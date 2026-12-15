@@ -17,14 +17,24 @@ const ICON = new URL('assets/pwa-icon.svg', SCOPE).href;
 // worker whose name drifted from the fake still "passed" the repair cases because `has()`
 // answered for a cache the worker never names. The name is read from the source instead, so
 // the suite follows the file it is testing.
-const workerDeclarations = () => {
+// The worker's own cache name is DERIVED BY THE WORKER: the script is executed and the computed
+// constant is read back out, instead of being reconstructed here from the literals. A hand-copied
+// derivation is exactly how this suite once passed against a worker whose name had drifted.
+const PROBE = '\n;globalThis.__workerInternals = { CACHE_NAME, CACHE_PREFIX, APP_VERSION, ownedByThisChannel };\n';
+function internals(scope) {
+  const context = { self: { registration: { scope }, addEventListener() {}, clients: {}, skipWaiting() {} },
+    URL, Request, Response, console, caches: {}, fetch: async () => new Response('x') };
+  vm.runInNewContext(SOURCE + PROBE, context, { filename: 'service-worker.js' });
+  assert.ok(context.__workerInternals, 'service-worker.js exposes no cache identity');
+  return context.__workerInternals;
+}
+const { prefix: CACHE_PREFIX, version: WORKER_VERSION } = (() => {
   const prefix = SOURCE.match(/const CACHE_PREFIX = '([^']+)';/)?.[1];
   const version = SOURCE.match(/const APP_VERSION = '([^']+)';/)?.[1];
   assert.ok(prefix && version, 'service-worker.js must declare CACHE_PREFIX and APP_VERSION');
   return { prefix, version };
-};
-const { prefix: CACHE_PREFIX, version: WORKER_VERSION } = workerDeclarations();
-const CACHE_NAME = `${CACHE_PREFIX}${WORKER_VERSION}`;
+})();
+const CACHE_NAME = internals(SCOPE).CACHE_NAME;
 
 function makeWorker({ initial = {}, fetchImpl, putImpl } = {}) {
   const entries = new Map(Object.entries(initial));
@@ -184,11 +194,34 @@ test('the offline cache is named after the version the built page reports', () =
     + 'then bump the worker version with the release');
 });
 
+test('the two release channels own disjoint offline caches on one origin', async () => {
+  // Owner decision DP-36 publishes a stable build at the site root and an unpublished preview at
+  // /preview/ on the SAME origin, and CacheStorage is keyed by origin. The activate sweep below
+  // deletes every cache the worker owns, so if both channels shared a prefix, opening the preview
+  // would have destroyed the stable learner's offline copy (and the next stable deploy would have
+  // destroyed the preview's). Nothing else in this suite can catch that: each worker is happy alone.
+  const preview = internals('https://coderunknow.github.io/Chuyen-Anh/preview/');
+  const root = internals('https://coderunknow.github.io/Chuyen-Anh/');
+  assert.notEqual(preview.CACHE_NAME, root.CACHE_NAME,
+    'a preview build and a stable build of the same version must not share a cache name');
+  assert.ok(preview.ownedByThisChannel(preview.CACHE_NAME) && !preview.ownedByThisChannel(root.CACHE_NAME),
+    'the preview worker must own its own cache and never the stable one');
+  assert.ok(root.ownedByThisChannel(root.CACHE_NAME) && !root.ownedByThisChannel(preview.CACHE_NAME),
+    'the stable worker must own its own cache and never the preview one');
+  // Names written before DP-36 have no channel segment. The root retires them (otherwise an
+  // installed learner keeps a 15 MB orphan forever); the preview must leave them alone.
+  const legacy = `${CACHE_PREFIX}v1.0.0`;
+  assert.ok(root.ownedByThisChannel(legacy), 'the stable worker still retires a pre-DP-36 cache');
+  assert.ok(!preview.ownedByThisChannel(legacy), 'a preview must not delete the stable channel history');
+  assert.ok(!root.ownedByThisChannel('unrelated-cache') && !preview.ownedByThisChannel('unrelated-cache'),
+    'neither channel touches a cache it did not write');
+});
+
 test('a worker version change is enough to retire the previous offline cache', async () => {
-  // The activate handler deletes every cache under the prefix except its own. With a name
+  // The activate handler deletes every cache the worker owns except its own. With a name
   // derived from the version, releasing the app must therefore clear the old offline copy —
   // verified here on a store that still holds the previous release's cache.
-  const stale = `${CACHE_PREFIX}v0.0.0-previous`;
+  const stale = `${CACHE_NAME.replace(WORKER_VERSION, '')}v0.0.0-previous`;
   const deleted = [];
   const worker = makeWorkerWithDeleteTracking({ extraCacheNames: [stale, 'unrelated-cache'], onDelete: name => deleted.push(name) });
   await dispatchActivate(worker.listeners);

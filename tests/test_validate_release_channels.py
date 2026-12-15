@@ -27,7 +27,7 @@ export const PREVIEW_DIRECTORY = 'preview/';
 """
 
 
-class Harness(unittest.TestCase):
+class OfflineTests(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         self.constants = self.tmp / 'constants.js'
@@ -35,7 +35,10 @@ class Harness(unittest.TestCase):
         self.worker = self.tmp / 'service-worker.js'
         self.constants.write_text(CONSTANTS, encoding='utf-8')
         self.page.write_text(CONSTANTS, encoding='utf-8')
-        self.worker.write_text("const APP_VERSION = 'v1.1.0-beta1';\n", encoding='utf-8')
+        # The worker mirrors what ships: the version it caches and the channel segment that keeps a
+        # preview build from deleting the stable channel's offline cache (DP-36).
+        self.worker.write_text("const APP_VERSION = 'v1.1.0-beta1';\n"
+                               "const CHANNELS = { root: 'root-', preview: 'preview-' };\n", encoding='utf-8')
         patcher = mock.patch.multiple(vrc, CONSTANTS=self.constants, PAGE=self.page, WORKER=self.worker)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -43,8 +46,6 @@ class Harness(unittest.TestCase):
     def findings(self):
         return vrc.offline_checks()
 
-
-class OfflineTests(Harness):
     def test_the_shipped_sources_pass(self):
         self.assertEqual(self.findings(), [])
 
@@ -86,6 +87,23 @@ class OfflineTests(Harness):
     def test_a_duplicated_worker_declaration_is_a_finding(self):
         self.worker.write_text("const APP_VERSION = 'v1.1.0-beta1';\nconst APP_VERSION = 'v1.0.0';\n", encoding='utf-8')
         self.assertTrue(any('offline cache would keep serving' in f for f in self.findings()))
+
+
+    def test_a_worker_that_does_not_know_the_preview_directory_is_a_finding(self):
+        # Without this, a build served from /preview/ would treat itself as the site root and
+        # delete the stable channel's offline caches on activation.
+        self.worker.write_text("const APP_VERSION = 'v1.1.0-beta1';\n"
+                               "const CHANNELS = { root: 'root-' };\n", encoding="utf-8")
+        self.assertTrue(any('does not name the preview directory' in finding for finding in self.findings()),
+                        self.findings())
+
+    def test_a_worker_that_names_the_preview_directory_is_clean(self):
+        # The token may be embedded in a longer value, as it is today.
+        self.worker.write_text("const APP_VERSION = 'v1.1.0-beta1';\n"
+                               "const CHANNELS = { root: 'root-', preview: 'preview-' };\n",
+                               encoding="utf-8")
+        self.assertFalse(any('preview directory' in finding for finding in self.findings()),
+                        self.findings())
 
 
 class GithubTests(unittest.TestCase):
