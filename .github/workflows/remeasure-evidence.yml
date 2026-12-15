@@ -126,13 +126,34 @@ jobs:
         run: |
           set -o pipefail
           : > "$INSTALL_LOG"
+          # The real cause behind the 2026-12-14 failures: `--with-deps` shells out to apt-get, and
+          # the runner's own background `unattended-upgrades` (or a sibling job step) holds
+          # /var/lib/apt/lists/lock, so the install dies with exit 100 on a busy lock. Wait it out
+          # rather than retrying into the same holder.
+          wait_for_apt() {
+            for _ in $(seq 1 18); do
+              fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
+              echo "apt lock held, waiting" >> "$INSTALL_LOG"
+              sleep 5
+            done
+            return 1
+          }
           installed=0
           for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
             echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=chromium job=remeasure" >> "$INSTALL_LOG"
+            wait_for_apt || echo "apt still locked after 90s; attempting without system deps" >> "$INSTALL_LOG"
             # No pipe: a piped `timeout npx ... | tee` does not bound the attempt, because the
             # apt-get that --with-deps starts inherits the pipe's write end and keeps it open.
             # The log is written to a file and printed after the loop so nothing is lost.
-            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps chromium >> "$INSTALL_LOG" 2>&1; then
+            # The last attempt drops --with-deps entirely: GitHub's ubuntu-24.04 image already
+            # carries the browser system libraries, so a locked apt must not be able to block a
+            # browser download that does not need it.
+            if [ "$attempt" -lt "$INSTALL_ATTEMPTS" ]; then
+              cmd=(npx --yes playwright@1.55.1 install --with-deps chromium)
+            else
+              cmd=(npx --yes playwright@1.55.1 install chromium)
+            fi
+            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" "${cmd[@]}" >> "$INSTALL_LOG" 2>&1; then
               installed=1
               break
             fi

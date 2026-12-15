@@ -2888,3 +2888,16 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     for keep-alive sockets that a browser page holds. Handles are now registered for `finally` the
     moment they exist, and each server closes its connections explicitly. A suite that cannot
     report its own failure is worse than no suite.
+18. **A red gate can be red because the plumbing is broken, and reading the log is the only way to
+    know which.** The evidence manifest has been the one intentional failure on this branch, on the
+    reasoning that `remeasure-evidence.yml` exists to regenerate it. The branch then received a
+    commit from that very workflow — a 101-line install log — and the log said the real thing: not
+    "the measurements disagreed" but `E: Could not get lock /var/lib/apt/lists/lock`, exit 100, three
+    attempts, so the job never reached a generator. Two rules follow. (a) When a gate is left red
+    on purpose, check that the job meant to clear it actually ran; a designed-red gate hiding a
+    broken pipe is worse than either one alone. (b) Retrying a command that races a lock is not
+    mitigation: the fix is to wait for the lock and to have a final attempt that does not need it
+    (`--with-deps` is optional on a runner image that already carries the libraries). The hardening
+    was proven by running the workflow's own generated shell against stubbed `npx`/`fuser`
+    binaries, not by reading the YAML — which remains the only way to know a workflow step does
+    what it looks like it does.

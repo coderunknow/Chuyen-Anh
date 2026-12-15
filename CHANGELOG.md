@@ -86,6 +86,17 @@ last bullet.
     controls, plus axe and rendered-contrast passes for two states that previously no gate
     rendered at all: Settings with pronunciation on (the conditional accent picker) and a study
     card with its Speaker button.
+- **CI's Chromium install no longer depends on `apt` being free.** The `remeasure-evidence` job
+  failed on 2026-12-14 with `E: Could not get lock /var/lib/apt/lists/lock … code 100`: the
+  runner's own background package update holds that lock while `playwright install --with-deps`
+  wants it, and three retries into the same holder all lost. All three install steps
+  (`accessibility`, the browser matrix, and `remeasure-evidence`) now wait up to 90 s for the
+  lock and, on the final attempt, drop `--with-deps` entirely — the GitHub ubuntu-24.04 image
+  already ships the browser system libraries, so a locked package manager cannot block a
+  download that does not need it. Verified by *executing* the generated loop against a stubbed
+  `npx` that fails only when `--with-deps` is present and a stubbed `fuser` that reports the lock
+  held: the step reaches the no-deps attempt and reports success.
+
 ### Also in this section: the Phase E1 exit criterion closed
 
 - XP and the badge wall became switchable too (`panelXp`, `panelBadges`), so **every** dashboard
