@@ -3125,3 +3125,14 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     produced a self-contradicting tree (the generated CHANGELOG block recorded the failing Node total,
     and `--check` then failed three documents against it). The order is suites green → `--write` →
     `--check`; the generator has no fixed point when it is measured against a failure it is quoting.
+
+35. **A local test sweep is only as wide as its glob.** `node --test $(ls tests/*.test.js
+    tests/*.test.mjs)` had become the reflex for "the Node suite is green", and it excludes the
+    three `.test.cjs` files — including `tests/embedded-data.test.cjs`, the suite that pins how the
+    offline cache name is *constructed*. So the channel-segment change in `service-worker.js` passed
+    locally at 1204/1204 and failed hosted at step 8. The readiness universe in
+    `scripts/readiness_counts.py` uses the same two-suffix glob, which is why the checklist's Node
+    row cannot see those suites either; the fix here is the assertion, not the glob: a pin that names
+    an exact template string is a pin on the implementation, and it now requires the channel token to
+    come from `CHANNELS.root`/`CHANNELS.preview` so the namespaces cannot silently collapse back
+    while the shape test still passes. Run CI's literal file list before pushing, not a glob.
