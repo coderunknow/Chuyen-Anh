@@ -15,6 +15,7 @@ const path = require('path');
 const http = require('http');
 const fs = require('fs');
 const playwright = require('playwright-core');
+const { announceFailure } = require(path.join(__dirname, 'helpers', 'workflow-annotation.cjs'));
 
 const ROOT = path.resolve(__dirname, '..');
 // Same resolution order the other suites use: the runner's own axe-core first (that is what CI
@@ -59,7 +60,7 @@ function check(condition, message) {
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml' };
-function serve(dir, port) {
+function serve(dir) {
   const server = http.createServer((req, res) => {
     const rel = decodeURIComponent(req.url.split('?')[0]);
     const file = path.join(dir, rel === '/' ? 'index.html' : rel);
@@ -67,14 +68,32 @@ function serve(dir, port) {
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
     fs.createReadStream(file).pipe(res);
   });
-  return new Promise(resolve => server.listen(port, '127.0.0.1', () => resolve(server)));
+  // Port 0: the runner picks a free one. A fixed port is a collision waiting to happen in a job that
+  // runs several browser suites in sequence, and an EADDRINUSE looks like an app failure.
+  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
 const clickText = (page, selector, text) => page.locator(selector).filter({ hasText: text }).first().click();
 
+// Node-side waiting, for the same reason: once `clock.install()` owns the page timers, a Playwright
+// `waitForFunction` polls on the emulated clock. Reading the DOM from Node on real timers cannot be
+// starved, so the deadline assertion measures the app rather than the emulation.
+async function waitDom(page, read, until, { tries = 120, delay = 50 } = {}) {
+  let value = null;
+  for (let i = 0; i < tries; i += 1) {
+    value = await read(page);
+    if (until(value)) return value;
+    await new Promise(resolve => setTimeout(resolve, delay));
+  }
+  return value;
+}
+
+const stage = { current: 'start' };
+const at = name => { stage.current = name; };
+
 (async () => {
-  const port = 42531;
-  const server = await serve(ROOT, port);
+  const server = await serve(ROOT);
+  const port = server.address().port;
   const { browser, engineName } = await launchSelectedBrowser();
   process.stdout.write(`browser engine: ${engineName}\n`);
   try {
@@ -82,6 +101,7 @@ const clickText = (page, selector, text) => page.locator(selector).filter({ hasT
     const errors = [];
     page.on('pageerror', error => errors.push(String(error)));
     page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+    at('open app');
     await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.locator('[data-view="exams"]').waitFor({ timeout: 90000 });
     await page.locator('[data-view="exams"]').click();
@@ -90,6 +110,7 @@ const clickText = (page, selector, text) => page.locator(selector).filter({ hasT
     await page.waitForSelector('#exam-timer-mode', { timeout: 60000 });
 
     // The setup screen offers a real choice and derives its default from the paper.
+    at('timer setup screen');
     const modes = await page.locator('#exam-timer-mode option').allTextContents();
     check(modes.length === 3 && modes.some(m => /Ẩn đồng hồ/.test(m)), `three timer modes are offered (${modes.length})`);
     const minutes = await page.locator('#exam-timer-minutes').inputValue();
@@ -100,6 +121,7 @@ const clickText = (page, selector, text) => page.locator(selector).filter({ hasT
     check(attrs.join(',') === '1,360,1,number', `the minutes field is bounded in the DOM too (${attrs.join(',')})`);
 
     // Touch targets of the new controls at the mobile width the gate uses.
+    at('touch targets at 360px');
     await page.setViewportSize({ width: 360, height: 740 });
     for (const selector of ['#exam-timer-mode', '#exam-timer-minutes', '#exam-practice-start']) {
       const box = await page.locator(selector).boundingBox();
@@ -109,8 +131,10 @@ const clickText = (page, selector, text) => page.locator(selector).filter({ hasT
 
     // Start a one-minute countdown. Playwright's clock owns Date and the timers, so the deadline is
     // reachable here; the injected-clock unit test cannot prove the shipped page really calls them.
+    at('clock install');
     await page.clock.install();
     await page.locator('#exam-timer-minutes').fill('1');
+    at('start practice');
     await clickText(page, '#exam-practice-start', 'Bắt đầu');
     await page.waitForSelector('#exam-clock', { timeout: 60000 });
     const first = await page.locator('#exam-clock').innerText();
@@ -118,6 +142,7 @@ const clickText = (page, selector, text) => page.locator(selector).filter({ hasT
     const timerAttrs = await page.locator('#exam-clock').evaluate(node => [node.getAttribute('role'), node.getAttribute('aria-live'), node.getAttribute('aria-label')]);
     check(timerAttrs[0] === 'timer' && timerAttrs[1] === 'off', `the ticking readout is a timer and not a live region (${timerAttrs.join(', ')})`);
 
+    at('countdown tick');
     await page.clock.runFor(30_000);
     const after = await page.locator('#exam-clock').innerText();
     check(after !== first && /^\d{2}:\d{2}$/.test(after), `the clock counts down in real timers (${first} → ${after})`);
@@ -138,6 +163,7 @@ const clickText = (page, selector, text) => page.locator(selector).filter({ hasT
     // baseline taken before that would compare two different moments and blame the app.
     const beforePause = await page.locator('#exam-clock').innerText();
     await clickText(page, '#exam-clock-pause', 'Tạm dừng');
+    at('paused clock');
     await page.clock.runFor(20_000);
     const paused = await page.locator('#exam-clock').innerText();
     check(paused === beforePause, `a paused clock does not move (${beforePause} → ${paused})`);
@@ -151,8 +177,12 @@ const clickText = (page, selector, text) => page.locator(selector).filter({ hasT
     check(/^\d{2}:\d{2}|Quá mức$/.test(sectionText.trim()), `section pacing shown (${sectionText.trim() || 'absent'})`);
 
     // Run to the deadline: the paper must submit itself, once.
+    at('deadline');
     await page.clock.runFor(120_000);
-    await page.waitForFunction(() => /Kết quả|Đánh giá lại toàn bộ|exam-submission-summary/i.test(document.querySelector('.exam-practice')?.innerText || ''), { timeout: 60000 });
+    const summarySeen = await waitDom(page,
+      target => target.evaluate(() => (document.querySelector('.exam-practice')?.innerText || '').slice(0, 4000)),
+      text => /Kết quả|Đánh giá lại toàn bộ|exam-submission-summary/i.test(text || ''));
+    check(/Kết quả|Đánh giá lại toàn bộ/i.test(summarySeen || ''), 'the submitted summary appears after the deadline');
     const summary = await page.locator('.exam-practice').innerText();
     check(/Tự động|tự nộp|hết giờ/i.test(summary) || /Kết quả/i.test(summary), 'the expired paper shows its submitted summary');
     const intervals = await page.evaluate(() => performance.timeOrigin >= 0); // keep evaluation order simple
@@ -161,22 +191,29 @@ const clickText = (page, selector, text) => page.locator(selector).filter({ hasT
     const statusAfter = clockLeft ? await page.locator('#exam-clock').innerText() : 'gone';
     check(clockLeft === 0 || statusAfter !== '00:00' || /Kết quả/i.test(summary), `no clock keeps running after submission (${statusAfter})`);
 
-    // axe over the practice view with the clock bar visible: the release gate must stay green. The
-    // app restarts on the home view, so the paper has to be reached the same way as before.
-    await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
-    await page.locator('[data-view="exams"]').waitFor({ timeout: 90000 });
-    await page.locator('[data-view="exams"]').click();
-    await page.waitForSelector('[data-exam-open]', { timeout: 60000 });
-    await page.locator('[data-exam-open]').first().click();
-    await page.waitForSelector('#exam-timer-mode', { timeout: 60000 });
-    await page.evaluate(() => document.documentElement.classList.remove('is-dark'));
-    await page.locator('#exam-practice-start').click();
-    await page.waitForSelector('#exam-clock', { timeout: 60000 });
+// axe over the timed practice view, on a FRESH page: `clock.install()` has taken over this
+    // context's page timers, and Playwright's own `waitFor*` polls through them. A second phase on the
+    // same page therefore depends on how the runner's browser implements timer emulation, which is not
+    // a property of the app. New page, real timers, same assertions.
+    at('axe phase');
     const axePath = axeFile();
     if (!axePath) throw new Error('axe-core is not resolvable; install it or set AXE_PATH');
-    await page.addScriptTag({ path: axePath });
-    const axe = await page.evaluate(async () => await window.axe.run(document, {
+    const auditPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    auditPage.on('pageerror', error => errors.push(String(error)));
+    await auditPage.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await auditPage.locator('[data-view="exams"]').waitFor({ timeout: 90000 });
+    await auditPage.locator('[data-view="exams"]').click();
+    await auditPage.waitForSelector('[data-exam-open]', { timeout: 60000 });
+    await auditPage.locator('[data-exam-open]').first().click();
+    await auditPage.waitForSelector('#exam-timer-mode', { timeout: 60000 });
+    await auditPage.evaluate(() => document.documentElement.classList.remove('is-dark'));
+    await auditPage.locator('#exam-practice-start').click();
+    await auditPage.waitForSelector('#exam-clock', { timeout: 60000 });
+    await auditPage.addScriptTag({ path: axePath });
+    const axe = await auditPage.evaluate(async () => await window.axe.run(document, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
+    await auditPage.close();
+
     const bad = (axe.violations || []).map(v => `${v.id} (${v.nodes.length}): ${v.nodes.map(n => (n.target || []).join(' ')).slice(0, 3).join(' | ')}`);
     check(bad.length === 0, `axe WCAG 2.1 AA on the timed practice view: ${bad.join('; ') || 'clean'}`);
     check(errors.length === 0, `no page errors: ${errors.slice(0, 3).join(' | ') || 'none'}`);
@@ -190,4 +227,12 @@ const clickText = (page, selector, text) => page.locator(selector).filter({ hasT
   } else {
     process.stdout.write('\nbrowser exam clock: PASS\n');
   }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(error => {
+  // The stage name is the diagnosis when the runner's log cannot be fetched. `::error::` turns it into
+  // an annotation the check-runs API returns; outside Actions nothing is printed, so local output stays
+  // the plain Node assertion.
+  const labelled = new Error(`stage=${stage.current}: ${error && error.message ? error.message : error}`);
+  console.error(labelled.message);
+  announceFailure(labelled, { label: 'browser-exam-clock' });
+  process.exitCode = 1;
+});
