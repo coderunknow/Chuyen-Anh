@@ -1879,3 +1879,57 @@ html[data-ui="modern"] .ui-switch-option, html[data-ui="modern"] .seg { transiti
     [data-theme="dark"] .pwa-offline-notice button { color: #101a18; }
     html[data-ui="modern"][data-theme="dark"] .pwa-offline-notice button { color: #1b1913; }
     @media (max-width: 520px) { .pwa-offline-notice { align-items: stretch; flex-direction: column; } }
+
+/* ------------------------------------------------------------------ exam clock
+   The countdown strip and the timer setup row (src/app/exam/exam-view.js).
+   Colours are theme-relative: the WCAG gate measures painted text in every state
+   this view is built in, so a literal would be a contrast risk on the other theme. */
+.exam-clock-setup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.exam-clock-field { display: flex; flex-direction: column; gap: 0.3rem; }
+.exam-clock-field label { font-size: 0.85rem; font-weight: 600; color: var(--ink); }
+.exam-clock-field select,
+.exam-clock-field input {
+  min-height: 44px;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.exam-clock-field input { width: 7.5ch; }
+.exam-clock-field input:disabled { opacity: 0.55; }
+.exam-clock-setup-status { margin: 0 0 0.25rem; color: var(--danger); font-weight: 600; }
+.exam-clock-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+.exam-clock-readout { display: inline-flex; align-items: baseline; gap: 0.45rem; }
+.exam-clock-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: color-mix(in srgb, var(--ink) 72%, var(--surface)); }
+.exam-clock-readout b { font-variant-numeric: tabular-nums; font-size: 1.15rem; color: var(--ink); }
+.exam-clock-readout.is-low b { color: var(--danger); }
+.exam-clock-readout.is-paused b { color: color-mix(in srgb, var(--ink) 60%, var(--surface)); }
+.exam-clock-section { display: inline-flex; align-items: baseline; gap: 0.35rem; font-size: 0.9rem; color: color-mix(in srgb, var(--ink) 78%, var(--surface)); }
+.exam-clock-section small { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.exam-clock-status { font-size: 0.9rem; font-weight: 600; color: var(--ink); }
+.exam-clock-bar.is-paused { border-style: dashed; }
+@media (prefers-reduced-motion: no-preference) {
+  .exam-clock-bar { transition: border-color 120ms linear; }
+}

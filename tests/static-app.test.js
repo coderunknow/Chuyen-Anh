@@ -522,8 +522,17 @@ test('unreviewed corpus uses conservative transcript-only parsing and unlocks OC
   // controller's internals were split into two archive tiers and the exact line moved with it.
   const examUiEnd = appScript[1].indexOf('    renderDetail: renderExamDetail,', examUiStart);
   assert.ok(examUiStart >= 0 && examUiEnd > examUiStart, 'the exam reader must be locatable');
-  assert.doesNotMatch(appScript[1].slice(examUiStart, examUiEnd), /name="exam-timer-mode"|id="exam-start"|id="exam-duration"|role="timer"|class="exam-outline"/,
-    'transcript practice is ungraded and untimed; the study-session timer is a separate view');
+  // DEF-02 closed: this pin used to require that the exam view carry NO clock, because the clock model
+  // existed while the shipped practice view ran untimed. Ungraded is still true — the app score is
+  // provisional — but timed is now the feature, so the requirement is inverted: a live region may
+  // announce clock EVENTS, never the ticking seconds, and the view still must not claim an official
+  // duration or a session timer it does not have.
+  const examUiSource = appScript[1].slice(examUiStart, examUiEnd);
+  assert.match(examUiSource, /role="timer" aria-live="off"/, 'exam practice now runs a real clock');
+  assert.match(examUiSource, /id="exam-clock-status"[^>]*aria-live="polite"/, 'events are announced, seconds are not');
+  assert.doesNotMatch(examUiSource, /role="timer" aria-live="(polite|assertive)"/,
+    'a once-per-second live region would be a WCAG 4.1.3 violation');
+  assert.doesNotMatch(examUiSource, /id="exam-start"|id="exam-duration"|class="exam-outline"/);
   assert.match(appScript[1], /examPracticeSessions = new Map\(\)/);
   assert.doesNotMatch(appScript[1], /examPracticeSessions[^;]*localStorage|localStorage[^;]*examPracticeSessions/);
 });
@@ -641,7 +650,18 @@ test('exam attempts use a separate local-only history and never extend the v1 fl
   const active = createExamAttempt('2026/vinh-long/so', 'countdown', 60, 1_000, 0.5);
   assert.equal(active.durationSeconds, 3_600);
   assert.equal(active.status, 'in-progress');
-  assert.deepEqual(examClockState(active, 31_000), { elapsed: 30, remaining: 3_570, label: '59:30', expired: false });
+  // Field-by-field, with the two fields the pause-aware model added: exam/attempts.js used to own a
+  // second copy of this arithmetic, and one shared build scope can hold only one `examClockState`. The
+  // richer model now serves both stored attempts and live clocks, so the shape it returns grew — the
+  // original four values are still asserted exactly, and `paused`/`mode` are asserted rather than
+  // ignored, which a whole-object deepEqual of the old shape could not do.
+  const atThirty = examClockState(active, 31_000);
+  assert.equal(atThirty.elapsed, 30);
+  assert.equal(atThirty.remaining, 3_570);
+  assert.equal(atThirty.label, '59:30');
+  assert.equal(atThirty.expired, false);
+  assert.equal(atThirty.paused, false);
+  assert.equal(atThirty.mode, 'countdown');
   assert.equal(examClockState(active, 3_601_000).expired, true);
   assert.throws(() => createExamAttempt('2026/vinh-long/so', 'countdown', 0, 1_000), /1 đến 360 phút/);
 
@@ -810,10 +830,28 @@ test('answer choices are a named button group rather than a radio group', () => 
   const optionRendererEnd = appScript[1].indexOf("container.querySelector('#favorite-card')", optionRendererStart);
   assert.ok(optionRendererStart >= 0 && optionRendererEnd > optionRendererStart);
   assert.doesNotMatch(appScript[1].slice(optionRendererStart, optionRendererEnd), /type="radio"/);
-  // Transcript-derived practice is ungraded and untimed; OCR-only records retain a read-only fallback.
+  // Transcript-derived practice is ungraded; OCR-only records retain a read-only fallback.
   const examViewStart = appScript[1].indexOf('async function renderExams(container)');
   const examViewEnd = appScript[1].indexOf('    renderDetail: renderExamDetail,', examViewStart);
-  assert.doesNotMatch(appScript[1].slice(examViewStart, examViewEnd), /name="exam-timer-mode"|id="exam-start"|id="exam-duration"|role="timer"|class="exam-outline"/);
+  const examViewSource = appScript[1].slice(examViewStart, examViewEnd);
+  // DEF-02 was the gap between a claimed session timer and an exam view that ran untimed, and this
+  // file pinned the gap by asserting the timer markup was ABSENT. Closing it inverts the assertion:
+  // the clock must exist, it must be announced on events rather than every second (a live region that
+  // ticks once a second is itself a WCAG 4.1.3 violation), and it must not claim an official duration.
+  assert.match(examViewSource, /role="timer" aria-live="off"/, 'a practice clock must exist and stay silent while ticking');
+  assert.match(examViewSource, /id="exam-clock-status"[^>]*aria-live="polite"/, 'clock events are announced politely');
+  assert.match(examViewSource, /id="exam-timer-mode"/, 'countdown, count-up and hidden must all be offered (answer 61)');
+  assert.match(examViewSource, /id="exam-timer-minutes"/, 'the duration must be adjustable (answer 61)');
+  assert.match(examViewSource, /examAuthenticMinutes\(itemCount\)/, 'the default duration is derived from the paper');
+  // The last two minutes are styled, but the style is never the only cue: the pause button changes
+  // its own label and the events are spoken, so a learner who cannot see the colour still learns the
+  // clock is paused and that time is running short.
+  assert.match(examViewSource, /classList\.toggle\('is-low'/, 'low time is styled');
+  assert.match(examViewSource, /classList\.toggle\('is-paused'/, 'the paused bar is styled');
+  assert.match(examViewSource, /state\.paused[\s\S]{0,120}Tiếp tục/, 'the pause control renames itself, so paused is not colour-only');
+  assert.doesNotMatch(examViewSource, /role="timer" aria-live="(polite|assertive)"/);
+  assert.doesNotMatch(examViewSource, /Không bấm giờ · Untimed/);
+  assert.doesNotMatch(examViewSource, /id="exam-start"|id="exam-duration"|class="exam-outline"/);
   assert.match(appScript[1], /id="exam-submit"/);
   assert.match(appScript[1], /function parseExamQuestions\(markdown, examId/);
   assert.match(appScript[1], /Cảnh báo nguồn HTML\/OCR:/);

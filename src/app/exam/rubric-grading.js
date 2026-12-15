@@ -1,4 +1,5 @@
 import { APP_VERSION, EXAM_RESULT_SCHEMA_VERSION } from '../core/constants.js';
+import { examClockElapsed, sanitizeExamClock } from './exam-clock.js';
 import { EXAM_ESSAY_RUBRIC_THRESHOLDS, examAlignQuestionEntries, examAnswerEntries, examCleanAnswerValue, examEssayRubricSpec, examIsEssayItem, examKeyCandidates, examUnusableKeyRecord, extractExamTranscript, gradeExamEssayRubric } from './answer-keys.js';
 import { examNormalizeText } from './exam-text.js';
 import { EXAM_ANSWER_STATUSES, EXAM_CONFIDENCE_LEVELS, EXAM_HAS_IMAGE_REF, EXAM_HISTORY_SCHEMA_VERSION, EXAM_RESULT_HISTORY_LIMIT, EXAM_SCORING_RULE_VERSION, EXAM_SOURCE_STATUSES, examStableHash, examStimulusState } from './archive.js';
@@ -557,13 +558,17 @@ export function summarizeExamPractice(session) {
   const answered = questions.filter(q => examPracticeQuestionAnswered(session, q)).length;
   return { total: questions.length, answered, unanswered: questions.length - answered };
 }
-export function createExamPracticeSession(examId, questions, now = Date.now()) {
+export function createExamPracticeSession(examId, questions, now = Date.now(), clock = null) {
   if (!examId || !Array.isArray(questions) || !questions.length) return null;
   const ids = questions.map(q => q?.id);
   if (ids.some(id => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length) return null;
+  // The clock is validated on the way in, never trusted: a caller that passes a hostile or malformed
+  // object gets an untimed session rather than a session whose deadline can be forged.
+  const validated = sanitizeExamClock(clock);
   return { id: String(examId), examId: String(examId), schemaVersion: EXAM_RESULT_SCHEMA_VERSION,
     questions: questions.map(q => ({ ...q, options: [...(q.options || [])] })), responses: Object.create(null),
-    status: 'in-progress', submittedAt: null, currentIndex: 0, view: 'question', createdAt: now, startedAt: now };
+    status: 'in-progress', submittedAt: null, currentIndex: 0, view: 'question', createdAt: now, startedAt: now,
+    clock: validated };
 }
 export function recordExamPracticeResponse(session, questionId, response) {
   if (!session || session.status !== 'in-progress') return false;
@@ -580,6 +585,12 @@ export function recordExamPracticeResponse(session, questionId, response) {
 export function submitExamPractice(session, now = Date.now()) {
   if (!session || session.status !== 'in-progress' || !Number.isFinite(now) || now < 0) return null;
   session.status = 'submitted'; session.submittedAt = now;
+  // Freeze the clock at submission. A submitted attempt that still reports `running: true` would let a
+  // late tick (the interval is cleared asynchronously) move a displayed number on a finished result.
+  if (session.clock) {
+    session.elapsedSeconds = examClockElapsed(session.clock, now);
+    session.clock = { ...session.clock, pausedAt: session.clock.pausedAt ?? now };
+  }
   return summarizeExamPractice(session);
 }
 export function examPracticeQuestionAnswered(session, question) {

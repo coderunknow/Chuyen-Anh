@@ -714,6 +714,13 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Không thể lưu lịch sử luyện đề; hãy tải kết quả JSON trước khi đóng trang.': 'The exam history could not be saved; download the JSON result before closing the page.',
   'Không thể mở kho đề để xem lịch sử.': 'The exam archive could not be opened to view this history.',
   'Đã nhập lịch sử luyện đề hợp lệ.': 'The exam history was imported.',
+  // Exam practice timer (answer 61, DEF-02). Toast copy in the exam area is translated through this
+  // table, so every Vietnamese sentence the clock toasts must have an entry here or the English
+  // interface shows Vietnamese. The expiry message is written bilingual at the call site (the DP-28
+  // rule), so the whole rendered string is the key and maps to its English half.
+  'Không thể tạo phiên luyện đề.': 'The practice session could not be started.',
+  'Phiên mới chưa bắt đầu: chọn lại chế độ bấm giờ rồi bấm Bắt đầu.': 'The practice attempt has not started yet: choose a timer setting and press Start.',
+  'Hết giờ — bài đã nộp tự động. · Time is up — your paper was submitted automatically.': 'Time is up — your paper was submitted automatically.',
   'Cài đặt thiết bị': 'Device settings',
   'Bộ lọc CEFR, giao diện sáng/tối, kiểu hiển thị và ngôn ngữ không nằm trong bản sao tiến độ vì chúng thuộc về từng thiết bị. Tệp riêng này chỉ gồm bốn cài đặt đó. Nhập vào sẽ thay thế cả bốn, không gộp; tệp sai sẽ bị từ chối và cài đặt hiện tại giữ nguyên.': 'The CEFR filter, light/dark theme, display mode and language are not part of the progress backup because they belong to one device. This separate file carries only those four settings. Importing replaces all four rather than merging; an invalid file is refused and the current settings are kept.',
   'Xuất cài đặt thiết bị': 'Export device settings',

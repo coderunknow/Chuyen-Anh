@@ -1,0 +1,159 @@
+// The exam practice clock: one model for countdown, elapsed and paused time.
+//
+// Owner answer 61 asked for six behaviours: an authentic duration by default (B), a custom duration
+// (C), the ability to disable the timer (F), pause and resume (D), remaining time per section (E) and
+// automatic submission on expiry (A), "và có thể chỉnh" — and adjustable. The model for two of them
+// already existed in exam/attempts.js and had no call site, so the shipped exam practice ran untimed
+// (ROADMAP DEF-02). This module is the single place that answers "how much time is left, and in what
+// unit should the learner see it", for the UI, the auto-submitter and the tests.
+//
+// Deliberate boundaries:
+//   - No DOM and no wall-clock reference of its own: `now` is an argument everywhere, so a test can
+//     advance time without waiting, and a suspended background tab cannot double-count.
+//   - Pause is *accumulated*, not subtracted at read time from a live value. A session is restored
+//     from storage and re-rendered many times; deriving elapsed from `now - startedAt - pausedTotal`
+//     keeps the answer identical across restores, while a mutable "remaining" counter would drift by
+//     the interval step every time the view was rebuilt.
+//   - `mode: 'off'` still carries a duration. Answer 61 requires automatic submission to work with the
+//     timer off, which only makes sense if the deadline exists and is merely not displayed. Hiding the
+//     clock and abandoning the deadline are different features; this is the first one.
+//   - Section budgets are derived from the total clock proportionally to scorable items, and are
+//     labelled as derived (DP-37). The archive carries no verified official per-section timing, and
+//     inventing one would teach learners to pace against a number nobody published.
+
+export const EXAM_TIMER_MODES = Object.freeze(['countdown', 'elapsed', 'off']);
+// Same bounds exam/attempts.js enforces on a stored attempt, so a clock and its history record can
+// never disagree about what a legitimate duration is.
+export const EXAM_DURATION_MIN_MINUTES = 1;
+export const EXAM_DURATION_MAX_MINUTES = 360;
+// One minute per scorable item, bounded: the derived default (DP-37). It is a pacing suggestion built
+// from the paper's own item count, not a published exam duration.
+export const EXAM_SECONDS_PER_ITEM = 60;
+
+export function examAuthenticMinutes(itemCount) {
+  const items = Number.isFinite(itemCount) ? Math.max(0, Math.floor(itemCount)) : 0;
+  const minutes = Math.round((items * EXAM_SECONDS_PER_ITEM) / 60);
+  return Math.min(EXAM_DURATION_MAX_MINUTES, Math.max(EXAM_DURATION_MIN_MINUTES, minutes));
+}
+
+export function examClockSeconds({ mode, minutes, now }) {
+  if (!EXAM_TIMER_MODES.includes(mode)) return null;
+  const total = Number(minutes);
+  if (!Number.isInteger(total) || total < EXAM_DURATION_MIN_MINUTES || total > EXAM_DURATION_MAX_MINUTES) return null;
+  if (!Number.isFinite(now) || now < 0) return null;
+  return { mode, startedAt: Math.floor(now), durationSeconds: total * 60, pausedAt: null, pausedTotal: 0 };
+}
+
+/** Rebuild a clock from storage. Anything malformed returns null: the caller then runs untimed. */
+export function sanitizeExamClock(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (!EXAM_TIMER_MODES.includes(value.mode)) return null;
+  if (!Number.isFinite(value.startedAt) || value.startedAt < 0) return null;
+  if (!Number.isInteger(value.durationSeconds) || value.durationSeconds < 60 || value.durationSeconds > 21_600) return null;
+  if (!Number.isFinite(value.pausedTotal) || value.pausedTotal < 0) return null;
+  if (value.pausedAt !== null && (!Number.isFinite(value.pausedAt) || value.pausedAt < value.startedAt)) return null;
+  return {
+    mode: value.mode,
+    startedAt: Math.floor(value.startedAt),
+    durationSeconds: value.durationSeconds,
+    pausedAt: value.pausedAt === null ? null : Math.floor(value.pausedAt),
+    pausedTotal: Math.floor(value.pausedTotal)
+  };
+}
+
+/** Pause is idempotent: a double tap (or a re-render that replays the click) must not add time. */
+export function pauseExamClock(clock, now) {
+  if (!clock || clock.pausedAt !== null || !Number.isFinite(now) || now < clock.startedAt) return clock;
+  return { ...clock, pausedAt: Math.floor(now) };
+}
+
+export function resumeExamClock(clock, now) {
+  if (!clock || clock.pausedAt === null || !Number.isFinite(now) || now < clock.pausedAt) return clock;
+  return { ...clock, pausedAt: null, pausedTotal: clock.pausedTotal + (now - clock.pausedAt) };
+}
+
+/** Seconds that actually ran, with every paused interval removed. */
+export function examClockElapsed(clock, now) {
+  if (!clock || !Number.isFinite(now)) return 0;
+  const frozenAt = clock.pausedAt === null ? now : clock.pausedAt;
+  const raw = Math.floor((Math.max(clock.startedAt, frozenAt) - clock.startedAt - clock.pausedTotal) / 1000);
+  return Math.max(0, raw);
+}
+
+export function examClockState(input, now) {
+  if (!input) return null;
+  // Two shapes reach this function: a live practice clock (mode/pausedAt/pausedTotal) and a stored
+  // attempt record from exam history (timerMode, no pause fields, see `sanitizeExamAttempt`). They are
+  // the same clock; normalising here is what keeps one model instead of two that can disagree.
+  const clock = {
+    mode: input.mode ?? (input.timerMode === 'elapsed' ? 'elapsed' : 'countdown'),
+    startedAt: input.startedAt,
+    durationSeconds: input.durationSeconds ?? 0,
+    pausedAt: input.pausedAt ?? null,
+    pausedTotal: input.pausedTotal ?? 0
+  };
+  const elapsed = examClockElapsed(clock, now);
+  const countdown = clock.mode !== 'elapsed';
+  const remaining = countdown ? Math.max(0, clock.durationSeconds - elapsed) : null;
+  const displayed = countdown ? remaining : elapsed;
+  return {
+    mode: clock.mode,
+    running: clock.pausedAt === null,
+    paused: clock.pausedAt !== null,
+    elapsed,
+    remaining,
+    displayed,
+    label: formatExamClock(displayed),
+    // A hidden clock still expires (answer 61 F + A): `expired` is true for `off` too, and the caller
+    // decides whether the learner was allowed to see the countdown coming.
+    expired: countdown && remaining === 0,
+    durationSeconds: clock.durationSeconds
+  };
+}
+
+export function formatExamClock(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+  const pad = value => String(value).padStart(2, '0');
+  return hours > 0 ? `${pad(hours)}:${pad(minutes)}:${pad(rest)}` : `${pad(minutes)}:${pad(rest)}`;
+}
+
+/**
+ * Section pacing: the total clock split across sections by scorable item count.
+ *
+ * Questions without a `section` fall into a single "all" bucket, so a paper with no structure still
+ * gets an honest number instead of a division by zero. Proportions use integer seconds and the
+ * remainder is given to the largest section, so the parts always sum to the whole duration.
+ */
+export function examSectionBudgets(clock, questions) {
+  if (!clock || clock.mode === 'elapsed') return [];
+  const order = [];
+  const counts = new Map();
+  for (const question of questions || []) {
+    const key = typeof question?.section === 'string' && question.section ? question.section : '—';
+    if (!counts.has(key)) { counts.set(key, 0); order.push(key); }
+    counts.set(key, counts.get(key) + 1);
+  }
+  if (!order.length) return [];
+  const total = clock.durationSeconds;
+  const items = order.reduce((sum, key) => sum + counts.get(key), 0);
+  let assigned = 0;
+  const rows = order.map(key => {
+    const share = Math.floor((counts.get(key) / items) * total);
+    assigned += share;
+    return { section: key, items: counts.get(key), seconds: share };
+  });
+  rows.reduce((best, row) => (row.items > best.items ? row : best), rows[0]).seconds += total - assigned;
+  return rows;
+}
+
+export function examSectionState(clock, budgets, section, now) {
+  const row = (budgets || []).find(budget => budget.section === section);
+  if (!row || !clock) return null;
+  const elapsed = examClockElapsed(clock, now);
+  const remaining = Math.max(0, row.seconds - Math.min(row.seconds, elapsed));
+  return { section: row.section, items: row.items, budgetSeconds: row.seconds, remainingSeconds: remaining,
+    label: formatExamClock(remaining), over: elapsed > row.seconds };
+}

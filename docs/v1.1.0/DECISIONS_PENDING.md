@@ -630,6 +630,54 @@ sheet, or a second caller of the sampler.
   being published or be repointed at the next prerelease, and `LATEST_STABLE_VERSION` must be bumped in
   the same commit (CI's `--against-github` step fails if it is not).
 
+### DP-37 — What the exam practice clock may and may not claim (AGENT, decided 2026-12-15)
+
+- **Raised by:** closing **DEF-02** / **EX-08** (owner answer 61: *"…và có thể chỉnh"* — timer
+  authentic by default, custom duration, timer off, pause/resume, auto-submit, per-section remaining
+  time). The model existed (`exam/attempts.js`) with no call site; wiring it forced four questions the
+  owner's answer does not settle, and a feature that shows a learner a **deadline** cannot leave those
+  questions implicit.
+- **Decisions, and the reason each was taken this way.**
+  1. **The default duration is derived, and says so.** `examAuthenticMinutes(items)` = 60 s per scorable
+     item of that paper, clamped to the 1–360 minute range `createExamAttempt` already enforced. The
+     archive stores no verified official duration for any of the 106 papers, so a field named
+     "authentic" can only mean "derived from this paper's own length"; presenting a derived number as an
+     official one would be a false claim about the source data. The setup hint states the derivation and
+     the words *KHÔNG phải thời lượng thi chính thức*.
+  2. **Section budgets are derived pacing, not official section timing.**
+     `examSectionBudgets` splits the chosen duration proportionally across the sections present in the
+     paper (remainder to the largest section, so the parts always sum to exactly the whole) and the bar
+     labels it *Mức thời gian phần · Section pacing*. Answer 61 asked for remaining time per section; it
+     did not authorise inventing official section lengths.
+  3. **The ticking readout is silent; the events are spoken.** `#exam-clock` is `role="timer"` with
+     `aria-live="off"`; `#exam-clock-status` (`role="status"`, polite) carries one announcement per
+     event: paused, resumed, two minutes, thirty seconds, auto-submitted. WCAG 4.1.3 requires status
+     messages, and a once-per-second live region is not a status message — it is a screen reader reading
+     numbers continuously over the question the learner is trying to read. This is the same trade DP-33
+     settled for in-place redraws: keep the visual state, announce only what changed meaning.
+  4. **Hidden still means expired.** `mode: 'off'` hides the number but keeps the deadline and the
+     auto-submit, because answer 61 explicitly requires auto-submit to work *with the timer off*.
+     Pausing, by contrast, does stop the deadline — pausing is a deliberate act by the learner, while
+     hiding the clock is a preference about seeing the number.
+- **Boundary rule the code must keep.** Out-of-range or non-integer durations are **refused with a
+  message**, never clamped silently: a clamped deadline would differ from the one the learner chose, and
+  an exam that submits earlier than it was told to is a correctness bug, not a UI nicety. The same rule
+  already applied inside `createExamAttempt`; the view now enforces it before an attempt is created.
+- **One clock model, not two.** `examClockState` had a second copy of itself in `exam/attempts.js`.
+  The build concatenates every module into one scope, so two functions with the same name is not a
+  style problem but a broken build; the duplicate was deleted and the surviving model now normalises
+  both shapes (a live clock with pause fields, and a stored attempt record with `timerMode`). The stored
+  record path is pinned field-by-field in `tests/static-app.test.js` and by a dedicated case in
+  `tests/exam-clock.test.mjs`, so the merge cannot quietly change what history shows.
+- **Consequence for the document set.** `tests/static-app.test.js` contained two pins asserting that the
+  exam view had **no** timer markup — those pins recorded DEF-02 as a known gap. They are now inverted to
+  require the clock and to forbid a per-second live region. That inversion is deliberate: the pins were
+  honest statements of an unimplemented feature, and leaving them in place would forbid the feature the
+  owner asked for.
+- **Status.** Agent-decided, recorded for owner review. If the owner wants an **official** per-paper
+  duration instead of a derived one, the data has to be supplied and verified first; the field is
+  already separate from the scoring path, so adding it changes only `examAuthenticMinutes`.
+
 ---
 
 **End of decisions.** Related: `ROADMAP_V1.1.0.md`, `ARCHITECTURE_PROPOSAL_V1.1.0.md`, `PRODUCT_SPEC_V1.1.0.md`, `RISK_REGISTER.md`, `evidence/REQUIREMENTS_TRACEABILITY.md`.

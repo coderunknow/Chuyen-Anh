@@ -544,3 +544,24 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
 - Phase D exit: PL-04 update tests pass; PL-06 `.msi` decision recorded; PL-01 measured on the device once DP-04 is supplied.
 - Phase F exit: SY-01 tests pass for every data category (SY-05); SY-02 audit and rollback tested; ACC-01 proves core flows work signed out.
 - Release classification in §7 is unchanged for Phases A–D. DP-19 remains an agent recommendation awaiting owner approval, and does not reduce the scope of sync or external exams.
+
+### 15.10 What changed in this register on the `v1.1.0-beta1` branch (2026-12-15)
+
+- **DEF-02 — closed on this branch.** The exam practice screen runs a real clock. `createExamAttempt`
+  no longer sits unused: `src/app/exam/exam-clock.js` is the single clock model, the practice view is
+  wired to it, and the duplicate `examClockState` that lived in `exam/attempts.js` was removed (the
+  build shares one scope, so one name may be declared once). Evidence: `tests/exam-clock.test.mjs`
+  (14 tests) and `tests/browser-exam-clock.cjs` (21 real-browser checks, registered in
+  `tests/run-browser-suites.sh`).
+- **EX-08 — closed on this branch, with one deliberate limit.** Every option answer 61 asked for is
+  built and tested: countdown, count-up, hidden, adjustable duration, pause/resume, per-section
+  remaining time, automatic submission on expiry (including with the timer hidden). The
+  "authentic duration default" is **derived from the paper** rather than an official figure, because no
+  verified per-paper duration exists in the archive; the UI says so. **DP-37** records that and the
+  other three decisions the wiring forced.
+- **Phase C exit is still not claimed.** These two rows are Phase C items (`C5`), and the exit also
+  requires the EX-09 scoring gate and the EX-05/EX-07 rights tiers. Nothing here claims a Phase C exit.
+- **What this branch still owes the register:** `DEF-04` (the hosted `checks` job fails at the
+  evidence-manifest freshness step with 21 findings and 0 unbound — measured against an older build);
+  `PERF-01` needs re-measurement on this build; `tests/browser-pwa-update.cjs` has still never been run
+  anywhere.

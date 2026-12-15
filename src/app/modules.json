@@ -38,6 +38,7 @@
   "exam/exam-text.js",
   "exam/archive.js",
   "exam/answer-keys.js",
+  "exam/exam-clock.js",
   "exam/rubric-grading.js",
   "exam/corrections.js",
   "exam/history.js",

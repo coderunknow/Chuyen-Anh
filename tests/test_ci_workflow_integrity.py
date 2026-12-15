@@ -362,6 +362,10 @@ class BrowserShardMatrixTests(unittest.TestCase):
             "tests/browser-review-omission.cjs",
             "tests/browser-a5-two-tab-save.cjs",
             "tests/browser-speech.cjs",
+            # The exam practice clock (answer 61, DEF-02) needs a real browser: its unit suite injects
+            # a clock, which cannot prove the shipped page schedules timers, keeps 44px targets, holds
+            # focus across a tick, or submits itself at the deadline.
+            "tests/browser-exam-clock.cjs",
         ]
         for suite in per_engine:
             self.assertIn(f'"{suite}"', script, f"{suite} is in the suite lists")

@@ -3136,3 +3136,101 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     an exact template string is a pin on the implementation, and it now requires the channel token to
     come from `CHANNELS.root`/`CHANNELS.preview` so the namespaces cannot silently collapse back
     while the shape test still passes. Run CI's literal file list before pushing, not a glob.
+
+## 2026-12-15 — the exam clock, a build that refuses a duplicated name, and a security register that had never looked inside the helpers
+
+1. **Order of work.** The register was audited before anything was written: §15 was read in full, and
+   **DEF-02** was confirmed independently rather than taken on trust — `createExamAttempt` and
+   `examClockState` do exist in `src/app/exam/attempts.js`, and their only call site in the repository is
+   `tests/static-app.test.js`. The practice screen's own summary line read
+   `Không bấm giờ · Điểm ứng dụng tạm tính…` ('Untimed · Provisional app score…'). The roadmap's line
+   numbers were pre-`v1.1.0-beta1`, so they were re-derived from the current tree before being quoted.
+
+2. **The build refused the new module, and the reason was not a syntax error.**
+   `python3 scripts/build_app.py` printed `module graph: 17 finding(s)` and stopped. The first attempt at
+   this read the output through `tail -2`, which hid every finding — the same mistake as reading a failed
+   build as a truncated success. `head -40` showed two rules this codebase's concatenation model enforces
+   and no ordinary ES module check would ever notice: a **top-level name may be declared once**, because
+   all 63 modules share one scope (`examClockState` existed in both `attempts.js` and the new
+   `exam-clock.js`), and an **import statement may not span lines**, because a multi-line import is a form
+   the builder "cannot drop safely" and is therefore refused outright. `node -e "import(...)"` was green on
+   the same tree throughout: a normal module loader validates none of this.
+
+3. **The duplicated name was the interesting half.** Deleting `exam/attempts.js`'s copy is what the single
+   scope demands, but that copy was the one `tests/static-app.test.js` asserted against, with
+   `assert.deepEqual` on `{ elapsed, remaining, label, expired }`. Rather than loosen the assertion, the
+   surviving model was made to accept **both shapes** — a live clock (`mode`, `pausedAt`, `pausedTotal`)
+   and a stored attempt record (`timerMode`, no pause fields) — because they are the same clock and two
+   implementations of one deadline is how an exam gets submitted at the wrong minute. The whole-object
+   `deepEqual` then failed for the honest reason (the returned object grew `mode` and `paused`) and was
+   rewritten as six field assertions plus a dedicated test for the attempt-record shape.
+
+4. **A gate the build does not have caught the next mistake.** With the module graph validated and the
+   build writing 15.4 MB, `python -m unittest discover -s tests` was red:
+   `test_module_graph_is_dag` — *`exam/rubric-grading.js` imports `exam/exam-clock.js`, which is
+   concatenated after it*. `modules.json` is a **build order**, and an edge that points forward means the
+   concatenated file references a name before its declaration: valid JavaScript, silently undefined at
+   run time. `validate_module_graph.py` checks imports and name collisions; only the DAG test checks
+   order. The entry moved above `exam/rubric-grading.js`.
+
+5. **Two suites, two different rules over the same surface, and one real bug.** The new toasts failed
+   `rc11 english: every Vietnamese sentence passed to toast() renders in English` and
+   `every exam toast has an English rendering` in `tests/exam-scoring.test.js`, while
+   `tests/static-app.test.js` and `tests/exam-toast-i18n.test.mjs` were green. The stricter suite walks
+   the **balanced argument** of every `toast(` so ternaries and template literals are included, and it
+   requires a hit in `EN_UI_TRANSLATIONS` — the `vi · en` single-string convention that
+   `static-app.test.js` accepts is not enough here. Under that rule the auto-submit toast was caught in
+   the state an earlier edit of mine had left it: `toast(isEnglish() ? 'Hết giờ: …' : 'Hết giờ: …')` —
+   Vietnamese in **both** branches, which the regex-based suite cannot see because it matches only the
+   leading literal. This is the exact hole that suite's own comment describes, caught a second time, on
+   new code. Fixed by one entry per sentence in `src/app/i18n/english-ui.js`, next to the exam block.
+
+6. **Two pins that recorded the gap had to be inverted.** `tests/static-app.test.js` asserted the exam
+   view contained **no** `role="timer"` and no timer controls, with the comment "transcript practice is
+   ungraded and untimed". Those assertions were not wrong; they were the register's memory of DEF-02.
+   Closing the gap means inverting them, and the inversion keeps the part that still protects the learner:
+   the clock must be `role="timer" aria-live="off"`, and a timer that IS a live region is now an explicit
+   failure, because a once-per-second announcement is a WCAG 4.1.3 violation and would read numbers over
+   the question the learner is reading.
+
+7. **The security register recorded a call and stopped there.** `SEC-01` pins the exact interpolation
+   list of every static-reasoned `innerHTML` site, and it failed as designed: the exam-detail site gained
+   three interpolations, including `examTimerSetupMarkup(L, scorableCount)` and
+   `examClockBarMarkup(session, L, questions)`. Reading `scripts/sec01_interpolations.mjs` showed what that
+   means: it follows functions **named in the site's RHS**, one level, so the recorded list contained the
+   *call expressions* and none of the helper bodies — a new helper could interpolate raw data and the
+   register would still pass. The fix was not `--write`. `templateFunctions: ["examTimerSetupMarkup",
+   "examClockBarMarkup"]` was added to entry 39, both helper bodies were read line by line (the only
+   paper-derived value is a section name and it goes through `escapeHtml`; everything else is integers,
+   `formatExamClock` digits, literal class fragments and `L()` literal pairs), and only then was the
+   register re-recorded: entry 39 210 → 232 reviewed expressions, and the prose now names what was looked
+   at. The register's diff is 30 added lines and no re-encoding churn, because the round-trip preserves
+   the file's existing `ensure_ascii=False` form.
+
+8. **A browser suite is the only place the deadline is real.** `tests/browser-exam-clock.cjs` uses
+   Playwright's clock emulation, so a one-minute exam reaches 00:00 in milliseconds under the shipped
+   page's own `setInterval` — the injected clock in the unit suite can prove the arithmetic but cannot
+   prove the page ever schedules it. It also runs axe on the timed view. **Four of its first five failures
+   were the test's fault, not the app's**: the exam card selector, `.options button` (the practice options
+   are `.exam-practice-option`), the assumption that `#exam-practice-response` exists for a
+   multiple-choice question (it does not, so the focus probe now focuses an option button), and reloading
+   into the app's home view instead of re-navigating to the paper. The fifth was a genuine measurement
+   error of mine: the pause check compared against a reading taken before a five-second probe had elapsed,
+   so the baseline is now captured immediately before the pause. Result: 21 checks, PASS — three modes,
+   derived default of 55 minutes on the first paper, `min/max/step` in the DOM as well as in code, 44 px
+   targets, `01:00 → 00:30` on real timers, focus held across a tick, a frozen paused readout with a
+   renamed control, `Quá mức` section pacing, auto-submitted summary, no clock left running, axe clean.
+
+9. **Counts, re-measured rather than edited.** Node total on CI's literal 66-file list: **1123 pass / 0
+   fail / 5 skipped** (was 1109); `python -m unittest discover -s tests`: **449 OK**;
+   `scripts/readiness_counts.py --write` then `--check`: both exit 0. `tests/exam-clock.test.mjs` and
+   `tests/browser-exam-clock.cjs` were added to CI's node list, to the deploy workflow's list, and to
+   `tests/run-browser-suites.sh` (both the sharded part-5 path and the unsharded path), which required
+   updating `test_exam_suite_runs_once_per_engine_outside_the_learning_partition` — the test that exists
+   precisely so a suite cannot be added to one path and forgotten in the other.
+
+10. **What did not pass, and why it was not hidden.** The hosted `checks` job is still red at the
+    evidence-manifest freshness step (21 findings, 0 unbound): re-measuring those 12 artifacts would bind
+    them to the *newest* tree, and the next commit invalidates them again, so the branch records the
+    finding instead of manufacturing green. `tests/browser-pwa-update.cjs` has still never been executed.
+    Phase C exit is not claimed, and neither is Phase A's. `DEPLOY_HOLD` still names `v1.0.0`.
