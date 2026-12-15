@@ -339,13 +339,17 @@ jobs:
             # step was killed at 6m13. The log is written to a file and printed after the loop, so
             # nothing is lost without the pipe. Verified locally against a process that ignores TERM:
             # the attempt is cut at INSTALL_ATTEMPT_SECONDS plus the 5-second kill grace.
-            wait_for_apt || echo "apt still locked after 90s; attempting without system deps" >> "$INSTALL_LOG"
-            if [ "$attempt" -lt "$INSTALL_ATTEMPTS" ]; then
-              cmd=(npx --yes playwright@1.55.1 install --with-deps chromium)
-            else
-              cmd=(npx --yes playwright@1.55.1 install chromium)
+            # One installer invocation and one redirect to the log: DEF-04's negative controls in
+            # tests/def04-install-log.test.mjs rewrite that single redirect and assert the mutation
+            # is caught, which only holds while there is exactly one of them (a comment quoting the
+            # literal would be rewritten first and the control would pass vacuously). So
+            # --with-deps is a word here, not a second command; an empty $DEPS disappears.
+            DEPS='--with-deps'
+            if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt; then
+              DEPS=''
+              echo "apt unavailable or locked; installing chromium without system deps" >> "$INSTALL_LOG"
             fi
-            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" "${cmd[@]}" >> "$INSTALL_LOG" 2>&1; then
+            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install $DEPS chromium >> "$INSTALL_LOG" 2>&1; then
               installed=1
               break
             fi
@@ -491,13 +495,17 @@ jobs:
             # step was killed at 6m13. The log is written to a file and printed after the loop, so
             # nothing is lost without the pipe. Verified locally against a process that ignores TERM:
             # the attempt is cut at INSTALL_ATTEMPT_SECONDS plus the 5-second kill grace.
-            wait_for_apt || echo "apt still locked after 90s; attempting without system deps" >> "$INSTALL_LOG"
-            if [ "$attempt" -lt "$INSTALL_ATTEMPTS" ]; then
-              cmd=(npx --yes playwright@1.55.1 install --with-deps ${{ matrix.browser }})
-            else
-              cmd=(npx --yes playwright@1.55.1 install ${{ matrix.browser }})
+            # One installer invocation and one redirect to the log: DEF-04's negative controls in
+            # tests/def04-install-log.test.mjs rewrite that single redirect and assert the mutation
+            # is caught, which only holds while there is exactly one of them (a comment quoting the
+            # literal would be rewritten first and the control would pass vacuously). So
+            # --with-deps is a word here, not a second command; an empty $DEPS disappears.
+            DEPS='--with-deps'
+            if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt; then
+              DEPS=''
+              echo "apt unavailable or locked; installing ${{ matrix.browser }} without system deps" >> "$INSTALL_LOG"
             fi
-            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" "${cmd[@]}" >> "$INSTALL_LOG" 2>&1; then
+            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install $DEPS ${{ matrix.browser }} >> "$INSTALL_LOG" 2>&1; then
               installed=1
               break
             fi

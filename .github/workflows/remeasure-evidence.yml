@@ -141,19 +141,20 @@ jobs:
           installed=0
           for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
             echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=chromium job=remeasure" >> "$INSTALL_LOG"
-            wait_for_apt || echo "apt still locked after 90s; attempting without system deps" >> "$INSTALL_LOG"
             # No pipe: a piped `timeout npx ... | tee` does not bound the attempt, because the
             # apt-get that --with-deps starts inherits the pipe's write end and keeps it open.
             # The log is written to a file and printed after the loop so nothing is lost.
-            # The last attempt drops --with-deps entirely: GitHub's ubuntu-24.04 image already
-            # carries the browser system libraries, so a locked apt must not be able to block a
-            # browser download that does not need it.
-            if [ "$attempt" -lt "$INSTALL_ATTEMPTS" ]; then
-              cmd=(npx --yes playwright@1.55.1 install --with-deps chromium)
-            else
-              cmd=(npx --yes playwright@1.55.1 install chromium)
+            # One installer invocation and one redirect, so a single auditable line carries the
+            # output; --with-deps is therefore a word rather than a second command. It is dropped on
+            # the last attempt and whenever apt stays locked: GitHub's ubuntu-24.04 image already
+            # carries the browser system libraries, so a locked package manager must not be able to
+            # block a download that does not need it. An empty $DEPS disappears from the command.
+            DEPS='--with-deps'
+            if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt; then
+              DEPS=''
+              echo "apt unavailable or locked; installing chromium without system deps" >> "$INSTALL_LOG"
             fi
-            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" "${cmd[@]}" >> "$INSTALL_LOG" 2>&1; then
+            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install $DEPS chromium >> "$INSTALL_LOG" 2>&1; then
               installed=1
               break
             fi

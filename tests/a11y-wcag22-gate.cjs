@@ -84,6 +84,12 @@ async function runAxe(page) {
       })),
       incomplete: result.incomplete.length,
       incompleteRules: [...new Set(result.incomplete.map(v => v.id))],
+      // The rule id alone is not actionable: a failing CI log has to say *which element*
+      // axe could not decide about. Nodes are capped so a long list cannot flood the log.
+      incompleteNodes: [...new Set(result.incomplete.map(v => v.id))].map(id => {
+        const rule = result.incomplete.find(v => v.id === id);
+        return { id, nodes: rule.nodes.slice(0, 4).map(n => ({ target: n.target.join(' '), summary: (n.any?.[0]?.message || n.failureSummary || '').slice(0, 160) })) };
+      }),
       // Undecidable colour-contrast nodes, with the selector axe used. They are
       // measured from painted pixels by a11y-rendered-contrast.cjs, not passed.
       colorContrast: result.incomplete
@@ -116,7 +122,9 @@ async function auditState(page, label) {
   // `incomplete` means axe could not decide. Only colour-contrast has a rendered
   // measurement below; any other undecidable rule fails the state outright.
   const undecided = result.incompleteRules.filter(rule => rule !== 'color-contrast');
-  assert.deepEqual(undecided, [], `axe could not decide ${undecided.join(', ')} in "${label}"`);
+  const detail = (result.incompleteNodes || []).filter(node => undecided.includes(node.id))
+    .map(node => `${node.id}: ${node.nodes.map(n => `${n.target} (${n.summary})`).join('; ')}`).join(' || ');
+  assert.deepEqual(undecided, [], `axe could not decide ${undecided.join(', ')} in "${label}"${detail ? ` - ${detail}` : ''}`);
   const rendered = result.colorContrast.length ? await measureRenderedContrast(page, result.colorContrast) : [];
   const failing = rendered.filter(row => !row.pass);
   // Per-element rows, so the evidence artifact shows each axe-undecidable text target,
@@ -487,6 +495,16 @@ async function main() {
     }
     {
       const page = await browser.newPage({ viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+      // Reflow with pronunciation ON. The pages audited above inherit the boot-time preference
+      // write, and this one used to get none — so the Speaker button, the only control this
+      // release adds *inside a row and inside a heading line*, was never measured at the narrowest
+      // supported width. `.vocab-row` is a grid and the button is a new track, which is precisely
+      // where a 320 px overflow would appear.
+      await page.addInitScript(() => {
+        const api = { getVoices: () => [{ name: 'Daniel', lang: 'en-GB', voiceURI: 'en-GB+Daniel' }], addEventListener() {}, speak() {}, cancel() {} };
+        Object.defineProperty(window, 'speechSynthesis', { configurable: true, get: () => api });
+        localStorage.setItem('chuyen-anh.prefs.v1', JSON.stringify({ sessionSize: 10, speech: true, speechAccent: 'en-GB' }));
+      });
       await page.goto(origin);
       for (const [view, selector] of [['learn', null], ['exams', '[data-view="exams"]'], ['settings', '[data-view="settings"]']]) {
         if (selector) { await page.locator(selector).click(); await page.waitForTimeout(150); }
@@ -495,6 +513,27 @@ async function main() {
         assert.ok(widths.scroll <= widths.client, `reflow at 320 CSS px: ${view} overflows horizontally (${widths.scroll} > ${widths.client})`);
         await auditState(page, `reflow 320px ${view}`);
       }
+      await page.locator('[data-view="search"]').click();
+      await page.waitForSelector('#search-field', { state: 'attached', timeout: 30_000 });
+      await page.fill('#search-field', 'water');
+      await page.waitForSelector('.vocab-row .speak-btn', { timeout: 30_000 });
+      // 2.5.8 target size at the narrowest width: an icon-only control in a dense row is the one
+      // place a 24x24 box can silently shrink, and axe cannot see layout at all.
+      const targets = await page.evaluate(() => [...document.querySelectorAll('.vocab-row .speak-btn')].map(button => {
+        const box = button.getBoundingClientRect();
+        return { width: Math.round(box.width), height: Math.round(box.height) };
+      }));
+      report.reflow.push({ view: 'search + speaker button', viewport: 320, ...(await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }))) });
+      assert.ok(targets.length >= 3, `search rows rendered with a speak button: ${targets.length}`);
+      for (const target of targets) {
+        assert.ok(target.width >= 24 && target.height >= 24,
+          `WCAG 2.5.8 at 320 px: the row speaker button is ${target.width}x${target.height}`);
+      }
+      const searchWidths = report.reflow[report.reflow.length - 1];
+      assert.ok(searchWidths.scroll <= searchWidths.client,
+        `reflow at 320 CSS px: search rows with the speaker button overflow (${searchWidths.scroll} > ${searchWidths.client})`);
+      await auditState(page, 'reflow 320px search with speaker button');
       await page.close();
     }
   } finally {

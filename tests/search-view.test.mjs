@@ -306,7 +306,8 @@ test('a favourite toggle calls the transition, keeps the same cached index, and 
   assert.equal(w.live.favorites.has('2'), true);
   assert.equal(w.view.currentSearchIndex(), before, 'the cached index is the same array after the toggle');
   assert.equal(before.find(item => item.entry.id === '2').favorite, true, 'and its favourite flag is updated in place');
-  assert.match(resultsHtml(w.container), /data-fav="2" aria-label="[^"]*" aria-pressed="true"/, 'the star is redrawn as pressed');
+  assert.match(resultsHtml(w.container), /data-fav="2" aria-pressed="true"><span aria-hidden="true">★<\/span><span class="visually-hidden">Bỏ yêu thích: meticulous<\/span>/,
+    'the star is redrawn as pressed, and its name is text rather than an aria-label over a glyph');
 });
 
 test('narrowing to CEFR levels writes the preference, filters the results, and unchecking restores them', () => {
@@ -333,6 +334,28 @@ test('hidden meanings remove the gloss column; shown meanings keep it', () => {
   const shown = world({ meanings: 'show' });
   shown.draw();
   assert.match(resultsHtml(shown.container), /vocab-meaning/);
+});
+
+test('the favourite toggle carries its name as text, not only as aria-label', () => {
+  // axe reports `label-content-name-mismatch` — "unable to determine if the visible text is part
+  // of the accessible name" — for a button whose only visible content is a ★ glyph under an
+  // aria-label. The learn card and the live toggle in session-flow already avoid it with an
+  // aria-hidden glyph plus a visually-hidden name; the row markup did not, and the WCAG gate only
+  // found it once a state rendered search results with the speaker button. Pinned here because
+  // nothing else in the suite renders a result row into axe's view.
+  const w = world({ favorites: ['2'] });
+  w.draw();
+  const html = resultsHtml(w.container);
+  assert.match(html, /<button class="fav active" data-fav="2" aria-pressed="true"><span aria-hidden="true">★<\/span><span class="visually-hidden">Bỏ yêu thích: meticulous<\/span><\/button>/,
+    'the star is decorative and the name is real text');
+  assert.doesNotMatch(html, /data-fav="[^"]*" aria-label=/, 'no aria-label over glyph-only content');
+  const off = world();
+  off.draw();
+  assert.match(resultsHtml(off.container), /aria-pressed="false"><span aria-hidden="true">☆<\/span><span class="visually-hidden">Thêm yêu thích: adversity<\/span>/,
+    'an unfavourited row names the action it performs');
+  const english = world({ language: 'en', favorites: ['1'] });
+  english.draw();
+  assert.match(resultsHtml(english.container), /visually-hidden">Remove from favorites: adversity<\/span>/, 'the row name follows the interface language');
 });
 
 test('a query containing markup is escaped and never becomes an element', () => {

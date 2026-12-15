@@ -2901,3 +2901,53 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     was proven by running the workflow's own generated shell against stubbed `npx`/`fuser`
     binaries, not by reading the YAML — which remains the only way to know a workflow step does
     what it looks like it does.
+19. **Two ways to break a toolchain you installed by hand, both learned the same afternoon.** The
+    browser suites live outside the repository in `/tmp/pw/node_modules`, where packages were added
+    with `npm install --no-save`. (a) A later `npm install --prefix /tmp/pw yaml@2.9.1` — needed by
+    a repo test that skips itself when `js-yaml` is absent — *pruned* `playwright-core`, because npm
+    reconciles the tree against `package.json` and an ad-hoc `--no-save` package is not in it. The
+    failure did not look like a missing install (`Cannot find module '/tmp/pw/node_modules/playwright-core/index.js'`
+    from a throwaway probe) and it silently made one test file report 22/22 instead of the 2 pass /
+    20 skip it had reported before, which is the dangerous direction: a suite that gets *greener*
+    after an unrelated command. (b) `rm -rf /tmp/pw` to "free space" deleted `axe-core`, for a
+    space win of nothing — the device is at 10% usage and the directory was never the cause of the
+    E2BIG the shell kept reporting. Recovery meant reconstructing from session notes: `axe-core@4.14.0`
+    and `playwright-core@1.55.1` together in one command. The rule: install every ad-hoc toolchain
+    package in the *same* `npm install` invocation, treat `--prefix` + `--no-save` as a tree that can
+    be pruned by the next `npm install`, and never delete a dependency directory that a passing
+    measurement was produced with — an evidence trail whose tools cannot be re-created is not
+    reproducible evidence, whatever the report says.
+20. **The value of a new gate state is the coverage, and a paraphrase of a harness is not the
+    harness.** Extending the 320 px reflow pass to boot with pronunciation on — so the speaker
+    button would be measured inside a row at the narrowest supported width — produced a failure on
+    its first run. It was not about the new control: axe could not decide
+    `label-content-name-mismatch` for the *favourite* button in every search row, a shipped pattern
+    no earlier state had rendered because no state typed a query. The repo already documents the
+    correct structure in `session-flow.js` ("A bare aria-label over visible glyph text is reported
+    by axe as label-content-name-mismatch") and the row markup had not followed it, so the fix was
+    the existing convention: `aria-hidden` glyph plus a visually-hidden name, which is also what a
+    speech-input user needs — "click star" cannot match "Thêm yêu thích: meticulous". Two cautions
+    recorded because they cost time. (a) Two throwaway probes written to reproduce the finding came
+    back *clean*, because they paraphrased the gate's axe options instead of calling it; the gate is
+    the only instrument worth trusting for a gate result, and a negative from a hand-rolled runner
+    is not evidence. (b) The gate treats axe's *undecidable* set as failing, not only its violations
+    — which is precisely why this surfaced at all, and why the assertion had to be improved to print
+    the offending node targets (it previously printed only rule ids, turning a three-minute
+    investigation out of a one-line message).
+21. **A comment can disarm a negative control, and editing CI YAML is not a docs-only change.** The
+    install hardening was written as two installer lines (`cmd=(… install --with-deps …)` in an
+    if/else) and that broke `tests/def04-install-log.test.mjs`: it requires *exactly one* line
+    containing `playwright@1.55.1 install`, because its controls assert the single redirect to the
+    log is what carries the evidence. Restoring one invocation was not enough to make the suite
+    green — a comment I had added to *explain* the constraint quoted the literal
+    `>> "$INSTALL_LOG" 2>&1`, and the control mutates the **first** occurrence of that string in the
+    step, so the piped-installer control rewrote my comment, left the installer untouched, and
+    "detected" nothing while still passing its own `notEqual(broken, workflow)` guard. Rewording the
+    comment (describe the literal, never reproduce it) returned the control to 6/6. Two rules follow:
+    a regression control that mutates text is part of the text's API — searchable strings are load
+    bearing, including inside comments — and a workflow edit must be followed by the suites that
+    *read* the workflow (`def04-install-log`, `test_ci_workflow_integrity`, `shard-browser-suite`,
+    `workflow-injection-scan`), not only by YAML parsing. This branch had run the last three and
+    missed the first, so `readiness_counts.py --write` is what surfaced it — which is also the only
+    reason the numbers it writes are worth generating rather than typing: it executes every suite and
+    reports what it measured, 1171 pass / 2 fail, including the failure I had just introduced.
