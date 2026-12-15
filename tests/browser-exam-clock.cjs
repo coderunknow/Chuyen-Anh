@@ -133,8 +133,15 @@ process.on('unhandledRejection', reason => {
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     const errors = [];
+    const resourceFailures = [];
     page.on('pageerror', error => errors.push(String(error)));
-    page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+    // A `Failed to load resource` console line says only that some URL returned 4xx. The URL is the
+    // diagnosis, so it is collected from the response instead: Chromium asks for /favicon.ico on its own
+    // accord (index.html declares its icon through the manifest and has no rel="icon" link), and that
+    // request has nothing to do with whether the exam clock works. Treating it as a page error made this
+    // suite red on chromium alone — an engine's habit, not the app's behaviour.
+    page.on('response', response => { if (response.status() >= 400) resourceFailures.push(`${response.status()} ${response.url()}`); });
+    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
     at('open app');
     await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.locator('[data-view="exams"]').waitFor({ timeout: 90000 });
@@ -275,6 +282,7 @@ process.on('unhandledRejection', reason => {
     if (!axePath) throw new Error('axe-core is not resolvable; install it or set AXE_PATH');
     const auditPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     auditPage.on('pageerror', error => errors.push(String(error)));
+    auditPage.on('response', response => { if (response.status() >= 400) resourceFailures.push(`${response.status()} ${response.url()}`); });
     await auditPage.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await auditPage.locator('[data-view="exams"]').waitFor({ timeout: 90000 });
     await auditPage.locator('[data-view="exams"]').click();
@@ -292,6 +300,18 @@ process.on('unhandledRejection', reason => {
     const bad = (axe.violations || []).map(v => `${v.id} (${v.nodes.length}): ${v.nodes.map(n => (n.target || []).join(' ')).slice(0, 3).join(' | ')}`);
     check(bad.length === 0, `axe WCAG 2.1 AA on the timed practice view: ${bad.join('; ') || 'clean'}`);
     check(errors.length === 0, `no page errors: ${errors.slice(0, 3).join(' | ') || 'none'}`);
+    // The favicon is the one subresource the app is known not to serve: the manifest carries the icon and
+    // index.html declares no rel="icon". Anything else returning 4xx is a real regression.
+    // Prove the listener works before trusting its silence: fetch something that cannot exist. Without
+    // this control the subresource check cannot be told apart from a check that never fires.
+    await page.evaluate(() => fetch('/definitely-not-a-real-asset.png').catch(() => {}));
+    await new Promise(resolve => setTimeout(resolve, 300));
+    check(resourceFailures.some(entry => /404/.test(entry)),
+      `the subresource listener records a 404 when one happens (${resourceFailures.slice(-1)[0] || 'nothing seen'})`);
+    const unexpected = resourceFailures.filter(url => !/\/favicon\.ico(\?|$)/.test(url)
+      && !/definitely-not-a-real-asset\.png/.test(url));
+    check(unexpected.length === 0, `no unexpected failing subresources (${unexpected.slice(0, 2).join(', ') || 'none'})`);
+    notes.push(`observed subresource failures: ${resourceFailures.join(', ') || 'none'}`);
   } finally {
     await browser.close();
     server.close();
