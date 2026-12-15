@@ -15,7 +15,7 @@ const path = require('path');
 const http = require('http');
 const fs = require('fs');
 const playwright = require('playwright-core');
-const { announceFailure } = require(path.join(__dirname, 'helpers', 'workflow-annotation.cjs'));
+const { announceFailure, escapeWorkflowMessage } = require(path.join(__dirname, 'helpers', 'workflow-annotation.cjs'));
 
 const ROOT = path.resolve(__dirname, '..');
 // Same resolution order the other suites use: the runner's own axe-core first (that is what CI
@@ -56,6 +56,19 @@ function check(condition, message) {
   failures.push(message);
   process.stdout.write(`FAIL: ${message}\n`);
   return false;
+}
+// A failing `check` does not throw, so a suite that runs to completion and exits 1 would leave the job
+// with nothing but "Process completed with exit code 1". The findings themselves have to become
+// annotations: this is the whole reason the repository has workflow-annotation.cjs, and a suite that
+// reaches its end without an exception is exactly the case the catch never sees.
+function reportFailures() {
+  if (!process.env.GITHUB_ACTIONS || !failures.length) return;
+  for (const message of failures.slice(0, 6)) {
+    process.stdout.write(`::error title=Exam clock check failed::${escapeWorkflowMessage(message)}\n`);
+  }
+  if (failures.length > 6) {
+    process.stdout.write(`::error title=Exam clock checks failed::and ${failures.length - 6} more of ${failures.length} failing checks\n`);
+  }
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -285,6 +298,7 @@ process.on('unhandledRejection', reason => {
   }
   if (failures.length) {
     process.stdout.write(`\nFAILED (${failures.length}):\n` + failures.map(f => ' - ' + f).join('\n') + '\n');
+    reportFailures();
     process.exitCode = 1;
   } else {
     process.stdout.write('\nbrowser exam clock: PASS\n');
