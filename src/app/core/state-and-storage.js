@@ -12,7 +12,7 @@ export const PREVIOUS_APP_DEFINITION_PREFIX = 'Previous app definition (data/voc
 // whitelist in `sanitizePrefs`, the Settings markup and the view's gates from drifting
 // into three different lists of keys.
 export const COMPONENT_PREF_KEYS = Object.freeze(['panelSignals', 'panelActivity', 'panelWeakSpotlight',
-  'panelXp', 'panelBadges', 'celebrations']);
+  'panelXp', 'panelBadges', 'celebrations', 'speech']);
 
 export const STORAGE_KEYS = Object.freeze({
   progress: 'chuyen-anh.progress.v1',
@@ -49,6 +49,10 @@ export const DEFAULT_PREFS = Object.freeze({
   panelActivity: true,
   panelXp: true,
   panelBadges: true,
+  speech: false,
+  // Not a switch: an accent choice, validated against SPEECH_ACCENTS rather than coerced
+  // to a boolean, so it must never enter COMPONENT_PREF_KEYS.
+  speechAccent: 'en-GB',
   panelWeakSpotlight: true,
   celebrations: true
 });

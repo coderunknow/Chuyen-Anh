@@ -326,6 +326,19 @@ async function main() {
         const pageErrors = [];
         page.on('pageerror', error => pageErrors.push(error.message));
         await page.clock.setFixedTime(new Date('2026-10-29T12:00:00Z'));
+        // E2: boot with pronunciation enabled and the engine stubbed, so the Speaker button
+        // exists in every state this loop audits (card, feedback, match row, search result) and
+        // its name, contrast and target size are measured where they are actually used. A voice
+        // list is provided so the accent picker's advice is the "ready" wording, not a fallback.
+        await page.addInitScript(() => {
+          const api = {
+            getVoices: () => [{ name: 'Daniel', lang: 'en-GB', voiceURI: 'en-GB+Daniel' }, { name: 'Samantha', lang: 'en-US', voiceURI: 'en-US+Samantha' }],
+            addEventListener() {}, speak() {}, cancel() {}
+          };
+          Object.defineProperty(window, 'speechSynthesis', { configurable: true, get: () => api });
+          window.SpeechSynthesisUtterance = function Utterance(text) { this.text = text; this.lang = ''; this.rate = 1; this.voice = null; };
+          localStorage.setItem('chuyen-anh.prefs.v1', JSON.stringify({ sessionSize: 10, speech: true, speechAccent: 'en-GB' }));
+        });
         await page.goto(origin);
         // renderShell() rewrites data-ui/data-theme from stored state on every view change,
         // so the requested label is re-applied before each audit, not only once.
@@ -342,6 +355,14 @@ async function main() {
         await applyLabel();
         await auditState(page, `learn session ${tag}`);
         await auditNonTextContrast(page, `learn session ${tag}`, { expectControls: false });
+        // A card whose prompt is the Vietnamese meaning draws no Speaker button by design, so the
+        // requirement is conditional on the text on screen — but one of the two must hold.
+        const card = await page.evaluate(() => {
+          const prompt = document.querySelector('.prompt')?.innerText || '';
+          return { prompt, vietnamese: /[àáảãạăâêôơưđ]/i.test(prompt), speaker: Boolean(document.querySelector('.speak-btn')) };
+        });
+        assert.equal(card.speaker || card.vietnamese || !card.prompt, true,
+          `pronunciation is on and the card shows "${card.prompt}" with no speaker and no reason for it`);
         await page.locator('[data-view="learn"]').first().click().catch(() => {});
 
         await page.locator('[data-view="exams"]').click();
@@ -363,11 +384,66 @@ async function main() {
         await page.locator('[data-view="settings"]').click();
         await page.waitForTimeout(150);
         await applyLabel();
+        // E2 adds a control that exists only while pronunciation is on — the dependent accent
+        // select — so both sides of that switch get an audit: the state the page booted in, then
+        // the state after the learner turns it off. The switch input is `opacity:0` at zero box
+        // (its styled span carries the pixels), so it is clicked through the DOM.
+        await auditState(page, `settings speech on ${tag}`);
+        await auditNonTextContrast(page, `settings speech on ${tag}`);
+        assert.ok(await page.locator('#accent-setting').count(), 'the accent picker renders while pronunciation is on');
+        await page.evaluate(() => document.querySelector('#speech-setting').click());
+        await page.waitForTimeout(250);
+        await applyLabel();
+        assert.equal(await page.locator('#accent-setting').count(), 0, 'and it is gone when the learner turns it off');
         await auditState(page, `settings ${tag}`);
         await auditNonTextContrast(page, `settings ${tag}`);
         assert.deepEqual(pageErrors, [], `uncaught page errors during the ${tag} audit`);
         await page.close();
       }
+    }
+
+    // DP-33: focus restoration on in-place redraws. Every Settings control the learner just
+    // operated must still hold focus after the redraw it caused — otherwise a keyboard or
+    // screen-reader user is thrown to the top of a long page for changing one dropdown. This is
+    // measured on the real page because a DOM-shim test can only observe which selector a view
+    // asked for, never whether the focus actually landed there. A dedicated page keeps the
+    // preference writes away from the states audited above.
+    {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+      await page.addInitScript(() => {
+        const api = { getVoices: () => [{ name: 'Daniel', lang: 'en-GB', voiceURI: 'en-GB+Daniel' }], addEventListener() {}, speak() {}, cancel() {} };
+        Object.defineProperty(window, 'speechSynthesis', { configurable: true, get: () => api });
+        // A flagged word and pronunciation on, so the conditional controls the sweep covers
+        // actually exist on this page: the unflag rows and the accent picker.
+        localStorage.setItem('chuyen-anh.prefs.v1', JSON.stringify({ sessionSize: 20, speech: true, speechAccent: 'en-GB' }));
+        localStorage.setItem('chuyen-anh.flagged.v1', JSON.stringify(['453', '454']));
+      });
+      await page.goto(origin);
+      await page.locator('[data-view="settings"]').click();
+      await page.waitForSelector('#speech-setting', { state: 'attached', timeout: 30_000 });
+      const rows = await page.evaluate(() => {
+        const out = [];
+        // Each entry is [selector, value to choose]; `null` means "toggle what is there".
+        for (const [selector, value] of [['#language-setting', 'en'], ['#theme-setting', 'light'],
+          ['#size-setting', '30'], ['#channel-setting', 'stable'], ['#accent-setting', 'en-US'],
+          ['#speech-setting', null], ['#keys-setting', null], ['#unflag-row-0', null],
+          ['#telemetry-setting', null]]) {
+          const before = document.querySelector(selector);
+          if (!before) { out.push({ selector, state: 'absent' }); continue; }
+          const id = before.id;
+          before.focus();
+          if (value === null) before.click();
+          else { before.value = value; before.dispatchEvent(new Event('change', { bubbles: true })); }
+          const after = document.activeElement;
+          out.push({ selector, state: after && after.id === id ? 'kept' : (after ? (after.id || after.tagName.toLowerCase()) : 'none') });
+        }
+        return out;
+      });
+      report.keyboard.push({ kind: 'settings-focus-restoration', rows });
+      const lost = rows.filter(row => row.state !== 'kept');
+      assert.deepEqual(lost, [], `Settings controls lost focus after their own redraw: ${JSON.stringify(rows)}`);
+      assert.equal(rows.length, 9, 'every Settings control in the sweep exists');
+      await page.close();
     }
 
     // Keyboard-only traversal, reduced motion, reflow: on the classic light learn view.

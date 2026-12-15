@@ -3,6 +3,7 @@ import { sanitizePhraseProgress } from '../domain/phrases.js';
 import { sanitizeProgress } from '../domain/scheduler.js';
 import { PROGRESS_BACKUP_MAX_BYTES } from './device-settings.js';
 import { sanitizeStudyConfig } from './study-settings.js';
+import { SPEECH_ACCENTS, DEFAULT_SPEECH_ACCENT } from '../domain/pronunciation.js';
 
 // The prefs block is a whitelist, not a passthrough. `{...DEFAULT_PREFS, ...stored}`
 // used to copy every key a file or an older build had written into live state, and
@@ -30,7 +31,9 @@ export const PREF_TYPES = Object.freeze({
   panelWeakSpotlight: booleanPref('panelWeakSpotlight'),
   panelXp: booleanPref('panelXp'),
   panelBadges: booleanPref('panelBadges'),
-  celebrations: booleanPref('celebrations')
+  celebrations: booleanPref('celebrations'),
+  speech: booleanPref('speech'),
+  speechAccent: value => (SPEECH_ACCENTS.includes(value) ? value : DEFAULT_SPEECH_ACCENT)
 });
 
 export function sanitizePrefs(value) {
@@ -180,7 +183,7 @@ export function validateImportPayload(payload, validIds = null) {
   if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
     throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   }
-  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelBadges', 'celebrations', 'lookupCefrNarrow']) {
+  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelBadges', 'celebrations', 'lookupCefrNarrow', 'speech']) {
     if (payload.prefs && Object.hasOwn(payload.prefs, key) && typeof payload.prefs[key] !== 'boolean') {
       throw new Error('Cài đặt chứa giá trị không hợp lệ.');
     }

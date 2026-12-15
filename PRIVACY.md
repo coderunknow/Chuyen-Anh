@@ -71,6 +71,10 @@ bị giới hạn tần suất) và có thể tải tệp JSON thay thế. Khôn
 Kho đề, từ vựng và cụm từ nằm trong chính tệp HTML; không có yêu cầu mạng. Bản sao lưu JSON do bạn tự tạo và tự giữ. Xóa dữ liệu
 học trong **Cài đặt → Sao lưu tiến độ** không ảnh hưởng nhật ký, và ngược lại.
 
+**Nghe phát âm (tùy chọn, mặc định tắt):** ứng dụng không tải âm thanh từ mạng và không gửi gì đi. Nút Loa đưa đúng chữ đang hiện
+trên màn hình cho giọng nói có sẵn của hệ điều hành đọc; tên giọng đọc và accent bạn chọn chỉ được lưu trong `chuyen-anh.prefs.v1`
+trên máy bạn.
+
 ## Liên hệ
 
 Câu hỏi hoặc yêu cầu về dữ liệu: [GitHub Issues](https://github.com/coderunknow/Chuyen-Anh/issues) của dự án.
@@ -81,12 +85,17 @@ Câu hỏi hoặc yêu cầu về dữ liệu: [GitHub Issues](https://github.co
 
 The app is a single HTML file: no account, no third-party analytics, no embedded secret. Learning data stays in this browser's
 `localStorage` and is never transmitted. Since `v1.1.0-dev1` two display blocks live there too: `chuyen-anh.prefs.v1` (the four new
-switches that turn individual Overview components and celebration effects on or off, which travel inside the progress backup) and
+switches that turn individual Overview components and celebration effects on or off, the pronunciation accent, and the opt-in
+*Hear the word* control, which travel inside the progress backup) and
 `chuyen-anh.signals.v1` (the hints you hid, stored on this device only and excluded from the backup). Neither holds answers or typed
 text; both hold word ids and counters the app recorded. The **diagnostics log is opt-in and off by default**; when you enable it, it stores at
 most 200 events (timestamp, kind, short name, up to six numeric counters, a scrubbed error message) in `localStorage`. It never
 records answers, typed text, search queries, backup contents, learning progress, user agent, device ids, timezone, IP address, or
 an exact viewport size.
+
+The optional **Hear the word** button hands the text that is already on screen to the operating system's own voices. The app
+downloads no audio, sends nothing, and stores only the accent you picked. A device with no English voice is told so instead of
+being played a silent button.
 
 Since rc5 the log can be **sent**, but only when you press *Send diagnostics*: exactly one `POST` to
 `https://chuyen-anh-telemetry.vercel.app/api/telemetry`, the project's own serverless function, carrying at most 50 recent entries

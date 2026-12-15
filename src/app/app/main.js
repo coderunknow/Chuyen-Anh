@@ -22,6 +22,8 @@ import { createSessionFlow } from './session-flow.js';
 import { createTelemetryController } from './telemetry-controller.js';
 import { createStudyConfigView } from './study-config-view.js';
 import { createLearnView } from './learn-view.js';
+import { createSpeechController } from '../ui/speech.js';
+import { SPEECH_ACCENTS } from '../domain/pronunciation.js';
 import { createDashboardView } from './dashboard-view.js';
 import { createSearchView } from './search-view.js';
 import { createPhraseView } from './phrase-view.js';
@@ -345,6 +347,16 @@ export async function createApp(root) {
   // The Learn and session views (learn-view.js) render; the transitions and the grading stay here.
   // `state` is the live binding set they read and write; `data` holds the derived values; `actions`
   // holds the transitions. Nothing is copied, so a render always sees the current session.
+  // The pronunciation controller is created once per app, not once per render: it owns the
+  // engine's voice list and the `voiceschanged` subscription, and a new controller per
+  // redraw would re-register the listener on every keystroke.
+  const speech = createSpeechController({
+    env: typeof globalThis === 'undefined' ? {} : globalThis,
+    getPrefs: () => prefs,
+    language: () => language,
+    toast: (message, type) => toast(message, type)
+  });
+
   const learnView = createLearnView({
     state: {
       get session() { return session; }, set session(value) { session = value; },
@@ -381,7 +393,16 @@ export async function createApp(root) {
       studyPanel: studyConfigView
     },
     actions: {
-      advanceCard, clearActiveSession, handleAnswer, renderShell, returnToSkipped, setMeanings, skipCard,
+      // Pronunciation: the view decides whether to draw the button (it reads `live.speech`),
+      // this decides whether anything can come out of the machine.
+      speak: payload => speech.speak(payload),
+      bindSpeech: (container, resolve) => speech.bind(container, resolve),
+      // Speech belongs to the card that is on screen: turning the page or ending the session
+      // must stop it, or an example sentence keeps talking over the next word.
+      advanceCard: () => { speech.cancel(); advanceCard(); },
+      clearActiveSession: () => { speech.cancel(); clearActiveSession(); },
+      skipCard: () => { speech.cancel(); skipCard(); },
+      handleAnswer, renderShell, returnToSkipped, setMeanings,
       startFirstLookQuiz, startPrioritySession, startSession, startReviewSession, toggleFavorite, toggleFlagged, updateTimerDom
     }
   });
@@ -467,7 +488,9 @@ export async function createApp(root) {
       get cefrSelection() { return cefrSelection; }
     },
     data: { vocabulary, archivedIds, deck, cefrDeck },
-    actions: { recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage) }
+    actions: {
+      speak: payload => speech.speak(payload),
+      bindSpeech: (container, resolve) => speech.bind(container, resolve), recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage) }
   });
 
   // Phrase bank views. The session transitions stay here; the view only reads
@@ -529,6 +552,16 @@ export async function createApp(root) {
       // E1 component switches. One setter per switch, validated the same way the
       // channel setter is: a non-boolean is refused so a hostile DOM write cannot
       // store a truthy string that `loadPrefs` would then read as `true` forever.
+      // The accent is not a switch: it is a choice from a fixed list, validated the same way
+      // the release channel is, so a stored value the app does not know can never reach the
+      // speech engine as a language tag.
+      setSpeechAccent(value) {
+        if (!SPEECH_ACCENTS.includes(value)) return false;
+        prefs.speechAccent = value;
+        persist();
+        return true;
+      },
+      speechReadiness: () => speech.readiness(),
       setPreference(key, value) {
         if (typeof value !== 'boolean') return false;
         if (!COMPONENT_PREF_KEYS.includes(key)) return false;
@@ -745,8 +778,8 @@ export async function createApp(root) {
       deckSize: poolIds.size,
       renderView,
       handlers: {
-        onNavigate: id => { view = id; sessionSummary = null; renderShell(); },
-        onHome: () => { view = 'learn'; sessionSummary = null; renderShell(); },
+        onNavigate: id => { speech.cancel(); view = id; sessionSummary = null; renderShell(); },
+        onHome: () => { speech.cancel(); view = 'learn'; sessionSummary = null; renderShell(); },
         onToggleTheme: () => { presentationCtl.toggleTheme(); renderShell(); },
         onExport: fileActions.exportDownload,
         onInterface: mode => setInterface(mode),
@@ -763,7 +796,11 @@ export async function createApp(root) {
   // has no `activeElement`: the choice of target is the part worth testing.
   function rerenderKeepingFocus(selector) {
     const active = typeof document !== 'undefined' ? document.activeElement : null;
-    const focusedId = active && active.id && typeof CSS !== 'undefined' && CSS.escape
+    // `#content` is where focus lands when nothing specific holds it (and it is this function's
+    // own last resort), so counting it as "the control the learner is using" would make every
+    // programmatic focus beat the selector the caller passed. A redraw asked to keep focus on a
+    // named control must return it to that control, not to the page body it just fell back to.
+    const focusedId = active && active.id && active.id !== 'content' && typeof CSS !== 'undefined' && CSS.escape
       ? `#${CSS.escape(active.id)}` : null;
     renderShell();
     const content = root.querySelector('#content');

@@ -2860,3 +2860,31 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     a new action belongs in every `actions:` literal that consumes it (the guard enforces this),
     and a default-off component's interactions are covered by wiring tests, not by the browser
     matrix, until it ships on.
+16. **A feature that touches a browser API has to be tested in three different places, and each
+    one caught something the others could not.** Pronunciation was the second Phase E feature, and
+    the layers behaved exactly as their limits predict. The Node decision-table tests
+    (`tests/pronunciation.test.mjs`) caught the *semantic* bugs while the code was being written:
+    an assertion that "no voices means no English voice" is wrong had to be written down as a
+    state (`unknown`) before anyone could ship it, and `pickVoice` needed the base-language
+    fallback for the reason the tests state. The DOM-shim view tests caught the wiring: a fixture
+    that reports how many `[data-speak]` buttons it bound is what proved the search view bound
+    twice per draw, and the same fixtures pinned that a Vietnamese prompt draws no control at all.
+    The real browser caught two bugs no shim could see: the answer-feedback panel renders into an
+    already-bound container, so its Speaker button existed and did nothing; and
+    `rerenderKeepingFocus` treated `#content` — the fallback it focuses itself — as "the control
+    the learner is using", which silently discarded the caller's selector whenever a redraw began
+    from the page body. Three rules to keep: (a) a browser-API feature needs a stubbed-engine
+    browser suite or its DOM half is untested, whatever the unit count says; (b) a panel rendered
+    *into* a bound container must bind its own controls, and scoping the bind to the panel is what
+    keeps it idempotent; (c) a focus-restore policy must exclude its own fallback target, or it
+    only works for users who never let the app move focus first.
+17. **Two fixture lessons from the same suite, both cheap to remember.** `browser-speech.cjs`
+    first failed to boot the app at all with a hostile headword, and the reason was not an
+    injection bug: patching *every* deck row to the same payload tripped the app's own duplicate
+    word guard ("Trùng word trong dữ liệu"), which renders an error panel instead of the shell —
+    correct behaviour, confusing test. Fixtures that mutate the served vocabulary must keep the
+    rows distinct. Second, the suite hung for fourteen minutes after a passing-looking assertion
+    failure, because a per-phase page and its 15 MB server were left open: `server.close()` waits
+    for keep-alive sockets that a browser page holds. Handles are now registered for `finally` the
+    moment they exist, and each server closes its connections explicitly. A suite that cannot
+    report its own failure is worse than no suite.

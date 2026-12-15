@@ -3512,3 +3512,45 @@ The node-parse A/B against the frozen baseline `dde95a9` reported the branch **3
   `rerenderKeepingFocus(selector)`. A generic "always preserve focus" rule would have broken
   the intended behaviour of navigation, and a rule buried in `renderView()` could not know
   what to focus when the dismissed element no longer exists.
+
+## 2026-12-14 (later still) — hearing the word, and the two states a browser cannot be trusted about
+
+Two design decisions in the pronunciation feature are worth their entry, because both were
+wrong in the obvious direction first.
+
+**An empty voice list is not "no English voice".** `speechSynthesis.getVoices()` returns `[]` on
+its first call in Chromium and fills in asynchronously, firing `voiceschanged`. A readiness check
+with three states (`ready` / `missing` / `unavailable`) would therefore have reported "this device
+has no English voice" on every Chromium page load, disabled the feature, and told the learner
+something false — while a Node test that hands the code a populated fake would never have seen it.
+So the domain module has four states, and `unknown` is the one that means *"the list has not
+arrived yet: draw the control, subscribe, and speak with the language tag alone"*. `assigning no
+voice object is legal`: the engine resolves `lang` itself. The invariant to remember when touching
+this file: an empty list must never be evidence of absence.
+
+**Only speak what is on screen, and only in a voice that can say it.** The button is generated
+from the same accessor that renders the example (`examplesFor(entry)[0].en`), so the audio cannot
+drift from the printed sentence. But the graded prompt is not always English — recall and spelling
+show the Vietnamese meaning — and reading `dòng sông` with an `en-GB` voice is not a slower accent,
+it is a wrong answer. Vietnamese is written in the Latin alphabet, so "is it ASCII" does not
+separate the two languages; the tone and vowel letters do (`speaksEnglish`). A view that asks for
+a button on Vietnamese text gets no button, and the request builder refuses it a second time. The
+safe direction is the silent one, and the guard lives in the domain module rather than in the
+views so a future screen inherits it.
+
+`src/app/ui/speech.js` is deliberately the only file in the app that touches `speechSynthesis`;
+`domain/pronunciation.js` is deliberately the only place that decides anything about whether to
+speak. Cancel-before-speak (a tap means "again", not "four times") and cancel-on-turn-change
+(speech belongs to the card that was on screen) are the controller's, because they are imperative.
+
+**DP-33, closed for the settings page.** Sweeping the pre-existing controls to
+`rerenderKeepingFocus` produced two bug reports about the fix itself. First, the policy counted
+`#content` — its own last resort — as captured focus, so any redraw that began while the page
+body held focus silently ignored the selector its caller passed: the accent picker proved it in a
+real browser. A control that is already the fallback is not "the control the learner is holding".
+Second, a panel written into an *already-bound* container (the answer feedback, the match result)
+renders brand-new buttons that the card's earlier bind cannot reach; the control appeared and did
+nothing. Binding is therefore scoped per panel, which also keeps it idempotent. The unflag buttons
+follow the positional rule the dismissed signals use — focus the row that took the place, else the
+last row, else the panel heading (`#flagged-title`, now `tabindex="-1"`) — because a list that
+shrinks must not move the learner backwards.

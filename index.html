@@ -205,6 +205,14 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .signal-kind--falseMastery { color: var(--danger); }
 .signal-evidence { color: var(--muted); font-size: .74rem; overflow-wrap: anywhere; }
 .signal-row .btn { min-width: 24px; min-height: 24px; }
+/* The pronunciation control sits inline with a headword, so it must not stretch the line or
+ * fall below the 24x24 target the WCAG gate measures. Colour comes from the same tokens as
+ * every other bordered control, because a bespoke colour here would need its own contrast
+ * measurement in both themes. */
+.speak-btn { display: inline-flex; align-items: center; gap: 4px; min-width: 24px; min-height: 24px;
+  padding: 2px 8px; border-radius: 999px; font-size: .72rem; vertical-align: middle; }
+.speak-btn .icon { width: 14px; height: 14px; }
+.vocab-row .speak-btn { align-self: center; }
 .weak-spotlight { display: grid; gap: 6px; }
 .weak-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); font-size: .8rem; }
 .exam-result-summary { padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
@@ -2136,6 +2144,7 @@ export const ICON_PATHS = Object.freeze({
   palette: '<path d="M12 21a9 9 0 1 1 9-9c0 2.2-1.8 3.4-3.6 3.4H15a2 2 0 0 0-1.4 3.4A1.9 1.9 0 0 1 12 21z"/><circle cx="7.6" cy="12" r="1.1"/><circle cx="9.9" cy="8.2" r="1.1"/><circle cx="14.4" cy="7.8" r="1.1"/>',
   bolt: '<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+  speaker: '<path d="M4 9.5h3L12 5v14l-5-4.5H4z"/><path d="M16 9.2a4.6 4.6 0 0 1 0 5.6"/><path d="M18.8 6.6a8 8 0 0 1 0 10.8"/>',
   arrow: '<path d="M7 17 17 7M8 7h9v9"/>',
   brain: '<path d="M12 5.5A3.5 3.5 0 0 0 5.6 4a3.8 3.8 0 0 0-2.1 6.3A4.2 4.2 0 0 0 6 18.1 3.4 3.4 0 0 0 12 18z"/><path d="M12 5.5A3.5 3.5 0 0 1 18.4 4a3.8 3.8 0 0 1 2.1 6.3 4.2 4.2 0 0 1-2.5 7.8A3.4 3.4 0 0 1 12 18zM8 8.5c1.5 0 2.3 1 2.3 2.2M16 8.5c-1.5 0-2.3 1-2.3 2.2M8 14.5c1.5 0 2.3.8 2.3 1.8M16 14.5c-1.5 0-2.3.8-2.3 1.8M12 5.5v12.6"/>',
   repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
@@ -2169,7 +2178,7 @@ export const PREVIOUS_APP_DEFINITION_PREFIX = 'Previous app definition (data/voc
 
 
 export const COMPONENT_PREF_KEYS = Object.freeze(['panelSignals', 'panelActivity', 'panelWeakSpotlight',
-  'panelXp', 'panelBadges', 'celebrations']);
+  'panelXp', 'panelBadges', 'celebrations', 'speech']);
 
 export const STORAGE_KEYS = Object.freeze({
   progress: 'chuyen-anh.progress.v1',
@@ -2206,6 +2215,10 @@ export const DEFAULT_PREFS = Object.freeze({
   panelActivity: true,
   panelXp: true,
   panelBadges: true,
+  speech: false,
+  
+  
+  speechAccent: 'en-GB',
   panelWeakSpotlight: true,
   celebrations: true
 });
@@ -3344,6 +3357,19 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Điểm kinh nghiệm và cấp độ': 'Experience points and level',
   'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.':
     'The XP bar on the Overview page. Turning it off hides the number; points are still awarded and levels still rise.',
+  'Nghe phát âm': 'Pronunciation',
+  'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.':
+    'The Speaker button reads the word or sentence shown on the card and in search results. Off by default; the app never downloads audio — it uses the voices already on your device.',
+  'Giọng đọc': 'Voice accent',
+  'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.':
+    'This device or browser provides no speech engine. Turning the option on will do nothing until a voice is chosen in your system settings.',
+  'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.':
+    'No English voice was found on this device. Add an "en" voice in your system settings, or pick a different accent above.',
+  'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.':
+    'The voice list is still loading. If you hear nothing, choose a different voice in your system settings.',
+  'Không thể lưu giọng đọc này.': 'That voice accent could not be saved.',
+  'Máy này không hỗ trợ đọc phát âm.': 'This device cannot read pronunciation aloud.',
+  'Không thể đọc phát âm ngay bây giờ.': 'Pronunciation could not be played right now.',
   'Danh hiệu': 'Badges',
   'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.':
     'The earned and locked badge grid on the Overview page. Turning it off does not remove any badge you have earned.',
@@ -3750,6 +3776,141 @@ export function translateUiText(value, language = 'vi') {
   const leading = source.match(/^\s*/)?.[0] || '';
   const trailing = source.match(/\s*$/)?.[0] || '';
   return `${leading}${translated}${trailing}`;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export const SPEECH_ACCENTS = Object.freeze(['en-GB', 'en-US', 'en-AU']);
+export const DEFAULT_SPEECH_ACCENT = 'en-GB';
+
+
+export const SPEECH_ACCENT_LABELS = Object.freeze({
+  'en-GB': 'British (en-GB)',
+  'en-US': 'American (en-US)',
+  'en-AU': 'Australian (en-AU)'
+});
+
+
+export const SPEECH_RATE = 0.85;
+
+
+export const SPEECH_MAX_CHARS = 240;
+
+
+
+
+
+
+
+
+
+
+
+
+const VIETNAMESE_ONLY = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
+
+export function speaksEnglish(text) {
+  const value = String(text || '');
+  return Boolean(value.trim()) && !VIETNAMESE_ONLY.test(value);
+}
+
+export function isSpeechAccent(value) {
+  return SPEECH_ACCENTS.includes(value);
+}
+
+ 
+export function resolveSpeechAccent(value) {
+  return isSpeechAccent(value) ? value : DEFAULT_SPEECH_ACCENT;
+}
+
+ 
+export function accentBase(accent) {
+  return String(accent || '').split('-')[0].toLowerCase();
+}
+
+
+
+
+
+
+export function speechReadiness(env, accent = DEFAULT_SPEECH_ACCENT) {
+  const synthesis = env?.speechSynthesis;
+  if (!synthesis || typeof synthesis.speak !== 'function' || typeof env?.SpeechSynthesisUtterance !== 'function') {
+    return { state: 'unavailable', voices: 0, matched: 0 };
+  }
+  let voices = [];
+  try {
+    voices = Array.isArray(synthesis.getVoices ? synthesis.getVoices() : []) ? synthesis.getVoices() : [];
+  } catch {
+    
+    return { state: 'unknown', voices: 0, matched: 0 };
+  }
+  if (!voices.length) return { state: 'unknown', voices: 0, matched: 0 };
+  const base = accentBase(accent);
+  const matched = voices.filter(voice => String(voice?.lang || '').toLowerCase().startsWith(base)).length;
+  return { state: matched ? 'ready' : 'missing', voices: voices.length, matched };
+}
+
+
+
+
+
+
+export function pickVoice(voices, accent = DEFAULT_SPEECH_ACCENT) {
+  const list = Array.isArray(voices) ? voices : [];
+  const wanted = String(accent || '').toLowerCase();
+  const base = accentBase(accent);
+  return list.find(voice => String(voice?.lang || '').toLowerCase() === wanted)
+    || list.find(voice => String(voice?.lang || '').toLowerCase().startsWith(`${base}-`) || String(voice?.lang || '').toLowerCase() === base)
+    || null;
+}
+
+
+
+
+
+
+export function speechRequests({ word = '', example = '', accent = DEFAULT_SPEECH_ACCENT, rate = SPEECH_RATE,
+  voices = [] } = {}) {
+  const chosen = pickVoice(voices, accent);
+  const items = [String(word || '').trim(), String(example || '').trim()].filter(Boolean)
+    
+    .filter(speaksEnglish);
+  const requests = [];
+  for (const text of items) {
+    if (!text || text.length > SPEECH_MAX_CHARS) continue;
+    requests.push({ text, lang: accent, rate, voice: chosen, voiceURI: chosen?.voiceURI || null });
+  }
+  return requests;
+}
+
+
+
+
+
+export function speechUnavailabilityMessage(readiness, labels) {
+  if (!readiness || readiness.state !== 'missing') return null;
+  return labels?.missing ?? null;
 }
 
 export function createInitialProgress(id, now = Date.now()) {
@@ -8272,7 +8433,9 @@ export const PREF_TYPES = Object.freeze({
   panelWeakSpotlight: booleanPref('panelWeakSpotlight'),
   panelXp: booleanPref('panelXp'),
   panelBadges: booleanPref('panelBadges'),
-  celebrations: booleanPref('celebrations')
+  celebrations: booleanPref('celebrations'),
+  speech: booleanPref('speech'),
+  speechAccent: value => (SPEECH_ACCENTS.includes(value) ? value : DEFAULT_SPEECH_ACCENT)
 });
 
 export function sanitizePrefs(value) {
@@ -8422,7 +8585,7 @@ export function validateImportPayload(payload, validIds = null) {
   if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
     throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   }
-  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelBadges', 'celebrations', 'lookupCefrNarrow']) {
+  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelBadges', 'celebrations', 'lookupCefrNarrow', 'speech']) {
     if (payload.prefs && Object.hasOwn(payload.prefs, key) && typeof payload.prefs[key] !== 'boolean') {
       throw new Error('Cài đặt chứa giá trị không hợp lệ.');
     }
@@ -8848,6 +9011,116 @@ export function launchConfetti({ enabled = true } = {}) {
     else canvas.remove();
   };
   requestAnimationFrame(frame);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export function createSpeechController({ env = globalThis, getPrefs = () => ({}), toast = () => {}, language = () => 'vi' } = {}) {
+  let cachedVoices = [];
+  let listening = false;
+
+  function refreshVoices() {
+    const synthesis = env?.speechSynthesis;
+    if (!synthesis || typeof synthesis.getVoices !== 'function') return;
+    try {
+      const voices = synthesis.getVoices();
+      if (Array.isArray(voices) && voices.length) cachedVoices = voices;
+    } catch {
+      cachedVoices = [];
+    }
+  }
+
+  
+  
+  
+  
+  const synthesisForEvents = env?.speechSynthesis;
+  if (!listening && synthesisForEvents && typeof synthesisForEvents.addEventListener === 'function') {
+    listening = true;
+    try { synthesisForEvents.addEventListener('voiceschanged', refreshVoices); } catch { listening = false; }
+  }
+  refreshVoices();
+
+  function readiness() {
+    return speechReadiness(env, resolveSpeechAccent(getPrefs()?.speechAccent));
+  }
+
+  
+
+
+
+
+  function speak(payload = {}) {
+    const prefs = getPrefs() || {};
+    if (prefs.speech !== true) return false;
+    const state = readiness();
+    if (state.state === 'unavailable') {
+      toast(translateUiText('Máy này không hỗ trợ đọc phát âm.', language()), 'error');
+      return false;
+    }
+    if (state.state === 'missing') {
+      toast(translateUiText('Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.', language()), 'error');
+      return false;
+    }
+    const requests = speechRequests({
+      word: payload.word, example: payload.example,
+      accent: resolveSpeechAccent(prefs.speechAccent), voices: cachedVoices
+    });
+    if (!requests.length) return false;
+    const synthesis = env.speechSynthesis;
+    try {
+      synthesis.cancel();
+      for (const request of requests) {
+        const utterance = new env.SpeechSynthesisUtterance(request.text);
+        utterance.lang = request.lang;
+        utterance.rate = request.rate;
+        
+        
+        if (request.voice) utterance.voice = request.voice;
+        synthesis.speak(utterance);
+      }
+      return true;
+    } catch {
+      
+      toast(translateUiText('Không thể đọc phát âm ngay bây giờ.', language()), 'error');
+      return false;
+    }
+  }
+
+   
+  function bind(container, resolve = () => null) {
+    if (!container || typeof container.querySelectorAll !== 'function') return 0;
+    const buttons = container.querySelectorAll('[data-speak]');
+    let bound = 0;
+    for (const button of buttons) {
+      const handler = () => {
+        const payload = resolve(button);
+        if (payload) speak(payload);
+      };
+      if (typeof button.addEventListener === 'function') {
+        button.addEventListener('click', handler);
+        bound += 1;
+      }
+    }
+    return bound;
+  }
+
+  function cancel() {
+    try { env?.speechSynthesis?.cancel?.(); } catch {   }
+  }
+
+  return { speak, bind, cancel, readiness };
 }
 
 
@@ -14279,11 +14552,42 @@ export function createLearnView({ state, data, actions }) {
             </div>`;
   }
 
+  
+  
+  
+  
+  
+  function exampleSentence(vocab) {
+    return examplesFor(vocab)[0]?.en || '';
+  }
+
+  
+  
+  
+  
+  function bindSpeak(scope) {
+    if (!state.prefs?.speech || !scope) return 0;
+    return actions.bindSpeech?.(scope, button => ({
+      word: button.dataset.speakText,
+      example: button.dataset.speakExample || ''
+    })) || 0;
+  }
+
+  function speakButton(text, { example = '', kind = 'word' } = {}) {
+    
+    
+    
+    if (!state.prefs?.speech || !speaksEnglish(text)) return '';
+    const en = state.language === 'en';
+    const label = en ? `Hear: ${text}` : `Nghe phát âm: ${text}`;
+    return `<button type="button" class="btn small speak-btn" data-speak="${kind}" data-speak-text="${escapeHtml(text)}"${example ? ` data-speak-example="${escapeHtml(example)}"` : ''} aria-label="${escapeHtml(label)}">${iconMarkup('speaker', 'icon')}<span>${en ? 'Hear' : 'Nghe'}</span></button>`;
+  }
+
   function firstLookBody(item) {
     if (item.match) return matchFirstLookBody(item);
     return `
             <div class="mode-label">Từ mới · học trước khi kiểm tra</div>
-            <div class="prompt"><span class="vocab-word">${escapeHtml(item.vocab.word)}</span></div><div class="sub-prompt"><span class="vocab-pos">${escapeHtml(item.vocab.pos)}</span></div>
+            <div class="prompt"><span class="vocab-word">${escapeHtml(item.vocab.word)}</span> ${speakButton(item.vocab.word, { example: exampleSentence(item.vocab) })}</div><div class="sub-prompt"><span class="vocab-pos">${escapeHtml(item.vocab.pos)}</span></div>
             <div class="first-look">
               <p class="first-look-meaning"><span>Nghĩa</span><strong class="vocab-meaning">${escapeHtml(item.vocab.meaning)}</strong></p>
               ${vocabularyMetadataHtml(item.vocab)}${exampleHtml(item.vocab)}
@@ -14395,7 +14699,7 @@ export function createLearnView({ state, data, actions }) {
               <div id="feedback-area"></div>`
             : `
             <div class="mode-label">${item.practice ? 'Luyện lại · ' : ''}${consolidationTurn ? 'Củng cố · ' : ''}${modeText} · ${escapeHtml(item.vocab.pos)}</div>
-            <div class="prompt">${escapeHtml(state.question.prompt)}</div><div class="sub-prompt">${escapeHtml(state.question.subPrompt || '')}</div>
+            <div class="prompt">${escapeHtml(state.question.prompt)} ${speakButton(String(state.question.prompt || ''), { kind: 'prompt' })}</div><div class="sub-prompt">${escapeHtml(state.question.subPrompt || '')}</div>
             ${exerciseNote(item)}
             <div id="question-area"></div>
             ${state.question.mode === MODES.FLASHCARD && !state.revealed ? `<div class="flip-hint"><span>Nhấn <kbd>Space</kbd> hoặc bấm nút để lật thẻ</span><button class="btn primary" id="flip-card">Lật thẻ</button></div>` : ''}
@@ -14483,6 +14787,10 @@ export function createLearnView({ state, data, actions }) {
       actions.returnToSkipped(button.dataset.returnId);
     }));
     container.querySelector('#exit-session').addEventListener('click', () => { actions.clearActiveSession(); actions.renderShell(); });
+    
+    
+    
+    bindSpeak(container);
     container.querySelector('#reveal-correct')?.addEventListener('click', () => actions.handleAnswer('__revealed_correct__', true));
     container.querySelector('#reveal-wrong')?.addEventListener('click', () => actions.handleAnswer('__revealed_wrong__', false));
     if (state.answered && !matchTurn) renderFeedback(container);
@@ -14518,7 +14826,8 @@ export function createLearnView({ state, data, actions }) {
       ? '<p>Lượt luyện đã hoàn tất. Lịch ôn và kết quả lần đầu được giữ nguyên; hãy ôn lại khi đến hạn.</p>' : '';
     const consolidationNote = consolidation
       ? `<p>${escapeHtml(consolidationResultNote(correct, state.answerResult.actualGap))}</p>` : '';
-    container.querySelector('#feedback-area').innerHTML = `<div class="feedback ${correct ? 'correct' : 'wrong'}" role="alert"><div class="feedback-title">${correct ? '✓ Chính xác!' : `✕ Chưa đúng · Đáp án: ${escapeHtml(answerText)}`}</div><p><strong class="vocab-word">${escapeHtml(item.vocab.word)}</strong> ${entryCefrBadgesHtml(item.vocab, state.cefrSelection)} · <span class="vocab-meaning">${escapeHtml(item.vocab.meaning)}</span></p>${vocabularyMetadataHtml(item.vocab)}${retryNote}${practiceNote}${consolidationNote}${state.answerResult.revealed ? '<p>Lượt này được chấm theo tự đánh giá vì bạn đã xem đáp án trước đó.</p>' : ''}${exampleHtml(item.vocab)}<p style="color:var(--muted);font-size:.75rem">Lần ôn tiếp theo: ${formatNextReview(item.progress.nextReview, state.language)} · trạng thái: ${stateLabel(item.progress.state)}</p><div class="actions" style="margin-top:12px"><button class="btn primary full" id="next-card">Tiếp tục <kbd>Enter</kbd></button></div></div>`;
+    container.querySelector('#feedback-area').innerHTML = `<div class="feedback ${correct ? 'correct' : 'wrong'}" role="alert"><div class="feedback-title">${correct ? '✓ Chính xác!' : `✕ Chưa đúng · Đáp án: ${escapeHtml(answerText)}`}</div><p><strong class="vocab-word">${escapeHtml(item.vocab.word)}</strong> ${speakButton(item.vocab.word, { example: exampleSentence(item.vocab) })} ${entryCefrBadgesHtml(item.vocab, state.cefrSelection)} · <span class="vocab-meaning">${escapeHtml(item.vocab.meaning)}</span></p>${vocabularyMetadataHtml(item.vocab)}${retryNote}${practiceNote}${consolidationNote}${state.answerResult.revealed ? '<p>Lượt này được chấm theo tự đánh giá vì bạn đã xem đáp án trước đó.</p>' : ''}${exampleHtml(item.vocab)}<p style="color:var(--muted);font-size:.75rem">Lần ôn tiếp theo: ${formatNextReview(item.progress.nextReview, state.language)} · trạng thái: ${stateLabel(item.progress.state)}</p><div class="actions" style="margin-top:12px"><button class="btn primary full" id="next-card">Tiếp tục <kbd>Enter</kbd></button></div></div>`;
+    bindSpeak(container.querySelector('#feedback-area'));
     const nextButton = container.querySelector('#next-card');
     nextButton.addEventListener('click', actions.advanceCard);
     nextButton.focus({ preventScroll: true });
@@ -14528,12 +14837,13 @@ export function createLearnView({ state, data, actions }) {
     const result = state.answerResult;
     const turn = data.sessionControl.match()?.turn;
     if (!result?.match || !turn) return;
-    const rows = turn.pairs.map(pair => `<div class="match-result-row ${pair.missed ? 'is-wrong' : 'is-correct'}"><span aria-hidden="true">${pair.missed ? '✕' : '✓'}</span><span><strong class="vocab-word">${escapeHtml(pair.vocab.word)}</strong> · <span class="vocab-meaning">${escapeHtml(pair.vocab.meaning)}</span></span></div>`).join('');
+    const rows = turn.pairs.map(pair => `<div class="match-result-row ${pair.missed ? 'is-wrong' : 'is-correct'}"><span aria-hidden="true">${pair.missed ? '✕' : '✓'}</span><span><strong class="vocab-word">${escapeHtml(pair.vocab.word)}</strong> ${speakButton(pair.vocab.word, { example: exampleSentence(pair.vocab) })}· <span class="vocab-meaning">${escapeHtml(pair.vocab.meaning)}</span></span></div>`).join('');
     container.querySelector('#feedback-area').innerHTML = `<div class="feedback ${result.correct ? 'correct' : 'wrong'}" role="alert">
       <div class="feedback-title">${result.correct ? '✓ Đúng cả bàn' : `✕ ${result.correctCount}/${result.total} cặp đúng ngay lần đầu`}</div>
       <div class="match-result">${rows}</div>
       <p>Mỗi từ trong bàn được chấm đúng một lần. Từ nối sai được tính là chưa đúng ở lần đầu và vẫn đến hạn ôn theo thuật toán hiện có.</p>
       <div class="actions" style="margin-top:12px"><button class="btn primary full" id="next-card">Tiếp tục <kbd>Enter</kbd></button></div></div>`;
+    bindSpeak(container.querySelector('#feedback-area'));
     container.querySelector('#next-card').addEventListener('click', actions.advanceCard);
     container.querySelector('#next-card').focus({ preventScroll: true });
   }
@@ -15247,7 +15557,10 @@ export function createSearchView({ live, data, actions }) {
         }
         return `<span class="vocab-meaning" title="${escapeHtml(item.entry.meaning)}">${hi(item.entry.meaning)}</span>`;
       };
-      results.innerHTML = matches.length ? `<p class="results-meta" role="status" aria-live="polite">${formatCount(matches.length)} kết quả · trang ${page}/${pages}${scopeNote}</p><div class="vocab-list${showGloss ? '' : ' vocab-list--no-gloss'}">${visible.map(item => `<div class="vocab-row${item.archived ? ' vocab-row--archived' : ''}"><span class="vocab-word">${hi(item.entry.word)}</span><span class="card-cefr">${entryCefrBadgesHtml(item.entry)}</span><span class="vocab-pos">${escapeHtml(item.entry.pos)}</span>${glossCell(item)}${item.archived ? `<span class="state-pill state-archived" title="Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.">Lưu trữ</span>` : `<span class="state-pill state-${escapeHtml(item.state)}">${escapeHtml(stateLabel(item.state))}</span><button class="fav ${item.favorite ? 'active' : ''}" data-fav="${escapeHtml(item.entry.id)}" aria-label="${escapeHtml(translateUiText(item.favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language))}: ${escapeHtml(item.entry.word)}" aria-pressed="${item.favorite ? 'true' : 'false'}">${item.favorite ? '★' : '☆'}</button>`}</div>`).join('')}</div>${pages > 1 ? `<div class="pagination" role="group" aria-label="Trang kết quả">${Array.from({ length: pages }, (_, i) => `<button class="btn small ${i + 1 === page ? 'primary' : ''}" data-page="${i + 1}" aria-label="Trang ${i + 1}" ${i + 1 === page ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')}</div>` : ''}` : '<div class="empty" role="status"><strong>Không tìm thấy</strong>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</div>';
+      results.innerHTML = matches.length ? `<p class="results-meta" role="status" aria-live="polite">${formatCount(matches.length)} kết quả · trang ${page}/${pages}${scopeNote}</p><div class="vocab-list${showGloss ? '' : ' vocab-list--no-gloss'}">${visible.map(item => `<div class="vocab-row${item.archived ? ' vocab-row--archived' : ''}"><span class="vocab-word">${hi(item.entry.word)}</span>${live.prefs?.speech ? `<button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(item.entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${item.entry.word}` : `Nghe phát âm: ${item.entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>` : ''}<span class="card-cefr">${entryCefrBadgesHtml(item.entry)}</span><span class="vocab-pos">${escapeHtml(item.entry.pos)}</span>${glossCell(item)}${item.archived ? `<span class="state-pill state-archived" title="Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.">Lưu trữ</span>` : `<span class="state-pill state-${escapeHtml(item.state)}">${escapeHtml(stateLabel(item.state))}</span><button class="fav ${item.favorite ? 'active' : ''}" data-fav="${escapeHtml(item.entry.id)}" aria-label="${escapeHtml(translateUiText(item.favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language))}: ${escapeHtml(item.entry.word)}" aria-pressed="${item.favorite ? 'true' : 'false'}">${item.favorite ? '★' : '☆'}</button>`}</div>`).join('')}</div>${pages > 1 ? `<div class="pagination" role="group" aria-label="Trang kết quả">${Array.from({ length: pages }, (_, i) => `<button class="btn small ${i + 1 === page ? 'primary' : ''}" data-page="${i + 1}" aria-label="Trang ${i + 1}" ${i + 1 === page ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')}</div>` : ''}` : '<div class="empty" role="status"><strong>Không tìm thấy</strong>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</div>';
+      
+      
+      if (live.prefs?.speech) actions.bindSpeech?.(results, button => ({ word: button.dataset.speakText }));
       results.querySelectorAll('[data-fav]').forEach(button => button.addEventListener('click', () => {
         const id = button.dataset.fav;
         actions.toggleFavorite(id, false); 
@@ -15480,10 +15793,26 @@ const COMPONENT_SWITCH_ROWS = Object.freeze([
   ['panelActivity', '#activity-setting'],
   ['panelWeakSpotlight', '#weak-spotlight-setting'],
   ['panelXp', '#xp-setting'],
-  ['panelBadges', '#badges-setting']
+  ['panelBadges', '#badges-setting'],
+  ['speech', '#speech-setting']
 ]);
 
 export function createSettingsView({ live, data, format, actions }) {
+  
+  const SPEECH_ACCENT_CHOICES = SPEECH_ACCENTS.map(value => [value, SPEECH_ACCENT_LABELS[value]]);
+  
+  
+  
+  function speechHint() {
+    const readiness = actions.speechReadiness ? actions.speechReadiness() : { state: 'unknown' };
+    return readiness.state === 'unavailable'
+    ? 'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.'
+    : readiness.state === 'missing'
+      ? 'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.'
+      : readiness.state === 'unknown'
+        ? 'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.'
+        : `Có ${readiness.matched} giọng phù hợp với accent bạn chọn.`;
+  }
   
   
   
@@ -15527,6 +15856,8 @@ export function createSettingsView({ live, data, format, actions }) {
         ${switchRow('weak-spotlight-setting', 'weak-spotlight-label', 'weak-spotlight-help', 'Danh sách từ yếu cần cải thiện', 'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.', prefs.panelWeakSpotlight !== false)}
         ${switchRow('xp-setting', 'xp-label', 'xp-help', 'Điểm kinh nghiệm và cấp độ', 'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.', prefs.panelXp !== false)}
         ${switchRow('badges-setting', 'badges-label', 'badges-help', 'Danh hiệu', 'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.', prefs.panelBadges !== false)}
+        ${switchRow('speech-setting', 'speech-label', 'speech-help', 'Nghe phát âm', 'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.', prefs.speech === true)}
+        ${live.prefs.speech === true ? `<div class="setting-row"><div><b id="accent-label">Giọng đọc</b><small id="accent-help">${speechHint()}</small></div><select class="setting-select" id="accent-setting" aria-labelledby="accent-label" aria-describedby="accent-help" style="width:180px;max-width:45%">${SPEECH_ACCENT_CHOICES.map(([value, label]) => `<option value="${value}" ${String(prefs.speechAccent || 'en-GB') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>` : ''}
       </div></section>
       <section class="panel"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
         <p class="settings-copy">Cấu hình này được dùng cho “Phiên ưu tiên” trên trang Học và được giữ sau khi tải lại.</p>
@@ -15534,9 +15865,9 @@ export function createSettingsView({ live, data, format, actions }) {
         <div id="priority-summary" tabindex="-1">${format.prioritySummaryMarkup().html}</div>
         <div class="setting-actions"><button class="btn primary" data-session="priority">Bắt đầu phiên ưu tiên</button><button class="btn" data-session="flagged">Học từ khó (${flagged.size})</button></div>
       </div></section>
-      <section class="panel"><div class="panel-heading">Từ khó</div><div class="panel-body">
+      <section class="panel" aria-labelledby="flagged-title"><div class="panel-heading" id="flagged-title" tabindex="-1">Từ khó</div><div class="panel-body">
         <p class="settings-copy">Đánh dấu từ khó trong phiên học hoặc ở trang Tra cứu. Danh sách này chỉ là ghi chú học tập: nó không đổi trạng thái, độ chính xác hay lịch ôn của từ.</p>
-        ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map(entry => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${format.passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}${archivedIds.has(entry.id) ? `<span class="state-pill state-archived" title="Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.">Lưu trữ</span>` : ''}</span><button class="btn small" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
+        ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map((entry, index) => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${format.passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}${archivedIds.has(entry.id) ? `<span class="state-pill state-archived" title="Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.">Lưu trữ</span>` : ''}</span><button class="btn small" id="unflag-row-${index}" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
       </div></section>
       <section class="panel"><div class="panel-heading">Sao lưu tiến độ</div><div class="panel-body">
         <p class="settings-copy">Bản sao JSON v1 gồm tiến độ flashcard, từ yêu thích, chuỗi ngày, lịch sử học và cài đặt. Từ khó, cấu hình phiên ưu tiên, huy hiệu đã đạt và tiến độ cụm từ là các khối tùy chọn; bản sao v1 cũ vẫn nhập được. Bộ lọc CEFR, giao diện sáng/tối và ngôn ngữ hiển thị là cài đặt của từng thiết bị. Kho đề offline nằm trong tệp HTML, không thuộc bản sao lưu.</p>
@@ -15597,9 +15928,13 @@ export function createSettingsView({ live, data, format, actions }) {
     }
     actions.bindStudyConfig(container, { prefix: 'settings' });
     actions.bindExamHistory(container);
-    container.querySelectorAll('[data-unflag]').forEach(button => button.addEventListener('click', () => {
+    container.querySelectorAll('[data-unflag]').forEach((button, index, all) => button.addEventListener('click', () => {
       actions.unflag(button.dataset.unflag);
-      actions.renderShell();
+      
+      
+      
+      const next = all[index + 1] || all[index - 1] || null;
+      actions.rerenderKeepingFocus(next ? `#${next.id}` : '#flagged-title');
     }));
     container.querySelectorAll('[data-session="priority"]').forEach(button => button.addEventListener('click', () => actions.startPrioritySession()));
     container.querySelectorAll('[data-session="flagged"]').forEach(button => button.addEventListener('click', () => actions.startPrioritySession({ poolIds: live.flagged, mode: 'flagged' })));
@@ -15608,19 +15943,31 @@ export function createSettingsView({ live, data, format, actions }) {
         event.target.value = live.theme;
         return;
       }
-      actions.renderShell();
+      
+      
+      actions.rerenderKeepingFocus('#theme-setting');
     });
     container.querySelector('#keys-setting').addEventListener('change', event => actions.setKeyboardShortcuts(event.target.checked));
+    
+    
+    container.querySelector('#accent-setting')?.addEventListener('change', event => {
+      if (actions.setSpeechAccent(event.target.value)) {
+        actions.rerenderKeepingFocus('#accent-setting');
+      } else {
+        event.target.value = live.prefs.speechAccent || 'en-GB';
+        actions.toast('Không thể lưu giọng đọc này.', 'error');
+      }
+    });
     container.querySelector('#size-setting').addEventListener('change', event => {
       actions.setSessionSize(Number(event.target.value));
-      actions.renderShell();
+      actions.rerenderKeepingFocus('#size-setting');
     });
     container.querySelector('#channel-setting').addEventListener('change', event => {
       if (!actions.setVersionChannel(event.target.value)) {
         event.target.value = channel;
         return;
       }
-      actions.renderShell();
+      actions.rerenderKeepingFocus('#channel-setting');
       actions.toast('Đã chuyển kênh phiên bản.', 'success');
     });
     container.querySelector('#export-setting').addEventListener('click', () => actions.exportDownload());
@@ -15640,7 +15987,7 @@ export function createSettingsView({ live, data, format, actions }) {
         actions.toast('Không thể lưu lựa chọn nhật ký trên thiết bị này.', 'error');
         return;
       }
-      actions.renderShell();
+      actions.rerenderKeepingFocus('#telemetry-setting');
       actions.toast(wanted ? 'Đã bật nhật ký chẩn đoán trên thiết bị này.' : 'Đã tắt và xóa nhật ký chẩn đoán.', 'success');
     });
     container.querySelector('#telemetry-download').addEventListener('click', () => {
@@ -15681,7 +16028,7 @@ export function createSettingsView({ live, data, format, actions }) {
     });
     container.querySelector('#telemetry-clear').addEventListener('click', () => {
       actions.clearDiagnostics();
-      actions.renderShell();
+      actions.rerenderKeepingFocus('#telemetry-clear');
       actions.toast('Đã xóa nhật ký chẩn đoán.', 'success');
     });
   }
@@ -17042,6 +17389,16 @@ export async function createApp(root) {
   
   
   
+  
+  
+  
+  const speech = createSpeechController({
+    env: typeof globalThis === 'undefined' ? {} : globalThis,
+    getPrefs: () => prefs,
+    language: () => language,
+    toast: (message, type) => toast(message, type)
+  });
+
   const learnView = createLearnView({
     state: {
       get session() { return session; }, set session(value) { session = value; },
@@ -17078,7 +17435,16 @@ export async function createApp(root) {
       studyPanel: studyConfigView
     },
     actions: {
-      advanceCard, clearActiveSession, handleAnswer, renderShell, returnToSkipped, setMeanings, skipCard,
+      
+      
+      speak: payload => speech.speak(payload),
+      bindSpeech: (container, resolve) => speech.bind(container, resolve),
+      
+      
+      advanceCard: () => { speech.cancel(); advanceCard(); },
+      clearActiveSession: () => { speech.cancel(); clearActiveSession(); },
+      skipCard: () => { speech.cancel(); skipCard(); },
+      handleAnswer, renderShell, returnToSkipped, setMeanings,
       startFirstLookQuiz, startPrioritySession, startSession, startReviewSession, toggleFavorite, toggleFlagged, updateTimerDom
     }
   });
@@ -17164,7 +17530,9 @@ export async function createApp(root) {
       get cefrSelection() { return cefrSelection; }
     },
     data: { vocabulary, archivedIds, deck, cefrDeck },
-    actions: { recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage) }
+    actions: {
+      speak: payload => speech.speak(payload),
+      bindSpeech: (container, resolve) => speech.bind(container, resolve), recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage) }
   });
 
   
@@ -17226,6 +17594,16 @@ export async function createApp(root) {
       
       
       
+      
+      
+      
+      setSpeechAccent(value) {
+        if (!SPEECH_ACCENTS.includes(value)) return false;
+        prefs.speechAccent = value;
+        persist();
+        return true;
+      },
+      speechReadiness: () => speech.readiness(),
       setPreference(key, value) {
         if (typeof value !== 'boolean') return false;
         if (!COMPONENT_PREF_KEYS.includes(key)) return false;
@@ -17442,8 +17820,8 @@ export async function createApp(root) {
       deckSize: poolIds.size,
       renderView,
       handlers: {
-        onNavigate: id => { view = id; sessionSummary = null; renderShell(); },
-        onHome: () => { view = 'learn'; sessionSummary = null; renderShell(); },
+        onNavigate: id => { speech.cancel(); view = id; sessionSummary = null; renderShell(); },
+        onHome: () => { speech.cancel(); view = 'learn'; sessionSummary = null; renderShell(); },
         onToggleTheme: () => { presentationCtl.toggleTheme(); renderShell(); },
         onExport: fileActions.exportDownload,
         onInterface: mode => setInterface(mode),
@@ -17460,7 +17838,11 @@ export async function createApp(root) {
   
   function rerenderKeepingFocus(selector) {
     const active = typeof document !== 'undefined' ? document.activeElement : null;
-    const focusedId = active && active.id && typeof CSS !== 'undefined' && CSS.escape
+    
+    
+    
+    
+    const focusedId = active && active.id && active.id !== 'content' && typeof CSS !== 'undefined' && CSS.escape
       ? `#${CSS.escape(active.id)}` : null;
     renderShell();
     const content = root.querySelector('#content');

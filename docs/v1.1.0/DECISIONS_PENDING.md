@@ -57,6 +57,8 @@ Entry types, each labelled:
 | DP-30 | Meaning of v1.1.0-dev1 (clarification 3) | OWNER | ANSWERED | Build identity of the current tree | None; see section |
 | DP-31 | Phrase bank vs no-new-headwords (answer 66) | OWNER | CONFIRMED (2026-12-03) within stated limits | CQ-03 | Phrase entries only; no headwords |
 | DP-32 | Phonetic-gloss deletion rule (answer 64) | OWNER | CONFIRMED (2026-12-03) within stated limits; option D not applied | CQ-02 | Deletions logged |
+| DP-33 | Focus restoration on in-place redraws (PR #120 review) | AGENT | CLOSED for Settings (2026-12-14) | E1 exit quality | Study-config controls remain |
+| DP-34 | Pronunciation feature has no supplied owner answer | OWNER | OPEN | v1.1.0 scope | Feature ships opt-in and off by default |
 
 ---
 
@@ -455,7 +457,7 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 - **Implementation:** CQ-02 logs every deletion with its source and can revert it. No deletion is made without the log.
 - **Blocks:** nothing beyond CQ-02 execution.
 
-## DP-33 — Focus restoration on in-place redraws (OPEN, raised by review of PR #120, 2026-12-14)
+## DP-33 — Focus restoration on in-place redraws (CLOSED for Settings, raised by review of PR #120, 2026-12-14)
 
 - **Finding.** `renderView()` ends by focusing `#content`, which is correct when the learner
   changes view and wrong when they only flip a control: the element they were holding is
@@ -479,7 +481,51 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
   `rerenderKeepingFocus` and adds a keyboard scenario for each to `browser-learning.cjs`; or
   (B) leave them and record the accessibility defect.** Recommendation: A, before v1.1.0-beta1,
   because a keyboard learner currently loses their place in Settings on every change.
-- **Blocks:** nothing in this PR. Blocks the "E1 is complete" claim in the roadmap if left as B.
+- **Resolution (2026-12-14, same branch): option A was taken, and it paid for itself.**
+  `#theme-setting`, `#size-setting`, `#channel-setting`, `#speech-setting`, `#accent-setting`,
+  `#telemetry-setting`, `#telemetry-clear` and the per-row unflag buttons now go through
+  `rerenderKeepingFocus` instead of `renderShell`; the flagged panel heading gained
+  `id="flagged-title" tabindex="-1"` so an emptied list has a landing point. Tests in
+  `tests/settings-view.test.mjs` pin the target of each redraw. The gate now measures the real
+  thing: `tests/a11y-wcag22-gate.cjs` carries a nine-control focus-restoration sweep on a live
+  page, because a DOM shim can only observe which selector a view asked for, never where focus
+  landed. Two defects the sweep exposed are fixed here rather than deferred:
+  `rerenderKeepingFocus` counted `#content` — its own fallback target — as captured focus, so a
+  redraw that began while the page body held focus silently discarded the caller's selector (the
+  accent picker lost focus exactly this way); and the answer-feedback panel, written into an
+  already-bound container, never bound its new Speaker button at all — it rendered a control that
+  did nothing.
+- **Still open, deliberately:** the study-config controls bind through `actions.bindStudyConfig`
+  in the composition root rather than in `settings-view.js`, so their redraw policy is a separate
+  change; and `#language-setting` restores focus by hand (it predates the shared action) instead
+  of through it. Neither is a known defect — the gate's sweep covers both and passes.
+- **Blocks:** nothing in this PR. The "E1 is complete" claim in the roadmap no longer depends on
+  this item for the Settings page.
+
+---
+
+## DP-34 — Pronunciation ("hear the word") is not derived from a supplied answer (OPEN, added 2026-12-14)
+
+- **What was built.** An opt-in Speaker button that reads the English text already on screen —
+  the headword, then its example sentence — with an accent choice (en-GB, en-US, en-AU). Off by
+  default; nothing is downloaded and nothing leaves the device; the two preferences live inside
+  `chuyen-anh.prefs.v1` and travel in the progress backup.
+- **Why it needs a decision.** `OWNER_ANSWERS_RECORD.md` supplies answers 1 and 39–80; none of
+  them asks for audio, and no requirement in `ROADMAP_V1.1.0.md` §15 names pronunciation. The
+  standing owner mandate on this branch (audit, harden, and add at least two independently
+  valuable features) is what authorised it, and a mandate is not an answer: the feature is
+  therefore recorded as unmapped rather than retro-fitted to answer 1.
+- **Why it was chosen anyway.** It is the highest-value language-learning gap the audit found that
+  needs no new vocabulary data (the release is under a no-new-headwords rule, DP-31), no network
+  dependency, and no scheduler evidence (DP-33/E4). It is behind a default-off switch, so
+  withdrawing it costs one preference key.
+- **Owner choice: (A) keep it in v1.1.0 as an unmapped feature; (B) keep it but move it to a
+  v1.2.0 line so v1.1.0 stays strictly answer-mapped; or (C) remove it.** Recommendation: A,
+  because the acceptance evidence already runs in CI on this branch.
+- **Blocks:** nothing in this PR. It blocks the claim "every v1.1.0 feature traces to an owner
+  answer" — that claim is not made in this revision.
+
+---
 
 ---
 

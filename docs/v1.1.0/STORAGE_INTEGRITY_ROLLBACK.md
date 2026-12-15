@@ -68,6 +68,18 @@ matter for integrity:
 - `writeJson(storage, key, value)` — `setItem` inside `try/catch`; returns `false` on quota/security errors instead of throwing, so a failed single-key save (e.g. history append) cannot crash a session. The in-memory state remains authoritative until reload.
 - `memorySafeStorage()` — returns `null` when `localStorage` is unavailable (private mode, blocked storage); all writers null-guard (`if (!storage) return false`), so the app boots and runs session-only rather than failing.
 
+- **Pref fields are whitelisted, and a whitelist is a security boundary.** `sanitizePrefs`
+  (`src/app/storage/learner-data.js`) rebuilds the object from `PREF_TYPES` rather than merging, so a
+  stored or imported key this version does not name cannot enter the profile at all — it is dropped
+  and the next write does not persist it. Each field is validated by its own reader: the booleans
+  (`speech`, the `panel*` switches, `celebrations`) are true only for the value `true`, so a
+  truthy string from a hand-edited file cannot turn a feature on, and `speechAccent` is accepted
+  only if it is one of `SPEECH_ACCENTS` — an unknown accent falls back to `en-GB` instead of being
+  handed to the speech engine as a language tag. Pronunciation therefore adds **no new storage
+  key**: `speech` and `speechAccent` live inside `chuyen-anh.prefs.v1`, which is exported in the v1
+  backup, and the import validator rejects a malformed prefs block as a whole (RT-07) rather than
+  sanitising it into place.
+
 ## 4. Cross-tab synchronization
 
 A `storage` event listener refreshes in-memory state when another tab writes. Membership is explicit: `isSyncedStorageKey(key)` accepts `key === null` (the payload of `localStorage.clear()` — treated as "everything changed") and every key in `SYNCED_STORAGE_KEYS`, whose defining expression the drift test resolves at test time. **14 of the 17 stores are synced.** The three exceptions — `chuyen-anh.telemetry.v1`, `chuyen-anh.telemetry-consent.v1` and `chuyen-anh.exam-history.v1` — are read and written per tab and are never reloaded from another tab's view.

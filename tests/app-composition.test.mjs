@@ -188,6 +188,22 @@ test('createApp declares exactly the reviewed set of functions (ratchet)', () =>
   assert.deepEqual(gone, [], 'a listed function no longer exists: remove it from CREATE_APP_FUNCTIONS');
 });
 
+test('the focus policy distinguishes the control the learner used from the app body', () => {
+  // `#content` is both the fallback target of a redraw and, in practice, what holds focus when
+  // a control was activated programmatically. If the policy counted it as the focused control,
+  // every caller's `selector` argument would be silently ignored — the accent picker lost focus
+  // exactly this way, and the DOM-shim tests could not see it because they only observe the
+  // selector a view passes. The rule is asserted on the source because the behaviour needs a
+  // real document; tests/browser-speech.cjs covers it in the browser.
+  const start = main.indexOf('function rerenderKeepingFocus(');
+  assert.ok(start > 0, 'the focus policy exists');
+  const body = main.slice(start, main.indexOf('\n  }', start));
+  assert.match(body, /active\.id !== 'content'/, 'the fallback container must never count as captured focus');
+  assert.ok(body.indexOf("active.id !== 'content'") < body.indexOf('renderShell();'),
+    'the capture has to happen before the redraw destroys the node');
+  assert.deepEqual([...body.matchAll(/\.focus\(/g)].length, 2, 'restores, and falls back once');
+});
+
 test('createApp creates each controller once, and the flow and telemetry are created nowhere else', () => {
   const count = (source, pattern) => (source.match(pattern) || []).length;
   assert.equal(count(main, /createSessionFlow\(\{/g), 1, 'the card flow is composed once in main');

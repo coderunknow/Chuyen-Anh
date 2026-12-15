@@ -615,8 +615,7 @@ test('wiring: the switch key list, the Settings rows and the view gates cannot d
   assert.ok(list, 'the component switch keys must be declared once, next to the defaults');
   const declared = list[1].match(/'[a-zA-Z]+'/g).map(value => value.replace(/'/g, ''));
   assert.deepEqual(declared.slice().sort(),
-    ['badges', 'celebrations', 'panelActivity', 'panelBadges', 'panelSignals', 'panelWeakSpotlight', 'panelXp']
-      .filter(key => key !== 'badges'),
+    ['celebrations', 'panelActivity', 'panelBadges', 'panelSignals', 'panelWeakSpotlight', 'panelXp', 'speech'],
     'the switch set is a deliberate list; adding to it must show up here');
   for (const key of declared) assert.ok(Object.hasOwn(DEFAULT_PREFS, key), `${key} needs a default`);
   assert.deepEqual(Object.keys(PREF_TYPES).sort(), Object.keys(DEFAULT_PREFS).sort(),

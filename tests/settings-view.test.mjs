@@ -201,6 +201,8 @@ function fixture(overrides = {}) {
     setTheme: spy('setTheme', () => true),
     setKeyboardShortcuts: spy('setKeyboardShortcuts'),
     setPreference: spy('setPreference', () => true),
+    setSpeechAccent: spy('setSpeechAccent', () => true),
+    speechReadiness: spy('speechReadiness', () => ({ state: 'ready', voices: 4, matched: 2 })),
     setSessionSize: spy('setSessionSize'),
     setVersionChannel: spy('setVersionChannel', () => true),
     unflag: spy('unflag'),
@@ -263,6 +265,80 @@ function render(overrides) {
 const callsNamed = (calls, name) => calls.filter(c => c[0] === name);
 
 // ---------------------------------------------------------------------------------------------------------------
+// ---------------------------------------------------------------- pronunciation ("hear the word")
+
+test('pronunciation: the switch reflects the stored preference and the picker follows it', () => {
+  const off = render();
+  assert.equal(off.container.querySelector('#speech-setting').checked, false, 'opt-in: a stored profile reads as off');
+  assert.equal(off.container.querySelector('#accent-setting'), null,
+    'an accent choice for a feature that is off is noise, so it is not rendered at all');
+  const on = render({ state: { prefs: { speech: true, speechAccent: 'en-US' } } });
+  assert.equal(on.container.querySelector('#speech-setting').checked, true);
+  assert.equal(on.container.querySelector('#accent-setting').value, 'en-US', 'the stored accent is the selected one');
+  const optionValues = [...on.container.innerHTML.matchAll(/<option value="([^"]*)"/g)].map(match => match[1]);
+  assert.deepEqual(optionValues.filter(value => value.startsWith('en-')),
+    ['en-GB', 'en-US', 'en-AU'], 'the options are the domain list, in order, and nothing else');
+});
+
+test('pronunciation: the switch writes only its own key and keeps focus on itself', () => {
+  const { container, calls } = render();
+  const box = container.querySelector('#speech-setting');
+  box.checked = true;
+  box.dispatch('change', { target: box });
+  const writes = callsNamed(calls, 'setPreference');
+  assert.deepEqual(writes.map(entry => entry.slice(1)), [['speech', true]],
+    'a click writes one key, coerced to a boolean');
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#speech-setting'],
+    'the redraw is asked to keep focus on the switch that was used');
+});
+
+test('pronunciation: an accent change is written and the picker keeps focus', () => {
+  const { container, calls } = render({ state: { prefs: { speech: true, speechAccent: 'en-GB' } } });
+  const select = container.querySelector('#accent-setting');
+  select.value = 'en-AU';
+  select.dispatch('change', { target: select });
+  assert.deepEqual(callsNamed(calls, 'setSpeechAccent').map(entry => entry[1]), ['en-AU']);
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#accent-setting']);
+  assert.deepEqual(callsNamed(calls, 'toast'), [], 'a successful write says nothing');
+});
+
+test('pronunciation: a refused accent restores the stored value and says so', () => {
+  const { container, calls } = render({
+    state: { prefs: { speech: true, speechAccent: 'en-GB' } },
+    actions: { setSpeechAccent: () => false }
+  });
+  const select = container.querySelector('#accent-setting');
+  select.value = 'de-DE';
+  select.dispatch('change', { target: select });
+  assert.equal(select.value, 'en-GB', 'the control cannot be left showing a value the app rejected');
+  assert.deepEqual(callsNamed(calls, 'toast').map(entry => [entry[1], entry[2]]),
+    [['Không thể lưu giọng đọc này.', 'error']]);
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus'), [], 'a refused write does not redraw');
+  assert.deepEqual(callsNamed(calls, 'renderShell'), [], 'and does not rebuild the page');
+});
+
+test('pronunciation: the picker explains an engine that cannot deliver', () => {
+  // The hint is the only feedback a learner gets before they press a button, so each readiness
+  // state has to say something different: a missing engine, a missing voice, and a voice list
+  // that has not arrived yet all need different fixes.
+  const cases = [
+    [{ state: 'unavailable' }, 'không cung cấp giọng đọc'],
+    [{ state: 'missing' }, 'Không tìm thấy giọng tiếng Anh'],
+    [{ state: 'unknown' }, 'đang được nạp'],
+    [{ state: 'ready', matched: 3 }, 'Có 3 giọng phù hợp']
+  ];
+  for (const [readiness, expected] of cases) {
+    const { container } = render({
+      state: { prefs: { speech: true } },
+      actions: { speechReadiness: () => readiness }
+    });
+    const help = container.querySelector('#accent-help');
+    assert.ok(help, 'the picker is always described');
+    const text = help.textContent || stripTags(container.innerHTML);
+    assert.ok(text.includes(expected), `${readiness.state}: expected "${expected}" in "${text}"`);
+  }
+});
+
 test('createSettingsView does not touch state or actions until a page is rendered', () => {
   const { calls, view } = fixture();
   assert.equal(typeof view.renderSettings, 'function');
@@ -336,9 +412,11 @@ test('display options: a refused write rolls the switch back and says so', () =>
 test('display options: every switch is announced and described to assistive technology', () => {
   const { container } = render();
   const html = container.innerHTML;
-  for (const [box, stem] of [['signals-setting', 'signals'], ['celebrations-setting', 'celebrations'],
+  const rows = [['signals-setting', 'signals'], ['celebrations-setting', 'celebrations'],
     ['activity-setting', 'activity'], ['weak-spotlight-setting', 'weak-spotlight'],
-    ['xp-setting', 'xp'], ['badges-setting', 'badges']]) {
+    ['xp-setting', 'xp'], ['badges-setting', 'badges'], ['speech-setting', 'speech']];
+  // The accent picker is conditional: it is announced in exactly the state where it exists.
+  for (const [box, stem] of rows) {
     assert.match(html, new RegExp(`id="${box}"[^>]*aria-labelledby="${stem}-label"[^>]*aria-describedby="${stem}-help"`),
       `${box} must name its label and its help text`);
     assert.ok(html.includes(`id="${stem}-label"`), `${stem}-label exists for the reference above`);
@@ -346,6 +424,12 @@ test('display options: every switch is announced and described to assistive tech
   }
   // The section itself is reachable: a panel with only switches still has a name.
   assert.match(html, /<section class="panel" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">/);
+  // The accent picker is conditional, so it is announced in the state where it exists.
+  const speechOn = render({ state: { prefs: { speech: true, speechAccent: 'en-US' } } }).container.innerHTML;
+  assert.match(speechOn, /id="accent-setting"[^>]*aria-labelledby="accent-label"[^>]*aria-describedby="accent-help"/,
+    'the picker names its label and its help text');
+  assert.ok(speechOn.includes('id="accent-label"') && speechOn.includes('id="accent-help"'),
+    'both referenced elements exist');
 });
 
 test('learning options reflect stored language, theme, keyboard and session size', () => {
@@ -371,7 +455,10 @@ test('version channel: select renders the stored channel and reports the change'
   select.value = 'stable';
   select.dispatch('change');
   assert.deepEqual(calls.filter(c => c[0] === 'setVersionChannel'), [['setVersionChannel', 'stable']], 'setVersionChannel called with the new channel');
-  assert.ok(calls.some(c => c[0] === 'renderShell'), 'shell re-renders after the switch');
+  // DP-33: the redraw must come through the focus-preserving path, so the learner who just
+  // changed the channel is still standing on that select afterwards.
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#channel-setting'],
+    'the shell re-renders and keeps focus on the control that was used');
   assert.ok(calls.some(c => c[0] === 'toast'), 'toast confirms the switch');
 });
 
@@ -526,7 +613,9 @@ test('theme: a successful change re-renders; a refused change reverts to the sto
   okSelect.value = 'light';
   okSelect.dispatch('change', { target: okSelect });
   assert.deepEqual(callsNamed(ok.calls, 'setTheme'), [['setTheme', 'light']]);
-  assert.equal(callsNamed(ok.calls, 'renderShell').length, 1);
+  assert.deepEqual(callsNamed(ok.calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#theme-setting'],
+    'the theme select keeps focus across its redraw');
+  assert.equal(callsNamed(ok.calls, 'renderShell').length, 0, 'the plain redraw is not used for a control the learner is holding');
 
   const refused = render({ state: { theme: 'dark' }, actions: { setTheme: () => false } });
   const select = refused.container.querySelector('#theme-setting');
@@ -551,7 +640,8 @@ test('session size: the chosen number is passed as a number, then the shell re-r
   select.dispatch('change', { target: select });
   assert.deepEqual(callsNamed(calls, 'setSessionSize'), [['setSessionSize', 30]]);
   assert.equal(typeof callsNamed(calls, 'setSessionSize')[0][1], 'number');
-  assert.equal(callsNamed(calls, 'renderShell').length, 1);
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#size-setting'],
+    'the session-size select keeps focus across the redraw');
 });
 
 test('unflag: removing a word calls the action for that id and re-renders', () => {
@@ -559,7 +649,9 @@ test('unflag: removing a word calls the action for that id and re-renders', () =
   const button = container.querySelector('[data-unflag="3"]');
   button.click();
   assert.deepEqual(callsNamed(calls, 'unflag'), [['unflag', '3']]);
-  assert.equal(callsNamed(calls, 'renderShell').length, 1);
+  // DP-33: the removed row's position is taken by the next row, so focus follows the position.
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#unflag-row-0'],
+    'the redraw names the control that took the removed row place');
 });
 
 test('priority and flagged sessions: the buttons start the matching session', () => {
@@ -631,7 +723,8 @@ test('diagnostics toggle on: saves consent, re-renders and confirms', () => {
   box.checked = true;
   box.dispatch('change', { target: box });
   assert.deepEqual(callsNamed(calls, 'setTelemetryConsent'), [['setTelemetryConsent', true]]);
-  assert.equal(callsNamed(calls, 'renderShell').length, 1);
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#telemetry-setting'],
+    'the consent switch keeps focus across its own redraw');
   assert.ok(callsNamed(calls, 'toast').some(c => c[1] === 'Đã bật nhật ký chẩn đoán trên thiết bị này.' && c[2] === 'success'));
 });
 
@@ -716,6 +809,7 @@ test('diagnostics clear: clears the log, re-renders and confirms', () => {
   const { container, calls } = render({ state: { telemetryLog: log } });
   container.querySelector('#telemetry-clear').click();
   assert.equal(callsNamed(calls, 'clearDiagnostics').length, 1);
-  assert.equal(callsNamed(calls, 'renderShell').length, 1);
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#telemetry-clear'],
+    'the clear button keeps focus while the list it emptied is redrawn');
   assert.ok(callsNamed(calls, 'toast').some(c => c[1] === 'Đã xóa nhật ký chẩn đoán.'));
 });

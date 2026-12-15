@@ -9,6 +9,7 @@ import { formatCount, translateUiText } from '../i18n/english-ui.js';
 import { iconMarkup } from '../ui/icons.js';
 import { TELEMETRY_CONTACT_URL, TELEMETRY_MAX_EVENTS, TELEMETRY_MAX_SEND_EVENTS, TELEMETRY_RETENTION_DAYS, buildTelemetryRequest, canSendTelemetry, telemetryReportFilename, telemetrySendMessage } from '../services/telemetry.js';
 import { interfaceSwitchMarkup } from './shell-view.js';
+import { SPEECH_ACCENTS, SPEECH_ACCENT_LABELS } from '../domain/pronunciation.js';
 
 // The vocabulary never changes during a session, so its id -> row map is built
 // once and reused. The flagged list used to resolve every flagged id with
@@ -42,10 +43,26 @@ const COMPONENT_SWITCH_ROWS = Object.freeze([
   ['panelActivity', '#activity-setting'],
   ['panelWeakSpotlight', '#weak-spotlight-setting'],
   ['panelXp', '#xp-setting'],
-  ['panelBadges', '#badges-setting']
+  ['panelBadges', '#badges-setting'],
+  ['speech', '#speech-setting']
 ]);
 
 export function createSettingsView({ live, data, format, actions }) {
+  // The accent list lives in the domain module; this is only the display name for it.
+  const SPEECH_ACCENT_CHOICES = SPEECH_ACCENTS.map(value => [value, SPEECH_ACCENT_LABELS[value]]);
+  // Read once per render, never at creation: `createSettingsView` must not touch `actions`
+  // before a page is rendered, and the engine's voice list arrives asynchronously, so the
+  // advice the learner reads has to be the advice that is true now.
+  function speechHint() {
+    const readiness = actions.speechReadiness ? actions.speechReadiness() : { state: 'unknown' };
+    return readiness.state === 'unavailable'
+    ? 'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.'
+    : readiness.state === 'missing'
+      ? 'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.'
+      : readiness.state === 'unknown'
+        ? 'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.'
+        : `Có ${readiness.matched} giọng phù hợp với accent bạn chọn.`;
+  }
   // One row shape for every switch, so a new component toggle cannot drift away from
   // the accessible naming the existing switches use (label + description wired to the
   // input through aria-labelledby / aria-describedby).
@@ -89,6 +106,8 @@ export function createSettingsView({ live, data, format, actions }) {
         ${switchRow('weak-spotlight-setting', 'weak-spotlight-label', 'weak-spotlight-help', 'Danh sách từ yếu cần cải thiện', 'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.', prefs.panelWeakSpotlight !== false)}
         ${switchRow('xp-setting', 'xp-label', 'xp-help', 'Điểm kinh nghiệm và cấp độ', 'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.', prefs.panelXp !== false)}
         ${switchRow('badges-setting', 'badges-label', 'badges-help', 'Danh hiệu', 'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.', prefs.panelBadges !== false)}
+        ${switchRow('speech-setting', 'speech-label', 'speech-help', 'Nghe phát âm', 'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.', prefs.speech === true)}
+        ${live.prefs.speech === true ? `<div class="setting-row"><div><b id="accent-label">Giọng đọc</b><small id="accent-help">${speechHint()}</small></div><select class="setting-select" id="accent-setting" aria-labelledby="accent-label" aria-describedby="accent-help" style="width:180px;max-width:45%">${SPEECH_ACCENT_CHOICES.map(([value, label]) => `<option value="${value}" ${String(prefs.speechAccent || 'en-GB') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>` : ''}
       </div></section>
       <section class="panel"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
         <p class="settings-copy">Cấu hình này được dùng cho “Phiên ưu tiên” trên trang Học và được giữ sau khi tải lại.</p>
@@ -96,9 +115,9 @@ export function createSettingsView({ live, data, format, actions }) {
         <div id="priority-summary" tabindex="-1">${format.prioritySummaryMarkup().html}</div>
         <div class="setting-actions"><button class="btn primary" data-session="priority">Bắt đầu phiên ưu tiên</button><button class="btn" data-session="flagged">Học từ khó (${flagged.size})</button></div>
       </div></section>
-      <section class="panel"><div class="panel-heading">Từ khó</div><div class="panel-body">
+      <section class="panel" aria-labelledby="flagged-title"><div class="panel-heading" id="flagged-title" tabindex="-1">Từ khó</div><div class="panel-body">
         <p class="settings-copy">Đánh dấu từ khó trong phiên học hoặc ở trang Tra cứu. Danh sách này chỉ là ghi chú học tập: nó không đổi trạng thái, độ chính xác hay lịch ôn của từ.</p>
-        ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map(entry => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${format.passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}${archivedIds.has(entry.id) ? `<span class="state-pill state-archived" title="Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.">Lưu trữ</span>` : ''}</span><button class="btn small" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
+        ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map((entry, index) => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${format.passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}${archivedIds.has(entry.id) ? `<span class="state-pill state-archived" title="Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.">Lưu trữ</span>` : ''}</span><button class="btn small" id="unflag-row-${index}" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
       </div></section>
       <section class="panel"><div class="panel-heading">Sao lưu tiến độ</div><div class="panel-body">
         <p class="settings-copy">Bản sao JSON v1 gồm tiến độ flashcard, từ yêu thích, chuỗi ngày, lịch sử học và cài đặt. Từ khó, cấu hình phiên ưu tiên, huy hiệu đã đạt và tiến độ cụm từ là các khối tùy chọn; bản sao v1 cũ vẫn nhập được. Bộ lọc CEFR, giao diện sáng/tối và ngôn ngữ hiển thị là cài đặt của từng thiết bị. Kho đề offline nằm trong tệp HTML, không thuộc bản sao lưu.</p>
@@ -159,9 +178,13 @@ export function createSettingsView({ live, data, format, actions }) {
     }
     actions.bindStudyConfig(container, { prefix: 'settings' });
     actions.bindExamHistory(container);
-    container.querySelectorAll('[data-unflag]').forEach(button => button.addEventListener('click', () => {
+    container.querySelectorAll('[data-unflag]').forEach((button, index, all) => button.addEventListener('click', () => {
       actions.unflag(button.dataset.unflag);
-      actions.renderShell();
+      // The row disappears, so focus follows the POSITION the list re-forms into: the next row
+      // slides up, or the last one when the removed row was at the end, or the heading when the
+      // list empties. Same policy as a dismissed learning signal.
+      const next = all[index + 1] || all[index - 1] || null;
+      actions.rerenderKeepingFocus(next ? `#${next.id}` : '#flagged-title');
     }));
     container.querySelectorAll('[data-session="priority"]').forEach(button => button.addEventListener('click', () => actions.startPrioritySession()));
     container.querySelectorAll('[data-session="flagged"]').forEach(button => button.addEventListener('click', () => actions.startPrioritySession({ poolIds: live.flagged, mode: 'flagged' })));
@@ -170,19 +193,31 @@ export function createSettingsView({ live, data, format, actions }) {
         event.target.value = live.theme;
         return;
       }
-      actions.renderShell();
+      // DP-33 sweep: a select that re-rendered the page used to leave the learner at the top of
+      // it. Every control the learner just operated has to still hold focus afterwards.
+      actions.rerenderKeepingFocus('#theme-setting');
     });
     container.querySelector('#keys-setting').addEventListener('change', event => actions.setKeyboardShortcuts(event.target.checked));
+    // The accent is a choice, not a switch: a rejected value must leave the select showing
+    // what is actually stored, so a refused write cannot leave the UI lying.
+    container.querySelector('#accent-setting')?.addEventListener('change', event => {
+      if (actions.setSpeechAccent(event.target.value)) {
+        actions.rerenderKeepingFocus('#accent-setting');
+      } else {
+        event.target.value = live.prefs.speechAccent || 'en-GB';
+        actions.toast('Không thể lưu giọng đọc này.', 'error');
+      }
+    });
     container.querySelector('#size-setting').addEventListener('change', event => {
       actions.setSessionSize(Number(event.target.value));
-      actions.renderShell();
+      actions.rerenderKeepingFocus('#size-setting');
     });
     container.querySelector('#channel-setting').addEventListener('change', event => {
       if (!actions.setVersionChannel(event.target.value)) {
         event.target.value = channel;
         return;
       }
-      actions.renderShell();
+      actions.rerenderKeepingFocus('#channel-setting');
       actions.toast('Đã chuyển kênh phiên bản.', 'success');
     });
     container.querySelector('#export-setting').addEventListener('click', () => actions.exportDownload());
@@ -202,7 +237,7 @@ export function createSettingsView({ live, data, format, actions }) {
         actions.toast('Không thể lưu lựa chọn nhật ký trên thiết bị này.', 'error');
         return;
       }
-      actions.renderShell();
+      actions.rerenderKeepingFocus('#telemetry-setting');
       actions.toast(wanted ? 'Đã bật nhật ký chẩn đoán trên thiết bị này.' : 'Đã tắt và xóa nhật ký chẩn đoán.', 'success');
     });
     container.querySelector('#telemetry-download').addEventListener('click', () => {
@@ -243,7 +278,7 @@ export function createSettingsView({ live, data, format, actions }) {
     });
     container.querySelector('#telemetry-clear').addEventListener('click', () => {
       actions.clearDiagnostics();
-      actions.renderShell();
+      actions.rerenderKeepingFocus('#telemetry-clear');
       actions.toast('Đã xóa nhật ký chẩn đoán.', 'success');
     });
   }

@@ -2,10 +2,10 @@
 
 - **Two rules of this codebase were broken by the work and are recorded here rather than
   quietly repaired.** The roadmap requires a "what did not pass, and why" entry, and two
-  gates are still red on this branch: `scripts/evidence_manifest.py --check` fails on 19
-  artifacts that were measured against the previous build, and the last full
-  `tests/browser-learning.cjs` run did not finish in this sandbox. Both are explained
-  below, and neither was hidden by re-binding bytes by hand.
+  gates are still red on this branch: `scripts/evidence_manifest.py --check` reports 21 findings
+  across 12 artifacts that were measured against an older build (the pronunciation feature changed
+  `index.html`, so every bound artifact is stale by construction). It is explained below, and it was
+  not hidden by re-binding bytes by hand.
 
 ### Tests quoted below
 
@@ -15,16 +15,19 @@
 ### What was NOT tested, and why it is not a blocker
 
 - The signal panel was never rendered in a browser with its switch turned **on**: the
-  default is off, and every browser scenario below runs at defaults. The panel's HTML is
-  covered by `tests/dashboard-view.test.mjs` (a DOM shim) and by the WCAG gate's contrast
-  and reflow passes only for the states it constructs; axe never saw a real signal row.
-- The four new switches were exercised at their defaults in the browser suite. Turning
-  the heatmap or the spotlight off in Settings is tested at the module level only.
-- `tests/a11y-wcag22-gate.cjs` passes and `tests/browser-learning.cjs` is clean through
-  the axe and translation scenarios for all six views, but the *full* learning run did not
-  finish in this sandbox (2 CPU, 3.9 GB): it stopped inside `About and Privacy links are
-  reachable`, with a browser-closed error rather than an assertion. Treat the remaining
-  scenarios as unverified locally and read the hosted shards.
+  default is off, and every functional browser scenario runs at defaults. The panel's HTML is
+  covered by `tests/dashboard-view.test.mjs` (a DOM shim); axe sees it only in the states the
+  gate constructs.
+- Turning the heatmap, the XP/badge panels or the spotlight off in Settings is tested at the
+  module level only. **Pronunciation is the exception**: `tests/browser-speech.cjs` turns it on
+  and off through the real Settings page in a real browser, and the WCAG gate now boots every
+  audited state with it on (31 states, including Settings with the accent picker visible and
+  the same page with it gone).
+- `tests/a11y-wcag22-gate.cjs` and `tests/browser-learning.cjs` both pass on the shipped build of
+  this branch: 31 audited states, 156 non-text contrast measurements and 531 axe-undecidable text
+  runs measured from painted pixels (0 failing), and 35 learning phases in 368.1 s on Chromium
+  133. Firefox and WebKit are genuinely unavailable in this sandbox, so the three-engine matrix
+  runs hosted only — the local numbers above are Chromium-only evidence, not a substitute.
 - No screen reader was used (DP-24): the visually-hidden activity table and the signal
   rows have no AT output recorded.
 - No real device run: Safari, iOS and Android WebView are untested, so the offline
@@ -33,6 +36,65 @@
   was not measured.
 - Legacy payloads were constructed, not captured: there is no dump of a real
   `v1.0.0` `chuyen-anh.prefs.v1` block, only the shape the old `sanitizePrefs` produced.
+## Unreleased (v1.1.0-dev1) — the app can say the word out loud, and Settings stops throwing focus away
+
+The second new feature on this branch, plus the accessibility follow-up that PR #120's own
+review opened (DP-33). Two facts worth stating up front: pronunciation is **not** derived from
+any supplied owner answer, and it is recorded as unmapped in DP-34 rather than retro-fitted to
+an answer; and this work fixed two defects that only a real browser could see, described in the
+last bullet.
+
+- **Pronunciation ("hear the word") — the second new feature on this branch, opt-in and off by
+  default.** (It is not a roadmap Phase E item; see DP-34.)
+  A Speaker button on the study card, in the answer feedback, on every match-board row and on
+  each Tra cứu result row reads the English text that is *already visible on screen* — the
+  headword, then its example sentence when the entry has one. Two new device preferences,
+  `speech` (switch) and `speechAccent` (en-GB / en-US / en-AU), travel inside
+  `chuyen-anh.prefs.v1` and therefore inside the progress backup; no new storage key was added.
+  Nothing is downloaded: `speechSynthesis` is the only API touched, from exactly one file
+  (`src/app/ui/speech.js`), and no audio, no text and no telemetry leaves the device (PRIVACY.md).
+  - The decision table lives in `src/app/domain/pronunciation.js` so it can be tested without a
+    browser: `ready` / `unknown` / `missing` / `unavailable`. `unknown` exists because Chromium
+    returns an empty `getVoices()` on the first call — treating an empty list as "no English
+    voice" would have disabled the feature in every real browser on first paint.
+  - A button is never drawn for text an English voice would mangle: the Vietnamese gloss that a
+    recall or spelling prompt shows gets no control at all, and the request builder refuses it
+    again as defence in depth.
+  - Tapping twice cancels before speaking; changing card, ending the session or navigating away
+    cancels the queue, so speech belongs to the text on screen.
+  - Covered by `tests/pronunciation.test.mjs` (12), 8 new scenarios in
+    `tests/settings-view.test.mjs`, 3 in `tests/search-view.test.mjs`, 4 in
+    `tests/learn-view.test.mjs`, and a new real-browser suite `tests/browser-speech.cjs` that
+    records what the engine is handed (the suites stub `speechSynthesis`, because headless
+    engines expose no voices — see the file's header for what that does and does not prove).
+- **DP-33 closed for Settings: every control now keeps focus across its own redraw.** The
+  theme, session-size, release-channel, pronunciation, accent, diagnostics-consent and
+  diagnostics-clear controls, and each "Bỏ đánh dấu" button, go through
+  `rerenderKeepingFocus` instead of `renderShell`, so a keyboard or screen-reader learner is no
+  longer thrown to the top of a long page for changing one dropdown. An unflag returns focus to
+  the row that took its place, or to the panel heading (which gained `tabindex="-1"`) when the
+  list empties — the same policy as a dismissed learning signal.
+  - Two defects were found while implementing this and both are fixed. `rerenderKeepingFocus`
+    counted `#content` — its own fallback target — as "the control the learner is using", so any
+    redraw begun while the page body held focus ignored the caller's selector entirely; the
+    accent picker lost focus exactly this way. And the feedback panel, which is written into an
+    already-bound container, never had its Speaker button bound: the control rendered, and
+    clicking it did nothing. The first is pinned by a source-level guard in
+    `tests/app-composition.test.mjs`, the second by a DOM-shim test in `tests/learn-view.test.mjs`
+    and by `tests/browser-speech.cjs`.
+  - `tests/a11y-wcag22-gate.cjs` gained a focus-restoration sweep over those nine Settings
+    controls, plus axe and rendered-contrast passes for two states that previously no gate
+    rendered at all: Settings with pronunciation on (the conditional accent picker) and a study
+    card with its Speaker button.
+### Also in this section: the Phase E1 exit criterion closed
+
+- XP and the badge wall became switchable too (`panelXp`, `panelBadges`), so **every** dashboard
+  component the learner can see now has its own switch: roadmap E1's exit criterion — "each
+  component has an on/off toggle" — is met, and `COMPONENT_PREF_KEYS` in `core/state-and-storage.js`
+  plus `COMPONENT_SWITCH_ROWS` in `app/settings-view.js` are the single pair of authorities a
+  binding test keeps in step (adding a key without a row fails the suite, and the dashboard gate
+  loop is asserted against the same list).
+
 ## Unreleased (v1.1.0-dev1) — you choose which parts of the overview you want, and the app now says *why* it suggests a word
 
 Two Phase E items landed together, and the second one is the reason the first
@@ -148,8 +210,8 @@ entry relies on cannot be typed stale.
   that was not measured.
 - Legacy payloads were constructed, not captured: there is no dump of a real `v1.0.0`
   `chuyen-anh.prefs.v1` block, only the shape the old `sanitizePrefs` produced.
-- `python3 scripts/evidence_manifest.py --check` fails on this branch: 19 artifacts were
-  measured against the previous build. That is the finding the repaired
+- `python3 scripts/evidence_manifest.py --check` fails on this branch: 21 findings across 12
+  artifacts, all of them measured against an older build. That is the finding the repaired
   `remeasure-evidence.yml` exists to close, and re-binding those bytes by hand would replace
   a visible red gate with a false green one. Re-measuring a *single* artifact locally was
   tried and reverted: the manifest checks two things per artifact (its recorded hash and the
@@ -1083,7 +1145,7 @@ measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.
 <!-- readiness-counts:changelog:begin (generated by scripts/readiness_counts.py) -->
 - **Current follow-up totals** (measured, not typed by hand: `scripts/readiness_counts.py --write` regenerates this block from the same run that writes the readiness checklist's rows, and `--check` fails when it is stale; it supersedes the per-line recants below, whose figures were true on their own lines before the two v1.1.0 implementation lines converged).
 - Python `unittest` **408 OK** (`discover` collects 408; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
-- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (69 files) = **1154 pass / 0 fail** (1154 declared; a case that skips for want of an optional dependency is counted as declared and runs in CI): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`11`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`6`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-tiers.test.mjs` (`11`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`24`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`48`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`8`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `search-view.test.mjs` (`14`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`37`), `shard-browser-suite.test.mjs` (`10`), `shell-view.test.mjs` (`18`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`33`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-injection-scan.test.mjs` (`22`).
+- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (70 files) = **1179 pass / 0 fail** (1179 declared; a case that skips for want of an optional dependency is counted as declared and runs in CI): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`6`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-tiers.test.mjs` (`11`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`24`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`52`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`8`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`12`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `search-view.test.mjs` (`17`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`42`), `shard-browser-suite.test.mjs` (`10`), `shell-view.test.mjs` (`18`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`33`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-injection-scan.test.mjs` (`22`).
 <!-- readiness-counts:changelog:end -->
 - **Browser suites outside the readiness universe.** The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
 - **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **378 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.

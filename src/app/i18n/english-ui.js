@@ -763,6 +763,19 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Điểm kinh nghiệm và cấp độ': 'Experience points and level',
   'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.':
     'The XP bar on the Overview page. Turning it off hides the number; points are still awarded and levels still rise.',
+  'Nghe phát âm': 'Pronunciation',
+  'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.':
+    'The Speaker button reads the word or sentence shown on the card and in search results. Off by default; the app never downloads audio — it uses the voices already on your device.',
+  'Giọng đọc': 'Voice accent',
+  'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.':
+    'This device or browser provides no speech engine. Turning the option on will do nothing until a voice is chosen in your system settings.',
+  'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.':
+    'No English voice was found on this device. Add an "en" voice in your system settings, or pick a different accent above.',
+  'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.':
+    'The voice list is still loading. If you hear nothing, choose a different voice in your system settings.',
+  'Không thể lưu giọng đọc này.': 'That voice accent could not be saved.',
+  'Máy này không hỗ trợ đọc phát âm.': 'This device cannot read pronunciation aloud.',
+  'Không thể đọc phát âm ngay bây giờ.': 'Pronunciation could not be played right now.',
   'Danh hiệu': 'Badges',
   'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.':
     'The earned and locked badge grid on the Overview page. Turning it off does not remove any badge you have earned.',

@@ -361,6 +361,7 @@ class BrowserShardMatrixTests(unittest.TestCase):
             "tests/browser-missed-review.cjs",
             "tests/browser-review-omission.cjs",
             "tests/browser-a5-two-tab-save.cjs",
+            "tests/browser-speech.cjs",
         ]
         for suite in per_engine:
             self.assertIn(f'"{suite}"', script, f"{suite} is in the suite lists")

@@ -245,7 +245,8 @@ test('interface language is stored independently and is not added to prefs or th
   assert.deepEqual(loadPrefs(storage), {
     sessionSize: 20, keyboardShortcuts: true, darkMode: false, lookupCefrNarrow: false, channel: 'stable',
     panelSignals: false, panelActivity: true, panelWeakSpotlight: true,
-    panelXp: true, panelBadges: true, celebrations: true
+    panelXp: true, panelBadges: true, celebrations: true,
+    speech: false, speechAccent: 'en-GB'
   });
   assert.deepEqual(loadPrefs(storage), { ...DEFAULT_PREFS }, 'an empty store reads as the declared defaults');
   assert.equal(Object.hasOwn(loadPrefs(storage), 'language'), false,

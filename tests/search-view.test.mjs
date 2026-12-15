@@ -29,6 +29,48 @@ const { createSearchView } = await import(url('app/search-view.js'));
 const { highlightMatch } = await import(url('core/state-and-storage.js'));
 const { CEFR_SELECTION_VERSION } = await import(url('domain/cefr.js'));
 
+// ------------------------------------------------------- pronunciation ("hear the word")
+
+test('pronunciation: the row button is absent while the switch is off', () => {
+  const w = world();
+  w.draw();
+  w.field().value = 'abandon';
+  w.field().dispatch('input');
+  assert.equal(resultsHtml(w.container).includes('data-speak'), false,
+    'a control that cannot make a sound must not be offered');
+  assert.deepEqual(w.calls.binds.length, 0, 'nothing to bind, so the speech controller is not called');
+});
+
+test('pronunciation: each visible row gets a button that names the word it speaks', () => {
+  const w = world({ prefs: { speech: true } });
+  w.draw();
+  w.calls.binds.length = 0;
+  w.field().value = 'a';
+  w.field().dispatch('input');
+  const html = resultsHtml(w.container);
+  const labels = [...html.matchAll(/data-speak-text="([^"]*)"[^>]*aria-label="([^"]*)"/g)].map(m => m[2]);
+  assert.ok(labels.length >= 3, `rows carry labels, got ${labels.length}`);
+  assert.ok(labels.some(label => label.startsWith('Nghe phát âm: ')), 'the label states what will be read out');
+  assert.ok(html.includes('class="icon"'), 'the speaker icon is drawn from the shared icon set');
+  assert.equal(w.calls.binds.length, 1, 'one draw of the results binds the speech controller once');
+});
+
+test('pronunciation: a hostile headword cannot escape the label or the speak payload', () => {
+  const hostile = '<img id="speak-hostile" src=x onerror=alert(1)>';
+  const w = world({ vocabulary: [ENTRY('9', hostile, 'noun', 'x', 'A1')], prefs: { speech: true } });
+  w.draw();
+  w.field().value = 'src';
+  w.field().dispatch('input');
+  const html = resultsHtml(w.container);
+  assert.equal(html.includes('id="speak-hostile"'), false, 'the word is an attribute value, never markup');
+  const button = html.match(/<button[^>]*data-speak-text="([^"]*)"[^>]*>/);
+  assert.ok(button, 'the button is still drawn for a hostile word');
+  assert.ok(!button[1].includes('<img') || button[1].includes('&lt;'), 'the payload stays escaped');
+  const resolve = w.calls.resolve;
+  const payload = resolve({ dataset: { speakText: hostile, speakExample: '' } });
+  assert.deepEqual(payload, { word: hostile }, 'a search row speaks its headword and nothing else; escaping is the markup layer\'s job');
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // Fake DOM.
 const ENTITY = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
@@ -100,12 +142,12 @@ const VOCAB = [
 ];
 const PROGRESS = { 1: rec('1', 'weak'), 3: rec('3', 'learning'), 4: rec('4', 'review', 4102444800000), 5: rec('5', 'mastered', 4102444800000) };
 
-function world({ vocabulary = VOCAB, language = 'vi', meanings = 'show', narrow = false, favorites = [], archived = [], levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'], progress = PROGRESS } = {}) {
+function world({ vocabulary = VOCAB, language = 'vi', meanings = 'show', narrow = false, favorites = [], archived = [], levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'], progress = PROGRESS, prefs: extraPrefs = {} } = {}) {
   const calls = { telemetry: [], toggles: [], saves: [] };
   const live = {
     progress: { ...progress },
     favorites: new Set(favorites),
-    prefs: { lookupCefrNarrow: narrow },
+    prefs: { lookupCefrNarrow: narrow, ...extraPrefs },
     language,
     presentation: { meanings, interface: 'classic' },
     cefrSelection: { version: CEFR_SELECTION_VERSION, levels, unclassified: false }
@@ -118,8 +160,11 @@ function world({ vocabulary = VOCAB, language = 'vi', meanings = 'show', narrow 
       calls.toggles.push([id, rerender]);
       if (live.favorites.has(id)) live.favorites.delete(id); else live.favorites.add(id);
     },
-    savePrefs: prefs => calls.saves.push(JSON.parse(JSON.stringify(prefs)))
+    savePrefs: prefs => calls.saves.push(JSON.parse(JSON.stringify(prefs))),
+    speak: payload => calls.speak.push(payload),
+    bindSpeech: (container, resolve) => { calls.binds.push(container); return calls.resolve = resolve; }
   };
+  calls.speak = []; calls.binds = [];
   const view = createSearchView({ live, data, actions });
   const container = makeEl({});
   const field = () => container.querySelector('#search-field');
