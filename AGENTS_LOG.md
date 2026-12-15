@@ -3229,6 +3229,23 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
    updating `test_exam_suite_runs_once_per_engine_outside_the_learning_partition` — the test that exists
    precisely so a suite cannot be added to one path and forgotten in the other.
 
+11. **The hosted run caught two things the local run could not, because the local run was not the same
+    run.** `e6ffe72` came back with `accessibility (WCAG 2.2 AA gate)` red: `#exam-timer-mode` and
+    `#exam-timer-minutes` had a **1.28:1** control border. The cause was mine and specific — the new
+    rules copied the decorative hairline `var(--border)` instead of the token every other form control
+    in this app uses, `var(--control-border)`; the gate measures each control's boundary against its own
+    background, and `--border` only survives elsewhere because it is never the sole indicator of an edge.
+    The same commit had `browser (chromium shard 5)` red on `tests/browser-exam-clock.cjs`: the suite
+    resolved axe from the sandbox path `/tmp/pw/node_modules/axe-core/axe.min.js`, which exists here and
+    not on a runner where axe-core is installed into the workspace. **The lesson is not "CI found bugs";
+    it is that I verified the CSS and the browser suite in an environment that CI does not share and
+    called it a pass.** Both are now resolved the way the rest of the repository resolves them: the
+    control token for the border, `require.resolve('axe-core/axe.min.js')` with an `AXE_PATH` override,
+    and `browser-exams.cjs`'s launch fallback instead of a hardcoded executable path. Re-measured after
+    the fix: the gate passes on **32 states, 164 non-text contrast measurements** (was 156 — the two new
+    controls are measured in every theme), the browser suite passes again, node **1123 pass / 0 fail / 5
+    skipped**, `readiness_counts.py --check` ok.
+
 10. **What did not pass, and why it was not hidden.** The hosted `checks` job is still red at the
     evidence-manifest freshness step (21 findings, 0 unbound): re-measuring those 12 artifacts would bind
     them to the *newest* tree, and the next commit invalidates them again, so the branch records the

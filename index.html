@@ -1911,7 +1911,10 @@ html[data-ui="modern"] .ui-switch-option, html[data-ui="modern"] .seg { transiti
   min-height: 44px;
   padding: 0.4rem 0.6rem;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  /* --control-border, not --border: the WCAG 2.2 gate measures the boundary of every form
+     control against its background and 1.4.11 needs 3:1. --border is a decorative hairline
+     (1.28:1 here) and passes only where it is not the sole indicator of a control's edge. */
+  border: 1px solid var(--control-border);
   background: var(--surface);
   color: var(--ink);
   font: inherit;

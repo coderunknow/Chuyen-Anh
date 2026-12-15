@@ -14,11 +14,39 @@
 const path = require('path');
 const http = require('http');
 const fs = require('fs');
-const { chromium } = require('playwright-core');
+const playwright = require('playwright-core');
 
 const ROOT = path.resolve(__dirname, '..');
-const AXE = process.env.AXE_PATH || '/tmp/pw/node_modules/axe-core/axe.min.js';
-const EXECUTABLE = process.env.BROWSER_EXECUTABLE || '/tmp/chromium';
+// Same resolution order the other suites use: the runner's own axe-core first (that is what CI
+// installs), then an explicit AXE_PATH for a sandbox where it lives outside the project tree.
+function axeFile() {
+  if (process.env.AXE_PATH && fs.existsSync(process.env.AXE_PATH)) return process.env.AXE_PATH;
+  try { return require.resolve('axe-core/axe.min.js'); } catch { return null; }
+}
+// Launch exactly the way tests/browser-exams.cjs does, including the @sparticuz/chromium fallback:
+// the hosted shard has no BROWSER_EXECUTABLE, and a suite that hardcodes one sandbox path fails
+// there while passing locally, which is the worst kind of green.
+async function launchSelectedBrowser() {
+  const engineName = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
+  const browserType = playwright[engineName];
+  if (!browserType) throw new Error(`Unsupported BROWSER_ENGINE: ${engineName}`);
+  let executablePath = process.env.BROWSER_EXECUTABLE || undefined;
+  let args = engineName === 'chromium' ? ['--no-sandbox'] : [];
+  if (engineName === 'chromium' && !executablePath) {
+    try {
+      const bundled = require('@sparticuz/chromium');
+      const lambdaFs = require('@sparticuz/chromium/build/lambdafs').default;
+      executablePath = await bundled.executablePath();
+      await lambdaFs.inflate(path.join(path.dirname(require.resolve('@sparticuz/chromium')), '../bin/al2023.tar.br'));
+      process.env.LD_LIBRARY_PATH = ['/tmp/al2023/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
+      args = bundled.args;
+    } catch {
+      executablePath = undefined;
+    }
+  }
+  const browser = await browserType.launch({ ...(executablePath ? { executablePath } : {}), ...(args.length ? { args } : {}), headless: true });
+  return { browser, engineName };
+}
 const failures = [];
 const notes = [];
 function check(condition, message) {
@@ -47,8 +75,8 @@ const clickText = (page, selector, text) => page.locator(selector).filter({ hasT
 (async () => {
   const port = 42531;
   const server = await serve(ROOT, port);
-  const browser = await chromium.launch({ executablePath: EXECUTABLE,
-    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
+  const { browser, engineName } = await launchSelectedBrowser();
+  process.stdout.write(`browser engine: ${engineName}\n`);
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     const errors = [];
@@ -144,7 +172,9 @@ const clickText = (page, selector, text) => page.locator(selector).filter({ hasT
     await page.evaluate(() => document.documentElement.classList.remove('is-dark'));
     await page.locator('#exam-practice-start').click();
     await page.waitForSelector('#exam-clock', { timeout: 60000 });
-    await page.addScriptTag({ path: AXE });
+    const axePath = axeFile();
+    if (!axePath) throw new Error('axe-core is not resolvable; install it or set AXE_PATH');
+    await page.addScriptTag({ path: axePath });
     const axe = await page.evaluate(async () => await window.axe.run(document, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
     const bad = (axe.violations || []).map(v => `${v.id} (${v.nodes.length}): ${v.nodes.map(n => (n.target || []).join(' ')).slice(0, 3).join(' | ')}`);
