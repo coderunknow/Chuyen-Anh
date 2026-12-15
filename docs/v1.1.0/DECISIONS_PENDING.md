@@ -659,6 +659,13 @@ sheet, or a second caller of the sampler.
      auto-submit, because answer 61 explicitly requires auto-submit to work *with the timer off*.
      Pausing, by contrast, does stop the deadline — pausing is a deliberate act by the learner, while
      hiding the clock is a preference about seeing the number.
+- **How the deadline is tested, and why not with an emulated clock.** `tests/browser-exam-clock.cjs`
+  reaches the deadline by offsetting the page's own `Date.now` from inside the page and letting the
+  browser's real `setInterval` fire, not by `playwright`'s `clock.install()`. Installed after navigation
+  it did not adopt already-scheduled timers consistently — green on webkit, red on chromium and firefox —
+  and a suite whose verdict tracks the engine is measuring its harness instead of the feature. The
+  remaining requirement is therefore stronger: if the shipped page ever stops scheduling the interval on
+  its own, these checks fail.
 - **Boundary rule the code must keep.** Out-of-range or non-integer durations are **refused with a
   message**, never clamped silently: a clamped deadline would differ from the one the learner chose, and
   an exam that submits earlier than it was told to is a correctness bug, not a UI nicety. The same rule

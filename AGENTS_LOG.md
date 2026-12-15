@@ -3207,10 +3207,10 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
    at. The register's diff is 30 added lines and no re-encoding churn, because the round-trip preserves
    the file's existing `ensure_ascii=False` form.
 
-8. **A browser suite is the only place the deadline is real.** `tests/browser-exam-clock.cjs` uses
-   Playwright's clock emulation, so a one-minute exam reaches 00:00 in milliseconds under the shipped
-   page's own `setInterval` — the injected clock in the unit suite can prove the arithmetic but cannot
-   prove the page ever schedules it. It also runs axe on the timed view. **Four of its first five failures
+8. **A browser suite is the only place the deadline is real.** `tests/browser-exam-clock.cjs` runs the
+   shipped page's own `setInterval` — the injected clock in the unit suite can prove the arithmetic but
+   cannot prove the page ever schedules anything — and reaches the deadline by offsetting the page's
+   `Date.now` from inside the page. It also runs axe on the timed view. **Four of its first five failures
    were the test's fault, not the app's**: the exam card selector, `.options button` (the practice options
    are `.exam-practice-option`), the assumption that `#exam-practice-response` exists for a
    multiple-choice question (it does not, so the focus probe now focuses an option button), and reloading
@@ -3229,7 +3229,7 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
    updating `test_exam_suite_runs_once_per_engine_outside_the_learning_partition` — the test that exists
    precisely so a suite cannot be added to one path and forgotten in the other.
 
-11. **The hosted run caught two things the local run could not, because the local run was not the same
+10. **The hosted run caught two things the local run could not, because the local run was not the same
     run.** `e6ffe72` came back with `accessibility (WCAG 2.2 AA gate)` red: `#exam-timer-mode` and
     `#exam-timer-minutes` had a **1.28:1** control border. The cause was mine and specific — the new
     rules copied the decorative hairline `var(--border)` instead of the token every other form control
@@ -3246,8 +3246,24 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     controls are measured in every theme), the browser suite passes again, node **1123 pass / 0 fail / 5
     skipped**, `readiness_counts.py --check` ok.
 
-10. **What did not pass, and why it was not hidden.** The hosted `checks` job is still red at the
+11. **What did not pass, and why it was not hidden.** The hosted `checks` job is still red at the
     evidence-manifest freshness step (21 findings, 0 unbound): re-measuring those 12 artifacts would bind
     them to the *newest* tree, and the next commit invalidates them again, so the branch records the
     finding instead of manufacturing green. `tests/browser-pwa-update.cjs` has still never been executed.
     Phase C exit is not claimed, and neither is Phase A's. `DEPLOY_HOLD` still names `v1.0.0`.
+12. **The third hosted round taught the harder lesson: an engine-dependent harness is not a harness.**
+    After the axe-path fix, `62a8a08` came back with **webkit green and chromium plus firefox still
+    failing** the same suite. A result that depends on the engine is measuring the test, and the suspect
+    was mine: `page.clock.install()` called *after* navigation did not adopt the page's already-scheduled
+    timers consistently, so `runFor()` advanced an emulated clock while the app's real ticker never fired
+    — `01:00 → 01:00`, and a probe `setInterval` I put inside the page counted **0** runs across a
+    30-second `runFor`. Playwright's own `waitFor*` polls through page timers too, so on a paused clock it
+    can starve. The phase now uses no emulation at all: `Date.now` is offset from inside the page and
+    every step waits on real ticks polled from Node. That is a stronger claim than the one it replaced —
+    if the shipped page ever stops scheduling its own interval, these assertions fail — and it also fixed
+    the flake class rather than the flake. `tests/browser-exam-clock.cjs` additionally adopted
+    `tests/helpers/workflow-annotation.cjs` and writes a `::notice::` at each stage, so a process that
+    dies before its `catch` still leaves its last position behind; verified by breaking it deliberately
+    (`BROWSER_EXECUTABLE=/nonexistent-browser` → `stage=start` in the annotation) and re-verified green
+    at **24 checks**. The helper's own header records this exact lesson from 2026-12-15 — adding a
+    browser suite without it was a regression in practice, not merely in style.

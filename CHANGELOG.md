@@ -66,11 +66,13 @@
   `timers` (the pattern `createSessionController` already used). Two things the code does not claim:
   the clock is not a proctoring mechanism, and a stored attempt from before this change carries no
   clock, so history entries stay exactly what they were. `tests/exam-clock.test.mjs` (14) covers the
-  model and the view, and a new real-browser suite `tests/browser-exam-clock.cjs` (21 checks, registered
-  in `tests/run-browser-suites.sh`) proves the shipped page — with its own `setInterval`, and
-  Playwright's clock emulation reaching the deadline in milliseconds — starts the clock, keeps 44 px
-  targets, holds focus across a tick, pauses, resumes, submits itself at 00:00, and leaves axe
-  WCAG 2.1 AA clean on the timed view.
+  model and the view, and a new real-browser suite `tests/browser-exam-clock.cjs` (24 checks, registered
+  in `tests/run-browser-suites.sh`) proves it on the shipped page in Chromium, Firefox and WebKit: the
+  page schedules its own `setInterval` (a one-minute exam really moves from `01:00` to `00:59` on wall
+  time), keeps 44 px targets, holds focus across a tick, freezes while paused even as four minutes of
+  page-time pass, resumes the same clock, **submits itself at the deadline**, tells the learner it did
+  so, and leaves axe WCAG 2.1 AA clean on the timed view. The deadline is reached by offsetting the
+  page's own `Date.now` from inside the page rather than by emulating clocks — see **DP-37**.
 
 - **A learner can now see and choose the release channel.** `APP_VERSION` is `v1.1.0-beta1`, and
   `src/app/core/constants.js` declares the channel versions the Settings screen names:
