@@ -339,6 +339,11 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .feedback #phrase-next { margin-top: 14px; }
 .vocab-word { font-weight: 800; overflow-wrap: anywhere; }
 .vocab-pos { color: var(--primary-strong); font-size: .72rem; font-weight: 800; }
+.channel-versions { display: grid; gap: 4px; margin: 10px 0 6px; font-size: .8rem; color: var(--muted); }
+.channel-versions > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.channel-versions dt { font-weight: 700; color: var(--text); }
+.channel-versions dd { margin: 0; }
+.channel-versions a { color: var(--link, var(--primary-strong)); text-decoration: underline; text-underline-offset: 2px; }
 .vocab-meaning { color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 15px; }
 

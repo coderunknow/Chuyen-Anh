@@ -1,0 +1,138 @@
+"""Negative controls for scripts/validate_release_channels.py.
+
+The verifier exists because the app *declares* release versions instead of asking a server. A check
+that cannot fail is worse than none: it converts a forgotten bump into a green tick. Each case below
+mutates one declared value and asserts the exact finding comes back.
+"""
+from __future__ import annotations
+
+import importlib.util
+import pathlib
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+
+SPEC = importlib.util.spec_from_file_location('validate_release_channels', ROOT / 'scripts' / 'validate_release_channels.py')
+vrc = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(vrc)
+
+CONSTANTS = """export const APP_VERSION = 'v1.1.0-beta1';
+export const LATEST_STABLE_VERSION = 'v1.0.0';
+export const LATEST_PREVIEW_VERSION = 'v1.1.0-beta1';
+export const PREVIEW_DIRECTORY = 'preview/';
+"""
+
+
+class Harness(unittest.TestCase):
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.constants = self.tmp / 'constants.js'
+        self.page = self.tmp / 'index.html'
+        self.worker = self.tmp / 'service-worker.js'
+        self.constants.write_text(CONSTANTS, encoding='utf-8')
+        self.page.write_text(CONSTANTS, encoding='utf-8')
+        self.worker.write_text("const APP_VERSION = 'v1.1.0-beta1';\n", encoding='utf-8')
+        patcher = mock.patch.multiple(vrc, CONSTANTS=self.constants, PAGE=self.page, WORKER=self.worker)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def findings(self):
+        return vrc.offline_checks()
+
+
+class OfflineTests(Harness):
+    def test_the_shipped_sources_pass(self):
+        self.assertEqual(self.findings(), [])
+
+    def test_a_preview_that_is_not_this_build_is_a_finding(self):
+        self.constants.write_text(CONSTANTS.replace("LATEST_PREVIEW_VERSION = 'v1.1.0-beta1'",
+                                                   "LATEST_PREVIEW_VERSION = 'v1.2.0-beta9'"), encoding='utf-8')
+        self.assertTrue(any('LATEST_PREVIEW_VERSION' in f and 'must equal APP_VERSION' in f for f in self.findings()))
+
+    def test_a_stable_constant_with_a_prerelease_suffix_is_a_finding(self):
+        self.constants.write_text(CONSTANTS.replace("LATEST_STABLE_VERSION = 'v1.0.0'",
+                                                   "LATEST_STABLE_VERSION = 'v1.0.0-rc1'"), encoding='utf-8')
+        self.assertTrue(any('must be a stable tag' in f for f in self.findings()))
+
+    def test_a_prerelease_claiming_to_be_stable_is_a_finding(self):
+        self.constants.write_text(CONSTANTS.replace("LATEST_STABLE_VERSION = 'v1.0.0'",
+                                                   "LATEST_STABLE_VERSION = 'v1.1.0-beta1'"), encoding='utf-8')
+        self.assertTrue(any('must not claim to be stable' in f for f in self.findings()))
+
+    def test_an_absolute_preview_directory_is_a_finding(self):
+        self.constants.write_text(CONSTANTS.replace("PREVIEW_DIRECTORY = 'preview/'",
+                                                   "PREVIEW_DIRECTORY = '/preview/'"), encoding='utf-8')
+        self.assertTrue(any('PREVIEW_DIRECTORY' in f for f in self.findings()))
+
+    def test_a_missing_or_duplicated_declaration_is_a_finding(self):
+        self.constants.write_text(CONSTANTS.replace("export const PREVIEW_DIRECTORY = 'preview/';\n", ''), encoding='utf-8')
+        self.assertTrue(any('PREVIEW_DIRECTORY must be declared exactly once' in f for f in self.findings()))
+        self.constants.write_text(CONSTANTS + "export const PREVIEW_DIRECTORY = 'beta/';\n", encoding='utf-8')
+        self.assertTrue(any('PREVIEW_DIRECTORY must be declared exactly once' in f for f in self.findings()))
+
+    def test_a_page_that_was_not_rebuilt_is_a_finding(self):
+        self.page.write_text(CONSTANTS.replace("APP_VERSION = 'v1.1.0-beta1'", "APP_VERSION = 'v1.0.0'"), encoding='utf-8')
+        self.assertTrue(any('index.html does not declare APP_VERSION' in f for f in self.findings()))
+
+    def test_a_service_worker_left_behind_is_a_finding(self):
+        self.worker.write_text("const APP_VERSION = 'v1.1.0-dev1';\n", encoding='utf-8')
+        findings = self.findings()
+        self.assertTrue(any('offline cache would keep serving the previous build' in f for f in findings), findings)
+
+    def test_a_duplicated_worker_declaration_is_a_finding(self):
+        self.worker.write_text("const APP_VERSION = 'v1.1.0-beta1';\nconst APP_VERSION = 'v1.0.0';\n", encoding='utf-8')
+        self.assertTrue(any('offline cache would keep serving' in f for f in self.findings()))
+
+
+class GithubTests(unittest.TestCase):
+    RELEASES = [
+        {'tag_name': 'v1.1.0-beta1', 'draft': False, 'prerelease': True, 'published_at': '2026-12-20T00:00:00Z'},
+        {'tag_name': 'v1.0.1', 'draft': False, 'prerelease': False, 'published_at': '2026-11-01T00:00:00Z'},
+        {'tag_name': 'v1.0.0', 'draft': False, 'prerelease': False, 'published_at': '2026-11-30T00:00:00Z'},
+        {'tag_name': 'v0.9.9', 'draft': True, 'prerelease': False, 'published_at': '2027-01-01T00:00:00Z'},
+        {'tag_name': 'v1.0.2-rc1', 'draft': False, 'prerelease': False, 'published_at': '2027-02-01T00:00:00Z'},
+    ]
+
+    def test_newest_stable_is_chosen_by_published_at_not_by_name(self):
+        # v1.0.1 published before v1.0.0: the date decides, drafts and non-stable forms are ignored.
+        with mock.patch.object(vrc, 'gh_json', return_value=self.RELEASES):
+            self.assertEqual([tag for tag, _ in vrc.published_stables('o/r')], ['v1.0.0', 'v1.0.1'])
+
+    def test_a_mismatch_with_the_published_stable_is_a_finding(self):
+        with mock.patch.object(vrc, 'gh_json', return_value=self.RELEASES):
+            findings = vrc.github_checks('v0.9.0', 'o/r')
+        self.assertTrue(any('newest published stable release is' in f for f in findings), findings)
+
+    def test_the_matching_declaration_passes(self):
+        with mock.patch.object(vrc, 'gh_json', return_value=self.RELEASES):
+            self.assertEqual(vrc.github_checks('v1.0.0', 'o/r'), [])
+
+    def test_no_queryable_releases_fails_closed(self):
+        for payload in (None, [], 'not json', [{'tag_name': 'v1.0.0'}]):
+            with mock.patch.object(vrc, 'gh_json', return_value=payload):
+                self.assertTrue(vrc.github_checks('v1.0.0', 'o/r'), payload)
+
+    def test_an_unreadable_timestamp_fails_closed(self):
+        rows = [{'tag_name': 'v1.0.0', 'draft': False, 'prerelease': False, 'published_at': 'yesterday'}]
+        with mock.patch.object(vrc, 'gh_json', return_value=rows):
+            self.assertTrue(vrc.github_checks('v1.0.0', 'o/r'))
+
+    def test_a_missing_repository_identity_fails_closed(self):
+        for repo in ('', 'nope', 'a/b/c'):
+            with self.subTest(repo=repo):
+                self.assertTrue(vrc.github_checks('v1.0.0', repo))
+
+
+class RealRepositoryTests(unittest.TestCase):
+    def test_the_shipped_tree_passes_offline_checks(self):
+        with mock.patch.multiple(vrc, CONSTANTS=ROOT / 'src' / 'app' / 'core' / 'constants.js',
+                                 PAGE=ROOT / 'index.html', WORKER=ROOT / 'service-worker.js'):
+            self.assertEqual(vrc.offline_checks(), [])
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

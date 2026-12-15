@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LATEST_STABLE_VERSION, LATEST_PREVIEW_VERSION } from '../src/app/core/constants.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.join(here, '..', 'src', 'app');
@@ -460,6 +461,37 @@ test('version channel: select renders the stored channel and reports the change'
   assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#channel-setting'],
     'the shell re-renders and keeps focus on the control that was used');
   assert.ok(calls.some(c => c[0] === 'toast'), 'toast confirms the switch');
+});
+
+// The switch was decorative before: it stored a word. A learner choosing a channel has to be able
+// to see which version each channel names, and which one they are actually running.
+test('version channel: the row names a version per channel and marks the running build', () => {
+  const { container } = render({ state: { prefs: { channel: 'preview' } } });
+  const html = container.innerHTML;
+  assert.ok(container.querySelector('#channel-versions'), 'the channel row lists the two channels with their versions');
+  assert.ok(html.includes(LATEST_STABLE_VERSION), `stable version ${LATEST_STABLE_VERSION} is shown`);
+  assert.ok(html.includes(LATEST_PREVIEW_VERSION), `preview version ${LATEST_PREVIEW_VERSION} is shown`);
+  assert.equal((html.match(/đang chạy trên thiết bị này/g) || []).length, 1,
+    'exactly one channel may claim to be the build in front of the learner');
+  assert.match(html, /aria-describedby="channel-help channel-versions-help"/, 'the select is described by the version list too');
+});
+
+// No channel switch may turn the offline app into a network client. The row links to the other
+// build with a relative path only — resolved by the browser from wherever the site is served — and
+// it never offers a link to the build the learner is already running. `href` values for both
+// placements are pinned in tests/release-channels.test.mjs.
+test('version channel: the way to the other build is a relative link, never a request', () => {
+  const { container } = render({ state: { prefs: { channel: 'stable' } } });
+  const row = container.querySelector('#channel-versions');
+  const rowHtml = container.innerHTML.slice(
+    container.innerHTML.indexOf('id="channel-versions"'),
+    container.innerHTML.indexOf('</dl>', container.innerHTML.indexOf('id="channel-versions"')) + 5
+  );
+  assert.ok(row, 'the version list renders');
+  const links = [...rowHtml.matchAll(/<a href="([^"]+)">/g)].map(match => match[1]);
+  assert.equal(links.length, 1, `exactly one channel link, the other channel is this build: ${links.join(', ')}`);
+  assert.ok(!/^[a-z]+:/i.test(links[0]) && !links[0].startsWith('/'), `the channel link must stay relative: ${links[0]}`);
+  assert.ok(!/https?:\/\//.test(rowHtml), 'the row renders no remote reference at all');
 });
 
 test('version channel: a rejected value leaves the stored channel and the select unchanged', () => {

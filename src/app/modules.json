@@ -54,6 +54,7 @@
   "app/dashboard-view.js",
   "app/search-view.js",
   "app/phrase-view.js",
+  "core/release-channels.js",
   "app/settings-view.js",
   "app/file-actions.js",
   "app/telemetry-controller.js",

@@ -203,6 +203,17 @@ jobs:
       # controls never executed on the runner at all. Evidence that is stale because the build moved
       # must still stop a merge, which is why this is a step and not a warning.
 
+      # The app *declares* its release channels instead of asking a server, because it is one offline
+      # HTML file. A declared version that drifts from the published one is invisible locally, so CI
+      # is the place that can see it: --check is the offline self-consistency, --against-github is
+      # the only step here that consults GitHub, and both fail closed.
+      - name: Verify the declared release channels
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          python3 scripts/validate_release_channels.py --check
+          python3 scripts/validate_release_channels.py --against-github
+
       - name: Run Python unit tests
         # The suite's own dependencies are declared in tests/requirements.txt
         # (the telemetry smoke gate parses the real workflow YAML). Installing

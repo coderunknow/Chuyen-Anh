@@ -25,7 +25,21 @@ export const MODES = Object.freeze({
   FLASHCARD: 'flashcard'
 });
 
-export const APP_VERSION = 'v1.1.0-dev1';
+// The version of THIS build. `v1.1.0-beta1` is the first beta-channel release of the 1.1.0 line:
+// a prerelease by form (`scripts/app_release_gate.py` classifies it as one), so it publishes to the
+// preview path of the site and never overwrites the stable root while it is unpublished.
+export const APP_VERSION = 'v1.1.0-beta1';
+// The newest published STABLE release, i.e. what the site root serves. Declared rather than
+// discovered because the app makes no network requests; `scripts/validate_release_channels.py
+// --against-github` runs in CI and fails if this stops equaling the newest published stable
+// release, which is what keeps a typed literal from silently going stale.
+export const LATEST_STABLE_VERSION = 'v1.0.0';
+// The newest preview-channel build. Equals APP_VERSION by construction — CI's offline check
+// (`--check`) asserts it, so the Settings screen cannot advertise a preview that is not this file.
+export const LATEST_PREVIEW_VERSION = 'v1.1.0-beta1';
+// Directory of the preview build on the site. Relative, with a trailing slash, so it composes with
+// any base path (project page, custom domain, local `_site`, file://).
+export const PREVIEW_DIRECTORY = 'preview/';
 export const LICENSE_NAME = 'MIT License';
 export const LICENSE_COPYRIGHT = '© 2026 coderunknow';
 export const LICENSE_TEXT = `MIT License

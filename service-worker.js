@@ -7,7 +7,7 @@
 // without a matching cache name would keep serving the previous release offline.
 // `tests/service-worker.test.cjs` pins the coupling and fails when the two diverge;
 // `tests/browser-pwa.cjs` derives both names from this file instead of hardcoding them.
-const APP_VERSION = 'v1.1.0-dev1';
+const APP_VERSION = 'v1.1.0-beta1';
 const CACHE_PREFIX = 'chuyen-anh-offline-';
 const CACHE_NAME = `${CACHE_PREFIX}${APP_VERSION}`;
 const scopeUrl = new URL(self.registration.scope);

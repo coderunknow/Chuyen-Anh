@@ -4,6 +4,7 @@
 // main.js and reaches this module through `actions`, so the settings contract
 // (what each control stores and when it is saved) stays where it was.
 import { APP_VERSION, LICENSE_COPYRIGHT, LICENSE_NAME, LICENSE_TEXT } from '../core/constants.js';
+import { channelInfo } from '../core/release-channels.js';
 import { escapeHtml } from '../core/state-and-storage.js';
 import { formatCount, translateUiText } from '../i18n/english-ui.js';
 import { iconMarkup } from '../ui/icons.js';
@@ -69,6 +70,24 @@ export function createSettingsView({ live, data, format, actions }) {
   function switchRow(id, labelId, helpId, label, help, checked) {
     return `<div class="setting-row"><div><b id="${labelId}">${translateUiText(label, live.language)}</b><small id="${helpId}">${translateUiText(help, live.language)}</small></div><label class="switch"><input type="checkbox" id="${id}" aria-labelledby="${labelId}" aria-describedby="${helpId}" ${checked ? 'checked' : ''}><span aria-hidden="true"></span></label></div>`;
   }
+  // The channel row is the only place a learner can see what the two channels actually are, so it
+  // names a version per channel instead of an adjective. `href`s come from core/release-channels.js
+  // and are relative by construction: this page must be able to describe the other build without
+  // ever assuming a hostname or making a request.
+  function channelRowMarkup(language, channel) {
+    const info = channelInfo(typeof location === 'undefined' ? '' : location.pathname);
+    const row = (label, entry) => {
+      const version = `<code class=\"code\">${escapeHtml(entry.version)}</code>`;
+      const tail = entry.isThisBuild
+        ? ` · ${translateUiText('đang chạy trên thiết bị này', language)}`
+        : ` · <a href=\"${escapeHtml(entry.href)}\">${translateUiText(label === 'Xem trước' ? 'Mở bản xem trước' : 'Mở bản ổn định', language)}</a>`;
+      return `<div><dt>${translateUiText(label, language)}</dt><dd>${version}${tail}</dd></div>`;
+    };
+    const servingNote = info.serving === 'preview'
+      ? translateUiText('Bạn đang ở thư mục bản xem trước.', language)
+      : translateUiText('Bạn đang ở bản gốc của trang.', language);
+    return `<div class="setting-row"><div><b id="channel-label">${translateUiText('Kênh phiên bản', language)}</b><small id="channel-help">${translateUiText('Chọn kênh bạn muốn theo. Đây là thông tin: chọn kênh không đổi dữ liệu, không đổi lịch ôn, và không tải gì từ mạng.', language)}</small></div><select class="setting-select" id="channel-setting" aria-labelledby="channel-label" aria-describedby="channel-help channel-versions-help" style="width:150px;max-width:45%"><option value="stable" ${channel === 'stable' ? 'selected' : ''}>${translateUiText('Ổn định', language)}</option><option value="preview" ${channel === 'preview' ? 'selected' : ''}>${translateUiText('Xem trước', language)}</option></select><dl class="channel-versions" id="channel-versions">${row('Ổn định', info.channels.stable)}${row('Xem trước', info.channels.preview)}</dl><small id="channel-versions-help">${translateUiText('Hai bản chạy trên cùng một miền nên dùng chung bộ nhớ tiến độ trên thiết bị này.', language)} ${servingNote}</small></div>`;
+  }
   function renderSettings(container) {
     const flagged = live.flagged;
     const theme = live.theme;
@@ -96,7 +115,7 @@ export function createSettingsView({ live, data, format, actions }) {
         <div class="setting-row"><div><div><b id="size-label">Số thẻ mặc định mỗi phiên</b></div><small id="size-help">Áp dụng cho phiên ưu tiên, Đến hạn, Từ yếu, Từ mới, Ngẫu nhiên, Yêu thích và Học cấp tốc. Phiên nhanh 10/20/30 giữ số thẻ ghi trên nút.</small></div><select class="setting-select" id="size-setting" aria-labelledby="size-label" aria-describedby="size-help" style="width:100px"><option ${prefs.sessionSize === 10 ? 'selected' : ''}>10</option><option ${prefs.sessionSize === 20 ? 'selected' : ''}>20</option><option ${prefs.sessionSize === 30 ? 'selected' : ''}>30</option><option ${prefs.sessionSize === 50 ? 'selected' : ''}>50</option></select></div>
         <div class="setting-row"><div><b id="meanings-label">Nghĩa tiếng Việt trước khi trả lời</b><small id="meanings-help">“Chỉ sau khi trả lời” bỏ qua phần giới thiệu từ mới/cụm từ và không in nghĩa trong các danh sách (Tra cứu, từ yếu, từ khó, cụm từ). Gợi ý bắt buộc của câu hỏi vẫn hiện — ví dụ nghĩa tiếng Việt trong câu hỏi Việt → Anh, hay định nghĩa trong bài điền từ. Nghĩa luôn hiện sau khi bạn trả lời, nên điểm, lịch ôn và số lượt luyện không đổi.</small></div>${format.meaningSwitchMarkup('setting-meanings')}</div>
         <div class="setting-row"><div><b id="interface-label">Kiểu giao diện</b><small id="interface-help">Classic là giao diện quen thuộc; Modern là bố cục mới với cùng dữ liệu và cùng luật học. Đổi kiểu không kết thúc phiên đang học và không đổi tiến độ.</small></div>${interfaceSwitchMarkup(presentation.interface, 'setting-interface', 'ui-switch ui-switch--settings')}</div>
-        <div class="setting-row"><div><b id="channel-label">${translateUiText('Kênh phiên bản', language)}</b><small id="channel-help">${translateUiText('“Ổn định” là bản phát hành công khai; “Xem trước” là kênh bản dựng sắp tới. Mặc định là ổn định.', language)}</small></div><select class="setting-select" id="channel-setting" aria-labelledby="channel-label" aria-describedby="channel-help" style="width:150px;max-width:45%"><option value="stable" ${channel === 'stable' ? 'selected' : ''}>${translateUiText('Ổn định', language)}</option><option value="preview" ${channel === 'preview' ? 'selected' : ''}>${translateUiText('Xem trước', language)}</option></select></div>
+        ${channelRowMarkup(language, channel)}
       </div></section>
       <section class="panel" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">Tùy chọn hiển thị</div><div class="panel-body">
         <p class="settings-copy">Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Bốn chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.</p>
