@@ -3360,6 +3360,10 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     states, chromium) is green — so the palette is not the obvious culprit: every static pair behind
     those three selectors measures 5.16:1 to 6.66:1 against AA 4.5:1 (`--muted #596d65` on
     `--surface #fffefa`, and the four confidence badges on their own `-soft` chips).
+    **It is reproducible, not a flake**: the hosted run of `2f861ec` — a docs-only commit that moved no
+    app bytes — failed the same job with a byte-identical annotation (same suite, same `axe phase` stage,
+    same four nodes, same three selectors). A stable per-engine verdict rules out transient rendering noise
+    and makes the experiment below deterministic.
     Two candidate causes, both testable, neither proven: (1) the clock suite audits a **mutated** page —
     it has just jumped the deadline and auto-submitted, so a `.toast` may be painting over the text axe
     samples, and the engines sample the backdrop differently; (2) axe-core's Firefox contrast path reads

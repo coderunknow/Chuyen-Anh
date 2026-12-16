@@ -594,7 +594,8 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
 - **What this branch still owes the register:** `DEF-04` is green for the `checks` job (manifest at 0
   findings on `5c04681`) but **not** for the browser matrix: `browser (firefox shard 5)` failed that run
   in `tests/browser-exam-clock.cjs`'s axe phase with `color-contrast (4)` on three timed-view selectors,
-  while chromium and webkit passed the same suite on the same ref — cause open, candidates and the
-  discriminating experiment in `AGENTS_LOG.md` item 17. `tests/browser-pwa-update.cjs` has still never
+  while chromium and webkit passed the same suite on the same ref, and the identical annotation
+  reproduced on the following docs-only run — stable per engine, not a flake. Cause open; candidates
+  and the discriminating experiment in `AGENTS_LOG.md` item 17. `tests/browser-pwa-update.cjs` has still never
   been run anywhere; Phase A and Phase C exits are not claimed (PERF-01 in particular has no device run);
   `DEPLOY_HOLD` still names `v1.0.0`.

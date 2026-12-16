@@ -122,7 +122,8 @@ browser-learning: browserType.launch: Target page, context or browser has been c
 Not an install problem. `tests/browser-exam-clock.cjs` failed in its axe phase with
 `color-contrast (4)` on `.exam-question-meta`, `.exam-confidence-badge` and
 `.exam-question-instruction:nth-child(4)` — on firefox only, with chromium and webkit green on the same
-ref. The static palette passes (5.16:1–6.66:1 against AA 4.5:1), so the open question is whether axe is
+ref. Reproduced on the following run (`2f861ec`, a docs-only commit) with a byte-identical
+annotation, so it is a stable per-engine verdict and not a flake. The static palette passes (5.16:1–6.66:1 against AA 4.5:1), so the open question is whether axe is
 sampling a transient overlay in the suite's post-deadline page state, or whether the Firefox contrast
 path disagrees with the other engines. `AGENTS_LOG.md` item 17 carries the candidate causes and the
 discriminating experiment; nothing was silenced, and no colour was changed to make a single engine agree.
