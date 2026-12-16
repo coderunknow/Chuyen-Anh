@@ -246,6 +246,11 @@ jobs:
           record node --expose-gc scripts/perf_ab_exam_open.mjs "$RUNNER_TEMP/base-index.html" index.html --samples 31 --json docs/perf/PERF_AB_EXAM_OPEN_PHASE_A.json
           record node scripts/perf_ab_render_latency.mjs "$RUNNER_TEMP/base-index.html" index.html --rounds 3 --runs 10 --json docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json
           record node scripts/perf_ab_redraw_path.mjs "$RUNNER_TEMP/base-tree" . --samples 15 --json docs/perf/PERF_AB_REDRAW_PATH_2026-12-12.json
+          # Not a page-timing benchmark: it compares two matchers over one shared index, so it needs no
+          # browser and no baseline build -- only the shipped page, whose embedded payload it reads. It is
+          # regenerated here because evidence_manifest.py binds it, and an artifact that the manifest binds
+          # but no workflow regenerates goes stale silently the first time src/app/domain/search.js changes.
+          record node scripts/bench_search_recall.mjs --reps 9 --json docs/perf/SEARCH_RECALL_AB_2026-12-16.json
 
       - name: Prove the re-bound manifest is green
         if: steps.needed.outputs.needed == 'true'
@@ -302,6 +307,7 @@ jobs:
                  docs/perf/PERF_AB_EXAM_OPEN_PHASE_A.json \
                  docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json \
                  docs/perf/PERF_AB_REDRAW_PATH_2026-12-12.json \
+                 docs/perf/SEARCH_RECALL_AB_2026-12-16.json \
                  docs/phase-a/evidence/a11y-wcag22-chromium.json \
                  docs/phase-a/evidence/mutation-critical-paths-after.json \
                  docs/evidence/MANIFEST.json

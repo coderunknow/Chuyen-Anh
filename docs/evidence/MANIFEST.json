@@ -126,6 +126,22 @@
       "buildBytes": 13731467
     },
     {
+      "path": "docs/perf/SEARCH_RECALL_AB_2026-12-16.json",
+      "sha256": "3a54ef2278fa335fdab2f6c256867cb2a069849c9537659d536f31703f85e9ef",
+      "bytes": 2182,
+      "generator": "scripts/bench_search_recall.mjs",
+      "generatorSha256": "229f2308efa90838b022668a02f108fc0e756028280e2729fe13816cd82b563c",
+      "inputs": [
+        "scripts/bench_search_recall.mjs",
+        "src/app/domain/search.js",
+        "src/app/domain/search-text.js",
+        "src/app/core/state-and-storage.js"
+      ],
+      "inputsSha256": "e87d66626e89f993d6a053af72444829f946a4818f666dabf816c86e4d3811b2",
+      "buildSha256": "ed450782b7dd82601592b90b13053525b9e3e08279a00104717f22ace2a32da2",
+      "buildBytes": 13731467
+    },
+    {
       "path": "docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json",
       "sha256": "f56d83d9fa324f9e2428a423f277d585796bd7d806941d1c842827bb9118ffe6",
       "bytes": 8282,
@@ -150,7 +166,7 @@
         "tests",
         "api"
       ],
-      "inputsSha256": "2488a611e7745c797dd0008921522aa1e25722be49f10db1e1f4d80486c7b066",
+      "inputsSha256": "557456e3ecb0cc1a5760f51a2ac52c4065684036016a202999a34a43c91e0f2b",
       "buildSha256": "ed450782b7dd82601592b90b13053525b9e3e08279a00104717f22ace2a32da2",
       "buildBytes": 13731467
     },

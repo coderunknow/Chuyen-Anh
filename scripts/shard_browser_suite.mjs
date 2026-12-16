@@ -169,14 +169,22 @@ function slice(lines, from, to) { return lines.slice(from - 1, to); }
 
 // A shard that re-uses fixture wiring installed by an earlier shard must rebuild
 // it, or the split would make a scenario depend on an accident of ordering.
-function buildPrelude(shardBody) {
+function buildPrelude(shardBody, prologueLines = []) {
   const text = shardBody.join('\n');
+  // The prologue is emitted into every shard, so wiring it establishes is not the shard's to re-establish.
+  // This mattered when the dialog accept-policy moved from a scenario into the prologue: the prelude below
+  // only looked at the shard body, saw no handler, and injected a second one -- and two listeners on one
+  // page both call `accept()`, so the second throws `dialog.accept: Cannot accept dialog which is already
+  // handled` as an unhandled rejection that kills the shard. Hosted CI caught it on all three engines at
+  // once, which is the signature of a generator bug rather than a flaky browser.
+  const prologueText = prologueLines.join('\n');
   const out = [];
   // `#reset-setting` opens a confirm() dialog. The full suite registers the
   // accept policy once, in the scenario at line {dialogPolicyLine}; a shard that
   // reaches a reset without that scenario must register the same policy.
   // Only emit wiring the shard does *not* establish itself.
-  if (/page\.locator\('#reset-setting'\)/.test(text) && !/page\.on\('dialog'/.test(text)) {
+  if (/page\.locator\('#reset-setting'\)/.test(text) && !/page\.on\('dialog'/.test(text)
+    && !/page\.on\('dialog'/.test(prologueText)) {
     out.push(
       `    // Fixture wiring re-established for this shard: the full suite registers`,
       `    // this dialog policy in an earlier scenario, and a shard that resets the`,
@@ -220,7 +228,7 @@ export function buildShard(lines, shard, depth) {
   // The leading scenarios are not shared: they run once, in shard 1, in place.
   const leading = shard.name === '1' ? slice(lines, LAYOUT.leading.start, LAYOUT.leading.end) : [];
   const body = slice(lines, shard.start, shard.end);
-  const prelude = buildPrelude(body);
+  const prelude = buildPrelude(body, prologue);
   const teardown = slice(lines, LAYOUT.mainCloseStart, lines.length);
   const banner = [
     `// ---- SHARD ${shard.name} of ${LAYOUT.shards.length} --------------`,

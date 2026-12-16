@@ -28,7 +28,7 @@ import re
 import subprocess
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -949,6 +949,86 @@ class EvidenceJobTests(unittest.TestCase):
         uncommitted = sorted(path for path in written if path not in commit)
         self.assertEqual([], uncommitted,
                          "these re-measured artifacts are not staged for commit: " + ", ".join(uncommitted))
+
+    def test_every_manifest_artifact_is_regenerated_by_the_workflow(self) -> None:
+        """`evidence_manifest.py` binds artifacts; the remeasure workflow must be able to refresh ALL of them.
+
+        The existing rule above only checks written -> committed, so an artifact can be declared in
+        `ARTIFACTS`, pass `--check` locally against a hand-generated file, and then never be regenerated
+        hosted: the first `src/` change makes it permanently stale and every `checks` run red until someone
+        notices which generator was missing. That is not hypothetical — the search-recall A/B was added to
+        the manifest and to no workflow, and this test is what catches the next one.
+        """
+        manifest = (ROOT / "scripts" / "evidence_manifest.py").read_text(encoding="utf-8")
+        declared = set(re.findall(r'"path":\s*"([^"]+\.json)"', manifest))
+        self.assertGreaterEqual(len(declared), 8, "the manifest should declare the evidence set, found " + str(sorted(declared)))
+        measure = self.step("Re-measure the evidence artifacts")["script"]
+        commit = self.step("Commit the re-measured artifacts")["script"]
+        # index.html is the build under measurement, not a measurement, so nothing regenerates it.
+        not_remeasured = {"index.html"}
+        regenerated = {path for path in declared if path not in not_remeasured}
+        # The a11y gate writes into $A11Y_REPORT_DIR, which the workflow sets at job level, so the canonical
+        # path never appears literally in the step. Expand it here rather than exempting the artifact: an
+        # exemption would let a genuine "nobody regenerates this" case hide behind a variable.
+        # Read the job-level env the same way the rest of this class reads the file: from the text, with no
+        # YAML dependency, because the guards here are deliberately structural.
+        env_pairs = re.findall(r"^\s{6}([A-Z][A-Z0-9_]*):\s*(\S+)\s*$", self.text, re.MULTILINE)
+        expansions = {}
+        for name, value in env_pairs:
+            expansions[f"${name}"] = value
+            expansions[f"${{{name}}}"] = value
+
+        def canonical(text: str) -> str:
+            for token, value in expansions.items():
+                text = text.replace(token, value)
+            return text
+        measure_expanded = canonical(measure)
+        # A generator may name its output internally rather than on the command line — the a11y gate takes a
+        # report DIRECTORY and chooses the file name itself. Accept that only when the directory really is
+        # the artifact's directory AND the invoked script's own source writes that file name, so the rule
+        # still fails if the gate stops producing it or the workflow points it somewhere else.
+        scripts_run = re.findall(r"node (?:--[^\s]+\s+)*([\w./-]+\.cjs)", measure)
+        def produced_by_script(basename: str) -> bool:
+            """True when a script the step runs can write a file called `basename`.
+
+            A generator may build its output name from a template — the a11y gate writes
+            `a11y-wcag22-${engine}.json` — so a substring search cannot see it. Each template literal in the
+            script is turned into an anchored pattern whose fixed chunks must all appear in order, with one
+            `.*?` per interpolation. It still fails if the gate renames its report or stops writing it,
+            because nothing in the pattern is optional.
+            """
+            for script in scripts_run:
+                candidate = ROOT / script
+                if not candidate.exists():
+                    continue
+                source = candidate.read_text(encoding="utf-8")
+                if basename in source:
+                    return True
+                for template in re.findall(r"`([^`\n]*)`", source):
+                    if "${" not in template or "/" in template:
+                        continue
+                    chunks = re.split(r"\$\{[^}]*\}", template)
+                    pattern = ".*?".join(re.escape(chunk) for chunk in chunks)
+                    if re.fullmatch(pattern, basename):
+                        return True
+            return False
+
+        def regenerated_by(path: str) -> bool:
+            basename = path.split("/")[-1]
+            if path in measure or basename in measure or basename in measure_expanded:
+                return True
+            directory = str(PurePosixPath(path).parent)
+            return directory in expansions.values() and produced_by_script(basename)
+        missing = sorted(path for path in regenerated if not regenerated_by(path))
+        self.assertEqual([], missing,
+                         "these evidence artifacts are bound by the manifest but no workflow step regenerates them: "
+                         + ", ".join(missing))
+        commit_expanded = canonical(commit)
+        unstaged = sorted(path for path in regenerated
+                          if path not in commit and path.split("/")[-1] not in commit
+                          and path.split("/")[-1] not in commit_expanded)
+        self.assertEqual([], unstaged,
+                         "these regenerated artifacts are never staged, so the run loses them: " + ", ".join(unstaged))
 
 
 
