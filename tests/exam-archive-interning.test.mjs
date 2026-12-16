@@ -191,3 +191,22 @@ test('the offline auditors decode the archive exactly as the shipped runtime doe
   assert.equal(scriptBlock.EXAM_INTERN_FIELDS.length, 9);
   assert.equal(scriptBlock.EXAM_INTERN_SCHEMA, INTERNED);
 });
+
+test('every browser suite that rewrites #exam-data reads it in the shape the build ships', () => {
+  // These three suites splice a hostile record into the archive and serve the result to a real browser.
+  // They parse the block with `JSON.parse` in CommonJS, so nothing in the app stops them from treating it
+  // as a record list — and when they did, the whole shard failed on all three engines at once with a
+  // TypeError, which is a build-shape bug dressed up as a security bug. The guard is the same two lines
+  // in each file, so it is pinned here rather than discovered by the hosted matrix.
+  const suites = ['browser-exam-hostile.cjs', 'browser-sec01-exam-error-hostile.cjs', 'browser-sec01-stem-option-hostile.cjs'];
+  for (const suite of suites) {
+    const source = readFileSync(new URL(`../tests/${suite}`, import.meta.url), 'utf8');
+    assert.match(source, /<script id=\"exam-data\"/, `${suite} still targets the archive block`);
+    assert.match(source, /Array\.isArray\(container\) \? container : container\.records/,
+      `${suite} must read both the envelope and a plain array`);
+    assert.match(source, /JSON\.stringify\(container\)/,
+      `${suite} must write the container back, not a bare record list`);
+    assert.doesNotMatch(source, /JSON\.stringify\(records\)/,
+      `${suite} still serialises the record list, which would drop the string table`);
+  }
+});

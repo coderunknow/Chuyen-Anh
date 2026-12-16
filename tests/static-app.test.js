@@ -22,10 +22,14 @@ assert.ok(appScript, 'index.html must contain its application module');
 const embeddedRaw = vocabularyScript[1].trim();
 const embeddedVocabulary = JSON.parse(embeddedRaw);
 const embeddedExamRaw = examScript[1].trim();
-const embeddedExamRecords = JSON.parse(embeddedExamRaw);
 const embeddedPhraseRaw = phraseScript[1].trim();
 const embeddedPhrases = JSON.parse(embeddedPhraseRaw);
-const app = await import(`data:text/javascript;base64,${Buffer.from(appScript[1], 'utf8').toString('base64')}`);
+const app = await import(`data:text/javascript;base64,${Buffer.from(appScript[1], 'utf8').toString('base64')}`)
+
+// #exam-data is the interned envelope since F-05, so this file decodes it through the shipped loader
+// instead of re-implementing the format: the records below then come from the same expansion a browser
+// runs, which is the behaviour a static-app assertion is supposed to be about.
+const embeddedExamRecords = app.expandExamPayload(JSON.parse(embeddedExamRaw));;
 
 const {
   STATES,

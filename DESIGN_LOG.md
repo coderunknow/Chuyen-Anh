@@ -3554,3 +3554,66 @@ nothing. Binding is therefore scoped per panel, which also keeps it idempotent. 
 follow the positional rule the dismissed signals use — focus the row that took the place, else the
 last row, else the panel heading (`#flagged-title`, now `tabindex="-1"`) — because a list that
 shrinks must not move the learner backwards.
+
+## 2026-12-15 (backfilled) — the exam practice clock, and what a deadline is allowed to claim
+
+**Type: decision + implementation.** This entry was written on 2026-12-16, one task later, because
+`AGENT.md` rule 5 was missed for the timer round. It is appended here in date order rather than inserted,
+so no earlier entry is rewritten.
+
+1. **What was decided.** The practice screen now runs a real clock (owner answer 61, closing DEF-02/EX-08):
+   countdown, count-up and hidden modes, an adjustable duration, pause/resume, per-section remaining time,
+   one-shot two-minute and thirty-second notices, and automatic submission at the deadline. Four boundary
+   decisions are recorded in **DP-37**: the default duration is **derived** (60 s × scorable items of that
+   paper) and the setup screen says *KHÔNG phải thời lượng thi chính thức*; section budgets are derived
+   **pacing**, never presented as official section timing; the ticking readout is silent
+   (`role="timer"`, `aria-live="off"`) and only the events are announced, because a once-per-second live
+   region is not a WCAG 4.1.3 status message; and `mode: 'off'` still enforces the deadline, while pausing
+   does not — hiding a number is a preference, pausing is an action.
+2. **What was verified.** `tests/exam-clock.test.mjs` (14 tests) on the pure model, and
+   `tests/browser-exam-clock.cjs` (24 checks) in a real browser through the shipped page, including the
+   deadline reached by offsetting the page's own `Date.now` rather than emulating clocks.
+3. **What was NOT tested.** No screen-reader pass on the announcement region, and no real-device run: the
+   deadline behaviour is verified on Chromium in this sandbox, while Firefox and WebKit cover it only in
+   the hosted matrix.
+
+## 2026-12-16 — the archive ships its repeated prose once, and a decoder that refuses to guess
+
+**Type: decision + implementation.** No new owner decision came from this task; it is the standing mandate
+(keep working on valuable `v1.1.0` work) applied to a measurement. The user's wording this round was a
+continuation instruction, not a product request, so nothing below is attributed to them as intent.
+
+1. **What was decided, and why it is interning rather than lazy-loading.** The payload audit summed every
+   key of the shipped `#exam-data` block and found the cost was repetition: 6,708 answer-key entries restating
+   2,896 `reasoning` strings, 709 `limitations` lists and three small status enums. `#exam-data` now stores
+   each interned value once in a string table and leaves a negative slot reference (`-1` = table[0], so 0 can
+   never read as an index). The app expands it at load time (`expandExamPayload` in `src/app/exam/archive.js`).
+   Chunk-loading the archive was rejected: this app's offline story and DP-36's two channels both rest on
+   *one file per channel*, and a network dependency inside the exam tab would trade a solved problem for a new
+   cache-versioning one. **DP-38** records this and the rest of the decisions.
+2. **What was deliberately left alone.** `markdown` (106 unique transcripts, 4.35 MB) and per-entry `sources`
+   (5,721 distinct values, 1.36 MB) are not interned — a table of unique text is the same size as the text, and
+   it would still have to be parsed and dereferenced. Only fields whose values repeat earn a slot.
+3. **The boundary that the code must keep.** A damaged envelope is refused, never repaired: an out-of-range,
+   positive, non-integer or wrongly-typed reference throws `Dữ liệu kho đề không phải JSON hợp lệ.` The reason
+   is not tidiness — an unresolved reference that survives into `reasoning` or `candidates` becomes answer data
+   that the scorer grades, and the learner receives a confident score instead of an error. A **plain array**
+   still loads untouched, because that is what a service-worker-cached page and the hostile-input browser
+   suites hand the loader.
+4. **What was verified.** Byte totals: `#exam-data` 10,849,195 → 9,146,634 (−15.7 %, 3,634 table entries),
+   `index.html` 15,416,621 → 13,716,266 (−11.0 %). Losslessness: the pre-change block and the post-change block
+   were deep-compared after decoding — same 106 records, same 6,708 entries, identical `contentSha256` list, so
+   `paperKey`, history records and stored scores do not move. New suites:
+   `tests/test_exam_archive_embed.py` (5) and `tests/exam-archive-interning.test.mjs` (8, including a pin that
+   the app decoder and the auditors' independent decoder in `scripts/exams/exam_block.mjs` agree on the shipped
+   page and on thirteen damaged envelopes). The seven affected existing suites pass (135 tests), and
+   `scripts/readiness_counts.py --write` measured the whole universe with no failures.
+5. **What was NOT tested, and what is not claimed.** These are **file bytes, not transfer bytes**: Pages
+   serves a compressed response and the removed strings were the most compressible part of the file, so the
+   download saving is smaller than 1.7 MB and the parse saving is the honest one. The timing artifacts that
+   would quantify it (page boot, exam open, node parse, render latency, soak) were stale against the new build
+   and are being re-run before `docs/evidence/MANIFEST.json` is re-bound; until that re-run lands,
+   `scripts/evidence_manifest.py --check` is red with 22 findings and this branch says so rather than
+   re-binding bytes by hand. No iOS/Android device run, and no measurement of what interning costs a
+   low-end phone at *expand* time — the expansion walks 6,708 entries, which is new work the old block did not
+   do, covered only by the A/B numbers.

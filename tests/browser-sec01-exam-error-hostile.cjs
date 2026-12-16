@@ -51,13 +51,16 @@ function servedHtml({ negativeControl }) {
   const tag = /(<script id="exam-data" type="application\/json">)([\s\S]*?)(<\/script>)/;
   const match = html.match(tag);
   assert.ok(match, 'the exam-data block exists in the built page');
-  const records = JSON.parse(match[2]);
+  const container = JSON.parse(match[2]);
+  // F-05: #exam-data is `{ schema, strings, records }`. The corruption is applied to the records and
+  // the envelope is written back intact, so this suite still attacks the block the build really ships.
+  const records = Array.isArray(container) ? container : container.records;
   assert.equal(records.length, 106, 'the archive holds 106 papers');
   const last = records[records.length - 1];
   last.id = HOSTILE_ID;
   // Only the answer-key check (which interpolates the id) can fail after the id guard is removed.
   last.answerKeySchemaVersion = 2;
-  html = html.replace(tag, (_all, open, _body, close) => open + JSON.stringify(records) + close);
+  html = html.replace(tag, (_all, open, _body, close) => open + JSON.stringify(container) + close);
   // The exam tab parses #exam-catalogue, not #exam-data; the archive is read only when a paper is
   // opened. Corrupting the archive alone therefore left the list loading fine and this suite timed
   // out waiting for the error panel (run 48253494568, chromium/firefox/webkit shard 5). The same
