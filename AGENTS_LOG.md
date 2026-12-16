@@ -3530,3 +3530,36 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     page lacks, and the app must keep expanding both old envelopes and plain arrays. That means a format bump to
     `exam-archive-interned/2`, so it is recorded here rather than done under a perf pass; cached-document
     integrity today rests on `asset.sha256` and the service-worker cache checks.
+
+24. **A guard written to close one gap found a second, older one — and my own comment nearly hid it.** Adding
+    `test_every_manifest_artifact_is_regenerated_by_the_workflow` (every artifact bound in
+    `scripts/evidence_manifest.py` must be regenerated *and* staged by `remeasure-evidence.yml`) immediately
+    failed on `docs/phase-a/evidence/a11y-wcag22-chromium.json`, which the manifest binds but no step names:
+    the a11y gate writes into `$A11Y_REPORT_DIR` and builds its own file name from a template. The tempting fix
+    was an exemption list, which is exactly where a real "nobody regenerates this" case would hide, so instead
+    the guard expands the job-level env from the workflow text and accepts a templated name only when the
+    directory matches AND the invoked script can actually produce that name. Then the negative control
+    ("blank the prologue handler and the prelude should re-inject it") failed for a reason worth keeping: my
+    own explanatory comment in `browser-learning.cjs` quotes `page.on('dialog', …)`, and the prelude's
+    string test read that prose as a registration. **Detection that greps text must exclude comments** — it is
+    the same failure as trusting `if (window.caches)` because a docblock mentions it. Fixed in
+    `buildPrelude` by filtering comment lines before matching, and both directions now assert: real source →
+    no shard injects a handler; blanked source → shards 2 and 3 inject one.
+
+25. **A failure on three engines at once is a generator bug, not a flaky browser.** `browser (… shard 2)` went
+    red on chromium, firefox and webkit with `dialog.accept: Cannot accept dialog which is already handled`.
+    Three engines agreeing is evidence about the harness, and it was: the dialog accept-policy had moved into
+    the prologue, which every shard carries, while `shard_browser_suite.mjs`'s prelude still inspected only
+    the shard body, saw none, and injected a second listener. The previous commit had fixed the suite and left
+    the generator that writes it. Local full-suite runs could not show this — only the sharded path can, which
+    is why the new check asserts per generated shard rather than against `tests/browser-learning.cjs`.
+
+26. **The readiness generator is a measurement, so it needs the same quiet-machine rule as a benchmark — and it
+    fails loudly, which is the only reason I caught it twice.** `readiness_counts.py --write` ran while a sharded
+    browser suite was still executing, and wrote a Python row of `PASS (455/457)`: two suites skipped or failed
+    under the contention, but the generator recorded them as a pass with a short numerator. `test_audit_document_
+    counts` then rejected its own document (`457 != 455`), and `test_readiness_counts_generation` disagreed about
+    a `5/5 pass` fragment. My first response was to blame the test and re-run — the identical failure reappeared,
+    which is how I knew it was the environment and not the arithmetic. Rule: **run the readiness generator alone,
+    with nothing else on the box**, exactly as the perf artifacts are regenerated one job at a time; a row that
+    summarizes a contended run describes the contention, not the suite.

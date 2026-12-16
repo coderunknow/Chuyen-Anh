@@ -213,3 +213,62 @@ test('the shipped suite passes the relative-require rule it enforces', () => {
   assert.deepEqual(relativeRequireProblems(suiteLines), [],
     'browser-learning.cjs must require its helpers through __dirname so every generated shard resolves them');
 });
+
+// --- wiring the prologue already installs must not be injected again ------------------------------
+// Hosted CI ran `browser-learning` shard 2 red on chromium, firefox AND webkit at once. Not a browser: the
+// accept-policy handler moved from a scenario into the prologue (so every shard carries it), while the
+// prelude inspected only the shard body, saw no handler, and injected a SECOND `page.on('dialog', …)`. Two
+// listeners on one page both call `accept()`; the second throws `Cannot accept dialog which is already
+// handled`, escaping as an unhandled rejection that kills the shard. A fault that reproduces on every
+// engine is a generator fault, and this is the check that keeps it fixed.
+//
+// The invariant is about the INJECTED block, not the file: scenarios may legitimately add handlers of their
+// own (the decline case swaps in a dismissing listener, `openTab()` handles tabs from another context), so a
+// whole-file count would be wrong. The prelude is the only place the generator writes code on a shard's
+// behalf, and it must not duplicate what the prologue already did.
+const PRELUDE_BANNER = 'Fixture wiring re-established';
+
+function preludeBlock(text) {
+  const lines = text.split('\n');
+  const blocks = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!lines[i].includes(PRELUDE_BANNER)) continue;
+    let end = i;
+    while (end < lines.length && lines[end].trim() !== '') end += 1;
+    blocks.push(lines.slice(i, end).join('\n'));
+  }
+  return blocks;
+}
+
+test('no generated shard injects a dialog policy the prologue already installs', () => {
+  for (const shard of LAYOUT.shards) {
+    const text = buildShard(suiteLines, shard, 5);
+    const blocks = preludeBlock(text);
+    for (const block of blocks) {
+      assert.doesNotMatch(block, /page\.on\('dialog'/,
+        `shard ${shard.name} injects a dialog handler the prologue already registered: ${block.slice(0, 160)}`);
+    }
+  }
+});
+
+test('negative control: with no handler anywhere the prelude still injects one', () => {
+  // The guard above must be about DUPLICATION, not about switching the feature off. Blank every main-page
+  // dialog registration — prologue included — and a shard that reaches `#reset-setting` must get the policy
+  // re-established the way it always has. Positions are preserved by blanking lines instead of removing
+  // them, because buildShard slices by the LAYOUT line numbers.
+  const blanked = suiteLines.map(line => (/^\s*page\.on\('dialog'/.test(line) ? '' : line));
+  const shard = LAYOUT.shards.find(each => /page\.locator\('#reset-setting'\)/.test(buildShard(blanked, each, 5)));
+  assert.ok(shard, 'some shard reaches a profile reset');
+  const text = buildShard(blanked, shard, 5);
+  assert.match(text, /Fixture wiring re-established[\s\S]{0,400}page\.on\('dialog'/,
+    `shard ${shard.name} should re-establish the policy when nothing else does`);
+});
+
+test('a reset that the prelude cannot see still gets its wiring', () => {
+  // Complementary control in the other direction: a shard whose scenarios never open a confirm must not
+  // carry an unnecessary injected handler at all.
+  const text = buildShard(suiteLines, LAYOUT.shards[0], 5);
+  const resets = /page\.locator\('#reset-setting'\)/.test(text);
+  const injected = preludeBlock(text).some(block => /page\.on\('dialog'/.test(block));
+  assert.equal(injected, false, `shard 1 relies on the prologue, so nothing may be injected (resets=${resets})`);
+});

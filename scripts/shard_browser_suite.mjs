@@ -177,13 +177,18 @@ function buildPrelude(shardBody, prologueLines = []) {
   // page both call `accept()`, so the second throws `dialog.accept: Cannot accept dialog which is already
   // handled` as an unhandled rejection that kills the shard. Hosted CI caught it on all three engines at
   // once, which is the signature of a generator bug rather than a flaky browser.
-  const prologueText = prologueLines.join('\n');
+  // Match code, not prose. A comment that quotes `page.on('dialog', ...)` must not read as a registration:
+  // the prologue in browser-learning.cjs carries exactly such a comment, and a string test over the raw text
+  // would let the prelude conclude the shard is already covered when nothing installed anything.
+  const codeLines = lines => lines.filter(line => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n');
+  const prologueText = codeLines(prologueLines);
+  const bodyText = codeLines(shardBody);
   const out = [];
   // `#reset-setting` opens a confirm() dialog. The full suite registers the
   // accept policy once, in the scenario at line {dialogPolicyLine}; a shard that
   // reaches a reset without that scenario must register the same policy.
   // Only emit wiring the shard does *not* establish itself.
-  if (/page\.locator\('#reset-setting'\)/.test(text) && !/page\.on\('dialog'/.test(text)
+  if (/page\.locator\('#reset-setting'\)/.test(text) && !/page\.on\('dialog'/.test(bodyText)
     && !/page\.on\('dialog'/.test(prologueText)) {
     out.push(
       `    // Fixture wiring re-established for this shard: the full suite registers`,
