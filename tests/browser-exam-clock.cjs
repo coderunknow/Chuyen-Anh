@@ -305,6 +305,30 @@ process.on('unhandledRejection', reason => {
       }
     });
     if (toastSeen) console.log(`  note: ${toastSeen} toast(s) still on screen when the audit started`);
+    // Wait for the entrance animation to finish, then fail loudly if it never did.
+    //
+    // WHY THIS IS HERE. axe reports the contrast of what is painted right now. `.content > *` animates
+    // `opacity: 0 -> 1` (`view-in` .18s, `studio-rise` .26s under data-ui="modern"), so for a few frames
+    // the whole subtree really is fainter than the palette. Reproduced in chromium by pausing the running
+    // animations at their midpoint: axe then reports exactly the four colour-contrast nodes the hosted
+    // firefox job reported — `.exam-question-meta` 3.89, `.exam-confidence-badge` 3.91, and two
+    // `.exam-question-instruction` at 3.89 — while the same audit on the settled page is clean. Whether a
+    // sample lands inside that window is a property of engine timing, not of the app, so the harness, not
+    // the palette, is what has to change. Learners with prefers-reduced-motion never see the frame at all:
+    // the stylesheet zeroes animation-duration for them.
+    const settled = await auditPage.waitForFunction(() => {
+      const content = document.getElementById('content');
+      if (!content) return false;
+      const nodes = [content, ...content.children,
+        ...content.querySelectorAll('.exam-question-meta, .exam-confidence-badge, .exam-question-instruction')];
+      if (nodes.some(node => Number(getComputedStyle(node).opacity) < 1)) return false;
+      if (typeof document.getAnimations !== 'function') return true;
+      return document.getAnimations().every(animation => {
+        const timing = animation.effect && animation.effect.getTiming ? animation.effect.getTiming() : {};
+        return animation.playState === 'finished' || timing.iterations === Infinity;
+      });
+    }, null, { timeout: 15000 }).then(() => true, () => false);
+    check(settled, 'the view finished animating in before the audit, so no frame was sampled mid-fade');
     await auditPage.addScriptTag({ path: axePath });
     const axe = await auditPage.evaluate(async () => await window.axe.run(document, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
