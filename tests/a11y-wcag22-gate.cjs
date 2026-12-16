@@ -613,14 +613,25 @@ async function main() {
       // place a 24x24 box can silently shrink, and axe cannot see layout at all.
       const targets = await page.evaluate(() => [...document.querySelectorAll('.vocab-row .speak-btn')].map(button => {
         const box = button.getBoundingClientRect();
-        return { width: Math.round(box.width), height: Math.round(box.height) };
+        // Raw CSS pixels, deliberately unrounded. These values used to be `Math.round`ed here and then
+        // compared against 24 below, so a 23.6 px target read `24 >= 24` and passed the one check whose
+        // job is to notice exactly that. Rounding is a display choice; it must never happen before the
+        // comparison it would satisfy.
+        return { width: box.width, height: box.height };
       }));
-      report.reflow.push({ view: 'search + speaker button', viewport: 320, viewportHeight: searchHeight, ...(await page.evaluate(() => ({
-        scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }))) });
+      const rawMinWidth = targets.length ? Math.min(...targets.map(target => target.width)) : null;
+      const rawMinHeight = targets.length ? Math.min(...targets.map(target => target.height)) : null;
+      report.reflow.push({ view: 'search + speaker button', viewport: 320, viewportHeight: searchHeight,
+        // Recorded so the artifact shows how much margin the pass had, not only that it passed: a target
+        // sitting exactly on a bar is a bar waiting for another engine's font metrics.
+        speakerButtons: targets.length, rawMinWidth, rawMinHeight,
+        marginAboveBar: rawMinHeight === null ? null : Number((rawMinHeight - 24).toFixed(2)),
+        ...(await page.evaluate(() => ({
+          scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }))) });
       assert.ok(targets.length >= 3, `search rows rendered with a speak button: ${targets.length}`);
       for (const target of targets) {
         assert.ok(target.width >= 24 && target.height >= 24,
-          `WCAG 2.5.8 at 320 px: the row speaker button is ${target.width}x${target.height}`);
+          `WCAG 2.5.8 at 320 px: the row speaker button is ${target.width.toFixed(2)}x${target.height.toFixed(2)} CSS px (bar 24)`);
       }
       // The pairing that only the hosted runner noticed: an archived row's muted ink, and the search
       // highlight whose box overlaps the same span. Decided from **computed styles**, not painted
@@ -663,14 +674,23 @@ async function main() {
           if (!ink) continue;
           const bg = opaqueBehind(mark);
           const ownerInk = parse(getComputedStyle(owner).color);
+          const measured = ratio(ink, bg);
+          const inherited = ownerInk ? ratio(ownerInk, bg) : null;
           rows.push({
             owner: `${owner.className.split(' ')[0]}${owner.closest('.vocab-row--archived') ? ' (archived)' : ''}`,
             ink: ink.map(Math.round), background: bg.slice(0, 3).map(Math.round),
-            ratio: Math.round(ratio(ink, bg) * 100) / 100,
+            // `ratio` is the value the assertion below compares, at full precision, and `ratioReported` is
+            // the 2-dp number for readers. These used to be one field: `Math.round(ratio * 100) / 100`
+            // made a true 4.495:1 read as 4.5:1 and *pass* the AA bar it does not clear. Rounding is a
+            // display decision, so it happens after the comparison, never instead of it - the same defect
+            // the touch-target probe two stages later had, found while fixing that one.
+            ratio: measured,
+            ratioReported: Math.round(measured * 100) / 100,
             // Reported, not asserted: what the row would inherit if `mark` ever lost its colour
             // declaration. Kept visible because this is the number the hosted sampler reported.
             ownerInk: ownerInk ? ownerInk.map(Math.round) : null,
-            ownerRatio: ownerInk ? Math.round(ratio(ownerInk, bg) * 100) / 100 : null
+            ownerRatio: inherited,
+            ownerRatioReported: inherited === null ? null : Math.round(inherited * 100) / 100
           });
         }
         return rows;
@@ -688,7 +708,7 @@ async function main() {
       assert.ok(overlays.some(row => row.ownerInk && row.ink.join() !== row.ownerInk.join()),
         'the highlight paints with its own ink rather than the row colour it inherits');
       for (const row of overlays) {
-        assert.ok(row.ratio >= 4.5, `WCAG 1.4.3: ${row.owner} highlight ink ${row.ink} over ${row.background} is ${row.ratio}:1 (needs 4.5:1)`);
+        assert.ok(row.ratio >= 4.5, `WCAG 1.4.3: ${row.owner} highlight ink ${row.ink} over ${row.background} is ${row.ratio.toFixed(2)}:1 (needs 4.5:1)`);
       }
       // The gloss is highlighted by the same rule when the query matches Vietnamese text, which is a
       // different element with a different inherited colour — so it is a different case, and the
@@ -700,7 +720,7 @@ async function main() {
       assert.ok(glossOverlays.some(row => row.owner.includes('vocab-meaning')),
         `a Vietnamese query highlighted the gloss: ${glossOverlays.map(r => r.owner).join(', ')}`);
       for (const row of glossOverlays) {
-        assert.ok(row.ratio >= 4.5, `WCAG 1.4.3 (gloss): ${row.owner} ink ${row.ink} under ${row.background} is ${row.ratio}:1 (needs 4.5:1)`);
+        assert.ok(row.ratio >= 4.5, `WCAG 1.4.3 (gloss): ${row.owner} ink ${row.ink} under ${row.background} is ${row.ratio.toFixed(2)}:1 (needs 4.5:1)`);
       }
       const searchWidths = report.reflow[report.reflow.length - 1];
       assert.ok(searchWidths.scroll <= searchWidths.client,

@@ -1329,6 +1329,10 @@
       "view": "search + speaker button",
       "viewport": 320,
       "viewportHeight": 10593,
+      "speakerButtons": 6,
+      "rawMinWidth": 34,
+      "rawMinHeight": 34,
+      "marginAboveBar": 10,
       "scroll": 320,
       "client": 320
     }
@@ -1353,14 +1357,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-word",
@@ -1375,14 +1381,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         15,
         27,
         51,
         1
       ],
-      "ownerRatio": 11.87
+      "ownerRatio": 11.868285241290538,
+      "ownerRatioReported": 11.87
     },
     {
       "owner": "vocab-word",
@@ -1397,14 +1405,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         15,
         27,
         51,
         1
       ],
-      "ownerRatio": 11.87
+      "ownerRatio": 11.868285241290538,
+      "ownerRatioReported": 11.87
     },
     {
       "owner": "vocab-word (archived)",
@@ -1419,14 +1429,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-word",
@@ -1441,14 +1453,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         15,
         27,
         51,
         1
       ],
-      "ownerRatio": 11.87
+      "ownerRatio": 11.868285241290538,
+      "ownerRatioReported": 11.87
     },
     {
       "owner": "vocab-word",
@@ -1463,14 +1477,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         15,
         27,
         51,
         1
       ],
-      "ownerRatio": 11.87
+      "ownerRatio": 11.868285241290538,
+      "ownerRatioReported": 11.87
     }
   ],
   "positiveControl": {
@@ -7919,7 +7935,7 @@
         },
         {
           "target": ".exam-source-heading",
-          "min": 15.61,
+          "min": 14.4,
           "need": 4.5,
           "text": "Bản chép lưu trữ đầy đủ hiện có (có thể ",
           "fg": [
@@ -7929,16 +7945,16 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
-            231
+            237,
+            232,
+            223
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "footer",
-          "min": 4.93,
+          "min": 5.35,
           "need": 4.5,
           "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
           "fg": [
@@ -7948,9 +7964,9 @@
           ],
           "alpha": 1,
           "bg": [
-            237,
-            232,
-            223
+            246,
+            241,
+            231
           ],
           "pass": true,
           "unmeasured": null
@@ -9723,7 +9739,7 @@
         },
         {
           "target": ".exam-source-heading",
-          "min": 16.1,
+          "min": 14.99,
           "need": 4.5,
           "text": "Bản chép lưu trữ đầy đủ hiện có (có thể ",
           "fg": [
@@ -9733,16 +9749,16 @@
           ],
           "alpha": 1,
           "bg": [
-            19,
-            17,
-            8
+            27,
+            25,
+            16
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "footer",
-          "min": 6.58,
+          "min": 7.07,
           "need": 4.5,
           "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
           "fg": [
@@ -9752,9 +9768,9 @@
           ],
           "alpha": 1,
           "bg": [
-            27,
-            25,
-            16
+            19,
+            17,
+            8
           ],
           "pass": true,
           "unmeasured": null
@@ -14092,14 +14108,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14114,14 +14132,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14136,14 +14156,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14158,14 +14180,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14180,14 +14204,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14202,14 +14228,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14224,14 +14252,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning",
@@ -14246,14 +14276,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14268,14 +14300,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14290,14 +14324,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14312,14 +14348,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning",
@@ -14334,14 +14372,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14356,14 +14396,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14378,14 +14420,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning",
@@ -14400,14 +14444,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14422,14 +14468,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14444,14 +14492,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14466,14 +14516,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14488,14 +14540,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning",
@@ -14510,14 +14564,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14532,14 +14588,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14554,14 +14612,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning",
@@ -14576,14 +14636,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14598,14 +14660,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14620,14 +14684,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14642,14 +14708,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning",
@@ -14664,14 +14732,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14686,14 +14756,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14708,14 +14780,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning",
@@ -14730,14 +14804,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14752,14 +14828,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14774,14 +14852,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14796,14 +14876,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14818,14 +14900,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning",
@@ -14840,14 +14924,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14862,14 +14948,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14884,14 +14972,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14906,14 +14996,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning",
@@ -14928,14 +15020,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14950,14 +15044,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14972,14 +15068,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -14994,14 +15092,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning",
@@ -15016,14 +15116,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -15038,14 +15140,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     },
     {
       "owner": "vocab-meaning",
@@ -15060,14 +15164,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         77,
         91,
         117,
         1
       ],
-      "ownerRatio": 4.74
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -15082,14 +15188,16 @@
         209,
         251
       ],
-      "ratio": 11.87,
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.16
+      "ownerRatio": 8.157839112548306,
+      "ownerRatioReported": 8.16
     }
   ]
 }

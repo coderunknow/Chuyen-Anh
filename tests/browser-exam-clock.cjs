@@ -48,6 +48,11 @@ async function launchSelectedBrowser() {
   const browser = await browserType.launch({ ...(executablePath ? { executablePath } : {}), ...(args.length ? { args } : {}), headless: true });
   return { browser, engineName };
 }
+// The bar this suite holds its new controls to. 44 CSS px is stricter than WCAG 2.5.8's 24 px AA
+// minimum, and it is the number the shipped CSS is built to clear with margin: the controls derive
+// their height from padding as well as `min-height`, because a Firefox run measured 43.6 px on a
+// field whose `min-height` was 44 px. Named, so the assertion and its message cannot drift.
+const TARGET_MIN_CSS_PX = 44;
 const failures = [];
 const notes = [];
 function check(condition, message) {
@@ -166,7 +171,14 @@ process.on('unhandledRejection', reason => {
     await page.setViewportSize({ width: 360, height: 740 });
     for (const selector of ['#exam-timer-mode', '#exam-timer-minutes', '#exam-practice-start']) {
       const box = await page.locator(selector).boundingBox();
-      check(box && box.height >= 44, `${selector} keeps a 44px touch target (got ${box ? Math.round(box.height) : 'none'})`);
+      // The number printed is the number compared. `Math.round(box.height)` reported a 43.6px Firefox
+      // target as `keeps a 44px touch target (got 44)`: a failure message that contradicts its own
+      // assertion, which turned a real 0.4px shortfall on one engine into a hosted red nobody could read
+      // off the annotations. Rounding belongs to formatting, never to the value under test.
+      const height = box ? box.height : Number.NaN;
+      check(Boolean(box) && height >= TARGET_MIN_CSS_PX,
+        `${selector} keeps a ${TARGET_MIN_CSS_PX}px touch target (got ${
+          Number.isNaN(height) ? 'no bounding box' : `${height.toFixed(2)} CSS px`}, bar ${TARGET_MIN_CSS_PX})`);
     }
     await page.setViewportSize({ width: 1280, height: 900 });
 

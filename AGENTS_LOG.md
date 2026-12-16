@@ -3579,3 +3579,37 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     summary computes both sides of a ratio from the same measurement, "nothing failed" and "nothing was
     measured" become indistinguishable — derive the denominator from declarations, and gate the success word on
     having reached it.**
+
+28. **A failure message that rounds the value it is failing on is unreadable, and the same habit inside a
+    gate can turn a fail into a pass.** Hosted `browser (firefox shard 5)` went red with one useful
+    annotation: `#exam-timer-minutes keeps a 44px touch target (got 44)`. The assertion compared the raw
+    box (`box.height >= 44`) and failed, so the raw height was somewhere in `[43.5, 44)`; the *message*
+    rounded it and printed `44`. Job logs come back here as annotations and 0-byte downloads, so that
+    contradiction is the entire diagnosis — a reader cannot tell whether the target is 43.6 px or the
+    assertion is broken. Hunting the line found two worse copies in the WCAG gate, where the rounding was
+    not in the message but in the value being compared: `return { width: Math.round(box.width), height:
+    Math.round(box.height) }` fed `assert.ok(target.width >= 24 …)`, so a 23.6 px target reads 24 and
+    **passes** WCAG 2.5.8; and `ratio: Math.round(ratio(ink, bg) * 100) / 100` fed `assert.ok(row.ratio >=
+    4.5 …)`, so a true 4.495:1 reads 4.5:1 and passes 1.4.3 — in the file that had already been rewritten
+    once because a highlight measured 4.46:1. Both now compare raw and round only when formatting for a
+    human, and the reflow artifact records the margin it passed by (`rawMinHeight: 34`, `marginAboveBar:
+    10` on chromium; the darkest highlight pair is `11.8683:1`), because a target sitting exactly on a bar
+    is a bar waiting for another engine's font metrics. The CSS was fixed the same way the evidence
+    suggests rather than the way that is easiest to write: `min-height: 44px` was already present and
+    Firefox under-rendered it for a single-line `input[type=number]`, so the height now comes from
+    `padding: 0.8rem 0.6rem` (~46 px of content+padding+border) instead of relying on a property one UA
+    treats as advisory. The general rule: **rounding is a display decision. It happens after the
+    comparison, to the number printed for a person — never to the number compared, and never to both.**
+    Pinned by `tests/harness-report-fidelity.test.mjs` (6 cases): it scans the repository's own harnesses
+    for a measurement that is both rounded and compared, with fixtures reproducing the two historical
+    shapes so the scanner cannot silently stop matching, plus a negative control that fails the suite when
+    such a line is added (`tests/zz-rounding-control.cjs`, created, observed to fail test 6, deleted).
+29. **A test file no workflow names is coverage that does not exist.** Wiring the suite above meant
+    adding it to `ci.yml`; doing that prompted the question "would anything notice if I hadn't?" — no.
+    Same class as the manifest artifact that was bound, checked green, and refreshed by no workflow.
+    `tests/test_ci_workflow_integrity.py` now has `SuiteRunCoverageTests`, which lists every
+    `tests/*.test.{js,mjs,cjs}` (83 today, asserted `>= 80` so a broken scan cannot pass vacuously) and
+    requires each to appear as a literal `tests/<name>` in some workflow, with a negative control that a
+    missing suite is reported by name. The check is textual because this file must run on an interpreter
+    with no third-party packages — the same constraint that keeps the workflow parsing line-based instead
+    of importing PyYAML.
