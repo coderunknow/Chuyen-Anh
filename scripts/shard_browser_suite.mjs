@@ -48,15 +48,15 @@ export const LAYOUT = {
   // init script (lines 133-148). Every shard needs both: a page that has loaded
   // the app, and a device profile whose study filter does not hide the legacy
   // ids the suite drives. They are setup, not scenarios, so they run per shard.
-  prologueEnd: 177,
+  prologueEnd: 186,
   // Lines 149-229 are the homepage + timed-practice scenarios, which happen to
   // sit before the helper block; 230 is the blank separator line. The helper
   // declarations themselves are 231-292. Those leading scenarios belong to
   // shard 1, and crucially they still run *first*, because a shard is emitted as
   // prologue -> leading scenarios -> helpers -> its own scenarios. Scenario order
   // inside a shard is therefore the same order as the full suite.
-  helpersStart: 260,
-  helpersEnd: 344,        // key/read/seed/next/.../startQuizFromIntroduction
+  helpersStart: 269,
+  helpersEnd: 376,        // key/read/seed/next/gradeCurrentCard/.../startQuizFromIntroduction
   // The five scenario ranges include each phase marker with the scenario it
   // names: search/favorite (984-985), blank spelling (1578-1579), RC2
   // remediation (2372-2373), and the WCAG axe block (2950-2951). The leading
@@ -73,26 +73,32 @@ export const LAYOUT = {
   //   2372-2949 9.4 + 44.6 + 35.6   ≈ 101s before the capture-helper refactor
   //   2950-3438 75.8 + 34.7         ≈ 121s before the capture-helper refactor
   shards: [
-    { name: '1', start: 345, end: 1012 },
-    { name: '2', start: 1013, end: 1606 },
-    { name: '3', start: 1607, end: 2400 },
-    { name: '4', start: 2401, end: 2984 },
-    { name: '5', start: 2985, end: 3515 }
+    { name: '1', start: 377, end: 1044 },
+    { name: '2', start: 1045, end: 1650 },
+    { name: '3', start: 1651, end: 2497 },
+    { name: '4', start: 2498, end: 3089 },
+    { name: '5', start: 3090, end: 3620 }
   ],
   // Scenarios that run before the helper declarations and need no helpers.
-  leading: { start: 178, end: 258 },
+  leading: { start: 187, end: 267 },
   // Blank structural separators: counted by the partition, never emitted.
   separators: [
     { name: 'main/prologue separator', line: 142 },
-    { name: 'helper separator', line: 259 }
+    { name: 'helper separator', line: 268 }
   ],
   // Fixture wiring established in earlier scenarios is restored by the prelude
   // in later shards, so they do not depend on another shard's execution.
-  dialogPolicyLine: 1057,   // page.on('dialog', …accept()) installed by the reset scenario
-  backupExport: { download: 1071, bytes: 1073 },  // activeBackup = the app's own export
-  phaseReportLine: 3513,  // full-suite diagnostics call; generated shards report their own phase timings
-  errorAssertLine: 3512,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
-  mainCloseStart: 3516    // `} catch (error) {` ... end of file
+  // Moved out of the reset scenario and into the prologue, and the reason is the lesson: when a
+  // scenario registered the handler, every later scenario that needed it depended on the reset scenario
+  // having run FIRST -- which sharding silently breaks, because a shard starts mid-file. CI proved it
+  // when the backup-import confirmation landed: two shards failed on three engines because Playwright
+  // defaults to DISMISSING a confirm, so the import was cancelled by an automation default rather than
+  // by the learner. Registration now happens at page creation, so it is present in every shard.
+  dialogPolicyLine: 167,   // page-level page.on('dialog', …accept()) in the prologue
+  backupExport: { download: 1107, bytes: 1109 },  // activeBackup = the app's own export
+  phaseReportLine: 3618,  // full-suite diagnostics call; generated shards report their own phase timings
+  errorAssertLine: 3617,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
+  mainCloseStart: 3621    // `} catch (error) {` ... end of file
 };
 
 // A `require('./helper.cjs')` inside the suite resolves against the directory of the *file being

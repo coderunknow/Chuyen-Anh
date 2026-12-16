@@ -1,8 +1,8 @@
 {
   "protocolVersion": 1,
-  "generatedAt": "2026-12-16T06:32:34.434Z",
+  "generatedAt": "2026-12-16T11:14:12.892Z",
   "trees": {
-    "before": "/tmp/base-tree",
+    "before": "/tmp/ab-base-tree",
     "after": "."
   },
   "data": "/home/user/Chuyen-Anh/data/vocabulary.json",
@@ -23,31 +23,31 @@
   },
   "before": {
     "n": 15,
-    "medianMs": 15.03,
-    "meanMs": 15.73,
-    "sdMs": 1.76,
-    "p95Ms": 18.23,
-    "minMs": 13.41,
-    "maxMs": 19.64,
+    "medianMs": 13.74,
+    "meanMs": 14.48,
+    "sdMs": 1.83,
+    "p95Ms": 17.09,
+    "minMs": 11.26,
+    "maxMs": 17.16,
     "ci95Ms": [
-      13.91,
-      16.15
+      12.58,
+      14.9
     ]
   },
   "after": {
     "n": 15,
-    "medianMs": 16.25,
-    "meanMs": 16,
-    "sdMs": 1.02,
-    "p95Ms": 17.12,
-    "minMs": 14.04,
-    "maxMs": 17.85,
+    "medianMs": 13.87,
+    "meanMs": 14.42,
+    "sdMs": 1.45,
+    "p95Ms": 16.87,
+    "minMs": 11.93,
+    "maxMs": 17.17,
     "ci95Ms": [
-      15.61,
-      16.9
+      12.95,
+      14.79
     ]
   },
-  "medianShiftPct": 8.1,
+  "medianShiftPct": 0.9,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise"
 }

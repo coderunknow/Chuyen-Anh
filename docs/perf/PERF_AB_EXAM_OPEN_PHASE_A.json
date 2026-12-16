@@ -1,22 +1,22 @@
 {
   "files": {
-    "before": "/tmp/base-index.html",
+    "before": "/tmp/ab-base-index.html",
     "after": "index.html"
   },
   "samplesPerSide": 31,
   "method": "one measurement per child process (cold V8 each time, --expose-gc), builds alternated sample by sample from a seeded coin; each sample extracts the exam block, JSON.parses it, then runs the build's own exam loader and reports what it retains",
   "stages": {
     "extractMs": {
-      "before": 56.81,
-      "after": 56.4
+      "before": 47.95,
+      "after": 49.11
     },
     "parseMs": {
-      "before": 0.41,
-      "after": 0.4
+      "before": 0.32,
+      "after": 0.32
     },
     "validateMs": {
-      "before": 2.39,
-      "after": 2.49
+      "before": 2.07,
+      "after": 2.03
     }
   },
   "payload": {
@@ -26,36 +26,36 @@
     "recordsAfter": 106,
     "tierBefore": "catalogue",
     "tierAfter": "catalogue",
-    "retainedMbBefore": 36.9,
-    "retainedMbAfter": 33.6
+    "retainedMbBefore": 33.6,
+    "retainedMbAfter": 33.8
   },
   "before": {
     "n": 31,
-    "medianMs": 59.62,
-    "meanMs": 62.33,
-    "sdMs": 6.96,
-    "p95Ms": 82.74,
-    "minMs": 56.41,
-    "maxMs": 85.89,
+    "medianMs": 50.35,
+    "meanMs": 51.26,
+    "sdMs": 3.68,
+    "p95Ms": 60.89,
+    "minMs": 45,
+    "maxMs": 62.37,
     "ci95Ms": [
-      56.56,
-      62.69
+      48.73,
+      51.98
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 59.37,
-    "meanMs": 61.58,
-    "sdMs": 5.27,
-    "p95Ms": 71.92,
-    "minMs": 56.29,
-    "maxMs": 74.5,
+    "medianMs": 51.44,
+    "meanMs": 51.69,
+    "sdMs": 2.77,
+    "p95Ms": 57.28,
+    "minMs": 45.16,
+    "maxMs": 57.54,
     "ci95Ms": [
-      57.05,
-      61.69
+      50.22,
+      52.67
     ]
   },
-  "medianShiftPct": -0.42,
+  "medianShiftPct": 2.16,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "opening the exam tab: exam-block extraction, JSON.parse, and the archive load the list awaits; no browser, no network, no layout",
