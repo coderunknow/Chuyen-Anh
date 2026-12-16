@@ -14,6 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LATEST_STABLE_VERSION, LATEST_PREVIEW_VERSION } from '../src/app/core/constants.js';
 
@@ -488,10 +489,13 @@ test('version channel: the way to the other build is a relative link, never a re
     container.innerHTML.indexOf('</dl>', container.innerHTML.indexOf('id="channel-versions"')) + 5
   );
   assert.ok(row, 'the version list renders');
-  const links = [...rowHtml.matchAll(/<a href="([^"]+)">/g)].map(match => match[1]);
+  const anchors = [...rowHtml.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)</g)];
+  const links = anchors.map(match => match[1]);
   assert.equal(links.length, 1, `exactly one channel link, the other channel is this build: ${links.join(', ')}`);
   assert.ok(!/^[a-z]+:/i.test(links[0]) && !links[0].startsWith('/'), `the channel link must stay relative: ${links[0]}`);
   assert.ok(!/https?:\/\//.test(rowHtml), 'the row renders no remote reference at all');
+  assert.equal(anchors.length, links.length, 'every channel anchor is labelled with text, not an icon');
+  assert.ok(anchors[0][2].trim().length > 8, 'the anchor says what it does in words the learner can read');
 });
 
 test('version channel: a rejected value leaves the stored channel and the select unchanged', () => {
@@ -540,7 +544,10 @@ test('flagged words: the archived pill explains itself in the interface language
   // translates title attributes, so an English learner would otherwise see a Vietnamese
   // tooltip on an English page ("Archived" in English, its explanation in Vietnamese).
   const { container } = render({ state: { flagged: new Set([ARCHIVED_ID]) } });
-  const title = /title="([^"]*)"/.exec(container.innerHTML);
+  // Scoped to the pill: scanning the whole page for the first title="" would latch on to any
+  // control that later gains a tooltip, and this assertion would fail for a reason it does not test.
+  const pill = container.innerHTML.slice(container.innerHTML.indexOf('flagged-row'));
+  const title = /title="([^"]*)"/.exec(pill);
   assert.ok(title, 'the archived pill carries a title');
   const english = translateUiText(title[1], 'en');
   assert.notEqual(english, title[1],
@@ -844,4 +851,132 @@ test('diagnostics clear: clears the log, re-renders and confirms', () => {
   assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#telemetry-clear'],
     'the clear button keeps focus while the list it emptied is redrawn');
   assert.ok(callsNamed(calls, 'toast').some(c => c[1] === 'Đã xóa nhật ký chẩn đoán.'));
+});
+
+// ------------------------------------------------------------------------------------------------
+// Converting between release channels from the interface (the "switch build" control).
+//
+// The channel select only records an intention; the only thing that can change which build a learner
+// is running is a navigation to the other build's document. So the row must offer that navigation as a
+// real anchor (it has to survive JavaScript being off, and middle-click has to keep working), and the
+// click handler must be able to refuse the one case where navigating would show a browser error page:
+// offline, with that build never opened on this device.
+
+async function withBrowserGlobals(overrides, run) {
+  // The handlers read location/navigator/caches at click time, not at render time, so the globals have
+  // to stay installed across the whole scenario. Whatever `run` returns is awaited before restoring.
+  const names = Object.keys(overrides);
+  const saved = names.map(name => ({ name, descriptor: Object.getOwnPropertyDescriptor(globalThis, name) }));
+  try {
+    for (const name of names) {
+      Object.defineProperty(globalThis, name, { value: overrides[name], configurable: true, writable: true });
+    }
+    return await run();
+  } finally {
+    for (const { name, descriptor } of saved) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  }
+}
+
+const ROOT_LOCATION = {
+  pathname: '/Chuyen-Anh/',
+  href: 'https://example.invalid/Chuyen-Anh/',
+  assign(href) { this.assigned.push(href); },
+  assigned: [],
+};
+
+test('version channel: the other channel is offered as an anchor, the current one as a statement', () => {
+  return withBrowserGlobals({ location: { ...ROOT_LOCATION } }, () => {
+    const { container } = render({ state: { prefs: { channel: 'stable' } } });
+    const switches = container.querySelectorAll('[data-channel-switch]');
+    assert.equal(switches.length, 1, 'exactly one switch control: this page already IS the other channel');
+    assert.equal(switches[0].attrs['data-channel-switch'], 'preview');
+    assert.equal(switches[0].attrs.href, 'preview/', 'the href is the relative path the model derives');
+    assert.equal(switches[0].tag, 'a', 'a link, not a button: no-JS and middle-click must both work');
+    assert.match(switches[0].attrs.class, /btn/, 'it reads as a control, not as inline prose');
+    const html = container.innerHTML;
+    assert.match(html, /&#7891;ang ch|\u01b0|\u00e0ng ch|đang chạy trên thiết bị này/,
+      'the stable row states that it is the running build');
+    assert.ok(!/data-channel-switch="stable"/.test(html), 'no switch is offered for the channel already serving');
+    assert.ok(container.querySelector('#channel-setting'), 'the preference select is still there, and separate');
+  });
+});
+
+test('version channel: clicking the switch online lets the anchor navigate, and says nothing', () => {
+  return withBrowserGlobals({ location: { ...ROOT_LOCATION }, navigator: { onLine: true }, caches: { match: () => Promise.resolve(null) } }, () => {
+    const { container, calls } = render({ state: { prefs: { channel: 'stable' } } });
+    let prevented = false;
+    container.querySelectorAll('[data-channel-switch]')[0].dispatch('click', {
+      preventDefault: () => { prevented = true; },
+    });
+    assert.equal(prevented, false, 'online, the click is left to the anchor — intercepting it breaks middle-click');
+    assert.deepEqual(callsNamed(calls, 'toast'), [], 'a navigation that is about to happen needs no toast');
+  });
+});
+
+test('version channel: offline with the other build never opened, the switch refuses and explains', () => {
+  return withBrowserGlobals({ location: { ...ROOT_LOCATION, assigned: [] }, navigator: { onLine: false }, caches: { match: () => Promise.resolve(undefined) } }, () => {
+    const { container, calls } = render({ state: { prefs: { channel: 'preview' } } });
+    let prevented = false;
+    container.querySelectorAll('[data-channel-switch]')[0].dispatch('click', {
+      preventDefault: () => { prevented = true; },
+    });
+    return new Promise(resolve => setImmediate(() => {
+      assert.equal(prevented, true, 'the navigation is stopped before it can show a browser error page');
+      assert.deepEqual(callsNamed(calls, 'toast').map(entry => entry[1]),
+        ['Bản kia chưa được tải về máy, và bạn đang offline.'], 'the refusal names the reason');
+      assert.deepEqual(globalThis.location.assigned, [], 'nothing was navigated to');
+      resolve();
+    }));
+  });
+});
+
+test('version channel: offline but cached, the switch goes ahead', () => {
+  return withBrowserGlobals({ location: { ...ROOT_LOCATION, assigned: [] }, navigator: { onLine: false }, caches: { match: () => Promise.resolve({ ok: true }) } }, () => {
+    const { container, calls } = render({ state: { prefs: { channel: 'preview' } } });
+    container.querySelectorAll('[data-channel-switch]')[0].dispatch('click', { preventDefault() {} });
+    return new Promise(resolve => setImmediate(() => {
+      assert.deepEqual(globalThis.location.assigned, ['preview/'], 'a cached target is reachable offline, so it is used');
+      assert.deepEqual(callsNamed(calls, 'toast'), [], 'a successful switch needs no warning');
+      resolve();
+    }));
+  });
+});
+
+test('version channel: an unreachable caches API does not throw on the way to a refusal', () => {
+  return withBrowserGlobals({
+    location: { ...ROOT_LOCATION, assigned: [] },
+    navigator: { onLine: false },
+    caches: { match: () => { throw new Error('storage blocked'); } },
+  }, () => {
+    const { container, calls } = render({ state: { prefs: { channel: 'preview' } } });
+    container.querySelectorAll('[data-channel-switch]')[0].dispatch('click', { preventDefault() {} });
+    return new Promise(resolve => setImmediate(() => {
+      assert.deepEqual(globalThis.location.assigned, [], 'a throwing cache probe is treated as "not available"');
+      assert.equal(callsNamed(calls, 'toast').length, 1, 'and the learner is told rather than left on a dead link');
+      resolve();
+    }));
+  });
+});
+
+test('version channel: the intent select says what it records, not a switch it did not perform', () => {
+  // 'Đã chuyển kênh phiên bản' — 'version channel switched' — described an action the select does not
+  // take: choosing a channel stores an intention and leaves the running build exactly where it was.
+  const source = readFileSync(path.join(here, '..', 'src', 'app', 'app', 'settings-view.js'), 'utf8');
+  assert.ok(!source.includes("actions.toast('Đã chuyển kênh phiên bản.'"), 'the misleading toast wording is retired');
+  assert.match(source, /actions\.toast\('Đã ghi nhớ kênh bạn theo dõi\.', 'success'\)/);
+  return withBrowserGlobals({ location: { ...ROOT_LOCATION } }, () => {
+    const { container, actions, calls } = render({ state: { prefs: { channel: 'stable' } } });
+    actions.setVersionChannel = () => true;
+    container.querySelector('#channel-setting').dispatch('change', { target: { value: 'preview' } });
+    assert.deepEqual(callsNamed(calls, 'toast').map(entry => entry[1]), ['Đã ghi nhớ kênh bạn theo dõi.'],
+      'the toast states the thing that actually changed: an intention was recorded');
+    // Rendering is what shows the mismatch, so re-render with the stored intention to check the wording
+    // a learner sees after choosing the channel that is not running.
+    const again = render({ state: { prefs: { channel: 'preview' } } });
+    assert.match(again.container.innerHTML, /Bạn đã chọn theo dõi một kênh khác với kênh đang chạy/,
+      'and the row says out loud that the chosen channel is not the running one');
+  });
 });

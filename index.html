@@ -3296,12 +3296,16 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Đáp án của bạn khớp một cách diễn đạt khác đã được chấp nhận cho từ này.': 'Your answer matches another accepted wording recorded for this word.',
   'Đã đánh dấu từ khó.': 'Marked as a hard word.',
   'Đã bỏ đánh dấu từ khó.': 'Hard-word mark removed.',
-  'Đã chuyển kênh phiên bản.': 'Version channel switched.',
+  'Đã ghi nhớ kênh bạn theo dõi.': 'Remembered which channel you follow.',
   'Kênh phiên bản': 'Version channel',
   'Chọn kênh bạn muốn theo. Đây là thông tin: chọn kênh không đổi dữ liệu, không đổi lịch ôn, và không tải gì từ mạng.': 'Pick the channel you want to follow. This is informational: switching changes no data, no review schedule, and downloads nothing.',
   'đang chạy trên thiết bị này': 'is the build running on this device',
-  'Mở bản ổn định': 'Open the stable build',
-  'Mở bản xem trước': 'Open the preview build',
+  'Chuyển về bản ổn định': 'Switch to the stable build',
+  'Chuyển sang bản xem trước': 'Switch to the preview build',
+  'Bạn đã chọn theo dõi một kênh khác với kênh đang chạy.': 'The channel you chose to follow is not the one running now.',
+  'Bạn đang ở bản này rồi.': 'You are already on this build.',
+  'Kênh không hợp lệ.': 'Unknown release channel.',
+  'Bản kia chưa được tải về máy, và bạn đang offline.': 'That build has not been downloaded to this device, and you are offline.',
   'Hai bản chạy trên cùng một miền nên dùng chung bộ nhớ tiến độ trên thiết bị này.': 'Both builds run on the same origin, so they share the saved progress on this device.',
   'Bạn đang ở thư mục bản xem trước.': 'You are in the preview directory of the site.',
   'Bạn đang ở bản gốc của trang.': 'You are on the site root (the stable build).',
@@ -16343,6 +16347,46 @@ export function channelInfo(pathname = '') {
 
 
 
+export function otherChannelId(channel) {
+  if (channel === 'stable') return 'preview';
+  return 'stable';          
+}
+
+
+
+
+
+
+
+
+
+
+
+
+export function planChannelSwitch({ pathname = '', target = '', online = true, hasCachedTarget = null } = {}) {
+  const info = channelInfo(pathname);
+  if (!VERSION_CHANNELS.includes(target)) return { ok: false, reason: 'unknown-channel', info };
+  const entry = info.channels[target];
+  if (info.serving === target) return { ok: false, reason: 'already-here', href: entry.href, target, info };
+  if (online === false && hasCachedTarget === false) {
+    return { ok: false, reason: 'offline-uncached', href: entry.href, target, info };
+  }
+  return {
+    ok: true,
+    href: entry.href,
+    target,
+    info,
+    
+    
+    uncertain: online === false && hasCachedTarget === null,
+  };
+}
+
+
+
+
+
+
 
 
 
@@ -16410,15 +16454,20 @@ export function createSettingsView({ live, data, format, actions }) {
     const info = channelInfo(typeof location === 'undefined' ? '' : location.pathname);
     const row = (label, entry) => {
       const version = `<code class=\"code\">${escapeHtml(entry.version)}</code>`;
-      const tail = entry.isThisBuild
+      
+      
+      
+      
+      const switching = info.serving !== entry.id;
+      const tail = !switching
         ? ` · ${translateUiText('đang chạy trên thiết bị này', language)}`
-        : ` · <a href=\"${escapeHtml(entry.href)}\">${translateUiText(label === 'Xem trước' ? 'Mở bản xem trước' : 'Mở bản ổn định', language)}</a>`;
+        : ` · <a class=\"btn btn-small channel-switch\" href=\"${escapeHtml(entry.href)}\" data-channel-switch=\"${escapeHtml(entry.id)}\">${translateUiText(label === 'Xem trước' ? 'Chuyển sang bản xem trước' : 'Chuyển về bản ổn định', language)}</a>`;
       return `<div><dt>${translateUiText(label, language)}</dt><dd>${version}${tail}</dd></div>`;
     };
     const servingNote = info.serving === 'preview'
       ? translateUiText('Bạn đang ở thư mục bản xem trước.', language)
       : translateUiText('Bạn đang ở bản gốc của trang.', language);
-    return `<div class="setting-row"><div><b id="channel-label">${translateUiText('Kênh phiên bản', language)}</b><small id="channel-help">${translateUiText('Chọn kênh bạn muốn theo. Đây là thông tin: chọn kênh không đổi dữ liệu, không đổi lịch ôn, và không tải gì từ mạng.', language)}</small></div><select class="setting-select" id="channel-setting" aria-labelledby="channel-label" aria-describedby="channel-help channel-versions-help" style="width:150px;max-width:45%"><option value="stable" ${channel === 'stable' ? 'selected' : ''}>${translateUiText('Ổn định', language)}</option><option value="preview" ${channel === 'preview' ? 'selected' : ''}>${translateUiText('Xem trước', language)}</option></select><dl class="channel-versions" id="channel-versions">${row('Ổn định', info.channels.stable)}${row('Xem trước', info.channels.preview)}</dl><small id="channel-versions-help">${translateUiText('Hai bản chạy trên cùng một miền nên dùng chung bộ nhớ tiến độ trên thiết bị này.', language)} ${servingNote}</small></div>`;
+    return `<div class="setting-row"><div><b id="channel-label">${translateUiText('Kênh phiên bản', language)}</b><small id="channel-help">${translateUiText('Chọn kênh bạn muốn theo. Đây là thông tin: chọn kênh không đổi dữ liệu, không đổi lịch ôn, và không tải gì từ mạng.', language)}</small></div><select class="setting-select" id="channel-setting" aria-labelledby="channel-label" aria-describedby="channel-help channel-versions-help" style="width:150px;max-width:45%"><option value="stable" ${channel === 'stable' ? 'selected' : ''}>${translateUiText('Ổn định', language)}</option><option value="preview" ${channel === 'preview' ? 'selected' : ''}>${translateUiText('Xem trước', language)}</option></select><dl class="channel-versions" id="channel-versions">${row('Ổn định', info.channels.stable)}${row('Xem trước', info.channels.preview)}</dl><small id="channel-versions-help">${translateUiText('Hai bản chạy trên cùng một miền nên dùng chung bộ nhớ tiến độ trên thiết bị này.', language)} ${servingNote} ${channel !== info.serving ? translateUiText('Bạn đã chọn theo dõi một kênh khác với kênh đang chạy.', language) : ''}</small></div>`;
   }
   function renderSettings(container) {
     const flagged = live.flagged;
@@ -16569,8 +16618,49 @@ export function createSettingsView({ live, data, format, actions }) {
         return;
       }
       actions.rerenderKeepingFocus('#channel-setting');
-      actions.toast('Đã chuyển kênh phiên bản.', 'success');
+      
+      
+      
+      actions.toast('Đã ghi nhớ kênh bạn theo dõi.', 'success');
     });
+    
+    
+    
+    
+    for (const anchor of container.querySelectorAll('[data-channel-switch]')) {
+      anchor.addEventListener('click', event => {
+        const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+        const plan = planChannelSwitch({
+          pathname: typeof location === 'undefined' ? '' : location.pathname,
+          target: anchor.getAttribute('data-channel-switch') || '',
+          online,
+        });
+        if (plan.ok && online) return;                  
+        event.preventDefault();
+        if (plan.reason === 'already-here') {
+          actions.toast(translateUiText('Bạn đang ở bản này rồi.', live.language), 'info');
+          return;
+        }
+        if (!plan.ok) {
+          actions.toast(translateUiText('Kênh không hợp lệ.', live.language), 'warning');
+          return;
+        }
+        let targetProbe;
+        try {
+          targetProbe = (typeof caches !== 'undefined' && caches && typeof caches.match === 'function')
+            ? caches.match(new URL(plan.href, location.href).href)
+            : Promise.resolve(null);
+        } catch {
+          targetProbe = Promise.resolve(null);
+        }
+        const refuse = () => actions.toast(
+          translateUiText('Bản kia chưa được tải về máy, và bạn đang offline.', live.language), 'warning');
+        targetProbe.then(cached => {
+          if (cached) { location.assign(plan.href); return; }
+          refuse();
+        }, refuse);
+      });
+    }
     container.querySelector('#export-setting').addEventListener('click', () => actions.exportDownload());
     container.querySelector('#import-setting').addEventListener('change', event => actions.importFile(event));
     

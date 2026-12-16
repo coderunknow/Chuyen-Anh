@@ -61,3 +61,43 @@ export function channelInfo(pathname = '') {
   };
   return { thisBuild: APP_VERSION, serving: servingChannel(pathname), channels: { stable, preview } };
 }
+
+/**
+ * The channel a learner would arrive at if they switched away from `channel`. An unknown value resolves
+ * to `stable` rather than to `preview`: sending someone to the tested-but-not-shipped build because a
+ * stored preference was corrupt is the wrong direction to guess in.
+ */
+export function otherChannelId(channel) {
+  if (channel === 'stable') return 'preview';
+  return 'stable';          // 'preview' maps back to stable; anything unknown stays on stable
+}
+
+/**
+ * Decide what "convert to the other channel" means for the page the learner is looking at.
+ *
+ * Pure on purpose: the browser-side facts (is the network up, is the other channel's document
+ * already in a cache) are passed in, so the rule is testable without a browser and the view cannot
+ * invent a navigation of its own. `href` stays relative for the same reason `channelInfo` keeps it
+ * relative — this file must describe the other build without assuming a hostname.
+ *
+ * `hasCachedTarget` is tri-state: `null` means "nobody looked", which is NOT evidence that the
+ * target is missing. Only an explicit `false` while offline refuses the switch.
+ */
+export function planChannelSwitch({ pathname = '', target = '', online = true, hasCachedTarget = null } = {}) {
+  const info = channelInfo(pathname);
+  if (!VERSION_CHANNELS.includes(target)) return { ok: false, reason: 'unknown-channel', info };
+  const entry = info.channels[target];
+  if (info.serving === target) return { ok: false, reason: 'already-here', href: entry.href, target, info };
+  if (online === false && hasCachedTarget === false) {
+    return { ok: false, reason: 'offline-uncached', href: entry.href, target, info };
+  }
+  return {
+    ok: true,
+    href: entry.href,
+    target,
+    info,
+    // `true` when the target's offline availability was never checked: the view may navigate, but it
+    // must not claim the other build is ready offline.
+    uncertain: online === false && hasCachedTarget === null,
+  };
+}

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_VERSION, LATEST_STABLE_VERSION, LATEST_PREVIEW_VERSION, PREVIEW_DIRECTORY } from '../src/app/core/constants.js';
-import { channelInfo, directoryOf, isPreviewLocation, servingChannel, VERSION_CHANNELS } from '../src/app/core/release-channels.js';
+import { channelInfo, directoryOf, isPreviewLocation, otherChannelId, planChannelSwitch, servingChannel, VERSION_CHANNELS } from '../src/app/core/release-channels.js';
 import { declaredVersion, pageVersion } from './helpers/release_version.cjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -84,9 +84,50 @@ test('every channel href is relative and reachable from the current directory', 
 
 test('settings-view renders the channel row from the shared model, not a typed literal', () => {
   const source = readFileSync(path.join(ROOT, 'src/app/app/settings-view.js'), 'utf8');
-  assert.match(source, /import \{ channelInfo \} from '\.\.\/core\/release-channels\.js';/);
+  assert.match(source, /import \{ channelInfo, planChannelSwitch \} from '\.\.\/core\/release-channels\.js';/,
+    'the view must take both the channel table and the switch decision from the shared model');
   assert.match(source, /id="channel-versions"/);
   assert.match(source, /aria-describedby="channel-help channel-versions-help"/);
   assert.ok(!source.includes("'v1.0.0'") && !source.includes('`v1.0.0`'),
     'settings-view must read the stable version from constants, never type it');
+});
+
+// The interface control that "converts" between channels is only allowed to navigate when the move can
+// actually land. These cases pin the decision table the view asks, because a switch that sends an offline
+// learner to a build that has never been cached produces a browser error page, not a different version.
+test('planChannelSwitch: the move is a relative navigation, and it is refused when it cannot land', () => {
+  const fromRoot = planChannelSwitch({ pathname: '/Chuyen-Anh/', target: 'preview', online: true });
+  assert.equal(fromRoot.ok, true);
+  assert.equal(fromRoot.href, 'preview/', 'the target path stays relative');
+  assert.equal(fromRoot.uncertain, false, 'online, so nothing about the cache matters');
+
+  const fromPreview = planChannelSwitch({ pathname: '/Chuyen-Anh/preview/', target: 'stable', online: true });
+  assert.equal(fromPreview.ok, true);
+  assert.equal(fromPreview.href, '../', 'from the preview directory, stable is one level up');
+
+  // The channel this page already serves cannot be "switched to": a button for it would be a lie.
+  assert.equal(planChannelSwitch({ pathname: '/Chuyen-Anh/', target: 'stable' }).reason, 'already-here');
+  assert.equal(planChannelSwitch({ pathname: '/Chuyen-Anh/preview/', target: 'preview' }).reason, 'already-here');
+  assert.equal(planChannelSwitch({ pathname: '/Chuyen-Anh/', target: 'beta' }).reason, 'unknown-channel');
+  assert.equal(planChannelSwitch({ pathname: '/Chuyen-Anh/', target: '' }).reason, 'unknown-channel');
+
+  // Offline is where the refusal earns its keep. `hasCachedTarget: null` means nobody looked, which is
+  // NOT evidence of absence: the view may still navigate, but it is told the answer is uncertain.
+  assert.equal(planChannelSwitch({ pathname: '/Chuyen-Anh/', target: 'preview', online: false, hasCachedTarget: false }).reason,
+    'offline-uncached');
+  assert.equal(planChannelSwitch({ pathname: '/Chuyen-Anh/', target: 'preview', online: false, hasCachedTarget: true }).ok, true);
+  const unchecked = planChannelSwitch({ pathname: '/Chuyen-Anh/', target: 'preview', online: false });
+  assert.equal(unchecked.ok, true);
+  assert.equal(unchecked.uncertain, true, 'an unchecked cache must be reported as uncertain, not as ready');
+
+  for (const target of VERSION_CHANNELS) {
+    const plan = planChannelSwitch({ pathname: '/Chuyen-Anh/preview/', target, online: true });
+    if (plan.ok) assert.ok(!/^[a-z]+:\/\//i.test(plan.href) && !plan.href.startsWith('/'), `${plan.href} must stay relative`);
+  }
+});
+
+test('otherChannelId is the pair the interface offers, and nothing else', () => {
+  assert.equal(otherChannelId('stable'), 'preview');
+  assert.equal(otherChannelId('preview'), 'stable');
+  assert.equal(otherChannelId('unheard-of'), 'stable', 'an unknown value falls back to the default channel');
 });

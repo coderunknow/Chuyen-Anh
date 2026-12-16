@@ -292,13 +292,64 @@ process.on('unhandledRejection', reason => {
     await auditPage.evaluate(() => document.documentElement.classList.remove('is-dark'));
     await auditPage.locator('#exam-practice-start').click();
     await auditPage.waitForSelector('#exam-clock', { timeout: 60000 });
+    // Audit the state a learner settles into, not the frame in which something is fading. A toast is
+    // transient, and an element painting behind text changes what a contrast check composites; waiting
+    // (rather than deleting nodes) keeps the page untouched and makes a stuck toast visible as such.
+    const toastSeen = await auditPage.evaluate(async () => {
+      const deadline = Date.now() + 8000;
+      for (;;) {
+        const n = document.querySelectorAll('.toast').length;
+        if (n === 0) return false;
+        if (Date.now() > deadline) return n;
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+    });
+    if (toastSeen) console.log(`  note: ${toastSeen} toast(s) still on screen when the audit started`);
     await auditPage.addScriptTag({ path: axePath });
     const axe = await auditPage.evaluate(async () => await window.axe.run(document, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
     await auditPage.close();
 
-    const bad = (axe.violations || []).map(v => `${v.id} (${v.nodes.length}): ${v.nodes.map(n => (n.target || []).join(' ')).slice(0, 3).join(' | ')}`);
-    check(bad.length === 0, `axe WCAG 2.1 AA on the timed practice view: ${bad.join('; ') || 'clean'}`);
+    const bad = (axe.violations || []).map(v => `${v.id} (${v.nodes.length}): ${v.nodes.map(n => (n.target || []).join(' ')).slice(0, 3).join(' | ')}`
+      + (v.id === 'color-contrast' ? ` :: ${v.nodes.map(n => {
+        // axe's own keys (fgColor / bgColor[] / contrastRatio / fontSize / fontWeight / shadowColor) —
+        // these are the numbers a fix needs, and they are what distinguishes "the palette is wrong" from
+        // "the engine composited something else behind the text".
+        const data = (n.any && n.any[0] && n.any[0].data) || n.data || {};
+        const bg = Array.isArray(data.bgColor) ? data.bgColor.join('+') : (data.bgColor || '?');
+        return `${(n.target || []).join(' ')} fg=${data.fgColor || '?'} bg=${bg} ratio=${data.contrastRatio || '?'} at ${data.fontSize || '?'}/${data.fontWeight || '?'}${data.shadowColor ? ` shadow=${data.shadowColor}` : ''}`;
+      }).slice(0, 4).join(' ; ')}` : ''));
+    // A contrast finding that only names selectors cannot be acted on: colour pairs are what the fix
+    // needs, and axe keeps them in the node data. Dump them (and what is stacked behind the text) so a
+    // failing run says which pair and which ratio, on which engine.
+    if ((axe.violations || []).some(v => v.id === 'color-contrast')) {
+      const detail = await auditPage.evaluate(() => {
+        const lum = rgb => { const [r, g, b] = rgb.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); return ((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2); };
+        const parse = value => { if (!value || value === 'transparent') return null; if (value.startsWith('rgb')) return value; return null; };
+        const stackUnder = el => {
+          const rect = el.getBoundingClientRect();
+          const under = [];
+          for (const other of document.elementsFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) || []) {
+            if (other === el || el.contains(other) || other.contains(el)) continue;
+            const cs = getComputedStyle(other);
+            const bg = parse(cs.backgroundColor);
+            if (bg) under.push(`${other.tagName.toLowerCase()}.${String(other.className).split(' ')[0]}@${cs.position}:${bg}`);
+            if (under.length >= 4) break;
+          }
+          return under;
+        };
+        return [...document.querySelectorAll('.exam-question-meta, .exam-confidence-badge, .exam-question-instruction')]
+          .slice(0, 6)
+          .map(el => {
+            const cs = getComputedStyle(el);
+            let parent = el.parentElement, bg = null;
+            while (parent && !bg) { const c = parse(getComputedStyle(parent).backgroundColor); if (c) bg = c; parent = parent.parentElement; }
+            return `${el.className.split(' ')[0]} color=${cs.color} bg=${bg || 'none'} ratio=${bg ? ratio(cs.color, bg) : '?'} under=[${stackUnder(el).join(' ')}]`;
+          });
+      });
+      console.log('  contrast detail: ' + detail.join(' | '));
+    }    check(bad.length === 0, `axe WCAG 2.1 AA on the timed practice view: ${bad.join('; ') || 'clean'}`);
     check(errors.length === 0, `no page errors: ${errors.slice(0, 3).join(' | ') || 'none'}`);
     // The favicon is the one subresource the app is known not to serve: the manifest carries the icon and
     // index.html declares no rel="icon". Anything else returning 4xx is a real regression.

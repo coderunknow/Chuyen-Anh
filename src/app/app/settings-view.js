@@ -4,7 +4,7 @@
 // main.js and reaches this module through `actions`, so the settings contract
 // (what each control stores and when it is saved) stays where it was.
 import { APP_VERSION, LICENSE_COPYRIGHT, LICENSE_NAME, LICENSE_TEXT } from '../core/constants.js';
-import { channelInfo } from '../core/release-channels.js';
+import { channelInfo, planChannelSwitch } from '../core/release-channels.js';
 import { escapeHtml } from '../core/state-and-storage.js';
 import { formatCount, translateUiText } from '../i18n/english-ui.js';
 import { iconMarkup } from '../ui/icons.js';
@@ -78,15 +78,20 @@ export function createSettingsView({ live, data, format, actions }) {
     const info = channelInfo(typeof location === 'undefined' ? '' : location.pathname);
     const row = (label, entry) => {
       const version = `<code class=\"code\">${escapeHtml(entry.version)}</code>`;
-      const tail = entry.isThisBuild
+      // One row per channel. The row for the channel this page is NOT is where the learner acts: the
+      // control is a real anchor to the relative path `core/release-channels.js` derives, so switching
+      // channels works with JavaScript disabled and with middle-click, and never needs a hostname.
+      // The click handler below only refuses a navigation that would land on a browser error page.
+      const switching = info.serving !== entry.id;
+      const tail = !switching
         ? ` · ${translateUiText('đang chạy trên thiết bị này', language)}`
-        : ` · <a href=\"${escapeHtml(entry.href)}\">${translateUiText(label === 'Xem trước' ? 'Mở bản xem trước' : 'Mở bản ổn định', language)}</a>`;
+        : ` · <a class=\"btn btn-small channel-switch\" href=\"${escapeHtml(entry.href)}\" data-channel-switch=\"${escapeHtml(entry.id)}\">${translateUiText(label === 'Xem trước' ? 'Chuyển sang bản xem trước' : 'Chuyển về bản ổn định', language)}</a>`;
       return `<div><dt>${translateUiText(label, language)}</dt><dd>${version}${tail}</dd></div>`;
     };
     const servingNote = info.serving === 'preview'
       ? translateUiText('Bạn đang ở thư mục bản xem trước.', language)
       : translateUiText('Bạn đang ở bản gốc của trang.', language);
-    return `<div class="setting-row"><div><b id="channel-label">${translateUiText('Kênh phiên bản', language)}</b><small id="channel-help">${translateUiText('Chọn kênh bạn muốn theo. Đây là thông tin: chọn kênh không đổi dữ liệu, không đổi lịch ôn, và không tải gì từ mạng.', language)}</small></div><select class="setting-select" id="channel-setting" aria-labelledby="channel-label" aria-describedby="channel-help channel-versions-help" style="width:150px;max-width:45%"><option value="stable" ${channel === 'stable' ? 'selected' : ''}>${translateUiText('Ổn định', language)}</option><option value="preview" ${channel === 'preview' ? 'selected' : ''}>${translateUiText('Xem trước', language)}</option></select><dl class="channel-versions" id="channel-versions">${row('Ổn định', info.channels.stable)}${row('Xem trước', info.channels.preview)}</dl><small id="channel-versions-help">${translateUiText('Hai bản chạy trên cùng một miền nên dùng chung bộ nhớ tiến độ trên thiết bị này.', language)} ${servingNote}</small></div>`;
+    return `<div class="setting-row"><div><b id="channel-label">${translateUiText('Kênh phiên bản', language)}</b><small id="channel-help">${translateUiText('Chọn kênh bạn muốn theo. Đây là thông tin: chọn kênh không đổi dữ liệu, không đổi lịch ôn, và không tải gì từ mạng.', language)}</small></div><select class="setting-select" id="channel-setting" aria-labelledby="channel-label" aria-describedby="channel-help channel-versions-help" style="width:150px;max-width:45%"><option value="stable" ${channel === 'stable' ? 'selected' : ''}>${translateUiText('Ổn định', language)}</option><option value="preview" ${channel === 'preview' ? 'selected' : ''}>${translateUiText('Xem trước', language)}</option></select><dl class="channel-versions" id="channel-versions">${row('Ổn định', info.channels.stable)}${row('Xem trước', info.channels.preview)}</dl><small id="channel-versions-help">${translateUiText('Hai bản chạy trên cùng một miền nên dùng chung bộ nhớ tiến độ trên thiết bị này.', language)} ${servingNote} ${channel !== info.serving ? translateUiText('Bạn đã chọn theo dõi một kênh khác với kênh đang chạy.', language) : ''}</small></div>`;
   }
   function renderSettings(container) {
     const flagged = live.flagged;
@@ -237,8 +242,49 @@ export function createSettingsView({ live, data, format, actions }) {
         return;
       }
       actions.rerenderKeepingFocus('#channel-setting');
-      actions.toast('Đã chuyển kênh phiên bản.', 'success');
+      // This select records which channel the learner wants to follow; it cannot change which build is
+      // running. The old wording ('Đã chuyển kênh phiên bản' — 'channel switched') described an action this
+      // control does not perform, which is exactly the kind of claim a learner would act on and be wrong.
+      actions.toast('Đã ghi nhớ kênh bạn theo dõi.', 'success');
     });
+    // Switching channel means leaving this document for the other build's document. The anchor does that
+    // by itself; this listener only refuses the case where it would fail visibly — offline, and the other
+    // build has never been opened on this device. Checked on click rather than at render time because
+    // `caches` is asynchronous and Settings must still render where storage is blocked (file://).
+    for (const anchor of container.querySelectorAll('[data-channel-switch]')) {
+      anchor.addEventListener('click', event => {
+        const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+        const plan = planChannelSwitch({
+          pathname: typeof location === 'undefined' ? '' : location.pathname,
+          target: anchor.getAttribute('data-channel-switch') || '',
+          online,
+        });
+        if (plan.ok && online) return;                  // the anchor navigates on its own
+        event.preventDefault();
+        if (plan.reason === 'already-here') {
+          actions.toast(translateUiText('Bạn đang ở bản này rồi.', live.language), 'info');
+          return;
+        }
+        if (!plan.ok) {
+          actions.toast(translateUiText('Kênh không hợp lệ.', live.language), 'warning');
+          return;
+        }
+        let targetProbe;
+        try {
+          targetProbe = (typeof caches !== 'undefined' && caches && typeof caches.match === 'function')
+            ? caches.match(new URL(plan.href, location.href).href)
+            : Promise.resolve(null);
+        } catch {
+          targetProbe = Promise.resolve(null);
+        }
+        const refuse = () => actions.toast(
+          translateUiText('Bản kia chưa được tải về máy, và bạn đang offline.', live.language), 'warning');
+        targetProbe.then(cached => {
+          if (cached) { location.assign(plan.href); return; }
+          refuse();
+        }, refuse);
+      });
+    }
     container.querySelector('#export-setting').addEventListener('click', () => actions.exportDownload());
     container.querySelector('#import-setting').addEventListener('change', event => actions.importFile(event));
     // A `label` wrapping a hidden input is not focusable, so the old markup made
