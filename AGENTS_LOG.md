@@ -3432,3 +3432,32 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     other attribute, and the flagged-word pill assertion scanned the **whole page** for the first
     `title="..."` — so the new anchor's title hijacked it and a test about the pill failed for a reason it
     did not test. Both were made specific instead of loosened.
+20. **A generator can be honest in its artifact and dishonest in its exit code; only one of those stops the
+    manifest.** `scripts/perf_exam_soak.mjs` records `soakError` in the JSON when the soak throws, and sets
+    a non-zero exit code **only for page errors**. So a soak interrupted partway — the page or browser
+    closing, which is ordinary in a sandbox where a tool call can be killed — wrote `docs/perf/PERF_EXAM_SOAK_PHASE_A.json`
+    with no `soak` block at all, named its 30-minute parameter, and exited 0. The re-measure job's `record()`
+    wrapper tests the exit code, so that artifact would have been re-bound to a new build and the round would
+    have "proved" a thirty-minute soak that ran for four. This happened for real while this round's evidence
+    pass was running; the guard is what the pass needed, not decoration.
+    The fix keeps both halves of the design: the artifact is still written (the numbers and the error are the
+    diagnosis), and the verdict changes. It now throws — recorded as `soakError` — when the soak completes zero
+    cycles, when it ran less than `SOAK_MINUTES - 1`, or when any soak action failed, and
+    `process.exitCode = 1` covers `report.soakError` as well as `pageErrors`. `tests/soak-window-guard.test.mjs`
+    (7) pins it with negative controls, one of which is the instructive kind: renaming the assignment while
+    leaving the exit condition untouched produced a *passing* first version of the test, because a check that
+    reads a field nothing ever assigns looks present and is vacuous. The checker now requires both ends.
+    Two related facts about measurement durability, both learned the hard way here:
+    * **The A/B baseline this branch used was a file outside the workspace.**
+      `scripts/.final-evidence-pass.sh` measured against `/home/user/index.html.baseline-dde95a9`; only files
+      under the repository root persist, that commit is outside this shallow clone, and the `v1.0.0` release
+      asset redirects to a host the sandbox cannot reach. So the "frozen baseline" was unreproducible, and the
+      script would have compared against a missing file and produced an artifact that looks like a result.
+      It now takes `BASELINE_HTML` / `BASELINE_TREE` from the environment and refuses, with the recipe, when
+      they are absent — and the hosted re-measure job's own default (`HEAD^1`) is what this round measured
+      against. Consequence, stated rather than hidden: this round's A/B numbers answer "did this change
+      regress anything against the build immediately before it" and are **not** comparable with the December
+      series measured against `dde95a9`.
+    * **A killed tool call can kill the measurement it was waiting on.** Two soak attempts were lost this way.
+      Long measurements belong in `setsid nohup` (or the process tools), and a status line written to a file is
+      worth more than a captured stdout that dies with the call.

@@ -1,5 +1,24 @@
 # Changelog
 
+- **A measurement generator that exits 0 on a run that did not happen, found by being interrupted.**
+  `scripts/perf_exam_soak.mjs` records `soakError` in its artifact but set a non-zero exit code only for
+  page errors, so the soak interrupted during this round's evidence pass wrote
+  `docs/perf/PERF_EXAM_SOAK_PHASE_A.json` with no soak block, still naming `soakMinutes: 30`, and exited 0
+  — which the re-measure job's `record()` wrapper would have accepted and bound to a new build. It now
+  refuses a soak with zero cycles, a soak shorter than its requested window, or any failed soak action, and
+  the exit code covers `soakError`; the artifact is still written, because the numbers are the diagnosis.
+  `tests/soak-window-guard.test.mjs` (7) pins it with negative controls, including the vacuous-guard case
+  (rename the assignment, leave the exit check reading a field nothing sets) that a first version of the
+  test missed. Related: `scripts/.final-evidence-pass.sh` measured against a baseline build kept outside the
+  repository root, which no fresh sandbox has — `dde95a9` is outside this shallow clone and the `v1.0.0`
+  release asset sits on a host the sandbox cannot reach — so it now takes the baseline from the environment
+  and refuses with the recipe instead of comparing against nothing. **This round's A/B artifacts therefore use
+  `HEAD^1` as the baseline, the same default the hosted re-measure job uses, and answer "did this change
+  regress anything"; they are not comparable with the December series measured against `dde95a9`, and no
+  number is quoted across that boundary.** Against the build immediately before it, page boot
+  184.49 → 183.62 ms, exam open 60.81 → 60.25 ms, node parse 46.72 → 47.35 ms, redraw path
+  15.23 → 14.73 ms: none distinguishable from noise, so this round makes no performance claim.
+
 - **One rule of this codebase was broken by the work, recorded here rather than quietly repaired, and
   then closed honestly.** Three feature rounds in a row changed `index.html` (pronunciation, the exam
   clock, archive interning) without re-measuring the artifacts bound to it, so
