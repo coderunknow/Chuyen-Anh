@@ -1,63 +1,63 @@
 {
   "files": {
-    "before": "index.html.baseline-dde95a9",
+    "before": "/tmp/base-index.html",
     "after": "index.html"
   },
   "samplesPerSide": 31,
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 21.27,
-      "after": 21.47
+      "before": 18.91,
+      "after": 17.23
     },
     "parseMs": {
-      "before": 58.11,
-      "after": 57.47
+      "before": 60.91,
+      "after": 53.95
     },
     "bootMs": {
-      "before": 101,
-      "after": 103.61
+      "before": 103.35,
+      "after": 95.91
     }
   },
   "payload": {
     "beforeVocabBytes": 2920195,
     "afterVocabBytes": 2920195,
-    "beforePageBytes": 15506207,
-    "afterPageBytes": 15356628,
+    "beforePageBytes": 15416621,
+    "afterPageBytes": 13716266,
     "vocabBytesRemoved": 0,
-    "pageBytesRemoved": 149579,
+    "pageBytesRemoved": 1700355,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 181.34,
-    "meanMs": 183.42,
-    "sdMs": 9.19,
-    "p95Ms": 198.13,
-    "minMs": 168.73,
-    "maxMs": 209.7,
+    "medianMs": 184.99,
+    "meanMs": 186.31,
+    "sdMs": 8.21,
+    "p95Ms": 201.33,
+    "minMs": 180.06,
+    "maxMs": 222.71,
     "ci95Ms": [
-      177.29,
-      185.4
+      181.37,
+      188.62
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 185.4,
-    "meanMs": 184.47,
-    "sdMs": 6.65,
-    "p95Ms": 193.36,
-    "minMs": 167.94,
-    "maxMs": 201.85,
+    "medianMs": 167.78,
+    "meanMs": 169.5,
+    "sdMs": 6.12,
+    "p95Ms": 183.23,
+    "minMs": 162.61,
+    "maxMs": 193.53,
     "ci95Ms": [
-      182.46,
-      188.33
+      165.08,
+      170.48
     ]
   },
-  "medianShiftPct": 2.24,
-  "distinguishableFromNoise": false,
-  "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
+  "medianShiftPct": -9.3,
+  "distinguishableFromNoise": true,
+  "reading": "the two 95% intervals do not overlap; the decrease is measurable at this sample size",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",
   "note": "perf_ab_node_parse.mjs measures only the inline app module and is blind to the data blocks; read this harness for payload or boot changes.",
   "failures": []

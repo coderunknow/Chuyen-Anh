@@ -3604,16 +3604,18 @@ continuation instruction, not a product request, so nothing below is attributed 
    `index.html` 15,416,621 → 13,716,266 (−11.0 %). Losslessness: the pre-change block and the post-change block
    were deep-compared after decoding — same 106 records, same 6,708 entries, identical `contentSha256` list, so
    `paperKey`, history records and stored scores do not move. New suites:
-   `tests/test_exam_archive_embed.py` (5) and `tests/exam-archive-interning.test.mjs` (8, including a pin that
+   `tests/test_exam_archive_embed.py` (5) and `tests/exam-archive-interning.test.mjs` (9, including a pin that
    the app decoder and the auditors' independent decoder in `scripts/exams/exam_block.mjs` agree on the shipped
    page and on thirteen damaged envelopes). The seven affected existing suites pass (135 tests), and
    `scripts/readiness_counts.py --write` measured the whole universe with no failures.
-5. **What was NOT tested, and what is not claimed.** These are **file bytes, not transfer bytes**: Pages
-   serves a compressed response and the removed strings were the most compressible part of the file, so the
-   download saving is smaller than 1.7 MB and the parse saving is the honest one. The timing artifacts that
-   would quantify it (page boot, exam open, node parse, render latency, soak) were stale against the new build
-   and are being re-run before `docs/evidence/MANIFEST.json` is re-bound; until that re-run lands,
-   `scripts/evidence_manifest.py --check` is red with 22 findings and this branch says so rather than
-   re-binding bytes by hand. No iOS/Android device run, and no measurement of what interning costs a
-   low-end phone at *expand* time — the expansion walks 6,708 entries, which is new work the old block did not
-   do, covered only by the A/B numbers.
+5. **What was measured, and what is not claimed.** The alternating A/B harnesses were re-run against
+   `df49974` and re-bound in `docs/evidence/MANIFEST.json`: page boot (extract + parse the three blocks +
+   boot) **184.99 → 167.78 ms median, −9.3 %**, intervals not overlapping; exam open (parse the archive block,
+   then run the build's own loader, which is the whole cost of the new expansion) **59.62 → 59.37 ms,
+   −0.42 %**, overlapping, so the decode step is free at this resolution; node module parse **0 %**, as it
+   must be, since interning moved data rather than code. The 30-minute exam soak on this build: 2,045
+   cycles, 0 action failures, 0 page errors, heap slope −0.01 MB/min; the mutation matrix killed 34/34; and
+   `docs/evidence/MANIFEST.json` re-bound to 0 findings and 0 unbound. What is *not* claimed: these are file bytes and
+   desktop-Chromium timings, not transfer bytes or device numbers — Pages serves a compressed response (so
+   the download saving is smaller than 1.7 MB), and no iOS/Android run exists for either the parse win or the
+   expansion cost, which on a low-end phone is the one figure worth re-measuring.

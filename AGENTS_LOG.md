@@ -3306,3 +3306,33 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
        corruption with better compression.
     Still open on this round: every bound perf artifact is stale by construction, because the build
     changed. They are being re-run, not re-bound by hand — see item 13's note on the red gate.
+
+15. **Three harness behaviours from the interning round, all of them about what a green line means.**
+    1. **A passing evidence step that writes no artifact is worse than a failing one.** The first
+       re-measure pass reported `ok: … node tests/a11y-wcag22-gate.cjs` — and left
+       `docs/phase-a/evidence/a11y-wcag22-chromium.json` sitting three days old, because the gate only
+       writes its JSON when `A11Y_REPORT_DIR` is set, and in CI that comes from the **job** environment
+       (`.github/workflows/remeasure-evidence.yml:72`), not from the step's command line. Copying the
+       step list out of a workflow and running it locally is therefore not the same action. Only
+       `evidence_manifest.py --check` noticed, which is the argument for the gate existing.
+    2. **A harness that refuses to score is telling you something.** `mutation_critical_paths.mjs` exited
+       with `baseline is not green; refusing to score mutants: tests/static-app.test.js`. That refusal is
+       the whole design of the thing: scoring mutants against a red baseline manufactures kills. It named
+       the file, and the file was the one consumer I had not converted — `JSON.parse` of `#exam-data` fed
+       straight into a record loop. The same bug had already failed `browser-exam-hostile.cjs` on
+       chromium, firefox **and** webkit in the same hosted round; three engines agreeing is the signature
+       of a build-shape bug wearing a security suite's clothes, and the annotations from item 13/14 turned
+       that into one `gh api …/annotations` call instead of a log hunt.
+    3. **The perf claim survives contact with the A/B harness, and one part of it does not.** Interning
+       moved `index.html` from 15,416,621 to 13,716,266 bytes and page boot from 184.99 to 167.78 ms
+       median (**−9.3 %**, 31 samples per side, non-overlapping intervals). The exam-open path moved
+       −0.42 % (overlapping) and the node module parse moved 0 %, so the new decode step is free *at this
+       resolution* — which is the honest version of "faster": the win is in parsing fewer bytes, not in
+       doing less work. The single-build baseline also drifted (node 41.5 → 44.3 ms, coldReady
+       726 → 797.5 ms) between sessions on a 2-core host, which is exactly why the alternating A/B is the
+       authority and a day-to-day comparison of absolute numbers is not.
+    After these fixes the hosted matrix is **15/15 browser shards green** (the `firefox shard 5`
+    cancellation from the previous round is gone), and the manifest re-bound to **0 findings, 0 unbound**
+    once every generator — including the soak — had actually been re-run on this build: page boot
+    −9.3 % (intervals separated), exam-open loader path −0.42 % (inside noise), node parse 0 %, soak
+    2,045 cycles / 0 failures / −0.01 MB per minute, mutation matrix 34/34 killed.

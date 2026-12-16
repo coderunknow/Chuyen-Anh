@@ -729,11 +729,16 @@ sheet, or a second caller of the sampler.
 - **Invariant the change had to preserve.** `contentSha256` is computed from the transcript, and
   `paperKey` derives from it; the deep-equal comparison against the pre-interning build proves the whole
   `contentSha256` list is unchanged, so no learner's history, note or score is orphaned by the upgrade.
-- **Not claimed.** These are **file bytes**, not transfer bytes. Pages serves brotli/gzip, and the
-  repeated strings that interning removes were already highly compressible on the wire, so the download
-  saving is smaller than 1.7 MB and the parse saving is real. The A/B artifacts (page boot, exam open,
-  node parse) re-measured against the pre-change build are the authority for what the learner actually
-  gains; `PERF-01` is the row that records them.
+- **What is claimed, and what is not.** These are **file bytes**, not transfer bytes: Pages serves a
+  compressed response and the strings interning removes were the most compressible part of the file, so
+  the download saving is smaller than 1.7 MB. The measured runtime effect, from the alternating A/B
+  artifacts bound to this build (`docs/perf/PERF_AB_*PHASE_A.json`, baseline = `df49974`):
+  *page boot* (extract the three data blocks, parse them, boot the app) **184.99 -> 167.78 ms median,
+  -9.3 %**, 31 samples per side, and the 95 % intervals do not overlap, so the decrease is measurable at
+  this sample size; *exam open* (parse the archive block, then run the build's own loader — i.e. the cost
+  of `expandExamPayload`) **59.62 -> 59.37 ms, -0.42 %**, intervals overlap, so the decode step costs
+  nothing that this host can resolve; *node module parse* **44.44 -> 44.44 ms, 0 %**, unchanged, exactly as
+  expected, because interning moved data and not code. `PERF-01` records these figures.
 
 ---
 

@@ -1,13 +1,14 @@
 # Changelog
 
-- **One rule of this codebase was broken by the work and is recorded here rather than quietly
-  repaired.** The roadmap requires a "what did not pass, and why" entry, and the gate that enforces it is
-  red on this branch: `scripts/evidence_manifest.py --check` reports **22 findings across 12 artifacts**
-  that were measured against an older build (the pronunciation feature, the exam clock and the archive
-  interning each changed `index.html`, so every bound artifact is stale by construction). The hosted
-  `checks` job fails at exactly this step. The artifacts are re-run against the current build and the
-  manifest is re-bound from those runs — re-recording a binding for an artifact that was not re-measured
-  is the thing this gate exists to catch, so it was not done.
+- **One rule of this codebase was broken by the work, recorded here rather than quietly repaired, and
+  then closed honestly.** Three feature rounds in a row changed `index.html` (pronunciation, the exam
+  clock, archive interning) without re-measuring the artifacts bound to it, so
+  `scripts/evidence_manifest.py --check` reached **22 findings across 12 artifacts** and the hosted
+  `checks` job failed at that step. Every generator was re-run against the current build — including the
+  30-minute exam soak — and only then was `docs/evidence/MANIFEST.json` re-bound: it now reports
+  **0 failures, 0 unbound**. Re-recording a binding for an artifact that was not re-measured is exactly
+  what the gate exists to catch, so it was not done; the round that hid it is this one's history, not its
+  method.
 
 ### Tests quoted below
 
@@ -322,9 +323,19 @@ last bullet.
   auditors (`independent_exam_audit.mjs`, `independent_grading_sweep.mjs`, `classify_anomalies.mjs`,
   `verify_curated_keys.mjs`), which must not import the code they audit. `tests/exam-archive-interning.test.mjs`
   pins the two against each other on the shipped page and on thirteen damaged envelopes.
+- **Measured effect, alternating A/B against the build it replaces** (`df49974`, 31 samples per side,
+  intervals checked): page boot — extract the three data blocks, parse them, boot the app —
+  **184.99 → 167.78 ms median (−9.3 %)**, the two 95 % intervals do not overlap; exam open — parse the
+  archive block then run the build's own loader, i.e. the whole cost of the new expansion —
+  **59.62 → 59.37 ms (−0.42 %)**, intervals overlap, so the decode step is free at this resolution; node
+  module parse **44.44 → 44.44 ms (0 %)**, unchanged, because interning moved data and not code. The
+  30-minute exam soak on this build: **2,045 cycles, 0 action failures, 0 page errors, heap slope
+  −0.01 MB/min**. All nine `PERF_BASELINE_PHASE_A.json` budgets `within`.
 - Evidence: `tests/test_exam_archive_embed.py` (5 tests: round-trip equality against the real payload,
   the byte saving, table coverage, eight refusals) and `tests/exam-archive-interning.test.mjs`
-  (8 tests against the shipped page). **DP-38** records the scope decisions.
+  (9 tests against the shipped page, including the pin that the app decoder, the auditors' decoder and the
+  three hostile browser suites all read the block in the shape the build ships). **DP-38** records the
+  scope decisions.
 
 ### Also in this section: the Phase E1 exit criterion closed
 
