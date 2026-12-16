@@ -116,3 +116,13 @@ browser-learning: browserType.launch: Target page, context or browser has been c
   webkit's system libraries from the Actions cache instead of apt, which is what the browser directory
   already does and what the cache key does not cover today. Either needs a hosted run to judge, because
   this sandbox cannot install webkit at all.
+
+### Same job, different failure: firefox shard 5 at `5c04681`
+
+Not an install problem. `tests/browser-exam-clock.cjs` failed in its axe phase with
+`color-contrast (4)` on `.exam-question-meta`, `.exam-confidence-badge` and
+`.exam-question-instruction:nth-child(4)` — on firefox only, with chromium and webkit green on the same
+ref. The static palette passes (5.16:1–6.66:1 against AA 4.5:1), so the open question is whether axe is
+sampling a transient overlay in the suite's post-deadline page state, or whether the Firefox contrast
+path disagrees with the other engines. `AGENTS_LOG.md` item 17 carries the candidate causes and the
+discriminating experiment; nothing was silenced, and no colour was changed to make a single engine agree.

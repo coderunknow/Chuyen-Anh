@@ -591,6 +591,10 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
   current build, `scripts/evidence_manifest.py --check` reports **0 findings, 0 unbound** and the bindings
   in `docs/evidence/MANIFEST.json` were rewritten from those runs (12 entries). The hosted confirmation is
   the run of the commit that carries this text.
-- **What this branch still owes the register:** `tests/browser-pwa-update.cjs` has still never been run
-  anywhere; Phase A and Phase C exits are not claimed (PERF-01 in particular has no device run);
+- **What this branch still owes the register:** `DEF-04` is green for the `checks` job (manifest at 0
+  findings on `5c04681`) but **not** for the browser matrix: `browser (firefox shard 5)` failed that run
+  in `tests/browser-exam-clock.cjs`'s axe phase with `color-contrast (4)` on three timed-view selectors,
+  while chromium and webkit passed the same suite on the same ref — cause open, candidates and the
+  discriminating experiment in `AGENTS_LOG.md` item 17. `tests/browser-pwa-update.cjs` has still never
+  been run anywhere; Phase A and Phase C exits are not claimed (PERF-01 in particular has no device run);
   `DEPLOY_HOLD` still names `v1.0.0`.

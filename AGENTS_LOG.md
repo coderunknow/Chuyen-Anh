@@ -3351,3 +3351,25 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     with a warning, so the "retry that swallows its failure" control went red for the wrong reason. The
     predicate now matches the message it is supposed to protect (`::error::could not install`), not
     "any annotation exists". Recorded in `docs/phase-a/DEF04_INSTALL_TIMINGS.md`.
+
+17. **`firefox shard 5` is not the same mystery it was, and it is still not explained.** At `df49974` the
+    job was *cancelled*; at `22e5de7` all fifteen shards went green; at `5c04681` it failed with a real
+    annotation: `tests/browser-exam-clock.cjs`, axe phase, `color-contrast (4)` on
+    `.exam-question-meta`, `.exam-confidence-badge`, `.exam-question-instruction:nth-child(4)`. Chromium
+    and webkit ran the same suite on the same ref and passed it, and the WCAG 2.2 gate (32 constructed
+    states, chromium) is green — so the palette is not the obvious culprit: every static pair behind
+    those three selectors measures 5.16:1 to 6.66:1 against AA 4.5:1 (`--muted #596d65` on
+    `--surface #fffefa`, and the four confidence badges on their own `-soft` chips).
+    Two candidate causes, both testable, neither proven: (1) the clock suite audits a **mutated** page —
+    it has just jumped the deadline and auto-submitted, so a `.toast` may be painting over the text axe
+    samples, and the engines sample the backdrop differently; (2) axe-core's Firefox contrast path reads
+    different painted pixels for the same DOM. The discriminator is to run the suite's axe phase on
+    firefox twice, once with the toast dismissed and once with the practice region audited before the
+    deadline, and see which one moves. What is *not* on the table is silencing the check: an
+    engine-dependent axe verdict is exactly the class DP-37 recorded, and the previous answer to that was
+    to make the harness stricter, not looser.
+    Why no CSS change shipped here: the app palette passes on every measured pair, so the honest next step
+    is diagnosis rather than a colour nudge to satisfy one engine; and any `src/styles` edit invalidates
+    all twelve bound artifacts, which is a ~75-minute re-measure pass that cannot be completed and
+    verified before this round's deadline. Recorded as open, with the run id and the selectors, so the
+    next round starts from evidence instead of a guess.

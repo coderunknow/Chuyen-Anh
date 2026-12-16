@@ -8,7 +8,11 @@
   30-minute exam soak — and only then was `docs/evidence/MANIFEST.json` re-bound: it now reports
   **0 failures, 0 unbound**. Re-recording a binding for an artifact that was not re-measured is exactly
   what the gate exists to catch, so it was not done; the round that hid it is this one's history, not its
-  method.
+  method. `checks` is green at `5c04681`; the browser matrix is not, because `browser (firefox shard 5)`
+  failed `tests/browser-exam-clock.cjs`'s axe phase (`color-contrast (4)` on three timed-view selectors)
+  while chromium and webkit passed the same suite on the same ref — an open question with candidate causes
+  and a discriminating experiment recorded in `AGENTS_LOG.md` item 17, not a colour changed to agree with
+  one engine.
 
 ### Tests quoted below
 
