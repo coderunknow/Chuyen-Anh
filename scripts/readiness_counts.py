@@ -257,10 +257,20 @@ def python_status(counts: dict) -> tuple[str, int, int]:
     can never read "FAIL (n/n)".
     """
     py = counts["python"]
-    declared = py["unit"].get("ran", py["unit"]["collected"]) + py["archive"].get("ran", py["archive"]["pass"])
+    # `parse_unittest_output` never emits a `ran` key, so the old fallback chain resolved the archive half of
+    # this sum to `archive["pass"]` — the number that HAPPENED to pass. Under load (a browser suite competing
+    # for the box) the archive suite measured 5 instead of 7, and the row rendered `PASS (455/455)`: internally
+    # consistent, and wrong, because it dropped two unmeasured tests from the denominator while still claiming
+    # all of them passed. `test_ci_gate_coverage` reads `discover`, saw 457, and rejected its own document.
+    #
+    # The denominator is therefore a DECLARATION (`collected`, the same value the gate tests re-derive), and a
+    # PASS additionally requires that the measured passes reach it. A short or unparseable run can now only
+    # render as `FAIL (passed/declared)` — which is the shape this row was always meant to be able to express.
+    declared = (py["unit"].get("ran") or py["unit"]["collected"]) + (py["archive"].get("ran") or py["archive"]["collected"])
     passed = py["unit"]["pass"] + py["archive"]["pass"]
     ok = (py["unit"]["fail"] == 0 and py["archive"]["fail"] == 0
-          and py["unit"]["exit"] == 0 and py["archive"]["exit"] == 0)
+          and py["unit"]["exit"] == 0 and py["archive"]["exit"] == 0
+          and passed >= declared)
     return ("PASS" if ok else "FAIL"), (declared if ok else passed), declared
 
 
@@ -317,7 +327,7 @@ def render_changelog(counts: dict) -> str:
     node_fail = total["fail"]
     unit_ok = unit["fail"] == 0 and unit["exit"] == 0
     unit_total = unit["collected"]
-    archive_declared = archive.get("ran", archive["pass"])
+    archive_declared = archive.get("ran") or archive["collected"]  # declaration, never the observed pass count
     archive_ok = archive["fail"] == 0 and archive["exit"] == 0
     archive_pass = archive_declared if archive_ok else archive["pass"]
     if unit_ok:

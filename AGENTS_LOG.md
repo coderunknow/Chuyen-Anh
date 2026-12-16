@@ -3563,3 +3563,19 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     which is how I knew it was the environment and not the arithmetic. Rule: **run the readiness generator alone,
     with nothing else on the box**, exactly as the perf artifacts are regenerated one job at a time; a row that
     summarizes a contended run describes the contention, not the suite.
+
+27. **A self-consistent PASS can still be a lie: the readiness row's denominator was an observation.**
+    `parse_unittest_output` returns `collected/run/pass/fail/exit` and **never a `ran` key**, so
+    `python_status`'s `py["archive"].get("ran", py["archive"]["pass"])` always took the fallback — the archive
+    suite's *observed* pass count — as the declared size. Measured on a contended box the archive suite produced
+    5 instead of 7, and the checklist rendered `PASS (455/455)`: numerator equals denominator, `fail` is zero,
+    `exit` is zero, and two tests that were never measured have simply vanished from the row. It surfaced only
+    because `test_ci_gate_coverage` independently counts with `discover` (457) and `test_audit_document_counts`
+    adds the parts — a second reader caught what the first could not see about itself. Fixed by taking the
+    denominator from `collected` (a declaration) and requiring `passed >= declared` before the word PASS, so a
+    short run now renders `FAIL (455/457)` and the shortfall is visible instead of arithmetic-neutral. Four
+    cases in `tests/test_readiness_counts_generation.py` pin it, including the one that matters for the original
+    design intent: the declared total must not move with the environment. The general rule: **whenever a
+    summary computes both sides of a ratio from the same measurement, "nothing failed" and "nothing was
+    measured" become indistinguishable — derive the denominator from declarations, and gate the success word on
+    having reached it.**

@@ -164,5 +164,52 @@ class ReadinessCountsGenerationTests(unittest.TestCase):
                       f"the gate must name the stale changelog, got: {completed.stderr}")
 
 
+
+class PythonStatusRowTests(unittest.TestCase):
+    """`PASS` must mean "the declared tests were measured and none failed", never "nothing failed".
+
+    `parse_unittest_output` returns no `ran` key, so the denominator used to fall back to the archive suite's
+    OBSERVED pass count. Run while a browser suite competed for the machine, the archive suite measured 5 of
+    7, and the checklist rendered `PASS (455/455)` — a row that quietly deleted two unmeasured tests from its
+    own denominator and still claimed success. `test_ci_gate_coverage` counts with `discover` (457) and
+    rejected the document, which is the only reason this was caught at all: a self-consistent lie.
+    """
+
+    @staticmethod
+    def _counts(unit, archive):
+        return {"python": {"unit": unit, "archive": archive}}
+
+    def test_a_full_green_run_reports_the_declared_total(self) -> None:
+        status, numerator, denominator = generator.python_status(self._counts(
+            {"collected": 450, "pass": 450, "fail": 0, "exit": 0},
+            {"collected": 7, "pass": 7, "fail": 0, "exit": 0}))
+        self.assertEqual(("PASS", 457, 457), (status, numerator, denominator))
+
+    def test_a_short_run_can_never_render_as_pass(self) -> None:
+        # No failures, exit 0 — every condition the old code checked. Two tests simply were not measured.
+        status, numerator, denominator = generator.python_status(self._counts(
+            {"collected": 450, "pass": 450, "fail": 0, "exit": 0},
+            {"collected": 7, "pass": 5, "fail": 0, "exit": 0}))
+        self.assertEqual("FAIL", status, "an unmeasured remainder is not a pass")
+        self.assertEqual((455, 457), (numerator, denominator),
+                         "the denominator must stay the declaration, so the shortfall is visible")
+
+    def test_the_denominator_does_not_move_with_the_environment(self) -> None:
+        # The whole point of using `collected`: the same commit must render the same row on a machine that
+        # skipped optional dependencies and on one that did not.
+        rows = [generator.python_status(self._counts(
+            {"collected": 450, "pass": 450, "fail": 0, "exit": 0},
+            {"collected": 7, "pass": observed, "fail": 0, "exit": 0}))[2] for observed in (7, 5, 2)]
+        self.assertEqual([457, 457, 457], rows, "the declared total is a property of the suite, not the box")
+
+    def test_a_failing_run_still_reports_the_real_pass_count(self) -> None:
+        status, numerator, denominator = generator.python_status(self._counts(
+            {"collected": 450, "pass": 447, "fail": 3, "exit": 1},
+            {"collected": 7, "pass": 7, "fail": 0, "exit": 0}))
+        self.assertEqual("FAIL", status)
+        self.assertEqual((454, 457), (numerator, denominator),
+                         "the original bug this guard replaces was a row reading FAIL (n/n)")
+
+
 if __name__ == "__main__":
     unittest.main()
