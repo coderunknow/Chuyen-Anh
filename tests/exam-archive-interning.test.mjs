@@ -210,3 +210,51 @@ test('every browser suite that rewrites #exam-data reads it in the shape the bui
       `${suite} still serialises the record list, which would drop the string table`);
   }
 });
+
+// --- the interned round-trip gate (CodeRabbit, PR #120) -------------------------------------------
+// `resolve` accepts any in-range negative reference, so damage that re-points one at a different slot is a
+// LEGAL reference resolving to the WRONG STRING. Nothing shape-based can see it: the value is prose, of the
+// right type, and the scorer grades against text the archive never said. verifyInternedRoundTrip compares
+// the expanded block against data/exam-answer-keys.json — the file the interning step read — which is the
+// only way to tell a valid-but-wrong reference from a correct one.
+const sourceRecords = JSON.parse(readFileSync(new URL('../data/exam-answer-keys.json', import.meta.url), 'utf8')).records;
+
+test('the shipped page round-trips to the archive source it was built from', () => {
+  const result = scriptBlock.verifyInternedRoundTrip({ envelope: envelope(), sourceRecords });
+  assert.equal(result.ok, true, JSON.stringify(result.mismatches));
+  assert.equal(result.papers, 106);
+  assert.ok(result.entries > 6000, `the gate must actually compare keys, saw ${result.entries} entries`);
+  assert.equal(result.mismatchTotal, 0);
+});
+
+test('negative control: a re-pointed in-range reference is caught, and named', () => {
+  const damaged = structuredClone(envelope());
+  const target = damaged.records[0].answerKey[0];
+  const original = target.reasoning;
+  assert.equal(typeof original, 'number', 'precondition: the field really is an interned reference');
+  // Point it at another slot that exists. Every existing check still passes on this payload.
+  target.reasoning = original === -1 ? -2 : -1;
+  const result = scriptBlock.verifyInternedRoundTrip({ envelope: damaged, sourceRecords });
+  assert.equal(result.ok, false, 'the damaged reference must not pass the gate');
+  const hit = result.mismatches.find(m => m.field === 'reasoning');
+  assert.ok(hit, `the mismatch must name the field: ${JSON.stringify(result.mismatches).slice(0, 200)}`);
+  assert.equal(hit.paper, damaged.records[0].id);
+  assert.equal(hit.questionId, target.questionId);
+});
+
+test('the gate does not trust a matching record count in place of the values', () => {
+  // A dropped key and an added one cancel out in any count-based check, so both are named here.
+  const damaged = structuredClone(envelope());
+  damaged.records[0].answerKey[1].candidates = ['totally', 'invented'];
+  const result = scriptBlock.verifyInternedRoundTrip({ envelope: damaged, sourceRecords });
+  assert.equal(result.ok, false);
+  assert.ok(result.mismatches.some(m => m.field === 'candidates'), JSON.stringify(result.mismatches).slice(0, 220));
+});
+
+test('a paper the source does not know about is a failure, not a silent skip', () => {
+  const damaged = structuredClone(envelope());
+  damaged.records[0].id = 'not/a/real/paper';
+  const result = scriptBlock.verifyInternedRoundTrip({ envelope: damaged, sourceRecords });
+  assert.equal(result.ok, false, 'an unverifiable paper must stop the release, not pass uncounted');
+  assert.ok(result.mismatches.some(m => m.field === '(paper)'), JSON.stringify(result.mismatches).slice(0, 200));
+});

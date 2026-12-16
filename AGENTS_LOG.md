@@ -3511,3 +3511,22 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     the one that matters; and `exportedAt` is explicitly unvalidated by the loader, which is only survivable
     because a missing date reads as "not stale" and therefore can never *suppress* the prompt that is derived
     from a value measured on the device instead of declared by the file.
+
+23. **CodeRabbit found a real one, and the reason my own audit missed it is the lesson.** PR #120's review said
+    a damaged *in-range* interned reference in `src/app/exam/archive.js` `resolve()` can change grading. I
+    reproduced it: rewriting one answer-key reference from `-6` to `-3` resolves silently to a different string
+    (`"The item depends on a picture/diagram/audio…"` → `"missing_stimulus"`) with the object shape intact — and
+    then ran `scripts/independent_exam_audit.mjs` over the damaged payload and **its verdict stayed true**. The
+    audit has hash checks, and they are genuine, but they cover `promptSha256` / `optionsSha256`, not the nine
+    interned prose fields, so nothing compared the interned values against anything. Closed by
+    `verifyInternedRoundTrip()` in `scripts/exams/exam_block.mjs`, wired into the audit's verdict and exit code,
+    comparing expanded values against `data/exam-answer-keys.json` (the file interning read). **Values, not
+    hashes of the envelope**: the failure mode is a reference that decodes to the wrong *meaning*, so an envelope
+    checksum would prove the bytes are undamaged while the answer key still says something the archive never
+    said. The rule to carry: *a hash proves integrity, never correctness — when the damaged value is itself a
+    legal value, the only check that can see it is a comparison against an independent source of truth.* Still
+    open, deliberately: the **runtime** path remains unguarded. A page damaged after the build (in transit, or
+    in a cache) still resolves silently, because closing it needs a new envelope field that every already-cached
+    page lacks, and the app must keep expanding both old envelopes and plain arrays. That means a format bump to
+    `exam-archive-interned/2`, so it is recorded here rather than done under a perf pass; cached-document
+    integrity today rests on `asset.sha256` and the service-worker cache checks.
