@@ -364,8 +364,9 @@ jobs:
           # apt-get, and the runner's own background package updates hold
           # /var/lib/apt/lists/lock, so the install dies with exit 100 on a busy lock. Waiting it
           # out beats retrying into the same holder, and the final attempt skips --with-deps:
-          # GitHub's ubuntu-24.04 image already carries the browser system libraries, so a locked
-          # apt must not be able to block a download that does not need it.
+          # GitHub's ubuntu-24.04 image already carries the system libraries chromium and firefox need,
+          # so a locked apt must not be able to block a download that does not need them. Webkit is the
+          # exception (docs/phase-a/DEF04_INSTALL_TIMINGS.md, 2026-12-16: libwayland-server.so.0).
           wait_for_apt() {
             for _ in $(seq 1 18); do
               fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
@@ -520,8 +521,9 @@ jobs:
           # apt-get, and the runner's own background package updates hold
           # /var/lib/apt/lists/lock, so the install dies with exit 100 on a busy lock. Waiting it
           # out beats retrying into the same holder, and the final attempt skips --with-deps:
-          # GitHub's ubuntu-24.04 image already carries the browser system libraries, so a locked
-          # apt must not be able to block a download that does not need it.
+          # GitHub's ubuntu-24.04 image already carries the system libraries chromium and firefox need,
+          # so a locked apt must not be able to block a download that does not need them. Webkit is the
+          # exception (docs/phase-a/DEF04_INSTALL_TIMINGS.md, 2026-12-16: libwayland-server.so.0).
           wait_for_apt() {
             for _ in $(seq 1 18); do
               fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
@@ -547,6 +549,19 @@ jobs:
             # --with-deps is a word here, not a second command; an empty $DEPS disappears.
             DEPS='--with-deps'
             if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt; then
+              # The no-deps fallback assumes the runner image already carries the browser's system
+              # libraries. That holds for chromium and firefox and it is FALSE for webkit: run
+              # 49745914970 installed webkit after apt stayed locked, and MiniBrowser died on
+              # `error while loading shared libraries: libwayland-server.so.0`. The install step went
+              # green, the suite failed ten minutes later with `browserType.launch: Target page,
+              # context or browser has been closed`, and the annotation blamed
+              # tests/.shards/browser-learning.part1.cjs. A webkit without its system packages cannot
+              # launch, so it is refused here rather than installed broken.
+              if [ "${{ matrix.browser }}" = webkit ]; then
+                cat "$INSTALL_LOG"
+                echo "::error::webkit needs its system packages: apt stayed locked, and playwright's webkit on ubuntu-24.04 cannot launch without libwayland-server.so.0"
+                exit 1
+              fi
               DEPS=''
               echo "apt unavailable or locked; installing ${{ matrix.browser }} without system deps" >> "$INSTALL_LOG"
             fi

@@ -147,8 +147,10 @@ jobs:
             # One installer invocation and one redirect, so a single auditable line carries the
             # output; --with-deps is therefore a word rather than a second command. It is dropped on
             # the last attempt and whenever apt stays locked: GitHub's ubuntu-24.04 image already
-            # carries the browser system libraries, so a locked package manager must not be able to
-            # block a download that does not need it. An empty $DEPS disappears from the command.
+            # carries the system libraries chromium needs (this step installs chromium only), so a
+            # locked package manager must not be able to block a download that does not need them. An
+            # empty $DEPS disappears from the command. Webkit is NOT covered by that assumption: see
+            # the guard in ci.yml's browser matrix step and docs/phase-a/DEF04_INSTALL_TIMINGS.md.
             DEPS='--with-deps'
             if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt; then
               DEPS=''

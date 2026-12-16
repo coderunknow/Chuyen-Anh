@@ -3336,3 +3336,18 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     once every generator — including the soak — had actually been re-run on this build: page boot
     −9.3 % (intervals separated), exam-open loader path −0.42 % (inside noise), node parse 0 %, soak
     2,045 cycles / 0 failures / −0.01 MB per minute, mutation matrix 34/34 killed.
+
+16. **A green install step that produces a browser which cannot start is the worst kind of green.** The
+    hosted run of `12bfd89` failed one job, `browser (webkit shard 1)`, and the annotation quoted
+    `MiniBrowser: error while loading shared libraries: libwayland-server.so.0` — the apt-lock fallback in
+    `Install ${{ matrix.browser }} for Playwright` drops `--with-deps` on the assumption that the
+    ubuntu-24.04 image already carries the browser libraries. It does for chromium and firefox; it does
+    not for webkit, so the install reported success, the shard ran for ten minutes, and a harness defect
+    arrived labelled as a failed learning assertion. `ci.yml` now refuses that combination (webkit plus
+    no-deps) with an explicit `::error::` before `DEPS=''` is taken, and
+    `tests/def04-install-log.test.mjs` pins the ordering with a control that deletes the guard.
+    The round also caught a vacuous check in that same file, by accident: my new `::error::` line made
+    `install.includes('::error::')` true even after the negative control replaced the exhaustion message
+    with a warning, so the "retry that swallows its failure" control went red for the wrong reason. The
+    predicate now matches the message it is supposed to protect (`::error::could not install`), not
+    "any annotation exists". Recorded in `docs/phase-a/DEF04_INSTALL_TIMINGS.md`.

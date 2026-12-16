@@ -79,3 +79,40 @@ The Firefox failure that prompted DEF-04 has no reproduced cause:
 Measured from hosted step timings above (cold median 44 s, n=5, one run). Measured locally: not possible,
 because the WebKit download host is blocked from this sandbox. The cold number therefore comes from one hosted
 run, and the browser-cache contribution is not separated from the apt contribution by any direct measurement.
+
+## 2026-12-16 — a webkit launch failure with a readable cause: `libwayland-server.so.0`
+
+Run `49745914970` (head `12bfd89`) failed exactly one job: `browser (webkit shard 1)`, in
+`tests/.shards/browser-learning.part1.cjs`. The annotation the suite emitted carried the cause, which is
+what the annotation plumbing in `tests/helpers/workflow-annotation.cjs` exists for:
+
+```
+browser-learning: browserType.launch: Target page, context or browser has been closed
+<launching> /home/runner/.cache/ms-playwright/webkit-2203/pw_run.sh --inspector-pipe --headless ...
+[pid=2763][err] .../minibrowser-wpe/bin/MiniBrowser: error while loading shared libraries:
+                 libwayland-server.so.0: cannot open shared object file
+```
+
+- **This is not the historical DEF-04 class.** The earlier webkit/firefox entries are install-step
+  timeouts and cancellations, and their logs were unreachable. Here the install step *succeeded*, the job
+  ran for ten more minutes, and the browser binary could not start because a **system shared library was
+  missing**. Same family (apt was involved), different mechanism, and this time the mechanism is visible.
+- **Why the library can be missing.** `Install ${{ matrix.browser }} for Playwright` retries
+  `playwright install --with-deps <engine>` and, when apt stays locked (the runner's own background
+  package updates hold `/var/lib/apt/lists/lock`), the last attempt drops `--with-deps`. The step
+  justified that fallback with "the ubuntu-24.04 image already carries the browser system libraries".
+  For chromium and firefox that has held — those jobs passed in the same run, on the same ref, with the
+  same concurrency. **For webkit it is false**: Playwright's webkit needs `libwayland-server.so.0`, and
+  the image does not ship it. One shard of fifteen losing the apt race while the others won it is exactly
+  the pattern the lock produces.
+- **What changed because of it.** The webkit combination is now refused instead of installed broken: the
+  matrix step exits with `::error::webkit needs its system packages …` before `DEPS=''` is ever
+  assigned to webkit, and `tests/def04-install-log.test.mjs` pins that ordering with a negative control
+  that deletes the guard. Root cause is *established for this instance*; the general DEF-04 question
+  ("why does a browser job occasionally fail to install") is still open, and the fix is not claimed here —
+  the guard converts a misleading red into an honest red, it does not make webkit install without apt.
+- **What would make it green rather than honest.** Two candidate follow-ups, neither validated:
+  (1) a longer `wait_for_apt` bound for webkit only, which trades step time for the lock; (2) restoring
+  webkit's system libraries from the Actions cache instead of apt, which is what the browser directory
+  already does and what the cache key does not cover today. Either needs a hosted run to judge, because
+  this sandbox cannot install webkit at all.
