@@ -3613,3 +3613,20 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     missing suite is reported by name. The check is textual because this file must run on an interpreter
     with no third-party packages — the same constraint that keeps the workflow parsing line-based instead
     of importing PyYAML.
+
+30. **The firefox "flaky" touch-target failure was not flakiness in the app: the assertion sat exactly on
+    the bar, so it was a random number generator.** Same `index.html` (13,731,467 bytes — the app did not
+    change between the two runs), same suite, same line: `browser (firefox shard 5)` was **success** on
+    `d95295c` and **failure** on `5191964`, on `box.height >= 44` for `#exam-timer-minutes`, with
+    `min-height: 44px` already declared. A value that clears a threshold in one hosted run and misses it in
+    the next is not a bug in the product and not a broken runner — it is a design that gives the engine no
+    room, so whatever the font metrics happen to resolve to decides the verdict. The rounding in the message
+    (item 28) made that invisible: it printed `got 44`, which reads like a value that should pass. The fix is
+    therefore *margin*, not a retry, and not a lowered bar: the controls now derive height from
+    `padding: 0.8rem 0.6rem` (~46 px of line box + padding + border) and the bar stays 44. Where the gate
+    already had margin, the same audit confirmed it — the 320 px speaker button measured `34×34` raw against
+    the 24 px bar (`marginAboveBar: 10` recorded in the artifact), and the darkest highlight pair is
+    `11.8683:1` against 4.5. So the operational rule for this repository is: **record how far a measurement
+    cleared its bar, not just that it cleared it; a pass with zero recorded margin is a future red on a
+    machine you have not run on yet.** Retrying the job would have been the wrong response and is worth
+    naming, because it is the seductive one: two green runs of a coin flip look like proof.
