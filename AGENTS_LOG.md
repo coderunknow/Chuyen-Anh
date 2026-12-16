@@ -3267,3 +3267,42 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     (`BROWSER_EXECUTABLE=/nonexistent-browser` → `stage=start` in the annotation) and re-verified green
     at **24 checks**. The helper's own header records this exact lesson from 2026-12-15 — adding a
     browser suite without it was a regression in practice, not merely in style.
+
+13. **The annotations paid for themselves immediately, and the answer was not the app.** `a98b5fe` made
+    chromium shard 5 report `::error title=Exam clock check failed::no page errors: console: Failed to
+    load resource: the server responded with a status of 404 (Not Found)` — one failing check, with
+    firefox and webkit green. The 404 was Chromium asking for `/favicon.ico` on its own initiative:
+    `index.html` declares its icon through `manifest.webmanifest` and carries no `rel="icon"` link, and
+    the repository has no such file, so the suite had been recording a browser habit as an application
+    error. It now collects `<status> <url>` from a response listener (the URL is the diagnosis; the
+    console line is not), exempts the favicon with the reason written down, and **proves the exemption is
+    not a silencer** by fetching a path that cannot exist and asserting the listener saw that 404 before
+    asserting nothing unexpected failed — a check whose silence cannot be distinguished from a check that
+    never fires is not a check. The underlying observation (the shipped app has no icon link of its own)
+    is pre-existing and unrelated to the timer, so it is recorded rather than silently changed: this
+    commit moves no application bytes.
+
+14. **The byte audit paid for itself, and the trap was in the fallback I nearly shipped.** Item 13's
+    per-key sums pointed at repetition rather than content, so `#exam-data` now interns nine low-entropy
+    answer-key fields into a string table: **10,849,195 → 9,146,634 bytes** of block, **15,416,621 →
+    13,716,266 bytes** of page, 3,634 table entries, verified lossless against the previous build
+    (106 records, 6,708 entries, identical `contentSha256`, so no paper key or stored score moves).
+    Two lessons came out of building it, both from a *test* that could not have failed.
+    1. **A permissive decoder makes every test downstream of it vacuous.** My first shared reader treated
+       any envelope whose `schema` did not match as "not interned, return it unchanged" — and I typed the
+       constant wrong (`exam-archive-intern-v1` instead of `exam-archive-interned/1`). The suite still
+       reported records, because the object passed straight through and `loadExamArchive`'s own count
+       check happened to be what I was asserting against. A pass-through for a *plain array* is required
+       (cached pages, hand-written hostile blocks); a pass-through for an **unknown schema** is a silent
+       "I did not decode anything" and it must throw. The shipped decoder now accepts exactly one thing
+       it does not decode, and the refusal test asserts the message rather than the count so the two stay
+       distinguishable.
+    2. **The format is specified twice on purpose, and that needed a pin.** `scripts/exams/exam_block.mjs`
+       exists so the independent audits keep auditing without importing the app; two decoders that drift
+       would mean the audits measure a payload nobody loads. The new suite therefore compares the app
+       decoder and the audit decoder value-for-value on the shipped page and refusal-for-refusal on
+       thirteen damaged envelopes (float reference, positive reference, out-of-range reference, empty
+       list in the table, non-object record, …). Interning that cannot be refused is not interning; it is
+       corruption with better compression.
+    Still open on this round: every bound perf artifact is stale by construction, because the build
+    changed. They are being re-run, not re-bound by hand — see item 13's note on the red gate.

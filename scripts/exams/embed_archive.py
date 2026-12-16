@@ -122,10 +122,126 @@ def build_payload():
     return payload
 
 
+# Answer-key entries repeat the same prose and the same enum names across 6,708 items. Measured on
+# the shipped page: `reasoning` 0.62 MB across 2,896 distinct values, `limitations` 1.07 MB across 709
+# distinct lists, and the status enums 0.46 MB between them across six to seven distinct values each.
+# Interning stores each repeated value once in a table and leaves a negative index in its place, which
+# is what the archive actually costs: the transcript (4.35 MB) and the per-item source citations
+# (1.36 MB across 5,721 distinct values, i.e. not repeated) stay as they are, because interning them
+# would add a table as large as the text it replaces.
+#
+# The format is lossless by construction -- `deserialize_payload(serialize_payload(x)) == x` -- and the
+# decoder still accepts a plain array, so a hand-written block (the hostile-input browser suites
+# replace the whole block with their own JSON) keeps loading, and an older cached page keeps working.
+INTERN_SCHEMA = "exam-archive-interned/1"
+# Only these answer-key fields are interned. Every one of them is a string or a list of strings in the
+# reviewed manifest, and none of them can legitimately hold a negative integer -- the reference form.
+INTERN_FIELDS = ("verificationStatus", "sourceStatus", "confidence", "normalization", "exemptionCategory",
+                 "stimulusFallback", "ungradeableReason", "reasoning", "limitations")
+INTERN_MIN_CHARS = 6   # a value shorter than its own index is not worth a table entry
+
+
+def _internable(value):
+    if isinstance(value, str):
+        return len(value) >= INTERN_MIN_CHARS
+    if isinstance(value, list) and value and all(isinstance(item, str) for item in value):
+        return True
+    return False
+
+
+def intern_payload(payload):
+    """Return (envelope, table) with repeated answer-key prose replaced by negative indices."""
+    table = []
+    index = {}
+
+    def reference(value):
+        probe = json.dumps(value, ensure_ascii=False, sort_keys=True)
+        slot = index.get(probe)
+        if slot is None:
+            slot = len(table)
+            index[probe] = slot
+            table.append(value)
+        return -slot - 1          # -1 is table[0]: zero never appears, so 0 stays an ordinary value
+
+    interned = []
+    for record in payload:
+        keys = record.get("answerKey")
+        if not isinstance(keys, list):
+            interned.append(dict(record))
+            continue
+        entries = []
+        for entry in keys:
+            if not isinstance(entry, dict):
+                entries.append(entry)
+                continue
+            copy = dict(entry)
+            for field in INTERN_FIELDS:
+                if field in copy and _internable(copy[field]):
+                    copy[field] = reference(copy[field])
+            entries.append(copy)
+        merged = dict(record)
+        merged["answerKey"] = entries
+        interned.append(merged)
+    return {"schema": INTERN_SCHEMA, "strings": table, "records": interned}, table
+
+
+def deserialize_payload(text):
+    """Inverse of serialize_payload: a plain array, or an interned envelope, becomes a record list."""
+    parsed = json.loads(text) if isinstance(text, str) else text
+    if isinstance(parsed, list):
+        return parsed
+    if not isinstance(parsed, dict) or parsed.get("schema") != INTERN_SCHEMA:
+        raise ValueError("Unrecognised exam payload; expected a record list or an interned envelope")
+    table = parsed.get("strings")
+    records = parsed.get("records")
+    if not isinstance(table, list) or not isinstance(records, list):
+        raise ValueError("Interned exam payload is missing its string table or its records")
+    for value in table:
+        if not _internable(value):
+            raise ValueError("Interned exam table holds a value that is not a string or a list of strings")
+
+    def resolve(value):
+        # An interned field legitimately holds a string, a list of strings, or null (the manifest uses
+        # null for "no exemption category"). Anything else is corruption: a float or a positive integer
+        # cannot be a reference, and passing it through would let a damaged table surface as a number in
+        # a prose field -- which the scoring path would then grade as an answer.
+        if value is None or isinstance(value, (str, list)):
+            return value
+        if isinstance(value, bool) or not isinstance(value, int) or value >= 0:
+            raise ValueError(f"Interned exam field holds a value that is not a reference: {value!r}")
+        slot = -value - 1
+        if slot >= len(table):
+            raise ValueError(f"Interned exam reference {value} is outside the string table")
+        return table[slot]
+
+    expanded = []
+    for record in records:
+        if not isinstance(record, dict):
+            raise ValueError("Interned exam records must be objects")
+        keys = record.get("answerKey")
+        if not isinstance(keys, list):
+            expanded.append(dict(record))
+            continue
+        entries = []
+        for entry in keys:
+            if not isinstance(entry, dict):
+                raise ValueError("Interned exam answer-key entries must be objects")
+            copy = dict(entry)
+            for field in INTERN_FIELDS:
+                if field in copy:
+                    copy[field] = resolve(copy[field])
+            entries.append(copy)
+        merged = dict(record)
+        merged["answerKey"] = entries
+        expanded.append(merged)
+    return expanded
+
+
 def serialize_payload(payload):
     # A script element is parsed as raw text even when its type is application/json;
     # escape a slash-closing sequence so source text cannot terminate the data block.
-    raw = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
+    envelope, _table = intern_payload(payload)
+    raw = json.dumps(envelope, ensure_ascii=False, separators=(',', ':'))
     raw = raw.replace('</', '<\\/')
     return raw
 

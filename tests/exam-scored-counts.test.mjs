@@ -19,7 +19,7 @@ const manifest = JSON.parse(readFileSync(new URL('../data/exam-answer-keys.json'
 const appSource = html.match(/<script type="module" id="app-script">([\s\S]*?)<\/script>/)[1];
 const app = await import(`data:text/javascript;base64,${Buffer.from(appSource).toString('base64')}`);
 
-const archive = JSON.parse(examRaw);
+const archive = app.expandExamPayload(JSON.parse(examRaw));
 const catalogue = JSON.parse(catalogueRaw);
 const byId = new Map(archive.map(record => [record.id, record]));
 const manifestById = new Map(manifest.records.map(record => [record.id, record]));

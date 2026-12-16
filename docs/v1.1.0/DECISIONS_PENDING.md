@@ -59,6 +59,10 @@ Entry types, each labelled:
 | DP-32 | Phonetic-gloss deletion rule (answer 64) | OWNER | CONFIRMED (2026-12-03) within stated limits; option D not applied | CQ-02 | Deletions logged |
 | DP-33 | Focus restoration on in-place redraws (PR #120 review) | AGENT | CLOSED for Settings (2026-12-14) | E1 exit quality | Study-config controls remain |
 | DP-34 | Pronunciation feature has no supplied owner answer | OWNER | OPEN | v1.1.0 scope | Feature ships opt-in and off by default |
+| DP-35 | Pixel sampler parses colours on its own | AGENT | OPEN (recorded 2026-12-14) | A11Y gate fidelity | Kept; documented limitation in the gate |
+| DP-36 | Pages serves two channels from one site (stable at root, beta under `/preview/`) | OWNER | ACCEPTED (2026-12-15) | Deploy workflow | Implemented; root keeps retiring pre-DP-36 names |
+| DP-37 | What the exam practice clock may and may not claim | AGENT | DECIDED (2026-12-15) | DEF-02, EX-08 | Derived duration, derived section pacing, silent tick, hidden still expires |
+| DP-38 | Archive payload interning: what is compressed, and what a damaged block must do | AGENT | DECIDED (2026-12-16) | PERF-01 | Intern nine repeated prose fields; refuse a damaged envelope; accept a plain array |
 
 ---
 
@@ -684,6 +688,52 @@ sheet, or a second caller of the sampler.
 - **Status.** Agent-decided, recorded for owner review. If the owner wants an **official** per-paper
   duration instead of a derived one, the data has to be supplied and verified first; the field is
   already separate from the scoring path, so adding it changes only `examAuthenticMinutes`.
+
+
+### DP-38 — What the archive interns, and what a damaged block must do (AGENT, decided 2026-12-16)
+
+- **Raised by:** the payload audit in `AGENTS_LOG.md` item 13. The single-file PWA was shipping a
+  10,849,195-byte `#exam-data` block whose largest components were not information but **repetition**:
+  2,896 distinct `reasoning` strings occupying 0.623 MB of repeats, 709 distinct `limitations` lists
+  occupying 1.071 MB, and three status enums restating 3–7 values across 0.46 MB. The owner's standing
+  mandate is valuable feature work; a 15.4 MB first download on a Vietnamese mobile connection is the
+  kind of cost a learner pays for every cold start, so this was treated as a product defect rather than
+  an optimisation exercise.
+- **Decisions, and the reason each was taken this way.**
+  1. **Intern; do not chunk-load.** A lazy archive would break the invariants this branch already claims:
+     offline-first single-file delivery, and DP-36's two channels that each *are* one file. Splitting
+     `#exam-data` into network fetches would trade a solved problem for the service-worker cache
+     versioning that DEF-04/DP-36 spent rounds stabilising. Repetition is the cost here, so removing
+     repetition is the fix — 15.7 % off the block with no new failure mode.
+  2. **Only low-entropy fields are interned.** `markdown` (106 unique transcripts, 4.350 MB) and the
+     per-entry `sources` lists (5,721 distinct values, 1.362 MB) stay verbatim: interning unique text
+     builds a string table as large as what it replaced, and the table would then have to be parsed
+     *and* dereferenced for nothing. A field earns a slot only if it repeats; this is why the encoder
+     interns values rather than field names.
+  3. **A damaged envelope is refused, never repaired.** Any reference that is not a negative integer
+     inside the table throws `Dữ liệu kho đề không phải JSON hợp lệ.` — including a float, a positive
+     integer and an out-of-range slot. The alternative, "pass the unexpected number through", is
+     strictly worse than a crash: `confidence: 3` or `reasoning: -1.5` would land in prose fields the
+     scorer treats as answer data, and the learner would receive a confident grade derived from a wrong
+     key. Failing closed makes the failure visible and unmissable.
+  4. **A plain array still loads.** `#exam-catalogue` is a plain array, the hostile-input browser suites
+     write plain arrays, and a page cached by the service worker before interning existed is still a
+     plain array. Rejecting that shape would mean every offline client installed before this upgrade
+     loses the exam tab. The pass-through is therefore scoped to *arrays*, not to "anything I do not
+     recognise" — see `AGENTS_LOG.md` item 14 for the near-miss this distinction caught.
+  5. **Two decoders, pinned to each other.** The runtime decoder is `expandExamPayload` in
+     `src/app/exam/archive.js`; `scripts/exams/exam_block.mjs` is the copy the independent audits use,
+     because an audit that imports the implementation it audits proves nothing. `tests/exam-archive-interning.test.mjs`
+     compares them value-for-value on the shipped page and refusal-for-refusal across thirteen damaged
+     envelopes, so the deliberate duplication cannot drift.
+- **Invariant the change had to preserve.** `contentSha256` is computed from the transcript, and
+  `paperKey` derives from it; the deep-equal comparison against the pre-interning build proves the whole
+  `contentSha256` list is unchanged, so no learner's history, note or score is orphaned by the upgrade.
+- **Not claimed.** These are **file bytes**, not transfer bytes. Pages serves brotli/gzip, and the
+  repeated strings that interning removes were already highly compressible on the wire, so the download
+  saving is smaller than 1.7 MB and the parse saving is real. The A/B artifacts (page boot, exam open,
+  node parse) re-measured against the pre-change build are the authority for what the learner actually
+  gains; `PERF-01` is the row that records them.
 
 ---
 

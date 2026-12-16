@@ -1,11 +1,13 @@
 # Changelog
 
-- **Two rules of this codebase were broken by the work and are recorded here rather than
-  quietly repaired.** The roadmap requires a "what did not pass, and why" entry, and two
-  gates are still red on this branch: `scripts/evidence_manifest.py --check` reports 21 findings
-  across 12 artifacts that were measured against an older build (the pronunciation feature changed
-  `index.html`, so every bound artifact is stale by construction). It is explained below, and it was
-  not hidden by re-binding bytes by hand.
+- **One rule of this codebase was broken by the work and is recorded here rather than quietly
+  repaired.** The roadmap requires a "what did not pass, and why" entry, and the gate that enforces it is
+  red on this branch: `scripts/evidence_manifest.py --check` reports **22 findings across 12 artifacts**
+  that were measured against an older build (the pronunciation feature, the exam clock and the archive
+  interning each changed `index.html`, so every bound artifact is stale by construction). The hosted
+  `checks` job fails at exactly this step. The artifacts are re-run against the current build and the
+  manifest is re-bound from those runs — re-recording a binding for an artifact that was not re-measured
+  is the thing this gate exists to catch, so it was not done.
 
 ### Tests quoted below
 
@@ -286,6 +288,43 @@ last bullet.
   that fails only when `--with-deps` is present and a stubbed `fuser` that reports the lock held:
   the step reaches the no-deps attempt and reports success (`bash -n` clean on all three steps;
   `def04-install-log` 6/6).
+
+### Performance: the archive ships its repeated prose once, and the page loses 1.7 MB
+
+- **Measured before designed.** The audit in `AGENTS_LOG.md` item 13 summed every key of the shipped
+  `#exam-data` block: of its 10,849,195 bytes, `answerKey` held 6.671 MB and `markdown` 4.350 MB, and
+  inside `answerKey` the *repeated* fields dominated — `sources` 1.362 MB, `limitations` 1.071 MB
+  (709 distinct values), `reasoning` 0.623 MB (2,896 distinct), and three status enums writing
+  0.46 MB out of 3–7 possible values. The block was not large because it contains a lot of information;
+  it was large because it says the same things thousands of times.
+- **What changed.** `scripts/exams/embed_archive.py` now interns nine low-entropy fields
+  (`verificationStatus`, `sourceStatus`, `confidence`, `normalization`, `exemptionCategory`,
+  `stimulusFallback`, `ungradeableReason`, `reasoning`, `limitations`): each value is stored once in a
+  string table and referenced by a negative slot (`-1` = table[0], so 0 can never be mistaken for a
+  reference). The block becomes `{ schema, strings, records }` and the app expands it at load time in
+  `src/app/exam/archive.js` (`expandExamPayload`). Result: `#exam-data`
+  **10,849,195 → 9,146,634 bytes (−1,702,561, −15.7 %)** over **3,634** table entries, and
+  `index.html` **15,416,621 → 13,716,266 bytes (−11.0 %)**. `#exam-catalogue` is unchanged at 126,553 B —
+  the list tier never carried answer keys.
+- **What was deliberately *not* interned.** `markdown` (106 unique transcripts) and per-entry `sources`
+  (5,721 distinct values) would build a table as large as the text they replaced. Interning is only a
+  win where repetition is the cost, and the two fields that hold the actual content are not repetition.
+- **Lossless, proven against the build it replaces.** `loadExamArchive` on the old block and on the new
+  one were deep-compared: 106 records, 6,708 answer-key entries, every field identical, and the full
+  `contentSha256` list unchanged — so `paperKey`, history-store keys and every recorded score stay
+  valid across the upgrade. No curated answer was rewritten.
+- **The decoder fails closed.** An out-of-range, positive or non-integer reference rejects the whole
+  block with `Dữ liệu kho đề không phải JSON hợp lệ.` rather than resolving to a guess, because a
+  silently wrong answer key is scored as if it were right and the learner sees a number, not an error.
+  A *plain array* is still accepted untouched — that is what a page cached by the service worker before
+  interning existed holds, and what the hostile-input browser suites write.
+- **Why two decoders exist.** `scripts/exams/exam_block.mjs` is a second implementation for the offline
+  auditors (`independent_exam_audit.mjs`, `independent_grading_sweep.mjs`, `classify_anomalies.mjs`,
+  `verify_curated_keys.mjs`), which must not import the code they audit. `tests/exam-archive-interning.test.mjs`
+  pins the two against each other on the shipped page and on thirteen damaged envelopes.
+- Evidence: `tests/test_exam_archive_embed.py` (5 tests: round-trip equality against the real payload,
+  the byte saving, table coverage, eight refusals) and `tests/exam-archive-interning.test.mjs`
+  (8 tests against the shipped page). **DP-38** records the scope decisions.
 
 ### Also in this section: the Phase E1 exit criterion closed
 
@@ -1345,8 +1384,8 @@ measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.
 
 <!-- readiness-counts:changelog:begin (generated by scripts/readiness_counts.py) -->
 - **Current follow-up totals** (measured, not typed by hand: `scripts/readiness_counts.py --write` regenerates this block from the same run that writes the readiness checklist's rows, and `--check` fails when it is stale; it supersedes the per-line recants below, whose figures were true on their own lines before the two v1.1.0 implementation lines converged).
-- Python `unittest` **449 OK** (`discover` collects 449; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
-- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (74 files) = **1218 pass / 0 fail** (1218 declared; a case that skips for want of an optional dependency is counted as declared and runs in CI): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `css-color-parser.test.mjs` (`6`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`6`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-tiers.test.mjs` (`11`), `exam-clock.test.mjs` (`14`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`24`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`52`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`8`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`12`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `release-channels.test.mjs` (`8`), `search-view.test.mjs` (`18`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`44`), `shard-browser-suite.test.mjs` (`12`), `shell-view.test.mjs` (`18`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`33`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-annotation.test.mjs` (`6`), `workflow-injection-scan.test.mjs` (`22`).
+- Python `unittest` **451 OK** (`discover` collects 451; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
+- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (75 files) = **1217 pass / 2 fail** (1226 declared): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `css-color-parser.test.mjs` (`6`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`6`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-interning.test.mjs` (`8`), `exam-archive-tiers.test.mjs` (`11`), `exam-clock.test.mjs` (`14`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`24`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`52`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`8`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`12`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `release-channels.test.mjs` (`8`), `search-view.test.mjs` (`18`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`44`), `shard-browser-suite.test.mjs` (`12`), `shell-view.test.mjs` (`18`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`33`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-annotation.test.mjs` (`6`), `workflow-injection-scan.test.mjs` (`22`).
 <!-- readiness-counts:changelog:end -->
 - **Browser suites outside the readiness universe.** The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
 - **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **378 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.

@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { parseExamBlock } from './exams/exam_block.mjs';
 
 export const sha = value => createHash('sha256').update(String(value ?? ''), 'utf8').digest('hex');
 export const canonicalOptions = q => (q?.options || []).map(o => `${o.id}:${o.label}:${o.text}`).join('|');
@@ -148,7 +149,7 @@ async function main() {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const appSource = html.match(/<script type="module" id="app-script">([\s\S]*?)<\/script>/)[1];
   const app = await import(`data:text/javascript;base64,${Buffer.from(appSource).toString('base64')}`);
-  const examData = JSON.parse(html.match(/<script id="exam-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+  const examData = parseExamBlock(html);
   const curatedDoc = JSON.parse(await readFile(new URL('../data/exam-curated-keys.json', import.meta.url), 'utf8'));
   const report = auditExamData({ examData, curated: curatedDoc.entries, parseExamQuestions: app.parseExamQuestions, extractExamAnswerKeys: app.extractExamAnswerKeys });
   console.log(JSON.stringify(report, null, 2));

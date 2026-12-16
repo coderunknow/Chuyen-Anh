@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const appSource = html.match(/<script type="module" id="app-script">([\s\S]*?)<\/script>/)[1];
 const app = await import(`data:text/javascript;base64,${Buffer.from(appSource).toString('base64')}`);
-const records = JSON.parse(html.match(/<script id="exam-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const records = app.expandExamPayload(JSON.parse(html.match(/<script id="exam-data" type="application\/json">([\s\S]*?)<\/script>/)[1]));
 
 // Round 8: exam-history persistence is asynchronous - it takes a cross-tab Web
 // Lock where the browser has one - and answers `{ ok, history, reason }` instead

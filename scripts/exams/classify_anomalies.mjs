@@ -23,13 +23,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseExamBlock } from './exam_block.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const check = process.argv.includes('--check');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const appSource = html.match(/<script type="module" id="app-script">([\s\S]*?)<\/script>/)[1];
 const app = await import(`data:text/javascript;base64,${Buffer.from(appSource).toString('base64')}`);
-const records = JSON.parse(html.match(/<script id="exam-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const records = parseExamBlock(html);
 
 const TRUNCATED_TAIL = /(?:\.\.\.|…|—|-|,|_{2,}|\(|\[)\s*$/;
 const INSTRUCTION_ONLY = /^(?:choose|select|read|listen|write|fill|complete|match|identify|decide|look|answer|supply|give|for questions|part\b|section\b)/i;

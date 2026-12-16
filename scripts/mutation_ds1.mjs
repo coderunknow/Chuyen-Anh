@@ -2,6 +2,7 @@
 // Mutant A: app always reports 'locked' -> must FAIL on a lockless context.
 // Mutant B: app always reports 'unserialized' -> must FAIL on a locking context.
 import { readFile } from 'node:fs/promises';
+import { parseExamBlock } from './exams/exam_block.mjs';
 
 const originalNavigator = globalThis.navigator;
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -38,7 +39,7 @@ async function runCase(mutant, envKind) {
     });
   }
   const KEY = 'chuyen-anh.exam-results.v1';
-  const records = JSON.parse(html.match(/<script id="exam-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+  const records = parseExamBlock(html);
   const record = records[0];
   const questions = app.parseExamQuestions(record.markdown, record.id);
   const keys = Array.isArray(record.answerKey) ? record.answerKey : [];
