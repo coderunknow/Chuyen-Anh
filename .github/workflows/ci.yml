@@ -194,6 +194,34 @@ jobs:
           node scripts/exams/audit_rendering.mjs --check
           node scripts/exams/classify_anomalies.mjs --check
           python scripts/exams/embed_archive.py --check
+          # Not redundant with the line above: embed_archive --check re-serialises from the markdown
+          # archive and compares bytes, so it proves the block is in sync with the TRANSCRIPTIONS. The block's
+          # answerKey entries come from a different artefact (data/exam-answer-keys.json), and a reference
+          # re-pointed at another in-range slot is a legal reference that decodes to the wrong prose -- which
+          # is what grading reads. This compares expanded values against that source instead. (CodeRabbit,
+          # PR #120; the damage is reproduced in tests/exam-archive-interning.test.mjs.)
+          node --input-type=module -e "
+            import { readFile } from 'node:fs/promises';
+            const { auditExamData } = await import('./scripts/independent_exam_audit.mjs');
+            const html = await readFile('index.html', 'utf8');
+            const { examBlockText, parseExamBlock, verifyInternedRoundTrip } = await import('./scripts/exams/exam_block.mjs');
+            const appSource = html.match(/<script type=\"module\" id=\"app-script\">([\\s\\S]*?)<\\/script>/)[1];
+            const app = await import('data:text/javascript;base64,' + Buffer.from(appSource).toString('base64'));
+            const curated = JSON.parse(await readFile('data/exam-curated-keys.json', 'utf8'));
+            const source = JSON.parse(await readFile('data/exam-answer-keys.json', 'utf8'));
+            const report = auditExamData({
+              examData: parseExamBlock(html), curated: curated.entries,
+              parseExamQuestions: app.parseExamQuestions, extractExamAnswerKeys: app.extractExamAnswerKeys
+            });
+            const roundTrip = verifyInternedRoundTrip({ envelope: JSON.parse(examBlockText(html)), sourceRecords: source.records });
+            if (!report.verdictOk || !roundTrip.ok) {
+              console.error('exam audit failed: verdictOk=' + report.verdictOk + ' roundTripOk=' + roundTrip.ok);
+              console.error(JSON.stringify(roundTrip.mismatches.slice(0, 3)));
+              process.exit(1);
+            }
+            console.log('exam audit ok: papers=' + report.papers + ' curatedHashChecked=' + report.curatedHashChecked
+              + ' internedEntriesVerified=' + roundTrip.entries + ' mismatches=' + roundTrip.mismatchTotal);
+          "
           python scripts/audit_vocabulary_quality.py --check
           python scripts/vocabulary_cefr_review.py --check
           python scripts/vocabulary_evidence_review.py --check
