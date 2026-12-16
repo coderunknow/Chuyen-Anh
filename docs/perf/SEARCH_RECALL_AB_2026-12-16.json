@@ -1,0 +1,91 @@
+{
+  "generatedAt": "2026-12-16T10:47:39.187Z",
+  "build": {
+    "path": "index.html",
+    "sha256": "487d4ee47d40ba3c3ef01cc1d4a75c1dd6f9807bdcbd31ae21a84a950fc05a7f",
+    "bytes": 13720040
+  },
+  "method": "both matchers over one shared index of 8852 entries and 279 generated queries, 7 alternating repetitions, median ms per query; queries derived from the deck (reordered non-adjacent term pairs, one-typo headwords, and exact headwords as a control)",
+  "queries": {
+    "total": 279,
+    "byKind": {
+      "exact-headword": {
+        "n": 39,
+        "oldRecall": 1,
+        "newRecall": 1
+      },
+      "reordered": {
+        "n": 180,
+        "oldRecall": 0,
+        "newRecall": 1
+      },
+      "typo-delete": {
+        "n": 31,
+        "oldRecall": 0,
+        "newRecall": 0.9355
+      },
+      "typo-transpose": {
+        "n": 29,
+        "oldRecall": 0,
+        "newRecall": 1
+      }
+    }
+  },
+  "recall": {
+    "old": 0.1398,
+    "new": 0.9928,
+    "gainedQueries": 238,
+    "lostHitsAgainstOldRule": 0
+  },
+  "latencyMsPerQuery": {
+    "overall": {
+      "old": 0.9552,
+      "new": 1.2598,
+      "ratio": 1.319
+    },
+    "byKind": {
+      "exact-headword": {
+        "n": 273,
+        "oldMs": 0.8687,
+        "newMs": 0.9709,
+        "ratio": 1.118
+      },
+      "reordered": {
+        "n": 1260,
+        "oldMs": 0.9698,
+        "newMs": 1.1695,
+        "ratio": 1.206
+      },
+      "typo-delete": {
+        "n": 217,
+        "oldMs": 0.9547,
+        "newMs": 2.7387,
+        "ratio": 2.869
+      },
+      "typo-transpose": {
+        "n": 203,
+        "oldMs": 0.983,
+        "newMs": 2.8011,
+        "ratio": 2.85
+      }
+    }
+  },
+  "thresholds": {
+    "maxSlowdownRatio": 1.3,
+    "fallbackBudgetMs": 6,
+    "gatedKinds": [
+      "exact-headword",
+      "reordered"
+    ],
+    "ungatedKinds": [
+      "typo-delete",
+      "typo-transpose"
+    ]
+  },
+  "limits": [
+    "Recall is measured against the entry the query was generated from, which is a construction, not a claim about learner intent.",
+    "Latency is one desktop Chromium-less Node process on 913 entries; it is not a device measurement (DP-04)."
+  ],
+  "verdict": "PASS",
+  "failures": []
+}

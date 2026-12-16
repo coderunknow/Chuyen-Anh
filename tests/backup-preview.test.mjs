@@ -1,0 +1,139 @@
+// The backup preview: what a progress file contains, and when the learner has to be asked before it lands.
+//
+// Importing a backup overwrites progress, prefs, favourites, history, streak, study settings, flags, badges
+// and phrase progress. Before this module it did that with no summary and no confirmation, which left one
+// way to lose months of work by doing nothing wrong: opening the backup taken from the other device. These
+// tests pin the two decisions the feature rests on — that the numbers shown are the numbers that will be
+// applied, and that the prompt fires on loss rather than on file size.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const APP = path.join(here, '..', 'src', 'app');
+const url = rel => pathToFileURL(path.join(APP, rel)).href;
+
+const { describeProgressBackup, importNeedsConfirmation, buildConfirmMessage } = await import(url('storage/backup-preview.js'));
+
+const NOW = Date.parse('2026-12-16T12:00:00.000Z');
+const DAY = 86400000;
+
+function payloadWith(overrides = {}) {
+  return {
+    app: 'chuyen-anh-flashcard',
+    version: 1,
+    exportedAt: new Date(NOW - 2 * DAY).toISOString(),
+    // The shape a v1 backup really carries: `sanitizeProgress` wants numeric nextReview/lastReviewed and
+    // `correctCount`, and `sanitizeHistoryEntry` wants date + mode + all five numeric fields.
+    progress: {
+      w1: { state: 'mastered', correctCount: 6, wrongCount: 0, streak: 4, nextReview: NOW + 10 * DAY, lastReviewed: NOW - DAY, interval: 21, ease: 2.6, difficulty: 0.2 },
+      w2: { state: 'learning', correctCount: 1, wrongCount: 2, streak: 0, nextReview: NOW - DAY, lastReviewed: NOW - 2 * DAY, interval: 1, ease: 2.2, difficulty: 0.5 },
+      w3: { state: 'new', correctCount: 0, wrongCount: 0, streak: 0, nextReview: NOW, lastReviewed: null, interval: 0, ease: 2.5, difficulty: 0 },
+    },
+    prefs: {},
+    favorites: ['w1', 'w2'],
+    history: [{ date: new Date(NOW - DAY).toISOString(), mode: 'mixed', total: 10, correct: 8, wrong: 2, accuracy: 80, durationSec: 120 }],
+    streak: { current: 5, longest: 12, lastDate: '2026-12-15' },
+    ...overrides,
+  };
+}
+
+const read = payload => () => (typeof payload === 'string' ? payload : JSON.stringify(payload));
+
+test('the preview reports what the file actually holds', () => {
+  const summary = describeProgressBackup({ readText: read(payloadWith()), now: NOW });
+  assert.equal(summary.ok, true, summary.reason);
+  assert.equal(summary.touched, 2, 'w3 has no study activity, so it must not be counted as studied');
+  assert.equal(summary.mastered, 1);
+  assert.equal(summary.due, 2, 'w2 is overdue and w3 has never been studied — a `new` row is due by definition');
+  assert.equal(summary.favorites, 2);
+  assert.equal(summary.history, 1);
+  assert.equal(summary.streakCurrent, 5);
+  assert.equal(summary.streakLongest, 12);
+  assert.equal(summary.age.days, 2);
+});
+
+test('ids the current deck does not know are reported, not silently dropped', () => {
+  const valid = new Set(['w1', 'w2', 'w3', 'w4']);
+  assert.equal(describeProgressBackup({ readText: read(payloadWith()), validIds: valid, now: NOW }).droppedIds, 0);
+  const foreign = new Set(['w1']);
+  const summary = describeProgressBackup({ readText: read(payloadWith()), validIds: foreign, now: NOW });
+  assert.equal(summary.droppedIds, 3, 'two unknown progress rows (w2, w3) + one unknown favourite (w2)');
+  assert.equal(summary.touched, 1, 'the rows that would be dropped are also absent from the counts shown');
+});
+
+test('a file read without a deck reports nothing dropped, which is what actually happened', () => {
+  // validateImportPayload only skips ids when it is *given* a deck to compare against; without one it keeps
+  // every row. So 0 is the true figure for that import, and inventing `null` here would imply the preview
+  // hid something. The real import path always passes the deck — this is the degenerate case.
+  assert.equal(describeProgressBackup({ readText: read(payloadWith()), now: NOW }).droppedIds, 0);
+});
+
+test('a rejected file produces a reason and never a half summary', () => {
+  for (const [label, payload] of [
+    ['not JSON', '{'],
+    ['wrong app', payloadWith({ app: 'something-else' })],
+    ['wrong version', payloadWith({ version: 99 })],
+    ['not an object', '[1,2,3]'],
+    ['missing progress', payloadWith({ progress: undefined })],
+  ]) {
+    const summary = describeProgressBackup({ readText: read(payload), now: NOW });
+    assert.equal(summary.ok, false, `${label} must be refused`);
+    assert.equal(typeof summary.reason, 'string');
+    assert.ok(summary.reason.length > 0, `${label} must explain itself`);
+    assert.equal(summary.touched, undefined, `${label} must not report counts it cannot stand behind`);
+  }
+});
+
+test('a future export date is surfaced as the anomaly it is', () => {
+  const summary = describeProgressBackup({ readText: read(payloadWith({ exportedAt: new Date(NOW + 30 * DAY).toISOString() })), now: NOW });
+  assert.equal(summary.age.future, true, 'a future timestamp must not read as "today"');
+  assert.equal(summary.age.days, 30);
+});
+
+test('confirmation is asked about loss, not about file size', () => {
+  const summary = describeProgressBackup({ readText: read(payloadWith()), now: NOW });
+  assert.equal(importNeedsConfirmation({ summary, localTouched: 4 }), true, 'studied work on this device can be overwritten');
+  assert.equal(importNeedsConfirmation({ summary, localTouched: 0 }), false, 'a fresh device has nothing to lose');
+  const fresh = describeProgressBackup({ readText: read(payloadWith({ exportedAt: new Date(NOW).toISOString() })), now: NOW });
+  assert.equal(importNeedsConfirmation({ summary: fresh, localTouched: 0 }), false, 'a current backup on an empty device is not a risk');
+  const stale = describeProgressBackup({ readText: read(payloadWith({ exportedAt: new Date(NOW - 400 * DAY).toISOString() })), now: NOW });
+  assert.equal(importNeedsConfirmation({ summary: stale, localTouched: 0 }), true,
+    'a file this old is a question about which device is the real one');
+  const foreign = describeProgressBackup({ readText: read(payloadWith()), validIds: new Set(['w1']), now: NOW });
+  assert.equal(importNeedsConfirmation({ summary: foreign, localTouched: 0 }), true, 'a deck mismatch must be shown before committing');
+  assert.equal(importNeedsConfirmation({ summary: { ok: false, reason: 'junk' }, localTouched: 0 }), true,
+    'an unreadable payload is never imported silently');
+});
+
+test('the message states both sides in numbers the learner can compare', () => {
+  // Full deck, so the message describes the file rather than a filtered import; the dropped-id sentence is
+  // asserted on its own after it.
+  const summary = describeProgressBackup({ readText: read(payloadWith()), validIds: new Set(['w1', 'w2', 'w3']), now: NOW });
+  const vi = buildConfirmMessage(summary, { localTouched: 9 });
+  for (const fragment of ['2 ngày trước', '2 từ đã học', '9 từ đã học sẽ bị thay thế', 'Tiếp tục?']) {
+    assert.ok(vi.includes(fragment), `vietnamese message missing "${fragment}": ${vi}`);
+  }
+  assert.ok(!/undefined|NaN/.test(vi), `no holes in the vietnamese message: ${vi}`);
+  const en = buildConfirmMessage(summary, { localTouched: 0, language: 'en' });
+  assert.ok(en.includes('2 studied word(s)') && en.includes('no studied words yet'), en);
+  assert.ok(!/undefined|NaN/.test(en), `no holes in the english message: ${en}`);
+  const foreign = describeProgressBackup({ readText: read(payloadWith()), validIds: new Set(['w1']), now: NOW });
+  assert.ok(buildConfirmMessage(foreign, { localTouched: 0, language: 'en' }).includes('not in the current deck'),
+    'the dropped-id warning belongs in the message');
+  assert.ok(buildConfirmMessage(foreign, { localTouched: 0 }).includes('sẽ bị bỏ qua'),
+    'and it is in the vietnamese message too');
+});
+
+test('negative control: the counts come from the file, not from defaults', () => {
+  // An empty-but-valid backup must read as empty. If the summary defaulted to plausible numbers, this fails.
+  const summary = describeProgressBackup({
+    readText: read(payloadWith({ progress: { w9: { state: 'new', correctCount: 0, wrongCount: 0, streak: 0, nextReview: NOW, lastReviewed: null, interval: 0, ease: 2.5, difficulty: 0 } }, favorites: [], history: [{ date: new Date(NOW).toISOString(), mode: 'mixed', total: 0, correct: 0, wrong: 0, accuracy: 0, durationSec: 0 }], streak: { current: 0, longest: 0, lastDate: null } })),
+    now: NOW,
+  });
+  assert.equal(summary.ok, true, summary.reason);
+  // `due` is the one non-zero figure an empty file can produce: a row that has never been studied is due by
+  // definition, which is the app's real behaviour rather than a counting mistake.
+  assert.deepEqual([summary.touched, summary.mastered, summary.due, summary.favorites, summary.streakCurrent, summary.streakLongest], [0, 0, 1, 0, 0, 0]);
+});

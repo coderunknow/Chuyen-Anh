@@ -125,6 +125,62 @@
   local `_site`, and from `file://`. Both builds share one origin, so saved progress carries over with
   no migration (`tests/release-channels.test.mjs` 8 tests, `tests/settings-view.test.mjs` +2).
 
+- **Lookup finds the entry when the words arrive in the other order, and a typo is answered as a guess.**
+  `searchVocabulary` required the whole query to appear in an entry's searchable text as **one contiguous
+  substring**. That text is a concatenation — headword, meaning, notes, tags, examples — so it contains the
+  words in exactly one order, which made `menial work` find `Menial task` and `work menial` find nothing. The
+  rule is now "every term must occur somewhere in the same entry, in any order", which cannot lose a hit (a
+  contiguous phrase is the special case where the terms happen to be adjacent) and gains the reordered ones.
+  Measured on the shipped deck rather than asserted: `scripts/bench_search_recall.mjs` builds its query set
+  from the data itself (non-adjacent term pairs, one-typo headwords, exact headwords as a control), runs both
+  matchers over one shared index with alternating repetitions, and fails the run if the old rule ever loses a
+  hit or the carry-over query shapes slow beyond 1.30x. `docs/perf/SEARCH_RECALL_AB_2026-12-16.json`:
+  **recall 0.1398 → 0.9928** over 279 queries (**238 queries gained, 0 hits lost**); median latency per query
+  0.87 → 0.98 ms on exact headwords and 0.97 → 1.17 ms on reordered ones. The fallback pass costs ~2.8 ms per
+  query, which is why it is a fallback and not a second scorer: a typo is only considered when the exact pass
+  found **nothing**, it only compares against headword tokens (the concatenated blob holds whole sentences,
+  where one edit from a common English word is coincidence), it needs 5+ characters to guess at, it is capped
+  at two edits with a bounded Levenshtein that returns `max + 1` instead of the real distance, and it
+  re-applies the state/part-of-speech/favourite filters. Tolerant rows score below every exact score, so a
+  near-miss can never push a real answer down. The ranking ladder is exported as `matchScore` so the ordering
+  is testable rather than inferred from result order. Two things this cost that were worth knowing: a
+  `terms.every(closure)` filter allocated one closure per row per keystroke over the whole deck (~25% of the
+  added time — the shipped loop is closure-free), and the memoised `normalize` cache made the *old* side of
+  the A/B faster on the second pass, so timings are bucketed by query kind instead of averaged (averaging a
+  lookup that returns nothing against a full-deck scan is a number about nothing). Settings' lookup page now
+  also says when it is guessing — `Không có kết quả chính xác — đây là những từ gần giống.` — as its own
+  element rather than a suffix on the count paragraph, because that paragraph is an `aria-live` region and
+  appending to it would re-announce the total on every keystroke.
+  `tests/search-recall.test.mjs` (8) pins the superset property, the ladder, both bounds of the fallback, the
+  filters surviving it, and a negative control proving the fixture really is a case the old rule could not
+  answer.
+
+- **Restoring a backup now says what is in it and asks before it overwrites anything.** The import path was
+  destructive and blind: `importFile` parsed the file, validated it field by field, and committed progress,
+  prefs, favourites, history, streak, study settings, flags, badges and phrase progress in one all-or-nothing
+  step, with no summary and no confirmation. That leaves a way to lose months of work without doing anything
+  wrong — a learner keeps backups from two devices and opens the older one. `src/app/storage/backup-preview.js`
+  answers the question the commit never asked: *this file holds N studied words, M mastered, K favourites, and
+  it was exported X days ago; this device holds P studied words that will be replaced.* Every number is read
+  from the shape `validateImportPayload` already returned, not from the raw file, so the summary cannot promise
+  counts the commit fails to deliver, and the module is split (`summarizeValidatedImport`) so the import path
+  describes the payload it already parsed instead of parsing 4 MiB twice. Ids the deck does not know are
+  reported — the validator's own `skippedUnknownIds` (DEF-01) plus the favourites the filter dropped silently —
+  because a backup taken against another deck version is exactly the case worth warning about. **The prompt is
+  asked about loss, not about file size**: a device with no studied words is not interrupted (nothing can be
+  lost, and prompting there trains people to click through the prompt that matters), while studied local work,
+  a deck mismatch, a file 7+ days old, or a *missing* export date each do prompt. Declining is a true no-op:
+  the gate sits before `clearActiveSession()` and before the first assignment to `state`, so the running queue
+  survives, nothing is written, and the only output is an `import-declined` telemetry row and a toast that says
+  so. The one field the preview trusts that the validator does not check is `exportedAt` — it is written by the
+  exporter and never validated — which is safe only because it can never *suppress* a prompt: an unparseable
+  date reads as "not stale", and the loss prompt comes from a value measured on the device.
+  `tests/backup-preview.test.mjs` (8) covers the counts, unknown-id reporting, every rejection reason, a future
+  clock, the loss-not-size rule across four device states, and both message languages with a hole check;
+  `tests/file-actions.test.mjs` (28, +4) proves against the real storage layer that declining changes no stored
+  byte, clears the file input, leaves the session alone, and that an accepted import still runs the path it ran
+  before the gate existed.
+
 - **The channel row can now convert between the two builds, not just name them.** The row above was
   informational by its own admission: the select stored a word, the link was prose, and the toast said
   "version channel switched" for a control that switches nothing. `src/app/core/release-channels.js` gained
@@ -1465,7 +1521,7 @@ measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.
 <!-- readiness-counts:changelog:begin (generated by scripts/readiness_counts.py) -->
 - **Current follow-up totals** (measured, not typed by hand: `scripts/readiness_counts.py --write` regenerates this block from the same run that writes the readiness checklist's rows, and `--check` fails when it is stale; it supersedes the per-line recants below, whose figures were true on their own lines before the two v1.1.0 implementation lines converged).
 - Python `unittest` **451 OK** (`discover` collects 451; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
-- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (76 files) = **1244 pass / 0 fail** (1244 declared; a case that skips for want of an optional dependency is counted as declared and runs in CI): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `css-color-parser.test.mjs` (`6`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`7`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-interning.test.mjs` (`9`), `exam-archive-tiers.test.mjs` (`11`), `exam-clock.test.mjs` (`14`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`24`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`52`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`8`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`12`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `release-channels.test.mjs` (`11`), `search-view.test.mjs` (`18`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`50`), `shard-browser-suite.test.mjs` (`12`), `shell-view.test.mjs` (`18`), `soak-window-guard.test.mjs` (`7`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`33`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-annotation.test.mjs` (`6`), `workflow-injection-scan.test.mjs` (`22`).
+- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (78 files) = **1264 pass / 0 fail** (1264 declared; a case that skips for want of an optional dependency is counted as declared and runs in CI): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `backup-preview.test.mjs` (`8`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `css-color-parser.test.mjs` (`6`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`7`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-interning.test.mjs` (`9`), `exam-archive-tiers.test.mjs` (`11`), `exam-clock.test.mjs` (`14`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`28`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`52`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`8`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`12`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `release-channels.test.mjs` (`11`), `search-recall.test.mjs` (`8`), `search-view.test.mjs` (`18`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`50`), `shard-browser-suite.test.mjs` (`12`), `shell-view.test.mjs` (`18`), `soak-window-guard.test.mjs` (`7`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`33`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-annotation.test.mjs` (`6`), `workflow-injection-scan.test.mjs` (`22`).
 <!-- readiness-counts:changelog:end -->
 - **Browser suites outside the readiness universe.** The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
 - **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **378 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.

@@ -3297,6 +3297,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Đã đánh dấu từ khó.': 'Marked as a hard word.',
   'Đã bỏ đánh dấu từ khó.': 'Hard-word mark removed.',
   'Đã ghi nhớ kênh bạn theo dõi.': 'Remembered which channel you follow.',
+  'Không có kết quả chính xác — đây là những từ gần giống.': 'No exact match — these words are close in spelling.',
   'Kênh phiên bản': 'Version channel',
   'Chọn kênh bạn muốn theo. Đây là thông tin: chọn kênh không đổi dữ liệu, không đổi lịch ôn, và không tải gì từ mạng.': 'Pick the channel you want to follow. This is informational: switching changes no data, no review schedule, and downloads nothing.',
   'đang chạy trên thiết bị này': 'is the build running on this device',
@@ -3320,6 +3321,8 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Không có từ phù hợp với bộ lọc hiện tại.': 'No words match the current filter.',
   'Dạng bài đang bật không có dữ liệu phù hợp với các từ đã chọn.': 'The enabled exercises have no usable data for the selected words.',
   'Đã khôi phục tiến độ từ bản sao lưu cũ; cấu hình phiên học và danh sách từ khó trên thiết bị được giữ nguyên.': 'Restored progress from an older backup; this device study configuration and hard-word list were kept.',
+  'Đã hủy nhập — không có gì thay đổi.': 'Import cancelled — nothing was changed.',
+  'Không có kết quả chính xác — đây là những từ gần giống.': 'No exact match — these words are close in spelling.',
   'Đã khôi phục tiến độ từ bản sao lưu.': 'Progress restored from the backup.',
   'Đã xuất bản sao JSON.': 'JSON backup exported.',
   'Đã xóa dữ liệu học.': 'Study data deleted.',
@@ -8834,6 +8837,195 @@ export async function loadVocabulary(rawText) {
 
 
 
+const BACKUP_PREVIEW_DAY_MS = 86400000;
+const BACKUP_PREVIEW_MS_PER_HOUR = 3600000;
+
+ 
+function countWhere(collection, test) {
+  if (!collection || typeof collection !== 'object') return 0;
+  let n = 0;
+  for (const value of Object.values(collection)) if (test(value)) n += 1;
+  return n;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+function describeAge(isoLike, now) {
+  const stamp = Date.parse(isoLike || '');
+  if (!Number.isFinite(stamp)) return null;
+  const drift = now - stamp;
+  if (drift < -BACKUP_PREVIEW_DAY_MS) return { days: Math.round(-drift / BACKUP_PREVIEW_DAY_MS), hours: 0, future: true };
+  const days = Math.max(0, Math.floor(drift / BACKUP_PREVIEW_DAY_MS));
+  return { days, hours: days === 0 ? Math.max(0, Math.floor(drift / BACKUP_PREVIEW_MS_PER_HOUR)) : 0, future: false };
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+export function describeProgressBackup({ readText, validIds = null, now = Date.now() } = {}) {
+  if (typeof readText !== 'function') return { ok: false, reason: 'No file contents were provided.' };
+  let text;
+  try {
+    text = readText();
+  } catch (error) {
+    return { ok: false, reason: `The file could not be read: ${error?.message || error}` };
+  }
+  const payloadText = typeof text === 'string' ? text : String(text ?? '');
+  
+  
+  
+  
+  if (payloadText.length > PROGRESS_BACKUP_MAX_BYTES * 4) {
+    return { ok: false, reason: `Backup file too large (limit ${Math.round(PROGRESS_BACKUP_MAX_BYTES / 1048576)} MiB).` };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(payloadText);
+  } catch (error) {
+    return { ok: false, reason: `That file is not valid JSON: ${error?.message || error}` };
+  }
+  let validated;
+  try {
+    validated = validateImportPayload(parsed, validIds);
+  } catch (error) {
+    return { ok: false, reason: error?.message || String(error) };
+  }
+  return summarizeValidatedImport({ parsed, validated, now });
+}
+
+
+
+
+
+
+
+
+
+
+
+
+export function summarizeValidatedImport({ parsed, validated, now = Date.now() } = {}) {
+  if (!validated || typeof validated !== 'object') return { ok: false, reason: 'The backup could not be validated.' };
+  const payload = validated;
+  const progress = payload.progress || {};
+  const touched = countWhere(progress, value => (value.correctCount || 0) > 0 || (value.wrongCount || 0) > 0);
+  const mastered = countWhere(progress, value => value?.state === 'mastered');
+  
+  
+  const due = countWhere(progress, value => Number.isFinite(value?.nextReview) && value.nextReview <= now);
+  const favoriteCount = payload.favorites && typeof payload.favorites.size === 'number'
+    ? payload.favorites.size
+    : (Array.isArray(parsed?.favorites) ? parsed.favorites.length : 0);
+  const historyCount = Array.isArray(payload.history) ? payload.history.length : 0;
+  const streak = payload.streak && typeof payload.streak === 'object' ? payload.streak : {};
+  const age = describeAge(payload.exportedAt || parsed?.exportedAt, now);
+
+  
+  
+  
+  
+  const rawFavorites = Array.isArray(parsed?.favorites) ? parsed.favorites.length : favoriteCount;
+  const droppedIds = Number(payload.skippedUnknownIds || 0) + Math.max(0, rawFavorites - favoriteCount);
+
+  return {
+    ok: true,
+    exportedAt: payload.exportedAt || parsed?.exportedAt || null,
+    age,
+    touched,
+    mastered,
+    due,
+    favorites: favoriteCount,
+    history: historyCount,
+    streakCurrent: Number.isFinite(streak.current) ? streak.current : 0,
+    streakLongest: Number.isFinite(streak.longest) ? streak.longest : 0,
+    phrases: payload.phrases ? Object.keys(payload.phrases).length : 0,
+    study: payload.study ? Object.keys(payload.study).length : 0,
+    droppedIds,
+  };
+}
+
+
+
+
+
+
+
+
+
+
+export function importNeedsConfirmation({ summary, localTouched = 0, staleDays = 7 } = {}) {
+  if (!summary || summary.ok !== true) return true; 
+  if (localTouched > 0) return true;
+  if (summary.droppedIds > 0) return true;
+  return Boolean(summary.age && summary.age.days >= staleDays);
+}
+
+
+
+
+
+
+
+export function buildConfirmMessage(summary, { localTouched = 0, language = 'vi' } = {}) {
+  const en = language === 'en';
+  const age = !summary.age
+    ? (en ? 'an unknown time' : 'thời điểm không rõ')
+    : summary.age.future
+      ? (en ? `${summary.age.days} day(s) into the future (the exporting device's clock was wrong)`
+        : `${summary.age.days} ngày trong tương lai (máy xuất đang sai giờ)`)
+      : summary.age.days === 0
+        ? (en ? (summary.age.hours <= 1 ? 'within the last hour' : `${summary.age.hours} hours ago`)
+          : summary.age.hours <= 1 ? 'trong một giờ qua' : `${summary.age.hours} giờ trước`)
+        : en ? `${summary.age.days} day(s) ago` : `${summary.age.days} ngày trước`;
+  const counts = en
+    ? `This backup was exported ${age} and holds ${summary.touched} studied word(s), ${summary.mastered} mastered, ${summary.favorites} favourite(s), ${summary.history} session(s), a streak of ${summary.streakCurrent}.`
+    : `Bản sao lưu này được xuất ${age}, chứa ${summary.touched} từ đã học, ${summary.mastered} từ đã thuộc, ${summary.favorites} từ yêu thích, ${summary.history} lượt học, chuỗi ngày ${summary.streakCurrent}.`;
+  const to = localTouched > 0
+    ? (en ? `This device has ${localTouched} studied word(s) that will be replaced. Continue?`
+      : `Máy này đang có ${localTouched} từ đã học sẽ bị thay thế. Tiếp tục?`)
+    : (en ? 'This device has no studied words yet, so nothing will be lost. Continue?'
+      : 'Máy này chưa có từ nào đã học nên không mất gì. Tiếp tục?');
+  const dropped = summary.droppedIds > 0
+    ? (en ? ` ${summary.droppedIds} id(s) in the file are not in the current deck and will be ignored.`
+      : ` ${summary.droppedIds} mã không có trong bộ từ hiện tại sẽ bị bỏ qua.`)
+    : '';
+  return `${counts} ${to}${dropped}`;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -8905,8 +9097,99 @@ export function compareWordKey(a, b) {
   return a.wordLower < b.wordLower ? -1 : 1;
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const MIN_FUZZY_TERM_LENGTH = 5;   
+const MAX_FUZZY_DISTANCE = 2;      
+
+
+
+
+
+
+const queryTermsCache = new Map();
+export function queryTerms(query) {
+  const key = typeof query === 'string' ? query : String(query ?? '');
+  const cached = queryTermsCache.get(key);
+  if (cached !== undefined) return cached;
+  const normalized = normalize(key);
+  const terms = normalized ? normalized.split(' ').filter(Boolean) : [];
+  if (queryTermsCache.size > 128) queryTermsCache.clear();
+  queryTermsCache.set(key, terms);
+  return terms;
+}
+
+
+
+
+
+
+
+function matchesAllTerms(item, terms) {
+  for (let i = 0; i < terms.length; i += 1) if (!item.searchLower.includes(terms[i])) return false;
+  return true;
+}
+
+
+
+
+
+
+
+
+
+let rowA = [0];
+let rowB = [0];
+
+export function editDistanceWithin(a, b, max = MAX_FUZZY_DISTANCE) {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  if (max < 1) return a === b ? 0 : 1;
+  const width = b.length + 1;
+  if (rowA.length < width) { rowA = new Int32Array(width); rowB = new Int32Array(width); }
+  for (let j = 0; j < width; j += 1) rowA[j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    rowB[0] = i;
+    let rowMin = i;
+    const char = a.charCodeAt(i - 1);
+    for (let j = 1; j < width; j += 1) {
+      const cost = char === b.charCodeAt(j - 1) ? 0 : 1;
+      const value = Math.min(rowA[j] + 1, rowB[j - 1] + 1, rowA[j - 1] + cost);
+      rowB[j] = value;
+      if (value < rowMin) rowMin = value;
+    }
+    if (rowMin > max) return max + 1;          
+    const swap = rowA; rowA = rowB; rowB = swap;
+  }
+  return rowA[b.length] > max ? max + 1 : rowA[b.length];
+}
+
+ 
+function termDistanceToWord(tokens, term, max) {
+  let best = max + 1;
+  for (const token of tokens) {
+    const distance = editDistanceWithin(token, term, best - 1 < max ? best - 1 : max);
+    if (distance < best) best = distance;
+    if (best === 0) break;
+  }
+  return best;
+}
+
 export function searchVocabulary(index = [], query = '', filters = {}, now = Date.now()) {
   const normalizedQuery = normalize(query);
+  const terms = queryTerms(query);
   const safeFilters = filters && typeof filters === 'object' ? filters : {};
   const state = safeFilters.state || 'all';
   const pos = safeFilters.pos || 'all';
@@ -8919,15 +9202,95 @@ export function searchVocabulary(index = [], query = '', filters = {}, now = Dat
     if (state === 'archived' && !item.archived) return false;
     if (VALID_STATES.has(state) && item.state !== state) return false;
     if (pos !== 'all' && item.posLower !== posLower) return false;
-    return !normalizedQuery || item.searchLower.includes(normalizedQuery);
+    if (!normalizedQuery) return true;
+    return matchesAllTerms(item, terms);
   });
   if (normalizedQuery) {
-    results = results.map(item => ({ ...item, score: item.wordLower === normalizedQuery ? 100 : item.wordLower.startsWith(normalizedQuery) ? 80 : item.searchLower.includes(normalizedQuery) ? 50 : 0 }))
+    if (results.length === 0) {
+      
+      
+      
+      return fuzzySearch(index, terms, safeFilters, now).sort((a, b) => b.score - a.score || compareWordKey(a, b));
+    }
+    results = results.map(item => ({ ...item, score: matchScore(item, terms, normalizedQuery) }))
       .sort((a, b) => b.score - a.score || compareWordKey(a, b));
   } else {
     results = sortResults(results, sort);
   }
   return results;
+}
+
+
+
+
+
+
+
+
+
+
+
+export function matchScore(item, terms, normalizedQuery = '') {
+  if (!terms.length) return 0;
+  const joined = terms.join(' ');
+  if (item.wordLower === joined) return 100;
+  if (item.wordLower.startsWith(joined)) return 80;
+  
+  
+  if (terms.length > 1 && terms.every(term => item.wordLower.split(' ').some(token => token.startsWith(term)))) return 60;
+  if (item.searchLower.includes(normalizedQuery)) return 50;
+  if (terms.every(term => item.searchLower.includes(term))) return 40;
+  return 0;
+}
+
+ 
+export function fuzzyScore(distance) {
+  return 20 - Math.max(0, Math.min(MAX_FUZZY_DISTANCE * 4, distance));
+}
+
+
+
+
+
+
+
+
+
+
+
+
+function fuzzySearch(index, terms, filters, now) {
+  const state = filters.state || 'all';
+  const pos = filters.pos || 'all';
+  const posLower = pos === 'all' ? 'all' : normalize(pos);
+  const guessable = terms.filter(term => term.length >= MIN_FUZZY_TERM_LENGTH);
+  if (guessable.length === 0) return [];
+  const out = [];
+  for (const item of Array.isArray(index) ? index : []) {
+    if (!item || !item.entry) continue;
+    if (state === 'due' && !isDue(item.progress, now)) continue;
+    if (state === 'favorites' && !item.favorite) continue;
+    if (state === 'archived' && !item.archived) continue;
+    if (VALID_STATES.has(state) && item.state !== state) continue;
+    if (pos !== 'all' && item.posLower !== posLower) continue;
+    
+    const tokens = item.wordLower.split(' ');
+    let total = 0;
+    let accepted = true;
+    for (const term of guessable) {
+      const distance = termDistanceToWord(tokens, term, MAX_FUZZY_DISTANCE);
+      if (distance > MAX_FUZZY_DISTANCE) { accepted = false; break; }
+      total += distance;
+    }
+    if (!accepted) continue;
+    for (const term of terms) {
+      if (term.length >= MIN_FUZZY_TERM_LENGTH) continue;
+      if (!item.wordLower.includes(term) && !item.searchLower.includes(term)) { accepted = false; break; }
+    }
+    if (!accepted) continue;
+    out.push({ ...item, score: fuzzyScore(total), fuzzy: true });
+  }
+  return out;
 }
 
 export function sortResults(results, sort = 'az') {
@@ -16065,12 +16428,24 @@ export function createSearchView({ live, data, actions }) {
       
       
       
+      
+      
+      const tolerantNote = matches.length && matches.every(item => item.fuzzy)
+        ? `<p class="config-hint" id="search-fuzzy-note">${translateUiText('Không có kết quả chính xác — đây là những từ gần giống.', live.language)}</p>`
+        : '';
+      
+      
+      
+      
       const scopeNote = state.value === 'archived' ? '<span class="results-sep" aria-hidden="true"> · </span><span class="results-scope">mục lưu trữ không vào phiên học</span>' : '';
       
       
       
       
       const showGloss = !meaningConcealed(live.presentation);
+      
+      
+      
       
       
       const glossCell = item => {
@@ -16081,7 +16456,7 @@ export function createSearchView({ live, data, actions }) {
         }
         return `<span class="vocab-meaning" title="${escapeHtml(item.entry.meaning)}">${hi(item.entry.meaning)}</span>`;
       };
-      results.innerHTML = matches.length ? `<p class="results-meta" role="status" aria-live="polite">${formatCount(matches.length)} kết quả · trang ${page}/${pages}${scopeNote}</p><div class="vocab-list${showGloss ? '' : ' vocab-list--no-gloss'}">${visible.map(item => `<div class="vocab-row${item.archived ? ' vocab-row--archived' : ''}"><span class="vocab-word">${hi(item.entry.word)}</span>${live.prefs?.speech ? `<button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(item.entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${item.entry.word}` : `Nghe phát âm: ${item.entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>` : ''}<span class="card-cefr">${entryCefrBadgesHtml(item.entry)}</span><span class="vocab-pos">${escapeHtml(item.entry.pos)}</span>${glossCell(item)}${item.archived ? `<span class="state-pill state-archived" title="Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.">Lưu trữ</span>` : `<span class="state-pill state-${escapeHtml(item.state)}">${escapeHtml(stateLabel(item.state))}</span><button class="fav ${item.favorite ? 'active' : ''}" data-fav="${escapeHtml(item.entry.id)}" aria-pressed="${item.favorite ? 'true' : 'false'}"><span aria-hidden="true">${item.favorite ? '★' : '☆'}</span><span class="visually-hidden">${escapeHtml(`${translateUiText(item.favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language)}: ${item.entry.word}`)}</span></button>`}</div>`).join('')}</div>${pages > 1 ? `<div class="pagination" role="group" aria-label="Trang kết quả">${Array.from({ length: pages }, (_, i) => `<button class="btn small ${i + 1 === page ? 'primary' : ''}" data-page="${i + 1}" aria-label="Trang ${i + 1}" ${i + 1 === page ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')}</div>` : ''}` : '<div class="empty" role="status"><strong>Không tìm thấy</strong>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</div>';
+      results.innerHTML = matches.length ? `<p class="results-meta" role="status" aria-live="polite">${formatCount(matches.length)} kết quả · trang ${page}/${pages}${scopeNote}</p>${tolerantNote}<div class="vocab-list${showGloss ? '' : ' vocab-list--no-gloss'}">${visible.map(item => `<div class="vocab-row${item.archived ? ' vocab-row--archived' : ''}"><span class="vocab-word">${hi(item.entry.word)}</span>${live.prefs?.speech ? `<button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(item.entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${item.entry.word}` : `Nghe phát âm: ${item.entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>` : ''}<span class="card-cefr">${entryCefrBadgesHtml(item.entry)}</span><span class="vocab-pos">${escapeHtml(item.entry.pos)}</span>${glossCell(item)}${item.archived ? `<span class="state-pill state-archived" title="Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.">Lưu trữ</span>` : `<span class="state-pill state-${escapeHtml(item.state)}">${escapeHtml(stateLabel(item.state))}</span><button class="fav ${item.favorite ? 'active' : ''}" data-fav="${escapeHtml(item.entry.id)}" aria-pressed="${item.favorite ? 'true' : 'false'}"><span aria-hidden="true">${item.favorite ? '★' : '☆'}</span><span class="visually-hidden">${escapeHtml(`${translateUiText(item.favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language)}: ${item.entry.word}`)}</span></button>`}</div>`).join('')}</div>${pages > 1 ? `<div class="pagination" role="group" aria-label="Trang kết quả">${Array.from({ length: pages }, (_, i) => `<button class="btn small ${i + 1 === page ? 'primary' : ''}" data-page="${i + 1}" aria-label="Trang ${i + 1}" ${i + 1 === page ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')}</div>` : ''}` : '<div class="empty" role="status"><strong>Không tìm thấy</strong>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</div>';
       
       
       if (live.prefs?.speech) actions.bindSpeech?.(results, button => ({ word: button.dataset.speakText }));
@@ -16884,6 +17259,23 @@ export function createFileActionsController({
       }
       const parsed = JSON.parse(await file.text());
       const imported = validateImportPayload(parsed, validIds); 
+      
+      
+      
+      
+      
+      
+      const summary = summarizeValidatedImport({ parsed, validated: imported });
+      let localTouched = 0;
+      for (const value of Object.values(state.progress || {})) {
+        if (value && ((value.correctCount || 0) > 0 || (value.wrongCount || 0) > 0)) localTouched += 1;
+      }
+      if (importNeedsConfirmation({ summary, localTouched }) && !confirm(buildConfirmMessage(summary, { localTouched, language: state.language }))) {
+        recordTelemetry('backup', 'import-declined', { progressRows: Object.keys(imported.progress || {}).length });
+        toast(state.language === 'en' ? 'Import cancelled — nothing was changed.' : 'Đã hủy nhập — không có gì thay đổi.', 'info');
+        event.target.value = '';
+        return;
+      }
       
       
       clearActiveSession();

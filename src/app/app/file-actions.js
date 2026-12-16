@@ -23,6 +23,7 @@ import { ensureProgress } from '../domain/scheduler.js';
 import { sanitizePhraseProgress, savePhraseProgress } from '../domain/phrases.js';
 import { translateUiText } from '../i18n/english-ui.js';
 import { commitLearnerImport, importSucceeded } from '../storage/learner-import.js';
+import { buildConfirmMessage, importNeedsConfirmation, summarizeValidatedImport } from '../storage/backup-preview.js';
 import { exportProgressBundle, validateImportPayload } from '../storage/learner-data.js';
 import { DEVICE_SETTINGS_MAX_BYTES, PROGRESS_BACKUP_MAX_BYTES, applyDeviceSettings, exportDeviceSettings, validateDeviceSettingsPayload } from '../storage/device-settings.js';
 import { saveFlagged, saveSeenBadges } from '../storage/study-settings.js';
@@ -136,6 +137,23 @@ export function createFileActionsController({
       }
       const parsed = JSON.parse(await file.text());
       const imported = validateImportPayload(parsed, validIds); // no storage mutation before this completes
+      // What is about to be overwritten, said out loud, BEFORE anything is overwritten. The commit below
+      // replaces progress, prefs, favourites, history, streak, study settings, flags, badges and phrase
+      // progress in one step, and a learner who picked the backup from the wrong device had no way to notice
+      // until it was done. The summary is built from the already-validated payload, so the numbers on screen
+      // are the numbers the commit applies — and this sits before clearActiveSession() and before any
+      // assignment to `state`, so declining leaves the session exactly as it was, queue included.
+      const summary = summarizeValidatedImport({ parsed, validated: imported });
+      let localTouched = 0;
+      for (const value of Object.values(state.progress || {})) {
+        if (value && ((value.correctCount || 0) > 0 || (value.wrongCount || 0) > 0)) localTouched += 1;
+      }
+      if (importNeedsConfirmation({ summary, localTouched }) && !confirm(buildConfirmMessage(summary, { localTouched, language: state.language }))) {
+        recordTelemetry('backup', 'import-declined', { progressRows: Object.keys(imported.progress || {}).length });
+        toast(state.language === 'en' ? 'Import cancelled — nothing was changed.' : 'Đã hủy nhập — không có gì thay đổi.', 'info');
+        event.target.value = '';
+        return;
+      }
       // The imported scheduler state must not continue an in-memory queue that no
       // longer matches it; the practice/first-look marks belong to the old session.
       clearActiveSession();

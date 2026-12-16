@@ -3477,3 +3477,37 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     makes that test fail again (`not ok 48`).
     The general rule to carry out of this: **when a test fakes a lookup, make the fake key-sensitive.** An
     unconditional `resolve(truthy)` asserts only that the code called something.
+20. **A recall bug is invisible to a test suite written from the same mental model.** The lookup matcher asked
+    for the whole query as one contiguous substring of a concatenated blob. Every existing test typed queries
+    in the blob's order (`'tay chan'`, `'laborious work'`), so the suite was green and the feature was broken:
+    `tests/static-app.test.js:780` asserts `searchVocabulary(index, 'tay chan')[0]` finds `Menial task` — the
+    reversed order was never tried, by anyone, for the whole time the feature has existed. The general rule:
+    **a property test that only exercises one order, one casing, or one language of an input has tested the
+    implementation, not the requirement.** When the requirement is "find the word", the test set has to be
+    generated from the data rather than typed from the developer's memory of it — which is why
+    `scripts/bench_search_recall.mjs` derives its query set from the deck (non-adjacent term pairs, one-typo
+    headwords) instead of shipping a hand-written list, and refuses to pass if the new matcher loses a single
+    hit the old one found.
+
+21. **A/B numbers that mix different work are worse than no numbers.** The first run reported the new matcher
+    as 2.46x slower and I nearly wrote it off as an unacceptable regression. It was not: the median pooled
+    four query kinds, and the typo kinds are queries the *old* code never attempted at all (it returned an
+    empty array immediately). Comparing a full scan against an early return measures the difference in
+    workloads, not in algorithms. Two changes made the figure honest — timings are bucketed per query kind,
+    with a slowdown gate on the kinds that existed before (≤1.30x) and an absolute budget on the new fallback
+    (~2.8 ms against a 6 ms allowance) — and the same pass exposed a second trap: `normalize` memoises on a
+    bounded cache, so running the old matcher second in each repetition made *it* faster than it would be
+    cold. The repetitions now alternate which side runs first. **When an A/B number is implausibly large,
+    check what each side actually did before concluding anything about speed.** (The cache also meant the
+    2.46x partly described my own harness.)
+
+22. **A destructive action needs a summary built from the thing that will be applied, not from the file.**
+    The backup preview could have re-read and re-validated the JSON to describe it; it would have been wrong
+    in a way that only shows up when they disagree. `summarizeValidatedImport` takes the *validated* payload —
+    normalised field names, unknown ids already skipped by `validateImportPayload`, favourites already
+    filtered — so the sentence on screen and the commit below it cannot drift apart. Two decisions worth
+    keeping: the prompt is gated on **loss** (`localTouched`, deck mismatch, file age) rather than on the file
+    being valid, because a prompt that fires when there is nothing to lose teaches learners to click through
+    the one that matters; and `exportedAt` is explicitly unvalidated by the loader, which is only survivable
+    because a missing date reads as "not stale" and therefore can never *suppress* the prompt that is derived
+    from a value measured on the device instead of declared by the file.

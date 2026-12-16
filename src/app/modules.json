@@ -29,6 +29,7 @@
   "domain/search-text.js",
   "domain/phrases.js",
   "storage/learner-data.js",
+  "storage/backup-preview.js",
   "domain/answer-guards.js",
   "domain/search.js",
   "storage/learner-import.js",

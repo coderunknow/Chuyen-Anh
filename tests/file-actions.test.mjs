@@ -217,6 +217,71 @@ test('import backup: a full backup restores the hard-word list and the badges as
   assert.deepEqual(lastToast(h.log), { message: 'Đã khôi phục tiến độ từ bản sao lưu.', type: 'success' });
 });
 
+// --- the backup preview gate (src/app/storage/backup-preview.js) -------------------------------
+// Importing a backup overwrites everything the learner has. These four tests are the difference between
+// "the file was valid" and "the learner meant this": the prompt carries both sides' numbers, declining
+// leaves the device byte-identical, and an empty device is not interrupted at all.
+const studiedDevice = (overrides = {}) => ({
+  1: { ...createInitialProgress('1', 1700000000000), state: 'learning', correctCount: 40, wrongCount: 9, ...overrides },
+  2: { ...createInitialProgress('2', 1700000000000), state: 'mastered', correctCount: 25, wrongCount: 0 },
+});
+
+test('backup import: a device with studied work is shown both sides before anything is overwritten', async () => {
+  const h = makeHarness({ confirmAnswer: false });
+  h.values.progress = studiedDevice();
+  const before = { ...snapshot(h.storage.map) };
+  const event = eventWith(fileOf(backupText()));
+  await h.controller.importFile(event);
+
+  assert.equal(h.log.confirms.length, 1, 'the learner was asked');
+  const message = h.log.confirms[0];
+  assert.match(message, /2 từ đã học sẽ bị thay thế/, 'this device\'s loss is stated: ' + message);
+  assert.match(message, /1 từ đã học/, 'the file\'s contents are stated too: ' + message);
+  assert.match(message, /Tiếp tục\?$/, 'and it is a question');
+
+  // Declining must be a true no-op, not a partial apply.
+  assert.deepEqual(snapshot(h.storage.map), before, 'no stored value changed');
+  assert.deepEqual([...h.values.flagged], [], 'nothing else in memory moved either');
+  assert.equal(h.log.clearedSessions, 0, 'the running session was not touched');
+  assert.equal(h.log.reloads, 0, 'no reload was needed, because nothing was written');
+  assert.equal(h.log.renders, 0);
+  assert.deepEqual(lastToast(h.log), { message: 'Đã hủy nhập — không có gì thay đổi.', type: 'info' });
+  assert.equal(event.target.value, '', 'the file input is cleared so the same file can be picked again');
+  assert.equal(h.values.progress.correctCount, undefined);
+  assert.equal(h.values.progress[1].correctCount, 40, 'the device keeps the work the file would have replaced');
+});
+
+test('backup import: confirming the preview lets the import through unchanged', async () => {
+  const h = makeHarness({ confirmAnswer: true });
+  h.values.progress = studiedDevice();
+  await h.controller.importFile(eventWith(fileOf(backupText())));
+  assert.equal(h.log.confirms.length, 1);
+  assert.equal(h.log.clearedSessions, 1, 'the accepted import does what it always did');
+  assert.equal(h.values.progress[1].correctCount, 3, 'the backup\'s progress landed');
+  // The file names no study config, flags or badges, so this is the "kept what the device had" variant of
+  // the success toast — proof the accepted import still runs the same path it ran before the gate existed.
+  assert.match(lastToast(h.log).message, /^Đã khôi phục tiến độ từ bản sao lưu/, lastToast(h.log).message);
+  assert.equal(lastToast(h.log).type, 'success');
+});
+
+test('backup import: an empty device is not interrupted', async () => {
+  // The prompt is about loss. Asking on a fresh device, where there is nothing to lose, is the kind of
+  // friction that trains people to click through the prompt that matters.
+  const h = makeHarness({ confirmAnswer: false });
+  await h.controller.importFile(eventWith(fileOf(backupText())));
+  assert.equal(h.log.confirms.length, 0, 'no question was asked');
+  assert.equal(h.values.progress[1].correctCount, 3, 'and the import ran anyway');
+});
+
+test('backup import: ids the current deck does not know are warned about before committing', async () => {
+  const h = makeHarness({ confirmAnswer: false });
+  const foreign = JSON.parse(backupText());
+  foreign.progress.ghost = { ...createInitialProgress('ghost', 1700000000000), state: 'learning', correctCount: 5 };
+  await h.controller.importFile(eventWith(fileOf(JSON.stringify(foreign))));
+  assert.equal(h.log.confirms.length, 1, 'a deck mismatch is a question even on an empty device');
+  assert.match(h.log.confirms[0], /1 mã không có trong bộ từ hiện tại sẽ bị bỏ qua/);
+});
+
 test('import device settings: a valid file applies theme and language to storage and memory, then refreshes the page', async () => {
   const h = makeHarness();
   assert.notEqual(h.values.theme, 'dark', 'precondition: the device starts on another theme');
