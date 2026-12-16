@@ -1,61 +1,61 @@
 {
   "files": {
-    "before": "/tmp/ab-base-index.html",
+    "before": "/home/runner/work/_temp/base-index.html",
     "after": "index.html"
   },
   "samplesPerSide": 31,
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 17.27,
-      "after": 17.67
+      "before": 14.56,
+      "after": 14.54
     },
     "parseMs": {
-      "before": 45.96,
-      "after": 46.15
+      "before": 34.85,
+      "after": 34.85
     },
     "bootMs": {
-      "before": 85.73,
-      "after": 87.91
+      "before": 70.03,
+      "after": 70.63
     }
   },
   "payload": {
     "beforeVocabBytes": 2920195,
     "afterVocabBytes": 2920195,
-    "beforePageBytes": 13716266,
-    "afterPageBytes": 13731467,
+    "beforePageBytes": 13732121,
+    "afterPageBytes": 13732121,
     "vocabBytesRemoved": 0,
-    "pageBytesRemoved": -15201,
+    "pageBytesRemoved": 0,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 150.43,
-    "meanMs": 151.12,
-    "sdMs": 11.17,
-    "p95Ms": 172.39,
-    "minMs": 134.93,
-    "maxMs": 183.09,
+    "medianMs": 119.2,
+    "meanMs": 119.54,
+    "sdMs": 1.59,
+    "p95Ms": 122.32,
+    "minMs": 117.26,
+    "maxMs": 122.57,
     "ci95Ms": [
-      145.5,
-      155.36
+      118.5,
+      119.9
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 152.16,
-    "meanMs": 153.82,
-    "sdMs": 13.43,
-    "p95Ms": 175.12,
-    "minMs": 131.31,
-    "maxMs": 200.8,
+    "medianMs": 120.13,
+    "meanMs": 120.09,
+    "sdMs": 1.6,
+    "p95Ms": 122.68,
+    "minMs": 117.24,
+    "maxMs": 123.06,
     "ci95Ms": [
-      146.24,
-      158.09
+      119.42,
+      120.83
     ]
   },
-  "medianShiftPct": 1.15,
+  "medianShiftPct": 0.78,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",

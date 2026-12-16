@@ -1,37 +1,37 @@
 {
   "files": [
-    "/tmp/ab-base-index.html",
+    "/home/runner/work/_temp/base-index.html",
     "index.html"
   ],
   "samplesPerSide": 21,
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample",
   "before": {
     "n": 21,
-    "medianMs": 44.58,
-    "meanMs": 45.55,
-    "sdMs": 4.55,
-    "p95Ms": 52.76,
-    "minMs": 40.07,
-    "maxMs": 58.94,
+    "medianMs": 32.47,
+    "meanMs": 32.44,
+    "sdMs": 0.49,
+    "p95Ms": 33.28,
+    "minMs": 31.34,
+    "maxMs": 33.39,
     "ci95Ms": [
-      42.14,
-      47.02
+      32.2,
+      32.73
     ]
   },
   "after": {
     "n": 21,
-    "medianMs": 45.08,
-    "meanMs": 45.92,
-    "sdMs": 3.41,
-    "p95Ms": 48.73,
-    "minMs": 41.67,
-    "maxMs": 58.4,
+    "medianMs": 32.44,
+    "meanMs": 32.43,
+    "sdMs": 0.45,
+    "p95Ms": 33.02,
+    "minMs": 31.39,
+    "maxMs": 33.39,
     "ci95Ms": [
-      43.25,
-      46.91
+      32.19,
+      32.68
     ]
   },
-  "medianShiftPct": 1.12,
+  "medianShiftPct": -0.09,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "Node cold parse + evaluate of the app module; no browser, no layout",

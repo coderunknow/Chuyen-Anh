@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-16T10:47:39.187Z",
+  "generatedAt": "2026-12-16T14:12:57.665Z",
   "build": {
     "path": "index.html",
-    "sha256": "487d4ee47d40ba3c3ef01cc1d4a75c1dd6f9807bdcbd31ae21a84a950fc05a7f",
-    "bytes": 13720040
+    "sha256": "8454b1a524d41826fbfc15b062f8884ccbff30de300e669f6879ad08bb07e2aa",
+    "bytes": 13732121
   },
-  "method": "both matchers over one shared index of 8852 entries and 279 generated queries, 7 alternating repetitions, median ms per query; queries derived from the deck (reordered non-adjacent term pairs, one-typo headwords, and exact headwords as a control)",
+  "method": "both matchers over one shared index of 8852 entries and 359 generated queries, 9 alternating repetitions, median ms per query; queries derived from the deck (reordered non-adjacent term pairs, one-typo headwords, and exact headwords as a control)",
   "queries": {
-    "total": 279,
+    "total": 359,
     "byKind": {
       "exact-headword": {
         "n": 39,
@@ -15,58 +15,58 @@
         "newRecall": 1
       },
       "reordered": {
-        "n": 180,
+        "n": 240,
         "oldRecall": 0,
         "newRecall": 1
       },
       "typo-delete": {
-        "n": 31,
-        "oldRecall": 0,
-        "newRecall": 0.9355
+        "n": 40,
+        "oldRecall": 0.025,
+        "newRecall": 0.975
       },
       "typo-transpose": {
-        "n": 29,
+        "n": 40,
         "oldRecall": 0,
         "newRecall": 1
       }
     }
   },
   "recall": {
-    "old": 0.1398,
-    "new": 0.9928,
-    "gainedQueries": 238,
+    "old": 0.1114,
+    "new": 0.9972,
+    "gainedQueries": 318,
     "lostHitsAgainstOldRule": 0
   },
   "latencyMsPerQuery": {
     "overall": {
-      "old": 0.9552,
-      "new": 1.2598,
-      "ratio": 1.319
+      "old": 0.7662,
+      "new": 1.0757,
+      "ratio": 1.404
     },
     "byKind": {
       "exact-headword": {
-        "n": 273,
-        "oldMs": 0.8687,
-        "newMs": 0.9709,
-        "ratio": 1.118
+        "n": 351,
+        "oldMs": 0.7145,
+        "newMs": 0.8056,
+        "ratio": 1.128
       },
       "reordered": {
-        "n": 1260,
-        "oldMs": 0.9698,
-        "newMs": 1.1695,
-        "ratio": 1.206
+        "n": 2160,
+        "oldMs": 0.7838,
+        "newMs": 0.9971,
+        "ratio": 1.272
       },
       "typo-delete": {
-        "n": 217,
-        "oldMs": 0.9547,
-        "newMs": 2.7387,
-        "ratio": 2.869
+        "n": 360,
+        "oldMs": 0.7379,
+        "newMs": 2.3144,
+        "ratio": 3.136
       },
       "typo-transpose": {
-        "n": 203,
-        "oldMs": 0.983,
-        "newMs": 2.8011,
-        "ratio": 2.85
+        "n": 360,
+        "oldMs": 0.8022,
+        "newMs": 2.4263,
+        "ratio": 3.025
       }
     }
   },
