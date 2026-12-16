@@ -94,10 +94,29 @@ export function planChannelSwitch({ pathname = '', target = '', online = true, h
   return {
     ok: true,
     href: entry.href,
+    // Which cache keys prove the target is reachable offline. A directory href is what a link needs, but
+    // a service worker stores the document under its resolved file name — the preview worker caches
+    // `/preview/index.html`, never `/preview/` — so asking CacheStorage about the directory alone reports a
+    // cached build as missing and refuses a switch that would have worked. Any listed key is evidence.
+    cacheKeys: cacheKeysFor(entry.href),
     target,
     info,
     // `true` when the target's offline availability was never checked: the view may navigate, but it
     // must not claim the other build is ready offline.
     uncertain: online === false && hasCachedTarget === null,
   };
+}
+
+/**
+ * The cache keys that stand for `href`: the path a link uses, and the same path resolved to the
+ * directory's index document. Pure, so the storage shape `service-worker.js` writes can be pinned in a
+ * unit test instead of being guessed at by the view.
+ */
+export function cacheKeysFor(href) {
+  const directory = href.endsWith('/') ? href : href.replace(/[^/]*$/, '');
+  const keys = [`${directory}index.html`];
+  // Deduplicated because a bare `index.html` is its own document key: listing it twice would make the
+  // view probe the same entry twice and read that as two independent pieces of evidence.
+  for (const candidate of [href, directory]) if (candidate && !keys.includes(candidate)) keys.push(candidate);
+  return keys;
 }

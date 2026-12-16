@@ -933,13 +933,32 @@ test('version channel: offline with the other build never opened, the switch ref
   });
 });
 
+// The service worker stores the document under its resolved file name (`new URL('index.html', scopeUrl)`),
+// so a cache keyed on `preview/index.html` is what a real switched-to build looks like. The view used to
+// ask only about the directory, which reported a cached build as missing and refused a switch that would
+// have worked — this test is the shape that bug hid behind.
 test('version channel: offline but cached, the switch goes ahead', () => {
-  return withBrowserGlobals({ location: { ...ROOT_LOCATION, assigned: [] }, navigator: { onLine: false }, caches: { match: () => Promise.resolve({ ok: true }) } }, () => {
+  const keysSeen = [];
+  const cachedDocument = { url: 'https://example.invalid/Chuyen-Anh/preview/index.html' };
+  return withBrowserGlobals({
+    location: { ...ROOT_LOCATION, assigned: [] },
+    navigator: { onLine: false },
+    caches: {
+      match(url) {
+        keysSeen.push(url);
+        return Promise.resolve(url.endsWith('preview/index.html') ? cachedDocument : undefined);
+      },
+    },
+  }, () => {
     const { container, calls } = render({ state: { prefs: { channel: 'preview' } } });
     container.querySelectorAll('[data-channel-switch]')[0].dispatch('click', { preventDefault() {} });
     return new Promise(resolve => setImmediate(() => {
       assert.deepEqual(globalThis.location.assigned, ['preview/'], 'a cached target is reachable offline, so it is used');
       assert.deepEqual(callsNamed(calls, 'toast'), [], 'a successful switch needs no warning');
+      assert.ok(keysSeen.includes('https://example.invalid/Chuyen-Anh/preview/index.html'),
+        `the document key is probed, not only the directory: ${keysSeen.join(', ')}`);
+      assert.ok(keysSeen.includes('https://example.invalid/Chuyen-Anh/preview/'),
+        'and the directory form is probed too, since a link navigates to it');
       resolve();
     }));
   });

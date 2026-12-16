@@ -16374,12 +16374,31 @@ export function planChannelSwitch({ pathname = '', target = '', online = true, h
   return {
     ok: true,
     href: entry.href,
+    
+    
+    
+    
+    cacheKeys: cacheKeysFor(entry.href),
     target,
     info,
     
     
     uncertain: online === false && hasCachedTarget === null,
   };
+}
+
+
+
+
+
+
+export function cacheKeysFor(href) {
+  const directory = href.endsWith('/') ? href : href.replace(/[^/]*$/, '');
+  const keys = [`${directory}index.html`];
+  
+  
+  for (const candidate of [href, directory]) if (candidate && !keys.includes(candidate)) keys.push(candidate);
+  return keys;
 }
 
 
@@ -16647,11 +16666,20 @@ export function createSettingsView({ live, data, format, actions }) {
         }
         let targetProbe;
         try {
-          targetProbe = (typeof caches !== 'undefined' && caches && typeof caches.match === 'function')
-            ? caches.match(new URL(plan.href, location.href).href)
-            : Promise.resolve(null);
+          if (typeof caches === 'undefined' || !caches || typeof caches.match !== 'function') {
+            targetProbe = Promise.resolve(false);
+          } else {
+            
+            
+            
+            
+            targetProbe = Promise.all((plan.cacheKeys || [plan.href]).map(key => caches
+              .match(new URL(key, location.href).href)
+              .then(response => Boolean(response), () => false)))
+              .then(found => found.some(Boolean));
+          }
         } catch {
-          targetProbe = Promise.resolve(null);
+          targetProbe = Promise.resolve(false);
         }
         const refuse = () => actions.toast(
           translateUiText('Bản kia chưa được tải về máy, và bạn đang offline.', live.language), 'warning');

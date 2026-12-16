@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_VERSION, LATEST_STABLE_VERSION, LATEST_PREVIEW_VERSION, PREVIEW_DIRECTORY } from '../src/app/core/constants.js';
-import { channelInfo, directoryOf, isPreviewLocation, otherChannelId, planChannelSwitch, servingChannel, VERSION_CHANNELS } from '../src/app/core/release-channels.js';
+import { cacheKeysFor, channelInfo, directoryOf, isPreviewLocation, otherChannelId, planChannelSwitch, servingChannel, VERSION_CHANNELS } from '../src/app/core/release-channels.js';
 import { declaredVersion, pageVersion } from './helpers/release_version.cjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -116,6 +116,13 @@ test('planChannelSwitch: the move is a relative navigation, and it is refused wh
   assert.equal(planChannelSwitch({ pathname: '/Chuyen-Anh/', target: 'preview', online: false, hasCachedTarget: false }).reason,
     'offline-uncached');
   assert.equal(planChannelSwitch({ pathname: '/Chuyen-Anh/', target: 'preview', online: false, hasCachedTarget: true }).ok, true);
+  // The keys the view may ask CacheStorage about. `service-worker.js` stores the preview document under
+  // its resolved file name (`new URL('index.html', scopeUrl)`), never under the directory, so a plan that
+  // only named `preview/` would report a cached build as missing and refuse a switch that works.
+  assert.deepEqual(planChannelSwitch({ pathname: '/Chuyen-Anh/', target: 'preview', online: true }).cacheKeys,
+    ['preview/index.html', 'preview/']);
+  assert.deepEqual(planChannelSwitch({ pathname: '/Chuyen-Anh/preview/', target: 'stable', online: true }).cacheKeys,
+    ['../index.html', '../']);
   const unchecked = planChannelSwitch({ pathname: '/Chuyen-Anh/', target: 'preview', online: false });
   assert.equal(unchecked.ok, true);
   assert.equal(unchecked.uncertain, true, 'an unchecked cache must be reported as uncertain, not as ready');
@@ -130,4 +137,18 @@ test('otherChannelId is the pair the interface offers, and nothing else', () => 
   assert.equal(otherChannelId('stable'), 'preview');
   assert.equal(otherChannelId('preview'), 'stable');
   assert.equal(otherChannelId('unheard-of'), 'stable', 'an unknown value falls back to the default channel');
+});
+
+test('cacheKeysFor names the document before the directory, for every relative form', () => {
+  assert.deepEqual(cacheKeysFor('preview/'), ['preview/index.html', 'preview/']);
+  assert.deepEqual(cacheKeysFor('../'), ['../index.html', '../']);
+  assert.deepEqual(cacheKeysFor('./'), ['./index.html', './']);
+  assert.deepEqual(cacheKeysFor('index.html'), ['index.html'], 'a bare document name is its own key, listed once');
+  assert.deepEqual(cacheKeysFor(''), ['index.html'], 'an empty href still names the index document');
+  for (const href of ['preview/', '../', './']) {
+    const keys = cacheKeysFor(href);
+    assert.ok(keys.length >= 2, `${href} needs both the document key and the link key`);
+    assert.ok(keys.some(key => key.endsWith('index.html')), `${href} must name a document`);
+    assert.ok(!/^[a-z]+:\/\//i.test(keys[0]) && !keys[0].startsWith('/'), `${href} stays relative`);
+  }
 });

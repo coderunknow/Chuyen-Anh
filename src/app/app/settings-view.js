@@ -271,11 +271,20 @@ export function createSettingsView({ live, data, format, actions }) {
         }
         let targetProbe;
         try {
-          targetProbe = (typeof caches !== 'undefined' && caches && typeof caches.match === 'function')
-            ? caches.match(new URL(plan.href, location.href).href)
-            : Promise.resolve(null);
+          if (typeof caches === 'undefined' || !caches || typeof caches.match !== 'function') {
+            targetProbe = Promise.resolve(false);
+          } else {
+            // Every key the plan lists is tried: the worker stores the preview document as
+            // `/preview/index.html`, so asking only about the directory would report a cached build as
+            // missing. A rejecting probe is "unknown", which is treated as not-cached here because this
+            // branch only runs offline, where the navigation cannot succeed on its own.
+            targetProbe = Promise.all((plan.cacheKeys || [plan.href]).map(key => caches
+              .match(new URL(key, location.href).href)
+              .then(response => Boolean(response), () => false)))
+              .then(found => found.some(Boolean));
+          }
         } catch {
-          targetProbe = Promise.resolve(null);
+          targetProbe = Promise.resolve(false);
         }
         const refuse = () => actions.toast(
           translateUiText('Bản kia chưa được tải về máy, và bạn đang offline.', live.language), 'warning');

@@ -3461,3 +3461,19 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     * **A killed tool call can kill the measurement it was waiting on.** Two soak attempts were lost this way.
       Long measurements belong in `setsid nohup` (or the process tools), and a status line written to a file is
       worth more than a captured stdout that dies with the call.
+21. **The offline cache probe asked about the wrong key, and the test was written to match the bug.** The
+    channel switch refuses to navigate offline when the other build has never been cached. It decided that
+    with `caches.match(new URL(plan.href, location.href).href)` — and `plan.href` is a **directory**
+    (`preview/`, `../`), because a directory is what a link needs. `service-worker.js` stores the document
+    under `new URL('index.html', scopeUrl)`, i.e. `/preview/index.html`, never `/preview/`; a
+    `CacheStorage.match` does not resolve a directory to its index. So the probe returned nothing for a
+    learner who had opened the preview build, was offline, and had a switch that would have worked — and my
+    own `offline but cached` test passed, because its fake `caches.match` answered `Promise.resolve({ok:
+    true})` for *any* URL. A stub that ignores its argument cannot fail a wrong argument.
+    Fix: `planChannelSwitch` now returns `cacheKeys` (document form first, then the directory, deduplicated,
+    all still relative) from a pure `cacheKeysFor(href)`, and the view probes every key. The test was
+    rewritten to the shape the worker actually writes — a response only for
+    `…/Chuyen-Anh/preview/index.html` — and the mutation control confirms it: restoring the single-key probe
+    makes that test fail again (`not ok 48`).
+    The general rule to carry out of this: **when a test fakes a lookup, make the fake key-sensitive.** An
+    unconditional `resolve(truthy)` asserts only that the code called something.
