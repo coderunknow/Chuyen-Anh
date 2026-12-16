@@ -450,6 +450,21 @@ jobs:
           export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
           node tests/boot-recovery.test.mjs 2>&1 | tee /tmp/boot-recovery.log
 
+      # Converting between the stable and preview channels needs two served documents on one origin:
+      # the unit suites check the derived paths, only a browser can show the click lands on the other
+      # build and that the landed build names its own channel. It runs here, on chromium, rather than in
+      # the three-engine matrix, because the matrix measured the cost: three loads of a 13.7 MB document
+      # added ~140 s to `browser (firefox shard 5)`, which already uses 417 s of its 540 s budget, and the
+      # job was cancelled at the timeout. The navigation itself is a native anchor click on a relative
+      # href, which the matrix covers for the rest of the app.
+      - name: Run the release-channel switch case
+        run: |
+          set -o pipefail
+          node -e "process.stdout.write(require('playwright-core').chromium.executablePath())" > /tmp/chromium-path
+          export BROWSER_ENGINE=chromium
+          export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
+          node tests/browser-channel-switch.cjs 2>&1 | tee /tmp/channel-switch.log
+
   # Run five disjoint learning-suite regions on each engine. The generator's
   # exact-once partition check runs in `checks`; each matrix job regenerates the
   # ignored shards from the checked-in suite. PART unset still runs the original

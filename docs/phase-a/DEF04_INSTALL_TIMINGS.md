@@ -127,3 +127,15 @@ annotation, so it is a stable per-engine verdict and not a flake. The static pal
 sampling a transient overlay in the suite's post-deadline page state, or whether the Firefox contrast
 path disagrees with the other engines. `AGENTS_LOG.md` item 17 carries the candidate causes and the
 discriminating experiment; nothing was silenced, and no colour was changed to make a single engine agree.
+
+**Resolved at `2f0bf66`, and it was neither candidate: the suite sampled a fade.** `.content > *` animates
+`opacity: 0 → 1` on every render (`src/styles/app.css:1373`, `view-in .18s`; `studio-rise .26s` under
+`data-ui="modern"`), so the audit can land while the whole subtree is painted fainter than the palette.
+Reproduced deterministically in chromium by pausing `document.getAnimations()` at half duration: the same
+axe configuration then reports the same four nodes at 3.89 / 3.91 / 3.89 / 3.89 — the hosted firefox
+signature — while the settled page audits clean. axe reads what is painted at the instant it runs; the
+engines differ in whether the fade has finished by then, which is a property of the test, not of the app.
+The phase now waits for computed opacity 1 on the audited subtree and for every finite animation to report
+`finished`, and asserts both; `.timer-chip.is-low`'s infinite `pulse` is excluded explicitly rather than by
+accident, so the wait cannot hang on a page showing a low timer. Nothing was demoted, no selector was
+excluded, and `src/styles` is untouched — so no bound artifact was invalidated by a colour edit.

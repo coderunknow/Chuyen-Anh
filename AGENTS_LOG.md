@@ -3377,3 +3377,58 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     all twelve bound artifacts, which is a ~75-minute re-measure pass that cannot be completed and
     verified before this round's deadline. Recorded as open, with the run id and the selectors, so the
     next round starts from evidence instead of a guess.
+    **Resolved in item 18:** it was not the toast and not the palette — the audit sampled the view's
+    entrance animation, and the finding is now reproduced deterministically in chromium.
+
+18. **The firefox contrast finding was a harness timing bug, and reproducing it cost one experiment.**
+    Item 17 left `browser (firefox shard 5)` red on `color-contrast (4)` for `.exam-question-meta`,
+    `.exam-confidence-badge` and two `.exam-question-instruction` nodes, with the palette measured
+    compliant and two candidate causes unproven. The reproduction was cheaper than the investigation: in
+    chromium, take the timed practice view, call `document.getAnimations()`, pause each animation at
+    `currentTime = duration * 0.5`, run the same axe configuration — and the audit returns **the same four
+    nodes** with ratios `3.89 / 3.91 / 3.89 / 3.89`, which is the hosted firefox signature. The mechanism
+    is `src/styles/app.css:1373` (`.content > * { animation: view-in .18s ease both; }`, and
+    `studio-rise .26s` under `data-ui="modern"`): every view render fades its subtree in from
+    `opacity: 0`, so for a couple of hundred milliseconds the painted text really is fainter than the
+    palette. axe measures what is painted at the instant it runs. Chromium's render loop has finished the
+    fade by the time the script tag and the audit land; firefox's has not; the verdict looked like a colour
+    choice. Three things worth keeping:
+    * **The fix was made in the test, not in the palette.** The phase now waits for `#content` and its
+      children (plus the three audited selectors) to reach computed opacity 1 and for every *finite*
+      animation to report `playState === 'finished'`, and asserts that it did. A mid-fade sample fails the
+      suite rather than producing a contrast verdict. The axe rule stays fatal: no rule was demoted, no
+      selector was excluded, and the negative control (freeze the animations, then run) makes the new
+      assertion fail, so it is not vacuous.
+    * **An infinite animation has to be excluded from "settled" on purpose**, not by accident:
+      `.timer-chip.is-low` pulses `opacity: 1 -> .62` forever (`app.css:1045` with `@keyframes pulse`), and
+      a wait that ignores `timing.iterations === Infinity` hangs on any page showing a low timer. That
+      pulse is also a standing question of its own — text dimmed to 62 % twice a second is not the same as
+      a fade-in-and-forget — which is why the exam clock does not use it (`.exam-clock-readout.is-low`
+      changes colour only, `app.css:1930`).
+    * **Instrument before you argue.** The same commit added axe's own `fgColor / bgColor / contrastRatio /
+      fontSize / fontWeight` and the background stack under each failing node to the message, so a future
+      contrast finding arrives with numbers instead of a selector list. Two hosted runs taught nothing
+      because the hosted output had no numbers in it; one local run with numbers in it settled the question.
+    Reduced-motion users never see the fade — the stylesheet zeroes `animation-duration` for them — so
+    nothing in `src/styles` needed to change, and no measured artifact was invalidated by a colour edit.
+19. **The release-channel row was a label, not a feature.** `src/app/app/settings-view.js` showed both
+    channels and linked the other build, but the module's own comment said the preference is
+    "informational", and the select toasted `Đã chuyển kênh phiên bản` ("version channel switched") for an
+    action it does not perform. Two changes: the row's other-channel entry is now a real anchor (relative
+    `preview/` / `../`, `class="btn"`, works with JS off and with middle-click) guarded by
+    `planChannelSwitch`, which refuses a navigation that would land on an error page — offline plus a
+    CacheStorage probe that came up empty — and reports `uncertain` when nobody probed, because "unknown"
+    is not evidence of absence; and the select now toasts what it actually did (`Đã ghi nhớ kênh bạn theo
+    dõi`) and the row states when the followed channel is not the running one. Proven in a real browser by
+    the new `tests/browser-channel-switch.cjs`: two staged channel documents on one origin, click, assert
+    the URL landed on `/preview/`, assert the landed document marks preview as the running build and
+    offers `../` back, no remote request, no page error — and registered in `tests/run-browser-
+    suites.sh`'s unsharded local path. In hosted CI it runs on chromium in the `accessibility` job
+    rather than in the three-engine matrix, on measured cost: `browser (firefox shard 5)` spends
+    417 s of a 540 s budget and three loads of a 13.7 MB document added ~140 s, which cancelled
+    the job at the timeout the first time it was tried there.
+    The test edits had two repairs that are the reusable part: `tests/settings-view.test.mjs` matched
+    channel links with `/<a href="([^"]+)">/`, which silently stops matching the moment an anchor gains any
+    other attribute, and the flagged-word pill assertion scanned the **whole page** for the first
+    `title="..."` — so the new anchor's title hijacked it and a test about the pill failed for a reason it
+    did not test. Both were made specific instead of loosened.

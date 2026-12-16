@@ -5,6 +5,11 @@ __pycache__/
 
 .source-review/
 node_modules/
+# A sandbox may leave `node_modules` as a symlink (the pattern above only matches a
+# directory), and Arena keeps its own scratch state beside the checkout. Neither belongs in a
+# commit: a symlink would be recorded as one and a real tree would blow the patchset budget.
+node_modules
+.arena/
 dist/
 .env
 .DS_Store

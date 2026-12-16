@@ -8,11 +8,15 @@
   30-minute exam soak — and only then was `docs/evidence/MANIFEST.json` re-bound: it now reports
   **0 failures, 0 unbound**. Re-recording a binding for an artifact that was not re-measured is exactly
   what the gate exists to catch, so it was not done; the round that hid it is this one's history, not its
-  method. `checks` is green at `5c04681`; the browser matrix is not, because `browser (firefox shard 5)`
+  method. `checks` is green at `5c04681`; the browser matrix was not, because `browser (firefox shard 5)`
   failed `tests/browser-exam-clock.cjs`'s axe phase (`color-contrast (4)` on three timed-view selectors)
-  while chromium and webkit passed the same suite on the same ref — an open question with candidate causes
-  and a discriminating experiment recorded in `AGENTS_LOG.md` item 17, not a colour changed to agree with
-  one engine.
+  while chromium and webkit passed the same suite on the same ref — recorded in `AGENTS_LOG.md` item 17 as
+  an open question with candidate causes, and **closed in item 18 as a harness bug rather than a colour
+  one**: the phase audited the view while `.content > *` was still animating `opacity: 0 → 1`, and pausing
+  those animations at half duration reproduces the identical four nodes and ratios (3.89 / 3.91 / 3.89 /
+  3.89) in chromium. The audit now waits for the fade to settle and asserts that it did; no axe rule was
+  demoted, no selector excluded, and `src/styles` was not touched, because the palette was never the
+  problem.
 
 ### Tests quoted below
 
@@ -90,6 +94,37 @@
   assumed and no request is made, so the same file is correct on the project page, a custom domain, a
   local `_site`, and from `file://`. Both builds share one origin, so saved progress carries over with
   no migration (`tests/release-channels.test.mjs` 8 tests, `tests/settings-view.test.mjs` +2).
+
+- **The channel row can now convert between the two builds, not just name them.** The row above was
+  informational by its own admission: the select stored a word, the link was prose, and the toast said
+  "version channel switched" for a control that switches nothing. `src/app/core/release-channels.js` gained
+  `planChannelSwitch` — the single place allowed to decide whether a switch may happen — and
+  `otherChannelId`. The rule: the move is always a **relative navigation** to the other channel's directory;
+  it is refused when the target is the build already serving (`already-here`) or not a known channel
+  (`unknown-channel`); and offline it is refused **only** when the target was actually looked for and found
+  uncached (`offline-uncached`) — an unprobed cache reports `uncertain` rather than being treated as absent,
+  because "nobody checked" is not evidence. Settings renders the channel that is not serving as a real
+  `<a class="btn" href="preview/">` (or `../`), so the switch works with JavaScript off, keeps
+  middle-click and copy-link, and never needs a hostname; the click handler only refuses the case that would
+  land on a browser error page, probing `caches.match` for the target document at click time — not at render
+  time, because the probe is asynchronous and Settings still has to render where storage is blocked. The
+  select keeps its narrower job (recording which channel to follow) and now says so: the toast reads
+  `Đã ghi nhớ kênh bạn theo dõi`, and the row states `Bạn đã chọn theo dõi một kênh khác với kênh đang
+  chạy` when the followed channel is not the running one. All new copy is bilingual, and no request is
+  made from any of it.
+  Proven where it can be: `tests/release-channels.test.mjs` (10) covers the decision table including the
+  tri-state cache probe, `tests/settings-view.test.mjs` (50) covers the anchor, the online no-intercept
+  path, the offline refusal, the offline-but-cached go-ahead and a cache API that throws, and the new
+  `tests/browser-channel-switch.cjs` stages both channel documents on one origin and asserts in a real
+  browser that the click lands on `/preview/`, that the landed document marks preview as the build running
+  on this device and offers `../` back, that the round trip returns to the root, and that no remote host is
+  contacted and no page error is raised. It runs in the `accessibility` job on chromium rather than in the
+  three-engine matrix, for a measured reason: hosting showed three loads of a 13.7 MB document add
+  ~140 s to `browser (firefox shard 5)`, which already spends 417 s of its 540 s budget, and the job was
+  cancelled at the timeout. Two existing assertions had to be made specific rather than left broad: a
+  `/<a href="([^"]+)">/` match that stopped matching as soon as an anchor carried a second attribute, and a
+  flagged-word pill check that scanned the whole page for the first `title="..."` and so latched onto the
+  new anchor instead of the pill.
 - **Pages can publish a preview without a tag or a release.** `scripts/app_release_gate.py` gained a
   second, strictly narrower decision beside `deploy`: `preview=true` plus `stable_tag`, granted **only**
   for a well-formed prerelease whose own release is unpublished — never under `force_deploy`, never for

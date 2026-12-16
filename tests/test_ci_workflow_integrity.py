@@ -366,10 +366,6 @@ class BrowserShardMatrixTests(unittest.TestCase):
             # a clock, which cannot prove the shipped page schedules timers, keeps 44px targets, holds
             # focus across a tick, or submits itself at the deadline.
             "tests/browser-exam-clock.cjs",
-            # Converting between the stable and preview channels from Settings needs two served
-            # documents on one origin: the unit suites check the derived paths, only a browser can show
-            # the click lands on the other build and that the landed build names its own channel.
-            "tests/browser-channel-switch.cjs",
         ]
         for suite in per_engine:
             self.assertIn(f'"{suite}"', script, f"{suite} is in the suite lists")

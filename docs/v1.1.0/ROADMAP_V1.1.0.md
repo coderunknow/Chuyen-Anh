@@ -595,7 +595,11 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
   findings on `5c04681`) but **not** for the browser matrix: `browser (firefox shard 5)` failed that run
   in `tests/browser-exam-clock.cjs`'s axe phase with `color-contrast (4)` on three timed-view selectors,
   while chromium and webkit passed the same suite on the same ref, and the identical annotation
-  reproduced on the following docs-only run — stable per engine, not a flake. Cause open; candidates
-  and the discriminating experiment in `AGENTS_LOG.md` item 17. `tests/browser-pwa-update.cjs` has still never
+  reproduced on the following docs-only run — stable per engine, not a flake. **Now closed, and the cause
+  was the harness:** the phase audited the view during its `opacity: 0 → 1` entrance animation
+  (`app.css:1373`), and pausing those animations at their midpoint reproduces the same four nodes with the
+  same ratios (3.89 / 3.91 / 3.89 / 3.89) in chromium. The audit waits for the fade to settle and asserts
+  it did; no axe rule was demoted, no selector excluded, no colour changed. See `AGENTS_LOG.md` item 18.
+  `tests/browser-pwa-update.cjs` has still never
   been run anywhere; Phase A and Phase C exits are not claimed (PERF-01 in particular has no device run);
   `DEPLOY_HOLD` still names `v1.0.0`.
