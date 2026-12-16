@@ -3585,8 +3585,8 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     annotation: `#exam-timer-minutes keeps a 44px touch target (got 44)`. The assertion compared the raw
     box (`box.height >= 44`) and failed, so the raw height was somewhere in `[43.5, 44)`; the *message*
     rounded it and printed `44`. Job logs come back here as annotations and 0-byte downloads, so that
-    contradiction is the entire diagnosis — a reader cannot tell whether the target is 43.6 px or the
-    assertion is broken. Hunting the line found two worse copies in the WCAG gate, where the rounding was
+    contradiction is the entire diagnosis — a reader cannot tell a value a hair under the bar from a broken
+    assertion. Hunting the line found two worse copies in the WCAG gate, where the rounding was
     not in the message but in the value being compared: `return { width: Math.round(box.width), height:
     Math.round(box.height) }` fed `assert.ok(target.width >= 24 …)`, so a 23.6 px target reads 24 and
     **passes** WCAG 2.5.8; and `ratio: Math.round(ratio(ink, bg) * 100) / 100` fed `assert.ok(row.ratio >=

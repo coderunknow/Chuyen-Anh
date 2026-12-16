@@ -1910,7 +1910,8 @@ html[data-ui="modern"] .ui-switch-option, html[data-ui="modern"] .seg { transiti
 .exam-clock-field input {
   min-height: 44px;
   /* The height comes from the box's own content, not only from `min-height`. A hosted Firefox run
-     measured 43.6 CSS px on `#exam-timer-minutes` while this rule already said `min-height: 44px`, i.e.
+     failed the 44px bar on `#exam-timer-minutes` while this rule already said `min-height: 44px`, and its
+     message printed `got 44` because it rounded a value in [43.5, 44). In short: that engine's
      the UA's intrinsic sizing for a single-line `input[type=number]` won on that engine. Padding is not
      negotiable the same way: at `font: inherit` the line box is ~19 px, so 12.8 px above and below plus
      the 1 px border lands near 46 px in every engine and clears the 44 px bar with ~2 px of margin

@@ -110,7 +110,11 @@
   model and the view, and a new real-browser suite `tests/browser-exam-clock.cjs` (24 checks, registered
   in `tests/run-browser-suites.sh`) proves it on the shipped page in Chromium, Firefox and WebKit: the
   page schedules its own `setInterval` (a one-minute exam really moves from `01:00` to `00:59` on wall
-  time), keeps 44 px targets, holds focus across a tick, freezes while paused even as four minutes of
+  time), keeps ≥44 px targets — a claim this line made on chromium evidence alone until the hosted
+  matrix turned the field red on Firefox for a height the harness's own rounding had hidden (it printed
+  `got 44` for a value in [43.5, 44) — below the bar, invisible in the report); the
+  height now derives from padding as well as `min-height`, because Firefox under-rendered a
+  single-line `input[type=number]` that already asked for 44 px — holds focus across a tick, freezes while paused even as four minutes of
   page-time pass, resumes the same clock, **submits itself at the deadline**, tells the learner it did
   so, and leaves axe WCAG 2.1 AA clean on the timed view. The deadline is reached by offsetting the
   page's own `Date.now` from inside the page rather than by emulating clocks — see **DP-37**.

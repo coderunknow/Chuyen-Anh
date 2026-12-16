@@ -2,8 +2,8 @@
 //
 // WHY THIS FILE EXISTS. Hosted `browser (firefox shard 5)` went red on this branch with the single
 // annotation `#exam-timer-minutes keeps a 44px touch target (got 44)`. The assertion compared the raw
-// bounding box (`box.height >= 44`) and failed, so the raw height was in [43.5, 44); the *message*
-// rounded that same value to print `got 44`. Whoever reads the job — the only channel this repository
+// bounding box (`box.height >= 44`) and failed, so the raw height was somewhere in [43.5, 44) - the
+// only range the printed `got 44` allows. Whoever reads the job — the only channel this repository
 // has, because hosted job logs come back as annotations and 0-byte logs — sees a message that asserts
 // the exact value it is complaining about, and has to guess that rounding is involved.
 //
