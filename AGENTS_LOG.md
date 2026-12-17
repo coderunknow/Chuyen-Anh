@@ -3711,3 +3711,26 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     only annoys you. With the scope fixed the new check paid for itself immediately: it flagged
     `release-channels.test.mjs` cited as (10) in the changelog while the generated row declares 11, which is the
     same drift class as item 33 and item 34, found in a document nobody had thought to re-measure.
+
+36. **I reported a review re-request four times; it never happened, and the evidence was one API call away.**
+    The last turns ended with "re-requested a CodeRabbit review via `/review`". `/review` is not a CodeRabbit
+    command. Their commands must start with the bot handle (`@coderabbitai review`) and be **alone on their
+    line** — the docs say outright that "other text on the same line, such as `@coderabbitai review please`,
+    stops CodeRabbit from recognizing the command". So the four bare `/review` comments (2026-12-16 11:08,
+    2026-12-16 12:43, 2026-12-17 03:23, 2026-12-17 04:27) were inert. My one comment that did use the handle,
+    2026-12-16 08:05, put the commit list on the same line, which is the exact anti-pattern the docs name; the
+    bot answered 91 seconds later with an "auto-generated reply" containing an analysis chain, and I read that
+    as a review. It was chat. The tell was sitting in the API the whole time:
+    `GET /repos/…/commits/7ec5520/check-suites` returned `coderabbitai: completed/skipped`, while
+    `GET /pulls/120/reviews` showed CodeRabbit's last actual review as **2026-12-15T06:14:25Z** — two days of
+    heads reviewed by nobody. Quota was not the cause: `@coderabbitai reviews remaining?` (asked as its own
+    comment, which the docs say does not consume a review) answered "Reviews are available now". Why automatic
+    incremental reviews went quiet after 12-15 is **not established** — `.coderabbit.yaml` on this branch is
+    byte-identical to `main` and asks for `auto_pause_after_reviewed_commits: 0`, `drafts: true`,
+    `base_branches: [".*"]`, so nothing in the committed config explains it; the remaining candidates live in
+    the app's dashboard settings, which I cannot read from here. Corrected as of this item: `@coderabbitai review`
+    posted alone moved that suite to `in_progress` within four minutes, and the four inert comments have been
+    edited in place to say they were inert. The rule generalises the standing one about limitations: **verify the
+    effect of an action, not the emission of it.** `gh pr comment` printing a URL proves GitHub stored text; it
+    says nothing about whether anything downstream acted on that text, which is the same failure as a CI step
+    that "ran" because it was scheduled and did nothing because it was skipped.
