@@ -3683,3 +3683,19 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     fixture carries the field); and while the documents were mid-format the changelog's Python clause was
     the `FAILED` shape, so `test_audit_document_counts` matched a *historical* `**378 OK**` line and reported
     a nonsense drift — it now asserts the red clause explicitly and says "the run is red" instead.
+
+34. **A hand-ticked row in the readiness checklist had been quoting its own test count for months, and it was
+    thirty-eight short.** `Dual release/deploy gates` read `[x] PASS (87/87)` under a command that, run today,
+    reports `Ran 125 tests / OK`. Nothing caught it, and the reason is structural rather than careless: the
+    generated block re-measures the Python and Node rows, and `test_audit_document_counts.py` compares the
+    documents *to each other* — a number that is consistently stale in both places is consistent, which is not
+    the same as true. Thirteen rows sit outside that block, maintained by hand; two of them carry a count, and
+    only this one carried a count that a cheap command can re-derive (the other, `Sense-level CEFR`, is already
+    pinned by its own audit test). `tests/test_readiness_hand_ticked_rows.py` (6) now runs each hand-maintained
+    row's own `python3 -m unittest …` command — `shlex`-split, `sys.executable` substituted, never a shell
+    string — and fails if the declared count, the status word or the checked box disagrees with the fresh run.
+    Verified the way every guard here is verified: setting the row back to `87/87` makes it fail naming the row,
+    the command and `ran 125`. The general rule extends item 27: **a document that reports a measurement needs
+    either a generator or a re-runner; "we usually update this when it changes" is neither, and a cross-document
+    consistency check cannot see a number that stopped referring to anything, because it never compares a
+    number to the thing it counts.**
