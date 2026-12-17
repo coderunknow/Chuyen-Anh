@@ -3783,3 +3783,20 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     list rather than restated. (b) **Broadening a safety prompt is safe only if the "don't prompt" branch stays
     reachable**: the empty-device rule is untouched and now asserted explicitly, because a gate that always
     interrupts is a gate people train themselves to ignore.
+
+40. **A guard that stops the clock and a guard that stops the painting are different things, and one `if`
+   conflated them.** `startClockTicker` bailed out entirely when `region.isConnected === false`, which was
+   written to avoid auto-submitting "on a page the learner already left". Both halves of that intent were
+   wrong: leaving the paper meant the attempt was *never* submitted (no result saved, and the timer visibly
+   frozen while the attempt stayed resumable — free time off the clock), while an answer typed one second
+   before the next tick was still applied *after* the deadline, and pressing Pause on an expired clock froze
+   it and cancelled the tick that would have submitted the paper. The fix separates the two responsibilities:
+   `visible` gates DOM writes, `deadlinePassed()` gates state changes, and the interval ends when the attempt
+   ends rather than when the node goes away. Two lessons worth keeping. (a) **`X === THRESHOLD` on a value
+   produced by a fixed-interval tick is a bug, not a corner case:** elapsed 179 → remaining 121 and elapsed
+   181 → remaining 119, so the two-minute warning was never announced on any device. Thresholds must be
+   crossed, not equalled, and the checks must be ordered by urgency so a throttled tab that jumps from 130 to
+   20 still reports both. (b) **Never validate a control you disabled:** entering count-up mode greyed the
+   duration field and then refused to start on the stale number in it, with a message pointing at an input
+   the learner could not edit without undoing their own choice — a dead end built out of two individually
+   sensible features.

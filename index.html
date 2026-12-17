@@ -13708,8 +13708,15 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     const startPractice = () => {
       const chosen = region.querySelector('#exam-timer-mode')?.value;
       const mode = EXAM_TIMER_MODES.includes(chosen) ? chosen : 'countdown';
+      
+      
+      
+      
+      
+      
+      const stopwatch = mode === 'elapsed';
       const { minutes, valid } = clockMinutes();
-      if (!valid) {
+      if (!stopwatch && !valid) {
         const status = region.querySelector('#exam-clock-setup-status');
         const message = isEnglish()
           ? 'Duration must be a whole number of minutes from 1 to 360.'
@@ -13717,7 +13724,9 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
         if (status) { status.textContent = message; } else { toast(message, 'error'); }
         return;
       }
-      const built = examClockSeconds({ mode, minutes, now: clock() });
+      const built = examClockSeconds({
+        mode, minutes: stopwatch ? examAuthenticMinutes(questions.length) : minutes, now: clock()
+      });
       const created = createExamPracticeSession(record.id, questions, clock(), built);
       if (!created) {
         toast(isEnglish() ? 'The practice session could not be started.' : 'Không thể tạo phiên luyện đề.', 'error');
@@ -13780,7 +13789,61 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       if (status) status.textContent = message; else toast(message, 'info');
     }
 
+    function stopClockTicker() {
+      if (examClockHandle !== null) { timers.clearInterval(examClockHandle); examClockHandle = null; }
+    }
+
     
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    function deadlinePassed(now = clock()) {
+      if (!session?.clock || session.status !== 'in-progress') return false;
+      const state = examClockState(session.clock, now);
+      if (state?.mode !== 'off' && state) announceCrossingThresholds(state, session);
+      return Boolean(state?.expired);
+    }
+
+    function submitAtDeadline() {
+      stopClockTicker();
+      if (region.isConnected !== false) {
+        announce(isEnglish()
+          ? 'Time is up — your answers were submitted automatically.'
+          : 'Hết giờ — bài đã được nộp tự động.');
+      }
+      toast('Hết giờ — bài đã nộp tự động. · Time is up — your paper was submitted automatically.', 'info');
+      finishPractice();
+    }
+
+    
+    
+    
+    
+    
+    function announceCrossingThresholds(state, owner) {
+      if (state.mode === 'off' || state.remaining === null) return;
+      const warned = owner.clockWarnings || (owner.clockWarnings = {});
+      if (state.remaining <= 120 && !warned.twoMinutes) {
+        warned.twoMinutes = true;
+        if (state.remaining > 30 || warned.thirtySeconds) {
+          announce(isEnglish() ? 'Two minutes remaining.' : 'Còn hai phút.');
+        }
+      }
+      if (state.remaining <= 30 && !warned.thirtySeconds) {
+        warned.thirtySeconds = true;
+        announce(isEnglish() ? 'Thirty seconds remaining.' : 'Còn ba mươi giây.');
+      }
+    }
+
     
     
     
@@ -13789,40 +13852,35 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       if (!session?.clock || session.status !== 'in-progress') return;
       if (session.clock.pausedAt !== null) return;
       examClockHandle = timers.setInterval(() => {
-        if (region.isConnected === false || examPracticeSessions.get(record.id) !== session) { stopClockTicker(); return; }
+        
+        
+        if (examPracticeSessions.get(record.id) !== session || session.status !== 'in-progress') {
+          stopClockTicker();
+          return;
+        }
         const state = examClockState(session.clock, clock());
         if (!state) { stopClockTicker(); return; }
-        const budgets = examSectionBudgets(session.clock, questions);
-        const current = questions[session.currentIndex];
-        updateClockDom(state, examSectionState(session.clock, budgets, current?.section || '—', clock()));
-        if (state.mode !== 'off' && state.remaining !== null) {
-          const warned = session.clockWarnings || (session.clockWarnings = {});
-          if (state.remaining === 120 && !warned.twoMinutes) {
-            warned.twoMinutes = true;
-            announce(isEnglish() ? 'Two minutes remaining.' : 'Còn hai phút.');
-          } else if (state.remaining === 30 && !warned.thirtySeconds) {
-            warned.thirtySeconds = true;
-            announce(isEnglish() ? 'Thirty seconds remaining.' : 'Còn ba mươi giây.');
-          }
+        const visible = region.isConnected !== false;
+        const now = clock();
+        if (visible) {
+          const budgets = examSectionBudgets(session.clock, questions);
+          const current = questions[session.currentIndex];
+          updateClockDom(state, examSectionState(session.clock, budgets, current?.section || '—', now));
         }
-        if (state.expired) {
-          stopClockTicker();
-          announce(isEnglish()
-            ? 'Time is up — your answers were submitted automatically.'
-            : 'Hết giờ — bài đã được nộp tự động.');
-          toast('Hết giờ — bài đã nộp tự động. · Time is up — your paper was submitted automatically.', 'info');
-          finishPractice();
-        }
+        
+        
+        
+        if (visible) announceCrossingThresholds(state, session);
+        if (state.expired) submitAtDeadline();
       }, EXAM_TICK_MS);
-    }
-
-    function stopClockTicker() {
-      if (examClockHandle !== null) { timers.clearInterval(examClockHandle); examClockHandle = null; }
     }
 
     region.querySelector('#exam-clock-pause')?.addEventListener('click', () => {
       if (!session?.clock) return;
       const now = clock();
+      
+      
+      if (deadlinePassed(now)) { submitAtDeadline(); return; }
       const paused = session.clock.pausedAt === null;
       session.clock = paused ? pauseExamClock(session.clock, now) : resumeExamClock(session.clock, now);
       const state = examClockState(session.clock, now);
@@ -13840,11 +13898,14 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     region.querySelectorAll('[data-review-question]').forEach(button => button.addEventListener('click', () => { if (!session) return; session.currentIndex = Number(button.dataset.reviewQuestion); session.view = 'question'; rerender('#exam-current-question-heading'); }));
     region.querySelectorAll('[data-practice-choice]').forEach(button => button.addEventListener('click', () => {
       const question = session?.questions[session.currentIndex]; if (!question) return;
+      if (deadlinePassed()) { submitAtDeadline(); return; }
       let value = button.dataset.practiceChoice;
       if (question.responseType === 'multiple') { const set = new Set(Array.isArray(session.responses[question.id]) ? session.responses[question.id] : []); set.has(value) ? set.delete(value) : set.add(value); value = [...set]; }
       if (recordExamPracticeResponse(session, question.id, value)) rerender(`[data-practice-choice="${button.dataset.practiceChoice}"]`);
     }));
-    region.querySelector('#exam-practice-response')?.addEventListener('input', event => { const question = session?.questions[session.currentIndex]; if (question && recordExamPracticeResponse(session, question.id, event.target.value)) { const sum = summarizeExamPractice(session); region.querySelector('#exam-practice-answered-count').textContent = sum.answered; region.querySelector('#exam-practice-unanswered-count').textContent = sum.unanswered; } });
+    
+    
+    region.querySelector('#exam-practice-response')?.addEventListener('input', event => { const question = session?.questions[session.currentIndex]; if (question && deadlinePassed()) { submitAtDeadline(); return; } if (question && recordExamPracticeResponse(session, question.id, event.target.value)) { const sum = summarizeExamPractice(session); region.querySelector('#exam-practice-answered-count').textContent = sum.answered; region.querySelector('#exam-practice-unanswered-count').textContent = sum.unanswered; } });
     region.querySelector('#exam-question-prev')?.addEventListener('click', event => { if (event.detail > 1 || !session || session.currentIndex <= 0) return; session.currentIndex -= 1; session.view = 'question'; rerender('#exam-current-question-heading'); });
     region.querySelector('#exam-question-next')?.addEventListener('click', event => { if (event.detail > 1 || !session || session.currentIndex >= questions.length - 1) return; session.currentIndex += 1; session.view = 'question'; rerender('#exam-current-question-heading'); });
     region.querySelector('#exam-review-answers')?.addEventListener('click', () => { if (session) { session.view = 'review'; rerender(); } });

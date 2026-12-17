@@ -133,7 +133,15 @@ process.on('unhandledRejection', reason => {
 (async () => {
   const server = await serve(ROOT);
   const port = server.address().port;
-  const { browser, engineName } = await launchSelectedBrowser();
+  // `serve()` starts listening before a browser exists, so a launch failure — no chromium installed, or a
+  // Playwright that disagrees with the installed build — rejected out of the whole block and skipped the
+  // cleanup below entirely. `process.exitCode = 1` does not release an open listener: the suite hung on a
+  // local run, and a CI shard stayed active until its job timeout, which then reports "exit code 1" with no
+  // diagnosis at all. The server is closed on the way out of every path that got past `serve()`.
+  const { browser, engineName } = await launchSelectedBrowser().catch(async error => {
+    await new Promise(resolve => server.close(resolve));
+    throw error;
+  });
   process.stdout.write(`browser engine: ${engineName}\n`);
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -400,7 +408,10 @@ process.on('unhandledRejection', reason => {
     check(unexpected.length === 0, `no unexpected failing subresources (${unexpected.slice(0, 2).join(', ') || 'none'})`);
     notes.push(`observed subresource failures: ${resourceFailures.join(', ') || 'none'}`);
   } finally {
-    await browser.close();
+    // A browser that fails to close must not also strand the listener, hence the local catch: this is the
+    // suite's only remaining `server.close()`, and it runs whether or not the checks, the page, or the
+    // browser teardown succeeded.
+    try { await browser.close(); } catch { /* the run already failed; the port matters more */ }
     server.close();
   }
   if (failures.length) {

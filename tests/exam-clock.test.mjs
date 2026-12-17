@@ -329,14 +329,138 @@ test('pause freezes the readout and resume restarts the same ticker', async () =
   assert.notEqual(clockNode._text, atOneMinute, 'resuming continues the same clock, not a new one');
 });
 
-test('a detached practice region leaves no interval running', async () => {
+test('leaving the paper stops the painting but keeps the deadline', async () => {
+  // The ticker used to stop entirely on detach. That looked safe and cost the learner their result: going
+  // back to the archive at 00:10 left, and nothing ever submitted the attempt — and while it sat there the
+  // clock was visibly frozen, so leaving the paper bought free thinking time.
+  // The contract now: a detached region is never written to, the deadline stays live, expiry still submits,
+  // and the interval is released once the attempt is over.
   const controller = makeController();
   const ids = await listIds(controller);
   const { region } = await openPaper(controller, ids[0]);
-  armedSetup(region);
+  armedSetup(region, { minutes: '1' });
   region.querySelector('#exam-practice-start').fire('click');
+  const tick = () => controller.tickHandles[controller.tickHandles.length - 1]();
+  const writesBefore = region.writes.length;
+  const textsBefore = new Map([...region.children].map(([selector, node]) => [selector, node._text ?? '']));
   region.isConnected = false;
+
+  controller.advance(30 * 1000);
+  tick();
+  assert.equal(region.writes.length, writesBefore, 'a detached region is not repainted');
+  for (const [selector, node] of region.children) {
+    assert.equal(node._text ?? '', textsBefore.get(selector), `detached ${selector} must not change text`);
+  }
+  assert.equal(controller.cleared.length, 0, 'the deadline stays armed while the learner is away');
+  assert.ok(!(controller.toasts || []).some(message => /Hết giờ/.test(message)), 'not expired yet');
+
+  controller.advance(61 * 1000);
+  tick();
+  assert.ok((controller.toasts || []).some(message => /Hết giờ/.test(message)),
+    'expiry must still submit the paper the learner walked away from');
+  const toastsAfterSubmit = (controller.toasts || []).length;
+
+  // A submitted attempt must not tick on: the interval releases itself, and it must not submit twice.
+  tick();
+  tick();
+  assert.ok(controller.cleared.length >= 1, 'a finished attempt leaves no running interval');
+  assert.equal((controller.toasts || []).length, toastsAfterSubmit, 'the paper is submitted once, not per tick');
+
+  // And coming back shows the finished paper, not a live question with an expired clock.
+  region.isConnected = true;
+  await new Promise(resolve => setTimeout(resolve, 0));          // the save path is async
+  const back = makeContainer();
+  await controller.renderDetail(back);
+  const painted = (back.children.get('.exam-practice').writes.slice(-1)[0] ?? '')
+    + (back.writes.slice(-1)[0] ?? '');
+  assert.match(painted, /exam-submission-summary|Kết quả luyện đề/,
+    'the attempt was graded and recorded, not left in progress: ' + painted.slice(0, 160));
+});
+
+test('a countdown that walks past a threshold still announces it once, in urgency order', async () => {
+  // `state.remaining === 120` was an equality test on a value a one-second tick skips: at elapsed 179 the
+  // remaining time is 121, at 181 it is 119, so the two-minute warning never fired. Worse for a slow tab,
+  // a jump from 130 to 20 crossed both lines and announced neither.
+  const controller = makeController();
+  const ids = await listIds(controller);
+  const { region } = await openPaper(controller, ids[0]);
+  armedSetup(region, { minutes: '5' });
+  region.querySelector('#exam-practice-start').fire('click');
+  const status = () => region.querySelector('#exam-clock-status')._text;
+
+  controller.advance((5 * 60 - 119) * 1000);        // remaining 119: past the two-minute line, not the 30
   controller.tickHandles[controller.tickHandles.length - 1]();
-  assert.ok(controller.cleared.length >= 1,
-    'navigating away must stop the ticker: a hidden page must not auto-submit an exam the learner left');
+  assert.match(status(), /Còn hai phút/, 'a skipped-over threshold is still announced');
+  assert.ok(!/ba mươi giây/.test(status()), 'thirty seconds has not happened yet');
+
+  controller.advance(90 * 1000);                     // remaining 29: crosses thirty too
+  controller.tickHandles[controller.tickHandles.length - 1]();
+  assert.match(status(), /Còn ba mươi giây/, 'the second threshold is announced in its own right');
+
+  const before = status();
+  controller.advance(1000);
+  controller.tickHandles[controller.tickHandles.length - 1]();
+  assert.equal(status(), before, 'each warning is announced once, not every tick');
+});
+
+test('count-up mode is not blocked by the duration field it disables', async () => {
+  // Type 900 in countdown, switch to elapsed (which disables that field), press Start: the app refused with
+  // "Duration must be a whole number of minutes from 1 to 360", pointing at an input the learner could not
+  // edit without switching modes back. Count-up has no deadline, so the disabled field is not consulted.
+  const controller = makeController();
+  const ids = await listIds(controller);
+  const { region } = await openPaper(controller, ids[0]);
+  armedSetup(region, { mode: 'elapsed', minutes: '900' });
+  region.querySelector('#exam-practice-start').fire('click');
+  assert.equal(region.querySelector('#exam-clock-setup-status')._text || '', '', 'no refusal, no stale validation');
+  assert.ok(controller.tickHandles.length >= 1, 'the attempt started, and a clock is running to time it');
+});
+
+test('a countdown duration out of range is still refused, in the mode that honours it', async () => {
+  // The negative control for the rule above: relaxing count-up must not relax the modes that submit at the
+  // number the learner typed.
+  for (const mode of ['countdown', 'off']) {
+    const controller = makeController();
+    const ids = await listIds(controller);
+    const { region } = await openPaper(controller, ids[0]);
+    armedSetup(region, { mode, minutes: '900' });
+    region.querySelector('#exam-practice-start').fire('click');
+    assert.match(region.querySelector('#exam-clock-setup-status')._text || '', /số nguyên phút từ 1 đến 360/,
+      `${mode} must still validate the duration`);
+    assert.equal(controller.tickHandles.length, 0, `${mode} must not start on an unusable deadline`);
+  }
+});
+
+test('the deadline is enforced before a pause or an answer changes the attempt', async () => {
+  // Reopening an expired paper used to show `00:00` and still accept clicks for another tick. Pressing
+  // Pause was worse: freezing an expired clock cancelled the tick that would have submitted the attempt,
+  // so the paper stayed "in progress" forever with no interval left to end it.
+  const controller = makeController();
+  const ids = await listIds(controller);
+  const { region } = await openPaper(controller, ids[0]);
+  armedSetup(region, { minutes: '1' });
+  region.querySelector('#exam-practice-start').fire('click');
+  controller.advance(61 * 1000);                     // expired, and no tick has run yet
+  region.querySelector('#exam-clock-pause').fire('click');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.ok((controller.toasts || []).some(message => /Hết giờ/.test(message)),
+    'pausing past the deadline submits the paper instead of freezing the clock');
+  assert.ok(controller.cleared.length >= 1, 'the interval that would never have fired is released');
+  assert.match(region.writes[region.writes.length - 1] ?? '', /exam-submission-summary|Kết quả luyện đề/,
+    'the attempt is graded and shown as finished');
+
+  // A late answer is refused the same way: the last thing typed after 00:00 cannot be graded as if it
+  // arrived in time.
+  const second = makeController();
+  const { region: region2 } = await openPaper(second, ids[0]);
+  armedSetup(region2, { minutes: '1' });
+  region2.querySelector('#exam-practice-start').fire('click');
+  second.advance(61 * 1000);
+  const choice = region2.querySelector('[data-practice-choice]');
+  choice.dataset.practiceChoice = 'a';
+  const writesBefore = region2.writes.length;
+  choice.fire('click');
+  await new Promise(resolve => setTimeout(resolve, 0));           // grading and saving are async
+  assert.notEqual(region2.writes.length, writesBefore, 'the expired paper was submitted, so the view changed');
+  assert.ok((second.toasts || []).some(message => /Hết giờ/.test(message)), 'and the learner was told why');
 });

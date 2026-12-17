@@ -525,8 +525,15 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     const startPractice = () => {
       const chosen = region.querySelector('#exam-timer-mode')?.value;
       const mode = EXAM_TIMER_MODES.includes(chosen) ? chosen : 'countdown';
+      // Count-up is the mode with no deadline, and entering it *disables* the duration field (see the mode
+      // handler below). Validating that disabled field on Start was a trap: type 900 in countdown, switch to
+      // elapsed, and the app refused the attempt with "Duration must be a whole number of minutes from 1 to
+      // 360" — pointing at an input the learner cannot edit without switching modes back first. So the range
+      // check applies only where a number was actually entered, and count-up takes the same derived default
+      // the setup screen advertises, which is in bounds by construction and keeps the section budgets honest.
+      const stopwatch = mode === 'elapsed';
       const { minutes, valid } = clockMinutes();
-      if (!valid) {
+      if (!stopwatch && !valid) {
         const status = region.querySelector('#exam-clock-setup-status');
         const message = isEnglish()
           ? 'Duration must be a whole number of minutes from 1 to 360.'
@@ -534,7 +541,9 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
         if (status) { status.textContent = message; } else { toast(message, 'error'); }
         return;
       }
-      const built = examClockSeconds({ mode, minutes, now: clock() });
+      const built = examClockSeconds({
+        mode, minutes: stopwatch ? examAuthenticMinutes(questions.length) : minutes, now: clock()
+      });
       const created = createExamPracticeSession(record.id, questions, clock(), built);
       if (!created) {
         toast(isEnglish() ? 'The practice session could not be started.' : 'Không thể tạo phiên luyện đề.', 'error');
@@ -597,49 +606,98 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       if (status) status.textContent = message; else toast(message, 'info');
     }
 
+    function stopClockTicker() {
+      if (examClockHandle !== null) { timers.clearInterval(examClockHandle); examClockHandle = null; }
+    }
+
+    // The deadline, expressed once. Two rules it has to hold at the same time:
+    //  * **An answer recorded after the deadline must not be applied.** The ticker only runs while a paper
+    //    is displayed, so without this check the last thing a learner does at 00:00 — click a choice, type
+    //    in a box, press Pause — was accepted, and the freeze that follows submitted a paper whose last
+    //    change arrived late. Pause was the worst case: freezing an expired clock stopped the tick that
+    //    would have submitted the attempt, so the paper hung "in progress" until it was reopened.
+    //  * **Freezing is not the same as finishing.** The tick that submits needs the paper on screen,
+    //    because the result record is built from the rendered questions. When the region detaches (the
+    //    learner left for the archive) the ticker stops *painting* but stays alive, so expiry still saves
+    //    the attempt; it just does not yank a view the learner is no longer looking at.
+    //    `session.status !== 'in-progress'` ends it after that submit, so no interval outlives the attempt.
+    // `=== false`, not `!`: a hand-built container in a unit test leaves isConnected undefined, and there
+    // the paint must still happen.
+    function deadlinePassed(now = clock()) {
+      if (!session?.clock || session.status !== 'in-progress') return false;
+      const state = examClockState(session.clock, now);
+      if (state?.mode !== 'off' && state) announceCrossingThresholds(state, session);
+      return Boolean(state?.expired);
+    }
+
+    function submitAtDeadline() {
+      stopClockTicker();
+      if (region.isConnected !== false) {
+        announce(isEnglish()
+          ? 'Time is up — your answers were submitted automatically.'
+          : 'Hết giờ — bài đã được nộp tự động.');
+      }
+      toast('Hết giờ — bài đã nộp tự động. · Time is up — your paper was submitted automatically.', 'info');
+      finishPractice();
+    }
+
+    // "Exactly 120 seconds left" is a value a one-second interval walks straight past: at elapsed 179 the
+    // remaining time is 121 and at 181 it is 119, so `state.remaining === 120` never fired and the warning
+    // was never announced. Threshold *crossing* is what the once-only flags describe, and both thresholds
+    // are checked in urgency order so a slow tab that jumps from 130 to 20 is told about two minutes before
+    // thirty seconds.
+    function announceCrossingThresholds(state, owner) {
+      if (state.mode === 'off' || state.remaining === null) return;
+      const warned = owner.clockWarnings || (owner.clockWarnings = {});
+      if (state.remaining <= 120 && !warned.twoMinutes) {
+        warned.twoMinutes = true;
+        if (state.remaining > 30 || warned.thirtySeconds) {
+          announce(isEnglish() ? 'Two minutes remaining.' : 'Còn hai phút.');
+        }
+      }
+      if (state.remaining <= 30 && !warned.thirtySeconds) {
+        warned.thirtySeconds = true;
+        announce(isEnglish() ? 'Thirty seconds remaining.' : 'Còn ba mươi giây.');
+      }
+    }
+
     // One ticker for the controller. `region.isConnected` is checked rather than assumed, because a
-    // redraw replaces the node: an interval kept alive against a detached region would tick forever in
-    // the background and fire an auto-submit on a page the learner already left. `=== false` (not
-    // `!`) so a hand-built container in a unit test, where isConnected is undefined, still ticks.
+    // redraw replaces the node — but see `deadlinePassed`: leaving the paper stops the painting, it does
+    // not stop the clock.
     function startClockTicker() {
       stopClockTicker();
       if (!session?.clock || session.status !== 'in-progress') return;
       if (session.clock.pausedAt !== null) return;
       examClockHandle = timers.setInterval(() => {
-        if (region.isConnected === false || examPracticeSessions.get(record.id) !== session) { stopClockTicker(); return; }
+        // The interval belongs to an attempt, not to a rendering: it ends when the session is replaced or
+        // when the attempt is over, so a paper that expired off-screen cannot leave a tick running forever.
+        if (examPracticeSessions.get(record.id) !== session || session.status !== 'in-progress') {
+          stopClockTicker();
+          return;
+        }
         const state = examClockState(session.clock, clock());
         if (!state) { stopClockTicker(); return; }
-        const budgets = examSectionBudgets(session.clock, questions);
-        const current = questions[session.currentIndex];
-        updateClockDom(state, examSectionState(session.clock, budgets, current?.section || '—', clock()));
-        if (state.mode !== 'off' && state.remaining !== null) {
-          const warned = session.clockWarnings || (session.clockWarnings = {});
-          if (state.remaining === 120 && !warned.twoMinutes) {
-            warned.twoMinutes = true;
-            announce(isEnglish() ? 'Two minutes remaining.' : 'Còn hai phút.');
-          } else if (state.remaining === 30 && !warned.thirtySeconds) {
-            warned.thirtySeconds = true;
-            announce(isEnglish() ? 'Thirty seconds remaining.' : 'Còn ba mươi giây.');
-          }
+        const visible = region.isConnected !== false;
+        const now = clock();
+        if (visible) {
+          const budgets = examSectionBudgets(session.clock, questions);
+          const current = questions[session.currentIndex];
+          updateClockDom(state, examSectionState(session.clock, budgets, current?.section || '—', now));
         }
-        if (state.expired) {
-          stopClockTicker();
-          announce(isEnglish()
-            ? 'Time is up — your answers were submitted automatically.'
-            : 'Hết giờ — bài đã được nộp tự động.');
-          toast('Hết giờ — bài đã nộp tự động. · Time is up — your paper was submitted automatically.', 'info');
-          finishPractice();
-        }
+        // Thresholds are announced from the tick, and from any interaction (see `deadlinePassed`), because
+        // the tick can be the second look at a clock that has already crossed a line while the tab was
+        // hidden. `visible` keeps a detached paper from writing into a node nobody is reading.
+        if (visible) announceCrossingThresholds(state, session);
+        if (state.expired) submitAtDeadline();
       }, EXAM_TICK_MS);
-    }
-
-    function stopClockTicker() {
-      if (examClockHandle !== null) { timers.clearInterval(examClockHandle); examClockHandle = null; }
     }
 
     region.querySelector('#exam-clock-pause')?.addEventListener('click', () => {
       if (!session?.clock) return;
       const now = clock();
+      // Pausing an expired attempt would freeze the clock and cancel the tick that submits it, so the
+      // deadline is checked before the state changes: at or after 00:00 the paper is finished, not paused.
+      if (deadlinePassed(now)) { submitAtDeadline(); return; }
       const paused = session.clock.pausedAt === null;
       session.clock = paused ? pauseExamClock(session.clock, now) : resumeExamClock(session.clock, now);
       const state = examClockState(session.clock, now);
@@ -657,11 +715,14 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     region.querySelectorAll('[data-review-question]').forEach(button => button.addEventListener('click', () => { if (!session) return; session.currentIndex = Number(button.dataset.reviewQuestion); session.view = 'question'; rerender('#exam-current-question-heading'); }));
     region.querySelectorAll('[data-practice-choice]').forEach(button => button.addEventListener('click', () => {
       const question = session?.questions[session.currentIndex]; if (!question) return;
+      if (deadlinePassed()) { submitAtDeadline(); return; }
       let value = button.dataset.practiceChoice;
       if (question.responseType === 'multiple') { const set = new Set(Array.isArray(session.responses[question.id]) ? session.responses[question.id] : []); set.has(value) ? set.delete(value) : set.add(value); value = [...set]; }
       if (recordExamPracticeResponse(session, question.id, value)) rerender(`[data-practice-choice="${button.dataset.practiceChoice}"]`);
     }));
-    region.querySelector('#exam-practice-response')?.addEventListener('input', event => { const question = session?.questions[session.currentIndex]; if (question && recordExamPracticeResponse(session, question.id, event.target.value)) { const sum = summarizeExamPractice(session); region.querySelector('#exam-practice-answered-count').textContent = sum.answered; region.querySelector('#exam-practice-unanswered-count').textContent = sum.unanswered; } });
+    // A typed answer is an answer: past the deadline it is refused and the paper is submitted, rather than
+    // graded from text that arrived after time ran out.
+    region.querySelector('#exam-practice-response')?.addEventListener('input', event => { const question = session?.questions[session.currentIndex]; if (question && deadlinePassed()) { submitAtDeadline(); return; } if (question && recordExamPracticeResponse(session, question.id, event.target.value)) { const sum = summarizeExamPractice(session); region.querySelector('#exam-practice-answered-count').textContent = sum.answered; region.querySelector('#exam-practice-unanswered-count').textContent = sum.unanswered; } });
     region.querySelector('#exam-question-prev')?.addEventListener('click', event => { if (event.detail > 1 || !session || session.currentIndex <= 0) return; session.currentIndex -= 1; session.view = 'question'; rerender('#exam-current-question-heading'); });
     region.querySelector('#exam-question-next')?.addEventListener('click', event => { if (event.detail > 1 || !session || session.currentIndex >= questions.length - 1) return; session.currentIndex += 1; session.view = 'question'; rerender('#exam-current-question-heading'); });
     region.querySelector('#exam-review-answers')?.addEventListener('click', () => { if (session) { session.view = 'review'; rerender(); } });
