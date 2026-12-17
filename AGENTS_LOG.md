@@ -3650,3 +3650,13 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     conservative gate. The lesson generalises past this file: **when a gate's threshold is itself an
     estimate from a tiny sample, the estimate's own variance belongs in the threshold**, and the way to
     find that number is to read it out of the artifacts the gate has already written.
+
+32. **I wrote a plausible CI run id into the PR body without looking it up, and the rule exists precisely
+    because I make this error.** The sentence was "Run `49965430324`-family at `3c5b80d`: 17/17 jobs green".
+    The 17/17 was real — fetched, counted, reported — but the id was assembled from the shape of the ids I had
+    been passing between API calls minutes earlier, and the actual run is `49965427169`. Nothing in the review
+    pipeline would have caught it: it is not a test result, it is a citation, and a wrong citation reads
+    identically to a right one. Same class as the rounded `got 44` (item 28) and the short denominator (item
+    27) — the artifact of measurement looked well-formed, so nothing forced me back to the source. The habit
+    this adds: any identifier quoted into a document (run id, job id, sha, byte count) is re-fetched with the
+    tool call that follows the writing, not recalled from the previous one.
