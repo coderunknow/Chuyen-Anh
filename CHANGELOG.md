@@ -1,5 +1,45 @@
 # Changelog
 
+- **The Firefox touch-target red was a coin flip, and the harness that reported it printed a number that
+  contradicted itself.** `browser (firefox shard 5)` failed on `#exam-timer-minutes keeps a 44px touch target
+  (got 44)` — the assertion compared the raw bounding box and the message rounded it, so the annotation read
+  as a value satisfying the bar it had just missed (the raw height was somewhere in [43.5, 44): a range, not a
+  measurement, and the only channel this repository has for hosted failures). The same line, the same suite and
+  the **same `index.html`** had passed on the previous head, which makes this a bar with no margin rather than a
+  Firefox bug: `min-height: 44px` was already declared and the engine's intrinsic sizing for a single-line
+  `input[type=number]` under-rendered it. Fixed by giving the height somewhere to land — `padding: 0.8rem
+  0.6rem` puts the box near 46 px from its own content — while the bar stays 44; verified by the hosted matrix
+  on all three engines (`browser (firefox/webkit/chromium shard 5): success`, 16 of 17 jobs green). Two
+  copies of the same habit were found in the WCAG gate while hunting it, and both were worse: the rounding was
+  in the *compared* value, so `Math.round(box.width)` feeding `target.width >= 24` lets a 23.6 px target pass
+  WCAG 2.5.8, and `Math.round(ratio * 100) / 100` feeding `row.ratio >= 4.5` lets a true 4.495:1 pass WCAG 1.4.3
+  in a file that had already been rewritten once over a 4.46:1 highlight. Both compare raw now, and the reflow
+  artifact records how much margin the pass had (`rawMinHeight: 34`, `marginAboveBar: 10`) because a target
+  sitting exactly on a bar is a future red on a machine nobody has run on yet. `tests/harness-report-fidelity.test.mjs`
+  (6) scans this repository's own harnesses for a measurement that is both rounded and compared, with the two
+  historical shapes kept as fixtures so the scanner cannot silently stop matching; `SuiteRunCoverageTests` in
+  `tests/test_ci_workflow_integrity.py` closes the adjacent gap that a suite file no workflow names is coverage
+  that does not exist (83 suites today).
+
+- **Three rounds cannot estimate a spread, so `distinguishableFromNoise` was a coin flip wearing a verdict.**
+  Four artifacts of `scripts/perf_ab_render_latency.mjs`, all comparing the same two builds (`c26f1711fb9a…` →
+  `8454b1a524d4…`), disagree with each other: the search-keystroke series read **+3.0% against a 2.5% spread and
+  was reported as separated from noise** at `e7f4088`, **+2.7% against 8.2%** (not separated) in this round's
+  first run, **nothing separated at all** in the hosted re-measure on `fe3f05a`, and **−6.7% against 17.4%**
+  in the run that followed. Across the 40 recorded series before this change the three-round `noisePct` had
+  median **5.95**, p75 **13.0**, max **26.8**, while `|medianShiftPct|` had median **2.4** — five series were
+  called distinguishable and one of those five rested on a 3.0% shift against a 2.5% estimate. So `verdict()`
+  now compares against `max(spreadBefore, spreadAfter, --noise-floor)` with the floor defaulting to **6** (the
+  recorded median, not a picked number), the artifact keeps `measuredNoisePct` beside `noisePct` so the floor is
+  auditable, and `--noise-floor 0` recovers the old semantics. Eleven cases in
+  `tests/perf-ab-render-latency.test.mjs` cover both directions: the historical flip must now read *not
+  measurable*, and a genuine 12% shift must still read measurable — a floor that swallowed everything would be
+  a green light, not a conservative gate. **Consequence for this branch's own claims:** the +3.0% search
+  keystroke cost quoted in the recall round is retracted as unmeasurable on this instrument; what remains is
+  the isolated Node benchmark (exact headwords 1.117x, reordered 1.245x against a 1.30x ceiling), which is a
+  direct measurement of the matcher rather than an end-to-end browser A/B.
+
+
 - **The offline switch probe asked about a key no worker ever writes, and the test could not tell.** The
   channel switch's refusal is decided from CacheStorage, and the view first asked about `plan.href` — a
   directory (`preview/`, `../`), which is right for a link and wrong for a cache: `service-worker.js` stores
@@ -166,8 +206,15 @@
   from the data itself (non-adjacent term pairs, one-typo headwords, exact headwords as a control), runs both
   matchers over one shared index with alternating repetitions, and fails the run if the old rule ever loses a
   hit or the carry-over query shapes slow beyond 1.30x. `docs/perf/SEARCH_RECALL_AB_2026-12-16.json`:
-  **recall 0.1398 → 0.9928** over 279 queries (**238 queries gained, 0 hits lost**); median latency per query
-  0.87 → 0.98 ms on exact headwords and 0.97 → 1.17 ms on reordered ones. The fallback pass costs ~2.8 ms per
+  **recall 0.1114 → 0.9972** over 359 generated queries, scored against the whole embedded payload (8,852
+  entries): **318 queries gained, 0 hits lost** against the old rule. Latency is timed in one Node process
+  over the 913-entry `data/vocabulary.json` deck — the population the harness can hold next to a browser — so
+  the two halves of this sentence are measured over different scopes, and the artifact says so in its own
+  `limits`. Median per query 0.958 → 1.070 ms on exact headwords (**1.117x**) and 1.010 → 1.257 ms on
+  reordered ones (**1.245x**), both inside the 1.30x ceiling that the two carry-over shapes are gated by. The
+  mixed overall ratio is 1.342x: above 1.30x and deliberately *ungated*, because it is dominated by the typo
+  fallback (2.944 ms, 3.013x, against a 6 ms allowance) which only runs when the exact pass found nothing.
+  The fallback pass costs ~2.9 ms per
   query, which is why it is a fallback and not a second scorer: a typo is only considered when the exact pass
   found **nothing**, it only compares against headword tokens (the concatenated blob holds whole sentences,
   where one edit from a common English word is coincidence), it needs 5+ characters to guess at, it is capped
@@ -1551,8 +1598,8 @@ measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.
 
 <!-- readiness-counts:changelog:begin (generated by scripts/readiness_counts.py) -->
 - **Current follow-up totals** (measured, not typed by hand: `scripts/readiness_counts.py --write` regenerates this block from the same run that writes the readiness checklist's rows, and `--check` fails when it is stale; it supersedes the per-line recants below, whose figures were true on their own lines before the two v1.1.0 implementation lines converged).
-- Python `unittest` **456 OK** (`discover` collects 456; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
-- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (78 files) = **1271 pass / 0 fail** (1271 declared; a case that skips for want of an optional dependency is counted as declared and runs in CI): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `backup-preview.test.mjs` (`8`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `css-color-parser.test.mjs` (`6`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`7`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-interning.test.mjs` (`13`), `exam-archive-tiers.test.mjs` (`11`), `exam-clock.test.mjs` (`14`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`28`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`52`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`8`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`12`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `release-channels.test.mjs` (`11`), `search-recall.test.mjs` (`8`), `search-view.test.mjs` (`18`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`50`), `shard-browser-suite.test.mjs` (`15`), `shell-view.test.mjs` (`18`), `soak-window-guard.test.mjs` (`7`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`33`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-annotation.test.mjs` (`6`), `workflow-injection-scan.test.mjs` (`22`).
+- Python `unittest` **459 OK** (`discover` collects 459; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
+- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (79 files) = **1280 pass / 0 fail** (1280 declared; a case that skips for want of an optional dependency is counted as declared and runs in CI): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `backup-preview.test.mjs` (`8`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `css-color-parser.test.mjs` (`6`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`7`), `distractor-availability.test.mjs` (`8`), `exam-anomalies.test.js` (`7`), `exam-archive-interning.test.mjs` (`13`), `exam-archive-tiers.test.mjs` (`11`), `exam-clock.test.mjs` (`14`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`28`), `harness-report-fidelity.test.mjs` (`6`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`52`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`11`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`12`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `release-channels.test.mjs` (`11`), `search-recall.test.mjs` (`8`), `search-view.test.mjs` (`18`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`50`), `shard-browser-suite.test.mjs` (`15`), `shell-view.test.mjs` (`18`), `soak-window-guard.test.mjs` (`7`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`33`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-annotation.test.mjs` (`6`), `workflow-injection-scan.test.mjs` (`22`).
 <!-- readiness-counts:changelog:end -->
 - **Browser suites outside the readiness universe.** The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
 - **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **378 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.

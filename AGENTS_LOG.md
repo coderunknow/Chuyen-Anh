@@ -3630,3 +3630,23 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     cleared its bar, not just that it cleared it; a pass with zero recorded margin is a future red on a
     machine you have not run on yet.** Retrying the job would have been the wrong response and is worth
     naming, because it is the seductive one: two green runs of a coin flip look like proof.
+
+31. **Three rounds cannot estimate a spread, so `distinguishableFromNoise` was a coin flip wearing a
+    verdict.** Two artifacts of this harness, measured four commits apart on the *same two builds*,
+    disagreed about which series moved: at `e7f4088` the search keystroke read `+3.0%` against a `2.5%`
+    round-to-round spread and was reported as separated from noise; in the re-measure for this round the
+    same series read `+2.7%` against `8.2%` and was not, while `learn answer click` appeared as `+8.8%`
+    against `7.7%` and `learn next-card dispatch` as `-16.4%`. That is not a regression story, it is a
+    measurement-instrument story: the noise estimate comes from `spreadPct` over three rounds, i.e. the
+    deviation of three numbers, and the PR text had already quoted the +3.0% as evidence. I derived the fix
+    from the harness's own recorded history instead of inventing a constant — across the four committed
+    artifacts, 40 series records: `noisePct` median **5.95**, p75 **13.0**, max **26.8**; `|medianShiftPct|`
+    median **2.4**; 5 of 40 called distinguishable, 1 of those 5 at a shift ≤ 5%. `verdict()` now takes
+    `noise = max(spreadBefore, spreadAfter, --noise-floor)` with the floor defaulting to **6** (the recorded
+    median), keeps `measuredNoisePct` in the artifact so the floor is auditable rather than invisible, and
+    `--noise-floor 0` recovers the old semantics. Eleven cases in `tests/perf-ab-render-latency.test.mjs`,
+    including both directions: the historical flip must now read "not measurable", **and** a genuine 12%
+    shift must still read measurable — a floor that swallowed everything would be a green light, not a
+    conservative gate. The lesson generalises past this file: **when a gate's threshold is itself an
+    estimate from a tiny sample, the estimate's own variance belongs in the threshold**, and the way to
+    find that number is to read it out of the artifacts the gate has already written.
