@@ -40,11 +40,21 @@ on:
   push:
     branches: [main, "arena/**"]
     paths:
+      # Every input `scripts/evidence_manifest.py` binds, not just the build. The freshness step in ci.yml
+      # fails `checks` when a bound generator or input changes without its artifact being re-measured, and
+      # this workflow is the only thing that re-measures: `tests/a11y-wcag22-gate.cjs` is hashed as a
+      # generator, so editing the accessibility gate turned the branch red with no job that would ever clear
+      # it. The `needed` step keeps the wider filter cheap — a push that leaves the manifest bound runs
+      # checkout plus one check and mutates nothing.
+      #
+      # `docs/phase-a/evidence/**` is deliberately absent: this job commits there, and watching its own
+      # output would make every re-measure re-trigger itself.
       - index.html
-      - scripts/perf_*.mjs
-      - scripts/evidence_manifest.py
-      - scripts/mutation_critical_paths.mjs
-      - scripts/heap_snapshot_diff.mjs
+      - src/**
+      - api/**
+      - tests/**
+      - data/vocabulary.json
+      - scripts/**
       - .github/workflows/remeasure-evidence.yml
 
 concurrency:

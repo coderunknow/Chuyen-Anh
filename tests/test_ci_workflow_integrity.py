@@ -24,6 +24,7 @@ CI job that runs this file installs no Python dependencies.
 
 from __future__ import annotations
 
+import fnmatch
 import re
 import subprocess
 import tempfile
@@ -959,6 +960,60 @@ class EvidenceJobTests(unittest.TestCase):
         uncommitted = sorted(path for path in written if path not in commit)
         self.assertEqual([], uncommitted,
                          "these re-measured artifacts are not staged for commit: " + ", ".join(uncommitted))
+
+    def test_the_push_trigger_watches_every_bound_input(self) -> None:
+        """`on.push.paths` has to cover what `evidence_manifest.py --check` binds.
+
+        The blocking freshness step in ci.yml fails whenever a bound generator or input changes without the
+        artifact having been re-measured, and remeasure-evidence.yml is the only workflow that re-measures.
+        Its filter listed `index.html` and four script paths, so a commit that edited
+        `tests/a11y-wcag22-gate.cjs` — which the manifest stores as that artifact's generator — left
+        `checks` red with no job that would ever clear it, and the only way to notice was to watch CI fail.
+        Structural parsing again: the rule reads the file the way the runner sees it.
+        """
+        # Read the block line by line, not with a one-shot regex: comments between `paths:` and the first
+        # entry are normal YAML and a pattern that forbids them fails on a documented file.
+        lines = self.text.splitlines()
+        starts = [i for i, line in enumerate(lines) if line == "    paths:"]
+        self.assertEqual(1, len(starts), "expected exactly one paths filter at trigger depth, found " + str(starts))
+        patterns = []
+        for line in lines[starts[0] + 1:]:
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if not stripped.startswith("- "):
+                break
+            patterns.append(stripped[2:])
+        self.assertGreaterEqual(len(patterns), 4, "the push trigger's paths filter is empty")
+        manifest = (ROOT / "scripts" / "evidence_manifest.py").read_text(encoding="utf-8")
+        bound = set()
+        for group in re.findall(r'"inputs":\s*\[([^\]]*)\]', manifest):
+            bound.update(re.findall(r'"([^"]+)"', group))
+        self.assertGreaterEqual(len(bound), 10, "the manifest's bound inputs should be readable, found " + str(sorted(bound)))
+        # Evidence outputs are what this job writes; watching them would make the job re-trigger itself.
+        outputs = set(re.findall(r'"path":\s*"([^"]+\.json)"', manifest))
+
+        def covered(path: str) -> bool:
+            for pattern in patterns:
+                if pattern.endswith("/**") and (path.startswith(pattern[:-3] + "/") or path == pattern[:-3]):
+                    return True
+                if fnmatch.fnmatch(path, pattern):
+                    return True
+            return False
+
+        uncovered = sorted(path for path in bound if path not in outputs and not covered(path))
+        self.assertEqual([], uncovered,
+                         "these evidence-manifest inputs change artifacts that nothing re-measures: " + ", ".join(uncovered))
+        # Control: the guard is not vacuous. A filter narrowed to the old list must report the gap it left.
+        self.assertIn("tests/a11y-wcag22-gate.cjs", bound | {p for p in bound if p == "tests"},
+                      "the accessibility gate is a bound input, or this test has nothing to prove")
+        narrow = ["index.html", "scripts/perf_*.mjs", "scripts/evidence_manifest.py"]
+
+        def narrow_covers(path: str) -> bool:
+            return any(fnmatch.fnmatch(path, pattern) for pattern in narrow)
+
+        self.assertTrue([path for path in bound if path not in outputs and not narrow_covers(path)],
+                        "the negative control must fail on the pre-fix filter")
 
     def test_every_manifest_artifact_is_regenerated_by_the_workflow(self) -> None:
         """`evidence_manifest.py` binds artifacts; the remeasure workflow must be able to refresh ALL of them.

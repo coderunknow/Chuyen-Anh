@@ -3859,3 +3859,15 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     white composite" is empty by definition, so the gate now stores `overlayControl: {rows, whiteBases}` and
     the arithmetic is pinned by unit tests over both surfaces. The non-vacuous browser-side check is the
     Node re-derivation of `stackRaw` through the shared helper, which runs on every row whatever its base.
+
+45. **A blocking check needs a trigger that can clear it.** `ci.yml` fails the branch when an evidence
+    artifact is older than its generator; one job regenerates them; that job's `on.push.paths` watched the
+    build and four scripts, and the manifest hashes *generators and inputs* — which include test files. So
+    editing the accessibility gate left `checks` permanently red, and the only annotation trail pointed at
+    "Pages staging refused" lines that were passing negative controls. Three habits: (a) when a check
+    enumerates inputs, grep the workflows for a trigger over the same set, and if the sets differ, fix the
+    trigger before the next person reads the failure as a flake; (b) a guard's own documentation is a claim —
+    this workflow header said "a re-trigger after the commit below is a fast no-op", which is exactly why
+    widening the filter costs nothing; (c) make the topology a test. The new guard parses the filter the way
+    the runner sees it, globs it against the manifest's declared inputs, and was verified by putting the old
+    list back. Silent deadwood is worse than an absent job, because an absent job is obviously missing.
