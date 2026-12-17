@@ -3734,3 +3734,16 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     effect of an action, not the emission of it.** `gh pr comment` printing a URL proves GitHub stored text; it
     says nothing about whether anything downstream acted on that text, which is the same failure as a CI step
     that "ran" because it was scheduled and did nothing because it was skipped.
+
+37. **The review bot rewrote the pull request description and silently dropped about 16 KB of it.** After
+    `@coderabbitai review` finished, `GET /pulls/120` returned a body of 57,235 characters where I had just
+    PATCHed 73,657: the middle of the description — the round-7 narrative, the measured gate table, the prose
+    about this week's fixes — had been removed, and a stale sentence naming head `5191964` had come back. The
+    `PATCH` response had confirmed my length, so nothing I read at the time was wrong; what was missing was a
+    re-read *after* the external actor ran. Restored from the local copy, with CodeRabbit's own summary block
+    taken from the live version so the newest release notes survive. Two rules: **an external actor that can
+    edit the same artifact I maintain has to be re-read before either copy is trusted**, and description
+    hand-edits should not race a running review — post the command, let it finish, then re-check the body
+    length and a few sentinel strings before reporting anything about it. This is the same failure class as
+    item 36 (I reported a review re-request that had no effect) from the other side: an effect I *did* not
+    check for, in a place where checking is a single API call.
