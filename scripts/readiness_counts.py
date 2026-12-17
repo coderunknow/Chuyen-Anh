@@ -36,7 +36,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -458,6 +460,47 @@ def write_blocks(counts: dict) -> None:
     print(f"wrote {CHANGELOG.relative_to(ROOT)}")
 
 
+def measure_env() -> str:
+    """What this measurement could reach, because the totals depend on it.
+
+    Two axes move the numbers in this repository's own suites, neither of which is a code change. The Node
+    suites resolve the optional `yaml` package through `NODE_PATH` (ci.yml installs it under `$RUNNER_TEMP`
+    and exports it), and without it a handful of guards skip instead of pass; the Python discover step skips
+    nine telemetry tests unless `tests/requirements.txt` is installed. So a `--check` run in a plain shell
+    disagrees with a `--write` run in the CI-parity environment, and the disagreement looks exactly like a
+    stale file — I hit that twice and each time the honest-looking remedy was to overwrite the real numbers
+    with degraded ones. Printing the environment makes a mismatch attributable instead of actionable.
+    """
+    parts: list[str] = []
+
+    def run_node(*argv: str) -> str:
+        # A missing interpreter is an answer, not a crash: this function runs on the failure path of a gate,
+        # where the last thing it should do is replace a reportable mismatch with a traceback. The first
+        # version of it raised FileNotFoundError for exactly that reason.
+        try:
+            done = subprocess.run(["node", *argv], capture_output=True, text=True, timeout=60, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        return done.stdout.strip()
+
+    parts.append(f"node={run_node('--version') or 'missing'}")
+    probe = ("try { require.resolve('yaml'); process.stdout.write('yes'); } "
+             "catch { process.stdout.write('no'); }")
+    resolved = run_node("-e", probe) or "unknown"
+    parts.append(f"yaml={resolved}(NODE_PATH={'set' if os.environ.get('NODE_PATH') else 'unset'})")
+    try:
+        importlib.import_module("yaml")
+        parts.append("PyYAML=yes")
+    except Exception:
+        parts.append("PyYAML=no")
+    try:
+        importlib.import_module("playwright")
+        parts.append("playwright=yes")
+    except Exception:
+        parts.append("playwright=no")
+    return ", ".join(parts)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -466,6 +509,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--from-json", type=Path, help="use recorded counts instead of running the suites")
     args = parser.parse_args(argv)
 
+    if not args.from_json:
+        print(f"measure-env: {measure_env()}")
     counts = json.loads(args.from_json.read_text(encoding="utf-8")) if args.from_json else measure()
 
     if args.write:
@@ -494,6 +539,15 @@ def main(argv: list[str] | None = None) -> int:
     problems = check(counts)
     for problem in problems:
         print("FAIL:", problem, file=sys.stderr)
+    if problems:
+        # A mismatch measured in a different environment is not a stale document. Saying so here is what
+        # keeps the next reader from running --write and committing the degraded numbers it produced: the
+        # suites skip honestly when `yaml` or `tests/requirements.txt` is absent, so a plain shell really does
+        # measure fewer passes, and that difference arrives looking like an out-of-date file.
+        print(f"note: this comparison ran with {measure_env()}. If the block was written by a run that could "
+              "reach more, the mismatch is the environment, not the document - re-run --check with the "
+              "CI-parity environment (NODE_PATH containing `yaml`, tests/requirements.txt installed) before "
+              "running --write.", file=sys.stderr)
     if not problems:
         print("ok: readiness counts match the measured suites")
     return 1 if problems else 0

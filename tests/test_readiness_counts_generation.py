@@ -158,6 +158,39 @@ class ReadinessCountsGenerationTests(unittest.TestCase):
         self.assertTrue(any("markers are missing" in problem for problem in problems),
                         f"a changelog without the markers must be reported, got {problems}")
 
+    def test_a_stale_check_blames_the_environment_before_the_document(self) -> None:
+        """Skip-honest suites mean a plain shell measures fewer passes, and that must be sayable.
+
+        Twice in one session `--check` reported the generated counts stale in a shell without `NODE_PATH`,
+        where the recorded numbers had been measured with it. Each time the file it recommended (`--write`)
+        would have overwritten correct totals with degraded ones, because the difference was which optional
+        dependencies the run could resolve. The gate cannot tell the two cases apart either, so it has to
+        name its own environment on failure.
+        """
+        counts = {
+            "node": {"only.test.mjs": {"pass": 1, "skipped": 0, "fail": 0, "total": 1, "exit": 0}},
+            "node_total": {"pass": 1, "declared": 1, "fail": 0, "skipped": 0, "all_ok": True,
+                           "exit": {"only.test.mjs": 0}},
+            "python": {
+                "unit": {"collected": 1, "pass": 1, "fail": 0, "skipped": 0, "exit": 0},
+                "archive": {"ran": 1, "pass": 1, "fail": 0, "skipped": 0, "exit": 0},
+                "unit_files": 1,
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            recorded = Path(directory) / "counts.json"
+            recorded.write_text(json.dumps(counts), encoding="utf-8")
+            completed = subprocess.run(
+                [sys.executable, "scripts/readiness_counts.py", "--check", "--from-json", str(recorded)],
+                cwd=str(ROOT), capture_output=True, text=True, timeout=900)
+        self.assertNotEqual(0, completed.returncode, "the fixture counts are stale by construction")
+        self.assertIn("this comparison ran with", completed.stderr,
+                      f"a failing check must state its own measurement environment, got: {completed.stderr}")
+        for axis in ("node=", "yaml=", "PyYAML="):
+            self.assertIn(axis, completed.stderr, f"the environment note must name {axis}")
+        self.assertIn("before running --write", completed.stderr,
+                      "the note has to steer away from --write, which is the damage")
+
     def test_the_check_command_rejects_a_stale_changelog_block(self) -> None:
         """End to end: the gate CI runs must fail on a stale changelog.
 

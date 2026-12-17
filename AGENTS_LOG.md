@@ -3899,3 +3899,14 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     thread the whole team reads is the sentence you wrote two hours later. So: **verify the reference, then
     make the claim** — and when a claim is about behaviour rather than location ("the token is on every step
     that needs it"), cite the guard that enforces it, not the fix commit.
+
+48. **A measurement that depends on what the machine can reach has to print what it could reach.** The
+    readiness gate's `--check` compares generated numbers against a re-measurement, and some suites skip
+    honestly when an optional dependency is absent. So a shell without `NODE_PATH` measures fewer passes than
+    CI does, and the gate's advice — "run --write" — would have replaced correct totals with the degraded
+    ones. I followed that advice twice before the pattern was obvious, and the second time the file I
+    committed differed from the hosted measurement by exactly the skips. Two rules. (a) Report the
+    environment on the failure path (`measure-env: node=…, yaml=…, PyYAML=…, playwright=…`), because "stale"
+    and "measured less" are the same bytes otherwise. (b) A diagnostic must not itself be able to crash: the
+    first `measure_env()` raised `FileNotFoundError` when `node` was missing, on the code path whose whole job
+    is to explain a failure.
