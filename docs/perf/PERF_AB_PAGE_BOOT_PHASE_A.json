@@ -7,55 +7,55 @@
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 16.17,
-      "after": 16.04
+      "before": 14.65,
+      "after": 14.66
     },
     "parseMs": {
-      "before": 37.14,
-      "after": 37.42
+      "before": 35.08,
+      "after": 35.47
     },
     "bootMs": {
-      "before": 75.7,
-      "after": 75.08
+      "before": 70.68,
+      "after": 71.25
     }
   },
   "payload": {
     "beforeVocabBytes": 2920195,
     "afterVocabBytes": 2920195,
-    "beforePageBytes": 13736455,
-    "afterPageBytes": 13736455,
+    "beforePageBytes": 13740281,
+    "afterPageBytes": 13740983,
     "vocabBytesRemoved": 0,
-    "pageBytesRemoved": 0,
+    "pageBytesRemoved": -702,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 128.94,
-    "meanMs": 131.39,
-    "sdMs": 5.75,
-    "p95Ms": 141.76,
-    "minMs": 124.86,
-    "maxMs": 141.77,
+    "medianMs": 120.8,
+    "meanMs": 120.54,
+    "sdMs": 2.1,
+    "p95Ms": 123.61,
+    "minMs": 116.85,
+    "maxMs": 124.3,
     "ci95Ms": [
-      126.4,
-      131.48
+      119.87,
+      121.72
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 128.04,
-    "meanMs": 130.89,
-    "sdMs": 5.61,
-    "p95Ms": 140.67,
-    "minMs": 125.22,
-    "maxMs": 141.21,
+    "medianMs": 121.45,
+    "meanMs": 121.06,
+    "sdMs": 2.24,
+    "p95Ms": 123.13,
+    "minMs": 114.3,
+    "maxMs": 125,
     "ci95Ms": [
-      125.56,
-      130.52
+      120.46,
+      122.44
     ]
   },
-  "medianShiftPct": -0.7,
+  "medianShiftPct": 0.54,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",
