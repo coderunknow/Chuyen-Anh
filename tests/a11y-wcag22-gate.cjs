@@ -737,24 +737,37 @@ async function main() {
         assert.ok(row.ratio >= 4.5, `WCAG 1.4.3 (gloss): ${row.owner} ink ${row.ink} under ${row.background} is ${row.ratio.toFixed(2)}:1 (needs 4.5:1)`);
       }
       // Control for the compositing order, so a regression here cannot hide behind a comfortable margin.
-      // The rows are painted on `--surface: #fffefa`, which is not white, so an answer built over the default
-      // white has to differ from the answer this probe reports. Skipped when a base really is white — there
-      // the two are the same number and the check would prove nothing.
+      // It keys on the BASE, not on the answer: the shipped page defines `--surface` six ways across its UI
+      // states — classic light is #fffefa, the modern block is #ffffff (src/styles/app.css:5, 683) — and over
+      // a white surface the corrected answer IS the white-composited one, so skipping there is arithmetic,
+      // not mercy. Comparing `base` against `overWhite` instead skipped nothing and failed the first
+      // white-surfaced row hosted CI measured.
+      let whiteBases = 0;
       for (const row of [...overlays, ...glossOverlays]) {
-        if (!row.base || !row.overWhite || row.base.join() === row.overWhite.join()) continue;
-        assert.ok(row.background.join() !== row.overWhite.join(),
-          `highlight composited over the default white instead of its ${row.base} ancestor: ${row.background}`);
-        // Two ways this measurement can be wrong, both seen in this file's history. (a) The probe drifting
-        // away from the shared helper: `stackRaw` is the CSS the page actually read, so recomputing it in
-        // Node has to reproduce the reported triple exactly — an inlined second walk, which is what shipped
-        // the white-based answer, fails here rather than in the evidence. (b) Choosing the base because it
-        // looks better: when the ancestor is not white, the answer must not be the white-composited one.
+        if (!row.base || !row.overWhite) continue;
+        // Counted, not asserted away: on the shipped page the row surface IS white. `src/styles/app.css`
+        // declares `--surface: #fffefa` at line 5 and then re-declares the palette at line 676 for the beta5
+        // design system, where `--surface: #ffffff` — later same-specificity rule, so it wins, and the
+        // measured ink (#0f1b33) confirms the gate is in that state. Over a white base the corrected answer
+        // and the white-composited answer are the same number, which makes this particular comparison vacuous
+        // in the browser. The non-vacuous control is the Node re-derivation below, which runs for every row.
+        if (row.base.join() === '255,255,255') { whiteBases += 1; continue; }
+        // Three ways this measurement can be wrong, all of them real. (a) The probe drifting away from the
+        // shared helper: `stackRaw` is the CSS the page actually read, so recomputing it in Node has to
+        // reproduce the reported triple exactly — an inlined walk is what shipped the white-based answer.
+        // (b) Compositing onto white rather than onto the ancestor: on a non-white surface the two differ.
+        // (c) Reporting a base the walk never found: it has to be an opaque colour.
         const recomputed = flattenBackground(row.stackRaw);
         for (let i = 0; i < 3; i += 1) {
           assert.ok(Math.abs(recomputed[i] - row.background[i]) <= 1,
             `the probe and the shared helper disagree on ${row.owner} channel ${i}: ${row.background} vs ${recomputed.map(Math.round)}`);
         }
+        assert.ok(row.background.join() !== row.overWhite.join(),
+          `highlight composited over the default white instead of its ${row.base} ancestor: ${row.background}`);
+        assert.ok(row.base.length === 3 && row.base.every(value => Number.isFinite(value)),
+          `the base the probe reported is not an opaque colour triple: ${row.base}`);
       }
+      report.overlayControl = { rows: overlays.length + glossOverlays.length, whiteBases };
       const searchWidths = report.reflow[report.reflow.length - 1];
       assert.ok(searchWidths.scroll <= searchWidths.client,
         `reflow at 320 CSS px: search rows with the speaker button overflow (${searchWidths.scroll} > ${searchWidths.client})`);

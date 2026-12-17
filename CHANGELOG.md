@@ -249,35 +249,31 @@
   (15) adds both cases with the counts asserted at the values the damage cannot change, and the shipped page
   passes unchanged — the block and the source do agree today; the audit simply could not have proved it.
 
-- **The a11y gate measured the search highlight against the wrong surface.** Its background probe collected
-  translucent layers by compositing each one onto the accumulator *initialised to white*, then, on reaching
-  the first opaque ancestor, returned `over(acc, ancestor)` — and an already-opaque first operand wins an
-  alpha composite untouched, so the ancestor was discarded. For the shipped classic-light pairing (`--accent`
-  at 24% over `--surface: #fffefa`) that reported [219.48, 208.92, 251.4], the answer for pure white, instead
-  of [219.48, 208.16, 247.6]. Both are comfortably above the 4.5:1 bar, so nothing had failed — which is the
-  problem with a lenient bug: it stays, and it is the reason this probe was written from styles rather than
-  pixels. The walk moved into `tests/helpers/css-color.cjs` as `backgroundStack`/`compositeStack`, resolving
-  the base **first** and compositing onto it, so the ordering rule is now unit-testable arithmetic:
-  `tests/css-color-parser.test.mjs` (13) pins the shipped pairing, the both-answers-differ control, the
-  nearest-opaque-ancestor rule, transparent-skip, empty-stack, non-commutative layer order, and the
-  `page.evaluate` source round trip (the helpers take their parser and compositor as injected parameters,
-  which is exactly what makes the rebuild in the page work). The gate also records `stackRaw`, `base` and
-  `overWhite` per row and re-derives each reported triple in Node, so a probe that drifts back to an inlined
-  walk fails a test instead of quietly producing a nicer number. The committed
-  `docs/phase-a/evidence/a11y-wcag22-chromium.json` rows predate the correction and keep the old triples:
-  they are what the code at that time measured, and the next hosted run replaces them.
-  **The rewrite then failed hosted CI twice, and both failures are now locally impossible.** First
-  `ReferenceError: stackSrc is not defined` — the probe reads its injected sources from a destructured
-  parameter object, and two new names had been added to the call without adding them to the pattern; a free
-  variable that only resolves inside `page.evaluate` is invisible to every Node suite. Then
-  `TypeError: (layers || []).reduceRight is not a function` — the stack helper returns `{layers, base}` and the
-  probe passed the object where the layer list belonged. Both classes are covered in
-  `tests/css-color-parser.test.mjs` (13), which now slices the probe out of the gate, builds it with the real
-  injected sources over a fake style system (`.vocab-row mark` → `.vocab-word` → row `rgb(255, 254, 250)` →
-  page) and asserts it returns `[219, 208, 248]` while `overWhite` stays `[219, 209, 251]`; plus a static
-  guard that every `*Src` identifier the probe references is destructured in its parameters *and* provided by
-  `overlayArgs`. The fake-DOM call is the stronger of the two: it is how the second bug was caught here
-  instead of on a runner.
+- **The a11y gate's background probe ignored the surface it was measuring — and the reviewer's proposed
+  number for it was wrong too.** `opaqueBehind()` accumulated translucent layers by compositing each onto an
+  accumulator initialised to **white**, then, on reaching the first opaque ancestor, returned
+  `over(acc, ancestor)`; an already-opaque first operand absorbs the second, so the ancestor it had just found
+  was discarded. That is a structural defect whatever the page looks like. What the re-review got wrong was
+  the arithmetic it recommended: it cited `src/styles/app.css:5` (`--surface: #fffefa`) and expected
+  [219.48, 208.16, 247.6], but the beta5 design-system block **re-declares the palette later in the same
+  file** (line 676, `--surface: #ffffff`, `--text: #0f1b33`) and a later same-specificity `:root` wins — the
+  ink in the committed evidence is [15, 27, 51], i.e. `#0f1b33`, which proves the gate runs in that state. On
+  the shipped page the base really is white, so the recorded [219.48, 208.92, 251.4] was the right answer for
+  the wrong reason, and the "correction" would have changed nothing that a learner sees. Both halves are now
+  pinned rather than argued: the walk moved into `tests/helpers/css-color.cjs` as
+  `backgroundStack`/`compositeStack` (resolve the base **first**, then composite onto it), and
+  `tests/css-color-parser.test.mjs` (13) tests the rule as arithmetic — the #fffefa pairing gives
+  [219.48, 208.16, 247.6], the #ffffff pairing gives [219.48, 208.92, 251.4], and the file says which one the
+  shipped cascade produces. The gate also runs the probe's own answer back through the helper in Node for
+  every row (`stackRaw` keeps the CSS the page read), which is the non-vacuous control: on a white base the
+  differ-from-white check is empty by definition, and `report.overlayControl` now records how many rows were
+  skipped that way instead of letting the check look stronger than it is. **The rewrite then failed hosted CI
+  twice on wiring, not arithmetic**: `ReferenceError: stackSrc is not defined` (the probe destructures its
+  injected sources, and two new names were missing from the pattern) and
+  `TypeError: (layers || []).reduceRight is not a function` (the stack helper returns `{layers, base}` and the
+  probe passed the object where the layer list belonged). Both are now caught here by slicing the arrow out of
+  the gate and executing it against a fake style system, plus a static guard that every `*Src` identifier the
+  probe references appears in its destructured parameters *and* in `overlayArgs`.
 
 - **`readiness_counts.py --write` reported a failure that was its own ordering.** The suites include
   `tests/evidence-prose-consistency.test.mjs`, which compares the changelog's hand-written suite sizes with

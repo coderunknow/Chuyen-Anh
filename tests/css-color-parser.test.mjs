@@ -188,6 +188,20 @@ test('the probe composites the highlight onto the row surface, in a real call', 
   assert.ok(row.ratio >= 4.5, `the ink still clears AA on the corrected background: ${row.ratio}`);
   assert.ok(row.background.join() !== row.overWhite.join(),
     'the gate control is not vacuous: the two answers differ on this pairing');
+  // A white surface is the case the order cannot show: over #ffffff the corrected answer IS the
+  // white-composited one. That is the shipped page — src/styles/app.css re-declares the palette at line 676
+  // (beta5) with `--surface: #ffffff`, and a later same-specificity `:root` overrides the `#fffefa` at line 5
+  // that the review finding cited. Hence the gate keys its skip on the base and records how many rows were
+  // white-based, rather than pretending the comparison bites in the browser.
+  const onWhite = probeAgainstStyles({
+    mark: { backgroundColor: 'rgba(107, 63, 240, 0.24)', color: 'rgb(15, 27, 51)' },
+    owner: { backgroundColor: 'rgba(0, 0, 0, 0)', color: 'rgb(43, 56, 81)' },
+    row: { backgroundColor: 'rgb(255, 255, 255)', color: 'rgb(43, 56, 81)' },
+    page: { backgroundColor: 'rgb(245, 247, 251)', color: 'rgb(43, 56, 81)' }
+  });
+  assert.deepEqual(onWhite[0].base, [255, 255, 255]);
+  assert.deepEqual(onWhite[0].background, onWhite[0].overWhite,
+    'on a white surface both answers coincide, so the gate must skip the comparison there');
   // Transparent layers between the mark and the surface must not create a base of their own.
   const again = probeAgainstStyles({
     mark: { backgroundColor: 'rgba(107, 63, 240, 0.24)', color: 'rgb(15, 27, 51)' },

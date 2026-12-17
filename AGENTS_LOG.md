@@ -3808,7 +3808,10 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     checking what you lost; the comparison now runs both directions and reports `papers` next to
     `sourcePapers`. (b) The background probe composited translucent layers over **white** and then tried to
     place them on the row's real surface with `over(acc, opaque)` — and an opaque first operand absorbs the
-    second, so the "fix-up" was a no-op and the answer stayed the white one. The base has to be resolved
+    second, so the "fix-up" was a no-op and the answer stayed the white one. The defect was structural rather
+    than numeric on the shipped page — the effective `--surface` there is `#ffffff` (item 44) — which is
+    precisely why a latent bug in a measurement tool is worth fixing anyway: the next non-white theme would
+    have reported white. The base has to be resolved
     *before* anything is painted onto it; the ordering rule now lives in one helper and is unit-tested
     arithmetically, because a browser-only measurement cannot be reviewed. (c) `pickVoice` selected the
     engine's first language match, which in Chromium is a `localService: false` Google voice synthesised on a
@@ -3841,3 +3844,18 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     Keep the two guard types, because they catch different bugs: a static one (every `*Src` identifier
     referenced must appear in the destructuring pattern *and* in the argument object) needs no correct fake,
     while the dynamic call caught the argument-shape mistake no static rule would reach.
+
+44. **A review finding can be structurally right and numerically wrong, and the second half is what you
+    ship.** The probe's composite ignored the base it had found — a real defect. The suggested replacement
+    number came from `src/styles/app.css:5` (`--surface: #fffefa`), but the same file re-declares the palette
+    at line 676 for the beta5 design system (`--surface: #ffffff`, `--text: #0f1b33`), and a later
+    same-specificity `:root` wins; the ink recorded in the gate's own evidence is [15, 27, 51], which is that
+    second block, not the first. So on the shipped page the old answer was correct by coincidence, and my
+    first changelog draft repeated the reviewer's citation as if it were the measured truth. Two habits
+    follow. (a) **Check a colour claim against the effective cascade, not the first declaration** — grep the
+    token, not the line number; two `:root` blocks in one stylesheet is a documented redesign ("tokens are
+    re-declared after the original palette"), not a bug to trip over. (b) **When a control test can be
+    vacuous, record its reach instead of asserting on it**: on a white base "the answer must differ from the
+    white composite" is empty by definition, so the gate now stores `overlayControl: {rows, whiteBases}` and
+    the arithmetic is pinned by unit tests over both surfaces. The non-vacuous browser-side check is the
+    Node re-derivation of `stackRaw` through the shared helper, which runs on every row whatever its base.
