@@ -16,11 +16,12 @@ These tests pin that ownership:
   * a hand-edited number, and a missing marker pair, are both rejected;
   * the `--check` command itself exits non-zero when the changelog is stale.
 
-The figures quoted are declared totals, not observed pass/skip splits: a case
-that skips for want of an optional dependency is still a test, and it runs in
-CI, which installs those dependencies. A split that depended on which packages
-a machine happened to have would fail the gate in CI for a commit that was
-never broken.
+The declared total is what a commit owns, so it does not move with the machine;
+the observed split is what the run measured, so it is stated beside it rather
+than folded into it. The row used to print `PASS (1288/1288)` while five cases
+had been skipped for want of a browser - the count was a declaration wearing the
+word "pass". Both numbers are in the cell now, and the round-trip test reads
+them back.
 """
 
 import importlib.util
@@ -75,16 +76,37 @@ def _counts_from_the_checklist(text: str) -> dict:
         total = int(count.replace(",", ""))
         node[name] = {"pass": total, "skipped": 0, "fail": 0, "total": total, "exit": 0}
     declared = sum(entry["total"] for entry in node.values())
+    # Both cells are read, not assumed: the row states passes, skips, failures and the declared total
+    # separately, and the reconstruction must carry the same split or the round-trip proves nothing.
+    node_cell = _cell(node_row, "Node")
+    python_cell = _cell(python_row, "Python")
+    if node_cell[3] != declared:
+        raise AssertionError(f"the checklist declares {declared} Node tests across its parts, the row says {node_cell[3]}")
     return {
         "node": node,
-        "node_total": {"pass": declared, "declared": declared, "fail": 0, "all_ok": True,
+        "node_total": {"pass": node_cell[0], "declared": node_cell[3], "fail": node_cell[2],
+                       "skipped": node_cell[1], "all_ok": node_cell[4] == "PASS",
                        "exit": {name: 0 for name in node}},
         "python": {
-            "unit": {"collected": unit, "pass": unit, "fail": 0, "skipped": 0, "exit": 0},
-            "archive": {"ran": archive, "pass": archive, "fail": 0, "skipped": 0, "exit": 0},
+            "unit": {"collected": unit, "pass": python_cell[0], "fail": python_cell[2],
+                     "skipped": python_cell[1], "exit": 0},
+            "archive": {"collected": archive, "ran": archive, "pass": 0, "fail": 0, "skipped": 0, "exit": 0},
             "unit_files": unit_files,
         },
     }
+
+
+CELL_RE = re.compile(
+    r"\[(x| )\] (PASS|FAIL) \((\d+) pass, (\d+) skipped, (\d+) fail(?:, (\d+) unmeasured)? of (\d+) declared\)")
+
+
+def _cell(row: str, label: str) -> tuple[int, int, int, int, str]:
+    """`(pass, skipped, fail, declared, status)` from a generated checklist cell."""
+    match = CELL_RE.search(row)
+    if not match:
+        raise AssertionError(f"the {label} row must state passes, skips, failures and a declared total")
+    return (int(match.group(3)), int(match.group(4)), int(match.group(5)),
+            int(match.group(7)), match.group(2))
 
 
 class ReadinessCountsGenerationTests(unittest.TestCase):
@@ -118,10 +140,11 @@ class ReadinessCountsGenerationTests(unittest.TestCase):
         counts = _counts_from_the_checklist(CHECKLIST.read_text(encoding="utf-8"))
         unit_total = counts["python"]["unit"]["collected"]
         changelog = CHANGELOG.read_text(encoding="utf-8")
-        edited = changelog.replace(f"`unittest` **{unit_total} OK**",
-                                   f"`unittest` **{unit_total + 1} OK**")
-        self.assertNotEqual(changelog, edited,
-                            "the changelog must state the Python total the checklist states")
+        stated = f"`unittest` **{unit_total} OK**"
+        self.assertIn(stated, changelog,
+                      "the changelog must state the Python total the checklist states "
+                      "(or, when the run is red, the FAILED clause the generator writes)")
+        edited = changelog.replace(stated, f"`unittest` **{unit_total + 1} OK**")
         problems = generator.changelog_problems(edited, counts)
         self.assertTrue(any("stale" in problem for problem in problems),
                         f"a hand-edited changelog total must be reported as stale, got {problems}")
@@ -144,7 +167,7 @@ class ReadinessCountsGenerationTests(unittest.TestCase):
         """
         counts = {
             "node": {"only.test.mjs": {"pass": 1, "skipped": 0, "fail": 0, "total": 1, "exit": 0}},
-            "node_total": {"pass": 1, "declared": 1, "fail": 0, "all_ok": True,
+            "node_total": {"pass": 1, "declared": 1, "fail": 0, "skipped": 0, "all_ok": True,
                            "exit": {"only.test.mjs": 0}},
             "python": {
                 "unit": {"collected": 1, "pass": 1, "fail": 0, "skipped": 0, "exit": 0},
@@ -209,6 +232,54 @@ class PythonStatusRowTests(unittest.TestCase):
         self.assertEqual("FAIL", status)
         self.assertEqual((454, 457), (numerator, denominator),
                          "the original bug this guard replaces was a row reading FAIL (n/n)")
+
+
+
+class CountCellTests(unittest.TestCase):
+    """`PASS` may not borrow the declared total as its numerator.
+
+    The Node row read `PASS (1288/1288)` while the run had produced 1283 passes and 5 skips: five tests
+    that did not run were reported as if they had. The Python row had the same shape with the opposite
+    failure (item 27) and a checked box was printed next to `FAIL` regardless of the word beside it.
+    """
+
+    def _counts(self, node_total, python_pair=(464, 0, 0, 464)):
+        unit, archive = python_pair[0] - 5, 5
+        return {
+            "node": {
+                "a.test.mjs": {"pass": 1000, "skipped": 5, "fail": 0, "total": 1005, "exit": 0},
+                "b.test.mjs": {"pass": 283, "skipped": 0, "fail": 0, "total": 283, "exit": 0},
+            },
+            "node_total": dict(node_total, all_ok=True, exit={"a.test.mjs": 0, "b.test.mjs": 0}),
+            "python": {
+                "unit": {"collected": unit, "pass": python_pair[0], "fail": python_pair[2],
+                         "skipped": python_pair[1], "exit": 0},
+                "archive": {"collected": archive, "pass": 0, "fail": 0, "skipped": 0, "exit": 0},
+                "unit_files": 46,
+            },
+        }
+
+    def test_skips_are_named_instead_of_being_reported_as_passes(self) -> None:
+        text = generator.render(self._counts({"pass": 1283, "skipped": 5, "fail": 0, "declared": 1288}))
+        self.assertIn("[x] PASS (1283 pass, 5 skipped, 0 fail of 1288 declared)", text)
+        self.assertNotIn("(1288/1288)", text, "the declared total must not double as a pass count")
+
+    def test_the_changelog_line_separates_passes_from_skips(self) -> None:
+        text = generator.render_changelog(self._counts({"pass": 1283, "skipped": 5, "fail": 0, "declared": 1288}))
+        self.assertIn("**1283 pass, 5 skipped, 0 fail** (1288 declared", text)
+        self.assertNotIn("1288 pass", text)
+
+    def test_a_shortfall_appears_as_unmeasured_and_unchecks_the_box(self) -> None:
+        # The 5-tests-never-run case from item 27, seen through the cell: nothing failed, and the row is red.
+        text = generator.render(self._counts({"pass": 1281, "skipped": 5, "fail": 0, "declared": 1288}))
+        self.assertIn("[ ] FAIL (1281 pass, 5 skipped, 0 fail, 2 unmeasured of 1288 declared)", text)
+
+    def test_a_failure_never_prints_a_checked_box(self) -> None:
+        counts = self._counts({"pass": 1280, "skipped": 5, "fail": 3, "declared": 1288})
+        counts["node"]["a.test.mjs"]["exit"] = 1
+        text = generator.render(counts)
+        self.assertIn("[ ] FAIL (1280 pass, 5 skipped, 3 fail", text)
+        self.assertNotIn("[x] FAIL", text, "a checked box beside FAIL claims readiness the numbers deny")
 
 
 if __name__ == "__main__":

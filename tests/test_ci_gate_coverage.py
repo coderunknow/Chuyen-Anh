@@ -230,11 +230,11 @@ class CiGateCoverageTests(unittest.TestCase):
         self.assertEqual(sorted(files - named), [],
                          "these Node suites exist but the checklist row does not name them: "
                          + ", ".join(sorted(files - named)))
-        stated = re.search(r"PASS \((\d+)/(\d+)\)", row)
-        self.assertIsNotNone(stated, "the Node row must state a PASS (n/n) total")
+        stated = re.search(r"\[(x| )\] (PASS|FAIL) \((\d+) pass, (\d+) skipped, (\d+) fail(?:, (\d+) unmeasured)? of (\d+) declared\)", row)
+        self.assertIsNotNone(stated, "the Node row must state passes, skips, failures and a declared total")
         total = sum(int(count.replace(",", "")) for _, count in pairs)
-        self.assertEqual((total, total), (int(stated.group(1)), int(stated.group(2))),
-                         f"the Node row lists {total} tests but claims {stated.group(0)}")
+        self.assertEqual(total, int(stated.group(7)),
+                         f"the Node row lists {total} declared tests across its parts but claims {stated.group(0)}")
         # The per-suite numbers must match the tests the files actually declare, or a
         # suite can gain a test while the row (and its total) stays stale.
         for suite, count in pairs:

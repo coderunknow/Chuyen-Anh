@@ -238,13 +238,36 @@ def measure() -> dict:
     total_declared = sum(v["total"] for v in node.values())
     total_passed = sum(v["pass"] for v in node.values())
     total_fail = sum(v["fail"] for v in node.values())
+    total_skipped = sum(v["skipped"] for v in node.values())
     return {
         "node": node,
         "node_total": {"pass": total_passed, "declared": total_declared, "fail": total_fail,
+                       "skipped": total_skipped,
                        "all_ok": all(v["exit"] == 0 and v["fail"] == 0 for v in node.values()),
                        "exit": {name: v["exit"] for name, v in node.items()}},
         "python": {"unit": unit, "archive": archive, "unit_files": py_files},
     }
+
+
+CELL_SHAPE = "{} pass, {} skipped, {} fail{} of {} declared"
+
+
+def count_cell(passed: int, skipped: int, failed: int, declared: int, ok: bool) -> str:
+    """One grammar for both suite rows: every outcome named, the declared total stated, and any
+    unmeasured remainder printed instead of folded into the pass count.
+
+    The rows used to read `PASS (1288/1288)` while five cases had been skipped for want of a browser, and
+    `[x] FAIL (…)` when a suite was red — a checked box next to a failed word. Both forms asserted a
+    numerator the measurement did not produce. Here the numerator is what passed, the skips are named, the
+    declared total is stated separately, and anything the run never measured appears as `unmeasured`
+    (AGENTS_LOG items 27 and 33).
+    """
+    unmeasured = declared - passed - skipped - failed
+    tail = f", {unmeasured} unmeasured" if unmeasured > 0 else ""
+    green = ok and failed == 0 and unmeasured == 0
+    status = "PASS" if green else "FAIL"
+    mark = "x" if green else " "
+    return f"[{mark}] {status} ({CELL_SHAPE.format(passed, skipped, failed, tail, declared)})"
 
 
 def python_status(counts: dict) -> tuple[str, int, int]:
@@ -285,21 +308,20 @@ def render(counts: dict) -> str:
     node = counts["node"]
     total = counts["node_total"]
     node_ok = total["fail"] == 0 and all(v["exit"] == 0 for v in node.values())
-    node_status = "PASS" if node_ok else "FAIL"
-    # Green: all declared tests accounted for. Red: what actually passed, never the declared total.
-    numerator = total["declared"] if node_ok else total["pass"]
     py_status, py_pass, py_denominator = python_status(counts)
     py = counts["python"]
+    py_skipped = py["unit"].get("skipped", 0) + py["archive"].get("skipped", 0)
+    py_failed = py["unit"]["fail"] + py["archive"]["fail"]
     return (
         f"{BEGIN}\n"
         f"| **Python test suites** | `{py['unit']['collected']}` unit tests in `tests/` "
-        f"(`discover`, {py['unit_files']} `test_*.py` files) + `{py['archive'].get('ran', py['archive']['pass'])}` "
+        f"(`discover`, {py['unit_files']} `test_*.py` files) + `{py['archive'].get('collected') or py['archive'].get('ran') or py['archive']['pass']}` "
         f"conversion/archive tests in `{ARCHIVE_SCRIPT}` (needs `scripts/exams/requirements.txt`) | "
         f"`python3 -m unittest discover -s tests -p 'test_*.py'`; `python3 {ARCHIVE_SCRIPT}` | "
-        f"`[x] {py_status} ({py_pass}/{py_denominator})` |\n"
+        f"`{count_cell(py_pass, py_skipped, py_failed, py_denominator, py_status == 'PASS')}` |\n"
         f"| **Node test suites** | {parts} | "
         f"`node --test` on every `tests/*.test.js` and `tests/*.test.mjs` file named above | "
-        f"`[x] {node_status} ({numerator}/{total['declared']})` |\n"
+        f"`{count_cell(total['pass'], total.get('skipped', 0), total['fail'], total['declared'], node_ok)}` |\n"
         f"{END}"
     )
 
@@ -344,11 +366,13 @@ def render_changelog(counts: dict) -> str:
     archive_clause = f"Archive conversion **{archive_pass}/{archive_declared} pass**"
     if node_ok:
         node_clause = (
-            f"**{numerator} pass / {node_fail} fail** ({numerator} declared; a case that skips for "
-            f"want of an optional dependency is counted as declared and runs in CI)"
+            f"**{total['pass']} pass, {total.get('skipped', 0)} skipped, {node_fail} fail** "
+            f"({total['declared']} declared; a case that skips for want of an optional dependency or a "
+            f"browser is still counted as declared, and it runs in CI, which installs both)"
         )
     else:
-        node_clause = f"**{numerator} pass / {node_fail} fail** ({total['declared']} declared)"
+        node_clause = (f"**{total['pass']} pass, {total.get('skipped', 0)} skipped, {node_fail} fail** "
+                       f"({total['declared']} declared)")
     return (
         f"{CHANGELOG_BEGIN}\n"
         f"- **Current follow-up totals** (measured, not typed by hand: "

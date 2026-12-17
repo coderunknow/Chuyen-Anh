@@ -3660,3 +3660,26 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     27) — the artifact of measurement looked well-formed, so nothing forced me back to the source. The habit
     this adds: any identifier quoted into a document (run id, job id, sha, byte count) is re-fetched with the
     tool call that follows the writing, not recalled from the previous one.
+
+33. **`PASS (1288/1288)` was a declaration wearing the word "pass", and a `[x]` box sat next to `FAIL`.**
+    Item 27 fixed the Python row's denominator; the Node row had the mirror defect and I had written its
+    justification into the code: `numerator = total["declared"] if node_ok else total["pass"]`, with the
+    changelog line reading **`1288 pass / 0 fail`** while the run had produced **1283 passes and 5 skips**
+    (`boot-recovery` needs a real browser; `workflow-injection-scan` needs PyYAML). The comment argued the
+    choice — a declared denominator must not move with the machine, and those tests do run in CI — which is
+    correct for the **denominator** and was quietly applied to the **numerator** along with it. That is the
+    shape this whole branch keeps hitting: the numerator is an observation, so printing a declaration there
+    turns "this suite holds 1288 tests" into "1288 tests passed", and the only reason anyone noticed is that
+    I ran the suite by hand the same day. `count_cell()` now states all four quantities in one grammar for
+    both rows — `PASS (1283 pass, 5 skipped, 0 fail of 1288 declared)` — with any remainder the run never
+    measured printed as `N unmeasured` instead of being absorbed, and the checkbox derived from the status
+    word (`[ ] FAIL`) because `[x] FAIL` claims readiness in the column that means done. Four cases in
+    `tests/test_readiness_counts_generation.py` pin it (skips named, no `(1288/1288)` string, unmeasured
+    visible, no checked box on FAIL), and three test parsers had to move to the new grammar at once — the
+    round-trip test that regenerates the changelog from the checklist's own cells is what proves the new
+    format is read back rather than merely written. Two side effects worth recording: a synthetic counts
+    fixture without a `skipped` key crashed `render()` inside the child `--check`, which surfaced as an
+    unhelpful traceback instead of the expected stale-document message (now `.get()`-tolerant, and the
+    fixture carries the field); and while the documents were mid-format the changelog's Python clause was
+    the `FAILED` shape, so `test_audit_document_counts` matched a *historical* `**378 OK**` line and reported
+    a nonsense drift — it now asserts the red clause explicitly and says "the run is red" instead.
