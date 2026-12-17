@@ -3871,3 +3871,15 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     widening the filter costs nothing; (c) make the topology a test. The new guard parses the filter the way
     the runner sees it, globs it against the manifest's declared inputs, and was verified by putting the old
     list back. Silent deadwood is worse than an absent job, because an absent job is obviously missing.
+
+46. **A reply to a review is a claim about code, and I wrote thirteen of them from memory.** Three were
+    wrong in ways the reader could check: I said the release reader stopped using `--jq` (it still uses it —
+    the fix was a `raw_decode` loop that consumes every JSON value the flag emits), named
+    `tests/test_release_channels.py` (the file is `tests/test_app_release_gate.py`, at `:369`), described the
+    fixture's leak fix as moving `serve()` into the cleanup scope (it is a `.catch` on the launch, with the
+    `finally` handling the other half), and cited `pickVoice` at the reviewer's line numbers instead of the
+    current ones. None changed a conclusion, and each needed a follow-up correction comment. The cost of
+    grepping the identifier before writing the sentence is one tool call; the cost of being wrong in a
+    thread the whole team reads is the sentence you wrote two hours later. So: **verify the reference, then
+    make the claim** — and when a claim is about behaviour rather than location ("the token is on every step
+    that needs it"), cite the guard that enforces it, not the fix commit.
