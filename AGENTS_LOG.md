@@ -3699,3 +3699,15 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     either a generator or a re-runner; "we usually update this when it changes" is neither, and a cross-document
     consistency check cannot see a number that stopped referring to anything, because it never compares a
     number to the thing it counts.**
+
+35. **A guard that checks nothing is worse than no guard, because it is reported as coverage.** I added a
+    suite-size consistency check to `tests/evidence-prose-consistency.test.mjs` and scoped it to
+    `currentChangelogSection()`. Run blind, it passed — and it would have gone on passing forever, because the
+    changelog's headings are `## Unreleased (v1.1.0-beta1) — …`, not the `## [Unreleased]` the scoping assumed.
+    The vacuity assertion I had written for a different reason (`expected the current section to cite suite
+    sizes, found 0`) is what surfaced it. Two rules out of this: **every consistency check needs a floor
+    assertion proving it found something to check**, and **the assertion that catches a vacuous scan is worth
+    as much as the one that catches a violation** — the first failure mode silently deletes the gate, the second
+    only annoys you. With the scope fixed the new check paid for itself immediately: it flagged
+    `release-channels.test.mjs` cited as (10) in the changelog while the generated row declares 11, which is the
+    same drift class as item 33 and item 34, found in a document nobody had thought to re-measure.

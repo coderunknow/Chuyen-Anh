@@ -127,6 +127,44 @@ export function a11yMarginInconsistencies(report) {
   return problems;
 }
 
+/**
+ * Suite sizes quoted in prose must equal the sizes the generated checklist row declares.
+ *
+ * The changelog writes things like ```tests/search-recall.test.mjs` (8)`` by hand, while the checklist's Node
+ * row is regenerated from `node --test` runs of the same files. The row is authoritative and machine-kept, so
+ * a prose number that disagrees is a sentence describing a suite that no longer exists in that shape — the
+ * same drift as a stale recall figure, one level up.
+ */
+export function quotedSuiteSizes(text) {
+  const sizes = new Map();
+  for (const match of text.matchAll(/`tests\/([\w.-]+\.test\.(?:js|mjs|cjs))`\s*\(\*\*(\d+)\*\*\)/g)) {
+    sizes.set(match[1], Number(match[2]));
+  }
+  for (const match of text.matchAll(/`tests\/([\w.-]+\.test\.(?:js|mjs|cjs))`\s*\((\d+)\)/g)) {
+    if (!sizes.has(match[1])) sizes.set(match[1], Number(match[2]));
+  }
+  return sizes;
+}
+
+/** `name → declared count` from the generated checklist row's parts. */
+export function declaredSuiteSizes(checklistRow) {
+  const sizes = new Map();
+  for (const match of checklistRow.matchAll(/`([\w.-]+\.test\.(?:js|mjs|cjs))` \(`([\d,]+)`\)/g)) {
+    sizes.set(match[1], Number(match[2].replace(/,/g, '')));
+  }
+  return sizes;
+}
+
+export function sizeDisagreements(quoted, declared) {
+  const problems = [];
+  for (const [name, size] of quoted) {
+    const actual = declared.get(name);
+    if (actual === undefined) continue;  // a prose mention of a file the row does not carry is another gate's problem
+    if (actual !== size) problems.push(`${name}: prose says ${size}, the generated row declares ${actual}`);
+  }
+  return problems;
+}
+
 test('the changelog quotes today’s measured recall, not a previous run’s', () => {
   const report = readJson('docs/perf/SEARCH_RECALL_AB_2026-12-16.json');
   const scope = currentChangelogSection(changelog);
@@ -190,4 +228,25 @@ test('the a11y artifact’s recorded margins equal the values they claim to deri
   assert.deepEqual([], a11yMarginInconsistencies(report));
   const speaker = (report.reflow ?? []).find(entry => typeof entry.marginAboveBar === 'number');
   assert.ok(speaker, 'the touch-target margin is recorded, which is the whole point of the raw comparison');
+});
+
+test('suite sizes quoted in the changelog match the generated checklist row', () => {
+  const checklist = readFileSync(join(ROOT, 'audit/v100/FINAL_READINESS_CHECKLIST.md'), 'utf8');
+  const nodeRow = checklist.split('\n').find((line) => line.includes('Node test suites')) ?? '';
+  const declared = declaredSuiteSizes(nodeRow);
+  assert.ok(declared.size >= 70, `the generated row should name nearly every suite; parsed ${declared.size}`);
+  // Scoped to the section under review on purpose. Older entries recorded the size of a suite *as added*, and
+  // rewriting them would turn a changelog into a mirror; a live claim has to match a run, a historical one has
+  // to have matched once. Widening this scan silently would rewrite history rather than measure it.
+  const scope = currentChangelogSection(changelog);
+  const quoted = quotedSuiteSizes(scope);
+  assert.ok(quoted.size >= 3, `expected the current section to cite suite sizes, found ${quoted.size}`);
+  assert.deepEqual([], sizeDisagreements(quoted, declared));
+});
+
+test('a suite size that drifted out of the prose is caught', () => {
+  const declared = declaredSuiteSizes('`a.test.mjs` (`9`), `b.test.mjs` (`14`)');
+  const quoted = quotedSuiteSizes('`tests/a.test.mjs` (8) and `tests/b.test.mjs` (**14**)');
+  assert.deepEqual(['a.test.mjs: prose says 8, the generated row declares 9'],
+                   sizeDisagreements(quoted, declared));
 });
