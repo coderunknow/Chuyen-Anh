@@ -114,20 +114,29 @@ class AuditDocumentCountTests(unittest.TestCase):
         # `FAIL (381/383)` into the checklist and the regex then found nothing, so the audit
         # test errored on its own document instead of reporting the real state. The counts are
         # checkable either way, and the assertion below is about arithmetic, not about green.
-        status = re.search(r"\[(x| )\] (PASS|FAIL) \((\d+)/(\d+)\)", python_row)
-        self.assertIsNotNone(status, "the Python row must carry a PASS/FAIL count pair")
-        python_total = int(status.group(3))
-        python_denominator = int(status.group(4))
-        self.assertEqual((unit + archive, unit + archive), (python_total, python_denominator),
-                         "the Python row's PASS total must be unit tests plus archive tests")
+        status = re.search(r"\[(x| )\] (PASS|FAIL) \((\d+) pass, (\d+) skipped, (\d+) fail(?:, (\d+) unmeasured)? of (\d+) declared\)", python_row)
+        self.assertIsNotNone(status, "the Python row must name passes, skips, failures and the declared total")
+        python_pass, python_skipped, python_fail = (int(status.group(i)) for i in (3, 4, 5))
+        python_unmeasured = int(status.group(6) or 0)
+        python_denominator = int(status.group(7))
+        self.assertEqual(unit + archive, python_denominator,
+                         "the Python row's declared total must be unit tests plus archive tests")
+        self.assertEqual(python_denominator, python_pass + python_skipped + python_fail + python_unmeasured,
+                         "every declared Python test must be accounted for as pass, skip, fail or unmeasured")
+        self.assertEqual("x" if status.group(2) == "PASS" else " ", status.group(1),
+                         "a checked box next to FAIL claims readiness the numbers deny")
         node_row = next((line for line in checklist.splitlines() if "Node test suites" in line), None)
         self.assertIsNotNone(node_row, "the checklist must keep a Node test-suite row")
         counts = [int(c.replace(",", "")) for c in re.findall(r"`[\w.-]+` \(`([\d,]+)`\)", node_row)]
         self.assertGreater(len(counts), 5, "the Node row must list each suite's count")
-        node_status = re.search(r"\[(x| )\] (PASS|FAIL) \((\d+)/", node_row)
-        self.assertIsNotNone(node_status, "the Node row must carry a PASS/FAIL count")
-        self.assertEqual(sum(counts), int(node_status.group(3)),
-                         "the Node row's PASS total must be the sum of its per-suite counts")
+        node_status = re.search(r"\[(x| )\] (PASS|FAIL) \((\d+) pass, (\d+) skipped, (\d+) fail(?:, (\d+) unmeasured)? of (\d+) declared\)", node_row)
+        self.assertIsNotNone(node_status, "the Node row must name passes, skips, failures and the declared total")
+        self.assertEqual(sum(counts), int(node_status.group(7)),
+                         "the Node row's declared total must be the sum of its per-suite counts")
+        self.assertEqual(int(node_status.group(7)),
+                         int(node_status.group(3)) + int(node_status.group(4)) + int(node_status.group(5))
+                         + int(node_status.group(6) or 0),
+                         "the Node row must account for every declared test it states")
 
     def test_the_changelog_totals_agree_with_the_checklist_and_their_own_parts(self) -> None:
         """Read the PR #86 follow-up block, not a later unrelated total in the changelog.
@@ -145,18 +154,25 @@ class AuditDocumentCountTests(unittest.TestCase):
                     if "test_archive.py" in line and "unit tests" in line), None)
         self.assertIsNotNone(row, "the checklist must keep a Python test-suite row")
         expected_python = int(re.search(r"`(\d+)` unit tests", row).group(1))
+        self.assertNotIn("`unittest` **FAILED", follow_up,
+                        "the measured Python run is red, so the generated block states a failure; the drift "
+                        "check below compares numbers and would otherwise report a historical total")
         stated_python = re.search(r"`unittest` \*\*(\d+) OK\*\*", follow_up)
         self.assertIsNotNone(stated_python, "the PR #86 follow-up section must state the Python total")
         self.assertEqual(expected_python, int(stated_python.group(1)),
                          "the PR #86 changelog states a Python total the checklist does not")
         node_line = next((line for line in follow_up.splitlines()
-                          if "pass / 0 fail" in line and "Node" in line), None)
+                          if " skipped, " in line and "Node" in line), None)
         self.assertIsNotNone(node_line, "the PR #86 follow-up section must state the Node total")
-        stated_node = int(re.search(r"\*\*(\d+) pass / 0 fail\*\*", node_line).group(1))
+        stated = re.search(r"\*\*(\d+) pass, (\d+) skipped, (\d+) fail\*\* \((\d+) declared", node_line)
+        self.assertIsNotNone(stated, "the changelog's Node line must separate passes from skips")
+        stated_pass, stated_skipped, stated_fail, stated_declared = (int(stated.group(i)) for i in (1, 2, 3, 4))
         parts = [int(number.replace(",", "")) for number in re.findall(r"`([\d,]+)`", node_line)]
         self.assertGreater(len(parts), 5, "the changelog must list each Node suite's count")
-        self.assertEqual(sum(parts), stated_node,
-                         f"the changelog's per-suite numbers sum to {sum(parts)}, it claims {stated_node}")
+        self.assertEqual(sum(parts), stated_declared,
+                         f"the changelog's per-suite numbers sum to {sum(parts)}, it declares {stated_declared}")
+        self.assertEqual(stated_declared, stated_pass + stated_skipped + stated_fail,
+                         "the changelog's Node line must account for every test it declares")
 
 
     def test_the_sense_source_records_state_the_verified_numbers_consistently(self) -> None:

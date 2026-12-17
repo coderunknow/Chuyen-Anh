@@ -192,7 +192,7 @@ export function createSessionFlow({ state, derived, actions }) {
     const labels = badges.filter(badge => fresh.includes(badge.id)).map(badge => badge.label);
     for (const id of fresh) if (!state.sessionBadges.includes(id)) state.sessionBadges.push(id);
     actions.toast(`Huy hiệu mới: ${labels.join(' · ')}`, 'success');
-    launchConfetti();
+    launchConfetti({ enabled: state.prefs?.celebrations !== false });
     return fresh;
   }
 
@@ -663,7 +663,8 @@ export function createSessionFlow({ state, derived, actions }) {
     const badges = evaluateBadges({ stats: actions.stats(), streak: state.streak, xp: xpNow, seen: state.seenBadges });
     // A perfect session of at least five graded words is a real milestone; a
     // single answer or a reopened summary is not.
-    if (!expired && total >= 5 && accuracy === 100) launchConfetti();
+    if (!expired && total >= 5 && accuracy === 100
+      && state.prefs?.celebrations !== false) launchConfetti();
     // The exercise breakdown of a re-practice session is counted from the
     // recorded turns, not from the plan. The plan can only name the exercise
     // of the words it asked in the exercise they were missed in; the words

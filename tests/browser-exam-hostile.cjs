@@ -70,7 +70,12 @@ function servedHtml({ negativeControl }) {
   assert.equal(html.indexOf(open, start + 1), -1, 'the exam-data block is unique');
   const bodyStart = start + open.length;
   const bodyEnd = html.indexOf(close, bodyStart);
-  const records = JSON.parse(html.slice(bodyStart, bodyEnd));
+  const container = JSON.parse(html.slice(bodyStart, bodyEnd));
+  // #exam-data is the interned envelope since F-05: the records to mutate live under `records`, and the
+  // block is written back in the shape it was read, so the page still exercises the shipped encoder and
+  // decoder instead of a hand-made array. A plain array is handled too, because that is what a page
+  // cached before interning existed carries.
+  const records = Array.isArray(container) ? container : container.records;
   const target = records.find(record => record.id === TARGET_ID);
   assert.ok(target, `the shipped archive contains ${TARGET_ID}`);
   target.unitLabel = `${PAYLOAD_TEXT} ${PAYLOAD_LINK}`;
@@ -85,7 +90,7 @@ function servedHtml({ negativeControl }) {
   target.note = `${PAYLOAD_LINK} ${PAYLOAD_TEXT}`;
   target.markdown = `${target.markdown}\n\n${PAYLOAD_TEXT}\n\n<img src=x onerror="window.__pwned=true">\n\n${PAYLOAD_LINK}\n`;
   // Serialize like the build does: '<' escaped so the payload cannot close the script element.
-  const serialized = JSON.stringify(records).replace(/</g, '\\u003c');
+  const serialized = JSON.stringify(container).replace(/</g, '\\u003c');
   html = html.slice(0, bodyStart) + '\n' + serialized + '\n' + html.slice(bodyEnd);
   // The same fields on the catalogue record, so the card and the province select - which read
   // that block - carry the payload the assertions look for. markdown/answerKey are not in the

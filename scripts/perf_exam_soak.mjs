@@ -329,6 +329,20 @@ async function main() {
     if (SOAK_MINUTES > 0) {
       try {
         report.soak = await soak(page, cdp);
+        // The window IS the measurement. A soak that returns early — because the page, the browser or a
+        // click died partway — has measured a shorter run than `parameters.soakMinutes` claims, and an
+        // artifact describing a 30-minute soak that lasted four minutes is worse than no artifact.
+        // Observed directly: an interrupted run wrote no `soak` block at all and still exited 0, because
+        // only `pageErrors` could set the exit code.
+        if (!report.soak || report.soak.cycles === 0) {
+          throw new Error(`the soak loop completed ${report.soak ? 0 : 'no'} cycles in ${report.soak ? report.soak.minutes : 0} min`);
+        }
+        if (report.soak.minutes < SOAK_MINUTES - 1) {
+          throw new Error(`the soak ran ${report.soak.minutes} min of a requested ${SOAK_MINUTES} min`);
+        }
+        if (report.soak.actionFailures) {
+          throw new Error(`${report.soak.actionFailures} soak action(s) failed: ${String((report.soak.actionFailureSamples || [])[0] || '').slice(0, 120)}`);
+        }
       } catch (error) {
         report.soakError = String(error.message).split('\n')[0].slice(0, 300);
       }
@@ -343,7 +357,9 @@ async function main() {
   const text = JSON.stringify(report, null, 2);
   if (JSON_OUT) await writeFile(JSON_OUT, `${text}\n`, 'utf8');
   console.log(text);
-  if (pageErrors.length) process.exitCode = 1;
+  // A soak error is a failure of the measurement, not a field to read later: the job that runs this must
+  // not bind an artifact that describes a soak which did not happen.
+  if (pageErrors.length || report.soakError) process.exitCode = 1;
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,39 +1,72 @@
-# Re-measure the browser-bound evidence artifacts, re-bind the manifest, and commit.
+# Re-measure every build-bound evidence artifact, re-bind the manifest, and commit.
 #
 # WHY THIS EXISTS. `scripts/evidence_manifest.py --check` binds every generated
 # artifact to the build it was measured against (`index.html`). Any change to
 # `index.html` — including the legitimate app features on this branch — invalidates
 # the build binding of every artifact, and the manifest's own rule is to re-run
 # each artifact before re-binding it (re-recording a binding for an artifact that
-# was not re-run is stale provenance, not evidence). The Node-only artifacts
-# (the A/B parse/boot/exam-open/redraw measurements and the mutation matrix) are
-# re-run on the working tree directly. The artifacts below need a real browser,
-# which this job provides: it installs Chromium exactly as the accessibility and
-# browser jobs do, re-runs each generator against the current `index.html`,
-# re-binds the manifest to the re-measured artifacts, and commits the result.
+# was not re-run is stale provenance, not evidence). The Node-only artifacts (the
+# A/B parse measurements, the redraw-path A/B and the mutation matrix) need no
+# browser; the rest need a real one, which this job provides: it installs Chromium
+# exactly as the accessibility and browser jobs do, re-runs each generator against
+# the current `index.html`, re-binds the manifest to the re-measured artifacts, and
+# commits the result.
 #
-# TRIGGER. It runs on `push` to this branch, but only when a build or generator
+# TRIGGER. It runs on `push` to any long-lived branch that carries evidence
+# (`main` and the `arena/**` session branches) but only when a build or generator
 # input changes (the `paths` filter) — so the commit it itself makes (which only
 # touches the re-measured artifacts and the manifest) does NOT re-trigger it, and
 # it runs at most once per build change. `workflow_dispatch` allows a manual
-# re-run. The first step skips the job entirely when the manifest is already
-# bound, so a re-trigger after the commit is a fast no-op.
+# re-run. Naming one literal session branch here made this workflow dead the moment
+# that branch was merged and deleted, so the pattern is a glob (the same topology
+# ci.yml watches).
+#
+# FAIL-CLOSED. Every generator must exit 0. The earlier version ran the generators
+# with no `set -e` in a step that only reported a total at the end: a failed
+# generator left its previous artifact on disk, `--write` then bound those old bytes
+# to the NEW build, and `--check` passed — the exact stale provenance this job
+# exists to prevent, now laundered into a green check. Same for the "skip" step:
+# `exit 0` inside one `run:` ends that step only, so every later step still ran.
 name: Re-measure browser evidence artifacts
 
 on:
   workflow_dispatch:
+    inputs:
+      base_ref:
+        description: "Ref whose index.html is the A/B baseline (default: the first parent of the push)"
+        required: false
+        type: string
+        default: ""
   push:
-    branches: [arena/b9584006-chuyen-anh]
+    branches: [main, "arena/**"]
     paths:
+      # Every input `scripts/evidence_manifest.py` binds, not just the build. The freshness step in ci.yml
+      # fails `checks` when a bound generator or input changes without its artifact being re-measured, and
+      # this workflow is the only thing that re-measures: `tests/a11y-wcag22-gate.cjs` is hashed as a
+      # generator, so editing the accessibility gate turned the branch red with no job that would ever clear
+      # it. The `needed` step keeps the wider filter cheap — a push that leaves the manifest bound runs
+      # checkout plus one check and mutates nothing.
+      #
+      # `docs/phase-a/evidence/**` is deliberately absent: this job commits there, and watching its own
+      # output would make every re-measure re-trigger itself.
       - index.html
-      - scripts/perf_*.mjs
-      - scripts/evidence_manifest.py
-      - scripts/mutation_critical_paths.mjs
+      - src/**
+      - api/**
+      - tests/**
+      - data/vocabulary.json
+      - scripts/**
       - .github/workflows/remeasure-evidence.yml
 
 concurrency:
+  # Queued, not cancelled: this job commits a push. Cancelling a mutating run
+  # between the measurement and the commit discards 30+ minutes of measurement and
+  # leaves the branch with a manifest that no job will re-bind, which is the
+  # fail-open state above. Only one mutating run per ref at a time.
   group: remeasure-browser-evidence-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+permissions:
+  contents: write
 
 jobs:
   remeasure:
@@ -42,29 +75,43 @@ jobs:
     # install rejects ("Playwright does not support chromium on ubuntu26.04-x64").
     # The accessibility and browser jobs pin the same runner for the same reason.
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    permissions:
-      contents: write
+    timeout-minutes: 150
+    env:
+      # One place decides whether the mutating steps run at all; the steps are
+      # gated on it. `measure.log` and the install log share the runner temp.
+      A11Y_REPORT_DIR: docs/phase-a/evidence
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
+          # Depth 2, not 0: the base build for the A/B comparison is the commit
+          # this push was made on top of, and a shallow checkout has exactly one
+          # parent. A full clone of this repository re-downloads every historical
+          # 15 MB index.html for a job that needs two of them.
+          fetch-depth: 2
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
 
-      - name: Skip when the evidence manifest is already bound
+      - name: Decide whether anything needs re-measuring
+        id: needed
         run: |
           if python3 scripts/evidence_manifest.py --check; then
-            echo "evidence manifest already bound to the current build; nothing to re-measure"
-            exit 0
+            echo "evidence manifest is already bound to the current build"
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "evidence manifest is stale; re-measuring every bound artifact"
+            echo "needed=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "evidence manifest is stale; re-measuring the browser artifacts"
 
+      # The remaining mutating steps only run on a stale manifest. A re-trigger
+      # after the commit below is therefore a fast no-op, and a manual dispatch on
+      # a bound tree changes nothing (this job must never rewrite green evidence).
       - name: Install the browser test harness (no production dependency)
+        if: steps.needed.outputs.needed == 'true'
         run: npm install --no-save --package-lock=false playwright-core@1.55.1 axe-core@4.14.0
 
       # Restore the shared Playwright browser cache (the same key the accessibility
@@ -73,12 +120,14 @@ jobs:
       # depends on a network nobody here controls; a cached browser makes it
       # fast and removes the download as a failure mode.
       - name: Restore Playwright browser cache (chromium)
+        if: steps.needed.outputs.needed == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-1.55.1-${{ runner.os }}-chromium
 
       - name: Install Chromium for Playwright
+        if: steps.needed.outputs.needed == 'true'
         timeout-minutes: 10
         env:
           INSTALL_LOG: ${{ runner.temp }}/install-remeasure-chromium.log
@@ -87,13 +136,37 @@ jobs:
         run: |
           set -o pipefail
           : > "$INSTALL_LOG"
+          # The real cause behind the 2026-12-14 failures: `--with-deps` shells out to apt-get, and
+          # the runner's own background `unattended-upgrades` (or a sibling job step) holds
+          # /var/lib/apt/lists/lock, so the install dies with exit 100 on a busy lock. Wait it out
+          # rather than retrying into the same holder.
+          wait_for_apt() {
+            for _ in $(seq 1 18); do
+              fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
+              echo "apt lock held, waiting" >> "$INSTALL_LOG"
+              sleep 5
+            done
+            return 1
+          }
           installed=0
           for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
             echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=chromium job=remeasure" >> "$INSTALL_LOG"
             # No pipe: a piped `timeout npx ... | tee` does not bound the attempt, because the
             # apt-get that --with-deps starts inherits the pipe's write end and keeps it open.
             # The log is written to a file and printed after the loop so nothing is lost.
-            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps chromium >> "$INSTALL_LOG" 2>&1; then
+            # One installer invocation and one redirect, so a single auditable line carries the
+            # output; --with-deps is therefore a word rather than a second command. It is dropped on
+            # the last attempt and whenever apt stays locked: GitHub's ubuntu-24.04 image already
+            # carries the system libraries chromium needs (this step installs chromium only), so a
+            # locked package manager must not be able to block a download that does not need them. An
+            # empty $DEPS disappears from the command. Webkit is NOT covered by that assumption: see
+            # the guard in ci.yml's browser matrix step and docs/phase-a/DEF04_INSTALL_TIMINGS.md.
+            DEPS='--with-deps'
+            if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt; then
+              DEPS=''
+              echo "apt unavailable or locked; installing chromium without system deps" >> "$INSTALL_LOG"
+            fi
+            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install $DEPS chromium >> "$INSTALL_LOG" 2>&1; then
               installed=1
               break
             fi
@@ -107,22 +180,91 @@ jobs:
           fi
           echo "install finished $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$INSTALL_LOG"
 
-      - name: Re-measure the browser evidence artifacts
+      # The A/B generators compare two builds (or two trees, for the redraw path)
+      # and record both hashes inside the artifact, so the baseline has to be an
+      # actual build, not an assumption. Resolution order: the dispatch input, then
+      # the first parent of this push - "the previous build on this branch", which
+      # is the comparison the roadmap asks for. The chosen ref is printed into the
+      # step summary and into GITHUB_ENV, so an artifact read months later can be
+      # attributed without guessing. The tree is extracted as well because
+      # perf_ab_redraw_path.mjs imports modules from `<dir>/src/app`.
+      - name: Resolve the A/B baseline build
+        if: steps.needed.outputs.needed == 'true'
         env:
-          A11Y_REPORT_DIR: docs/phase-a/evidence
+          BASE_REF: ${{ inputs.base_ref }}
         run: |
-          set -o pipefail
-          : > "${{ runner.temp }}/measure.log"
-          # Each generator writes its canonical artifact path. The a11y gate
-          # resolves the Chromium executable from playwright-core and writes
-          # a11y-wcag22-chromium.json into A11Y_REPORT_DIR. Output is captured
-          # to a log so a failure is readable from the uploaded artifact.
-          node scripts/perf_protocol.mjs --runs 10 --json docs/perf/PERF_BASELINE_PHASE_A.json >> "${{ runner.temp }}/measure.log" 2>&1
-          node scripts/perf_trace_startup.mjs --runs 10 --json docs/perf/PERF_TRACE_STARTUP_PHASE_A.json >> "${{ runner.temp }}/measure.log" 2>&1
-          node scripts/perf_interaction_latency.mjs --runs 10 --json docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json >> "${{ runner.temp }}/measure.log" 2>&1
-          node scripts/perf_exam_soak.mjs --soak-minutes 30 --json docs/perf/PERF_EXAM_SOAK_PHASE_A.json >> "${{ runner.temp }}/measure.log" 2>&1
-          BROWSER_ENGINE=chromium node tests/a11y-wcag22-gate.cjs >> "${{ runner.temp }}/measure.log" 2>&1
-          tail -n 40 "${{ runner.temp }}/measure.log"
+          set -e
+          base=""
+          if [ -n "$BASE_REF" ]; then
+            # A shallow checkout may not hold the requested object; fetch just it.
+            git fetch --depth 1 origin "$BASE_REF" 2>/dev/null || true
+            # `actions/checkout` fetches the *triggering* ref, so a dispatched
+            # `base_ref: main` has no local `main` to name. Resolve the fetched commit
+            # instead; otherwise the existence check below fails and the job silently
+            # A/Bs against HEAD^1 rather than the ref the operator asked for
+            # (CodeRabbit, PR #120).
+            if git cat-file -e "${BASE_REF}^{commit}" 2>/dev/null; then
+              base="$BASE_REF"
+            elif git rev-parse -q --verify FETCH_HEAD >/dev/null 2>&1; then
+              base="$(git rev-parse FETCH_HEAD^{commit})"
+            fi
+          fi
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base="HEAD^1"
+          fi
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "::error::no A/B baseline commit is available (input $BASE_REF, HEAD^1)"
+            exit 1
+          fi
+          git show "${base}:index.html" > "$RUNNER_TEMP/base-index.html"
+          mkdir -p "$RUNNER_TEMP/base-tree"
+          git archive "$base" src | tar -x -C "$RUNNER_TEMP/base-tree"
+          echo "BASE_DESCRIBED=$(git rev-parse --short "$base")" >> "$GITHUB_ENV"
+          echo "A/B baseline build: $base ($(git rev-parse "$base")) - index.html $(wc -c < "$RUNNER_TEMP/base-index.html") bytes" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Re-measure the evidence artifacts
+        if: steps.needed.outputs.needed == 'true'
+        run: |
+          # -e is the point of this step: a generator that fails must fail the job
+          # instead of leaving stale bytes for `--write` to re-bind to a new build.
+          set -e
+          LOG="$RUNNER_TEMP/measure.log"
+          : > "$LOG"
+          record() {
+            printf '\n---- %s\n' "$*" | tee -a "$LOG"
+            if "$@" >> "$LOG" 2>&1; then
+              printf 'ok: %s\n' "$*" | tee -a "$LOG"
+            else
+              printf 'FAILED: %s\n' "$*" | tee -a "$LOG"
+              tail -n 60 "$LOG"
+              exit 1
+            fi
+          }
+          # Single-build generators: each writes its canonical artifact path. The
+          # a11y gate resolves the Chromium executable from playwright-core and
+          # writes a11y-wcag22-chromium.json into A11Y_REPORT_DIR.
+          record node scripts/perf_protocol.mjs --runs 10 --json docs/perf/PERF_BASELINE_PHASE_A.json
+          record node scripts/perf_trace_startup.mjs --runs 10 --json docs/perf/PERF_TRACE_STARTUP_PHASE_A.json
+          record node scripts/perf_interaction_latency.mjs --runs 10 --json docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json
+          record node scripts/perf_exam_soak.mjs --soak-minutes 30 --json docs/perf/PERF_EXAM_SOAK_PHASE_A.json
+          record env BROWSER_ENGINE=chromium node tests/a11y-wcag22-gate.cjs
+          record node scripts/mutation_critical_paths.mjs --json docs/phase-a/evidence/mutation-critical-paths-after.json
+          # Two-build generators: candidate = this build, baseline = BASE_REF above.
+          record node scripts/perf_ab_node_parse.mjs "$RUNNER_TEMP/base-index.html" index.html --samples 21 --json docs/perf/PERF_AB_NODE_PARSE_PHASE_A.json
+          record node scripts/perf_ab_page_boot.mjs "$RUNNER_TEMP/base-index.html" index.html --samples 31 --json docs/perf/PERF_AB_PAGE_BOOT_PHASE_A.json
+          record node --expose-gc scripts/perf_ab_exam_open.mjs "$RUNNER_TEMP/base-index.html" index.html --samples 31 --json docs/perf/PERF_AB_EXAM_OPEN_PHASE_A.json
+          record node scripts/perf_ab_render_latency.mjs "$RUNNER_TEMP/base-index.html" index.html --rounds 3 --runs 10 --json docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json
+          record node scripts/perf_ab_redraw_path.mjs "$RUNNER_TEMP/base-tree" . --samples 15 --json docs/perf/PERF_AB_REDRAW_PATH_2026-12-12.json
+          # Not a page-timing benchmark: it compares two matchers over one shared index, so it needs no
+          # browser and no baseline build -- only the shipped page, whose embedded payload it reads. It is
+          # regenerated here because evidence_manifest.py binds it, and an artifact that the manifest binds
+          # but no workflow regenerates goes stale silently the first time src/app/domain/search.js changes.
+          record node scripts/bench_search_recall.mjs --reps 9 --json docs/perf/SEARCH_RECALL_AB_2026-12-16.json
+
+      - name: Prove the re-bound manifest is green
+        if: steps.needed.outputs.needed == 'true'
+        run: python3 scripts/evidence_manifest.py --write && python3 scripts/evidence_manifest.py --check
 
       - name: Upload diagnostics (always)
         if: always()
@@ -134,24 +276,60 @@ jobs:
             ${{ runner.temp }}/measure.log
           if-no-files-found: ignore
 
-      - name: Re-bind the evidence manifest
-        run: python3 scripts/evidence_manifest.py --write
-
+      # The checkout ran with `persist-credentials: false`, so no step of this job
+      # can read a credential from .git/config — the invariant
+      # tests/test_ci_workflow_integrity.py enforces for every checkout in the
+      # repository. Pushing needs a credential anyway, so it is supplied per
+      # invocation through GIT_ASKPASS: the token stays in the job's environment,
+      # never in the command line (visible in `ps` and in the step echo), never in
+      # a remote URL, and therefore never in .git/config or in any artifact.
       - name: Commit the re-measured artifacts and the manifest
+        if: steps.needed.outputs.needed == 'true'
+        env:
+          CHUYEN_ANH_PUSH_TOKEN: ${{ github.token }}
         run: |
+          set -e
+          if [ "$CHUYEN_ANH_PUSH_TOKEN" = "" ]; then
+            echo "::error::no workflow token; cannot push the re-measured evidence"
+            exit 1
+          fi
+          askpass="$(mktemp)"
+          # A quoted heredoc, not `printf '...%s...'`: the OUTER printf parses its
+          # format string first, and `%s` with no argument expands to nothing — so the
+          # generated helper used to read `printf "\n"`, i.e. an empty password, and
+          # every push this job makes was rejected (CodeRabbit, PR #120). `tests/
+          # test_ci_workflow_integrity.py` now executes the snippet it writes.
+          cat > "$askpass" <<'CHUYEN_ANH_ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            *assword*) printf '%s\n' "$CHUYEN_ANH_PUSH_TOKEN" ;;
+          esac
+          CHUYEN_ANH_ASKPASS
+          chmod 700 "$askpass"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/perf/PERF_BASELINE_PHASE_A.json \
                  docs/perf/PERF_TRACE_STARTUP_PHASE_A.json \
                  docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json \
                  docs/perf/PERF_EXAM_SOAK_PHASE_A.json \
+                 docs/perf/PERF_AB_NODE_PARSE_PHASE_A.json \
+                 docs/perf/PERF_AB_PAGE_BOOT_PHASE_A.json \
+                 docs/perf/PERF_AB_EXAM_OPEN_PHASE_A.json \
+                 docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json \
+                 docs/perf/PERF_AB_REDRAW_PATH_2026-12-12.json \
+                 docs/perf/SEARCH_RECALL_AB_2026-12-16.json \
                  docs/phase-a/evidence/a11y-wcag22-chromium.json \
+                 docs/phase-a/evidence/mutation-critical-paths-after.json \
                  docs/evidence/MANIFEST.json
           if git diff --cached --quiet; then
-            echo "no browser artifact or manifest changed; nothing to commit"
+            echo "no artifact or manifest changed; nothing to commit"
+            rm -f "$askpass"
           else
-            git commit -m "chore: re-measure browser evidence artifacts against current build"
-            git push
+            git commit -m "chore: re-measure evidence artifacts against current build"
+            GIT_ASKPASS="$askpass" git push \
+              "https://x-access-token@github.com/${GITHUB_REPOSITORY}.git" \
+              "HEAD:refs/heads/${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+            rm -f "$askpass"
           fi
 
       # On failure, commit the captured install and measure logs to the branch so
@@ -159,14 +337,33 @@ jobs:
       # hosts are not reachable from every environment, but the branch is).
       - name: Commit diagnostics on failure
         if: failure()
+        env:
+          CHUYEN_ANH_PUSH_TOKEN: ${{ github.token }}
         run: |
+          [ -n "$CHUYEN_ANH_PUSH_TOKEN" ] || exit 0
           mkdir -p diag
-          cp "${{ runner.temp }}/install-remeasure-chromium.log" diag/ 2>/dev/null || true
-          cp "${{ runner.temp }}/measure.log" diag/ 2>/dev/null || true
+          cp "$RUNNER_TEMP/install-remeasure-chromium.log" diag/ 2>/dev/null || true
+          cp "$RUNNER_TEMP/measure.log" diag/ 2>/dev/null || true
+          askpass="$(mktemp)"
+          # A quoted heredoc, not `printf '...%s...'`: the OUTER printf parses its
+          # format string first, and `%s` with no argument expands to nothing — so the
+          # generated helper used to read `printf "\n"`, i.e. an empty password, and
+          # every push this job makes was rejected (CodeRabbit, PR #120). `tests/
+          # test_ci_workflow_integrity.py` now executes the snippet it writes.
+          cat > "$askpass" <<'CHUYEN_ANH_ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            *assword*) printf '%s\n' "$CHUYEN_ANH_PUSH_TOKEN" ;;
+          esac
+          CHUYEN_ANH_ASKPASS
+          chmod 700 "$askpass"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add diag/
           if ! git diff --cached --quiet; then
-            git commit -m "diag: browser evidence re-measurement failure logs"
-            git push
+            git commit -m "diag: evidence re-measurement failure logs"
+            GIT_ASKPASS="$askpass" git push \
+              "https://x-access-token@github.com/${GITHUB_REPOSITORY}.git" \
+              "HEAD:refs/heads/${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
           fi
+          rm -f "$askpass"

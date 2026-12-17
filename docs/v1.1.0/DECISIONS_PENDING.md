@@ -54,9 +54,15 @@ Entry types, each labelled:
 | DP-26 | School field and school filter | AGENT proposal (rev 2) | Proposal only; not a requirement | C1 schema, C6 filter | Optional field; no school filter unless the metadata exists |
 | DP-28 | Requirement vs proposal classification | AGENT; OWNER approval for optional items | Classified (see section) | Proposal features | Not built unless approved |
 | DP-29 | Desktop and cloud as one product (clarification 2) | OWNER | UNANSWERED | — | Assumption not approved |
-| DP-30 | Meaning of v1.1.0-dev1 (clarification 3) | OWNER | UNANSWERED | — | No version change |
+| DP-30 | Meaning of v1.1.0-dev1 (clarification 3) | OWNER | ANSWERED | Build identity of the current tree | None; see section |
 | DP-31 | Phrase bank vs no-new-headwords (answer 66) | OWNER | CONFIRMED (2026-12-03) within stated limits | CQ-03 | Phrase entries only; no headwords |
 | DP-32 | Phonetic-gloss deletion rule (answer 64) | OWNER | CONFIRMED (2026-12-03) within stated limits; option D not applied | CQ-02 | Deletions logged |
+| DP-33 | Focus restoration on in-place redraws (PR #120 review) | AGENT | CLOSED for Settings (2026-12-14) | E1 exit quality | Study-config controls remain |
+| DP-34 | Pronunciation feature has no supplied owner answer | OWNER | OPEN | v1.1.0 scope | Feature ships opt-in and off by default |
+| DP-35 | Pixel sampler parses colours on its own | AGENT | OPEN (recorded 2026-12-14) | A11Y gate fidelity | Kept; documented limitation in the gate |
+| DP-36 | Pages serves two channels from one site (stable at root, beta under `/preview/`) | OWNER | ACCEPTED (2026-12-15) | Deploy workflow | Implemented; root keeps retiring pre-DP-36 names |
+| DP-37 | What the exam practice clock may and may not claim | AGENT | DECIDED (2026-12-15) | DEF-02, EX-08 | Derived duration, derived section pacing, silent tick, hidden still expires |
+| DP-38 | Archive payload interning: what is compressed, and what a damaged block must do | AGENT | DECIDED (2026-12-16) | PERF-01 | Intern nine repeated prose fields; refuse a damaged envelope; accept a plain array |
 
 ---
 
@@ -420,11 +426,29 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 - **Current planning assumption (not an owner decision):** accounts are optional and sync is in v1.1.0 scope (answers 48, 51). Offline study is the baseline for every platform.
 - **Blocks:** nothing now; it affects F2 design and the D-phase packaging order. Do not treat the assumption as approved.
 
-## DP-30 — Meaning of `v1.1.0-dev1` (CLARIFICATION 3; UNANSWERED)
+## DP-30 — Meaning of `v1.1.0-dev1` (ANSWERED BY THE OWNER, 2026-12-14)
 
 - **Question supplied:** `v1.1.0-dev1` as the first candidate version, with no tag, release or deployment.
-- **Standing instruction:** no tags, releases or deployments; `APP_VERSION` stays `v1.0.0`.
-- **Blocks:** nothing. Any version string change needs an owner decision.
+- **Owner answer, 2026-12-14:** *"Bump version v1.1.0-dev1."*
+- **Owner answer, 2026-12-15 (supersedes the dev identity for this release):** *"The version must be exact
+  `v1.1.0-beta1` for this PR."* `APP_VERSION`, the service-worker cache name, and `LATEST_PREVIEW_VERSION`
+  all moved together (coupled by `tests/release-channels.test.mjs` and `scripts/validate_release_channels.py
+  --check`), and no tag or GitHub release was created — the beta reaches learners through the preview path
+  recorded in **DP-36**. The instruction was given together with the standing
+  rules that still bind this branch (no merge before the goal time, no merge with conflicts or open findings, no
+  unauthorized tag/release/production deploy — §2.1 of `HANDOFF_NEXT_AGENT.md`).
+- **What that decides, and what it does not.** `v1.1.0-dev1` is the identity of the build in this tree:
+  `APP_VERSION` in `src/app/core/constants.js`, the offline cache name in `service-worker.js`, the generated
+  `index.html`, and the version line of `PRIVACY.md`. It is a **development** identity, not a release: no tag, no
+  GitHub release, no Pages deployment, and no dispatch was created for it. `DEPLOY_HOLD` therefore stays `v1.0.0`,
+  the last published stable release — a marker naming an unreleased dev build could never be satisfied, so Pages
+  would stay held until someone edited the marker under pressure (`tests/test_deploy_gate.py` now pins that pairing
+  instead of a literal version).
+- **Release-identity coupling.** The literal now exists in exactly those places. Test suites read it from
+  `tests/helpers/release_version.cjs` (Node) or from `src/app/core/constants.js` (Python), and
+  `tests/static-app.test.js` fails if a version literal reappears on a version-check line, so the next bump cannot
+  be half-applied.
+- **Blocks:** nothing.
 
 ## DP-31 — Phrase bank expansion versus the no-new-headwords rule (CONFIRMED BY OWNER, 2026-12-03)
 
@@ -441,6 +465,76 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 - **Owner answer basis:** answer 64 (the owner's own deletion rule).
 - **Implementation:** CQ-02 logs every deletion with its source and can revert it. No deletion is made without the log.
 - **Blocks:** nothing beyond CQ-02 execution.
+
+## DP-33 — Focus restoration on in-place redraws (CLOSED for Settings, raised by review of PR #120, 2026-12-14)
+
+- **Finding.** `renderView()` ends by focusing `#content`, which is correct when the learner
+  changes view and wrong when they only flip a control: the element they were holding is
+  replaced and focus jumps to the top of the page. CodeRabbit reported it for the four
+  component switches and the signal dismiss button (`index.html` sites); both are new in this
+  branch and both are fixed.
+- **What is fixed here.** One action, `rerenderKeepingFocus(selector)` in `src/app/app/main.js`:
+  capture the focused control by id, redraw, restore that control; if it is gone (a dismissed
+  row) restore the caller's fallback, else `#content`. The switches name themselves; a dismissal
+  names the row that promoted into its position, or `#signals-heading` (which gained
+  `tabindex="-1"`) when the list empties. Two tests in `tests/study-signals.test.mjs` and one in
+  `tests/settings-view.test.mjs` pin the choice of focus target; the focus *mechanics* are
+  exercised only by the hosted browser matrix, since the Node suites use DOM shims.
+- **What is NOT changed, and why it is a decision.** The same defect exists on the controls that
+  shipped before this branch: `#theme-setting`, `#size-setting`, `#channel-setting`, `#keys-setting`,
+  the unflag buttons and the study-config controls each call `actions.renderShell()` and lose
+  focus. The language control already restores focus (`settings-view.js:136`), which shows the
+  pattern was intended to be general. Converting the rest is a mechanical, low-risk sweep, but it
+  touches interaction paths this PR has no tests for, and PR #120 is already large. **Owner
+  choice: (A) accept a follow-up PR that migrates every in-place settings control to
+  `rerenderKeepingFocus` and adds a keyboard scenario for each to `browser-learning.cjs`; or
+  (B) leave them and record the accessibility defect.** Recommendation: A, before v1.1.0-beta1,
+  because a keyboard learner currently loses their place in Settings on every change.
+- **Resolution (2026-12-14, same branch): option A was taken, and it paid for itself.**
+  `#theme-setting`, `#size-setting`, `#channel-setting`, `#speech-setting`, `#accent-setting`,
+  `#telemetry-setting`, `#telemetry-clear` and the per-row unflag buttons now go through
+  `rerenderKeepingFocus` instead of `renderShell`; the flagged panel heading gained
+  `id="flagged-title" tabindex="-1"` so an emptied list has a landing point. Tests in
+  `tests/settings-view.test.mjs` pin the target of each redraw. The gate now measures the real
+  thing: `tests/a11y-wcag22-gate.cjs` carries a nine-control focus-restoration sweep on a live
+  page, because a DOM shim can only observe which selector a view asked for, never where focus
+  landed. Two defects the sweep exposed are fixed here rather than deferred:
+  `rerenderKeepingFocus` counted `#content` — its own fallback target — as captured focus, so a
+  redraw that began while the page body held focus silently discarded the caller's selector (the
+  accent picker lost focus exactly this way); and the answer-feedback panel, written into an
+  already-bound container, never bound its new Speaker button at all — it rendered a control that
+  did nothing.
+- **Still open, deliberately:** the study-config controls bind through `actions.bindStudyConfig`
+  in the composition root rather than in `settings-view.js`, so their redraw policy is a separate
+  change; and `#language-setting` restores focus by hand (it predates the shared action) instead
+  of through it. Neither is a known defect — the gate's sweep covers both and passes.
+- **Blocks:** nothing in this PR. The "E1 is complete" claim in the roadmap no longer depends on
+  this item for the Settings page.
+
+---
+
+## DP-34 — Pronunciation ("hear the word") is not derived from a supplied answer (OPEN, added 2026-12-14)
+
+- **What was built.** An opt-in Speaker button that reads the English text already on screen —
+  the headword, then its example sentence — with an accent choice (en-GB, en-US, en-AU). Off by
+  default; nothing is downloaded and nothing leaves the device; the two preferences live inside
+  `chuyen-anh.prefs.v1` and travel in the progress backup.
+- **Why it needs a decision.** `OWNER_ANSWERS_RECORD.md` supplies answers 1 and 39–80; none of
+  them asks for audio, and no requirement in `ROADMAP_V1.1.0.md` §15 names pronunciation. The
+  standing owner mandate on this branch (audit, harden, and add at least two independently
+  valuable features) is what authorised it, and a mandate is not an answer: the feature is
+  therefore recorded as unmapped rather than retro-fitted to answer 1.
+- **Why it was chosen anyway.** It is the highest-value language-learning gap the audit found that
+  needs no new vocabulary data (the release is under a no-new-headwords rule, DP-31), no network
+  dependency, and no scheduler evidence (DP-33/E4). It is behind a default-off switch, so
+  withdrawing it costs one preference key.
+- **Owner choice: (A) keep it in v1.1.0 as an unmapped feature; (B) keep it but move it to a
+  v1.2.0 line so v1.1.0 stays strictly answer-mapped; or (C) remove it.** Recommendation: A,
+  because the acceptance evidence already runs in CI on this branch.
+- **Blocks:** nothing in this PR. It blocks the claim "every v1.1.0 feature traces to an owner
+  answer" — that claim is not made in this revision.
+
+---
 
 ---
 
@@ -476,6 +570,175 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 | DP-24 | AGENT | Post-release | E4 | |
 | DP-25 | USER | Decided | — | Telemetry text |
 | DP-26 | AGENT proposal | Proposal only | C1, C6 | School field optional |
+
+
+### DP-35 — the pixel sampler still parses colours on its own (OPEN, AGENT, 2026-12-14)
+
+`tests/helpers/css-color.cjs` is the single colour parser for the gate's style-derived contrast probe
+and is unit-tested. `tests/a11y-rendered-contrast.cjs` keeps its own equivalent parser, written inline
+because its body is serialised into `page.evaluate`. It is correct for the notations the app emits
+today — it is the code that caught the original 4.46:1 failure — but two definitions of "what is a
+colour" is how this incident took three gate runs to diagnose. **Option A:** migrate the sampler (it
+already receives `parseColorSrc` in its evaluate argument) and delete the inline copy, then confirm the
+measured run counts are unchanged with one full gate run. **Option B:** leave it. **Recommendation:** A,
+in the first commit after v1.1.0 ships, and certainly before any theme adds a colour space outside
+`srgb` — that is the change that would make the two disagree. Revisit: a new colour notation in the
+sheet, or a second caller of the sampler.
+
+
+### DP-36 — Pages serves two channels from one site: stable at the root, beta under /preview/ (ACCEPTED, owner, 2026-12-15)
+
+- **Asked by:** the owner, when asked what should happen at merge time for `v1.1.0-beta1`: *"Deploy
+  v1.1.0-beta1 as a preview on GitHub Pages without creating a git tag or GitHub release yet, while
+  keeping the ability to switch between the preview build and v1.0.0 on Pages."*
+- **Decision.** One Pages site, two builds: the site **root** serves the newest published stable
+  (`v1.0.0`, staged byte-for-byte from that tag and blob-verified), and **`/preview/`** serves the
+  prerelease being deployed. Switching happens in Settings → Kênh phiên bản, which names a version per
+  channel and links to the other build by relative path. No tag and no GitHub release is created for
+  `v1.1.0-beta1` by this decision.
+- **Why this shape.** GitHub Pages gives a repository one site, so "keep the ability to switch" can
+  only mean two paths in one artifact. Serving the root from the tag rather than rebuilding it is what
+  makes the stable side trustworthy: `index.html` is generated from `src/`, so the branch cannot
+  reproduce the released bytes, and an approximate root would mean existing learners — whose installed
+  service worker has scope `/` — silently receiving the beta. Relative links (not hostnames) keep the
+  same file correct on a project page, a custom domain, a local `_site`, and `file://`.
+- **What it costs, stated plainly.**
+  - The **stable root predates this feature**, so the switch is one-directional: preview → stable is a
+    link in Settings; stable → preview is a URL in these docs and the release notes. It resolves itself
+    at the next stable release, which will carry the row.
+  - **CacheStorage is keyed by origin, not by directory**, so two builds on one site would have
+    shared one offline cache namespace: the service worker's activate sweep deleted every
+    `chuyen-anh-offline-*` cache except its own, which meant opening the beta link destroyed a
+    stable learner's offline copy of the page (and the next stable deploy would have destroyed the
+    preview's). `service-worker.js` now derives a channel segment from its own registration scope
+    (`root-` at the site root, `preview-` under `/preview/`) and each worker sweeps only what it
+    owns; the root also keeps retiring the pre-DP-36 names, so no 15 MB cache is orphaned.
+    `scripts/validate_release_channels.py` fails the build if the worker stops naming the preview
+    directory, because a silent drift there re-opens exactly this hazard, and
+    `tests/service-worker.test.cjs` asserts neither channel can delete the other's cache.
+    The one direction this cannot fix is the **already published `v1.0.0` worker**, which predates
+    the segment: if it activates while a preview exists it can still delete the preview's cache.
+    That costs a re-download and self-heals on the next preview deploy; it cannot reach the stable
+    cache, which was the dangerous direction.
+  - Both builds share one origin, so they share the progress store. The preview build writes keys the
+    stable build has never seen; `src/app/storage/learner-data.js` treats an absent key as normal
+    (v1.1.0-dev1 note at line ~179), and the storage-inventory suite covers reading a newer payload,
+    but a learner who moves to the beta and back is relying on that tolerance, which is **not** verified
+    by a real round-trip in a browser.
+  - The deploy site is now 8 files instead of 4, and the root's bytes depend on a GitHub API query. The
+    script fails closed when that query fails, and `tests/test_stage_pages_site.py` pins it.
+- **Rejected options.** Publishing the beta over the root (destroys the stable site for returning
+  users); a second Pages environment (not available for project pages); fetching the release list at
+  runtime (breaks the app's offline, no-network invariant).
+- **Revisit when** `v1.1.0` is released as stable: the root then serves it, `/preview/` should stop
+  being published or be repointed at the next prerelease, and `LATEST_STABLE_VERSION` must be bumped in
+  the same commit (CI's `--against-github` step fails if it is not).
+
+### DP-37 — What the exam practice clock may and may not claim (AGENT, decided 2026-12-15)
+
+- **Raised by:** closing **DEF-02** / **EX-08** (owner answer 61: *"…và có thể chỉnh"* — timer
+  authentic by default, custom duration, timer off, pause/resume, auto-submit, per-section remaining
+  time). The model existed (`exam/attempts.js`) with no call site; wiring it forced four questions the
+  owner's answer does not settle, and a feature that shows a learner a **deadline** cannot leave those
+  questions implicit.
+- **Decisions, and the reason each was taken this way.**
+  1. **The default duration is derived, and says so.** `examAuthenticMinutes(items)` = 60 s per scorable
+     item of that paper, clamped to the 1–360 minute range `createExamAttempt` already enforced. The
+     archive stores no verified official duration for any of the 106 papers, so a field named
+     "authentic" can only mean "derived from this paper's own length"; presenting a derived number as an
+     official one would be a false claim about the source data. The setup hint states the derivation and
+     the words *KHÔNG phải thời lượng thi chính thức*.
+  2. **Section budgets are derived pacing, not official section timing.**
+     `examSectionBudgets` splits the chosen duration proportionally across the sections present in the
+     paper (remainder to the largest section, so the parts always sum to exactly the whole) and the bar
+     labels it *Mức thời gian phần · Section pacing*. Answer 61 asked for remaining time per section; it
+     did not authorise inventing official section lengths.
+  3. **The ticking readout is silent; the events are spoken.** `#exam-clock` is `role="timer"` with
+     `aria-live="off"`; `#exam-clock-status` (`role="status"`, polite) carries one announcement per
+     event: paused, resumed, two minutes, thirty seconds, auto-submitted. WCAG 4.1.3 requires status
+     messages, and a once-per-second live region is not a status message — it is a screen reader reading
+     numbers continuously over the question the learner is trying to read. This is the same trade DP-33
+     settled for in-place redraws: keep the visual state, announce only what changed meaning.
+  4. **Hidden still means expired.** `mode: 'off'` hides the number but keeps the deadline and the
+     auto-submit, because answer 61 explicitly requires auto-submit to work *with the timer off*.
+     Pausing, by contrast, does stop the deadline — pausing is a deliberate act by the learner, while
+     hiding the clock is a preference about seeing the number.
+- **How the deadline is tested, and why not with an emulated clock.** `tests/browser-exam-clock.cjs`
+  reaches the deadline by offsetting the page's own `Date.now` from inside the page and letting the
+  browser's real `setInterval` fire, not by `playwright`'s `clock.install()`. Installed after navigation
+  it did not adopt already-scheduled timers consistently — green on webkit, red on chromium and firefox —
+  and a suite whose verdict tracks the engine is measuring its harness instead of the feature. The
+  remaining requirement is therefore stronger: if the shipped page ever stops scheduling the interval on
+  its own, these checks fail.
+- **Boundary rule the code must keep.** Out-of-range or non-integer durations are **refused with a
+  message**, never clamped silently: a clamped deadline would differ from the one the learner chose, and
+  an exam that submits earlier than it was told to is a correctness bug, not a UI nicety. The same rule
+  already applied inside `createExamAttempt`; the view now enforces it before an attempt is created.
+- **One clock model, not two.** `examClockState` had a second copy of itself in `exam/attempts.js`.
+  The build concatenates every module into one scope, so two functions with the same name is not a
+  style problem but a broken build; the duplicate was deleted and the surviving model now normalises
+  both shapes (a live clock with pause fields, and a stored attempt record with `timerMode`). The stored
+  record path is pinned field-by-field in `tests/static-app.test.js` and by a dedicated case in
+  `tests/exam-clock.test.mjs`, so the merge cannot quietly change what history shows.
+- **Consequence for the document set.** `tests/static-app.test.js` contained two pins asserting that the
+  exam view had **no** timer markup — those pins recorded DEF-02 as a known gap. They are now inverted to
+  require the clock and to forbid a per-second live region. That inversion is deliberate: the pins were
+  honest statements of an unimplemented feature, and leaving them in place would forbid the feature the
+  owner asked for.
+- **Status.** Agent-decided, recorded for owner review. If the owner wants an **official** per-paper
+  duration instead of a derived one, the data has to be supplied and verified first; the field is
+  already separate from the scoring path, so adding it changes only `examAuthenticMinutes`.
+
+
+### DP-38 — What the archive interns, and what a damaged block must do (AGENT, decided 2026-12-16)
+
+- **Raised by:** the payload audit in `AGENTS_LOG.md` item 13. The single-file PWA was shipping a
+  10,849,195-byte `#exam-data` block whose largest components were not information but **repetition**:
+  2,896 distinct `reasoning` strings occupying 0.623 MB of repeats, 709 distinct `limitations` lists
+  occupying 1.071 MB, and three status enums restating 3–7 values across 0.46 MB. The owner's standing
+  mandate is valuable feature work; a 15.4 MB first download on a Vietnamese mobile connection is the
+  kind of cost a learner pays for every cold start, so this was treated as a product defect rather than
+  an optimisation exercise.
+- **Decisions, and the reason each was taken this way.**
+  1. **Intern; do not chunk-load.** A lazy archive would break the invariants this branch already claims:
+     offline-first single-file delivery, and DP-36's two channels that each *are* one file. Splitting
+     `#exam-data` into network fetches would trade a solved problem for the service-worker cache
+     versioning that DEF-04/DP-36 spent rounds stabilising. Repetition is the cost here, so removing
+     repetition is the fix — 15.7 % off the block with no new failure mode.
+  2. **Only low-entropy fields are interned.** `markdown` (106 unique transcripts, 4.350 MB) and the
+     per-entry `sources` lists (5,721 distinct values, 1.362 MB) stay verbatim: interning unique text
+     builds a string table as large as what it replaced, and the table would then have to be parsed
+     *and* dereferenced for nothing. A field earns a slot only if it repeats; this is why the encoder
+     interns values rather than field names.
+  3. **A damaged envelope is refused, never repaired.** Any reference that is not a negative integer
+     inside the table throws `Dữ liệu kho đề không phải JSON hợp lệ.` — including a float, a positive
+     integer and an out-of-range slot. The alternative, "pass the unexpected number through", is
+     strictly worse than a crash: `confidence: 3` or `reasoning: -1.5` would land in prose fields the
+     scorer treats as answer data, and the learner would receive a confident grade derived from a wrong
+     key. Failing closed makes the failure visible and unmissable.
+  4. **A plain array still loads.** `#exam-catalogue` is a plain array, the hostile-input browser suites
+     write plain arrays, and a page cached by the service worker before interning existed is still a
+     plain array. Rejecting that shape would mean every offline client installed before this upgrade
+     loses the exam tab. The pass-through is therefore scoped to *arrays*, not to "anything I do not
+     recognise" — see `AGENTS_LOG.md` item 14 for the near-miss this distinction caught.
+  5. **Two decoders, pinned to each other.** The runtime decoder is `expandExamPayload` in
+     `src/app/exam/archive.js`; `scripts/exams/exam_block.mjs` is the copy the independent audits use,
+     because an audit that imports the implementation it audits proves nothing. `tests/exam-archive-interning.test.mjs`
+     compares them value-for-value on the shipped page and refusal-for-refusal across thirteen damaged
+     envelopes, so the deliberate duplication cannot drift.
+- **Invariant the change had to preserve.** `contentSha256` is computed from the transcript, and
+  `paperKey` derives from it; the deep-equal comparison against the pre-interning build proves the whole
+  `contentSha256` list is unchanged, so no learner's history, note or score is orphaned by the upgrade.
+- **What is claimed, and what is not.** These are **file bytes**, not transfer bytes: Pages serves a
+  compressed response and the strings interning removes were the most compressible part of the file, so
+  the download saving is smaller than 1.7 MB. The measured runtime effect, from the alternating A/B
+  artifacts bound to this build (`docs/perf/PERF_AB_*PHASE_A.json`, baseline = `df49974`):
+  *page boot* (extract the three data blocks, parse them, boot the app) **184.99 -> 167.78 ms median,
+  -9.3 %**, 31 samples per side, and the 95 % intervals do not overlap, so the decrease is measurable at
+  this sample size; *exam open* (parse the archive block, then run the build's own loader — i.e. the cost
+  of `expandExamPayload`) **59.62 -> 59.37 ms, -0.42 %**, intervals overlap, so the decode step costs
+  nothing that this host can resolve; *node module parse* **44.44 -> 44.44 ms, 0 %**, unchanged, exactly as
+  expected, because interning moved data and not code. `PERF-01` records these figures.
 
 ---
 

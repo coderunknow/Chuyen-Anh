@@ -70,17 +70,3 @@ export function updateExamAttempt(attempts, id, changes, now = Date.now()) {
   });
 }
 
-export function examClockState(attempt, now = Date.now()) {
-  const elapsed = Math.max(0, Math.floor((now - attempt.startedAt) / 1000));
-  const countdown = attempt.timerMode === 'countdown';
-  const remaining = countdown ? Math.max(0, attempt.durationSeconds - elapsed) : null;
-  const displayed = countdown ? remaining : elapsed;
-  const hours = Math.floor(displayed / 3600);
-  const minutes = Math.floor((displayed % 3600) / 60);
-  const seconds = displayed % 60;
-  const label = hours > 0
-    ? `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-    : `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-  return { elapsed, remaining, label, expired: countdown && remaining === 0 };
-}
-

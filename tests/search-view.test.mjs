@@ -29,6 +29,48 @@ const { createSearchView } = await import(url('app/search-view.js'));
 const { highlightMatch } = await import(url('core/state-and-storage.js'));
 const { CEFR_SELECTION_VERSION } = await import(url('domain/cefr.js'));
 
+// ------------------------------------------------------- pronunciation ("hear the word")
+
+test('pronunciation: the row button is absent while the switch is off', () => {
+  const w = world();
+  w.draw();
+  w.field().value = 'abandon';
+  w.field().dispatch('input');
+  assert.equal(resultsHtml(w.container).includes('data-speak'), false,
+    'a control that cannot make a sound must not be offered');
+  assert.deepEqual(w.calls.binds.length, 0, 'nothing to bind, so the speech controller is not called');
+});
+
+test('pronunciation: each visible row gets a button that names the word it speaks', () => {
+  const w = world({ prefs: { speech: true } });
+  w.draw();
+  w.calls.binds.length = 0;
+  w.field().value = 'a';
+  w.field().dispatch('input');
+  const html = resultsHtml(w.container);
+  const labels = [...html.matchAll(/data-speak-text="([^"]*)"[^>]*aria-label="([^"]*)"/g)].map(m => m[2]);
+  assert.ok(labels.length >= 3, `rows carry labels, got ${labels.length}`);
+  assert.ok(labels.some(label => label.startsWith('Nghe phát âm: ')), 'the label states what will be read out');
+  assert.ok(html.includes('class="icon"'), 'the speaker icon is drawn from the shared icon set');
+  assert.equal(w.calls.binds.length, 1, 'one draw of the results binds the speech controller once');
+});
+
+test('pronunciation: a hostile headword cannot escape the label or the speak payload', () => {
+  const hostile = '<img id="speak-hostile" src=x onerror=alert(1)>';
+  const w = world({ vocabulary: [ENTRY('9', hostile, 'noun', 'x', 'A1')], prefs: { speech: true } });
+  w.draw();
+  w.field().value = 'src';
+  w.field().dispatch('input');
+  const html = resultsHtml(w.container);
+  assert.equal(html.includes('id="speak-hostile"'), false, 'the word is an attribute value, never markup');
+  const button = html.match(/<button[^>]*data-speak-text="([^"]*)"[^>]*>/);
+  assert.ok(button, 'the button is still drawn for a hostile word');
+  assert.ok(!button[1].includes('<img') || button[1].includes('&lt;'), 'the payload stays escaped');
+  const resolve = w.calls.resolve;
+  const payload = resolve({ dataset: { speakText: hostile, speakExample: '' } });
+  assert.deepEqual(payload, { word: hostile }, 'a search row speaks its headword and nothing else; escaping is the markup layer\'s job');
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // Fake DOM.
 const ENTITY = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
@@ -100,12 +142,12 @@ const VOCAB = [
 ];
 const PROGRESS = { 1: rec('1', 'weak'), 3: rec('3', 'learning'), 4: rec('4', 'review', 4102444800000), 5: rec('5', 'mastered', 4102444800000) };
 
-function world({ vocabulary = VOCAB, language = 'vi', meanings = 'show', narrow = false, favorites = [], archived = [], levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'], progress = PROGRESS } = {}) {
+function world({ vocabulary = VOCAB, language = 'vi', meanings = 'show', narrow = false, favorites = [], archived = [], levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'], progress = PROGRESS, prefs: extraPrefs = {} } = {}) {
   const calls = { telemetry: [], toggles: [], saves: [] };
   const live = {
     progress: { ...progress },
     favorites: new Set(favorites),
-    prefs: { lookupCefrNarrow: narrow },
+    prefs: { lookupCefrNarrow: narrow, ...extraPrefs },
     language,
     presentation: { meanings, interface: 'classic' },
     cefrSelection: { version: CEFR_SELECTION_VERSION, levels, unclassified: false }
@@ -118,8 +160,11 @@ function world({ vocabulary = VOCAB, language = 'vi', meanings = 'show', narrow 
       calls.toggles.push([id, rerender]);
       if (live.favorites.has(id)) live.favorites.delete(id); else live.favorites.add(id);
     },
-    savePrefs: prefs => calls.saves.push(JSON.parse(JSON.stringify(prefs)))
+    savePrefs: prefs => calls.saves.push(JSON.parse(JSON.stringify(prefs))),
+    speak: payload => calls.speak.push(payload),
+    bindSpeech: (container, resolve) => { calls.binds.push(container); return calls.resolve = resolve; }
   };
+  calls.speak = []; calls.binds = [];
   const view = createSearchView({ live, data, actions });
   const container = makeEl({});
   const field = () => container.querySelector('#search-field');
@@ -261,7 +306,8 @@ test('a favourite toggle calls the transition, keeps the same cached index, and 
   assert.equal(w.live.favorites.has('2'), true);
   assert.equal(w.view.currentSearchIndex(), before, 'the cached index is the same array after the toggle');
   assert.equal(before.find(item => item.entry.id === '2').favorite, true, 'and its favourite flag is updated in place');
-  assert.match(resultsHtml(w.container), /data-fav="2" aria-label="[^"]*" aria-pressed="true"/, 'the star is redrawn as pressed');
+  assert.match(resultsHtml(w.container), /data-fav="2" aria-pressed="true"><span aria-hidden="true">★<\/span><span class="visually-hidden">Bỏ yêu thích: meticulous<\/span>/,
+    'the star is redrawn as pressed, and its name is text rather than an aria-label over a glyph');
 });
 
 test('narrowing to CEFR levels writes the preference, filters the results, and unchecking restores them', () => {
@@ -288,6 +334,28 @@ test('hidden meanings remove the gloss column; shown meanings keep it', () => {
   const shown = world({ meanings: 'show' });
   shown.draw();
   assert.match(resultsHtml(shown.container), /vocab-meaning/);
+});
+
+test('the favourite toggle carries its name as text, not only as aria-label', () => {
+  // axe reports `label-content-name-mismatch` — "unable to determine if the visible text is part
+  // of the accessible name" — for a button whose only visible content is a ★ glyph under an
+  // aria-label. The learn card and the live toggle in session-flow already avoid it with an
+  // aria-hidden glyph plus a visually-hidden name; the row markup did not, and the WCAG gate only
+  // found it once a state rendered search results with the speaker button. Pinned here because
+  // nothing else in the suite renders a result row into axe's view.
+  const w = world({ favorites: ['2'] });
+  w.draw();
+  const html = resultsHtml(w.container);
+  assert.match(html, /<button class="fav active" data-fav="2" aria-pressed="true"><span aria-hidden="true">★<\/span><span class="visually-hidden">Bỏ yêu thích: meticulous<\/span><\/button>/,
+    'the star is decorative and the name is real text');
+  assert.doesNotMatch(html, /data-fav="[^"]*" aria-label=/, 'no aria-label over glyph-only content');
+  const off = world();
+  off.draw();
+  assert.match(resultsHtml(off.container), /aria-pressed="false"><span aria-hidden="true">☆<\/span><span class="visually-hidden">Thêm yêu thích: adversity<\/span>/,
+    'an unfavourited row names the action it performs');
+  const english = world({ language: 'en', favorites: ['1'] });
+  english.draw();
+  assert.match(resultsHtml(english.container), /visually-hidden">Remove from favorites: adversity<\/span>/, 'the row name follows the interface language');
 });
 
 test('a query containing markup is escaped and never becomes an element', () => {

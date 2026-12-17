@@ -75,8 +75,14 @@ test('PWA manifest and worker are scoped, versioned, and preserve the previous c
   // literal here (as this test did) turned every release into a test edit and let the shipped
   // value drift to `v1.1.0-dev1` while the page reported `v1.0.0`; the name is read from the
   // worker and compared against the app version instead, which is the actual rule.
-  assert.match(worker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}\$\{APP_VERSION\}`;/,
-    'the offline cache name is derived from a declared version, never hand-typed');
+  // A channel segment sits between the two: CacheStorage is keyed by origin, and a Pages site can
+  // now hold the stable build at the root and a preview at /preview/ at once (DP-36). Without the
+  // segment, activating either worker deletes the other's offline cache. The construction is still
+  // derived from the two declarations and never hand-typed.
+  assert.match(worker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}\$\{channelToken\}\$\{APP_VERSION\}`;/,
+    'the offline cache name is derived from the declared channel and version, never hand-typed');
+  assert.match(worker, /const channelToken = [^;]*CHANNELS\.root[^;]*CHANNELS\.preview/,
+    'the channel segment comes from the worker scope, so two builds on one origin cannot share a name');
   const workerVersion = worker.match(/const APP_VERSION = '([^']+)';/)?.[1];
   const appVersion = app.match(/^\s*export const APP_VERSION = '([^']+)';$/m)?.[1];
   assert.ok(workerVersion, 'service-worker.js declares APP_VERSION');

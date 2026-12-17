@@ -157,13 +157,22 @@ const MOVED_TO_CONTROLLERS = [
 // responsibilities move out, and it may grow only together with a reviewed change to this file.
 const CREATE_APP_FUNCTIONS = [
   'reloadLearnerStores', 'renderLearn', 'renderFlashcard', 'meaningsHidden', 'passiveGloss', 'passiveGlossSegment',
-  'redrawPreservingInput', 'setMeanings', 'applyInterface', 'setInterface', 'persist', 'updateStreak', 'toast',
+  'redrawPreservingInput', 'rerenderKeepingFocus', 'setMeanings', 'applyInterface', 'setInterface', 'persist', 'updateStreak', 'toast',
   'applyTheme', 'noteProgressChange', 'poolStats', 'stats', 'studyPoolIds', 'studyStats', 'wordsOnlyStudy', 'renderShell',
   'meaningSwitchMarkup', 'renderView', 'cefrEmptyMessage', 'studyConfigMarkup', 'prioritySummaryMarkup',
   'bindStudyConfig', 'setStudyScope', 'toggleFlagged', 'toggleFavorite', 'renderDashboard', 'renderSearch',
   'phraseCefrEmptyMessage', 'startPhrasePractice', 'currentPhrase', 'answerPhrase', 'nextPhrase', 'renderPhrases',
-  'renderPhrasePractice', 'renderSettings'
+  'renderPhrasePractice', 'renderSettings', 'readStored'
 ];
+
+// `rerenderKeepingFocus` was added with PR #120 rather than moved into a controller: like
+// the `redrawPreservingInput` beside it, it is a redraw policy over `renderShell` and the
+// app root, and a controller would have to be handed both to do the same job.
+//
+// `readStored` was added on the same PR with the settings-propagation fix: a preference write that the
+// store refused (quota, no storage, or a cross-tab conflict) has to be reconciled against what the store
+// actually holds, and only `createApp` has the live `storage` and the preference key in scope together. It
+// reads; it never writes, so it cannot be mistaken for a persistence path.
 
 function declaredFunctions(source) {
   return [...source.matchAll(/^  (?:async )?function ([A-Za-z_$][\w$]*)\(/gm)].map(match => match[1]);
@@ -182,6 +191,22 @@ test('createApp declares exactly the reviewed set of functions (ratchet)', () =>
   const gone = CREATE_APP_FUNCTIONS.filter(name => !declared.includes(name));
   assert.deepEqual(extra, [], 'a new nested function in createApp: move it into a controller, or add it to the list with a reason');
   assert.deepEqual(gone, [], 'a listed function no longer exists: remove it from CREATE_APP_FUNCTIONS');
+});
+
+test('the focus policy distinguishes the control the learner used from the app body', () => {
+  // `#content` is both the fallback target of a redraw and, in practice, what holds focus when
+  // a control was activated programmatically. If the policy counted it as the focused control,
+  // every caller's `selector` argument would be silently ignored — the accent picker lost focus
+  // exactly this way, and the DOM-shim tests could not see it because they only observe the
+  // selector a view passes. The rule is asserted on the source because the behaviour needs a
+  // real document; tests/browser-speech.cjs covers it in the browser.
+  const start = main.indexOf('function rerenderKeepingFocus(');
+  assert.ok(start > 0, 'the focus policy exists');
+  const body = main.slice(start, main.indexOf('\n  }', start));
+  assert.match(body, /active\.id !== 'content'/, 'the fallback container must never count as captured focus');
+  assert.ok(body.indexOf("active.id !== 'content'") < body.indexOf('renderShell();'),
+    'the capture has to happen before the redraw destroys the node');
+  assert.deepEqual([...body.matchAll(/\.focus\(/g)].length, 2, 'restores, and falls back once');
 });
 
 test('createApp creates each controller once, and the flow and telemetry are created nowhere else', () => {

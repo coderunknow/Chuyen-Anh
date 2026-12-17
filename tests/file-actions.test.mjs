@@ -217,6 +217,96 @@ test('import backup: a full backup restores the hard-word list and the badges as
   assert.deepEqual(lastToast(h.log), { message: 'Đã khôi phục tiến độ từ bản sao lưu.', type: 'success' });
 });
 
+// --- the backup preview gate (src/app/storage/backup-preview.js) -------------------------------
+// Importing a backup overwrites everything the learner has. These four tests are the difference between
+// "the file was valid" and "the learner meant this": the prompt carries both sides' numbers, declining
+// leaves the device byte-identical, and an empty device is not interrupted at all.
+const studiedDevice = (overrides = {}) => ({
+  1: { ...createInitialProgress('1', 1700000000000), state: 'learning', correctCount: 40, wrongCount: 9, ...overrides },
+  2: { ...createInitialProgress('2', 1700000000000), state: 'mastered', correctCount: 25, wrongCount: 0 },
+});
+
+test('backup import: a device with studied work is shown both sides before anything is overwritten', async () => {
+  const h = makeHarness({ confirmAnswer: false });
+  h.values.progress = studiedDevice();
+  const before = { ...snapshot(h.storage.map) };
+  const event = eventWith(fileOf(backupText()));
+  await h.controller.importFile(event);
+
+  assert.equal(h.log.confirms.length, 1, 'the learner was asked');
+  const message = h.log.confirms[0];
+  assert.match(message, /2 từ đã học sẽ bị thay thế/, 'this device\'s loss is stated: ' + message);
+  assert.match(message, /1 từ đã học/, 'the file\'s contents are stated too: ' + message);
+  assert.match(message, /Tiếp tục\?$/, 'and it is a question');
+
+  // Declining must be a true no-op, not a partial apply.
+  assert.deepEqual(snapshot(h.storage.map), before, 'no stored value changed');
+  assert.deepEqual([...h.values.flagged], [], 'nothing else in memory moved either');
+  assert.equal(h.log.clearedSessions, 0, 'the running session was not touched');
+  assert.equal(h.log.reloads, 0, 'no reload was needed, because nothing was written');
+  assert.equal(h.log.renders, 0);
+  assert.deepEqual(lastToast(h.log), { message: 'Đã hủy nhập — không có gì thay đổi.', type: 'info' });
+  assert.equal(event.target.value, '', 'the file input is cleared so the same file can be picked again');
+  assert.equal(h.values.progress.correctCount, undefined);
+  assert.equal(h.values.progress[1].correctCount, 40, 'the device keeps the work the file would have replaced');
+});
+
+test('backup import: confirming the preview lets the import through unchanged', async () => {
+  const h = makeHarness({ confirmAnswer: true });
+  h.values.progress = studiedDevice();
+  await h.controller.importFile(eventWith(fileOf(backupText())));
+  assert.equal(h.log.confirms.length, 1);
+  assert.equal(h.log.clearedSessions, 1, 'the accepted import does what it always did');
+  assert.equal(h.values.progress[1].correctCount, 3, 'the backup\'s progress landed');
+  // The file names no study config, flags or badges, so this is the "kept what the device had" variant of
+  // the success toast — proof the accepted import still runs the same path it ran before the gate existed.
+  assert.match(lastToast(h.log).message, /^Đã khôi phục tiến độ từ bản sao lưu/, lastToast(h.log).message);
+  assert.equal(lastToast(h.log).type, 'success');
+});
+
+test('backup import: a phrase-only device is asked, because the commit replaces phrase practice too', async () => {
+  // The hole this closes: the local loss check walked `state.progress` alone, so a learner who had only ever
+  // practised phrases saw no prompt, and the message told them "nothing will be lost" before deleting that
+  // practice. The commit below the gate writes progress, favourites, history, flags, badges AND phrases.
+  const h = makeHarness({ confirmAnswer: false });
+  h.values.progress = ensureProgress({}, VOCAB);            // no word has been studied on this device
+  h.values.phraseProgress = { P001: { attempts: 6, correct: 4, wrong: 2, lastPracticed: 1700000000000 } };
+  const before = { ...snapshot(h.storage.map) };
+
+  await h.controller.importFile(eventWith(fileOf(backupText({
+    phrases: { P001: { attempts: 2, correct: 1, wrong: 1, lastPracticed: 1700000000000 } },
+  }))));
+
+  assert.equal(h.log.confirms.length, 1, 'the phrase work counts as something to lose');
+  const message = h.log.confirms[0];
+  assert.match(message, /1 cụm từ sẽ bị thay thế/, 'the sentence names the phrase store, not only words: ' + message);
+  assert.ok(!/không mất gì/.test(message), `the message cannot promise nothing is lost: ${message}`);
+
+  // Declining is still a true no-op.
+  assert.deepEqual(snapshot(h.storage.map), before, 'no stored value changed');
+  assert.equal(h.values.phraseProgress.P001.attempts, 6, 'the local phrase record survived the declined import');
+  assert.equal(h.log.clearedSessions, 0);
+  assert.deepEqual(lastToast(h.log), { message: 'Đã hủy nhập — không có gì thay đổi.', type: 'info' });
+});
+
+test('backup import: an empty device is not interrupted', async () => {
+  // The prompt is about loss. Asking on a fresh device, where there is nothing to lose, is the kind of
+  // friction that trains people to click through the prompt that matters.
+  const h = makeHarness({ confirmAnswer: false });
+  await h.controller.importFile(eventWith(fileOf(backupText())));
+  assert.equal(h.log.confirms.length, 0, 'no question was asked');
+  assert.equal(h.values.progress[1].correctCount, 3, 'and the import ran anyway');
+});
+
+test('backup import: ids the current deck does not know are warned about before committing', async () => {
+  const h = makeHarness({ confirmAnswer: false });
+  const foreign = JSON.parse(backupText());
+  foreign.progress.ghost = { ...createInitialProgress('ghost', 1700000000000), state: 'learning', correctCount: 5 };
+  await h.controller.importFile(eventWith(fileOf(JSON.stringify(foreign))));
+  assert.equal(h.log.confirms.length, 1, 'a deck mismatch is a question even on an empty device');
+  assert.match(h.log.confirms[0], /1 mã không có trong bộ từ hiện tại sẽ bị bỏ qua/);
+});
+
 test('import device settings: a valid file applies theme and language to storage and memory, then refreshes the page', async () => {
   const h = makeHarness();
   assert.notEqual(h.values.theme, 'dark', 'precondition: the device starts on another theme');
@@ -398,12 +488,17 @@ test('reset: a declined confirmation changes nothing and writes nothing', () => 
 // ---------------------------------------------------------------------------------------------------------------
 // Regression: importFile merges the imported preferences over DEFAULT_PREFS. The module used that name without
 // importing it (a ReferenceError in the module source, hidden by the single-file build). It is now imported.
-test('regression: a backup with partial prefs is merged over DEFAULT_PREFS, with no global name needed', async () => {
+test('regression: a backup with partial prefs is completed from DEFAULT_PREFS, with no global name needed', async () => {
   const h = makeHarness();
-  await h.controller.importFile(eventWith(fileOf(backupText({ prefs: { theme: 'dark' } }))));
+  await h.controller.importFile(eventWith(fileOf(backupText({ prefs: { theme: 'dark', sessionSize: 10 } }))));
   assert.equal(lastToast(h.log).type, 'success');
-  assert.equal(h.values.prefs.theme, 'dark', 'the imported value wins');
-  assert.equal(h.values.prefs.sessionSize, DEFAULT_PREFS.sessionSize, 'a missing preference takes its default');
+  assert.equal(h.values.prefs.sessionSize, 10, 'a known preference keeps the imported value');
+  assert.equal(h.values.prefs.keyboardShortcuts, DEFAULT_PREFS.keyboardShortcuts, 'a missing preference takes its default');
+  // The whitelist, not the spread: `{ ...DEFAULT_PREFS, ...prefs }` used to carry any
+  // key a backup named into the profile store, where it was written back on every
+  // save and never read. A key this version does not know is dropped at the boundary.
+  assert.equal(Object.hasOwn(h.values.prefs, 'theme'), false, 'an unknown key is not persisted');
+  assert.deepEqual(Object.keys(h.values.prefs).sort(), Object.keys(DEFAULT_PREFS).sort());
 });
 
 test('regression: file-actions.js imports DEFAULT_PREFS from its owning module', async () => {

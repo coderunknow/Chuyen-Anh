@@ -16,7 +16,7 @@
 
 ## 2. Store inventory
 
-Every persistent key is version-suffixed `.v1`. Classes: `v1-contract` (progress-backup contract block), `v1-optional` (optional progress-backup block), `device-settings` (per-device UI state, separate export), `exam-local` (exam result/attempt stores), `telemetry-local` (opt-in diagnostics log and its consent flag). `Exported in v1 backup` describes what `exportProgressBundle` writes (`always` = real values every time; `optional` = block may be absent or carry "no opinion"; `no` = never in the progress backup). `Cross-tab sync` is membership in `SYNCED_STORAGE_KEYS` (a `storage` event refreshes those keys only).
+Every persistent key is version-suffixed `.v1`. Classes: `v1-contract` (progress-backup contract block), `v1-optional` (optional progress-backup block), `device-settings` (per-device UI state, separate export), `exam-local` (exam result/attempt stores), `telemetry-local` (opt-in diagnostics log and its consent flag), `display-local` (v1.1.0 dismissed learning-signal rows: pure presentation state for one device). `Exported in v1 backup` describes what `exportProgressBundle` writes (`always` = real values every time; `optional` = block may be absent or carry "no opinion"; `no` = never in the progress backup). `Cross-tab sync` is membership in `SYNCED_STORAGE_KEYS` (a `storage` event refreshes those keys only).
 
 <!-- inventory:start -->
 | Key | Defined by | Store class | Exported in v1 backup | Cross-tab sync |
@@ -38,7 +38,25 @@ Every persistent key is version-suffixed `.v1`. Classes: `v1-contract` (progress
 | `chuyen-anh.exam-history.v1` | `EXAM_HISTORY_KEY` | exam-local | no | no |
 | `chuyen-anh.telemetry.v1` | `TELEMETRY_LOG_KEY` | telemetry-local | no | no |
 | `chuyen-anh.telemetry-consent.v1` | `TELEMETRY_CONSENT_KEY` | telemetry-local | no | no |
+| `chuyen-anh.signals.v1` | `SIGNAL_STORAGE_KEY` | display-local | no | no |
 <!-- inventory:end -->
+
+**`display-local` (`chuyen-anh.signals.v1`, added in v1.1.0-dev1).** The signal panel is opt-in (roadmap §9 E3,
+decision DP-18), and each row can be hidden. A hidden row is remembered under its own key as
+`{ "<kind>:<wordId>": { fingerprint, at } }`, where `fingerprint` is `"<kind>:<evidence value>"`. Two properties
+matter for integrity:
+
+* **Nothing learner-owned is stored.** No progress record, no schedule and no score is derived from this map, and
+  deleting it only makes dismissed hints visible again. It is therefore *not* part of the v1 progress backup and
+  *not* in `SYNCED_STORAGE_KEYS`: a backup cannot restore a display choice from another device, and a second tab
+  keeps its own hidden rows. **No backup schema changed**, so this feature needs no migration and no rollback
+  procedure beyond the ordinary one.
+* **A dismissal cannot outlive its evidence.** Because the value is bound to the numbers that produced the claim,
+  changing those numbers makes the row reappear on its own — there is no "restore dismissed signals" control to
+  build, forget, or break. Corruption or an unreadable value reads as `{}` (nothing dismissed) rather than throwing:
+  a lost display preference must never block the dashboard, and `sanitizeSignalDismissals` drops keys whose kind this
+  version does not know (so a future release's kinds cannot be stored forever by an older build).
+
 
 **Transient key:** `__chuyen-anh.import.probe` — quota-preflight probe written only for the duration of a **staged** commit; **not import-specific**: imports *and* routine learner saves go through `commitStagedWrites`, so any staged save that needs the preflight can write this probe (§6). Settings written directly to storage without staging — the theme toggle (`saveTheme`) among them — never touch the probe. The probe never overwrites an occupied key: it selects the first **unoccupied** name — the base key itself or `.1`–`.7` — and writes there, then removes that scratch key — **best-effort**: if the removal itself fails (the store shrank underneath), app-owned scratch text may remain under the probe name; no pre-existing user value is ever overwritten or restored, and the commit may still succeed in that case (`tests/storage-fault-matrix.test.mjs` pins exactly this fallback — a fault-injected failed probe removal must not fail a fitting commit and must leave no residue outside the probe name). If reading a candidate key fails, the probe refuses and the commit reports not-fits without touching anything.
 
@@ -49,6 +67,18 @@ Every persistent key is version-suffixed `.v1`. Classes: `v1-contract` (progress
 - `readJson(storage, key, fallback)` — `getItem` + `JSON.parse` inside `try/catch`; **any** unreadable value (corrupt JSON, throwing storage) yields `fallback`, never an exception. A corrupted store therefore degrades to defaults for that key only; other keys are untouched.
 - `writeJson(storage, key, value)` — `setItem` inside `try/catch`; returns `false` on quota/security errors instead of throwing, so a failed single-key save (e.g. history append) cannot crash a session. The in-memory state remains authoritative until reload.
 - `memorySafeStorage()` — returns `null` when `localStorage` is unavailable (private mode, blocked storage); all writers null-guard (`if (!storage) return false`), so the app boots and runs session-only rather than failing.
+
+- **Pref fields are whitelisted, and a whitelist is a security boundary.** `sanitizePrefs`
+  (`src/app/storage/learner-data.js`) rebuilds the object from `PREF_TYPES` rather than merging, so a
+  stored or imported key this version does not name cannot enter the profile at all — it is dropped
+  and the next write does not persist it. Each field is validated by its own reader: the booleans
+  (`speech`, the `panel*` switches, `celebrations`) are true only for the value `true`, so a
+  truthy string from a hand-edited file cannot turn a feature on, and `speechAccent` is accepted
+  only if it is one of `SPEECH_ACCENTS` — an unknown accent falls back to `en-GB` instead of being
+  handed to the speech engine as a language tag. Pronunciation therefore adds **no new storage
+  key**: `speech` and `speechAccent` live inside `chuyen-anh.prefs.v1`, which is exported in the v1
+  backup, and the import validator rejects a malformed prefs block as a whole (RT-07) rather than
+  sanitising it into place.
 
 ## 4. Cross-tab synchronization
 

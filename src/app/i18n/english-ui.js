@@ -612,8 +612,20 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Đáp án của bạn khớp một cách diễn đạt khác đã được chấp nhận cho từ này.': 'Your answer matches another accepted wording recorded for this word.',
   'Đã đánh dấu từ khó.': 'Marked as a hard word.',
   'Đã bỏ đánh dấu từ khó.': 'Hard-word mark removed.',
-  'Đã chuyển kênh phiên bản.': 'Version channel switched.',
+  'Đã ghi nhớ kênh bạn theo dõi.': 'Remembered which channel you follow.',
+  'Không có kết quả chính xác — đây là những từ gần giống.': 'No exact match — these words are close in spelling.',
   'Kênh phiên bản': 'Version channel',
+  'Chọn kênh bạn muốn theo. Đây là thông tin: chọn kênh không đổi dữ liệu, không đổi lịch ôn, và không tải gì từ mạng.': 'Pick the channel you want to follow. This is informational: switching changes no data, no review schedule, and downloads nothing.',
+  'đang chạy trên thiết bị này': 'is the build running on this device',
+  'Chuyển về bản ổn định': 'Switch to the stable build',
+  'Chuyển sang bản xem trước': 'Switch to the preview build',
+  'Bạn đã chọn theo dõi một kênh khác với kênh đang chạy.': 'The channel you chose to follow is not the one running now.',
+  'Bạn đang ở bản này rồi.': 'You are already on this build.',
+  'Kênh không hợp lệ.': 'Unknown release channel.',
+  'Bản kia chưa được tải về máy, và bạn đang offline.': 'That build has not been downloaded to this device, and you are offline.',
+  'Hai bản chạy trên cùng một miền nên dùng chung bộ nhớ tiến độ trên thiết bị này.': 'Both builds run on the same origin, so they share the saved progress on this device.',
+  'Bạn đang ở thư mục bản xem trước.': 'You are in the preview directory of the site.',
+  'Bạn đang ở bản gốc của trang.': 'You are on the site root (the stable build).',
   '“Ổn định” là bản phát hành công khai; “Xem trước” là kênh bản dựng sắp tới. Mặc định là ổn định.': '“Stable” is the public release; “Preview” is the upcoming build channel. Default is Stable.',
   'Ổn định': 'Stable',
   'Xem trước': 'Preview',
@@ -625,6 +637,8 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Không có từ phù hợp với bộ lọc hiện tại.': 'No words match the current filter.',
   'Dạng bài đang bật không có dữ liệu phù hợp với các từ đã chọn.': 'The enabled exercises have no usable data for the selected words.',
   'Đã khôi phục tiến độ từ bản sao lưu cũ; cấu hình phiên học và danh sách từ khó trên thiết bị được giữ nguyên.': 'Restored progress from an older backup; this device study configuration and hard-word list were kept.',
+  'Đã hủy nhập — không có gì thay đổi.': 'Import cancelled — nothing was changed.',
+  'Không có kết quả chính xác — đây là những từ gần giống.': 'No exact match — these words are close in spelling.',
   'Đã khôi phục tiến độ từ bản sao lưu.': 'Progress restored from the backup.',
   'Đã xuất bản sao JSON.': 'JSON backup exported.',
   'Đã xóa dữ liệu học.': 'Study data deleted.',
@@ -707,6 +721,13 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Không thể lưu lịch sử luyện đề; hãy tải kết quả JSON trước khi đóng trang.': 'The exam history could not be saved; download the JSON result before closing the page.',
   'Không thể mở kho đề để xem lịch sử.': 'The exam archive could not be opened to view this history.',
   'Đã nhập lịch sử luyện đề hợp lệ.': 'The exam history was imported.',
+  // Exam practice timer (answer 61, DEF-02). Toast copy in the exam area is translated through this
+  // table, so every Vietnamese sentence the clock toasts must have an entry here or the English
+  // interface shows Vietnamese. The expiry message is written bilingual at the call site (the DP-28
+  // rule), so the whole rendered string is the key and maps to its English half.
+  'Không thể tạo phiên luyện đề.': 'The practice session could not be started.',
+  'Phiên mới chưa bắt đầu: chọn lại chế độ bấm giờ rồi bấm Bắt đầu.': 'The practice attempt has not started yet: choose a timer setting and press Start.',
+  'Hết giờ — bài đã nộp tự động. · Time is up — your paper was submitted automatically.': 'Time is up — your paper was submitted automatically.',
   'Cài đặt thiết bị': 'Device settings',
   'Bộ lọc CEFR, giao diện sáng/tối, kiểu hiển thị và ngôn ngữ không nằm trong bản sao tiến độ vì chúng thuộc về từng thiết bị. Tệp riêng này chỉ gồm bốn cài đặt đó. Nhập vào sẽ thay thế cả bốn, không gộp; tệp sai sẽ bị từ chối và cài đặt hiện tại giữ nguyên.': 'The CEFR filter, light/dark theme, display mode and language are not part of the progress backup because they belong to one device. This separate file carries only those four settings. Importing replaces all four rather than merging; an invalid file is refused and the current settings are kept.',
   'Xuất cài đặt thiết bị': 'Export device settings',
@@ -740,6 +761,52 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Đã lưu hiệu chỉnh người học và tính lại kết quả.': 'Your correction was saved and the result recalculated.',
   'Không thể nhập lịch sử đề: X': 'The exam history could not be imported: X',
   'Nhập cài đặt thiết bị thất bại: X': 'Device settings import failed: X',
+  // v1.1.0 E1/E3 — the personalisation switches and the learning-signal panel.
+  // Every string is a whole label or a whole sentence: the walker translates text
+  // nodes, so a half-sentence entry would rewrite vocabulary instead of the UI.
+  'Tín hiệu học tập': 'Learning signals',
+  'Chưa có tín hiệu nào': 'No signals yet',
+  'Cần ít nhất vài lượt chấm để ứng dụng nhận ra một pattern đáng nói tới.': 'A few graded turns are needed before the app can spot a pattern worth mentioning.',
+  'Ẩn gợi ý này': 'Hide this hint',
+  'Mỗi dòng là một con số đã ghi lại, không phải dự đoán. Ẩn chỉ ẩn đúng bằng chứng đó; nếu số liệu thay đổi, gợi ý quay lại.': 'Every line is a number the app recorded, not a prediction. Hiding silences exactly that evidence; if the numbers change, the hint comes back.',
+  'Tùy chọn hiển thị': 'Display options',
+  'Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Bốn chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.': 'Switch each component on or off. Turning one off only hides it: no progress is deleted, no review schedule or score changes. These four switches sit in the settings block of the progress backup, so they travel with you to another device; the hints you hide stay on this device and are not part of the backup.',
+  'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.': 'The app points out words worth returning to, with the recorded numbers behind each one (missed repeatedly, long untouched, marked mastered yet still missed). Off by default; every hint has a Hide button and returns if the numbers change.',
+  'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.': 'Confetti when a badge unlocks or a five-word session is perfect. If the device already requests reduced motion, no animation runs even when this is on.',
+  // v1.1.0 fix — the study-activity panel heading (DP-23 interface completeness).
+  // The panel shipped with the heatmap and never got an entry, so its heading stayed
+  // Vietnamese in the English interface; tests/browser-learning.cjs catches it on the
+  // dashboard walk.
+  'Nhiệt độ học tập': 'Study activity',
+  'Hiệu ứng ăn mừng': 'Celebration effects',
+  'Bản đồ nhiệt học tập': 'Study activity heatmap',
+  'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.': 'The per-day colour grid on the Overview page for recent weeks.',
+  'Điểm kinh nghiệm và cấp độ': 'Experience points and level',
+  'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.':
+    'The XP bar on the Overview page. Turning it off hides the number; points are still awarded and levels still rise.',
+  'Nghe phát âm': 'Pronunciation',
+  'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.':
+    'The Speaker button reads the word or sentence shown on the card and in search results. Off by default; the app never downloads audio — it uses the voices already on your device.',
+  'Giọng đọc': 'Voice accent',
+  'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.':
+    'This device or browser provides no speech engine. Turning the option on will do nothing until a voice is chosen in your system settings.',
+  'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt: khi đọc, ứng dụng gửi từ cần đọc tới dịch vụ đó. Cài một giọng tiếng Anh trong hệ điều hành để mọi nội dung ở lại trên máy.':
+    'The only voice that matches this accent is a browser network voice: reading aloud sends the text to that service. Install an English voice in your system settings to keep everything on this device.',
+  'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.':
+    'No English voice was found on this device. Add an "en" voice in your system settings, or pick a different accent above.',
+  'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.':
+    'The voice list is still loading. If you hear nothing, choose a different voice in your system settings.',
+  'Không thể lưu giọng đọc này.': 'That voice accent could not be saved.',
+  'Máy này không hỗ trợ đọc phát âm.': 'This device cannot read pronunciation aloud.',
+  'Không thể đọc phát âm ngay bây giờ.': 'Pronunciation could not be played right now.',
+  'Danh hiệu': 'Badges',
+  'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.':
+    'The earned and locked badge grid on the Overview page. Turning it off does not remove any badge you have earned.',
+  'Danh sách từ yếu cần cải thiện': 'Weak-word spotlight',
+  'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.': 'The five most-missed words shown on the Overview page.',
+  'Không thể lưu tùy chọn này.': 'Could not save this option.',
+  'Không thể lưu tùy chọn ẩn tín hiệu.': 'Could not save the hidden signal.',
+  'Đang ở mức Thành thạo nhưng đã sai': 'Marked mastered but still missed',
 });
 
 // Store labels a partial reset can name. Scoped to the sentence pattern below, never a global

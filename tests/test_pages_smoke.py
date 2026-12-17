@@ -271,7 +271,13 @@ class ExpectedVersionTests(unittest.TestCase):
         self.assertIn('does not declare exactly one valid APP_VERSION', step)
         self.assertIn('from scripts.app_release_gate import app_version', step,
                       'reuse the deploy gate validator instead of a second regex')
-        self.assertIn('echo "expected=$version" >> "$GITHUB_OUTPUT"', step)
+        # The expectation still comes from the deployed build, mapped through the same rule the deploy
+        # gate uses: an unpublished prerelease means the root keeps stable and the beta is at /preview/.
+        self.assertIn('echo "expected=${root:-$version}" >> "$GITHUB_OUTPUT"', step)
+        self.assertIn('served_versions(sys.argv[1], sys.argv[2])[0]', step)
+        self.assertIn('served_versions(sys.argv[1], sys.argv[2])[1]', step)
+        self.assertNotIn('DEPLOY_HOLD', step.split('# The file is 28 MB')[0].split('id: deployed')[1],
+                         'the marker is not the expectation source for a pull request')
         # The probe must prefer the released-tag override and fall back to it.
         self.assertIn(
             'EXPECTED_VERSION: ${{ steps.expected.outputs.expected || steps.deployed.outputs.expected }}',

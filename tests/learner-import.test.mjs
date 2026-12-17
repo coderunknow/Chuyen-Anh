@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { commitLearnerImport, importSucceeded } from '../src/app/storage/learner-import.js';
-import { DEFAULT_PREFS } from '../src/app/core/state-and-storage.js';
+import { DEFAULT_PREFS, STORAGE_KEYS, createWriteStaging } from '../src/app/core/state-and-storage.js';
 import { STUDY_STORAGE_KEYS } from '../src/app/domain/study-config.js';
 
 // Map-backed storage. `refuse(key)` makes setItem throw for that key (quota-like failure).
@@ -101,3 +101,54 @@ test('importSucceeded requires both persisted and a committed true', () => {
   assert.equal(importSucceeded({ persisted: true, committed: 'rollback-failed' }), false);
   assert.equal(importSucceeded({ persisted: false, committed: true }), false);
 });
+
+// The baseline has to predate the confirmation dialog (src/app/core/state-and-storage.js preload,
+// src/app/storage/learner-import.js prebuiltStaging).
+//
+// Reported on PR #120 as [P1]: `commitLearnerImport()` built its own staging, so the "what was there before
+// I overwrote it?" snapshot was taken AFTER `confirm()` returned. `confirm()` blocks this tab and nothing
+// else — another tab keeps studying while the dialog is open — so that tab's newer value became the baseline,
+// the conflict check compared the import with the data it was about to replace, found no conflict, and the
+// newer work was lost. Preloading the keys before the dialog is what makes the existing 'conflict' result
+// reachable at all.
+
+test('a write from another tab during the confirmation dialog is a conflict, not an overwrite', () => {
+  const storage = fakeStorage({ seed: { 'chuyen-anh.progress.v1': JSON.stringify({ w1: { state: 'learning', correctCount: 3, wrongCount: 1 } }) } });
+  const staging = createWriteStaging(storage);
+  staging.preload([...Object.values(STORAGE_KEYS), 'chuyen-anh.phrases.v1',
+    STUDY_STORAGE_KEYS.study, STUDY_STORAGE_KEYS.flagged, STUDY_STORAGE_KEYS.badges]);
+
+  // The learner is reading the dialog. Meanwhile a second tab records a newer answer.
+  storage.setItem('chuyen-anh.progress.v1', JSON.stringify({ w1: { state: 'mastered', correctCount: 9, wrongCount: 0 } }));
+  const newerValue = storage.getItem('chuyen-anh.progress.v1');
+
+  const outcome = commitLearnerImport(storage, importState(), staging);
+  assert.equal(outcome.committed, 'conflict', 'the pre-dialog baseline makes the concurrent write visible');
+  assert.equal(importSucceeded(outcome), false, 'and the import is reported as not having succeeded');
+  assert.equal(storage.getItem('chuyen-anh.progress.v1'), newerValue,
+    'the other tab\u2019s newer answer survives: nothing was written from this tab\u2019s stale snapshot');
+});
+
+test('without the pre-dialog baseline the same race is invisible', () => {
+  // The contrast that proves the preload is doing the work: staging built at commit time snapshots AFTER the
+  // concurrent write, so the conflict check has nothing to disagree with and the stale import wins.
+  const storage = fakeStorage({ seed: { 'chuyen-anh.progress.v1': JSON.stringify({ w1: { state: 'learning', correctCount: 3, wrongCount: 1 } }) } });
+  storage.setItem('chuyen-anh.progress.v1', JSON.stringify({ w1: { state: 'mastered', correctCount: 9, wrongCount: 0 } }));
+  const outcome = commitLearnerImport(storage, importState());
+  assert.equal(outcome.committed, true, 'the old behaviour: the newer value becomes its own baseline');
+});
+
+function importState() {
+  return {
+    writePhrases: false,
+    phraseProgress: {},
+    studyConfig: { dailyGoal: 20 },
+    flagged: new Set(),
+    seenBadges: new Set(),
+    progress: { w1: { state: 'learning', correctCount: 1, wrongCount: 0 } },
+    prefs: { ...DEFAULT_PREFS },
+    favorites: new Set(),
+    history: [],
+    streak: { current: 0, longest: 0, lastDate: null },
+  };
+}

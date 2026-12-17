@@ -136,7 +136,7 @@ function matchItem(progress, ids = ['w1', 'w2']) {
 
 // Builds a view over a plain state object, the real session controller and recorded actions.
 // `timers` can be replaced to drive the timer deterministically.
-function harness({ session = [], question = null, stats = {}, timers, clock, cefrIds = null } = {}) {
+function harness({ session = [], question = null, stats = {}, timers, clock, cefrIds = null, prefs = null } = {}) {
   const progress = ensureProgress({}, DECK);
   const calls = [];
   const state = {
@@ -157,7 +157,7 @@ function harness({ session = [], question = null, stats = {}, timers, clock, cef
     progress,
     history: [],
     streak: { current: 0, best: 0, lastDay: null },
-    prefs: { ...DEFAULT_PREFS },
+    prefs: prefs ? { ...DEFAULT_PREFS, ...prefs } : { ...DEFAULT_PREFS },
     language: 'vi',
     cefrSelection: { version: 1, levels: ['A1', 'B2', 'C1'], unclassified: false }
   };
@@ -176,7 +176,13 @@ function harness({ session = [], question = null, stats = {}, timers, clock, cef
     startReviewSession(ids, missedExercises) { calls.push(['startReviewSession', ids, missedExercises]); },
     toggleFavorite() { calls.push(['toggleFavorite']); },
     toggleFlagged() { calls.push(['toggleFlagged']); },
-    updateTimerDom() { calls.push(['updateTimerDom']); }
+    updateTimerDom() { calls.push(['updateTimerDom']); },
+    speak: payload => { calls.push(['speak', payload]); return true; },
+    bindSpeech: (container, resolve) => {
+      const buttons = container.querySelectorAll('[data-speak]');
+      for (const button of buttons) button.addEventListener('click', () => calls.push(['speak', resolve(button)]));
+      return buttons.length;
+    }
   };
   // The controller's own actions: a board change re-renders the card through the view.
   let view;
@@ -902,4 +908,65 @@ test('the breakdown says the same in English', () => {
   });
   h.view.renderSummary(h.container);
   assert.match(h.container.text(), /1 of 3 right/);
+});
+
+// ---------------------------------------------------------------- pronunciation ("hear the word")
+
+test('pronunciation: a flashcard prompt is speakable, and the button speaks the word on screen', () => {
+  const h = harness({ prefs: { speech: true } });
+  h.state.session = [turn(byId('w2'), h.progress)];
+  h.state.question = { mode: MODES.FLASHCARD, prompt: 'river', answer: 'dòng sông', options: [] };
+  h.view.renderFlashcard(h.container);
+  const button = h.container.querySelector('[data-speak]');
+  assert.ok(button, 'the switch is on, so the card offers the pronunciation');
+  assert.equal(button.dataset.speakText, 'river', 'it names the text the learner is reading');
+  button.click();
+  const spoken = h.calls.filter(([name]) => name === 'speak');
+  assert.deepEqual(spoken, [['speak', { word: 'river', example: '' }]], 'one click, one request');
+});
+
+test('pronunciation: a recall prompt is Vietnamese, so no English voice is offered for it', () => {
+  // The graded prompt is not always English: recall and spelling show the Vietnamese meaning.
+  // Offering a speaker there would read "dòng sông" with an en-GB voice — a wrong answer to a
+  // question nobody asked — so the button must be absent, not merely silent.
+  const h = harness({ prefs: { speech: true } });
+  h.state.session = [turn(byId('w2'), h.progress)];
+  h.state.question = { mode: MODES.RECALL, prompt: 'dòng sông', answer: 'river', options: [] };
+  h.view.renderFlashcard(h.container);
+  assert.equal(h.container.querySelector('[data-speak]'), null, 'no speaker for a Vietnamese prompt');
+});
+
+test('pronunciation: with the switch off the card carries no speaker and binds nothing', () => {
+  const h = harness();
+  h.state.session = [turn(byId('w2'), h.progress)];
+  h.state.question = { mode: MODES.FLASHCARD, prompt: 'river', answer: 'dòng sông', options: [] };
+  h.view.renderFlashcard(h.container);
+  assert.equal(h.container.querySelector('[data-speak]'), null, 'pronunciation is opt-in');
+  assert.deepEqual(h.calls.filter(([name]) => name === 'speak'), [], 'and nothing is spoken');
+});
+
+test('pronunciation: the feedback panel speaks, not just the card (the panel is bound separately)', () => {
+  // The feedback HTML is written into a container that was already bound, so its button is a
+  // brand-new node. A real browser caught the regression this guards: the panel rendered the
+  // control, the card's earlier bind never saw it, and clicking did nothing at all.
+  const h = harness({ prefs: { speech: true } });
+  h.state.session = [turn(byId('w1'), h.progress)];
+  h.state.question = { mode: MODES.RECOGNITION, prompt: 'apple', answer: 'quả táo', options: [
+    { id: 'a', text: 'quả táo', correct: true }, { id: 'b', text: 'dòng sông', correct: false }
+  ] };
+  h.view.renderFlashcard(h.container);
+  h.state.answered = true;
+  h.state.answerResult = { correct: true, consolidation: false };
+  h.view.renderFlashcard(h.container);
+  const area = h.container.querySelector('#feedback-area');
+  assert.ok(area, 'the panel is rendered');
+  // The shim understands simple selectors only, so the descendant query is done in two steps.
+  const button = area.querySelectorAll('[data-speak]')[0];
+  assert.ok(button, 'the feedback panel offers the pronunciation');
+  assert.deepEqual(button.dataset, { speak: 'word', speakText: 'apple', speakExample: 'I ate an apple.' },
+    'and it carries the sentence the panel prints');
+  h.calls.length = 0;
+  button.click();
+  assert.deepEqual(h.calls.filter(([name]) => name === 'speak'),
+    [['speak', { word: 'apple', example: 'I ate an apple.' }]], 'one click speaks the word then its example');
 });

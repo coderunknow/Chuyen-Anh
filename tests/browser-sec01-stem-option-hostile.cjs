@@ -42,7 +42,12 @@ function servedHtml({ negativeControl }) {
   assert.equal(html.indexOf(open, start + 1), -1, 'the exam-data block is unique');
   const bodyStart = start + open.length;
   const bodyEnd = html.indexOf(close, bodyStart);
-  const records = JSON.parse(html.slice(bodyStart, bodyEnd));
+  const container = JSON.parse(html.slice(bodyStart, bodyEnd));
+  // #exam-data is the interned envelope since F-05: the records to mutate live under `records`, and the
+  // block is written back in the shape it was read, so the page still exercises the shipped encoder and
+  // decoder instead of a hand-made array. A plain array is handled too, because that is what a page
+  // cached before interning existed carries.
+  const records = Array.isArray(container) ? container : container.records;
   const target = records.find(record => record.id === TARGET_ID);
   assert.ok(target, `the shipped archive contains ${TARGET_ID}`);
   // The archive validator requires at least 5000 characters of Markdown, so the body is kept and
@@ -60,7 +65,7 @@ function servedHtml({ negativeControl }) {
   assert.equal(markdown.indexOf(OPTION_TEXT, optAt + 1), -1, 'the option wording occurs once in the target record');
   markdown = markdown.slice(0, optAt) + PAYLOAD_OPTION + markdown.slice(optAt + OPTION_TEXT.length);
   target.markdown = markdown;
-  const serialized = JSON.stringify(records).replace(/</g, '\\u003c');
+  const serialized = JSON.stringify(container).replace(/</g, '\\u003c');
   html = html.slice(0, bodyStart) + '\n' + serialized + '\n' + html.slice(bodyEnd);
   if (negativeControl) {
     const head = 'export function escapeHtml(value) {';

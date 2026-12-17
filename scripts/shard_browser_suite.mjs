@@ -39,61 +39,86 @@ const SUITE = path.join(root, 'tests/browser-learning.cjs');
 // Line ranges are 1-based and inclusive, and are asserted below against the
 // source text so a future edit fails loudly instead of silently mis-slicing.
 export const LAYOUT = {
-  moduleHeadEnd: 139,      // everything before the blank line above `async function main() {`
-  mainOpen: 141,           // `async function main() {`
-  prologueStart: 142,
-  // Line 112 is the blank line closing `main() {`'s indentation block; it is kept
+  moduleHeadEnd: 141,      // everything before the blank line above `async function main() {`
+  mainOpen: 143,           // `async function main() {`
+  prologueStart: 144,
+  // Line 113 is the blank line closing `main() {`'s indentation block; it is kept
   // as part of the prologue so nothing between the opener and scenario 1 is lost.
   // The prologue also carries the first navigation and the "all CEFR levels"
-  // init script (lines 132-147). Every shard needs both: a page that has loaded
+  // init script (lines 133-148). Every shard needs both: a page that has loaded
   // the app, and a device profile whose study filter does not hide the legacy
   // ids the suite drives. They are setup, not scenarios, so they run per shard.
-  prologueEnd: 175,
-  // Lines 148-228 are the homepage + timed-practice scenarios, which happen to
-  // sit before the helper block; 229 is the blank separator line. The helper
-  // declarations themselves are 230-291. Those leading scenarios belong to
+  prologueEnd: 186,
+  // Lines 149-229 are the homepage + timed-practice scenarios, which happen to
+  // sit before the helper block; 230 is the blank separator line. The helper
+  // declarations themselves are 231-292. Those leading scenarios belong to
   // shard 1, and crucially they still run *first*, because a shard is emitted as
   // prologue -> leading scenarios -> helpers -> its own scenarios. Scenario order
   // inside a shard is therefore the same order as the full suite.
-  helpersStart: 258,
-  helpersEnd: 342,        // key/read/seed/next/.../startQuizFromIntroduction
+  helpersStart: 269,
+  helpersEnd: 376,        // key/read/seed/next/gradeCurrentCard/.../startQuizFromIntroduction
   // The five scenario ranges include each phase marker with the scenario it
-  // names: search/favorite (983-984), blank spelling (1577-1578), RC2
-  // remediation (2371-2372), and the WCAG axe block (2949-2950). The leading
+  // names: search/favorite (984-985), blank spelling (1578-1579), RC2
+  // remediation (2372-2373), and the WCAG axe block (2950-2951). The leading
   // homepage/timed-practice scenarios
   // remain first in shard 1, before the shared helper declarations.
   // Boundaries are scenario banners. They are chosen for *balance*, because the
   // largest shard sets the job's duration and WebKit has historically run up to
   // 2.5x slower than Chromium on this suite. Measured Chromium costs per region
   // (Round 9 phase timings) guided the split:
-  //   148-982   2.1 + 63.2 + 69.6  ≈ 135s  (the timed-practice scenario waits a
+  //   149-983   2.1 + 63.2 + 69.6  ≈ 135s  (the timed-practice scenario waits a
   //                                       real minute by design; it cannot be cut)
-  //   983-1576                      ≈  62s
-  //   1577-2370                     ≈  78s
-  //   2371-2948 9.4 + 44.6 + 35.6   ≈ 101s before the capture-helper refactor
-  //   2949-3437 75.8 + 34.7         ≈ 121s before the capture-helper refactor
+  //   984-1577                      ≈  62s
+  //   1578-2371                     ≈  78s
+  //   2372-2949 9.4 + 44.6 + 35.6   ≈ 101s before the capture-helper refactor
+  //   2950-3438 75.8 + 34.7         ≈ 121s before the capture-helper refactor
   shards: [
-    { name: '1', start: 343, end: 1010 },
-    { name: '2', start: 1011, end: 1604 },
-    { name: '3', start: 1605, end: 2398 },
-    { name: '4', start: 2399, end: 2982 },
-    { name: '5', start: 2983, end: 3513 }
+    { name: '1', start: 377, end: 1044 },
+    { name: '2', start: 1045, end: 1650 },
+    { name: '3', start: 1651, end: 2506 },
+    { name: '4', start: 2507, end: 3098 },
+    { name: '5', start: 3099, end: 3629 }
   ],
   // Scenarios that run before the helper declarations and need no helpers.
-  leading: { start: 176, end: 256 },
+  leading: { start: 187, end: 267 },
   // Blank structural separators: counted by the partition, never emitted.
   separators: [
-    { name: 'main/prologue separator', line: 140 },
-    { name: 'helper separator', line: 257 }
+    { name: 'main/prologue separator', line: 142 },
+    { name: 'helper separator', line: 268 }
   ],
   // Fixture wiring established in earlier scenarios is restored by the prelude
   // in later shards, so they do not depend on another shard's execution.
-  dialogPolicyLine: 1055,   // page.on('dialog', …accept()) installed by the reset scenario
-  backupExport: { download: 1069, bytes: 1071 },  // activeBackup = the app's own export
-  phaseReportLine: 3511,  // full-suite diagnostics call; generated shards report their own phase timings
-  errorAssertLine: 3510,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
-  mainCloseStart: 3514    // `} catch (error) {` ... end of file
+  // Moved out of the reset scenario and into the prologue, and the reason is the lesson: when a
+  // scenario registered the handler, every later scenario that needed it depended on the reset scenario
+  // having run FIRST -- which sharding silently breaks, because a shard starts mid-file. CI proved it
+  // when the backup-import confirmation landed: two shards failed on three engines because Playwright
+  // defaults to DISMISSING a confirm, so the import was cancelled by an automation default rather than
+  // by the learner. Registration now happens at page creation, so it is present in every shard.
+  dialogPolicyLine: 167,   // page-level page.on('dialog', …accept()) in the prologue
+  backupExport: { download: 1107, bytes: 1109 },  // activeBackup = the app's own export
+  phaseReportLine: 3627,  // full-suite diagnostics call; generated shards report their own phase timings
+  errorAssertLine: 3626,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
+  mainCloseStart: 3630    // `} catch (error) {` ... end of file
 };
+
+// A `require('./helper.cjs')` inside the suite resolves against the directory of the *file being
+// executed*, and a generated shard lives in tests/.shards/. That path cannot be rewritten by
+// buildShard, because the generator only knows the `path.join(__dirname, '…')` form it rewrites, so a
+// plain relative require silently breaks every shard with MODULE_NOT_FOUND — twice now (PR #107 with
+// helpers/bounded_scenario.cjs, and 2026-12-15 with helpers/workflow-annotation.cjs, where fifteen
+// hosted browser jobs died while this check stayed green because it only looked at the good form).
+// Rejecting the bad form is the only way the check stops depending on someone remembering it.
+export function relativeRequireProblems(lines) {
+  const problems = [];
+  for (const [index, line] of lines.entries()) {
+    const match = /\brequire\(\s*'(\.\/|\.\.\/)[^']*'\s*\)/.exec(line);
+    if (!match) continue;
+    if (/^\s*\/\//.test(line)) continue;
+    problems.push(`line ${index + 1}: require('${match[0].slice(match[0].indexOf("'") + 1, match[0].lastIndexOf("'"))}') is a bare relative path, which a generated shard in tests/.shards cannot resolve — use require(path.join(__dirname, '…')) so the generator can rewrite it`);
+  }
+  return problems;
+}
+
 
 function readSuite() {
   const lines = fs.readFileSync(SUITE, 'utf8').split('\n');
@@ -118,6 +143,7 @@ function assertLayout(lines) {
   // tests/.shards/helpers/bounded_scenario.cjs, and all fifteen browser jobs died with
   // MODULE_NOT_FOUND while this layout check stayed green. A require target is part of the
   // layout, so it is checked here rather than discovered in CI.
+  problems.push(...relativeRequireProblems(lines));
   const suiteDir = path.dirname(SUITE);
   for (const [index, line] of lines.entries()) {
     if (!/^\s*const .*= require\(path\.join\(__dirname, '([^']+)'\)\)/.test(line)) continue;
@@ -143,14 +169,27 @@ function slice(lines, from, to) { return lines.slice(from - 1, to); }
 
 // A shard that re-uses fixture wiring installed by an earlier shard must rebuild
 // it, or the split would make a scenario depend on an accident of ordering.
-function buildPrelude(shardBody) {
+function buildPrelude(shardBody, prologueLines = []) {
   const text = shardBody.join('\n');
+  // The prologue is emitted into every shard, so wiring it establishes is not the shard's to re-establish.
+  // This mattered when the dialog accept-policy moved from a scenario into the prologue: the prelude below
+  // only looked at the shard body, saw no handler, and injected a second one -- and two listeners on one
+  // page both call `accept()`, so the second throws `dialog.accept: Cannot accept dialog which is already
+  // handled` as an unhandled rejection that kills the shard. Hosted CI caught it on all three engines at
+  // once, which is the signature of a generator bug rather than a flaky browser.
+  // Match code, not prose. A comment that quotes `page.on('dialog', ...)` must not read as a registration:
+  // the prologue in browser-learning.cjs carries exactly such a comment, and a string test over the raw text
+  // would let the prelude conclude the shard is already covered when nothing installed anything.
+  const codeLines = lines => lines.filter(line => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n');
+  const prologueText = codeLines(prologueLines);
+  const bodyText = codeLines(shardBody);
   const out = [];
   // `#reset-setting` opens a confirm() dialog. The full suite registers the
   // accept policy once, in the scenario at line {dialogPolicyLine}; a shard that
   // reaches a reset without that scenario must register the same policy.
   // Only emit wiring the shard does *not* establish itself.
-  if (/page\.locator\('#reset-setting'\)/.test(text) && !/page\.on\('dialog'/.test(text)) {
+  if (/page\.locator\('#reset-setting'\)/.test(text) && !/page\.on\('dialog'/.test(bodyText)
+    && !/page\.on\('dialog'/.test(prologueText)) {
     out.push(
       `    // Fixture wiring re-established for this shard: the full suite registers`,
       `    // this dialog policy in an earlier scenario, and a shard that resets the`,
@@ -194,7 +233,7 @@ export function buildShard(lines, shard, depth) {
   // The leading scenarios are not shared: they run once, in shard 1, in place.
   const leading = shard.name === '1' ? slice(lines, LAYOUT.leading.start, LAYOUT.leading.end) : [];
   const body = slice(lines, shard.start, shard.end);
-  const prelude = buildPrelude(body);
+  const prelude = buildPrelude(body, prologue);
   const teardown = slice(lines, LAYOUT.mainCloseStart, lines.length);
   const banner = [
     `// ---- SHARD ${shard.name} of ${LAYOUT.shards.length} --------------`,

@@ -4,11 +4,13 @@
 // main.js and reaches this module through `actions`, so the settings contract
 // (what each control stores and when it is saved) stays where it was.
 import { APP_VERSION, LICENSE_COPYRIGHT, LICENSE_NAME, LICENSE_TEXT } from '../core/constants.js';
+import { channelInfo, planChannelSwitch } from '../core/release-channels.js';
 import { escapeHtml } from '../core/state-and-storage.js';
 import { formatCount, translateUiText } from '../i18n/english-ui.js';
 import { iconMarkup } from '../ui/icons.js';
 import { TELEMETRY_CONTACT_URL, TELEMETRY_MAX_EVENTS, TELEMETRY_MAX_SEND_EVENTS, TELEMETRY_RETENTION_DAYS, buildTelemetryRequest, canSendTelemetry, telemetryReportFilename, telemetrySendMessage } from '../services/telemetry.js';
 import { interfaceSwitchMarkup } from './shell-view.js';
+import { SPEECH_ACCENTS, SPEECH_ACCENT_LABELS } from '../domain/pronunciation.js';
 
 // The vocabulary never changes during a session, so its id -> row map is built
 // once and reused. The flagged list used to resolve every flagged id with
@@ -31,7 +33,70 @@ function vocabularyById(vocabulary) {
 // data: values fixed for the life of the app (the word deck, phrase bank and load info).
 // format: markup helpers owned by main.js (meaning switch, passive gloss, study config, exam history).
 // actions: every write and side effect, owned by main.js.
+// The Settings switches for v1.1.0 E1, in display order, as [preference key, selector].
+// The row list and the `switchRow` calls below must agree; `tests/study-signals.test.mjs`
+// asserts that, and that every key here is in COMPONENT_PREF_KEYS — the list the write
+// action validates against. Three hand-maintained copies of the same four names would be
+// the kind of drift this repository pins rather than trusts.
+const COMPONENT_SWITCH_ROWS = Object.freeze([
+  ['panelSignals', '#signals-setting'],
+  ['celebrations', '#celebrations-setting'],
+  ['panelActivity', '#activity-setting'],
+  ['panelWeakSpotlight', '#weak-spotlight-setting'],
+  ['panelXp', '#xp-setting'],
+  ['panelBadges', '#badges-setting'],
+  ['speech', '#speech-setting']
+]);
+
 export function createSettingsView({ live, data, format, actions }) {
+  // The accent list lives in the domain module; this is only the display name for it.
+  const SPEECH_ACCENT_CHOICES = SPEECH_ACCENTS.map(value => [value, SPEECH_ACCENT_LABELS[value]]);
+  // Read once per render, never at creation: `createSettingsView` must not touch `actions`
+  // before a page is rendered, and the engine's voice list arrives asynchronously, so the
+  // advice the learner reads has to be the advice that is true now.
+  function speechHint() {
+    const readiness = actions.speechReadiness ? actions.speechReadiness() : { state: 'unknown' };
+    return readiness.state === 'unavailable'
+    ? 'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.'
+    : readiness.state === 'missing'
+      ? 'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.'
+      : readiness.state === 'unknown'
+        ? 'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.'
+        : readiness.remote > 0 && !readiness.onDevice
+          // The disclosure the promise needs: this accent can only be spoken by a voice the browser backs
+          // with a network service, so the word leaves the device when it is read aloud.
+          ? 'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt: khi đọc, ứng dụng gửi từ cần đọc tới dịch vụ đó. Cài một giọng tiếng Anh trong hệ điều hành để mọi nội dung ở lại trên máy.'
+          : `Có ${readiness.matched} giọng phù hợp với accent bạn chọn.`;
+  }
+  // One row shape for every switch, so a new component toggle cannot drift away from
+  // the accessible naming the existing switches use (label + description wired to the
+  // input through aria-labelledby / aria-describedby).
+  function switchRow(id, labelId, helpId, label, help, checked) {
+    return `<div class="setting-row"><div><b id="${labelId}">${translateUiText(label, live.language)}</b><small id="${helpId}">${translateUiText(help, live.language)}</small></div><label class="switch"><input type="checkbox" id="${id}" aria-labelledby="${labelId}" aria-describedby="${helpId}" ${checked ? 'checked' : ''}><span aria-hidden="true"></span></label></div>`;
+  }
+  // The channel row is the only place a learner can see what the two channels actually are, so it
+  // names a version per channel instead of an adjective. `href`s come from core/release-channels.js
+  // and are relative by construction: this page must be able to describe the other build without
+  // ever assuming a hostname or making a request.
+  function channelRowMarkup(language, channel) {
+    const info = channelInfo(typeof location === 'undefined' ? '' : location.pathname);
+    const row = (label, entry) => {
+      const version = `<code class=\"code\">${escapeHtml(entry.version)}</code>`;
+      // One row per channel. The row for the channel this page is NOT is where the learner acts: the
+      // control is a real anchor to the relative path `core/release-channels.js` derives, so switching
+      // channels works with JavaScript disabled and with middle-click, and never needs a hostname.
+      // The click handler below only refuses a navigation that would land on a browser error page.
+      const switching = info.serving !== entry.id;
+      const tail = !switching
+        ? ` · ${translateUiText('đang chạy trên thiết bị này', language)}`
+        : ` · <a class=\"btn btn-small channel-switch\" href=\"${escapeHtml(entry.href)}\" data-channel-switch=\"${escapeHtml(entry.id)}\">${translateUiText(label === 'Xem trước' ? 'Chuyển sang bản xem trước' : 'Chuyển về bản ổn định', language)}</a>`;
+      return `<div><dt>${translateUiText(label, language)}</dt><dd>${version}${tail}</dd></div>`;
+    };
+    const servingNote = info.serving === 'preview'
+      ? translateUiText('Bạn đang ở thư mục bản xem trước.', language)
+      : translateUiText('Bạn đang ở bản gốc của trang.', language);
+    return `<div class="setting-row"><div><b id="channel-label">${translateUiText('Kênh phiên bản', language)}</b><small id="channel-help">${translateUiText('Chọn kênh bạn muốn theo. Đây là thông tin: chọn kênh không đổi dữ liệu, không đổi lịch ôn, và không tải gì từ mạng.', language)}</small></div><select class="setting-select" id="channel-setting" aria-labelledby="channel-label" aria-describedby="channel-help channel-versions-help" style="width:150px;max-width:45%"><option value="stable" ${channel === 'stable' ? 'selected' : ''}>${translateUiText('Ổn định', language)}</option><option value="preview" ${channel === 'preview' ? 'selected' : ''}>${translateUiText('Xem trước', language)}</option></select><dl class="channel-versions" id="channel-versions">${row('Ổn định', info.channels.stable)}${row('Xem trước', info.channels.preview)}</dl><small id="channel-versions-help">${translateUiText('Hai bản chạy trên cùng một miền nên dùng chung bộ nhớ tiến độ trên thiết bị này.', language)} ${servingNote} ${channel !== info.serving ? translateUiText('Bạn đã chọn theo dõi một kênh khác với kênh đang chạy.', language) : ''}</small></div>`;
+  }
   function renderSettings(container) {
     const flagged = live.flagged;
     const theme = live.theme;
@@ -59,7 +124,18 @@ export function createSettingsView({ live, data, format, actions }) {
         <div class="setting-row"><div><div><b id="size-label">Số thẻ mặc định mỗi phiên</b></div><small id="size-help">Áp dụng cho phiên ưu tiên, Đến hạn, Từ yếu, Từ mới, Ngẫu nhiên, Yêu thích và Học cấp tốc. Phiên nhanh 10/20/30 giữ số thẻ ghi trên nút.</small></div><select class="setting-select" id="size-setting" aria-labelledby="size-label" aria-describedby="size-help" style="width:100px"><option ${prefs.sessionSize === 10 ? 'selected' : ''}>10</option><option ${prefs.sessionSize === 20 ? 'selected' : ''}>20</option><option ${prefs.sessionSize === 30 ? 'selected' : ''}>30</option><option ${prefs.sessionSize === 50 ? 'selected' : ''}>50</option></select></div>
         <div class="setting-row"><div><b id="meanings-label">Nghĩa tiếng Việt trước khi trả lời</b><small id="meanings-help">“Chỉ sau khi trả lời” bỏ qua phần giới thiệu từ mới/cụm từ và không in nghĩa trong các danh sách (Tra cứu, từ yếu, từ khó, cụm từ). Gợi ý bắt buộc của câu hỏi vẫn hiện — ví dụ nghĩa tiếng Việt trong câu hỏi Việt → Anh, hay định nghĩa trong bài điền từ. Nghĩa luôn hiện sau khi bạn trả lời, nên điểm, lịch ôn và số lượt luyện không đổi.</small></div>${format.meaningSwitchMarkup('setting-meanings')}</div>
         <div class="setting-row"><div><b id="interface-label">Kiểu giao diện</b><small id="interface-help">Classic là giao diện quen thuộc; Modern là bố cục mới với cùng dữ liệu và cùng luật học. Đổi kiểu không kết thúc phiên đang học và không đổi tiến độ.</small></div>${interfaceSwitchMarkup(presentation.interface, 'setting-interface', 'ui-switch ui-switch--settings')}</div>
-        <div class="setting-row"><div><b id="channel-label">${translateUiText('Kênh phiên bản', language)}</b><small id="channel-help">${translateUiText('“Ổn định” là bản phát hành công khai; “Xem trước” là kênh bản dựng sắp tới. Mặc định là ổn định.', language)}</small></div><select class="setting-select" id="channel-setting" aria-labelledby="channel-label" aria-describedby="channel-help" style="width:150px;max-width:45%"><option value="stable" ${channel === 'stable' ? 'selected' : ''}>${translateUiText('Ổn định', language)}</option><option value="preview" ${channel === 'preview' ? 'selected' : ''}>${translateUiText('Xem trước', language)}</option></select></div>
+        ${channelRowMarkup(language, channel)}
+      </div></section>
+      <section class="panel" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">Tùy chọn hiển thị</div><div class="panel-body">
+        <p class="settings-copy">Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Bốn chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.</p>
+        ${switchRow('signals-setting', 'signals-label', 'signals-help', 'Tín hiệu học tập', 'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.', prefs.panelSignals)}
+        ${switchRow('celebrations-setting', 'celebrations-label', 'celebrations-help', 'Hiệu ứng ăn mừng', 'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.', prefs.celebrations !== false)}
+        ${switchRow('activity-setting', 'activity-label', 'activity-help', 'Bản đồ nhiệt học tập', 'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.', prefs.panelActivity !== false)}
+        ${switchRow('weak-spotlight-setting', 'weak-spotlight-label', 'weak-spotlight-help', 'Danh sách từ yếu cần cải thiện', 'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.', prefs.panelWeakSpotlight !== false)}
+        ${switchRow('xp-setting', 'xp-label', 'xp-help', 'Điểm kinh nghiệm và cấp độ', 'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.', prefs.panelXp !== false)}
+        ${switchRow('badges-setting', 'badges-label', 'badges-help', 'Danh hiệu', 'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.', prefs.panelBadges !== false)}
+        ${switchRow('speech-setting', 'speech-label', 'speech-help', 'Nghe phát âm', 'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.', prefs.speech === true)}
+        ${live.prefs.speech === true ? `<div class="setting-row"><div><b id="accent-label">Giọng đọc</b><small id="accent-help">${speechHint()}</small></div><select class="setting-select" id="accent-setting" aria-labelledby="accent-label" aria-describedby="accent-help" style="width:180px;max-width:45%">${SPEECH_ACCENT_CHOICES.map(([value, label]) => `<option value="${value}" ${String(prefs.speechAccent || 'en-GB') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>` : ''}
       </div></section>
       <section class="panel"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
         <p class="settings-copy">Cấu hình này được dùng cho “Phiên ưu tiên” trên trang Học và được giữ sau khi tải lại.</p>
@@ -67,9 +143,9 @@ export function createSettingsView({ live, data, format, actions }) {
         <div id="priority-summary" tabindex="-1">${format.prioritySummaryMarkup().html}</div>
         <div class="setting-actions"><button class="btn primary" data-session="priority">Bắt đầu phiên ưu tiên</button><button class="btn" data-session="flagged">Học từ khó (${flagged.size})</button></div>
       </div></section>
-      <section class="panel"><div class="panel-heading">Từ khó</div><div class="panel-body">
+      <section class="panel" aria-labelledby="flagged-title"><div class="panel-heading" id="flagged-title" tabindex="-1">Từ khó</div><div class="panel-body">
         <p class="settings-copy">Đánh dấu từ khó trong phiên học hoặc ở trang Tra cứu. Danh sách này chỉ là ghi chú học tập: nó không đổi trạng thái, độ chính xác hay lịch ôn của từ.</p>
-        ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map(entry => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${format.passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}${archivedIds.has(entry.id) ? `<span class="state-pill state-archived" title="Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.">Lưu trữ</span>` : ''}</span><button class="btn small" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
+        ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map((entry, index) => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${format.passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}${archivedIds.has(entry.id) ? `<span class="state-pill state-archived" title="Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.">Lưu trữ</span>` : ''}</span><button class="btn small" id="unflag-row-${index}" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
       </div></section>
       <section class="panel"><div class="panel-heading">Sao lưu tiến độ</div><div class="panel-body">
         <p class="settings-copy">Bản sao JSON v1 gồm tiến độ flashcard, từ yêu thích, chuỗi ngày, lịch sử học và cài đặt. Từ khó, cấu hình phiên ưu tiên, huy hiệu đã đạt và tiến độ cụm từ là các khối tùy chọn; bản sao v1 cũ vẫn nhập được. Bộ lọc CEFR, giao diện sáng/tối và ngôn ngữ hiển thị là cài đặt của từng thiết bị. Kho đề offline nằm trong tệp HTML, không thuộc bản sao lưu.</p>
@@ -111,11 +187,32 @@ export function createSettingsView({ live, data, format, actions }) {
       data.root.querySelector('#language-setting')?.focus({ preventScroll: true });
       actions.toast('Ngôn ngữ giao diện đã được lưu.', 'success');
     });
+    // Each switch writes exactly one preference key through the validating setter,
+    // and a rejected write is rolled back in the DOM instead of leaving a switch
+    // showing a state the store does not have.
+    for (const [key, selector] of COMPONENT_SWITCH_ROWS) {
+      const input = container.querySelector(selector);
+      if (!input) continue;
+      input.addEventListener('change', event => {
+        if (!actions.setPreference(key, event.target.checked)) {
+          event.target.checked = !event.target.checked;
+          actions.toast('Không thể lưu tùy chọn này.', 'error');
+          return;
+        }
+        // The switch itself is the focus target: turning the panel off must not throw a
+        // keyboard learner to the top of the page while four switches remain on screen.
+        actions.rerenderKeepingFocus(selector);
+      });
+    }
     actions.bindStudyConfig(container, { prefix: 'settings' });
     actions.bindExamHistory(container);
-    container.querySelectorAll('[data-unflag]').forEach(button => button.addEventListener('click', () => {
+    container.querySelectorAll('[data-unflag]').forEach((button, index, all) => button.addEventListener('click', () => {
       actions.unflag(button.dataset.unflag);
-      actions.renderShell();
+      // The row disappears, so focus follows the POSITION the list re-forms into: the next row
+      // slides up, or the last one when the removed row was at the end, or the heading when the
+      // list empties. Same policy as a dismissed learning signal.
+      const next = all[index + 1] || all[index - 1] || null;
+      actions.rerenderKeepingFocus(next ? `#${next.id}` : '#flagged-title');
     }));
     container.querySelectorAll('[data-session="priority"]').forEach(button => button.addEventListener('click', () => actions.startPrioritySession()));
     container.querySelectorAll('[data-session="flagged"]').forEach(button => button.addEventListener('click', () => actions.startPrioritySession({ poolIds: live.flagged, mode: 'flagged' })));
@@ -124,21 +221,83 @@ export function createSettingsView({ live, data, format, actions }) {
         event.target.value = live.theme;
         return;
       }
-      actions.renderShell();
+      // DP-33 sweep: a select that re-rendered the page used to leave the learner at the top of
+      // it. Every control the learner just operated has to still hold focus afterwards.
+      actions.rerenderKeepingFocus('#theme-setting');
     });
     container.querySelector('#keys-setting').addEventListener('change', event => actions.setKeyboardShortcuts(event.target.checked));
+    // The accent is a choice, not a switch: a rejected value must leave the select showing
+    // what is actually stored, so a refused write cannot leave the UI lying.
+    container.querySelector('#accent-setting')?.addEventListener('change', event => {
+      if (actions.setSpeechAccent(event.target.value)) {
+        actions.rerenderKeepingFocus('#accent-setting');
+      } else {
+        event.target.value = live.prefs.speechAccent || 'en-GB';
+        actions.toast('Không thể lưu giọng đọc này.', 'error');
+      }
+    });
     container.querySelector('#size-setting').addEventListener('change', event => {
       actions.setSessionSize(Number(event.target.value));
-      actions.renderShell();
+      actions.rerenderKeepingFocus('#size-setting');
     });
     container.querySelector('#channel-setting').addEventListener('change', event => {
       if (!actions.setVersionChannel(event.target.value)) {
         event.target.value = channel;
         return;
       }
-      actions.renderShell();
-      actions.toast('Đã chuyển kênh phiên bản.', 'success');
+      actions.rerenderKeepingFocus('#channel-setting');
+      // This select records which channel the learner wants to follow; it cannot change which build is
+      // running. The old wording ('Đã chuyển kênh phiên bản' — 'channel switched') described an action this
+      // control does not perform, which is exactly the kind of claim a learner would act on and be wrong.
+      actions.toast('Đã ghi nhớ kênh bạn theo dõi.', 'success');
     });
+    // Switching channel means leaving this document for the other build's document. The anchor does that
+    // by itself; this listener only refuses the case where it would fail visibly — offline, and the other
+    // build has never been opened on this device. Checked on click rather than at render time because
+    // `caches` is asynchronous and Settings must still render where storage is blocked (file://).
+    for (const anchor of container.querySelectorAll('[data-channel-switch]')) {
+      anchor.addEventListener('click', event => {
+        const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+        const plan = planChannelSwitch({
+          pathname: typeof location === 'undefined' ? '' : location.pathname,
+          target: anchor.getAttribute('data-channel-switch') || '',
+          online,
+        });
+        if (plan.ok && online) return;                  // the anchor navigates on its own
+        event.preventDefault();
+        if (plan.reason === 'already-here') {
+          actions.toast(translateUiText('Bạn đang ở bản này rồi.', live.language), 'info');
+          return;
+        }
+        if (!plan.ok) {
+          actions.toast(translateUiText('Kênh không hợp lệ.', live.language), 'warning');
+          return;
+        }
+        let targetProbe;
+        try {
+          if (typeof caches === 'undefined' || !caches || typeof caches.match !== 'function') {
+            targetProbe = Promise.resolve(false);
+          } else {
+            // Every key the plan lists is tried: the worker stores the preview document as
+            // `/preview/index.html`, so asking only about the directory would report a cached build as
+            // missing. A rejecting probe is "unknown", which is treated as not-cached here because this
+            // branch only runs offline, where the navigation cannot succeed on its own.
+            targetProbe = Promise.all((plan.cacheKeys || [plan.href]).map(key => caches
+              .match(new URL(key, location.href).href)
+              .then(response => Boolean(response), () => false)))
+              .then(found => found.some(Boolean));
+          }
+        } catch {
+          targetProbe = Promise.resolve(false);
+        }
+        const refuse = () => actions.toast(
+          translateUiText('Bản kia chưa được tải về máy, và bạn đang offline.', live.language), 'warning');
+        targetProbe.then(cached => {
+          if (cached) { location.assign(plan.href); return; }
+          refuse();
+        }, refuse);
+      });
+    }
     container.querySelector('#export-setting').addEventListener('click', () => actions.exportDownload());
     container.querySelector('#import-setting').addEventListener('change', event => actions.importFile(event));
     // A `label` wrapping a hidden input is not focusable, so the old markup made
@@ -156,7 +315,7 @@ export function createSettingsView({ live, data, format, actions }) {
         actions.toast('Không thể lưu lựa chọn nhật ký trên thiết bị này.', 'error');
         return;
       }
-      actions.renderShell();
+      actions.rerenderKeepingFocus('#telemetry-setting');
       actions.toast(wanted ? 'Đã bật nhật ký chẩn đoán trên thiết bị này.' : 'Đã tắt và xóa nhật ký chẩn đoán.', 'success');
     });
     container.querySelector('#telemetry-download').addEventListener('click', () => {
@@ -197,7 +356,7 @@ export function createSettingsView({ live, data, format, actions }) {
     });
     container.querySelector('#telemetry-clear').addEventListener('click', () => {
       actions.clearDiagnostics();
-      actions.renderShell();
+      actions.rerenderKeepingFocus('#telemetry-clear');
       actions.toast('Đã xóa nhật ký chẩn đoán.', 'success');
     });
   }

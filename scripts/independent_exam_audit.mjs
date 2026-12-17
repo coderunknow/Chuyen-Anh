@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { examBlockText, parseExamBlock, verifyInternedRoundTrip } from './exams/exam_block.mjs';
 
 export const sha = value => createHash('sha256').update(String(value ?? ''), 'utf8').digest('hex');
 export const canonicalOptions = q => (q?.options || []).map(o => `${o.id}:${o.label}:${o.text}`).join('|');
@@ -148,9 +149,33 @@ async function main() {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const appSource = html.match(/<script type="module" id="app-script">([\s\S]*?)<\/script>/)[1];
   const app = await import(`data:text/javascript;base64,${Buffer.from(appSource).toString('base64')}`);
-  const examData = JSON.parse(html.match(/<script id="exam-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+  const examData = parseExamBlock(html);
   const curatedDoc = JSON.parse(await readFile(new URL('../data/exam-curated-keys.json', import.meta.url), 'utf8'));
   const report = auditExamData({ examData, curated: curatedDoc.entries, parseExamQuestions: app.parseExamQuestions, extractExamAnswerKeys: app.extractExamAnswerKeys });
+  // The interned block is expanded back and compared against `data/exam-answer-keys.json`, the file
+  // `scripts/exams/build_answer_keys.mjs` wrote before interning. This exists because a reference that
+  // points at the WRONG SLOT is still a legal reference: shape checks accept it, the audit's hash checks
+  // accept it (they cover prompts and options, not the interned prose), and the scorer then grades against
+  // text the archive never said. Only a comparison with an independent source of truth can see it, which is
+  // what CodeRabbit's review of PR #120 asked for and what this closes. It is checked here, at build and
+  // release time, rather than in the page: the damage an in-range reference can do is introduced by the
+  // interning step, and a runtime guard would need a format change (a checksum field) that every already
+  // cached page lacks.
+  const keySource = JSON.parse(await readFile(new URL('../data/exam-answer-keys.json', import.meta.url), 'utf8'));
+  const roundTrip = verifyInternedRoundTrip({
+    envelope: JSON.parse(examBlockText(html)),
+    sourceRecords: keySource.records,
+  });
+  report.internedRoundTrip = {
+    ok: roundTrip.ok,
+    papers: roundTrip.papers,
+    entries: roundTrip.entries,
+    mismatches: roundTrip.mismatchTotal,
+    sample: roundTrip.mismatches.slice(0, 4),
+    sourceSchema: keySource.schemaVersion,
+    sourceGeneratedBy: keySource.generatedBy,
+  };
+  report.verdictOk = report.verdictOk && roundTrip.ok;
   console.log(JSON.stringify(report, null, 2));
   // Exit non-zero so CI or a release gate can act on a failed audit.
   process.exitCode = report.verdictOk ? 0 : 1;

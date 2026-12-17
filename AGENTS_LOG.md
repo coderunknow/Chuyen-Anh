@@ -2675,3 +2675,1272 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
 4. **Wiring and gates.** Registered in `modules.json` right after `study-goal.js` (its only import) → DAG holds (58 modules, 589 top-level names, 0 cycles). `main.js` exposes `data.studyActivity()`; dashboard renders a full-width heatmap panel (Monday-first weekday header, intensity-coloured cells with date+count tooltips, bilingual summary). Green intensity gradient defined in all four theme palettes (light/dark × classic/modern). Dashboard is `runtime:`-verified, so the new markup is covered by the runtime browser gate + unit suite, NOT the SEC-01 static register (re-running the register `--write` adds nothing for the heatmap). `tests/study-activity.test.mjs` added to `ci.yml` + readiness checklist; `readiness_counts.py --write` regenerated Node counts (1103→**1117**, 67→68 files).
 5. **Local gates (this run).** Build in sync: `index.html` **15,356,628 bytes**, 58 modules, 0 cycles. Full CI Node command: **1110 run, 1103 pass, 0 fail, 7 skip**. Python (venv with `tests/requirements.txt` + `scripts/exams/requirements.txt`): **394 passed, 0 failed, 0 skipped**; archive conversion **5/5**. Readiness `--check`: `ok: readiness counts match the measured suites` (Node `PASS (1117/1117)`, Python `PASS (399/399)`). All data/exam check scripts pass.
 6. **Not tested here.** The heatmap's visual rendering was verified by the unit and wiring gates, not in a real browser; no browser-E2E assertion covers the new panel yet.
+
+## 2026-12-14 (later) — v1.1.0-dev1: two Phase E features, two masked red gates, and the release-identity coupling
+
+1. **Order of work.** Audit before change: the study-activity, scheduler, learner-store, import/export, settings
+   and dashboard paths were read against their tests first; then the gates were run on the untouched tree, then the
+   features were written. `python3 -m unittest discover -s tests -p 'test_*.py'` on the base commit `0216470` was
+   already **red** (2 failures, both the version literal `v1.0.0` asserted inside `tests/test_ci_workflow_integrity.py`
+   and `tests/test_deploy_gate.py` against the tree the previous run left), and the hosted run of `main`
+   (`Deploy Flashcard`, job `49258440948`) failed at `Run Python unit tests` for the same reason. Both were fixed
+   rather than worked around: the assertions now derive the version from its declaration.
+2. **Version bump (the owner's instruction).** `v1.0.0` → `v1.1.0-dev1` in `src/app/core/constants.js` (the single
+   declaration), `service-worker.js` (offline cache name), the generated `index.html`, and `PRIVACY.md`. New
+   `tests/helpers/release_version.cjs` exposes `declaredVersion()`/`pageVersion()` so the browser suites assert the
+   *coupling* instead of a typed literal, and `tests/static-app.test.js` fails if a version literal reappears on a
+   version-check line. `DEPLOY_HOLD` deliberately stays `v1.0.0` — see §DP-30 of `docs/v1.1.0/DECISIONS_PENDING.md`,
+   now marked ANSWERED — and `tests/test_deploy_gate.py` pins that reasoning as a rule (a prerelease build must not
+   be the release the deploy gate waits for) instead of pinning a string.
+3. **Feature E1 — individually switchable components** (`GM-01`, `GM-04`). Four preferences
+   (`panelSignals`, `panelActivity`, `panelWeakSpotlight`, `celebrations`) gate the heatmap, the weak-word
+   spotlight, the new signal panel and both confetti call sites; Settings gained a `Tùy chọn hiển thị` section
+   rendered through one `switchRow` helper so a future toggle cannot drift away from the
+   `aria-labelledby`/`aria-describedby` naming, and a refused write rolls the control back and toasts instead of
+   leaving a switch showing a state the store does not have.
+4. **Feature E3 — evidence-labelled learning signals** (`PERS-01`, answer 73). New module
+   `src/app/domain/study-signals.js` (registered in `modules.json` **before** its consumers — a module that is not
+   listed is silently absent from the bundle, which `check_app_modules.mjs` and the build check would then reject).
+   Four rules, one row per word, capped at five, ranked `falseMastery > recurringMiss > dormant > overdue`; the
+   ranking never reads a translated string. Evidence sentences quote only stored counters. `recurringMiss`
+   deliberately excludes words the weak spotlight already lists, and `overdue` requires days past rather than
+   merely past, so the panel does not repeat figures already on screen.
+5. **Storage decisions that keep the release safe.** `chuyen-anh.signals.v1` is a new `display-local` store: not in
+   the v1 progress backup, not in `SYNCED_STORAGE_KEYS`, so no backup schema changed and no migration or rollback
+   procedure was needed. `docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md` gained the inventory row and the prose;
+   `tests/storage-inventory.test.cjs` sweeps key literals out of the built page, so documenting the key is enforced,
+   not remembered. The prefs block moved from a spread to the `PREF_TYPES` whitelist (`sanitizePrefs` is now the
+   only path in), with `validateImportPayload` moved in lockstep: absent keys stay non-fatal (a v1.0.0 file must
+   keep importing), wrong types still throw.
+6. **Bugs found by this work, in the code that shipped before it.**
+   * `Nhiệt độ học tập` had no `EN_UI_TRANSLATIONS` entry — the English interface printed a Vietnamese heading on
+     the dashboard (DP-23 interface completeness).
+   * The heatmap cells carried `aria-label`/`title` inside a `role="img"` grid, so `tests/browser-learning.cjs`
+     `RT-03` reported `aria-prohibited-attr` (serious): 91 squares with a name an AT is told to ignore, and no
+     text alternative for the data. Replaced by an `aria-hidden` decorative grid plus a `visually-hidden`
+     date × words-practised table.
+   * Two of my own, caught by the new suite before commit: the dismissal sanitizer's `^[a-z]+:` key pattern
+     discarded every `recurringMiss:`/`falseMastery:` dismissal (the Hide button appeared to work and the row came
+     back on the next render), and the signal walk read an own `__proto__` key of a stored progress map as a record.
+   * `.github/workflows/remeasure-evidence.yml` did not exist in the form the evidence documents assume: it now
+     runs every recorded generator under `set -e`, measures the baseline on the previous commit's own tree, and
+     writes then re-checks the manifest. It is included in `ci.yml`'s shared `ci-paths` filter, and
+     `tests/test_ci_workflow_integrity.py::EvidenceJobTests` was rewritten to assert that contract (34 → 45 cases).
+7. **Gates run in this session (local, this sandbox: 2 CPU / 3.9 GB, Chromium 133.0.6943.0).**
+   * `scripts/build_app.py --check` — in sync, 15,375,753 bytes; `node scripts/check_app_modules.mjs` — 59 modules,
+     609 top-level names, no implicit references, 0 cycles.
+   * `node --test` over the CI static list (now including `tests/study-signals.test.mjs`) — see §10 for the totals.
+   * `python3 -m unittest discover -s tests -p 'test_*.py'` — see §10.
+   * `node scripts/shard_browser_suite.mjs --check` — OK (the browser suite's line layout changed, so `LAYOUT` was
+     recomputed; a stale `LAYOUT` silently mis-shards).
+   * `tests/a11y-wcag22-gate.cjs` on the final build — PASS: 27 states, 72 non-text contrast measurements, 488
+     axe-undecidable text runs (0 failing), keyboard traversal, 320 px reflow and reduced-motion checks. This now
+     covers the four new Settings switches. It does **not** cover the dashboard, which is why the heatmap
+     `aria-prohibited-attr` finding is verified by `tests/browser-learning.cjs` instead.
+   * `tests/browser-learning.cjs` on the committed build: the `RT-03` axe audit passed on all six views in light and
+     dark (this is what proves the heatmap fix), and the run then failed on a leftover `v1.0.0` literal at the
+     `About` assertion — fixed the same way as the others, by deriving the version. A full clean run of this suite is
+     recorded below once it completes.
+   * `scripts/evidence_manifest.py --check` still reports **19 stale artifacts** at the time of writing: every bound
+     artifact was generated against the previous `index.html`, and this branch changes it. That is the pre-existing
+     red state of `main` (verified identically on a clean archive of `0216470`), and the fix is the rewritten
+     `remeasure-evidence.yml`, which re-runs the generators and then `--write`/`--check`. Regenerating a manifest by
+     hand would bind old measurement bytes to the new build — a false claim — so the artifacts are re-measured, not
+     re-bound. Not yet complete for this commit: see §10.
+8. **Benchmark discipline.** The pre-change baseline for this branch was measured on the base commit `0216470` in a
+   clean tree (`/tmp/base`), same Chromium build, same machine class, `--runs 10`, serialised: node parse+eval
+   37.5/48.9 ms median/p95, coldReady 748.5/840 ms, warmReady 667.5/771 ms, searchCold 64.2/66.9 ms,
+   searchWarm 52.5/60.7 ms, learnSessionOpen 23.5/47.3 ms, learnStep 5.6/59.6 ms, JS heap after warm load
+   48.1/54.2 MB, 9/9 budgets within. The post-change run uses the identical protocol and the same machine, and only
+   same-protocol numbers are compared.
+9. **Blockers hit and how they were handled.** The sandbox's `/tmp` toolchain (Playwright, the bundled Chromium and
+   the Python venv) disappeared mid-session, which invalidated the already-launched browser runs. Rather than
+   stalling, the install was repeated (`@sparticuz/chromium@133`, `playwright-core@1.55.1`, `axe-core@4.14.0`,
+   `lambdafs.inflate`) and the gates re-run against the final build; every result quoted above comes from a run on
+   the tree that is being committed. No hosted CI result for the pushed branch had been observed at the time of
+   writing.
+10. **What was NOT tested here.**
+   * The learning-signal panel is default-off, so no browser run in this session renders it: its markup, its Hide
+     button and its 24×24 target are covered by unit render tests and CSS only. No screenshot, no axe run and no
+     keyboard traversal exists for those rows.
+   * The four new switches are exercised by the a11y gate at their stored defaults; no run toggles them in a browser
+     and asserts the panels disappear.
+   * The old-file import path was exercised with constructed payloads, not with a backup file produced by a real
+     v1.0.0 deployment.
+   * No real device, no non-Chromium engine (Firefox/WebKit were not installable in this sandbox), no screen reader,
+     and no 30-minute memory soak (impractical on 2 CPUs / 3.9 GB; the heap figure is the warm-load measurement).
+   * Hosted CI on this branch, and the CodeRabbit findings on the resulting pull request, were not yet observed when
+     this entry was written; they are recorded in a later entry or in the pull-request thread, not assumed here.
+     (Later in the same session: the hosted `checks` job reproduces the local evidence-manifest failure and nothing
+     else, and the review round is entry 11.)
+   * The evidence artifacts (`docs/perf/PERF_*`, `docs/phase-a/evidence/a11y-wcag22-chromium.json`,
+     `mutation-critical-paths-after.json`) are still the measurements of the previous build; only
+     `PERF_BASELINE_PHASE_A.json`-class re-measurement could not be completed inside this session's window because
+     the 30-minute exam soak plus the A/B generators need a quiet machine. `evidence_manifest.py --check` therefore
+     fails on this commit by design rather than being made to pass by re-binding stale bytes.
+
+11. **The review bots found two real defects, and both were in the new code.** Recorded
+    here because the interesting part is that neither was visible to any test I had
+    written:
+    * *Codex* — `evidenceFingerprint` hashed only `evidenceValue`, the headline number.
+      A `falseMastery` row reads "missed 2 of 20 first-pass turns"; answering correctly
+      makes it 2/21, the fingerprint is unchanged at `falseMastery:2`, and the row stayed
+      suppressed although the learner had never seen that claim. The module comment had
+      been promising the opposite for the whole time. Each rule now fingerprints every
+      value its sentence prints (`2/20`, `3:review`, `60/1`, `4`), and three tests assert
+      that changing any quoted number re-surfaces the row.
+    * *Codex* — `SIGNAL_LIMIT` was applied by `evaluateStudySignals`, before
+      `visibleSignals` removed dismissed rows, so dismissing the top of a six-candidate
+      list left four rows visible and the fifth candidate unreachable; five dismissals
+      could empty a panel that still had signals. The cap is a display property and now
+      lives in `visibleSignals(signals, dismissals, limit)`, applied after filtering.
+    * *CodeRabbit* — `remeasure-evidence.yml` built its askpass helper with
+      `printf '#!/bin/sh\n...printf "%s\\n"...'`: the OUTER printf parsed its own format
+      string, `%s` with no argument became empty, and the file on disk read
+      `printf "\n"` — git was handed an empty password, so both push paths were dead from
+      the moment I rewrote the job. The helper is now written with a quoted heredoc, and
+      `test_the_generated_push_helper_echoes_the_token` **executes** the heredoc extracted
+      from the workflow and asserts it prints the token; the negative fixture (restoring
+      the `printf` form) fails it. That is the pattern for testing a workflow: assert on
+      behaviour, not on text.
+    * *CodeRabbit* — a dispatched `base_ref: main` had no local `main` (checkout fetches
+      only the triggering ref), so the baseline silently fell back to `HEAD^1` while
+      reporting the operator's choice; the step now resolves `FETCH_HEAD^{commit}`.
+    * *self-review* — three switch-key lists existed at once (`DEFAULT_PREFS`,
+      `PREF_TYPES`, the settings rows) with a hand-written key pattern joining them, and
+      the settings markup had ids that did not match the ids its tests asserted (the
+      settings tests never looked at the markup). `COMPONENT_PREF_KEYS` and
+      `COMPONENT_SWITCH_ROWS` are now the single authority, `main.js` validates against
+      `COMPONENT_PREF_KEYS`, and a test binds every row to a real labelled element.
+    * *self-review* — the local venv lacked `scripts/exams/requirements.txt`, so
+      `test_archive.py` reported 3/5 and the generator wrote that into `CHANGELOG.md`
+      while the checklist's own PASS denominator said 5/5; `test_audit_document_counts`
+      caught the disagreement. The counts were regenerated in an environment with both
+      requirement files installed.
+12. **A red evidence gate must be left red, and re-measuring one artifact is worse than
+    re-measuring none.** `python3 scripts/evidence_manifest.py --check` reported 19 stale
+    artifacts on this branch. Two wrong fixes were available and both were refused:
+    `--write` (re-binds every artifact to bytes that were not measured against this build —
+    a permanently false record), and hand-running one generator to "partially" refresh the
+    evidence. The second one is the instructive failure: after re-running
+    `tests/a11y-wcag22-gate.cjs` into `docs/phase-a/evidence/`, the manifest reported **20**
+    findings, not 18 — because it checks two dimensions per artifact (the recorded hash, and
+    the build the artifact names), and a fresh artifact with an old binding fails the first
+    check on top of the eighteen that still fail the second. The committed artifact was
+    reverted; `remeasure-evidence.yml` regenerates all of them and re-binds the manifest in
+    one commit, which is the only state in which the file means something.
+13. **Both browser suites pass on the shipped build.** `tests/browser-learning.cjs` completed
+    a full run (35 phases, 364 s instrumented, chromium) after the review fixes, and the WCAG
+    gate passes. The earlier "did not finish" line in this log was true of a resource-starved
+    attempt, and it stayed in the docs until a clean run replaced it — writing the claim first
+    and the result later is the order that keeps a report honest.
+14. **Focus is part of the interface, and a DOM shim cannot see it.** CodeRabbit's third
+    finding — a switch or a dismissal redrawing the view and moving focus to `#content` — passed
+    every unit test I had, because the Node suites assert against markup and recorded calls, and
+    `renderView()`'s `content.focus()` is in a different module from the handler that triggers it.
+    The fix is a single `rerenderKeepingFocus(selector)` action (capture by id, redraw, restore,
+    then fall back to the caller's target, then to `#content`), used by the four switches and by
+    the dismiss binding, with `#signals-heading` given `tabindex="-1"` so an emptied list still
+    has a landing point. Two lessons kept: (a) the pre-existing settings controls have the same
+    defect, and converting them is now DP-33 instead of a silent omission, because the language
+    control at `settings-view.js:136` proves the pattern was always meant to be general; (b) what
+    the unit tests can pin is the *choice of focus target*, which is the decision — the mechanics
+    belong to the hosted browser matrix, and the report says so rather than claiming a keyboard
+    test that does not exist.
+15. **The wiring guard earned its keep twice in one hour.** Fixing the focus defect meant
+    turning an inline `actions` property into a `createApp` function. Doing that removed it from
+    the *dashboard's* action object, and `tests/session-flow-exports.test.mjs` — "every action a
+    module uses is provided by the composition root", a source-scan test — failed before a single
+    browser or build step ran. Then `tests/app-composition.test.mjs`'s ratchet asked for the new
+    function to be listed with a reason, which is where the note about why this is a redraw
+    policy rather than controller logic now lives. The sequence is worth recording because the
+    bug it caught was invisible to every other layer: the panel is default-off, so no browser
+    scenario clicks a dismiss button, and the unit tests use DOM shims — the failure would have
+    reached a learner who turned the panel on and tapped "Ẩn gợi ý này". Two rules follow from it:
+    a new action belongs in every `actions:` literal that consumes it (the guard enforces this),
+    and a default-off component's interactions are covered by wiring tests, not by the browser
+    matrix, until it ships on.
+16. **A feature that touches a browser API has to be tested in three different places, and each
+    one caught something the others could not.** Pronunciation was the second Phase E feature, and
+    the layers behaved exactly as their limits predict. The Node decision-table tests
+    (`tests/pronunciation.test.mjs`) caught the *semantic* bugs while the code was being written:
+    an assertion that "no voices means no English voice" is wrong had to be written down as a
+    state (`unknown`) before anyone could ship it, and `pickVoice` needed the base-language
+    fallback for the reason the tests state. The DOM-shim view tests caught the wiring: a fixture
+    that reports how many `[data-speak]` buttons it bound is what proved the search view bound
+    twice per draw, and the same fixtures pinned that a Vietnamese prompt draws no control at all.
+    The real browser caught two bugs no shim could see: the answer-feedback panel renders into an
+    already-bound container, so its Speaker button existed and did nothing; and
+    `rerenderKeepingFocus` treated `#content` — the fallback it focuses itself — as "the control
+    the learner is using", which silently discarded the caller's selector whenever a redraw began
+    from the page body. Three rules to keep: (a) a browser-API feature needs a stubbed-engine
+    browser suite or its DOM half is untested, whatever the unit count says; (b) a panel rendered
+    *into* a bound container must bind its own controls, and scoping the bind to the panel is what
+    keeps it idempotent; (c) a focus-restore policy must exclude its own fallback target, or it
+    only works for users who never let the app move focus first.
+17. **Two fixture lessons from the same suite, both cheap to remember.** `browser-speech.cjs`
+    first failed to boot the app at all with a hostile headword, and the reason was not an
+    injection bug: patching *every* deck row to the same payload tripped the app's own duplicate
+    word guard ("Trùng word trong dữ liệu"), which renders an error panel instead of the shell —
+    correct behaviour, confusing test. Fixtures that mutate the served vocabulary must keep the
+    rows distinct. Second, the suite hung for fourteen minutes after a passing-looking assertion
+    failure, because a per-phase page and its 15 MB server were left open: `server.close()` waits
+    for keep-alive sockets that a browser page holds. Handles are now registered for `finally` the
+    moment they exist, and each server closes its connections explicitly. A suite that cannot
+    report its own failure is worse than no suite.
+18. **A red gate can be red because the plumbing is broken, and reading the log is the only way to
+    know which.** The evidence manifest has been the one intentional failure on this branch, on the
+    reasoning that `remeasure-evidence.yml` exists to regenerate it. The branch then received a
+    commit from that very workflow — a 101-line install log — and the log said the real thing: not
+    "the measurements disagreed" but `E: Could not get lock /var/lib/apt/lists/lock`, exit 100, three
+    attempts, so the job never reached a generator. Two rules follow. (a) When a gate is left red
+    on purpose, check that the job meant to clear it actually ran; a designed-red gate hiding a
+    broken pipe is worse than either one alone. (b) Retrying a command that races a lock is not
+    mitigation: the fix is to wait for the lock and to have a final attempt that does not need it
+    (`--with-deps` is optional on a runner image that already carries the libraries). The hardening
+    was proven by running the workflow's own generated shell against stubbed `npx`/`fuser`
+    binaries, not by reading the YAML — which remains the only way to know a workflow step does
+    what it looks like it does.
+19. **Two ways to break a toolchain you installed by hand, both learned the same afternoon.** The
+    browser suites live outside the repository in `/tmp/pw/node_modules`, where packages were added
+    with `npm install --no-save`. (a) A later `npm install --prefix /tmp/pw yaml@2.9.1` — needed by
+    a repo test that skips itself when `js-yaml` is absent — *pruned* `playwright-core`, because npm
+    reconciles the tree against `package.json` and an ad-hoc `--no-save` package is not in it. The
+    failure did not look like a missing install (`Cannot find module '/tmp/pw/node_modules/playwright-core/index.js'`
+    from a throwaway probe) and it silently made one test file report 22/22 instead of the 2 pass /
+    20 skip it had reported before, which is the dangerous direction: a suite that gets *greener*
+    after an unrelated command. (b) `rm -rf /tmp/pw` to "free space" deleted `axe-core`, for a
+    space win of nothing — the device is at 10% usage and the directory was never the cause of the
+    E2BIG the shell kept reporting. Recovery meant reconstructing from session notes: `axe-core@4.14.0`
+    and `playwright-core@1.55.1` together in one command. The rule: install every ad-hoc toolchain
+    package in the *same* `npm install` invocation, treat `--prefix` + `--no-save` as a tree that can
+    be pruned by the next `npm install`, and never delete a dependency directory that a passing
+    measurement was produced with — an evidence trail whose tools cannot be re-created is not
+    reproducible evidence, whatever the report says.
+20. **The value of a new gate state is the coverage, and a paraphrase of a harness is not the
+    harness.** Extending the 320 px reflow pass to boot with pronunciation on — so the speaker
+    button would be measured inside a row at the narrowest supported width — produced a failure on
+    its first run. It was not about the new control: axe could not decide
+    `label-content-name-mismatch` for the *favourite* button in every search row, a shipped pattern
+    no earlier state had rendered because no state typed a query. The repo already documents the
+    correct structure in `session-flow.js` ("A bare aria-label over visible glyph text is reported
+    by axe as label-content-name-mismatch") and the row markup had not followed it, so the fix was
+    the existing convention: `aria-hidden` glyph plus a visually-hidden name, which is also what a
+    speech-input user needs — "click star" cannot match "Thêm yêu thích: meticulous". Two cautions
+    recorded because they cost time. (a) Two throwaway probes written to reproduce the finding came
+    back *clean*, because they paraphrased the gate's axe options instead of calling it; the gate is
+    the only instrument worth trusting for a gate result, and a negative from a hand-rolled runner
+    is not evidence. (b) The gate treats axe's *undecidable* set as failing, not only its violations
+    — which is precisely why this surfaced at all, and why the assertion had to be improved to print
+    the offending node targets (it previously printed only rule ids, turning a three-minute
+    investigation out of a one-line message).
+21. **A comment can disarm a negative control, and editing CI YAML is not a docs-only change.** The
+    install hardening was written as two installer lines (`cmd=(… install --with-deps …)` in an
+    if/else) and that broke `tests/def04-install-log.test.mjs`: it requires *exactly one* line
+    containing `playwright@1.55.1 install`, because its controls assert the single redirect to the
+    log is what carries the evidence. Restoring one invocation was not enough to make the suite
+    green — a comment I had added to *explain* the constraint quoted the literal
+    `>> "$INSTALL_LOG" 2>&1`, and the control mutates the **first** occurrence of that string in the
+    step, so the piped-installer control rewrote my comment, left the installer untouched, and
+    "detected" nothing while still passing its own `notEqual(broken, workflow)` guard. Rewording the
+    comment (describe the literal, never reproduce it) returned the control to 6/6. Two rules follow:
+    a regression control that mutates text is part of the text's API — searchable strings are load
+    bearing, including inside comments — and a workflow edit must be followed by the suites that
+    *read* the workflow (`def04-install-log`, `test_ci_workflow_integrity`, `shard-browser-suite`,
+    `workflow-injection-scan`), not only by YAML parsing. This branch had run the last three and
+    missed the first, so `readiness_counts.py --write` is what surfaced it — which is also the only
+    reason the numbers it writes are worth generating rather than typing: it executes every suite and
+    reports what it measured, 1171 pass / 2 fail, including the failure I had just introduced.
+22. **A gate that agrees with itself only on one machine is measuring the machine.** The hosted
+    `accessibility` job on `e85f132` failed while the identical local run passed, and the hosted log
+    made it look like a real defect: `target-size … button[data-session="flagged"] … partially
+    obscured (smallest space is 135.2px by 17.9px)`. The button's own CSS gives it `min-height: 42px`;
+    17.9 px was how much of it remained inside a 320×640 viewport. axe's target rules score the
+    *visible* box, so any control straddling the fold is judged only on its visible strip — and which
+    controls straddle depends on the font metrics of the runner, which differed (hosted Chromium 140
+    with Ubuntu's fallbacks, local Chromium 133 with a private fontconfig). The same root cause
+    explains why 15/15 browser shards passed hosted while this one job fell over. Three rules taken
+    from it: (a) a viewport dimension that the *rule* does not care about (height, for a width-based
+    reflow check) must not be able to change the verdict — the pass is now 320×4000, and a guard
+    asserts every interactive element is wholly in view before axe runs, so the harness reports its
+    own blind spot instead of hiding it; (b) never reconcile a local/hosted disagreement by relaxing
+    the threshold — the threshold was right, the measurement area was wrong; (c) the same run also
+    exposed something genuinely missing: nothing in the gate measured WCAG 2.2 SC 2.4.11, and the
+    app's sticky header is exactly the pattern that fails it, so `scroll-padding` was added and the
+    traversal now hit-tests each focus stop against the header (rectangles alone produce false
+    positives for the header's own controls and for the skip link, which is painted above it).
+23. **A check that runs after an intentionally-red command is not a check; it is a comment.** The
+    `checks` job kept reporting "Check vocabulary sources and embedded HTML" as the failure, and the
+    explanation was structural rather than factual: 27 commands shared one `run:` block and the
+    deliberately-stale evidence-manifest check was 22nd, so with `bash -e` the last five — the module
+    gate and the graph negative controls among them — were never executed. The job was green-looking
+    about nothing and red-looking about the wrong thing. Reproducing the step's commands locally in
+    order made this obvious in ninety seconds, because locally *everything before* the manifest check
+    passes: the hosted failure was the designed red, and it had been swallowing real coverage. Fixed
+    by isolating the manifest check into its own final blocking step and pinning the rule in
+    `StepMaskingTests`, whose value was confirmed the only way that counts — revert the fix in a
+    scratch copy and watch the guard fail (2 failures), then restore and diff to prove byte-identity.
+    Two corollaries kept: an intentional failure belongs *last* in any sequence that must still report
+    the rest, and a test that reads YAML must handle the inline `- run: cmd` form, because a parser
+    that only handles `run: |` will cheerfully assert on an empty script.
+24. **Fixing a measurement artifact needs the measurement, not a plausible number.** The hosted WCAG
+    gate reported a touch target as "partially obscured (135.2px by 17.9px)" for a control whose CSS
+    floor is 42 px — the 17.9 px was what the 320×640 test viewport left visible. The first response
+    was to make the test viewport tall (4000 px), which passed locally and failed hosted anyway:
+    measuring the actual pages at 320 px wide showed Settings is 9,688 CSS px tall and Exams 6,434, so
+    a fixed height did not remove the fold, it relocated it to a line the runner's font metrics
+    decide. The gate now fits the viewport to the rendered content per state, asserts the fit (a page
+    taller than the cap fails with its own numbers instead of blaming a control), and requires every
+    interactive element to be wholly in view before axe runs. Two generalizations: a magic dimension
+    chosen to be "big enough" is the same bug one level up — the value has to be derived from the
+    thing being measured; and a harness whose result depends on the runner's font stack should be
+    repaired by making the dependence impossible, never by widening the tolerance.
+
+25. **When the log is unreachable, the annotation is the log.** Diagnosing the hosted a11y failure
+    was blocked twice over: `actions/jobs/{id}/logs` redirects to a blob host outside this sandbox's
+    network allowlist, and the job's only API-visible content was "Process completed with exit code
+    1". The fix is not new permissions or a new upload — it is to make the suite emit a `::error::`
+    workflow command on failure, because annotations are returned by the check-runs API that is
+    already reachable with the token the workflow has. Written once as `tests/workflow-annotation.cjs`,
+    wired into all three browser suites, gated on `GITHUB_ACTIONS` so local runs stay readable, and
+    escaped for the workflow-command grammar. Worth remembering as a design constraint for any CI in
+    a restricted environment: **every failure path needs a channel that survives the environment's
+    network policy**, or the failure is undiagnosable and will be fixed by guessing.
+
+26. **Line-number layouts are code.** `scripts/shard_browser_suite.mjs` partitions
+    `tests/browser-learning.cjs` by hard-coded line numbers, so adding a single `require` near the top
+    of the suite invalidated all five shards, and the failure was reported by the layout check rather
+    than silently shipping a truncated shard — the reason the check exists. Shifted every value by the
+    diff's hunk arithmetic (+1 above the tail insertion, +4 below it — and in fact all recorded values
+    sat above the second insertion, which is only safe because `--check` verified it). Any edit to a
+    browser suite must end with `node scripts/shard_browser_suite.mjs --check`, the same way any edit
+    to the app must end with `build_app.py --check`.
+27. **Generated files change the meaning of a path, so a layout check that only validates the good
+    form validates nothing.** `tests/browser-learning.cjs` is partitioned into `tests/.shards/*.cjs`
+    and each shard is executed from that directory, so `require('./helpers/x.cjs')` in the source means
+    something different once it is copied: the helper moved to `tests/helpers/` and resolved, then the
+    shard looked for `tests/.shards/helpers/` and did not. All fifteen hosted browser jobs died with
+    `MODULE_NOT_FOUND` while `shard_browser_suite.mjs --check` reported a clean partition, because its
+    require-target inspection matched only `require(path.join(__dirname, '…'))` — the form the
+    generator rewrites — and simply ignored the form it could not. The file already carried a comment
+    describing this exact incident from PR #107; the comment had no teeth. Now the tool rejects bare
+    relative requires outright (`relativeRequireProblems`), with cases in
+    `tests/shard-browser-suite.test.mjs`, and the proof was not the green check but resolving a
+    *generated* shard's require on disk and `require()`-ing it. Rule: when a check enumerates a
+    whitelist of acceptable syntaxes, assert that everything outside the whitelist is impossible —
+    otherwise the check measures the cases it already handles.
+
+28. **A measurement gap presents as a product failure.** Making the archived row's ink theme-relative
+    with `color-mix()` is what surfaced it: Chromium serialises the result as
+    `color(srgb 0.168235 0.218824 0.316471)`, the gate's pixel sampler only parsed `rgb()/rgba()`, and
+    every mixed-colour text run came back `unmeasured` — which the gate treats as failing, so a CSS
+    edit produced a wall of "rendered-background contrast failed" lines about elements whose contrast
+    was fine. The lesson is not to soften that assertion (unmeasured *must* stay failing, otherwise the
+    sampler's blind spots become free), but to notice that the complaint was about the tool: teach the
+    parser the notations the platform produces, and keep reporting a colour space it genuinely cannot
+    convert as a gap. The companion case is the same failure seen from the other side — hosted
+    attributed a `mark`'s background to the span containing it and scored 4.46:1 where local attributed
+    the row background and scored 6.38:1. When a measurement depends on which pixels a particular
+    rasteriser chose, the durable fix is a *second*, style-derived assertion that any runner computes
+    identically; that is now in the gate for the ink-over-highlight pairing, for Latin and Vietnamese
+    queries, and it refuses to pass when it finds nothing to measure.
+
+29. **A probe added to settle a disagreement has to be checked against that disagreement.** The
+    style-derived contrast assertion went in to end the hosted-vs-local argument about the archived
+    row's ink. Its first version returned the first *opaque* ancestor as the background, which for a
+    24%-alpha highlight over a white row is plain white: it reported **10.99:1** for the exact pairing
+    hosted had flagged at **4.46:1**. The assertion was green while measuring something else. Fixed by
+    compositing every translucent layer down, and by asserting `overlays.length >= 3` so an empty
+    result list can never pass vacuously. Then two parser bugs surfaced in the new code: splitting
+    `0.42 0.25 0.94 / 0.24` on `\s+|\/` produces empty tokens around the slash, and the compositing
+    helper dropped the alpha slot — both arrived at the assertion as `NaN:1` rather than as a parsing
+    error. Colour parsing now exists once, in `tests/helpers/css-color.cjs`, injected into the browser
+    as source and covered by `tests/css-color-parser.test.mjs` (6), including the round trip — because
+    a function that closes over anything cannot be rebuilt inside `page.evaluate`, and no node test
+    would ever notice. The pixel sampler still carries its own copy: **DP-35**.
+
+30. **A probe must be checked against the element that is actually painted.** The style-derived
+    contrast assertion read `getComputedStyle(owner).color` — the `.vocab-word` / `.vocab-meaning`
+    ink — for a `<mark>` whose own rule sets `color: var(--text)`. So it graded a pairing nobody sees:
+    4.74:1 for a gloss that paints at 11.87:1. Caught only by dumping the computed colour of the mark
+    itself next to its owner's, which is now the first thing the probe records. It reports both numbers
+    (`ratio` for the painted ink, asserted; `ownerRatio` for the inherited one, recorded) because the
+    hosted sampler's 4.46:1 complaint *was* an owner-ink number, and the difference between the two is
+    exactly the thing a future `mark` rule change would erase. Gate runs on this branch: 8 PASS (552
+    runs, pre-ink-fix), 9 FAIL (parser could not read `color(srgb …)`), 10 PASS (649), 11–12 FAIL
+    (`NaN:1`), 13–15 PASS (649 runs, shared parser, painted-ink probe).
+
+31. **`GET /repos/{owner}/{repo}/actions/jobs/{job_id}` returns the conclusion of every step in a
+    job.** That is the diagnosis channel this repo has been missing: no log download, no blob host,
+    no `gh run view --log`. Use it before guessing. It is what showed that `checks` at `bdd3ba8` was
+    not failing on the intentional manifest red at the end but at step 4 — the vocabulary block —
+    because `tests/evidence_manifest_controls.py`'s currentness case (red by design during
+    `DEPLOY_HOLD`) sat at command 23 of 25 and aborted the two checks after it. An intentional red is
+    only safe at the *end* of its own step; anywhere else it is a silencer. Hosted at `bdd3ba8`:
+    `accessibility` **success**, 15/15 browser shards **success** — the archived-row contrast fix and
+    the `tests/helpers/` relocation are both confirmed on the hosted images, not just locally.
+
+32. **Relocating an intentional red is a placement problem, not a step problem.** The first move put
+    `tests/evidence_manifest_controls.py` — red by design during `DEPLOY_HOLD` — in its own step
+    *before* the rest of the job, and hosted then skipped python unittest, the node suites, DEF-05, the
+    mutation matrix and the injection scan behind it. A silencer moved earlier is still a silencer; the
+    rule is last step in the job. Hosted at `f94c6bf` also confirms the good half: **15/15 browser
+    shards across chromium, firefox and webkit, plus `accessibility`, all success**, and the vocabulary
+    block's 24 commands — including `check_app_modules.mjs` and `module_graph_negative_controls.py`,
+    which had never run in any previous push — now complete.
+
+33. **v1.1.0-beta1: the preview channel became a thing a learner can see.** The version-channel select
+    had been shipped as a preference with no consequence (it stored `stable`/`preview`, rendered a
+    code, and nothing consumed it). It now names a version per channel and links to the other build by
+    relative path, and Pages gained a preview publication path that needs no tag and no release:
+    `app_release_gate.py` decides `preview=true` + `stable_tag` (only for an unpublished prerelease,
+    never under force, never for stable or unclassified), and `stage_pages_site.py` re-stages the root
+    from the published stable tag with **every byte's git blob id recomputed and compared** before
+    copying this build to `preview/`. Ordering matters: `deploy=true` still means "this build IS the
+    site" and takes precedence, so a published prerelease is unaffected. `pages-smoke.yml` derives its
+    expectation from `served_versions()` — one function shared by the gate and the probe, so they
+    cannot disagree about which version the root should declare. `DEPLOY_HOLD` stays `v1.0.0`
+    deliberately: the hold gate must be **open** for a preview publish to happen at all, because the
+    root it stages is the held-against release. Lesson recorded here: adding a publish path is mostly
+    a test-rewrite exercise — `test_workflow_requires_both_gates_at_every_publish_step`,
+    `test_pages_artifact_contains_the_complete_pwa_support_set` and the smoke pins all asserted the
+    old inline shell, and each was updated to assert the same invariant in its new place (both gates at
+    every publish step; the four-file count as an independent tripwire) rather than loosened.
+
+34. **Two builds on one origin share everything except a URL — including the offline cache.** Adding
+    the preview directory made a latent assumption in `service-worker.js` false: its activate sweep
+    deletes every `chuyen-anh-offline-*` cache except its own, and CacheStorage is keyed by **origin**,
+    not by directory. The result was that a learner who merely opened the beta link lost the offline
+    copy of the stable app, and the next stable deploy would have deleted the preview's cache in the
+    other direction. Nothing in the suite could see it, because each worker was only ever tested alone.
+    The fix is a channel segment derived from `self.registration.scope` (`root-` / `preview-`), with the
+    root still allowed to retire the pre-DP-36 names so no 15 MB cache is orphaned; the test now asserts
+    the *disjointness* of the two ownership sets rather than the shape of one name. Two things worth
+    keeping: (a) the hazard cannot be fully closed for the already-published `v1.0.0` worker, whose
+    bytes are the point of a stable root — the cost is recorded in DP-36 instead of hidden by a caveat;
+    (b) a verifier that greps for a literal the code composes at runtime reads it as missing, so
+    `validate_release_channels.py` checks that the worker *names the preview directory* and
+    `stage_pages_site.py` checks the declarations that build the cache name, not the name itself.
+    Second lesson from the same change: running `readiness_counts.py --write` while a suite was red
+    produced a self-contradicting tree (the generated CHANGELOG block recorded the failing Node total,
+    and `--check` then failed three documents against it). The order is suites green → `--write` →
+    `--check`; the generator has no fixed point when it is measured against a failure it is quoting.
+
+35. **A local test sweep is only as wide as its glob.** `node --test $(ls tests/*.test.js
+    tests/*.test.mjs)` had become the reflex for "the Node suite is green", and it excludes the
+    three `.test.cjs` files — including `tests/embedded-data.test.cjs`, the suite that pins how the
+    offline cache name is *constructed*. So the channel-segment change in `service-worker.js` passed
+    locally at 1204/1204 and failed hosted at step 8. The readiness universe in
+    `scripts/readiness_counts.py` uses the same two-suffix glob, which is why the checklist's Node
+    row cannot see those suites either; the fix here is the assertion, not the glob: a pin that names
+    an exact template string is a pin on the implementation, and it now requires the channel token to
+    come from `CHANNELS.root`/`CHANNELS.preview` so the namespaces cannot silently collapse back
+    while the shape test still passes. Run CI's literal file list before pushing, not a glob.
+
+## 2026-12-15 — the exam clock, a build that refuses a duplicated name, and a security register that had never looked inside the helpers
+
+1. **Order of work.** The register was audited before anything was written: §15 was read in full, and
+   **DEF-02** was confirmed independently rather than taken on trust — `createExamAttempt` and
+   `examClockState` do exist in `src/app/exam/attempts.js`, and their only call site in the repository is
+   `tests/static-app.test.js`. The practice screen's own summary line read
+   `Không bấm giờ · Điểm ứng dụng tạm tính…` ('Untimed · Provisional app score…'). The roadmap's line
+   numbers were pre-`v1.1.0-beta1`, so they were re-derived from the current tree before being quoted.
+
+2. **The build refused the new module, and the reason was not a syntax error.**
+   `python3 scripts/build_app.py` printed `module graph: 17 finding(s)` and stopped. The first attempt at
+   this read the output through `tail -2`, which hid every finding — the same mistake as reading a failed
+   build as a truncated success. `head -40` showed two rules this codebase's concatenation model enforces
+   and no ordinary ES module check would ever notice: a **top-level name may be declared once**, because
+   all 63 modules share one scope (`examClockState` existed in both `attempts.js` and the new
+   `exam-clock.js`), and an **import statement may not span lines**, because a multi-line import is a form
+   the builder "cannot drop safely" and is therefore refused outright. `node -e "import(...)"` was green on
+   the same tree throughout: a normal module loader validates none of this.
+
+3. **The duplicated name was the interesting half.** Deleting `exam/attempts.js`'s copy is what the single
+   scope demands, but that copy was the one `tests/static-app.test.js` asserted against, with
+   `assert.deepEqual` on `{ elapsed, remaining, label, expired }`. Rather than loosen the assertion, the
+   surviving model was made to accept **both shapes** — a live clock (`mode`, `pausedAt`, `pausedTotal`)
+   and a stored attempt record (`timerMode`, no pause fields) — because they are the same clock and two
+   implementations of one deadline is how an exam gets submitted at the wrong minute. The whole-object
+   `deepEqual` then failed for the honest reason (the returned object grew `mode` and `paused`) and was
+   rewritten as six field assertions plus a dedicated test for the attempt-record shape.
+
+4. **A gate the build does not have caught the next mistake.** With the module graph validated and the
+   build writing 15.4 MB, `python -m unittest discover -s tests` was red:
+   `test_module_graph_is_dag` — *`exam/rubric-grading.js` imports `exam/exam-clock.js`, which is
+   concatenated after it*. `modules.json` is a **build order**, and an edge that points forward means the
+   concatenated file references a name before its declaration: valid JavaScript, silently undefined at
+   run time. `validate_module_graph.py` checks imports and name collisions; only the DAG test checks
+   order. The entry moved above `exam/rubric-grading.js`.
+
+5. **Two suites, two different rules over the same surface, and one real bug.** The new toasts failed
+   `rc11 english: every Vietnamese sentence passed to toast() renders in English` and
+   `every exam toast has an English rendering` in `tests/exam-scoring.test.js`, while
+   `tests/static-app.test.js` and `tests/exam-toast-i18n.test.mjs` were green. The stricter suite walks
+   the **balanced argument** of every `toast(` so ternaries and template literals are included, and it
+   requires a hit in `EN_UI_TRANSLATIONS` — the `vi · en` single-string convention that
+   `static-app.test.js` accepts is not enough here. Under that rule the auto-submit toast was caught in
+   the state an earlier edit of mine had left it: `toast(isEnglish() ? 'Hết giờ: …' : 'Hết giờ: …')` —
+   Vietnamese in **both** branches, which the regex-based suite cannot see because it matches only the
+   leading literal. This is the exact hole that suite's own comment describes, caught a second time, on
+   new code. Fixed by one entry per sentence in `src/app/i18n/english-ui.js`, next to the exam block.
+
+6. **Two pins that recorded the gap had to be inverted.** `tests/static-app.test.js` asserted the exam
+   view contained **no** `role="timer"` and no timer controls, with the comment "transcript practice is
+   ungraded and untimed". Those assertions were not wrong; they were the register's memory of DEF-02.
+   Closing the gap means inverting them, and the inversion keeps the part that still protects the learner:
+   the clock must be `role="timer" aria-live="off"`, and a timer that IS a live region is now an explicit
+   failure, because a once-per-second announcement is a WCAG 4.1.3 violation and would read numbers over
+   the question the learner is reading.
+
+7. **The security register recorded a call and stopped there.** `SEC-01` pins the exact interpolation
+   list of every static-reasoned `innerHTML` site, and it failed as designed: the exam-detail site gained
+   three interpolations, including `examTimerSetupMarkup(L, scorableCount)` and
+   `examClockBarMarkup(session, L, questions)`. Reading `scripts/sec01_interpolations.mjs` showed what that
+   means: it follows functions **named in the site's RHS**, one level, so the recorded list contained the
+   *call expressions* and none of the helper bodies — a new helper could interpolate raw data and the
+   register would still pass. The fix was not `--write`. `templateFunctions: ["examTimerSetupMarkup",
+   "examClockBarMarkup"]` was added to entry 39, both helper bodies were read line by line (the only
+   paper-derived value is a section name and it goes through `escapeHtml`; everything else is integers,
+   `formatExamClock` digits, literal class fragments and `L()` literal pairs), and only then was the
+   register re-recorded: entry 39 210 → 232 reviewed expressions, and the prose now names what was looked
+   at. The register's diff is 30 added lines and no re-encoding churn, because the round-trip preserves
+   the file's existing `ensure_ascii=False` form.
+
+8. **A browser suite is the only place the deadline is real.** `tests/browser-exam-clock.cjs` runs the
+   shipped page's own `setInterval` — the injected clock in the unit suite can prove the arithmetic but
+   cannot prove the page ever schedules anything — and reaches the deadline by offsetting the page's
+   `Date.now` from inside the page. It also runs axe on the timed view. **Four of its first five failures
+   were the test's fault, not the app's**: the exam card selector, `.options button` (the practice options
+   are `.exam-practice-option`), the assumption that `#exam-practice-response` exists for a
+   multiple-choice question (it does not, so the focus probe now focuses an option button), and reloading
+   into the app's home view instead of re-navigating to the paper. The fifth was a genuine measurement
+   error of mine: the pause check compared against a reading taken before a five-second probe had elapsed,
+   so the baseline is now captured immediately before the pause. Result: 21 checks, PASS — three modes,
+   derived default of 55 minutes on the first paper, `min/max/step` in the DOM as well as in code, 44 px
+   targets, `01:00 → 00:30` on real timers, focus held across a tick, a frozen paused readout with a
+   renamed control, `Quá mức` section pacing, auto-submitted summary, no clock left running, axe clean.
+
+9. **Counts, re-measured rather than edited.** Node total on CI's literal 66-file list: **1123 pass / 0
+   fail / 5 skipped** (was 1109); `python -m unittest discover -s tests`: **449 OK**;
+   `scripts/readiness_counts.py --write` then `--check`: both exit 0. `tests/exam-clock.test.mjs` and
+   `tests/browser-exam-clock.cjs` were added to CI's node list, to the deploy workflow's list, and to
+   `tests/run-browser-suites.sh` (both the sharded part-5 path and the unsharded path), which required
+   updating `test_exam_suite_runs_once_per_engine_outside_the_learning_partition` — the test that exists
+   precisely so a suite cannot be added to one path and forgotten in the other.
+
+10. **The hosted run caught two things the local run could not, because the local run was not the same
+    run.** `e6ffe72` came back with `accessibility (WCAG 2.2 AA gate)` red: `#exam-timer-mode` and
+    `#exam-timer-minutes` had a **1.28:1** control border. The cause was mine and specific — the new
+    rules copied the decorative hairline `var(--border)` instead of the token every other form control
+    in this app uses, `var(--control-border)`; the gate measures each control's boundary against its own
+    background, and `--border` only survives elsewhere because it is never the sole indicator of an edge.
+    The same commit had `browser (chromium shard 5)` red on `tests/browser-exam-clock.cjs`: the suite
+    resolved axe from the sandbox path `/tmp/pw/node_modules/axe-core/axe.min.js`, which exists here and
+    not on a runner where axe-core is installed into the workspace. **The lesson is not "CI found bugs";
+    it is that I verified the CSS and the browser suite in an environment that CI does not share and
+    called it a pass.** Both are now resolved the way the rest of the repository resolves them: the
+    control token for the border, `require.resolve('axe-core/axe.min.js')` with an `AXE_PATH` override,
+    and `browser-exams.cjs`'s launch fallback instead of a hardcoded executable path. Re-measured after
+    the fix: the gate passes on **32 states, 164 non-text contrast measurements** (was 156 — the two new
+    controls are measured in every theme), the browser suite passes again, node **1123 pass / 0 fail / 5
+    skipped**, `readiness_counts.py --check` ok.
+
+11. **What did not pass, and why it was not hidden.** The hosted `checks` job is still red at the
+    evidence-manifest freshness step (21 findings, 0 unbound): re-measuring those 12 artifacts would bind
+    them to the *newest* tree, and the next commit invalidates them again, so the branch records the
+    finding instead of manufacturing green. `tests/browser-pwa-update.cjs` has still never been executed.
+    Phase C exit is not claimed, and neither is Phase A's. `DEPLOY_HOLD` still names `v1.0.0`.
+12. **The third hosted round taught the harder lesson: an engine-dependent harness is not a harness.**
+    After the axe-path fix, `62a8a08` came back with **webkit green and chromium plus firefox still
+    failing** the same suite. A result that depends on the engine is measuring the test, and the suspect
+    was mine: `page.clock.install()` called *after* navigation did not adopt the page's already-scheduled
+    timers consistently, so `runFor()` advanced an emulated clock while the app's real ticker never fired
+    — `01:00 → 01:00`, and a probe `setInterval` I put inside the page counted **0** runs across a
+    30-second `runFor`. Playwright's own `waitFor*` polls through page timers too, so on a paused clock it
+    can starve. The phase now uses no emulation at all: `Date.now` is offset from inside the page and
+    every step waits on real ticks polled from Node. That is a stronger claim than the one it replaced —
+    if the shipped page ever stops scheduling its own interval, these assertions fail — and it also fixed
+    the flake class rather than the flake. `tests/browser-exam-clock.cjs` additionally adopted
+    `tests/helpers/workflow-annotation.cjs` and writes a `::notice::` at each stage, so a process that
+    dies before its `catch` still leaves its last position behind; verified by breaking it deliberately
+    (`BROWSER_EXECUTABLE=/nonexistent-browser` → `stage=start` in the annotation) and re-verified green
+    at **24 checks**. The helper's own header records this exact lesson from 2026-12-15 — adding a
+    browser suite without it was a regression in practice, not merely in style.
+
+13. **The annotations paid for themselves immediately, and the answer was not the app.** `a98b5fe` made
+    chromium shard 5 report `::error title=Exam clock check failed::no page errors: console: Failed to
+    load resource: the server responded with a status of 404 (Not Found)` — one failing check, with
+    firefox and webkit green. The 404 was Chromium asking for `/favicon.ico` on its own initiative:
+    `index.html` declares its icon through `manifest.webmanifest` and carries no `rel="icon"` link, and
+    the repository has no such file, so the suite had been recording a browser habit as an application
+    error. It now collects `<status> <url>` from a response listener (the URL is the diagnosis; the
+    console line is not), exempts the favicon with the reason written down, and **proves the exemption is
+    not a silencer** by fetching a path that cannot exist and asserting the listener saw that 404 before
+    asserting nothing unexpected failed — a check whose silence cannot be distinguished from a check that
+    never fires is not a check. The underlying observation (the shipped app has no icon link of its own)
+    is pre-existing and unrelated to the timer, so it is recorded rather than silently changed: this
+    commit moves no application bytes.
+
+14. **The byte audit paid for itself, and the trap was in the fallback I nearly shipped.** Item 13's
+    per-key sums pointed at repetition rather than content, so `#exam-data` now interns nine low-entropy
+    answer-key fields into a string table: **10,849,195 → 9,146,634 bytes** of block, **15,416,621 →
+    13,716,266 bytes** of page, 3,634 table entries, verified lossless against the previous build
+    (106 records, 6,708 entries, identical `contentSha256`, so no paper key or stored score moves).
+    Two lessons came out of building it, both from a *test* that could not have failed.
+    1. **A permissive decoder makes every test downstream of it vacuous.** My first shared reader treated
+       any envelope whose `schema` did not match as "not interned, return it unchanged" — and I typed the
+       constant wrong (`exam-archive-intern-v1` instead of `exam-archive-interned/1`). The suite still
+       reported records, because the object passed straight through and `loadExamArchive`'s own count
+       check happened to be what I was asserting against. A pass-through for a *plain array* is required
+       (cached pages, hand-written hostile blocks); a pass-through for an **unknown schema** is a silent
+       "I did not decode anything" and it must throw. The shipped decoder now accepts exactly one thing
+       it does not decode, and the refusal test asserts the message rather than the count so the two stay
+       distinguishable.
+    2. **The format is specified twice on purpose, and that needed a pin.** `scripts/exams/exam_block.mjs`
+       exists so the independent audits keep auditing without importing the app; two decoders that drift
+       would mean the audits measure a payload nobody loads. The new suite therefore compares the app
+       decoder and the audit decoder value-for-value on the shipped page and refusal-for-refusal on
+       thirteen damaged envelopes (float reference, positive reference, out-of-range reference, empty
+       list in the table, non-object record, …). Interning that cannot be refused is not interning; it is
+       corruption with better compression.
+    Still open on this round: every bound perf artifact is stale by construction, because the build
+    changed. They are being re-run, not re-bound by hand — see item 13's note on the red gate.
+
+15. **Three harness behaviours from the interning round, all of them about what a green line means.**
+    1. **A passing evidence step that writes no artifact is worse than a failing one.** The first
+       re-measure pass reported `ok: … node tests/a11y-wcag22-gate.cjs` — and left
+       `docs/phase-a/evidence/a11y-wcag22-chromium.json` sitting three days old, because the gate only
+       writes its JSON when `A11Y_REPORT_DIR` is set, and in CI that comes from the **job** environment
+       (`.github/workflows/remeasure-evidence.yml:72`), not from the step's command line. Copying the
+       step list out of a workflow and running it locally is therefore not the same action. Only
+       `evidence_manifest.py --check` noticed, which is the argument for the gate existing.
+    2. **A harness that refuses to score is telling you something.** `mutation_critical_paths.mjs` exited
+       with `baseline is not green; refusing to score mutants: tests/static-app.test.js`. That refusal is
+       the whole design of the thing: scoring mutants against a red baseline manufactures kills. It named
+       the file, and the file was the one consumer I had not converted — `JSON.parse` of `#exam-data` fed
+       straight into a record loop. The same bug had already failed `browser-exam-hostile.cjs` on
+       chromium, firefox **and** webkit in the same hosted round; three engines agreeing is the signature
+       of a build-shape bug wearing a security suite's clothes, and the annotations from item 13/14 turned
+       that into one `gh api …/annotations` call instead of a log hunt.
+    3. **The perf claim survives contact with the A/B harness, and one part of it does not.** Interning
+       moved `index.html` from 15,416,621 to 13,716,266 bytes and page boot from 184.99 to 167.78 ms
+       median (**−9.3 %**, 31 samples per side, non-overlapping intervals). The exam-open path moved
+       −0.42 % (overlapping) and the node module parse moved 0 %, so the new decode step is free *at this
+       resolution* — which is the honest version of "faster": the win is in parsing fewer bytes, not in
+       doing less work. The single-build baseline also drifted (node 41.5 → 44.3 ms, coldReady
+       726 → 797.5 ms) between sessions on a 2-core host, which is exactly why the alternating A/B is the
+       authority and a day-to-day comparison of absolute numbers is not.
+    After these fixes the hosted matrix is **15/15 browser shards green** (the `firefox shard 5`
+    cancellation from the previous round is gone), and the manifest re-bound to **0 findings, 0 unbound**
+    once every generator — including the soak — had actually been re-run on this build: page boot
+    −9.3 % (intervals separated), exam-open loader path −0.42 % (inside noise), node parse 0 %, soak
+    2,045 cycles / 0 failures / −0.01 MB per minute, mutation matrix 34/34 killed.
+
+16. **A green install step that produces a browser which cannot start is the worst kind of green.** The
+    hosted run of `12bfd89` failed one job, `browser (webkit shard 1)`, and the annotation quoted
+    `MiniBrowser: error while loading shared libraries: libwayland-server.so.0` — the apt-lock fallback in
+    `Install ${{ matrix.browser }} for Playwright` drops `--with-deps` on the assumption that the
+    ubuntu-24.04 image already carries the browser libraries. It does for chromium and firefox; it does
+    not for webkit, so the install reported success, the shard ran for ten minutes, and a harness defect
+    arrived labelled as a failed learning assertion. `ci.yml` now refuses that combination (webkit plus
+    no-deps) with an explicit `::error::` before `DEPS=''` is taken, and
+    `tests/def04-install-log.test.mjs` pins the ordering with a control that deletes the guard.
+    The round also caught a vacuous check in that same file, by accident: my new `::error::` line made
+    `install.includes('::error::')` true even after the negative control replaced the exhaustion message
+    with a warning, so the "retry that swallows its failure" control went red for the wrong reason. The
+    predicate now matches the message it is supposed to protect (`::error::could not install`), not
+    "any annotation exists". Recorded in `docs/phase-a/DEF04_INSTALL_TIMINGS.md`.
+
+17. **`firefox shard 5` is not the same mystery it was, and it is still not explained.** At `df49974` the
+    job was *cancelled*; at `22e5de7` all fifteen shards went green; at `5c04681` it failed with a real
+    annotation: `tests/browser-exam-clock.cjs`, axe phase, `color-contrast (4)` on
+    `.exam-question-meta`, `.exam-confidence-badge`, `.exam-question-instruction:nth-child(4)`. Chromium
+    and webkit ran the same suite on the same ref and passed it, and the WCAG 2.2 gate (32 constructed
+    states, chromium) is green — so the palette is not the obvious culprit: every static pair behind
+    those three selectors measures 5.16:1 to 6.66:1 against AA 4.5:1 (`--muted #596d65` on
+    `--surface #fffefa`, and the four confidence badges on their own `-soft` chips).
+    **It is reproducible, not a flake**: the hosted run of `2f861ec` — a docs-only commit that moved no
+    app bytes — failed the same job with a byte-identical annotation (same suite, same `axe phase` stage,
+    same four nodes, same three selectors). A stable per-engine verdict rules out transient rendering noise
+    and makes the experiment below deterministic.
+    Two candidate causes, both testable, neither proven: (1) the clock suite audits a **mutated** page —
+    it has just jumped the deadline and auto-submitted, so a `.toast` may be painting over the text axe
+    samples, and the engines sample the backdrop differently; (2) axe-core's Firefox contrast path reads
+    different painted pixels for the same DOM. The discriminator is to run the suite's axe phase on
+    firefox twice, once with the toast dismissed and once with the practice region audited before the
+    deadline, and see which one moves. What is *not* on the table is silencing the check: an
+    engine-dependent axe verdict is exactly the class DP-37 recorded, and the previous answer to that was
+    to make the harness stricter, not looser.
+    Why no CSS change shipped here: the app palette passes on every measured pair, so the honest next step
+    is diagnosis rather than a colour nudge to satisfy one engine; and any `src/styles` edit invalidates
+    all twelve bound artifacts, which is a ~75-minute re-measure pass that cannot be completed and
+    verified before this round's deadline. Recorded as open, with the run id and the selectors, so the
+    next round starts from evidence instead of a guess.
+    **Resolved in item 18:** it was not the toast and not the palette — the audit sampled the view's
+    entrance animation, and the finding is now reproduced deterministically in chromium.
+
+18. **The firefox contrast finding was a harness timing bug, and reproducing it cost one experiment.**
+    Item 17 left `browser (firefox shard 5)` red on `color-contrast (4)` for `.exam-question-meta`,
+    `.exam-confidence-badge` and two `.exam-question-instruction` nodes, with the palette measured
+    compliant and two candidate causes unproven. The reproduction was cheaper than the investigation: in
+    chromium, take the timed practice view, call `document.getAnimations()`, pause each animation at
+    `currentTime = duration * 0.5`, run the same axe configuration — and the audit returns **the same four
+    nodes** with ratios `3.89 / 3.91 / 3.89 / 3.89`, which is the hosted firefox signature. The mechanism
+    is `src/styles/app.css:1373` (`.content > * { animation: view-in .18s ease both; }`, and
+    `studio-rise .26s` under `data-ui="modern"`): every view render fades its subtree in from
+    `opacity: 0`, so for a couple of hundred milliseconds the painted text really is fainter than the
+    palette. axe measures what is painted at the instant it runs. Chromium's render loop has finished the
+    fade by the time the script tag and the audit land; firefox's has not; the verdict looked like a colour
+    choice. Three things worth keeping:
+    * **The fix was made in the test, not in the palette.** The phase now waits for `#content` and its
+      children (plus the three audited selectors) to reach computed opacity 1 and for every *finite*
+      animation to report `playState === 'finished'`, and asserts that it did. A mid-fade sample fails the
+      suite rather than producing a contrast verdict. The axe rule stays fatal: no rule was demoted, no
+      selector was excluded, and the negative control (freeze the animations, then run) makes the new
+      assertion fail, so it is not vacuous.
+    * **An infinite animation has to be excluded from "settled" on purpose**, not by accident:
+      `.timer-chip.is-low` pulses `opacity: 1 -> .62` forever (`app.css:1045` with `@keyframes pulse`), and
+      a wait that ignores `timing.iterations === Infinity` hangs on any page showing a low timer. That
+      pulse is also a standing question of its own — text dimmed to 62 % twice a second is not the same as
+      a fade-in-and-forget — which is why the exam clock does not use it (`.exam-clock-readout.is-low`
+      changes colour only, `app.css:1930`).
+    * **Instrument before you argue.** The same commit added axe's own `fgColor / bgColor / contrastRatio /
+      fontSize / fontWeight` and the background stack under each failing node to the message, so a future
+      contrast finding arrives with numbers instead of a selector list. Two hosted runs taught nothing
+      because the hosted output had no numbers in it; one local run with numbers in it settled the question.
+    Reduced-motion users never see the fade — the stylesheet zeroes `animation-duration` for them — so
+    nothing in `src/styles` needed to change, and no measured artifact was invalidated by a colour edit.
+19. **The release-channel row was a label, not a feature.** `src/app/app/settings-view.js` showed both
+    channels and linked the other build, but the module's own comment said the preference is
+    "informational", and the select toasted `Đã chuyển kênh phiên bản` ("version channel switched") for an
+    action it does not perform. Two changes: the row's other-channel entry is now a real anchor (relative
+    `preview/` / `../`, `class="btn"`, works with JS off and with middle-click) guarded by
+    `planChannelSwitch`, which refuses a navigation that would land on an error page — offline plus a
+    CacheStorage probe that came up empty — and reports `uncertain` when nobody probed, because "unknown"
+    is not evidence of absence; and the select now toasts what it actually did (`Đã ghi nhớ kênh bạn theo
+    dõi`) and the row states when the followed channel is not the running one. Proven in a real browser by
+    the new `tests/browser-channel-switch.cjs`: two staged channel documents on one origin, click, assert
+    the URL landed on `/preview/`, assert the landed document marks preview as the running build and
+    offers `../` back, no remote request, no page error — and registered in `tests/run-browser-
+    suites.sh`'s unsharded local path. In hosted CI it runs on chromium in the `accessibility` job
+    rather than in the three-engine matrix, on measured cost: `browser (firefox shard 5)` spends
+    417 s of a 540 s budget and three loads of a 13.7 MB document added ~140 s, which cancelled
+    the job at the timeout the first time it was tried there.
+    The test edits had two repairs that are the reusable part: `tests/settings-view.test.mjs` matched
+    channel links with `/<a href="([^"]+)">/`, which silently stops matching the moment an anchor gains any
+    other attribute, and the flagged-word pill assertion scanned the **whole page** for the first
+    `title="..."` — so the new anchor's title hijacked it and a test about the pill failed for a reason it
+    did not test. Both were made specific instead of loosened.
+20. **A generator can be honest in its artifact and dishonest in its exit code; only one of those stops the
+    manifest.** `scripts/perf_exam_soak.mjs` records `soakError` in the JSON when the soak throws, and sets
+    a non-zero exit code **only for page errors**. So a soak interrupted partway — the page or browser
+    closing, which is ordinary in a sandbox where a tool call can be killed — wrote `docs/perf/PERF_EXAM_SOAK_PHASE_A.json`
+    with no `soak` block at all, named its 30-minute parameter, and exited 0. The re-measure job's `record()`
+    wrapper tests the exit code, so that artifact would have been re-bound to a new build and the round would
+    have "proved" a thirty-minute soak that ran for four. This happened for real while this round's evidence
+    pass was running; the guard is what the pass needed, not decoration.
+    The fix keeps both halves of the design: the artifact is still written (the numbers and the error are the
+    diagnosis), and the verdict changes. It now throws — recorded as `soakError` — when the soak completes zero
+    cycles, when it ran less than `SOAK_MINUTES - 1`, or when any soak action failed, and
+    `process.exitCode = 1` covers `report.soakError` as well as `pageErrors`. `tests/soak-window-guard.test.mjs`
+    (7) pins it with negative controls, one of which is the instructive kind: renaming the assignment while
+    leaving the exit condition untouched produced a *passing* first version of the test, because a check that
+    reads a field nothing ever assigns looks present and is vacuous. The checker now requires both ends.
+    Two related facts about measurement durability, both learned the hard way here:
+    * **The A/B baseline this branch used was a file outside the workspace.**
+      `scripts/.final-evidence-pass.sh` measured against `/home/user/index.html.baseline-dde95a9`; only files
+      under the repository root persist, that commit is outside this shallow clone, and the `v1.0.0` release
+      asset redirects to a host the sandbox cannot reach. So the "frozen baseline" was unreproducible, and the
+      script would have compared against a missing file and produced an artifact that looks like a result.
+      It now takes `BASELINE_HTML` / `BASELINE_TREE` from the environment and refuses, with the recipe, when
+      they are absent — and the hosted re-measure job's own default (`HEAD^1`) is what this round measured
+      against. Consequence, stated rather than hidden: this round's A/B numbers answer "did this change
+      regress anything against the build immediately before it" and are **not** comparable with the December
+      series measured against `dde95a9`.
+    * **A killed tool call can kill the measurement it was waiting on.** Two soak attempts were lost this way.
+      Long measurements belong in `setsid nohup` (or the process tools), and a status line written to a file is
+      worth more than a captured stdout that dies with the call.
+21. **The offline cache probe asked about the wrong key, and the test was written to match the bug.** The
+    channel switch refuses to navigate offline when the other build has never been cached. It decided that
+    with `caches.match(new URL(plan.href, location.href).href)` — and `plan.href` is a **directory**
+    (`preview/`, `../`), because a directory is what a link needs. `service-worker.js` stores the document
+    under `new URL('index.html', scopeUrl)`, i.e. `/preview/index.html`, never `/preview/`; a
+    `CacheStorage.match` does not resolve a directory to its index. So the probe returned nothing for a
+    learner who had opened the preview build, was offline, and had a switch that would have worked — and my
+    own `offline but cached` test passed, because its fake `caches.match` answered `Promise.resolve({ok:
+    true})` for *any* URL. A stub that ignores its argument cannot fail a wrong argument.
+    Fix: `planChannelSwitch` now returns `cacheKeys` (document form first, then the directory, deduplicated,
+    all still relative) from a pure `cacheKeysFor(href)`, and the view probes every key. The test was
+    rewritten to the shape the worker actually writes — a response only for
+    `…/Chuyen-Anh/preview/index.html` — and the mutation control confirms it: restoring the single-key probe
+    makes that test fail again (`not ok 48`).
+    The general rule to carry out of this: **when a test fakes a lookup, make the fake key-sensitive.** An
+    unconditional `resolve(truthy)` asserts only that the code called something.
+20. **A recall bug is invisible to a test suite written from the same mental model.** The lookup matcher asked
+    for the whole query as one contiguous substring of a concatenated blob. Every existing test typed queries
+    in the blob's order (`'tay chan'`, `'laborious work'`), so the suite was green and the feature was broken:
+    `tests/static-app.test.js:780` asserts `searchVocabulary(index, 'tay chan')[0]` finds `Menial task` — the
+    reversed order was never tried, by anyone, for the whole time the feature has existed. The general rule:
+    **a property test that only exercises one order, one casing, or one language of an input has tested the
+    implementation, not the requirement.** When the requirement is "find the word", the test set has to be
+    generated from the data rather than typed from the developer's memory of it — which is why
+    `scripts/bench_search_recall.mjs` derives its query set from the deck (non-adjacent term pairs, one-typo
+    headwords) instead of shipping a hand-written list, and refuses to pass if the new matcher loses a single
+    hit the old one found.
+
+21. **A/B numbers that mix different work are worse than no numbers.** The first run reported the new matcher
+    as 2.46x slower and I nearly wrote it off as an unacceptable regression. It was not: the median pooled
+    four query kinds, and the typo kinds are queries the *old* code never attempted at all (it returned an
+    empty array immediately). Comparing a full scan against an early return measures the difference in
+    workloads, not in algorithms. Two changes made the figure honest — timings are bucketed per query kind,
+    with a slowdown gate on the kinds that existed before (≤1.30x) and an absolute budget on the new fallback
+    (~2.8 ms against a 6 ms allowance) — and the same pass exposed a second trap: `normalize` memoises on a
+    bounded cache, so running the old matcher second in each repetition made *it* faster than it would be
+    cold. The repetitions now alternate which side runs first. **When an A/B number is implausibly large,
+    check what each side actually did before concluding anything about speed.** (The cache also meant the
+    2.46x partly described my own harness.)
+
+22. **A destructive action needs a summary built from the thing that will be applied, not from the file.**
+    The backup preview could have re-read and re-validated the JSON to describe it; it would have been wrong
+    in a way that only shows up when they disagree. `summarizeValidatedImport` takes the *validated* payload —
+    normalised field names, unknown ids already skipped by `validateImportPayload`, favourites already
+    filtered — so the sentence on screen and the commit below it cannot drift apart. Two decisions worth
+    keeping: the prompt is gated on **loss** (`localTouched`, deck mismatch, file age) rather than on the file
+    being valid, because a prompt that fires when there is nothing to lose teaches learners to click through
+    the one that matters; and `exportedAt` is explicitly unvalidated by the loader, which is only survivable
+    because a missing date reads as "not stale" and therefore can never *suppress* the prompt that is derived
+    from a value measured on the device instead of declared by the file.
+
+23. **CodeRabbit found a real one, and the reason my own audit missed it is the lesson.** PR #120's review said
+    a damaged *in-range* interned reference in `src/app/exam/archive.js` `resolve()` can change grading. I
+    reproduced it: rewriting one answer-key reference from `-6` to `-3` resolves silently to a different string
+    (`"The item depends on a picture/diagram/audio…"` → `"missing_stimulus"`) with the object shape intact — and
+    then ran `scripts/independent_exam_audit.mjs` over the damaged payload and **its verdict stayed true**. The
+    audit has hash checks, and they are genuine, but they cover `promptSha256` / `optionsSha256`, not the nine
+    interned prose fields, so nothing compared the interned values against anything. Closed by
+    `verifyInternedRoundTrip()` in `scripts/exams/exam_block.mjs`, wired into the audit's verdict and exit code,
+    comparing expanded values against `data/exam-answer-keys.json` (the file interning read). **Values, not
+    hashes of the envelope**: the failure mode is a reference that decodes to the wrong *meaning*, so an envelope
+    checksum would prove the bytes are undamaged while the answer key still says something the archive never
+    said. The rule to carry: *a hash proves integrity, never correctness — when the damaged value is itself a
+    legal value, the only check that can see it is a comparison against an independent source of truth.* Still
+    open, deliberately: the **runtime** path remains unguarded. A page damaged after the build (in transit, or
+    in a cache) still resolves silently, because closing it needs a new envelope field that every already-cached
+    page lacks, and the app must keep expanding both old envelopes and plain arrays. That means a format bump to
+    `exam-archive-interned/2`, so it is recorded here rather than done under a perf pass; cached-document
+    integrity today rests on `asset.sha256` and the service-worker cache checks.
+
+24. **A guard written to close one gap found a second, older one — and my own comment nearly hid it.** Adding
+    `test_every_manifest_artifact_is_regenerated_by_the_workflow` (every artifact bound in
+    `scripts/evidence_manifest.py` must be regenerated *and* staged by `remeasure-evidence.yml`) immediately
+    failed on `docs/phase-a/evidence/a11y-wcag22-chromium.json`, which the manifest binds but no step names:
+    the a11y gate writes into `$A11Y_REPORT_DIR` and builds its own file name from a template. The tempting fix
+    was an exemption list, which is exactly where a real "nobody regenerates this" case would hide, so instead
+    the guard expands the job-level env from the workflow text and accepts a templated name only when the
+    directory matches AND the invoked script can actually produce that name. Then the negative control
+    ("blank the prologue handler and the prelude should re-inject it") failed for a reason worth keeping: my
+    own explanatory comment in `browser-learning.cjs` quotes `page.on('dialog', …)`, and the prelude's
+    string test read that prose as a registration. **Detection that greps text must exclude comments** — it is
+    the same failure as trusting `if (window.caches)` because a docblock mentions it. Fixed in
+    `buildPrelude` by filtering comment lines before matching, and both directions now assert: real source →
+    no shard injects a handler; blanked source → shards 2 and 3 inject one.
+
+25. **A failure on three engines at once is a generator bug, not a flaky browser.** `browser (… shard 2)` went
+    red on chromium, firefox and webkit with `dialog.accept: Cannot accept dialog which is already handled`.
+    Three engines agreeing is evidence about the harness, and it was: the dialog accept-policy had moved into
+    the prologue, which every shard carries, while `shard_browser_suite.mjs`'s prelude still inspected only
+    the shard body, saw none, and injected a second listener. The previous commit had fixed the suite and left
+    the generator that writes it. Local full-suite runs could not show this — only the sharded path can, which
+    is why the new check asserts per generated shard rather than against `tests/browser-learning.cjs`.
+
+26. **The readiness generator is a measurement, so it needs the same quiet-machine rule as a benchmark — and it
+    fails loudly, which is the only reason I caught it twice.** `readiness_counts.py --write` ran while a sharded
+    browser suite was still executing, and wrote a Python row of `PASS (455/457)`: two suites skipped or failed
+    under the contention, but the generator recorded them as a pass with a short numerator. `test_audit_document_
+    counts` then rejected its own document (`457 != 455`), and `test_readiness_counts_generation` disagreed about
+    a `5/5 pass` fragment. My first response was to blame the test and re-run — the identical failure reappeared,
+    which is how I knew it was the environment and not the arithmetic. Rule: **run the readiness generator alone,
+    with nothing else on the box**, exactly as the perf artifacts are regenerated one job at a time; a row that
+    summarizes a contended run describes the contention, not the suite.
+
+27. **A self-consistent PASS can still be a lie: the readiness row's denominator was an observation.**
+    `parse_unittest_output` returns `collected/run/pass/fail/exit` and **never a `ran` key**, so
+    `python_status`'s `py["archive"].get("ran", py["archive"]["pass"])` always took the fallback — the archive
+    suite's *observed* pass count — as the declared size. Measured on a contended box the archive suite produced
+    5 instead of 7, and the checklist rendered `PASS (455/455)`: numerator equals denominator, `fail` is zero,
+    `exit` is zero, and two tests that were never measured have simply vanished from the row. It surfaced only
+    because `test_ci_gate_coverage` independently counts with `discover` (457) and `test_audit_document_counts`
+    adds the parts — a second reader caught what the first could not see about itself. Fixed by taking the
+    denominator from `collected` (a declaration) and requiring `passed >= declared` before the word PASS, so a
+    short run now renders `FAIL (455/457)` and the shortfall is visible instead of arithmetic-neutral. Four
+    cases in `tests/test_readiness_counts_generation.py` pin it, including the one that matters for the original
+    design intent: the declared total must not move with the environment. The general rule: **whenever a
+    summary computes both sides of a ratio from the same measurement, "nothing failed" and "nothing was
+    measured" become indistinguishable — derive the denominator from declarations, and gate the success word on
+    having reached it.**
+
+28. **A failure message that rounds the value it is failing on is unreadable, and the same habit inside a
+    gate can turn a fail into a pass.** Hosted `browser (firefox shard 5)` went red with one useful
+    annotation: `#exam-timer-minutes keeps a 44px touch target (got 44)`. The assertion compared the raw
+    box (`box.height >= 44`) and failed, so the raw height was somewhere in `[43.5, 44)`; the *message*
+    rounded it and printed `44`. Job logs come back here as annotations and 0-byte downloads, so that
+    contradiction is the entire diagnosis — a reader cannot tell a value a hair under the bar from a broken
+    assertion. Hunting the line found two worse copies in the WCAG gate, where the rounding was
+    not in the message but in the value being compared: `return { width: Math.round(box.width), height:
+    Math.round(box.height) }` fed `assert.ok(target.width >= 24 …)`, so a 23.6 px target reads 24 and
+    **passes** WCAG 2.5.8; and `ratio: Math.round(ratio(ink, bg) * 100) / 100` fed `assert.ok(row.ratio >=
+    4.5 …)`, so a true 4.495:1 reads 4.5:1 and passes 1.4.3 — in the file that had already been rewritten
+    once because a highlight measured 4.46:1. Both now compare raw and round only when formatting for a
+    human, and the reflow artifact records the margin it passed by (`rawMinHeight: 34`, `marginAboveBar:
+    10` on chromium; the darkest highlight pair is `11.8683:1`), because a target sitting exactly on a bar
+    is a bar waiting for another engine's font metrics. The CSS was fixed the same way the evidence
+    suggests rather than the way that is easiest to write: `min-height: 44px` was already present and
+    Firefox under-rendered it for a single-line `input[type=number]`, so the height now comes from
+    `padding: 0.8rem 0.6rem` (~46 px of content+padding+border) instead of relying on a property one UA
+    treats as advisory. The general rule: **rounding is a display decision. It happens after the
+    comparison, to the number printed for a person — never to the number compared, and never to both.**
+    Pinned by `tests/harness-report-fidelity.test.mjs` (6 cases): it scans the repository's own harnesses
+    for a measurement that is both rounded and compared, with fixtures reproducing the two historical
+    shapes so the scanner cannot silently stop matching, plus a negative control that fails the suite when
+    such a line is added (`tests/zz-rounding-control.cjs`, created, observed to fail test 6, deleted).
+29. **A test file no workflow names is coverage that does not exist.** Wiring the suite above meant
+    adding it to `ci.yml`; doing that prompted the question "would anything notice if I hadn't?" — no.
+    Same class as the manifest artifact that was bound, checked green, and refreshed by no workflow.
+    `tests/test_ci_workflow_integrity.py` now has `SuiteRunCoverageTests`, which lists every
+    `tests/*.test.{js,mjs,cjs}` (83 today, asserted `>= 80` so a broken scan cannot pass vacuously) and
+    requires each to appear as a literal `tests/<name>` in some workflow, with a negative control that a
+    missing suite is reported by name. The check is textual because this file must run on an interpreter
+    with no third-party packages — the same constraint that keeps the workflow parsing line-based instead
+    of importing PyYAML.
+
+30. **The firefox "flaky" touch-target failure was not flakiness in the app: the assertion sat exactly on
+    the bar, so it was a random number generator.** Same `index.html` (13,731,467 bytes — the app did not
+    change between the two runs), same suite, same line: `browser (firefox shard 5)` was **success** on
+    `d95295c` and **failure** on `5191964`, on `box.height >= 44` for `#exam-timer-minutes`, with
+    `min-height: 44px` already declared. A value that clears a threshold in one hosted run and misses it in
+    the next is not a bug in the product and not a broken runner — it is a design that gives the engine no
+    room, so whatever the font metrics happen to resolve to decides the verdict. The rounding in the message
+    (item 28) made that invisible: it printed `got 44`, which reads like a value that should pass. The fix is
+    therefore *margin*, not a retry, and not a lowered bar: the controls now derive height from
+    `padding: 0.8rem 0.6rem` (~46 px of line box + padding + border) and the bar stays 44. Where the gate
+    already had margin, the same audit confirmed it — the 320 px speaker button measured `34×34` raw against
+    the 24 px bar (`marginAboveBar: 10` recorded in the artifact), and the darkest highlight pair is
+    `11.8683:1` against 4.5. So the operational rule for this repository is: **record how far a measurement
+    cleared its bar, not just that it cleared it; a pass with zero recorded margin is a future red on a
+    machine you have not run on yet.** Retrying the job would have been the wrong response and is worth
+    naming, because it is the seductive one: two green runs of a coin flip look like proof.
+
+31. **Three rounds cannot estimate a spread, so `distinguishableFromNoise` was a coin flip wearing a
+    verdict.** Two artifacts of this harness, measured four commits apart on the *same two builds*,
+    disagreed about which series moved: at `e7f4088` the search keystroke read `+3.0%` against a `2.5%`
+    round-to-round spread and was reported as separated from noise; in the re-measure for this round the
+    same series read `+2.7%` against `8.2%` and was not, while `learn answer click` appeared as `+8.8%`
+    against `7.7%` and `learn next-card dispatch` as `-16.4%`. That is not a regression story, it is a
+    measurement-instrument story: the noise estimate comes from `spreadPct` over three rounds, i.e. the
+    deviation of three numbers, and the PR text had already quoted the +3.0% as evidence. I derived the fix
+    from the harness's own recorded history instead of inventing a constant — across the four committed
+    artifacts, 40 series records: `noisePct` median **5.95**, p75 **13.0**, max **26.8**; `|medianShiftPct|`
+    median **2.4**; 5 of 40 called distinguishable, 1 of those 5 at a shift ≤ 5%. `verdict()` now takes
+    `noise = max(spreadBefore, spreadAfter, --noise-floor)` with the floor defaulting to **6** (the recorded
+    median), keeps `measuredNoisePct` in the artifact so the floor is auditable rather than invisible, and
+    `--noise-floor 0` recovers the old semantics. Eleven cases in `tests/perf-ab-render-latency.test.mjs`,
+    including both directions: the historical flip must now read "not measurable", **and** a genuine 12%
+    shift must still read measurable — a floor that swallowed everything would be a green light, not a
+    conservative gate. The lesson generalises past this file: **when a gate's threshold is itself an
+    estimate from a tiny sample, the estimate's own variance belongs in the threshold**, and the way to
+    find that number is to read it out of the artifacts the gate has already written.
+
+32. **I wrote a plausible CI run id into the PR body without looking it up, and the rule exists precisely
+    because I make this error.** The sentence was "Run `49965430324`-family at `3c5b80d`: 17/17 jobs green".
+    The 17/17 was real — fetched, counted, reported — but the id was assembled from the shape of the ids I had
+    been passing between API calls minutes earlier, and the actual run is `49965427169`. Nothing in the review
+    pipeline would have caught it: it is not a test result, it is a citation, and a wrong citation reads
+    identically to a right one. Same class as the rounded `got 44` (item 28) and the short denominator (item
+    27) — the artifact of measurement looked well-formed, so nothing forced me back to the source. The habit
+    this adds: any identifier quoted into a document (run id, job id, sha, byte count) is re-fetched with the
+    tool call that follows the writing, not recalled from the previous one.
+
+33. **`PASS (1288/1288)` was a declaration wearing the word "pass", and a `[x]` box sat next to `FAIL`.**
+    Item 27 fixed the Python row's denominator; the Node row had the mirror defect and I had written its
+    justification into the code: `numerator = total["declared"] if node_ok else total["pass"]`, with the
+    changelog line reading **`1288 pass / 0 fail`** while the run had produced **1283 passes and 5 skips**
+    (`boot-recovery` needs a real browser; `workflow-injection-scan` needs PyYAML). The comment argued the
+    choice — a declared denominator must not move with the machine, and those tests do run in CI — which is
+    correct for the **denominator** and was quietly applied to the **numerator** along with it. That is the
+    shape this whole branch keeps hitting: the numerator is an observation, so printing a declaration there
+    turns "this suite holds 1288 tests" into "1288 tests passed", and the only reason anyone noticed is that
+    I ran the suite by hand the same day. `count_cell()` now states all four quantities in one grammar for
+    both rows — `PASS (1283 pass, 5 skipped, 0 fail of 1288 declared)` — with any remainder the run never
+    measured printed as `N unmeasured` instead of being absorbed, and the checkbox derived from the status
+    word (`[ ] FAIL`) because `[x] FAIL` claims readiness in the column that means done. Four cases in
+    `tests/test_readiness_counts_generation.py` pin it (skips named, no `(1288/1288)` string, unmeasured
+    visible, no checked box on FAIL), and three test parsers had to move to the new grammar at once — the
+    round-trip test that regenerates the changelog from the checklist's own cells is what proves the new
+    format is read back rather than merely written. Two side effects worth recording: a synthetic counts
+    fixture without a `skipped` key crashed `render()` inside the child `--check`, which surfaced as an
+    unhelpful traceback instead of the expected stale-document message (now `.get()`-tolerant, and the
+    fixture carries the field); and while the documents were mid-format the changelog's Python clause was
+    the `FAILED` shape, so `test_audit_document_counts` matched a *historical* `**378 OK**` line and reported
+    a nonsense drift — it now asserts the red clause explicitly and says "the run is red" instead.
+
+34. **A hand-ticked row in the readiness checklist had been quoting its own test count for months, and it was
+    thirty-eight short.** `Dual release/deploy gates` read `[x] PASS (87/87)` under a command that, run today,
+    reports `Ran 125 tests / OK`. Nothing caught it, and the reason is structural rather than careless: the
+    generated block re-measures the Python and Node rows, and `test_audit_document_counts.py` compares the
+    documents *to each other* — a number that is consistently stale in both places is consistent, which is not
+    the same as true. Thirteen rows sit outside that block, maintained by hand; two of them carry a count, and
+    only this one carried a count that a cheap command can re-derive (the other, `Sense-level CEFR`, is already
+    pinned by its own audit test). `tests/test_readiness_hand_ticked_rows.py` (6) now runs each hand-maintained
+    row's own `python3 -m unittest …` command — `shlex`-split, `sys.executable` substituted, never a shell
+    string — and fails if the declared count, the status word or the checked box disagrees with the fresh run.
+    Verified the way every guard here is verified: setting the row back to `87/87` makes it fail naming the row,
+    the command and `ran 125`. The general rule extends item 27: **a document that reports a measurement needs
+    either a generator or a re-runner; "we usually update this when it changes" is neither, and a cross-document
+    consistency check cannot see a number that stopped referring to anything, because it never compares a
+    number to the thing it counts.**
+
+35. **A guard that checks nothing is worse than no guard, because it is reported as coverage.** I added a
+    suite-size consistency check to `tests/evidence-prose-consistency.test.mjs` and scoped it to
+    `currentChangelogSection()`. Run blind, it passed — and it would have gone on passing forever, because the
+    changelog's headings are `## Unreleased (v1.1.0-beta1) — …`, not the `## [Unreleased]` the scoping assumed.
+    The vacuity assertion I had written for a different reason (`expected the current section to cite suite
+    sizes, found 0`) is what surfaced it. Two rules out of this: **every consistency check needs a floor
+    assertion proving it found something to check**, and **the assertion that catches a vacuous scan is worth
+    as much as the one that catches a violation** — the first failure mode silently deletes the gate, the second
+    only annoys you. With the scope fixed the new check paid for itself immediately: it flagged
+    `release-channels.test.mjs` cited as (10) in the changelog while the generated row declares 11, which is the
+    same drift class as item 33 and item 34, found in a document nobody had thought to re-measure.
+
+36. **I reported a review re-request four times; it never happened, and the evidence was one API call away.**
+    The last turns ended with "re-requested a CodeRabbit review via `/review`". `/review` is not a CodeRabbit
+    command. Their commands must start with the bot handle (`@coderabbitai review`) and be **alone on their
+    line** — the docs say outright that "other text on the same line, such as `@coderabbitai review please`,
+    stops CodeRabbit from recognizing the command". So the four bare `/review` comments (2026-12-16 11:08,
+    2026-12-16 12:43, 2026-12-17 03:23, 2026-12-17 04:27) were inert. My one comment that did use the handle,
+    2026-12-16 08:05, put the commit list on the same line, which is the exact anti-pattern the docs name; the
+    bot answered 91 seconds later with an "auto-generated reply" containing an analysis chain, and I read that
+    as a review. It was chat. The tell was sitting in the API the whole time:
+    `GET /repos/…/commits/7ec5520/check-suites` returned `coderabbitai: completed/skipped`, while
+    `GET /pulls/120/reviews` showed CodeRabbit's last actual review as **2026-12-15T06:14:25Z** — two days of
+    heads reviewed by nobody. Quota was not the cause: `@coderabbitai reviews remaining?` (asked as its own
+    comment, which the docs say does not consume a review) answered "Reviews are available now". Why automatic
+    incremental reviews went quiet after 12-15 is **not established** — `.coderabbit.yaml` on this branch is
+    byte-identical to `main` and asks for `auto_pause_after_reviewed_commits: 0`, `drafts: true`,
+    `base_branches: [".*"]`, so nothing in the committed config explains it; the remaining candidates live in
+    the app's dashboard settings, which I cannot read from here. Corrected as of this item: `@coderabbitai review`
+    posted alone moved that suite to `in_progress` within four minutes, and the four inert comments have been
+    edited in place to say they were inert. The rule generalises the standing one about limitations: **verify the
+    effect of an action, not the emission of it.** `gh pr comment` printing a URL proves GitHub stored text; it
+    says nothing about whether anything downstream acted on that text, which is the same failure as a CI step
+    that "ran" because it was scheduled and did nothing because it was skipped.
+
+37. **The review bot rewrote the pull request description and silently dropped about 16 KB of it.** After
+    `@coderabbitai review` finished, `GET /pulls/120` returned a body of 57,235 characters where I had just
+    PATCHed 73,657: the middle of the description — the round-7 narrative, the measured gate table, the prose
+    about this week's fixes — had been removed, and a stale sentence naming head `5191964` had come back. The
+    `PATCH` response had confirmed my length, so nothing I read at the time was wrong; what was missing was a
+    re-read *after* the external actor ran. Restored from the local copy, with CodeRabbit's own summary block
+    taken from the live version so the newest release notes survive. Two rules: **an external actor that can
+    edit the same artifact I maintain has to be re-read before either copy is trusted**, and description
+    hand-edits should not race a running review — post the command, let it finish, then re-check the body
+    length and a few sentinel strings before reporting anything about it. This is the same failure class as
+    item 36 (I reported a review re-request that had no effect) from the other side: an effect I *did* not
+    check for, in a place where checking is a single API call.
+
+38. **The release-staging path had never worked, and the reason it stayed hidden is a lesson about what a test
+    can see.** Three CodeRabbit findings on `scripts/stage_pages_site.py` all reproduced at the command line,
+    and fixing them in order uncovered a fourth nobody had named: `gh api …/contents/{path} -f ref=…` is a
+    **POST** (gh switches the method when a parameter is added) against a read-only path; `git/trees/{tag}`
+    without `recursive=1` returns 35 top-level entries and **no nested blob**, so the icon was invisible to the
+    authority the bytes are verified against; and `write_stable()` demanded the *current build's* four-file set
+    from the *published stable* tag, though `v1.0.0` (2026-11-30) contains only `index.html`. With those fixed,
+    the fetch still failed its own check, which is how I found the real data-integrity bug: **the raw contents
+    transport is not byte-exact** — 28,279,060 bytes returned for a 28,279,108-byte blob, hashing differently
+    (48 CR bytes normalised away), while the JSON path returned nothing because `.content` is null above
+    GitHub's inline size limit. `git/blobs/{sha}` + `Accept: application/vnd.github.raw` is byte-exact and is
+    what staging uses now. Two things this class of bug teaches. *First*: **a test suite that injects the
+    network at a seam verifies the code around the call and says nothing about the call**; the offline suite was
+    green for weeks because the fake `fetch()` never cared what argv looked like — the new controls run the real
+    functions against a recorded-argv `gh` shim. *Second*: **`git cat-file -e v1.0.0:service-worker.js` in a
+    shallow clone reports "absent" for every path** and I nearly cited that as evidence about a release; the
+    claim is only good against `git/trees/{tag}?recursive=1` on the API, so the code comments cite the API
+    measurement instead. Recorded the same way here: the check that seemed to prove a fact was measuring my
+    clone.
+
+39. **The gate's own comment listed nine stores and the code checked one.** `localTouched` in
+    `src/app/app/file-actions.js` walked `state.progress` and nothing else, while three lines below it the
+    commit wrote progress, prefs, favourites, history, streak, study settings, flags, badges **and phrase
+    progress** — the comment named the whole list, so the mismatch was documented in the same function it
+    describes. Consequence for a learner: practice phrases only, import a backup, get no prompt *and* the
+    sentence "This device has no studied words yet, so nothing will be lost", then lose the phrase records.
+    Fixed by mirroring the file side — `describeLocalProgress(state)` counts every store the commit replaces
+    and `importNeedsConfirmation`/`buildConfirmMessage` key on `affected` — so the number that decides whether
+    to ask is the same set of numbers the message recites. Two things worth keeping. (a) **A summary that lists
+    N things and a check that measures N−1 of them is a bug class, not a typo**: the file-side summary already
+    had `phrases`, and I had written prose enumerating the stores without ever making the code read that list.
+    Where a destructive operation's blast radius is written down, the check should be derived from the same
+    list rather than restated. (b) **Broadening a safety prompt is safe only if the "don't prompt" branch stays
+    reachable**: the empty-device rule is untouched and now asserted explicitly, because a gate that always
+    interrupts is a gate people train themselves to ignore.
+
+40. **A guard that stops the clock and a guard that stops the painting are different things, and one `if`
+   conflated them.** `startClockTicker` bailed out entirely when `region.isConnected === false`, which was
+   written to avoid auto-submitting "on a page the learner already left". Both halves of that intent were
+   wrong: leaving the paper meant the attempt was *never* submitted (no result saved, and the timer visibly
+   frozen while the attempt stayed resumable — free time off the clock), while an answer typed one second
+   before the next tick was still applied *after* the deadline, and pressing Pause on an expired clock froze
+   it and cancelled the tick that would have submitted the paper. The fix separates the two responsibilities:
+   `visible` gates DOM writes, `deadlinePassed()` gates state changes, and the interval ends when the attempt
+   ends rather than when the node goes away. Two lessons worth keeping. (a) **`X === THRESHOLD` on a value
+   produced by a fixed-interval tick is a bug, not a corner case:** elapsed 179 → remaining 121 and elapsed
+   181 → remaining 119, so the two-minute warning was never announced on any device. Thresholds must be
+   crossed, not equalled, and the checks must be ordered by urgency so a throttled tab that jumps from 130 to
+   20 still reports both. (b) **Never validate a control you disabled:** entering count-up mode greyed the
+   duration field and then refused to start on the stale number in it, with a message pointing at an input
+   the learner could not edit without undoing their own choice — a dead end built out of two individually
+   sensible features.
+
+41. **Three findings that shared one shape: a check that measures a *proxy* of the thing it was written to
+    protect.** (a) The interned-archive audit compared every shipped record against the source, which is the
+    right idea, but iterated only the shipped side — so a paper replaced by a duplicate of its neighbour
+    produced 106 records, 106 matches, and a clean report about a broken block. Counting what you have is not
+    checking what you lost; the comparison now runs both directions and reports `papers` next to
+    `sourcePapers`. (b) The background probe composited translucent layers over **white** and then tried to
+    place them on the row's real surface with `over(acc, opaque)` — and an opaque first operand absorbs the
+    second, so the "fix-up" was a no-op and the answer stayed the white one. The defect was structural rather
+    than numeric on the shipped page — the effective `--surface` there is `#ffffff` (item 44) — which is
+    precisely why a latent bug in a measurement tool is worth fixing anyway: the next non-white theme would
+    have reported white. The base has to be resolved
+    *before* anything is painted onto it; the ordering rule now lives in one helper and is unit-tested
+    arithmetically, because a browser-only measurement cannot be reviewed. (c) `pickVoice` selected the
+    engine's first language match, which in Chromium is a `localService: false` Google voice synthesised on a
+    server — a pronunciation button that quietly sent the word to a third party while the settings copy
+    promised on-device voices. Selection order is a privacy decision, and an unfulfilled promise in UI copy is
+    a finding even when the code is "correct". All three were invisible to the suites around them: each
+    assertion passed on the proxy. The general rule to carry forward — **when a check compares collections,
+    ask which side it iterates; when it composites or accumulates, ask what the initial value is; when it
+    selects, ask who ordered the list.**
+
+42. **The prompt-wording change was green for 1291 local tests and red on the first Chromium shard.** My own
+    enumeration fix broke `tests/browser-learning.cjs`, which asserted the old sentence verbatim — a browser
+    suite this sandbox cannot run (no `/tmp/chromium`), so nothing I could execute locally would have caught
+    it. Two things followed. (a) A real-app scenario that asserts an *exact sentence* is a hidden coupling
+    between UI copy and test: it now reads its expected counts out of `localStorage`, so it tests the claim
+    ("the prompt states the device's whole loss") instead of the string. (b) Editing `browser-learning.cjs`
+    invalidates `scripts/shard_browser_suite.mjs`'s `LAYOUT` line anchors — and that script *tells* you so,
+    via `--check`, which is why the layout assertions exist as content checks rather than numbers. Both
+    needed the +9 shift; `--write` regenerated the shards, and `tests/.shards/` is gitignored, so CI rebuilds
+    them from the suite rather than trusting a committed copy.
+
+43. **Two wiring bugs in a `page.evaluate` probe, both invisible until the probe was run outside the
+    browser.** After moving the composite walk into a shared helper I injected it as source — the pattern this
+    gate already uses for the colour parser — and hosted CI returned `ReferenceError: stackSrc is not defined`:
+    the arrow takes one destructured object, and adding parameters to the call site without adding them to the
+    pattern only fails where the string is executed. Fixing that revealed a second one the next run would have
+    met anyway — `composite(stack(colors))` handed the stack *object* to a function expecting the layer list.
+    Both became findable here by slicing the probe out of the gate file and executing it in Node against a
+    fake style system: the probe is pure arithmetic over `getComputedStyle`, so four stubbed nodes are enough.
+    Keep the two guard types, because they catch different bugs: a static one (every `*Src` identifier
+    referenced must appear in the destructuring pattern *and* in the argument object) needs no correct fake,
+    while the dynamic call caught the argument-shape mistake no static rule would reach.
+
+44. **A review finding can be structurally right and numerically wrong, and the second half is what you
+    ship.** The probe's composite ignored the base it had found — a real defect. The suggested replacement
+    number came from `src/styles/app.css:5` (`--surface: #fffefa`), but the same file re-declares the palette
+    at line 676 for the beta5 design system (`--surface: #ffffff`, `--text: #0f1b33`), and a later
+    same-specificity `:root` wins; the ink recorded in the gate's own evidence is [15, 27, 51], which is that
+    second block, not the first. So on the shipped page the old answer was correct by coincidence, and my
+    first changelog draft repeated the reviewer's citation as if it were the measured truth. Two habits
+    follow. (a) **Check a colour claim against the effective cascade, not the first declaration** — grep the
+    token, not the line number; two `:root` blocks in one stylesheet is a documented redesign ("tokens are
+    re-declared after the original palette"), not a bug to trip over. (b) **When a control test can be
+    vacuous, record its reach instead of asserting on it**: on a white base "the answer must differ from the
+    white composite" is empty by definition, so the gate now stores `overlayControl: {rows, whiteBases}` and
+    the arithmetic is pinned by unit tests over both surfaces. The non-vacuous browser-side check is the
+    Node re-derivation of `stackRaw` through the shared helper, which runs on every row whatever its base.
+
+45. **A blocking check needs a trigger that can clear it.** `ci.yml` fails the branch when an evidence
+    artifact is older than its generator; one job regenerates them; that job's `on.push.paths` watched the
+    build and four scripts, and the manifest hashes *generators and inputs* — which include test files. So
+    editing the accessibility gate left `checks` permanently red, and the only annotation trail pointed at
+    "Pages staging refused" lines that were passing negative controls. Three habits: (a) when a check
+    enumerates inputs, grep the workflows for a trigger over the same set, and if the sets differ, fix the
+    trigger before the next person reads the failure as a flake; (b) a guard's own documentation is a claim —
+    this workflow header said "a re-trigger after the commit below is a fast no-op", which is exactly why
+    widening the filter costs nothing; (c) make the topology a test. The new guard parses the filter the way
+    the runner sees it, globs it against the manifest's declared inputs, and was verified by putting the old
+    list back. Silent deadwood is worse than an absent job, because an absent job is obviously missing.
+
+46. **Reasoning about a file is not reading its output — and I wrote two wrong corrections before the
+    artifact settled it.** The a11y probe composited onto white instead of onto the row's surface (a real
+    defect). The reviewer derived a number from `src/styles/app.css:5` (`--surface: #fffefa`); I checked the
+    cascade, found the beta5 re-declaration at line 676 (`#ffffff`, `--text: #0f1b33`), saw the evidence's
+    ink was [15, 27, 51], and concluded the fix changed nothing. Every step was correct and the conclusion was
+    wrong, because the rows are not all on a surface: the hosted re-measure (2564085) reports 52 highlight
+    rows, 31 on `#ffffff` where the answers coincide and **21 archived rows on `#f5f7fb`** where the corrected
+    background is [212, 203, 248] and the white-based answer is [219, 209, 251]. Two habits, in order of use.
+    (a) When a measurement is available, **read the artifact before arguing from the source** — I had the old
+    JSON in the repository and the new one 20 minutes away, and I wrote prose instead of querying either.
+    (b) Where an assertion is vacuous on part of a page, **record the reach rather than asserting on it**:
+    `report.overlayControl = {rows: 52, whiteBases: 31}` makes the skipped half visible and turns the next
+    claim about this file into something a reader can check. My replies to the review thread repeated this
+    lesson in a different form — three of thirteen needed correcting because I quoted from memory rather than
+    from the file.
+
+47. **A reply to a review is a claim about code, and I wrote thirteen of them from memory.** Three were
+    wrong in ways the reader could check: I said the release reader stopped using `--jq` (it still uses it —
+    the fix was a `raw_decode` loop that consumes every JSON value the flag emits), named
+    `tests/test_release_channels.py` (the file is `tests/test_app_release_gate.py`, at `:369`), described the
+    fixture's leak fix as moving `serve()` into the cleanup scope (it is a `.catch` on the launch, with the
+    `finally` handling the other half), and cited `pickVoice` at the reviewer's line numbers instead of the
+    current ones. None changed a conclusion, and each needed a follow-up correction comment. The cost of
+    grepping the identifier before writing the sentence is one tool call; the cost of being wrong in a
+    thread the whole team reads is the sentence you wrote two hours later. So: **verify the reference, then
+    make the claim** — and when a claim is about behaviour rather than location ("the token is on every step
+    that needs it"), cite the guard that enforces it, not the fix commit.
+
+48. **A measurement that depends on what the machine can reach has to print what it could reach.** The
+    readiness gate's `--check` compares generated numbers against a re-measurement, and some suites skip
+    honestly when an optional dependency is absent. So a shell without `NODE_PATH` measures fewer passes than
+    CI does, and the gate's advice — "run --write" — would have replaced correct totals with the degraded
+    ones. I followed that advice twice before the pattern was obvious, and the second time the file I
+    committed differed from the hosted measurement by exactly the skips. Two rules. (a) Report the
+    environment on the failure path (`measure-env: node=…, yaml=…, PyYAML=…, playwright=…`), because "stale"
+    and "measured less" are the same bytes otherwise. (b) A diagnostic must not itself be able to crash: the
+    first `measure_env()` raised `FileNotFoundError` when `node` was missing, on the code path whose whole job
+    is to explain a failure.
+
+49. **A gate's conclusion about the outside world is a measurement, and it has to report where the reading came
+    from.** `app_release_gate.py` took the repository name from `GITHUB_REPOSITORY`, which only a runner sets. In
+    a plain shell every release lookup ran against an empty name, so the gate reported that `v1.0.0` — a release
+    that is published — was "not declared uniquely, or not a published release", and refused the `/preview/`
+    staging DP-36 exists to allow. I read that sentence, believed it, and started auditing the regex that parses
+    `constants.js`; the regex was fine. Lesson 48 made a *count* print its environment; the same rule applies to
+    any boolean derived from a remote lookup, because "false" from an unreachable source and "false" from the
+    source itself are indistinguishable otherwise. So: resolve what you can from the checkout (`origin`), keep
+    the environment as the authority when it is present, and print one reach line *before* the verdict —
+    `release state read from owner/repo (GITHUB_REPOSITORY; gh api)`. A hold that is really "I could not look" is
+    the most expensive kind of false lead, because it sends a competent reader to the correct-looking place.
+
+50. **An assertion that slices text between two markers is measuring order, not content.**
+    `tests/static-app.test.js` located the session timer as `script.indexOf('function startTimer(')` up to
+    `script.indexOf('function tick(')`. Adding one import to `exam-view.js` changed the bundle's topological sort,
+    the end marker moved before the start marker, the slice silently became `''`, and the test reported "zero
+    `setInterval` in the timer" about code that was intact. A slice that can be empty without any message is the
+    bug; the assertion never failed for the reason it claimed. Extract by structure (count braces from the
+    declaration) and assert the extraction is non-empty before asserting anything about its contents.
+
+51. **A self-referential generator deadlocks on a hand-written row, and only a human can break the cycle.**
+    `readiness_counts.py --write` measures the suites and re-measures until the generated blocks settle. It
+    settled — on `unittest **FAILED (485/486)**`, twice — because the failing case was
+    `test_readiness_hand_ticked_rows`, which compares a *hand-ticked* checklist row (the dual-gate command's
+    "127 tests") against a fresh run of that command. My new gate cases made it 136, so the measurement was red
+    while the row was stale; a red measurement makes the generator write a FAILED clause; and the two changelog
+    consistency tests refuse a FAILED clause on principle (a historical total must not be rewritten to mirror a
+    transient red). The loop `write → measure → rewrite` therefore converges on the wrong answer and exits 0.
+    The fix was to run the command myself, read 136, edit the row, and only then re-run `--write`. Two rules:
+    when `--write` records a failure, read *which* test failed before believing the document is honest — if it is
+    a row-reading test, the generator is describing its own staleness; and a hand-ticked row next to a generated
+    one is a promise someone has to keep by hand, so give it a re-runner (`test_readiness_hand_ticked_rows.py`
+    exists for exactly this, and it was the only thing that told me).

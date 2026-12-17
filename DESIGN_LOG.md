@@ -3398,3 +3398,224 @@ The node-parse A/B against the frozen baseline `dde95a9` reported the branch **3
    * **`currentStreak` read the wrong streak.** The first version set `current` from the running `run` at index 0, which is 1 at that point — but the streak *ending today* spans today plus the older consecutive days. It is now counted forward from index 0 into the older days. The test "current streak is 0 when today has no study" and "consecutive active days ending today" caught it.
 5. **Wiring and the gates.** The module is registered in `modules.json` immediately after `study-goal.js` (its only import), keeping the DAG clean (58 modules, 589 top-level names, 0 cycles). `main.js` exposes `data.studyActivity()` (heatmap + summary derived from the same cells, so they cannot disagree); the dashboard renders a full-width heatmap panel with a Monday-first weekday header, intensity-coloured cells with date+count tooltips, and a bilingual summary line. The heatmap uses a green intensity gradient defined in all four theme palettes (light/dark × classic/modern). The dashboard site is `runtime:`-verified, so the new markup is covered by the runtime browser verification and the unit suite rather than the SEC-01 static register (confirmed: re-running the register `--write` adds nothing for the heatmap). `tests/study-activity.test.mjs` was added to `ci.yml` and the readiness checklist; `readiness_counts.py --write` regenerated the Node count (1103→**1117**, 67→68 files).
 6. **Not tested here.** The heatmap's visual rendering was verified by the unit and wiring gates, not in a real browser; no browser-E2E assertion covers the new panel yet.
+
+## 2026-12-14 (later) — individually switchable components, evidence-labelled signals, and two gates the previous run left red
+
+1. **What this entry adds.** Two Phase E items in one build (`v1.1.0-dev1`, the owner's answer to DP-30).
+   **E1 — per-component switches** (`GM-01`, `GM-04`): `panelActivity`, `panelWeakSpotlight`, `panelSignals`
+   and `celebrations` are now preferences that `src/app/app/dashboard-view.js` and `src/app/app/session-flow.js`
+   read, rendered as four switches in a new Settings section. **E3 — learning signals** (`PERS-01`, answer 73): a
+   new leaf module `src/app/domain/study-signals.js` reads the stored counters and produces up to five ranked rows
+   (past-due review, repeated miss off the weak list, stored-as-mastered-but-still-missed, long-untouched), each
+   naming the numbers it came from. Nothing estimates a skill level, and nothing writes to a progress record.
+2. **Why the defaults are asymmetric.** The roadmap asks for default-off personalisation, and switching the
+   already-shipped heatmap or the celebrations off by default would remove a feature from every existing device
+   with no evidence that anyone wants it gone. So only the panel that does not exist before this release
+   (`panelSignals`) is default-off; the three that shipped keep their behaviour and become switchable. The rule is
+   written into `DEFAULT_PREFS`, not left to be inferred from four scattered literals.
+3. **Dismissal is bound to the evidence, not the word.** A hidden row stores
+   `{ "<kind>:<wordId>": { fingerprint: "<kind>:<evidence value>", at } }`. If the evidence changes, the row
+   reappears without any "restore" control — the feature cannot accumulate hidden state that no UI can undo. This
+   is also why the store is **excluded** from the v1 progress backup and from `SYNCED_STORAGE_KEYS`: it is
+   presentation, per device, like the interface language. Documented as a new `display-local` class in
+   `docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md`, which is what `tests/storage-inventory.test.cjs` sweeps and
+   compares; `tests/study-signals.test.mjs` asserts the exclusion from both directions (a dismissal is not a
+   preference key, and `buildImportBundle` never names the key).
+4. **The prefs block became a whitelist.** It used to be `{ ...DEFAULT_PREFS, ...stored }`, which meant any key a
+   backup or an extension named was installed into the profile store and written back on every save, forever,
+   while nothing read it; and switches read `value !== false`, so `keyboardShortcuts: "yes"` turned a feature on
+   for a learner who had turned it off. `PREF_TYPES` now declares one validator per key and `sanitizePrefs` is the
+   only path in (`loadPrefs`, `savePrefs`, `validateImportPayload`). A non-boolean falls back to the *default*,
+   which is the one value this version can describe honestly. `validateImportPayload` keeps the fail-closed
+   contract in the only direction that is safe for old files: an **absent** key is not an error (a v1.0.0 backup
+   must keep importing), a **wrongly typed** one is. `tests/static-app.test.js` now states the resulting invariant
+   precisely — a legacy backup loses nothing and gains only the documented defaults, and from the second export
+   onward the bundle is a fixed point.
+5. **Two red gates at the base commit, found while wiring the features.** These were not introduced here; they
+   were being masked.
+   * `tests/browser-learning.cjs` failed on `Settings has no untranslated beta5 copy` and
+     `the dashboard has no untranslated beta5 copy`: the study-activity panel's heading `Nhiệt độ học tập` shipped
+     with the heatmap and never got an `EN_UI_TRANSLATIONS` entry, so the English interface printed a Vietnamese
+     heading. `DP-23` (interface completeness) was therefore not met by the previous run.
+   * The same suite's `RT-03` axe audit reported `aria-prohibited-attr` (serious) on the heatmap cells:
+     the grid carries `role="img"` with its own label, so every descendant is presentational and a per-cell
+     `aria-label`/`title` is a name an assistive technology is told to ignore — 91 squares announced as nothing.
+     Fixed by making the grid `aria-hidden` decoration (`role="group"` for the visible label) and giving the data a
+     `visually-hidden` table (date × words practised, one row per active day, an explicit empty-state sentence when
+     there is none). A text alternative for a visualisation is the requirement; 91 unnamed spans never was one.
+   * **Neither failure was visible before this change**: both assertions sit after the earlier failure point in the
+     same script, so the run aborted before reaching them. A suite that stops at the first failure can hide a
+     second defect; that is recorded here rather than being treated as a pass.
+6. **Version identity.** `APP_VERSION` is `v1.1.0-dev1` and the literal now lives in
+   `src/app/core/constants.js`, `service-worker.js`, the generated `index.html` and `PRIVACY.md`. Suites read it
+   through `tests/helpers/release_version.cjs` (Node) or a regex on the declaration (Python, `tests/test_sprint_exam_features.py`),
+   and `tests/static-app.test.js` fails if a version literal reappears on a version-check line. `tests/test_deploy_gate.py`
+   no longer asserts `version == 'v1.0.0'`; it asserts the *pairing* — the page's identity must equal what the
+   sources declare, and while that identity is a prerelease the `DEPLOY_HOLD` marker must name a published stable
+   release, because a hold naming an unreleased build can never be satisfied and would keep Pages held until
+   someone edited the marker under pressure.
+7. **Release-engineering fixes.** `scripts/shard_browser_suite.mjs`'s `LAYOUT` line numbers were recomputed for the
+   edited browser suite (`--check` passes again), `.github/workflows/remeasure-evidence.yml` was rewritten to run
+   every recorded generator under `set -e`, to measure the baseline against the *previous* commit's own tree, and to
+   `--write` then `--check` the manifest; it was added to the shared `ci-paths` filter in `ci.yml`. The hosted run
+   on `main` was failing at `Run Python unit tests` because of the stale version literal, so this is a real fix, not
+   a cosmetic workflow edit.
+8. **New tests.** `tests/study-signals.test.mjs` (28 cases): every rule and its exact boundary, one-row-per-word,
+   the ranking, the cap, pool scoping, a record whose word left the deck, evidence that quotes only stored numbers,
+   locale-independent ordering, `__proto__` and other hostile stored shapes, the dismissal round-trip, the
+   fingerprint return, the whitelist, the legacy-backup import, and the render wiring for all four switches. It
+   caught two live bugs while it was being written: the sanitizer's `[a-z]+:` key pattern silently discarded every
+   `recurringMiss:` and `falseMastery:` dismissal (the Hide button looked like it worked and the row came back), and
+   `evaluateStudySignals` read an own `__proto__` key as a learner record.
+9. **What was NOT tested.**
+   * The E3 panel is **off by default**, so the real-browser page walks (`browser-learning.cjs`,
+     `browser-english-ui.cjs`, the a11y gate) do not render it: its markup is verified by
+     `tests/study-signals.test.mjs` and `tests/dashboard-view.test.mjs` against a fake container, not in a browser.
+     No screenshot, no axe run and no keyboard-traversal result exists for the signal rows or their Hide button.
+   * The heatmap text alternative WAS re-verified in a real browser: `tests/browser-learning.cjs` ran its `RT-03`
+     axe audit across all six views in light and dark on the committed build and reported no violation (the run then
+     failed later, on an `About` assertion that still typed `v1.0.0`; that literal is now derived too).
+     `tests/a11y-wcag22-gate.cjs` also passed on the same build — 27 states, 72 non-text contrast measurements, 488
+     axe-undecidable text runs, keyboard traversal, 320 px reflow and reduced motion — which now covers the four new
+     Settings switches but still not the dashboard, so the heatmap evidence is the `RT-03` run, not this gate.
+   * The four new switches were not exercised by the hosted browser matrix in this session (it runs the shards of
+     `browser-learning.cjs`; the switches render at their defaults there, and only their defaults).
+   * No mobile-device or screen-reader verification was performed. `target-size` (24×24) for the new rows is
+     asserted only by the CSS rule that the a11y gate would measure.
+   * Perf was measured on a 2-CPU/3.9 GB sandbox with the recorded serial protocol, not on CI hardware.
+
+### What changed in review, and what that says about the design
+
+* **A fingerprint must cover the whole claim.** Binding a dismissal to `evidenceValue`
+  alone was binding it to the *headline* number, while the sentence the learner dismissed
+  quotes a second one. `2/20 → 2/21` is the same miss count and a different claim, so the
+  rule became: the fingerprint contains exactly what the evidence text prints, per rule.
+  Cheap to state, and the original version passed 30 tests — because every one of them
+  changed the headline number when it changed any number.
+* **A display limit belongs to the display path.** `evaluateStudySignals` is also the
+  function a future test or export might call for "all signals about this learner";
+  silently truncating it to 5 made dismissal behaviour depend on how many candidates
+  existed. `limit` now defaults to "no cap" there, and `visibleSignals` caps after
+  filtering.
+* **Workflow shell needs behavioural tests.** The `printf`-generated askpass helper was
+  invisible to a text-matching guard: the file contained a plausible `%s`. Extracting the
+  snippet and running it found the bug in one iteration, and the same technique now covers
+  `set -e`, the paths filter, and the baseline resolution.
+* **One list, not three.** A whitelist that has to be written down twice (once as a type
+  table, once as a UI list) drifts; `COMPONENT_PREF_KEYS` / `COMPONENT_SWITCH_ROWS` make
+  the switchable set a single definition that `main.js`, Settings and the tests all read.
+
+* **Focus restoration is a per-action contract.** A redraw has two very different meanings
+  — "the learner went somewhere else" and "the learner changed something here" — and the view
+  layer cannot tell them apart, because both arrive as `renderShell()`. So the distinction is
+  made at the call site: navigation keeps the jump to `#content`, in-place changes opt into
+  `rerenderKeepingFocus(selector)`. A generic "always preserve focus" rule would have broken
+  the intended behaviour of navigation, and a rule buried in `renderView()` could not know
+  what to focus when the dismissed element no longer exists.
+
+## 2026-12-14 (later still) — hearing the word, and the two states a browser cannot be trusted about
+
+Two design decisions in the pronunciation feature are worth their entry, because both were
+wrong in the obvious direction first.
+
+**An empty voice list is not "no English voice".** `speechSynthesis.getVoices()` returns `[]` on
+its first call in Chromium and fills in asynchronously, firing `voiceschanged`. A readiness check
+with three states (`ready` / `missing` / `unavailable`) would therefore have reported "this device
+has no English voice" on every Chromium page load, disabled the feature, and told the learner
+something false — while a Node test that hands the code a populated fake would never have seen it.
+So the domain module has four states, and `unknown` is the one that means *"the list has not
+arrived yet: draw the control, subscribe, and speak with the language tag alone"*. `assigning no
+voice object is legal`: the engine resolves `lang` itself. The invariant to remember when touching
+this file: an empty list must never be evidence of absence.
+
+**Only speak what is on screen, and only in a voice that can say it.** The button is generated
+from the same accessor that renders the example (`examplesFor(entry)[0].en`), so the audio cannot
+drift from the printed sentence. But the graded prompt is not always English — recall and spelling
+show the Vietnamese meaning — and reading `dòng sông` with an `en-GB` voice is not a slower accent,
+it is a wrong answer. Vietnamese is written in the Latin alphabet, so "is it ASCII" does not
+separate the two languages; the tone and vowel letters do (`speaksEnglish`). A view that asks for
+a button on Vietnamese text gets no button, and the request builder refuses it a second time. The
+safe direction is the silent one, and the guard lives in the domain module rather than in the
+views so a future screen inherits it.
+
+`src/app/ui/speech.js` is deliberately the only file in the app that touches `speechSynthesis`;
+`domain/pronunciation.js` is deliberately the only place that decides anything about whether to
+speak. Cancel-before-speak (a tap means "again", not "four times") and cancel-on-turn-change
+(speech belongs to the card that was on screen) are the controller's, because they are imperative.
+
+**DP-33, closed for the settings page.** Sweeping the pre-existing controls to
+`rerenderKeepingFocus` produced two bug reports about the fix itself. First, the policy counted
+`#content` — its own last resort — as captured focus, so any redraw that began while the page
+body held focus silently ignored the selector its caller passed: the accent picker proved it in a
+real browser. A control that is already the fallback is not "the control the learner is holding".
+Second, a panel written into an *already-bound* container (the answer feedback, the match result)
+renders brand-new buttons that the card's earlier bind cannot reach; the control appeared and did
+nothing. Binding is therefore scoped per panel, which also keeps it idempotent. The unflag buttons
+follow the positional rule the dismissed signals use — focus the row that took the place, else the
+last row, else the panel heading (`#flagged-title`, now `tabindex="-1"`) — because a list that
+shrinks must not move the learner backwards.
+
+## 2026-12-15 (backfilled) — the exam practice clock, and what a deadline is allowed to claim
+
+**Type: decision + implementation.** This entry was written on 2026-12-16, one task later, because
+`AGENT.md` rule 5 was missed for the timer round. It is appended here in date order rather than inserted,
+so no earlier entry is rewritten.
+
+1. **What was decided.** The practice screen now runs a real clock (owner answer 61, closing DEF-02/EX-08):
+   countdown, count-up and hidden modes, an adjustable duration, pause/resume, per-section remaining time,
+   one-shot two-minute and thirty-second notices, and automatic submission at the deadline. Four boundary
+   decisions are recorded in **DP-37**: the default duration is **derived** (60 s × scorable items of that
+   paper) and the setup screen says *KHÔNG phải thời lượng thi chính thức*; section budgets are derived
+   **pacing**, never presented as official section timing; the ticking readout is silent
+   (`role="timer"`, `aria-live="off"`) and only the events are announced, because a once-per-second live
+   region is not a WCAG 4.1.3 status message; and `mode: 'off'` still enforces the deadline, while pausing
+   does not — hiding a number is a preference, pausing is an action.
+2. **What was verified.** `tests/exam-clock.test.mjs` (14 tests) on the pure model, and
+   `tests/browser-exam-clock.cjs` (24 checks) in a real browser through the shipped page, including the
+   deadline reached by offsetting the page's own `Date.now` rather than emulating clocks.
+3. **What was NOT tested.** No screen-reader pass on the announcement region, and no real-device run: the
+   deadline behaviour is verified on Chromium in this sandbox, while Firefox and WebKit cover it only in
+   the hosted matrix.
+
+## 2026-12-16 — the archive ships its repeated prose once, and a decoder that refuses to guess
+
+**Type: decision + implementation.** No new owner decision came from this task; it is the standing mandate
+(keep working on valuable `v1.1.0` work) applied to a measurement. The user's wording this round was a
+continuation instruction, not a product request, so nothing below is attributed to them as intent.
+
+1. **What was decided, and why it is interning rather than lazy-loading.** The payload audit summed every
+   key of the shipped `#exam-data` block and found the cost was repetition: 6,708 answer-key entries restating
+   2,896 `reasoning` strings, 709 `limitations` lists and three small status enums. `#exam-data` now stores
+   each interned value once in a string table and leaves a negative slot reference (`-1` = table[0], so 0 can
+   never read as an index). The app expands it at load time (`expandExamPayload` in `src/app/exam/archive.js`).
+   Chunk-loading the archive was rejected: this app's offline story and DP-36's two channels both rest on
+   *one file per channel*, and a network dependency inside the exam tab would trade a solved problem for a new
+   cache-versioning one. **DP-38** records this and the rest of the decisions.
+2. **What was deliberately left alone.** `markdown` (106 unique transcripts, 4.35 MB) and per-entry `sources`
+   (5,721 distinct values, 1.36 MB) are not interned — a table of unique text is the same size as the text, and
+   it would still have to be parsed and dereferenced. Only fields whose values repeat earn a slot.
+3. **The boundary that the code must keep.** A damaged envelope is refused, never repaired: an out-of-range,
+   positive, non-integer or wrongly-typed reference throws `Dữ liệu kho đề không phải JSON hợp lệ.` The reason
+   is not tidiness — an unresolved reference that survives into `reasoning` or `candidates` becomes answer data
+   that the scorer grades, and the learner receives a confident score instead of an error. A **plain array**
+   still loads untouched, because that is what a service-worker-cached page and the hostile-input browser
+   suites hand the loader.
+4. **What was verified.** Byte totals: `#exam-data` 10,849,195 → 9,146,634 (−15.7 %, 3,634 table entries),
+   `index.html` 15,416,621 → 13,716,266 (−11.0 %). Losslessness: the pre-change block and the post-change block
+   were deep-compared after decoding — same 106 records, same 6,708 entries, identical `contentSha256` list, so
+   `paperKey`, history records and stored scores do not move. New suites:
+   `tests/test_exam_archive_embed.py` (5) and `tests/exam-archive-interning.test.mjs` (9, including a pin that
+   the app decoder and the auditors' independent decoder in `scripts/exams/exam_block.mjs` agree on the shipped
+   page and on thirteen damaged envelopes). The seven affected existing suites pass (135 tests), and
+   `scripts/readiness_counts.py --write` measured the whole universe with no failures.
+5. **What was measured, and what is not claimed.** The alternating A/B harnesses were re-run against
+   `df49974` and re-bound in `docs/evidence/MANIFEST.json`: page boot (extract + parse the three blocks +
+   boot) **184.99 → 167.78 ms median, −9.3 %**, intervals not overlapping; exam open (parse the archive block,
+   then run the build's own loader, which is the whole cost of the new expansion) **59.62 → 59.37 ms,
+   −0.42 %**, overlapping, so the decode step is free at this resolution; node module parse **0 %**, as it
+   must be, since interning moved data rather than code. The 30-minute exam soak on this build: 2,045
+   cycles, 0 action failures, 0 page errors, heap slope −0.01 MB/min; the mutation matrix killed 34/34; and
+   `docs/evidence/MANIFEST.json` re-bound to 0 findings and 0 unbound. What is *not* claimed: these are file bytes and
+   desktop-Chromium timings, not transfer bytes or device numbers — Pages serves a compressed response (so
+   the download saving is smaller than 1.7 MB), and no iOS/Android run exists for either the parse win or the
+   expansion cost, which on a low-end phone is the one figure worth re-measuring.

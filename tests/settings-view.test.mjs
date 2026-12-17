@@ -14,7 +14,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LATEST_STABLE_VERSION, LATEST_PREVIEW_VERSION } from '../src/app/core/constants.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.join(here, '..', 'src', 'app');
@@ -195,10 +197,14 @@ function fixture(overrides = {}) {
   const spy = (name, impl = () => undefined) => (...args) => { calls.push([name, ...args]); return impl(...args); };
   const actions = {
     renderShell: spy('renderShell'),
+    rerenderKeepingFocus: spy('rerenderKeepingFocus'),
     toast: spy('toast'),
     setLanguage: spy('setLanguage', () => true),
     setTheme: spy('setTheme', () => true),
     setKeyboardShortcuts: spy('setKeyboardShortcuts'),
+    setPreference: spy('setPreference', () => true),
+    setSpeechAccent: spy('setSpeechAccent', () => true),
+    speechReadiness: spy('speechReadiness', () => ({ state: 'ready', voices: 4, matched: 2 })),
     setSessionSize: spy('setSessionSize'),
     setVersionChannel: spy('setVersionChannel', () => true),
     unflag: spy('unflag'),
@@ -261,6 +267,85 @@ function render(overrides) {
 const callsNamed = (calls, name) => calls.filter(c => c[0] === name);
 
 // ---------------------------------------------------------------------------------------------------------------
+// ---------------------------------------------------------------- pronunciation ("hear the word")
+
+test('pronunciation: the switch reflects the stored preference and the picker follows it', () => {
+  const off = render();
+  assert.equal(off.container.querySelector('#speech-setting').checked, false, 'opt-in: a stored profile reads as off');
+  assert.equal(off.container.querySelector('#accent-setting'), null,
+    'an accent choice for a feature that is off is noise, so it is not rendered at all');
+  const on = render({ state: { prefs: { speech: true, speechAccent: 'en-US' } } });
+  assert.equal(on.container.querySelector('#speech-setting').checked, true);
+  assert.equal(on.container.querySelector('#accent-setting').value, 'en-US', 'the stored accent is the selected one');
+  const optionValues = [...on.container.innerHTML.matchAll(/<option value="([^"]*)"/g)].map(match => match[1]);
+  assert.deepEqual(optionValues.filter(value => value.startsWith('en-')),
+    ['en-GB', 'en-US', 'en-AU'], 'the options are the domain list, in order, and nothing else');
+});
+
+test('pronunciation: the switch writes only its own key and keeps focus on itself', () => {
+  const { container, calls } = render();
+  const box = container.querySelector('#speech-setting');
+  box.checked = true;
+  box.dispatch('change', { target: box });
+  const writes = callsNamed(calls, 'setPreference');
+  assert.deepEqual(writes.map(entry => entry.slice(1)), [['speech', true]],
+    'a click writes one key, coerced to a boolean');
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#speech-setting'],
+    'the redraw is asked to keep focus on the switch that was used');
+});
+
+test('pronunciation: an accent change is written and the picker keeps focus', () => {
+  const { container, calls } = render({ state: { prefs: { speech: true, speechAccent: 'en-GB' } } });
+  const select = container.querySelector('#accent-setting');
+  select.value = 'en-AU';
+  select.dispatch('change', { target: select });
+  assert.deepEqual(callsNamed(calls, 'setSpeechAccent').map(entry => entry[1]), ['en-AU']);
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#accent-setting']);
+  assert.deepEqual(callsNamed(calls, 'toast'), [], 'a successful write says nothing');
+});
+
+test('pronunciation: a refused accent restores the stored value and says so', () => {
+  const { container, calls } = render({
+    state: { prefs: { speech: true, speechAccent: 'en-GB' } },
+    actions: { setSpeechAccent: () => false }
+  });
+  const select = container.querySelector('#accent-setting');
+  select.value = 'de-DE';
+  select.dispatch('change', { target: select });
+  assert.equal(select.value, 'en-GB', 'the control cannot be left showing a value the app rejected');
+  assert.deepEqual(callsNamed(calls, 'toast').map(entry => [entry[1], entry[2]]),
+    [['Không thể lưu giọng đọc này.', 'error']]);
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus'), [], 'a refused write does not redraw');
+  assert.deepEqual(callsNamed(calls, 'renderShell'), [], 'and does not rebuild the page');
+});
+
+test('pronunciation: the picker explains an engine that cannot deliver', () => {
+  // The hint is the only feedback a learner gets before they press a button, so each readiness
+  // state has to say something different: a missing engine, a missing voice, and a voice list
+  // that has not arrived yet all need different fixes.
+  const cases = [
+    [{ state: 'unavailable' }, 'không cung cấp giọng đọc'],
+    [{ state: 'missing' }, 'Không tìm thấy giọng tiếng Anh'],
+    [{ state: 'unknown' }, 'đang được nạp'],
+    [{ state: 'ready', matched: 3 }, 'Có 3 giọng phù hợp'],
+    // A device whose only matching voice is network-backed has to be told: the pronunciation button is about
+    // to send the word to a synthesis service, which is the one case where the app's promise cannot hold.
+    [{ state: 'ready', matched: 1, onDevice: 0, remote: 1 }, 'giọng trực tuyến'],
+    // A mixed list is not that case — an on-device voice will be chosen — so the count stays the message.
+    [{ state: 'ready', matched: 3, onDevice: 2, remote: 1 }, 'Có 3 giọng phù hợp']
+  ];
+  for (const [readiness, expected] of cases) {
+    const { container } = render({
+      state: { prefs: { speech: true } },
+      actions: { speechReadiness: () => readiness }
+    });
+    const help = container.querySelector('#accent-help');
+    assert.ok(help, 'the picker is always described');
+    const text = help.textContent || stripTags(container.innerHTML);
+    assert.ok(text.includes(expected), `${readiness.state}: expected "${expected}" in "${text}"`);
+  }
+});
+
 test('createSettingsView does not touch state or actions until a page is rendered', () => {
   const { calls, view } = fixture();
   assert.equal(typeof view.renderSettings, 'function');
@@ -271,11 +356,87 @@ test('markup: sections render in the documented order with their headings', () =
   const { container } = render();
   const headings = [...container.innerHTML.matchAll(/<div class="panel-heading"[^>]*>([^<]*)<\/div>/g)].map(m => decode(m[1]));
   assert.deepEqual(headings, [
-    'Tùy chọn học', 'Phiên ưu tiên', 'Từ khó', 'Sao lưu tiến độ', 'Cài đặt thiết bị',
+    'Tùy chọn học', 'Tùy chọn hiển thị', 'Phiên ưu tiên', 'Từ khó', 'Sao lưu tiến độ', 'Cài đặt thiết bị',
     'Thông tin dữ liệu', 'Quyền riêng tư & nhật ký chẩn đoán', 'Về ứng dụng'
   ]);
   assert.ok(container.innerHTML.includes('<section id="exam-history"></section>'), 'exam history is injected through format');
   assert.ok(container.innerHTML.includes('<p class="summary">Tóm tắt</p>'), 'priority summary is injected through format');
+});
+
+// v1.1.0 E1 — the component switches. Each one must render from the stored preference,
+// write only its own key through the validating setter, and roll the control back when
+// the write is refused (the theme select already behaves this way; a switch that stayed
+// visually on after a failed write would lie to the learner).
+test('display options: each switch reflects the stored preference and writes only its own key', () => {
+  const { container, calls } = render({
+    state: { prefs: { panelSignals: true, panelActivity: false, panelWeakSpotlight: true, celebrations: false,
+      panelXp: true, panelBadges: false } }
+  });
+  const expected = { '#signals-setting': ['panelSignals', true], '#activity-setting': ['panelActivity', false],
+    '#weak-spotlight-setting': ['panelWeakSpotlight', true], '#celebrations-setting': ['celebrations', false],
+    '#xp-setting': ['panelXp', true], '#badges-setting': ['panelBadges', false] };
+  for (const [selector, [key, checked]] of Object.entries(expected)) {
+    const box = container.querySelector(selector);
+    assert.ok(box, `${selector} renders`);
+    assert.equal(box.checked, checked, `${selector} shows the stored value`);
+    box.checked = !checked;
+    box.dispatch('change', { target: box });
+    assert.deepEqual(callsNamed(calls, 'setPreference').slice(-1), [['setPreference', key, !checked]],
+      `${key} is written by name, not by position`);
+  }
+  assert.equal(callsNamed(calls, 'renderShell').length, 0, 'a switch must not use the plain redraw');
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus'),
+    [['rerenderKeepingFocus', '#signals-setting'], ['rerenderKeepingFocus', '#activity-setting'],
+     ['rerenderKeepingFocus', '#weak-spotlight-setting'], ['rerenderKeepingFocus', '#celebrations-setting'],
+     ['rerenderKeepingFocus', '#xp-setting'], ['rerenderKeepingFocus', '#badges-setting']],
+    'each accepted write redraws and names the control that must keep focus');
+});
+
+// Absent preferences must render the shipped defaults, not "all off": a learner who
+// never touched the settings page keeps the heatmap, the spotlight and the celebrations.
+test('display options: a profile written before the switches existed renders their defaults', () => {
+  const { container } = render({ state: { prefs: { sessionSize: 20 } } });
+  assert.equal(container.querySelector('#signals-setting').checked, false, 'the signal panel is opt-in');
+  assert.equal(container.querySelector('#xp-setting').checked, true, 'XP was already on screen; hiding it by default would take it away');
+  assert.equal(container.querySelector('#badges-setting').checked, true, 'same for the badge grid');
+  assert.equal(container.querySelector('#activity-setting').checked, true);
+  assert.equal(container.querySelector('#weak-spotlight-setting').checked, true);
+  assert.equal(container.querySelector('#celebrations-setting').checked, true);
+});
+
+test('display options: a refused write rolls the switch back and says so', () => {
+  const { container, calls } = render({ actions: { setPreference: () => false } });
+  const box = container.querySelector('#signals-setting');
+  box.checked = true;
+  box.dispatch('change', { target: box });
+  assert.equal(box.checked, false, 'the control returns to the stored state');
+  assert.deepEqual(callsNamed(calls, 'toast').map(entry => [entry[1], entry[2]]),
+    [['Không thể lưu tùy chọn này.', 'error']], 'the failed write is reported, not swallowed');
+  assert.equal(callsNamed(calls, 'renderShell').length, 0, 'a failed write does not redraw');
+  assert.equal(callsNamed(calls, 'rerenderKeepingFocus').length, 0, 'nor moves focus anywhere');
+});
+
+test('display options: every switch is announced and described to assistive technology', () => {
+  const { container } = render();
+  const html = container.innerHTML;
+  const rows = [['signals-setting', 'signals'], ['celebrations-setting', 'celebrations'],
+    ['activity-setting', 'activity'], ['weak-spotlight-setting', 'weak-spotlight'],
+    ['xp-setting', 'xp'], ['badges-setting', 'badges'], ['speech-setting', 'speech']];
+  // The accent picker is conditional: it is announced in exactly the state where it exists.
+  for (const [box, stem] of rows) {
+    assert.match(html, new RegExp(`id="${box}"[^>]*aria-labelledby="${stem}-label"[^>]*aria-describedby="${stem}-help"`),
+      `${box} must name its label and its help text`);
+    assert.ok(html.includes(`id="${stem}-label"`), `${stem}-label exists for the reference above`);
+    assert.ok(html.includes(`id="${stem}-help"`), `${stem}-help exists for the reference above`);
+  }
+  // The section itself is reachable: a panel with only switches still has a name.
+  assert.match(html, /<section class="panel" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">/);
+  // The accent picker is conditional, so it is announced in the state where it exists.
+  const speechOn = render({ state: { prefs: { speech: true, speechAccent: 'en-US' } } }).container.innerHTML;
+  assert.match(speechOn, /id="accent-setting"[^>]*aria-labelledby="accent-label"[^>]*aria-describedby="accent-help"/,
+    'the picker names its label and its help text');
+  assert.ok(speechOn.includes('id="accent-label"') && speechOn.includes('id="accent-help"'),
+    'both referenced elements exist');
 });
 
 test('learning options reflect stored language, theme, keyboard and session size', () => {
@@ -301,8 +462,45 @@ test('version channel: select renders the stored channel and reports the change'
   select.value = 'stable';
   select.dispatch('change');
   assert.deepEqual(calls.filter(c => c[0] === 'setVersionChannel'), [['setVersionChannel', 'stable']], 'setVersionChannel called with the new channel');
-  assert.ok(calls.some(c => c[0] === 'renderShell'), 'shell re-renders after the switch');
+  // DP-33: the redraw must come through the focus-preserving path, so the learner who just
+  // changed the channel is still standing on that select afterwards.
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#channel-setting'],
+    'the shell re-renders and keeps focus on the control that was used');
   assert.ok(calls.some(c => c[0] === 'toast'), 'toast confirms the switch');
+});
+
+// The switch was decorative before: it stored a word. A learner choosing a channel has to be able
+// to see which version each channel names, and which one they are actually running.
+test('version channel: the row names a version per channel and marks the running build', () => {
+  const { container } = render({ state: { prefs: { channel: 'preview' } } });
+  const html = container.innerHTML;
+  assert.ok(container.querySelector('#channel-versions'), 'the channel row lists the two channels with their versions');
+  assert.ok(html.includes(LATEST_STABLE_VERSION), `stable version ${LATEST_STABLE_VERSION} is shown`);
+  assert.ok(html.includes(LATEST_PREVIEW_VERSION), `preview version ${LATEST_PREVIEW_VERSION} is shown`);
+  assert.equal((html.match(/đang chạy trên thiết bị này/g) || []).length, 1,
+    'exactly one channel may claim to be the build in front of the learner');
+  assert.match(html, /aria-describedby="channel-help channel-versions-help"/, 'the select is described by the version list too');
+});
+
+// No channel switch may turn the offline app into a network client. The row links to the other
+// build with a relative path only — resolved by the browser from wherever the site is served — and
+// it never offers a link to the build the learner is already running. `href` values for both
+// placements are pinned in tests/release-channels.test.mjs.
+test('version channel: the way to the other build is a relative link, never a request', () => {
+  const { container } = render({ state: { prefs: { channel: 'stable' } } });
+  const row = container.querySelector('#channel-versions');
+  const rowHtml = container.innerHTML.slice(
+    container.innerHTML.indexOf('id="channel-versions"'),
+    container.innerHTML.indexOf('</dl>', container.innerHTML.indexOf('id="channel-versions"')) + 5
+  );
+  assert.ok(row, 'the version list renders');
+  const anchors = [...rowHtml.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)</g)];
+  const links = anchors.map(match => match[1]);
+  assert.equal(links.length, 1, `exactly one channel link, the other channel is this build: ${links.join(', ')}`);
+  assert.ok(!/^[a-z]+:/i.test(links[0]) && !links[0].startsWith('/'), `the channel link must stay relative: ${links[0]}`);
+  assert.ok(!/https?:\/\//.test(rowHtml), 'the row renders no remote reference at all');
+  assert.equal(anchors.length, links.length, 'every channel anchor is labelled with text, not an icon');
+  assert.ok(anchors[0][2].trim().length > 8, 'the anchor says what it does in words the learner can read');
 });
 
 test('version channel: a rejected value leaves the stored channel and the select unchanged', () => {
@@ -351,7 +549,10 @@ test('flagged words: the archived pill explains itself in the interface language
   // translates title attributes, so an English learner would otherwise see a Vietnamese
   // tooltip on an English page ("Archived" in English, its explanation in Vietnamese).
   const { container } = render({ state: { flagged: new Set([ARCHIVED_ID]) } });
-  const title = /title="([^"]*)"/.exec(container.innerHTML);
+  // Scoped to the pill: scanning the whole page for the first title="" would latch on to any
+  // control that later gains a tooltip, and this assertion would fail for a reason it does not test.
+  const pill = container.innerHTML.slice(container.innerHTML.indexOf('flagged-row'));
+  const title = /title="([^"]*)"/.exec(pill);
   assert.ok(title, 'the archived pill carries a title');
   const english = translateUiText(title[1], 'en');
   assert.notEqual(english, title[1],
@@ -456,7 +657,9 @@ test('theme: a successful change re-renders; a refused change reverts to the sto
   okSelect.value = 'light';
   okSelect.dispatch('change', { target: okSelect });
   assert.deepEqual(callsNamed(ok.calls, 'setTheme'), [['setTheme', 'light']]);
-  assert.equal(callsNamed(ok.calls, 'renderShell').length, 1);
+  assert.deepEqual(callsNamed(ok.calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#theme-setting'],
+    'the theme select keeps focus across its redraw');
+  assert.equal(callsNamed(ok.calls, 'renderShell').length, 0, 'the plain redraw is not used for a control the learner is holding');
 
   const refused = render({ state: { theme: 'dark' }, actions: { setTheme: () => false } });
   const select = refused.container.querySelector('#theme-setting');
@@ -481,7 +684,8 @@ test('session size: the chosen number is passed as a number, then the shell re-r
   select.dispatch('change', { target: select });
   assert.deepEqual(callsNamed(calls, 'setSessionSize'), [['setSessionSize', 30]]);
   assert.equal(typeof callsNamed(calls, 'setSessionSize')[0][1], 'number');
-  assert.equal(callsNamed(calls, 'renderShell').length, 1);
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#size-setting'],
+    'the session-size select keeps focus across the redraw');
 });
 
 test('unflag: removing a word calls the action for that id and re-renders', () => {
@@ -489,7 +693,9 @@ test('unflag: removing a word calls the action for that id and re-renders', () =
   const button = container.querySelector('[data-unflag="3"]');
   button.click();
   assert.deepEqual(callsNamed(calls, 'unflag'), [['unflag', '3']]);
-  assert.equal(callsNamed(calls, 'renderShell').length, 1);
+  // DP-33: the removed row's position is taken by the next row, so focus follows the position.
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#unflag-row-0'],
+    'the redraw names the control that took the removed row place');
 });
 
 test('priority and flagged sessions: the buttons start the matching session', () => {
@@ -561,7 +767,8 @@ test('diagnostics toggle on: saves consent, re-renders and confirms', () => {
   box.checked = true;
   box.dispatch('change', { target: box });
   assert.deepEqual(callsNamed(calls, 'setTelemetryConsent'), [['setTelemetryConsent', true]]);
-  assert.equal(callsNamed(calls, 'renderShell').length, 1);
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#telemetry-setting'],
+    'the consent switch keeps focus across its own redraw');
   assert.ok(callsNamed(calls, 'toast').some(c => c[1] === 'Đã bật nhật ký chẩn đoán trên thiết bị này.' && c[2] === 'success'));
 });
 
@@ -646,6 +853,154 @@ test('diagnostics clear: clears the log, re-renders and confirms', () => {
   const { container, calls } = render({ state: { telemetryLog: log } });
   container.querySelector('#telemetry-clear').click();
   assert.equal(callsNamed(calls, 'clearDiagnostics').length, 1);
-  assert.equal(callsNamed(calls, 'renderShell').length, 1);
+  assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus').map(entry => entry[1]), ['#telemetry-clear'],
+    'the clear button keeps focus while the list it emptied is redrawn');
   assert.ok(callsNamed(calls, 'toast').some(c => c[1] === 'Đã xóa nhật ký chẩn đoán.'));
+});
+
+// ------------------------------------------------------------------------------------------------
+// Converting between release channels from the interface (the "switch build" control).
+//
+// The channel select only records an intention; the only thing that can change which build a learner
+// is running is a navigation to the other build's document. So the row must offer that navigation as a
+// real anchor (it has to survive JavaScript being off, and middle-click has to keep working), and the
+// click handler must be able to refuse the one case where navigating would show a browser error page:
+// offline, with that build never opened on this device.
+
+async function withBrowserGlobals(overrides, run) {
+  // The handlers read location/navigator/caches at click time, not at render time, so the globals have
+  // to stay installed across the whole scenario. Whatever `run` returns is awaited before restoring.
+  const names = Object.keys(overrides);
+  const saved = names.map(name => ({ name, descriptor: Object.getOwnPropertyDescriptor(globalThis, name) }));
+  try {
+    for (const name of names) {
+      Object.defineProperty(globalThis, name, { value: overrides[name], configurable: true, writable: true });
+    }
+    return await run();
+  } finally {
+    for (const { name, descriptor } of saved) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  }
+}
+
+const ROOT_LOCATION = {
+  pathname: '/Chuyen-Anh/',
+  href: 'https://example.invalid/Chuyen-Anh/',
+  assign(href) { this.assigned.push(href); },
+  assigned: [],
+};
+
+test('version channel: the other channel is offered as an anchor, the current one as a statement', () => {
+  return withBrowserGlobals({ location: { ...ROOT_LOCATION } }, () => {
+    const { container } = render({ state: { prefs: { channel: 'stable' } } });
+    const switches = container.querySelectorAll('[data-channel-switch]');
+    assert.equal(switches.length, 1, 'exactly one switch control: this page already IS the other channel');
+    assert.equal(switches[0].attrs['data-channel-switch'], 'preview');
+    assert.equal(switches[0].attrs.href, 'preview/', 'the href is the relative path the model derives');
+    assert.equal(switches[0].tag, 'a', 'a link, not a button: no-JS and middle-click must both work');
+    assert.match(switches[0].attrs.class, /btn/, 'it reads as a control, not as inline prose');
+    const html = container.innerHTML;
+    assert.match(html, /&#7891;ang ch|\u01b0|\u00e0ng ch|đang chạy trên thiết bị này/,
+      'the stable row states that it is the running build');
+    assert.ok(!/data-channel-switch="stable"/.test(html), 'no switch is offered for the channel already serving');
+    assert.ok(container.querySelector('#channel-setting'), 'the preference select is still there, and separate');
+  });
+});
+
+test('version channel: clicking the switch online lets the anchor navigate, and says nothing', () => {
+  return withBrowserGlobals({ location: { ...ROOT_LOCATION }, navigator: { onLine: true }, caches: { match: () => Promise.resolve(null) } }, () => {
+    const { container, calls } = render({ state: { prefs: { channel: 'stable' } } });
+    let prevented = false;
+    container.querySelectorAll('[data-channel-switch]')[0].dispatch('click', {
+      preventDefault: () => { prevented = true; },
+    });
+    assert.equal(prevented, false, 'online, the click is left to the anchor — intercepting it breaks middle-click');
+    assert.deepEqual(callsNamed(calls, 'toast'), [], 'a navigation that is about to happen needs no toast');
+  });
+});
+
+test('version channel: offline with the other build never opened, the switch refuses and explains', () => {
+  return withBrowserGlobals({ location: { ...ROOT_LOCATION, assigned: [] }, navigator: { onLine: false }, caches: { match: () => Promise.resolve(undefined) } }, () => {
+    const { container, calls } = render({ state: { prefs: { channel: 'preview' } } });
+    let prevented = false;
+    container.querySelectorAll('[data-channel-switch]')[0].dispatch('click', {
+      preventDefault: () => { prevented = true; },
+    });
+    return new Promise(resolve => setImmediate(() => {
+      assert.equal(prevented, true, 'the navigation is stopped before it can show a browser error page');
+      assert.deepEqual(callsNamed(calls, 'toast').map(entry => entry[1]),
+        ['Bản kia chưa được tải về máy, và bạn đang offline.'], 'the refusal names the reason');
+      assert.deepEqual(globalThis.location.assigned, [], 'nothing was navigated to');
+      resolve();
+    }));
+  });
+});
+
+// The service worker stores the document under its resolved file name (`new URL('index.html', scopeUrl)`),
+// so a cache keyed on `preview/index.html` is what a real switched-to build looks like. The view used to
+// ask only about the directory, which reported a cached build as missing and refused a switch that would
+// have worked — this test is the shape that bug hid behind.
+test('version channel: offline but cached, the switch goes ahead', () => {
+  const keysSeen = [];
+  const cachedDocument = { url: 'https://example.invalid/Chuyen-Anh/preview/index.html' };
+  return withBrowserGlobals({
+    location: { ...ROOT_LOCATION, assigned: [] },
+    navigator: { onLine: false },
+    caches: {
+      match(url) {
+        keysSeen.push(url);
+        return Promise.resolve(url.endsWith('preview/index.html') ? cachedDocument : undefined);
+      },
+    },
+  }, () => {
+    const { container, calls } = render({ state: { prefs: { channel: 'preview' } } });
+    container.querySelectorAll('[data-channel-switch]')[0].dispatch('click', { preventDefault() {} });
+    return new Promise(resolve => setImmediate(() => {
+      assert.deepEqual(globalThis.location.assigned, ['preview/'], 'a cached target is reachable offline, so it is used');
+      assert.deepEqual(callsNamed(calls, 'toast'), [], 'a successful switch needs no warning');
+      assert.ok(keysSeen.includes('https://example.invalid/Chuyen-Anh/preview/index.html'),
+        `the document key is probed, not only the directory: ${keysSeen.join(', ')}`);
+      assert.ok(keysSeen.includes('https://example.invalid/Chuyen-Anh/preview/'),
+        'and the directory form is probed too, since a link navigates to it');
+      resolve();
+    }));
+  });
+});
+
+test('version channel: an unreachable caches API does not throw on the way to a refusal', () => {
+  return withBrowserGlobals({
+    location: { ...ROOT_LOCATION, assigned: [] },
+    navigator: { onLine: false },
+    caches: { match: () => { throw new Error('storage blocked'); } },
+  }, () => {
+    const { container, calls } = render({ state: { prefs: { channel: 'preview' } } });
+    container.querySelectorAll('[data-channel-switch]')[0].dispatch('click', { preventDefault() {} });
+    return new Promise(resolve => setImmediate(() => {
+      assert.deepEqual(globalThis.location.assigned, [], 'a throwing cache probe is treated as "not available"');
+      assert.equal(callsNamed(calls, 'toast').length, 1, 'and the learner is told rather than left on a dead link');
+      resolve();
+    }));
+  });
+});
+
+test('version channel: the intent select says what it records, not a switch it did not perform', () => {
+  // 'Đã chuyển kênh phiên bản' — 'version channel switched' — described an action the select does not
+  // take: choosing a channel stores an intention and leaves the running build exactly where it was.
+  const source = readFileSync(path.join(here, '..', 'src', 'app', 'app', 'settings-view.js'), 'utf8');
+  assert.ok(!source.includes("actions.toast('Đã chuyển kênh phiên bản.'"), 'the misleading toast wording is retired');
+  assert.match(source, /actions\.toast\('Đã ghi nhớ kênh bạn theo dõi\.', 'success'\)/);
+  return withBrowserGlobals({ location: { ...ROOT_LOCATION } }, () => {
+    const { container, actions, calls } = render({ state: { prefs: { channel: 'stable' } } });
+    actions.setVersionChannel = () => true;
+    container.querySelector('#channel-setting').dispatch('change', { target: { value: 'preview' } });
+    assert.deepEqual(callsNamed(calls, 'toast').map(entry => entry[1]), ['Đã ghi nhớ kênh bạn theo dõi.'],
+      'the toast states the thing that actually changed: an intention was recorded');
+    // Rendering is what shows the mismatch, so re-render with the stored intention to check the wording
+    // a learner sees after choosing the channel that is not running.
+    const again = render({ state: { prefs: { channel: 'preview' } } });
+    assert.match(again.container.innerHTML, /Bạn đã chọn theo dõi một kênh khác với kênh đang chạy/,
+      'and the row says out loud that the chosen channel is not the running one');
+  });
 });

@@ -18,11 +18,13 @@
 //             resetPhraseSession, persist. Each is owned by main.js.
 //   download  (filename, text, mimeType) => void. Defaults to a Blob download.
 //   confirm   (message) => boolean. Defaults to window.confirm.
-import { DEFAULT_PREFS } from '../core/state-and-storage.js';
+import { DEFAULT_PREFS, STORAGE_KEYS, createWriteStaging } from '../core/state-and-storage.js';
 import { ensureProgress } from '../domain/scheduler.js';
-import { sanitizePhraseProgress, savePhraseProgress } from '../domain/phrases.js';
+import { sanitizePhraseProgress, savePhraseProgress, PHRASE_STORAGE_KEY } from '../domain/phrases.js';
 import { translateUiText } from '../i18n/english-ui.js';
 import { commitLearnerImport, importSucceeded } from '../storage/learner-import.js';
+import { STUDY_STORAGE_KEYS } from '../domain/study-config.js';
+import { buildConfirmMessage, describeLocalProgress, importNeedsConfirmation, summarizeValidatedImport } from '../storage/backup-preview.js';
 import { exportProgressBundle, validateImportPayload } from '../storage/learner-data.js';
 import { DEVICE_SETTINGS_MAX_BYTES, PROGRESS_BACKUP_MAX_BYTES, applyDeviceSettings, exportDeviceSettings, validateDeviceSettingsPayload } from '../storage/device-settings.js';
 import { saveFlagged, saveSeenBadges } from '../storage/study-settings.js';
@@ -136,6 +138,36 @@ export function createFileActionsController({
       }
       const parsed = JSON.parse(await file.text());
       const imported = validateImportPayload(parsed, validIds); // no storage mutation before this completes
+      // What is about to be overwritten, said out loud, BEFORE anything is overwritten. The commit below
+      // replaces progress, prefs, favourites, history, streak, study settings, flags, badges and phrase
+      // progress in one step, and a learner who picked the backup from the wrong device had no way to notice
+      // until it was done. The summary is built from the already-validated payload, so the numbers on screen
+      // are the numbers the commit applies — and this sits before clearActiveSession() and before any
+      // assignment to `state`, so declining leaves the session exactly as it was, queue included.
+      const summary = summarizeValidatedImport({ parsed, validated: imported });
+      // What this device holds, counted across every store the commit below replaces — not only the flashcard
+      // rows. The loop this replaces walked `state.progress` alone, so a learner whose only work was phrase
+      // practice (or favourites, flags, history) saw no prompt and the sentence "nothing will be lost", and the
+      // import went ahead and deleted that work. `describeLocalProgress` is the mirror of the file-side
+      // summary for exactly that reason.
+      const local = describeLocalProgress(state, imported);
+      // The write baseline is taken HERE, before the native confirmation dialog. `confirm()` blocks this tab
+      // and nothing else: another tab on the same profile keeps studying, and a baseline captured after the
+      // learner answers would already contain that newer data — the conflict check would compare the import
+      // against the value it was about to overwrite, report no conflict, and lose the other tab's work.
+      const staging = createWriteStaging(storage);
+      staging.preload([...Object.values(STORAGE_KEYS), PHRASE_STORAGE_KEY,
+        STUDY_STORAGE_KEYS.study, STUDY_STORAGE_KEYS.flagged, STUDY_STORAGE_KEYS.badges]);
+      if (importNeedsConfirmation({ summary, local }) && !confirm(buildConfirmMessage(summary, { local, language: state.language }))) {
+        recordTelemetry('backup', 'import-declined', {
+          progressRows: Object.keys(imported.progress || {}).length,
+          phraseRows: local.phrases,
+          affectedRows: local.affected,
+        });
+        toast(state.language === 'en' ? 'Import cancelled — nothing was changed.' : 'Đã hủy nhập — không có gì thay đổi.', 'info');
+        event.target.value = '';
+        return;
+      }
       // The imported scheduler state must not continue an in-memory queue that no
       // longer matches it; the practice/first-look marks belong to the old session.
       clearActiveSession();
@@ -170,7 +202,7 @@ export function createFileActionsController({
         favorites: state.favorites,
         history: state.history,
         streak: state.streak,
-      });
+      }, staging);
       if (!importSucceeded(outcome)) {
         // Bring memory back to whatever storage really holds, and report the
         // failure honestly: the "reloading restores the old data" reassurance

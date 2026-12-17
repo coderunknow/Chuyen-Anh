@@ -5,6 +5,15 @@ export const VALID_STATES = new Set(Object.values(STATES));
 // It is historical metadata, not the current definition, so it must never be
 // printed as ordinary learner-facing text.
 export const PREVIOUS_APP_DEFINITION_PREFIX = 'Previous app definition (data/vocabulary.json): ';
+// The preference keys that gate a dashboard or celebration component (v1.1.0 E1).
+// Declared once, next to the defaults they select between: the settings page builds
+// its rows from this list, the action that writes a switch validates against it, and a
+// new switch is therefore unusable until it appears here — which is what keeps the
+// whitelist in `sanitizePrefs`, the Settings markup and the view's gates from drifting
+// into three different lists of keys.
+export const COMPONENT_PREF_KEYS = Object.freeze(['panelSignals', 'panelActivity', 'panelWeakSpotlight',
+  'panelXp', 'panelBadges', 'celebrations', 'speech']);
+
 export const STORAGE_KEYS = Object.freeze({
   progress: 'chuyen-anh.progress.v1',
   prefs: 'chuyen-anh.prefs.v1',
@@ -28,7 +37,24 @@ export const DEFAULT_PREFS = Object.freeze({
   lookupCefrNarrow: false,
   // 'stable' is the released build; 'preview' opts into the preview channel.
   // Default 'stable' keeps every existing device's behaviour unchanged.
-  channel: 'stable'
+  channel: 'stable',
+  // v1.1.0 E1 — the personalisation and celebration components are individually
+  // switchable (roadmap §9 Phase E). The rule is "defaults off unless evidence
+  // supports on" for anything NEW, and "unchanged" for anything already shipped:
+  // switching the heatmap or the celebrations off by default would take features
+  // away from existing learners without any evidence that they are unwanted, which
+  // the roadmap lists as a change that needs proof. `panelSignals` is the only
+  // default-off entry because the panel it gates does not exist before this release.
+  panelSignals: false,
+  panelActivity: true,
+  panelXp: true,
+  panelBadges: true,
+  speech: false,
+  // Not a switch: an accent choice, validated against SPEECH_ACCENTS rather than coerced
+  // to a boolean, so it must never enter COMPONENT_PREF_KEYS.
+  speechAccent: 'en-GB',
+  panelWeakSpotlight: true,
+  celebrations: true
 });
 
 // Precomputed once: the ASCII test is the hot path, because every English
@@ -161,6 +187,28 @@ export function writeJson(storage, key, value) {
 // localStorage has no such primitive, so a change landing between the check and
 // the first write is not excluded. The check narrows that window; it does not
 // close it.
+// Applies a preference change so that "the setting is on" means "the setting is stored".
+//
+// Reported on PR #120 as [P2]: `learnerStores.persist()` returns false when storage is unavailable, the quota
+// is exceeded, or another tab changed a store since this tab read it. The Settings setters ignored that
+// result and returned true after mutating `prefs`, so the handler took its success path and redrew a value
+// that existed only in memory — and after a reload the switch was back where it started, with no explanation.
+//
+// On failure this adopts the value the STORE holds rather than restoring the value this call replaced. Those
+// differ: a conflict means the other tab's newer data was just reloaded into memory, and putting this tab's
+// rejected choice back on top of it would overwrite that tab's accepted state in the UI the learner is
+// looking at. `readStored` returns the persisted prefs object (or null when there is none).
+export function applyPreference({ prefs, key, value, persist, readStored }) {
+  if (!prefs || typeof key !== 'string') return false;
+  const previous = prefs[key];
+  prefs[key] = value;
+  if (persist() !== false) return true;
+  let stored = null;
+  try { stored = readStored(); } catch { stored = null; }
+  prefs[key] = stored && Object.prototype.hasOwnProperty.call(stored, key) ? stored[key] : previous;
+  return false;
+}
+
 export function createWriteStaging(realStorage) {
   const writes = new Map();
   const base = new Map();
@@ -178,6 +226,15 @@ export function createWriteStaging(realStorage) {
     storage: stagedStorage,
     writes,
     base,
+    // Snapshot the baseline for keys this staging has not written yet.
+    //
+    // `capture` above runs on the first write of a key, which is correct for an ordinary persist and wrong
+    // for an import that asks the learner to confirm first: the confirmation dialog is a native, blocking
+    // call, and another tab keeps running while it is open. If the baseline is taken after the learner
+    // answers, the other tab's just-written value IS the baseline, the comparison finds nothing, and the
+    // import commits a stale snapshot over newer data — a successful-looking overwrite of work this tab never
+    // saw. Preloading before the dialog turns the existing `conflict` path into one that can actually fire.
+    preload(keys) { for (const key of keys || []) capture(key); return this; },
     commit: () => commitStagedWrites(realStorage, writes, base)
   };
 }

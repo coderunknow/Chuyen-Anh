@@ -7,10 +7,28 @@
 // without a matching cache name would keep serving the previous release offline.
 // `tests/service-worker.test.cjs` pins the coupling and fails when the two diverge;
 // `tests/browser-pwa.cjs` derives both names from this file instead of hardcoding them.
-const APP_VERSION = 'v1.0.0';
+const APP_VERSION = 'v1.1.0-beta1';
 const CACHE_PREFIX = 'chuyen-anh-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}${APP_VERSION}`;
+// A Pages site can host two builds at once (owner decision DP-36): the published stable at the
+// root and an unpublished preview under /preview/. CacheStorage is keyed by ORIGIN, not by
+// directory, and the activate sweep below deletes every cache this worker considers stale — so a
+// single shared prefix meant installing the preview wiped the stable offline cache, and the next
+// stable deploy wiped the preview's. Each channel therefore owns a disjoint prefix of its own.
+const CHANNELS = { root: 'root-', preview: 'preview-' };
+// Names written before DP-36 (`chuyen-anh-offline-v1.0.0`) belong to the root channel: it is the
+// only worker allowed to delete them, and it must, or they are orphaned forever.
+const LEGACY_ROOT_CACHE = /^chuyen-anh-offline-v\d/;
 const scopeUrl = new URL(self.registration.scope);
+const scopePath = scopeUrl.pathname.replace(/\/+$/, '');
+const channelToken = scopePath === '/' || !scopePath.endsWith('/preview')
+  ? CHANNELS.root
+  : CHANNELS.preview;
+const CACHE_NAME = `${CACHE_PREFIX}${channelToken}${APP_VERSION}`;
+function ownedByThisChannel(name) {
+  if (!name.startsWith(CACHE_PREFIX)) return false;
+  if (name.startsWith(CACHE_PREFIX + channelToken)) return true;
+  return channelToken === CHANNELS.root && LEGACY_ROOT_CACHE.test(name);
+}
 const appUrl = new URL('index.html', scopeUrl).href;
 const manifestUrl = new URL('manifest.webmanifest', scopeUrl).href;
 const iconUrl = new URL('assets/pwa-icon.svg', scopeUrl).href;
@@ -80,7 +98,7 @@ self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
     await Promise.all(names
-      .filter(name => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+      .filter(name => ownedByThisChannel(name) && name !== CACHE_NAME)
       .map(name => caches.delete(name)));
     // An older worker's activate (above) can delete this version's cache while
     // this worker sat waiting. Serving an empty or missing cache would turn the

@@ -1,0 +1,281 @@
+// Pronunciation ("hear the word"): the decision table, the engine boundary, and the markup.
+//
+// WHY THESE TESTS EXIST. The feature talks to a browser API that this repository's CI
+// runners do not have working voices for, so the only way to know the wiring is right is to
+// hand the controller a recording fake and assert exactly what it would have said. The
+// decisions that decide *whether* to speak (availability, accent matching, what text is safe
+// to read out) are pure and are tested against the real module, not a copy.
+//
+// THE CASE THAT MOTIVATES THE SPLIT. Chromium returns an empty `getVoices()` on the first
+// call and fills the list asynchronously. A readiness check that read an empty list as "no
+// English voice" would disable pronunciation in every real browser on first paint, while a
+// test that only ever used a populated fake would never notice. `state: 'unknown'` is the
+// distinction, and it is asserted below from both sides.
+
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const APP = path.join(here, '..', 'src', 'app');
+const url = rel => pathToFileURL(path.join(APP, rel)).href;
+
+const {
+  SPEECH_ACCENTS, DEFAULT_SPEECH_ACCENT, SPEECH_MAX_CHARS, SPEECH_RATE,
+  isSpeechAccent, resolveSpeechAccent, accentBase, speechReadiness, pickVoice, speechRequests, speaksEnglish, voiceIsOnDevice
+} = await import(url('domain/pronunciation.js'));
+const { createSpeechController } = await import(url('ui/speech.js'));
+const { sanitizePrefs, loadPrefs } = await import(url('storage/learner-data.js'));
+const { DEFAULT_PREFS } = await import(url('core/state-and-storage.js'));
+
+
+const VOICES = [
+  { name: 'Daniel', lang: 'en-GB', voiceURI: 'en-GB+Daniel' },
+  { name: 'Google UK English Female', lang: 'en-GB', voiceURI: 'Google+UK+Female' },
+  { name: 'Samantha', lang: 'en-US', voiceURI: 'en-US+Samantha' },
+  { name: 'Karen', lang: 'en-AU', voiceURI: 'en-AU+Karen' },
+  { name: 'Lexi', lang: 'vi-VN', voiceURI: 'vi-VN+Lexi' }
+];
+
+function fakeEngine({ voices = VOICES, throwOnSpeak = false, noApi = false, throwOnList = false } = {}) {
+  const spoken = [];
+  const calls = [];
+  const utterances = [];
+  class Utterance {
+    constructor(text) { this.text = text; this.lang = null; this.rate = 1; this.voice = null; utterances.push(this); }
+  }
+  if (noApi) return { env: {}, spoken, calls };
+  const synthesis = {
+    speak(utterance) { calls.push('speak'); if (throwOnSpeak) throw new Error('blocked'); spoken.push({ ...utterance }); },
+    cancel() { calls.push('cancel'); },
+    getVoices() { if (throwOnList) throw new Error('private mode'); return voices; },
+    addEventListener() { calls.push('listen'); }
+  };
+  return { env: { speechSynthesis: synthesis, SpeechSynthesisUtterance: Utterance }, spoken, calls, utterances };
+}
+
+// ------------------------------------------------------------------ the decision table
+
+test('accents: only the listed accents are accepted, and the default is British', () => {
+  assert.deepEqual([...SPEECH_ACCENTS], ['en-GB', 'en-US', 'en-AU']);
+  assert.equal(DEFAULT_SPEECH_ACCENT, 'en-GB');
+  assert.equal(isSpeechAccent('en-US'), true);
+  for (const value of ['vi-VN', 'en', '', 'EN-GB', null, undefined, 0, {}, 'en-GB ']) {
+    assert.equal(isSpeechAccent(value), false, `${JSON.stringify(value)} is not a supported accent`);
+  }
+  assert.equal(resolveSpeechAccent('en-AU'), 'en-AU');
+  assert.equal(resolveSpeechAccent('nightly'), DEFAULT_SPEECH_ACCENT, 'an unknown accent falls back, it never reaches the engine');
+  assert.equal(resolveSpeechAccent(undefined), DEFAULT_SPEECH_ACCENT);
+  assert.equal(accentBase('en-AU'), 'en');
+});
+
+test('readiness: an engine without the API is unavailable, and an empty voice list is NOT', () => {
+  assert.equal(speechReadiness({}, 'en-GB').state, 'unavailable');
+  assert.equal(speechReadiness(undefined, 'en-GB').state, 'unavailable');
+  assert.equal(speechReadiness({ speechSynthesis: {} }, 'en-GB').state, 'unavailable',
+    'a speechSynthesis object without speak() cannot speak');
+  assert.equal(speechReadiness({ SpeechSynthesisUtterance: function () {} }, 'en-GB').state, 'unavailable');
+
+  const emptyList = { speechSynthesis: { speak() {}, getVoices: () => [] }, SpeechSynthesisUtterance: function () {} };
+  assert.equal(speechReadiness(emptyList, 'en-GB').state, 'unknown',
+    'Chromium fills getVoices() asynchronously; an empty list on first paint must not disable the feature');
+
+  const throwingList = { speechSynthesis: { speak() {}, getVoices() { throw new Error('blocked'); } }, SpeechSynthesisUtterance: function () {} };
+  assert.equal(speechReadiness(throwingList, 'en-GB').state, 'unknown', 'a throwing voice list is degraded, not a crash');
+
+  const { env } = fakeEngine();
+  assert.equal(speechReadiness(env, 'en-GB').state, 'ready');
+  assert.equal(speechReadiness(env, 'en-GB').matched, 4,
+    'matching counts every en voice: en-GB, en-US and en-AU all pronounce an English word');
+  assert.equal(speechReadiness(env, 'vi-VN').matched, 1,
+    'matching is by base language, so a Vietnamese voice counts for a vi accent (the app never offers one)');
+  assert.equal(speechReadiness(env, 'de-DE').state, 'missing', 'no German voice in this list');
+});
+
+test('readiness: a populated list with no voice for the accent says so', () => {
+  const { env } = fakeEngine({ voices: [{ name: 'Lexi', lang: 'vi-VN' }] });
+  const state = speechReadiness(env, 'en-GB');
+  assert.equal(state.state, 'missing', 'the learner must be told, not left with a silent button');
+  assert.equal(state.voices, 1);
+  assert.equal(state.matched, 0);
+});
+
+test('a network-backed voice is never chosen while an on-device voice can speak', () => {
+  // Chrome orders its voice list with the Google voices first, and those are `localService: false`: they
+  // synthesise on a server. Selecting one sent the headword and the example sentence off the device, while
+  // the settings screen promised the opposite — so the *order* the engine reports must not decide.
+  const remoteFirst = [
+    { name: 'Google UK English Female', lang: 'en-GB', voiceURI: 'Google+UK+Female', localService: false },
+    { name: 'Daniel', lang: 'en-GB', voiceURI: 'en-GB+Daniel', localService: true },
+  ];
+  assert.equal(pickVoice(remoteFirst, 'en-GB').voiceURI, 'en-GB+Daniel', 'on-device wins an exact tie');
+  assert.equal(pickVoice([
+    { name: 'Google US English', lang: 'en-US', voiceURI: 'Google+US', localService: false },
+    { name: 'Daniel', lang: 'en-GB', voiceURI: 'en-GB+Daniel', localService: true },
+  ], 'en-GB').voiceURI, 'en-GB+Daniel', 'the language fallback also prefers the local voice');
+
+  // Engines that do not implement the flag report `undefined`, and those voices ARE on-device. Treating an
+  // absent flag as remote would silence pronunciation on Safari and Firefox — a control, not a footnote.
+  assert.equal(pickVoice(VOICES, 'en-GB').voiceURI, 'en-GB+Daniel', 'no localService means on-device');
+  assert.equal(voiceIsOnDevice({ name: 'x', lang: 'en-GB' }), true);
+  assert.equal(voiceIsOnDevice({ name: 'x', lang: 'en-GB', localService: true }), true);
+  assert.equal(voiceIsOnDevice({ name: 'x', lang: 'en-GB', localService: false }), false);
+  assert.equal(voiceIsOnDevice(null), false, 'a missing voice is not on-device, it is absent');
+
+  // The fallback is a preference, not a filter: a learner whose device offers only a network voice still
+  // hears the word. Refusing here would take pronunciation away rather than protect anything — leaving
+  // `voice` unset lets the engine resolve `lang`, and that default can be the same remote voice.
+  const onlyRemote = [{ name: 'Google UK English Male', lang: 'en-GB', voiceURI: 'Google+UK+Male', localService: false }];
+  assert.equal(pickVoice(onlyRemote, 'en-GB').voiceURI, 'Google+UK+Male', 'a remote voice still speaks when nothing else can');
+  assert.equal(pickVoice([], 'en-GB'), null);
+
+  // And the request the view builds carries the chosen voice, so the preference reaches the utterance.
+  const requests = speechRequests({ word: 'parkour', example: '', accent: 'en-GB', voices: remoteFirst });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].voice.voiceURI, 'en-GB+Daniel', 'the spoken utterance uses the on-device voice');
+});
+
+test('readiness counts on-device and network voices separately, because the advice differs', () => {
+  const mixed = [
+    { name: 'Google UK English Female', lang: 'en-GB', localService: false },
+    { name: 'Daniel', lang: 'en-GB', localService: true },
+    { name: 'Samantha', lang: 'en-US' },
+    { name: 'Lexi', lang: 'vi-VN', localService: true },
+  ];
+  const { env } = fakeEngine({ voices: mixed });
+  const state = speechReadiness(env, 'en-GB');
+  assert.equal(state.matched, 3, 'matching is by language base, so the en-US voice counts too');
+  assert.equal(state.onDevice, 2, 'Daniel (explicitly local) and Samantha (flag absent) stay on the device');
+  assert.equal(state.remote, 1, 'only the Google voice is network-backed');
+  const remoteOnly = speechReadiness(fakeEngine({ voices: [mixed[0]] }).env, 'en-GB');
+  assert.equal(remoteOnly.state, 'ready', 'the button still works: a network voice can speak');
+  assert.equal(remoteOnly.onDevice, 0);
+  assert.equal(remoteOnly.remote, 1, 'and the panel must be able to say so');
+});
+
+test('voices: the exact accent wins, then any voice of the same language, then nothing', () => {
+  assert.equal(pickVoice(VOICES, 'en-GB').voiceURI, 'en-GB+Daniel', 'the first exact match is stable');
+  assert.equal(pickVoice(VOICES, 'en-AU').voiceURI, 'en-AU+Karen');
+  assert.equal(pickVoice([{ name: 'X', lang: 'en-US', voiceURI: 'en-US-X' }], 'en-GB').voiceURI, 'en-US-X',
+    'same language beats nothing: an en-US voice still pronounces an English word');
+  assert.equal(pickVoice([{ name: 'X', lang: 'EN-us', voiceURI: 'en-US-X' }], 'en-GB').voiceURI, 'en-US-X',
+    'language tags are case-insensitive');
+  assert.equal(pickVoice(VOICES, 'de-DE'), null, 'a German accent has no voice here');
+  assert.equal(pickVoice(null, 'en-GB'), null);
+  assert.equal(pickVoice(undefined, 'en-GB'), null);
+});
+
+test('requests: the word first, then the example; nothing empty, nothing endless', () => {
+  const requests = speechRequests({ word: 'reluctant', example: 'She was reluctant to go.', accent: 'en-GB', voices: VOICES });
+  assert.deepEqual(requests.map(r => r.text), ['reluctant', 'She was reluctant to go.']);
+  assert.equal(requests[0].lang, 'en-GB');
+  assert.equal(requests[0].rate, SPEECH_RATE);
+  assert.equal(requests[0].rate < 1, true, 'the default is slower than the engine default on purpose');
+  assert.equal(requests[0].voiceURI, 'en-GB+Daniel');
+
+  assert.deepEqual(speechRequests({ word: '   ', voices: VOICES }), [], 'whitespace is not a word');
+  assert.deepEqual(speechRequests({ voices: VOICES }), []);
+  assert.deepEqual(speechRequests({ word: 'x'.repeat(SPEECH_MAX_CHARS + 1), voices: VOICES }), [],
+    'an oversized request is refused rather than truncated: half a word spoken is a wrong word');
+  assert.equal(speechRequests({ word: 'x'.repeat(SPEECH_MAX_CHARS), voices: VOICES }).length, 1);
+  assert.equal(speechRequests({ word: 'abandon', voices: [] })[0].voice, null,
+    'no voice object is still a speakable request: the engine resolves the language tag');
+});
+
+test('language guard: only Latin-without-Vietnamese-diacritics text may be spoken', () => {
+  // The graded prompt is sometimes Vietnamese (recall, spelling) and sometimes English
+  // (flashcard, recognition); the app must never ask an en-* voice to read the first one.
+  assert.equal(speaksEnglish('river'), true);
+  assert.equal(speaksEnglish('The river is wide.'), true);
+  assert.equal(speaksEnglish('dòng sông'), false);
+  assert.equal(speaksEnglish('quả táo'), false);
+  assert.equal(speaksEnglish('Đắk Lắk'), false, 'đ and ă are Vietnamese-only letters');
+  assert.equal(speaksEnglish(''), false, 'nothing to say is not English');
+  assert.equal(speaksEnglish('   '), false);
+  // The filter also protects a caller that builds requests directly.
+  assert.deepEqual(speechRequests({ word: 'dòng sông', voices: VOICES }), [],
+    'a Vietnamese word never reaches the engine even if a view draws a button for it');
+  assert.equal(speechRequests({ word: 'river', example: 'dòng sông', voices: VOICES }).length, 1,
+    'the English half of a bilingual pair is still spoken');
+});
+
+// ------------------------------------------------------------------ the engine boundary
+
+test('controller: a learner who never turned pronunciation on triggers no engine call at all', () => {
+  const { env, calls, spoken } = fakeEngine();
+  const toasts = [];
+  const speech = createSpeechController({ env, getPrefs: () => ({ ...DEFAULT_PREFS, speech: false }),
+    toast: (message, type) => toasts.push([message, type]) });
+  assert.equal(speech.speak({ word: 'abandon' }), false);
+  assert.ok(!calls.includes('speak') && !calls.includes('cancel'),
+    'a disabled feature must not touch the engine queue, not even to clear it');
+  assert.deepEqual(calls, ['listen'], 'the only engine contact is the voice-list subscription made at creation');
+  assert.deepEqual(spoken, []);
+  assert.deepEqual(toasts, []);
+});
+
+test('controller: speech carries the accent, the rate and the chosen voice', () => {
+  const { env, calls, spoken } = fakeEngine();
+  const speech = createSpeechController({ env, getPrefs: () => ({ speech: true, speechAccent: 'en-AU' }) });
+  assert.equal(speech.speak({ word: 'reluctant', example: 'She was reluctant to go.' }), true);
+  assert.deepEqual(calls, ['listen', 'cancel', 'speak', 'speak'], 'the queue is cleared before a new request');
+  assert.deepEqual(spoken.map(u => u.text), ['reluctant', 'She was reluctant to go.']);
+  assert.equal(spoken[0].lang, 'en-AU');
+  assert.equal(spoken[0].voice.voiceURI, 'en-AU+Karen');
+  assert.equal(spoken[0].rate, SPEECH_RATE);
+});
+
+test('controller: an unavailable or English-less engine says so instead of going quiet', () => {
+  const toasts = [];
+  const missing = createSpeechController({ env: {}, getPrefs: () => ({ speech: true }),
+    toast: (message, type) => toasts.push([message, type]), language: () => 'en' });
+  assert.equal(missing.speak({ word: 'x' }), false);
+  assert.deepEqual(toasts, [['This device cannot read pronunciation aloud.', 'error']]);
+
+  const noEnglish = fakeEngine({ voices: [{ name: 'Lexi', lang: 'vi-VN' }] });
+  const toasts2 = [];
+  const controller = createSpeechController({ env: noEnglish.env, getPrefs: () => ({ speech: true }),
+    toast: (message, type) => toasts2.push([message, type]), language: () => 'en' });
+  assert.equal(controller.speak({ word: 'x' }), false);
+  assert.equal(toasts2.length, 1);
+  assert.match(toasts2[0][0], /No English voice was found/, 'the message names the fix, not just the failure');
+  assert.deepEqual(noEnglish.spoken, []);
+});
+
+test('controller: an engine that throws during speak is reported, not propagated', () => {
+  const { env, calls } = fakeEngine({ throwOnSpeak: true });
+  const toasts = [];
+  const speech = createSpeechController({ env, getPrefs: () => ({ speech: true }),
+    toast: (message, type) => toasts.push([message, type]), language: () => 'en' });
+  assert.equal(speech.speak({ word: 'abandon' }), false, 'a click must never break the card');
+  assert.equal(toasts[0][1], 'error');
+  assert.ok(calls.includes('speak'), 'the attempt was made, and refused by the engine');
+});
+
+test('controller: bind hands every speaker button its own text', () => {
+  const { env, spoken } = fakeEngine();
+  const speech = createSpeechController({ env, getPrefs: () => ({ speech: true, speechAccent: 'en-US' }) });
+  const handlers = [];
+  const buttons = [
+    { dataset: { speakText: 'abandon', speakExample: '' }, addEventListener: (type, fn) => handlers.push([type, fn]) },
+    { dataset: { speakText: 'benefit', speakExample: 'A benefit of the doubt.' }, addEventListener: (type, fn) => handlers.push([type, fn]) }
+  ];
+  const bound = speech.bind({ querySelectorAll: selector => (selector === '[data-speak]' ? buttons : []) },
+    button => ({ word: button.dataset.speakText, example: button.dataset.speakExample || '' }));
+  assert.equal(bound, 2);
+  handlers[0][1]();
+  handlers[1][1]();
+  assert.deepEqual(spoken.map(u => u.text), ['abandon', 'benefit', 'A benefit of the doubt.']);
+  assert.equal(speech.bind(null), 0, 'a missing container binds nothing instead of throwing');
+});
+
+// ------------------------------------------------------------------ storage boundary
+
+test('storage: a wrong-typed speech preference falls back and an unknown accent is refused', () => {
+  const prefs = sanitizePrefs({ speech: 'yes', speechAccent: 'nightly' });
+  assert.equal(prefs.speech, DEFAULT_PREFS.speech, 'the feature stays opt-in; a truthy string is not consent');
+  assert.equal(prefs.speechAccent, DEFAULT_SPEECH_ACCENT);
+  assert.equal(sanitizePrefs({ speech: true, speechAccent: 'en-AU' }).speechAccent, 'en-AU');
+  assert.equal(loadPrefs({ getItem: () => null }).speech, false, 'a stored profile from before this version reads as off');
+});

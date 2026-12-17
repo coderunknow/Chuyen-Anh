@@ -620,7 +620,7 @@
       "classification": "escaped",
       "sources": "exam detail load failure: the only interpolation is escapeHtml(error.message); the surrounding headings and explanation are literals",
       "trust": "constant-literal",
-      "verification": "static: message is an escapeHtml() result, the same treatment the sibling catalogue-failure site above uses; no raw data reaches the markup",
+      "verification": "static: message is an escapeHtml() result, the same treatment the sibling catalogue-failure site above uses; no raw data reaches the markup; the practice clock markup (templateFunctions examTimerSetupMarkup, examClockBarMarkup) was reviewed for the DEF-02 timer: its interpolations are integers (scorableCount, suggested, itemCount, state.remaining), digit-and-colon clock labels from formatExamClock (state.label, readout, section.label), literal class fragments, L() literal pairs, and escapeHtml(section.section) for the one paper-derived string — no raw data reaches the markup",
       "id": 39,
       "interpolations": [
         "record.year",
@@ -667,7 +667,8 @@
         "scorableCount",
         "questions.length",
         "L('câu chấm được trên đề này (trắc nghiệm, tự luận ngắn, biến đổi câu và nghe qua transcript). ' + (ungradeableCount ? ungradeableCount + ' câu còn lại được miễn tính vào mẫu số điểm khách quan (tự luận mở kèm Rubric 4 tiêu chí tham khảo, thiếu hình/audio gốc hoặc khuyết cấu trúc OCR).' : ''), 'of this paper\\'s items can be scored (choices, short answers, sentence transformations and transcript listening). ' + (ungradeableCount ? ungradeableCount + ' remaining items are formally exempt from the objective score denominator (open-ended essays with advisory 4-criterion rubrics, missing picture/audio or OCR structural defects).' : ''))",
-        "L('Không bấm giờ · Điểm ứng dụng tạm tính, không phải điểm chính thức', 'Untimed · Provisional app score, not official')",
+        "examTimerSetupMarkup(L, scorableCount)",
+        "L('Điểm ứng dụng tạm tính, không phải điểm chính thức', 'Provisional app score, not official')",
         "L('Bắt đầu luyện có chấm điểm', 'Start scored practice')",
         "s.percentage",
         "s.scale10",
@@ -734,6 +735,7 @@
         "escapeHtml(prov)",
         "pill === 'correct' ? 'exam-pill-success' : pill === 'partial' || pill === 'provisional' ? 'exam-pill-warning' : pill === 'incorrect' ? 'exam-pill-danger' : 'exam-pill-neutral'",
         "escapeHtml(pillText)",
+        "examClockBarMarkup(session, L, questions)",
         "submitted ? L('Xem lại bài nộp & độ tin cậy từng câu', 'Review submission & item confidence') : L('Xem lại trước khi nộp', 'Review before submitting')",
         "L('Đáp án cụ thể chỉ hiển thị sau khi nộp bài.', 'Exact answer keys are shown only after submission.')",
         "rows",
@@ -832,9 +834,33 @@
         "ocrBanner",
         "figureBanner",
         "note",
-        "body"
+        "body",
+        "L('Chế độ bấm giờ', 'Timer mode')",
+        "L('Đếm ngược đến hạn nộp', 'Count down to the deadline')",
+        "L('Đếm thời gian đã dùng', 'Count up (elapsed time)')",
+        "L('Ẩn đồng hồ (vẫn tự nộp khi hết giờ)', 'Hide the clock (still auto-submits at the deadline)')",
+        "L('Thời lượng (phút)', 'Duration (minutes)')",
+        "suggested",
+        "itemCount",
+        "L(`Mặc định ${suggested} phút là suy từ ${itemCount} câu chấm được của chính đề này (60 giây/câu), KHÔNG phải thời lượng thi chính thức — kho đề offline không lưu thời lượng đã xác minh. Bạn có thể chỉnh 1–360 phút.`, `The ${suggested}-minute default is derived from this paper's own ${itemCount} scorable items (60 seconds per item); it is NOT an official exam duration — the offline archive stores no verified duration. Adjustable from 1 to 360 minutes.`)",
+        "state.label",
+        "state.paused ? ' is-paused' : ''",
+        "!hidden && countdown && state.remaining <= 120 ? ' is-low' : ''",
+        "hidden ? L('Đồng hồ ẩn', 'Clock hidden') : countdown ? L('Còn lại', 'Remaining') : L('Đã dùng', 'Elapsed')",
+        "L(ariaVi, ariaEn)",
+        "readout",
+        "L('Mức thời gian phần', 'Section pacing')",
+        "escapeHtml(section.section)",
+        "section.over ? L('Quá mức', 'Over budget') : section.label",
+        "section && !hidden ? `<span class=\"exam-clock-section\" id=\"exam-clock-section\" aria-live=\"off\"><small>${L('Mức thời gian phần', 'Section pacing')}</small> ${escapeHtml(section.section)} · <b id=\"exam-clock-section-value\">${section.over ? L('Quá mức', 'Over budget') : section.label}</b></span>` : ''",
+        "state.paused ? L('Tiếp tục', 'Resume') : L('Tạm dừng', 'Pause')",
+        "state.mode === 'off' ? '' : `<button class=\"btn small\" id=\"exam-clock-pause\" type=\"button\">${state.paused ? L('Tiếp tục', 'Resume') : L('Tạm dừng', 'Pause')}</button>`"
       ],
-      "anchor": "container.innerHTML = `"
+      "anchor": "container.innerHTML = `",
+      "templateFunctions": [
+        "examTimerSetupMarkup",
+        "examClockBarMarkup"
+      ]
     }
   ],
   "otherSinks": [

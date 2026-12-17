@@ -21,8 +21,11 @@ import { saveFlagged, saveSeenBadges, saveStudyConfig } from './study-settings.j
 //   persisted  - every key was accepted by the staging layer (false: nothing was committed)
 //   committed  - the staged set was written to storage (true), or the commit reported
 //                'rollback-failed' / false. Only `persisted && committed === true` is success.
-export function commitLearnerImport(realStorage, state) {
-  const staged = createWriteStaging(realStorage);
+export function commitLearnerImport(realStorage, state, prebuiltStaging = null) {
+  // The staging is normally the caller's, created BEFORE the confirmation dialog so that its baseline is the
+  // storage this tab last had a chance to read (see `createWriteStaging().preload`). Building a fresh one
+  // here would capture the baseline after any other tab's write and make the conflict check unfireable.
+  const staged = prebuiltStaging || createWriteStaging(realStorage);
   if (state.writePhrases) savePhraseProgress(state.phraseProgress, staged.storage);
   saveStudyConfig(state.studyConfig, staged.storage);
   saveFlagged(state.flagged, staged.storage);

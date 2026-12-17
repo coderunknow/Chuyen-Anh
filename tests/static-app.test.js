@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+// The release identity is read from the source that declares it, not typed here.
+// Imported as a CommonJS helper (default interop) because the module already binds
+// the name `createRequire` further down.
+import releaseVersion from './helpers/release_version.cjs';
+const { declaredVersion } = releaseVersion;
 
 const root = new URL('../', import.meta.url);
 const html = await readFile(new URL('index.html', root), 'utf8');
@@ -17,10 +22,14 @@ assert.ok(appScript, 'index.html must contain its application module');
 const embeddedRaw = vocabularyScript[1].trim();
 const embeddedVocabulary = JSON.parse(embeddedRaw);
 const embeddedExamRaw = examScript[1].trim();
-const embeddedExamRecords = JSON.parse(embeddedExamRaw);
 const embeddedPhraseRaw = phraseScript[1].trim();
 const embeddedPhrases = JSON.parse(embeddedPhraseRaw);
-const app = await import(`data:text/javascript;base64,${Buffer.from(appScript[1], 'utf8').toString('base64')}`);
+const app = await import(`data:text/javascript;base64,${Buffer.from(appScript[1], 'utf8').toString('base64')}`)
+
+// #exam-data is the interned envelope since F-05, so this file decodes it through the shipped loader
+// instead of re-implementing the format: the records below then come from the same expansion a browser
+// runs, which is the behaviour a static-app assertion is supposed to be about.
+const embeddedExamRecords = app.expandExamPayload(JSON.parse(embeddedExamRaw));;
 
 const {
   STATES,
@@ -234,7 +243,18 @@ test('interface language is stored independently and is not added to prefs or th
   assert.equal(saveLanguage('en', storage), true);
   assert.equal(storage.getItem('chuyen-anh.language.v1'), 'en');
   assert.equal(loadLanguage(storage), 'en');
-  assert.deepEqual(loadPrefs(storage), { sessionSize: 20, keyboardShortcuts: true, darkMode: false, lookupCefrNarrow: false, channel: 'stable' });
+  // The default profile shape, listed literally: a switch added to DEFAULT_PREFS must
+  // be a deliberate act here too, because the settings page, PRIVACY.md and the import
+  // validator all have to know about it before it may exist.
+  assert.deepEqual(loadPrefs(storage), {
+    sessionSize: 20, keyboardShortcuts: true, darkMode: false, lookupCefrNarrow: false, channel: 'stable',
+    panelSignals: false, panelActivity: true, panelWeakSpotlight: true,
+    panelXp: true, panelBadges: true, celebrations: true,
+    speech: false, speechAccent: 'en-GB'
+  });
+  assert.deepEqual(loadPrefs(storage), { ...DEFAULT_PREFS }, 'an empty store reads as the declared defaults');
+  assert.equal(Object.hasOwn(loadPrefs(storage), 'language'), false,
+    'the interface language is a separate store, never a preference');
   assert.equal(saveLanguage('fr', storage), false, 'unsupported locales are rejected');
   assert.equal(loadLanguage(storage), 'en', 'an invalid choice must not overwrite the saved locale');
   assert.equal(loadLanguage({ getItem() { throw new Error('blocked'); } }), 'vi');
@@ -506,8 +526,17 @@ test('unreviewed corpus uses conservative transcript-only parsing and unlocks OC
   // controller's internals were split into two archive tiers and the exact line moved with it.
   const examUiEnd = appScript[1].indexOf('    renderDetail: renderExamDetail,', examUiStart);
   assert.ok(examUiStart >= 0 && examUiEnd > examUiStart, 'the exam reader must be locatable');
-  assert.doesNotMatch(appScript[1].slice(examUiStart, examUiEnd), /name="exam-timer-mode"|id="exam-start"|id="exam-duration"|role="timer"|class="exam-outline"/,
-    'transcript practice is ungraded and untimed; the study-session timer is a separate view');
+  // DEF-02 closed: this pin used to require that the exam view carry NO clock, because the clock model
+  // existed while the shipped practice view ran untimed. Ungraded is still true — the app score is
+  // provisional — but timed is now the feature, so the requirement is inverted: a live region may
+  // announce clock EVENTS, never the ticking seconds, and the view still must not claim an official
+  // duration or a session timer it does not have.
+  const examUiSource = appScript[1].slice(examUiStart, examUiEnd);
+  assert.match(examUiSource, /role="timer" aria-live="off"/, 'exam practice now runs a real clock');
+  assert.match(examUiSource, /id="exam-clock-status"[^>]*aria-live="polite"/, 'events are announced, seconds are not');
+  assert.doesNotMatch(examUiSource, /role="timer" aria-live="(polite|assertive)"/,
+    'a once-per-second live region would be a WCAG 4.1.3 violation');
+  assert.doesNotMatch(examUiSource, /id="exam-start"|id="exam-duration"|class="exam-outline"/);
   assert.match(appScript[1], /examPracticeSessions = new Map\(\)/);
   assert.doesNotMatch(appScript[1], /examPracticeSessions[^;]*localStorage|localStorage[^;]*examPracticeSessions/);
 });
@@ -625,7 +654,18 @@ test('exam attempts use a separate local-only history and never extend the v1 fl
   const active = createExamAttempt('2026/vinh-long/so', 'countdown', 60, 1_000, 0.5);
   assert.equal(active.durationSeconds, 3_600);
   assert.equal(active.status, 'in-progress');
-  assert.deepEqual(examClockState(active, 31_000), { elapsed: 30, remaining: 3_570, label: '59:30', expired: false });
+  // Field-by-field, with the two fields the pause-aware model added: exam/attempts.js used to own a
+  // second copy of this arithmetic, and one shared build scope can hold only one `examClockState`. The
+  // richer model now serves both stored attempts and live clocks, so the shape it returns grew — the
+  // original four values are still asserted exactly, and `paused`/`mode` are asserted rather than
+  // ignored, which a whole-object deepEqual of the old shape could not do.
+  const atThirty = examClockState(active, 31_000);
+  assert.equal(atThirty.elapsed, 30);
+  assert.equal(atThirty.remaining, 3_570);
+  assert.equal(atThirty.label, '59:30');
+  assert.equal(atThirty.expired, false);
+  assert.equal(atThirty.paused, false);
+  assert.equal(atThirty.mode, 'countdown');
   assert.equal(examClockState(active, 3_601_000).expired, true);
   assert.throws(() => createExamAttempt('2026/vinh-long/so', 'countdown', 0, 1_000), /1 đến 360 phút/);
 
@@ -794,10 +834,28 @@ test('answer choices are a named button group rather than a radio group', () => 
   const optionRendererEnd = appScript[1].indexOf("container.querySelector('#favorite-card')", optionRendererStart);
   assert.ok(optionRendererStart >= 0 && optionRendererEnd > optionRendererStart);
   assert.doesNotMatch(appScript[1].slice(optionRendererStart, optionRendererEnd), /type="radio"/);
-  // Transcript-derived practice is ungraded and untimed; OCR-only records retain a read-only fallback.
+  // Transcript-derived practice is ungraded; OCR-only records retain a read-only fallback.
   const examViewStart = appScript[1].indexOf('async function renderExams(container)');
   const examViewEnd = appScript[1].indexOf('    renderDetail: renderExamDetail,', examViewStart);
-  assert.doesNotMatch(appScript[1].slice(examViewStart, examViewEnd), /name="exam-timer-mode"|id="exam-start"|id="exam-duration"|role="timer"|class="exam-outline"/);
+  const examViewSource = appScript[1].slice(examViewStart, examViewEnd);
+  // DEF-02 was the gap between a claimed session timer and an exam view that ran untimed, and this
+  // file pinned the gap by asserting the timer markup was ABSENT. Closing it inverts the assertion:
+  // the clock must exist, it must be announced on events rather than every second (a live region that
+  // ticks once a second is itself a WCAG 4.1.3 violation), and it must not claim an official duration.
+  assert.match(examViewSource, /role="timer" aria-live="off"/, 'a practice clock must exist and stay silent while ticking');
+  assert.match(examViewSource, /id="exam-clock-status"[^>]*aria-live="polite"/, 'clock events are announced politely');
+  assert.match(examViewSource, /id="exam-timer-mode"/, 'countdown, count-up and hidden must all be offered (answer 61)');
+  assert.match(examViewSource, /id="exam-timer-minutes"/, 'the duration must be adjustable (answer 61)');
+  assert.match(examViewSource, /examAuthenticMinutes\(itemCount\)/, 'the default duration is derived from the paper');
+  // The last two minutes are styled, but the style is never the only cue: the pause button changes
+  // its own label and the events are spoken, so a learner who cannot see the colour still learns the
+  // clock is paused and that time is running short.
+  assert.match(examViewSource, /classList\.toggle\('is-low'/, 'low time is styled');
+  assert.match(examViewSource, /classList\.toggle\('is-paused'/, 'the paused bar is styled');
+  assert.match(examViewSource, /state\.paused[\s\S]{0,120}Tiếp tục/, 'the pause control renames itself, so paused is not colour-only');
+  assert.doesNotMatch(examViewSource, /role="timer" aria-live="(polite|assertive)"/);
+  assert.doesNotMatch(examViewSource, /Không bấm giờ · Untimed/);
+  assert.doesNotMatch(examViewSource, /id="exam-start"|id="exam-duration"|class="exam-outline"/);
   assert.match(appScript[1], /id="exam-submit"/);
   assert.match(appScript[1], /function parseExamQuestions\(markdown, examId/);
   assert.match(appScript[1], /Cảnh báo nguồn HTML\/OCR:/);
@@ -901,6 +959,10 @@ test('an exported backup round-trips through the importer without loss or mutati
   for (const correct of [true, true, true, true, true, true, false, true]) scheduled = updateProgress(scheduled, correct, 1200, 1_700_000_000_000);
   const progress = { ...Object.fromEntries(vocab.map(entry => [entry.id, createInitialProgress(entry.id, 0)])), '1': scheduled };
   const streak = { current: 3, longest: 5, lastDate: '2026-10-13' };
+  // A v1.0.0-shaped profile: the five keys that release stored, and none of the
+  // v1.1.0 switches. It must import without loss — the five values survive and the
+  // switches arrive as the defaults, because a backup is allowed to be silent about a
+  // preference its release did not know.
   const prefs = { sessionSize: 20, keyboardShortcuts: true, darkMode: false, lookupCefrNarrow: false, channel: 'stable' };
   const history = [
     { date: '2026-10-12T00:00:00.000Z', total: 10, correct: 8, wrong: 2, accuracy: 80, mode: 'yêu thích', durationSec: 120 },
@@ -915,7 +977,10 @@ test('an exported backup round-trips through the importer without loss or mutati
   // The scheduler's own output must survive the importer byte for byte.
   assert.deepEqual(imported.progress['1'], scheduled);
   assert.deepEqual(imported.streak, streak);
-  assert.deepEqual(imported.prefs, prefs);
+  assert.deepEqual(imported.prefs, { ...DEFAULT_PREFS, ...prefs },
+    'a legacy profile keeps its five values and gains the new switches at their defaults');
+  assert.deepEqual(Object.keys(imported.prefs).sort(), Object.keys(DEFAULT_PREFS).sort(),
+    'import cannot install a prefs key the loader would never produce');
   assert.deepEqual(imported.history, history);
   assert.deepEqual([...imported.favorites], ['2']);
   // Vietnamese text in user data survives the round trip.
@@ -930,7 +995,17 @@ test('an exported backup round-trips through the importer without loss or mutati
     streak: imported.streak
   });
   const stripVolatile = ({ exportedAt, ...rest }) => rest;
-  assert.deepEqual(stripVolatile(second), stripVolatile(first), 'a repeated import/export must not mutate the bundle');
+  // The first pass normalises a legacy profile: every block but prefs is byte-identical,
+  // and prefs gains exactly the switches the new release knows about at their defaults.
+  assert.deepEqual(stripVolatile(second), { ...stripVolatile(first), prefs: { ...DEFAULT_PREFS, ...prefs } },
+    'a legacy backup loses nothing and gains only the documented defaults');
+  // From there the bundle is a fixed point: exporting what the importer produced must
+  // reproduce it, or the round trip would drift a little on every device.
+  const third = exportProgressBundle({
+    progress: ensureProgress(imported.progress, vocab, 0),
+    prefs: imported.prefs, favorites: imported.favorites, history: imported.history, streak: imported.streak
+  });
+  assert.deepEqual(stripVolatile(third), stripVolatile(second), 'a repeated import/export must not mutate the bundle');
   // Only the volatile timestamp may differ between two exports.
   assert.notEqual(second.exportedAt, undefined);
 
@@ -1730,7 +1805,11 @@ test('exported exam results report exactly what the learner did and what could b
   const result = buildExamResultJson(session, record, keys, [], { now: 6000 });
   assert.equal(result.app, 'Chuyên Anh');
   assert.equal(result.version, APP_VERSION, 'the result carries the application version');
-  assert.equal(result.version, 'v1.0.0');
+  // Not a typed release literal: that made every version bump a test edit and passed
+  // either way. The binding that can actually break is page-vs-sources, so that is
+  // what is checked (a stale index.html after a bump in src/ is the real failure).
+  assert.equal(APP_VERSION, declaredVersion(),
+    'the built page reports the version src/app/core/constants.js declares');
   assert.equal(result.schemaVersion, '2.0.0');
   assert.equal(result.summary.total, 3);
   // q3 has no stored answer key, so it is excluded from the denominator instead
@@ -2713,6 +2792,39 @@ test('a v1 backup still imports and an absent block keeps the device list instea
   assert.equal(olderImport.seenBadges, null);
 });
 
+// The text of a top-level `function <name>(...) { ... }` in the bundled script, braces counted so nested
+// functions stay inside the result. Returns '' when the function is not found.
+function balancedFunctionBody(script, name) {
+  const at = script.indexOf(`function ${name}(`);
+  if (at < 0) return '';
+  const open = script.indexOf('{', at);
+  if (open < 0) return '';
+  let depth = 0;
+  for (let i = open; i < script.length; i += 1) {
+    if (script[i] === '{') depth += 1;
+    else if (script[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return script.slice(at, i + 1);
+    }
+  }
+  return '';
+}
+
+test('remediation: a settings change is only reported when the store accepted it', () => {
+  // PR #120 [P2]: `setSpeechAccent()` and `setPreference()` mutated `prefs`, called `persist()`, and returned
+  // `true` whatever happened. `learnerStores.persist()` returns false for an unavailable store, a quota refusal
+  // or a cross-tab conflict, so the Settings handler took its success path and redrew a value that existed only
+  // in memory - and after a reload the switch was back where it started.
+  const setAccent = /setSpeechAccent\(value\) \{[\s\S]{0,240}return applyPreference\(\{ prefs, key: 'speechAccent'/;
+  const setPref = /setPreference\(key, value\) \{[\s\S]{0,300}return applyPreference\(\{ prefs, key, value/;
+  assert.match(appScript[1], setAccent, 'the accent setter returns the persistence result');
+  assert.match(appScript[1], setPref, 'the component switch setter returns the persistence result');
+  assert.match(appScript[1], /function readStored\(\) \{[\s\S]{0,240}readJson\(storage, STORAGE_KEYS\.prefs, null\)/,
+    'a refused write is reconciled against what the store actually holds, not against this tab\u2019s memory');
+  assert.doesNotMatch(appScript[1], /prefs\.speechAccent = value;\s*persist\(\);\s*return true;/,
+    'the ignored-result shape must not come back');
+});
+
 test('timed practice is bounded, formatted and never negative', () => {
   assert.equal(app.sessionTimeLimit(10, { timed: false, timerMinutes: 15 }), 0, 'an untimed session has no limit');
   assert.equal(app.sessionTimeLimit(10, { timed: true, timerMinutes: 0 }), 200);
@@ -2730,8 +2842,14 @@ test('timed practice is bounded, formatted and never negative', () => {
   assert.equal(app.formatClock(3599), '59:59');
   assert.equal(app.formatClock(-4), '00:00');
   // The session timer is a single interval owned by startTimer in session-controller.js (bundled here).
-  const timerBody = appScript[1].slice(appScript[1].indexOf('function startTimer('), appScript[1].indexOf('function tick('));
-  assert.equal((timerBody.match(/setInterval/g) || []).length, 1);
+  //
+  // The body is extracted by balanced braces rather than by slicing between two function names: the bundle's
+  // module order is a topological sort that shifts whenever an import is added, and a slice whose end marker
+  // moves before its start marker silently becomes an empty string — which reads as "no setInterval here"
+  // and fails a test that was never about the timer.
+  const timerBody = balancedFunctionBody(appScript[1], 'startTimer');
+  assert.ok(timerBody.length > 0, 'startTimer is present in the bundled script');
+  assert.equal((timerBody.match(/setInterval/g) || []).length, 1, 'one interval owns the session countdown');
   assert.match(timerBody, /stopTimer\(\);/);
   assert.match(appScript[1], /function tick\(\)[\s\S]{0,400}expire\(\);/);
   assert.match(appScript[1], /if \(token !== confettiToken\) \{ canvas\.remove\(\); return; \}/, 'a stale confetti frame loop stops itself');
@@ -3694,8 +3812,12 @@ test('remediation: the importer commits staged writes as one all-or-nothing step
   assert.match(appScript[1], /commitLearnerImport\(storage, \{/, 'importFile commits through the single transaction');
   assert.match(appScript[1], /async function importFile([\s\S]{0,6000})reloadLearnerStores\(\);/,
     'a failed import brings memory back to the untouched store before reporting');
-  assert.match(learnerImport, /const staged = createWriteStaging\(realStorage\);/,
-    'the commit stages every write before touching storage');
+  assert.match(learnerImport, /const staged = prebuiltStaging \|\| createWriteStaging\(realStorage\);/,
+    'the commit stages every write before touching storage, and honours a staging the caller built earlier');
+  assert.match(appScript[1], /staging\.preload\(/,
+    'the importer snapshots the stored values BEFORE the blocking confirmation dialog (cross-tab conflict check)');
+  assert.match(appScript[1], /describeLocalProgress\(state, imported\)/,
+    'the loss check is measured against the blocks the incoming file actually replaces');
   assert.match(learnerImport, /if \(state\.writePhrases\) savePhraseProgress\(state\.phraseProgress, staged\.storage\);/,
     'the phrase block flows through the same transaction');
   assert.match(learnerImport, /const committed = staged\.commit\(\);/, 'the staged set is committed explicitly');
@@ -4518,28 +4640,43 @@ test('every shipped version literal agrees with APP_VERSION', async () => {
   const declared = appScript[1].match(/const APP_VERSION = '([^']+)'/);
   assert.ok(declared, 'the application declares a version');
   const shipped = declared[1];
-  assert.match(shipped, /^v\d+\.\d+\.\d+(-rc\d+)?$/, 'the version is a readable tag');
+  // The grammar scripts/app_release_gate.py and scripts/deploy_gate.py use to pick a
+  // release channel. The pattern here was narrower than both — it named only `-rcN` —
+  // so the tree could carry a version every gate classified while this test refused
+  // to name it. Same arms, same order: dev, beta, rc.
+  assert.match(shipped, /^v\d+\.\d+\.\d+(?:-(?:dev|beta|rc)\d+)?$/, 'the version is a tag the gates can resolve');
   const token = /v\d+\.\d+\.\d+(?:-[a-z]+\d*)?/g;
-  const pick = (text, pattern) => [...text.matchAll(pattern)].map(match => match[0].replace(/\\/g, ''));
-  const place = async (name, pattern, required = true) => {
+  const namesOnVersionLines = async (name, pattern) => {
     const text = await readFile(new URL(name, root), 'utf8');
-    const named = text.replace(/\\/g, '').split('\n').filter(line => pattern.test(line))
+    return text.replace(/\\/g, '').split('\n').filter(line => pattern.test(line))
       .flatMap(line => [...line.matchAll(token)].map(match => match[0]));
-    // browser-exams.cjs may legitimately name no version; every other file must.
-    if (required) assert.ok(named.length > 0, `${name} names the shipped version`);
-    return named.map(named => `${name}: ${named}`);
   };
-  const pins = [
-    ...(await place('index.html', /const APP_VERSION = /)),
-    ...(await place('PRIVACY.md', /Áp dụng cho/)),
-    ...(await place('tests/static-app.test.js', /result\.version, /)),
-    ...(await place('tests/browser-learning.cjs', /#app-version|aboutText, \/|report\.appVersion/)),
-    ...(await place('tests/browser-exams.cjs', /#app-version|aboutText, \/|report\.appVersion/, false)),
-    ...(await place('tests/test_sprint_exam_features.py', /APP_VERSION = '/)),
-    // tests/test_deploy_gate.py is exempt per the comment above: its tag
-    // fixtures feed DEPLOY_HOLD and name other releases on purpose; that file
-    // pins the hold and its channel explicitly.
-  ];
+  // Files that MUST carry the literal: the shipped page and the privacy scope.
+  const pins = [];
+  for (const [name, pattern] of [
+    ['index.html', /const APP_VERSION = /],
+    ['PRIVACY.md', /Áp dụng cho/],
+  ]) {
+    const named = await namesOnVersionLines(name, pattern);
+    assert.ok(named.length > 0, `${name} names the shipped version`);
+    pins.push(...named.map(value => `${name}: ${value}`));
+  }
+  // Files that must NOT carry one: they read the declaration instead. A version
+  // literal in a test is a second place a release has to be typed, and its absence
+  // is what let service-worker.js drift to v1.1.0-dev1 while the page still reported
+  // v1.0.0 (DESIGN_LOG, 2026-12-10). Bumping the release must not need an edit here.
+  for (const [name, pattern] of [
+    ['tests/static-app.test.js', /result\.version, |APP_VERSION,$/],
+    ['tests/browser-learning.cjs', /#app-version'\)\.innerText\(\)/],
+    ['tests/browser-exams.cjs', /#app-version'\)\.innerText\(\)/],
+    ['tests/test_sprint_exam_features.py', /APP_VERSION = '/],
+    ['tests/service-worker.test.cjs', /assert\.equal\(WORKER_VERSION, appVersion/],
+  ]) {
+    const named = await namesOnVersionLines(name, pattern);
+    assert.deepEqual(named, [],
+      `${name} hardcodes a release literal on a version-check line; read it from `
+      + 'src/app/core/constants.js (tests/helpers/release_version.cjs) instead');
+  }
   const stale = pins.filter(entry => !entry.endsWith(shipped));
   assert.deepEqual(stale, [], 'no shipped file still names an older version');
   // v1.0.0 is released, so the hold names it. deploy_gate.py is channel-aware:
@@ -4549,12 +4686,26 @@ test('every shipped version literal agrees with APP_VERSION', async () => {
   // app_release_gate.py still holds Pages until `v1.0.0` is published in its
   // channel AND a separate dispatch confirms `stable_deploy_authorized=true`.
   const hold = (await readFile(new URL('DEPLOY_HOLD', root), 'utf8')).trim();
-  assert.equal(hold, 'v1.0.0', 'the hold names the current release');
-  assert.equal(shipped, 'v1.0.0', 'this build ships the released identity');
   // A hold must name a release tag, never a branch or a range: the gate matches
   // the exact tag and reads the channel from the prerelease suffix.
   assert.match(hold, /^v\d+\.\d+\.\d+(?:-(?:dev|beta|rc)\d+)?$/,
     'the hold names a release tag the gate can resolve');
+  assert.equal(hold, 'v1.0.0', 'the hold still names the published stable release');
+  // This build is a development milestone (owner decision DP-30, re-scored the same way
+  // for v1.1.0-beta1): it is not tagged, not released, and Pages must hold it back. A
+  // build whose identity is ahead of the hold is therefore EXPECTED to be refused by
+  // scripts/app_release_gate.py, which is exactly what the two asserts below state. The
+  // old pair asserted the build shipped the released identity, which is false for every
+  // development build and true only on a release commit — so it could not protect
+  // anything in between. The identity may name any prerelease channel the gates resolve
+  // (dev, beta, rc), because DP-36 publishes a beta as a preview build without ever
+  // publishing its identity as stable; what must never happen is a build that carries a
+  // STABLE identity while that stable is unpublished, which the second assert covers.
+  assert.match(shipped, /^v\d+\.\d+\.\d+-(?:dev|beta|rc)\d+$/,
+    'this build ships a prerelease identity, never a released stable one');
+  assert.notEqual(shipped, hold,
+    'a development build must not carry the released identity: app_release_gate.py compares '
+    + 'APP_VERSION against a published release, and an equal pair would publish it');
 });
 
 /* ------------------------------ CEFR filter ------------------------------- */
@@ -4979,4 +5130,20 @@ test('an unavailable chip is not announced as disabled, because it still works',
   assert.doesNotMatch(html, /\.chip\.is-unavailable[^}]*opacity/);
   // And the "unavailable" signal is still presented visually.
   assert.match(appScript[1], /is-unavailable/);
+});
+
+// PRIVACY.md:10 claimed both new storage keys "only hold word ids and counters". They do not share a schema,
+// and a privacy document that misstates what is persisted is worse than one that says less. PR #120 [P2].
+test('remediation: the privacy document describes the two storage keys separately', async () => {
+  const html = await readFile(new URL('PRIVACY.md', root), 'utf8');
+  assert.doesNotMatch(html, /both hold word ids/i,
+    'prefs holds settings and signals holds dismissals: one shared sentence cannot describe both');
+  assert.doesNotMatch(html, /Cả hai chỉ chứa mã từ/, 'the same claim in the Vietnamese summary');
+  assert.match(html, /`chuyen-anh\.prefs\.v1` is \*\*settings\*\*/, 'the English summary names the prefs payload');
+  assert.match(html, /`chuyen-anh\.signals\.v1` is \*\*the hints you hid\*\*/, 'and the signals payload');
+  assert.match(html, /evidence fingerprint/, 'the fingerprint is disclosed, because a dismissal is bound to it');
+  assert.match(html, /dấu vết bằng chứng/, 'in both languages');
+  // The claims have to stay true to the code: prefs carries no word id, and signals is device-only.
+  assert.doesNotMatch(html, /`chuyen-anh\.prefs\.v1`[^.]*word ids and counters/,
+    'the preferences key is not a learning-record key');
 });
