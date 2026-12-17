@@ -3747,3 +3747,23 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     length and a few sentinel strings before reporting anything about it. This is the same failure class as
     item 36 (I reported a review re-request that had no effect) from the other side: an effect I *did* not
     check for, in a place where checking is a single API call.
+
+38. **The release-staging path had never worked, and the reason it stayed hidden is a lesson about what a test
+    can see.** Three CodeRabbit findings on `scripts/stage_pages_site.py` all reproduced at the command line,
+    and fixing them in order uncovered a fourth nobody had named: `gh api …/contents/{path} -f ref=…` is a
+    **POST** (gh switches the method when a parameter is added) against a read-only path; `git/trees/{tag}`
+    without `recursive=1` returns 35 top-level entries and **no nested blob**, so the icon was invisible to the
+    authority the bytes are verified against; and `write_stable()` demanded the *current build's* four-file set
+    from the *published stable* tag, though `v1.0.0` (2026-11-30) contains only `index.html`. With those fixed,
+    the fetch still failed its own check, which is how I found the real data-integrity bug: **the raw contents
+    transport is not byte-exact** — 28,279,060 bytes returned for a 28,279,108-byte blob, hashing differently
+    (48 CR bytes normalised away), while the JSON path returned nothing because `.content` is null above
+    GitHub's inline size limit. `git/blobs/{sha}` + `Accept: application/vnd.github.raw` is byte-exact and is
+    what staging uses now. Two things this class of bug teaches. *First*: **a test suite that injects the
+    network at a seam verifies the code around the call and says nothing about the call**; the offline suite was
+    green for weeks because the fake `fetch()` never cared what argv looked like — the new controls run the real
+    functions against a recorded-argv `gh` shim. *Second*: **`git cat-file -e v1.0.0:service-worker.js` in a
+    shallow clone reports "absent" for every path** and I nearly cited that as evidence about a release; the
+    claim is only good against `git/trees/{tag}?recursive=1` on the API, so the code comments cite the API
+    measurement instead. Recorded the same way here: the check that seemed to prove a fact was measuring my
+    clone.

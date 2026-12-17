@@ -361,6 +361,26 @@ class AppReleaseGateTests(unittest.TestCase):
             with self.subTest(repo=repo):
                 self.assertIsNone(gate.newest_published_stable(repo))
 
+    def test_newest_published_stable_spans_every_page_of_output(self):
+        """`--paginate` runs the `--jq` filter once per page, so stdout is a stream of arrays.
+
+        The value this returns decides what the preview channel puts at the site root, and the old
+        implementation read only the first JSON value: `json.loads` hit the second page and raised
+        "Extra data", the fail-closed path returned None, and the entire preview publish was held —
+        with no stable tag there is nothing to serve at the root. The newest stable here is
+        deliberately on the second page so the bug cannot pass this test.
+        """
+        page1 = json.dumps([{'tag': 'v1.0.0', 'at': '2026-11-30T00:00:00Z'}])
+        page2 = json.dumps([{'tag': 'v1.2.0', 'at': '2026-12-12T00:00:00Z'},
+                            {'tag': 'v1.1.0', 'at': '2026-12-05T00:00:00Z'}])
+        streamed = page1 + "\n" + page2
+        with patch.object(gate.subprocess, 'run',
+                          lambda *a, **k: subprocess.CompletedProcess(a, 0, streamed, '')):
+            self.assertEqual(gate.newest_published_stable('owner/repo'), 'v1.2.0')
+        # The premise, asserted rather than described: this is exactly what the previous
+        # single-value parse could not read.
+        self.assertRaises(json.JSONDecodeError, json.loads, streamed)
+
 
     def test_the_preview_channel_never_opens_without_an_identifiable_stable(self):
         # Without a stable tag the root would have nothing to serve, so the whole publish is held.

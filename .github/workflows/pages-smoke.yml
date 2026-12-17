@@ -117,6 +117,16 @@ jobs:
 
       - name: Determine the version that should be served
         id: expected
+        # served_versions() asks GitHub which releases are published, through `gh api`. This step ran
+        # only on release/repository_dispatch/tagged-dispatch events, and every green run of this
+        # workflow so far was a pull_request, where the step is `skipped` — measured on run 49983299562
+        # (steps 3, 4, 5, 7 all skipped). So the missing token below has never been exercised, not
+        # disproved: without it the release lookup fails closed, the root version comes back empty, and
+        # the step reports "no published stable release could be identified" on the one event that
+        # needs the answer.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         # N-11: a pull_request checkout names the branch's own APP_VERSION, but
         # Pages still serves main's build until the PR merges and deploys, so
         # demanding the branch version here failed every pre-merge run of a

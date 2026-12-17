@@ -236,11 +236,30 @@ def newest_published_stable(repo: str) -> str | None:
         return None
     if result.returncode != 0:
         return None
+    # `--paginate` runs the `--jq` filter once per page, so a release list that spans pages arrives as
+    # several JSON values concatenated — `[...]` then `[...]`. `json.loads` reads the first and then
+    # reports "Extra data", which used to make this return None on exactly the repositories large
+    # enough to paginate: a silently missing newest stable, and a preview publish that cannot decide
+    # what the site root should serve. Reading every value in the stream is the shape the flag
+    # actually produces.
+    decoder = json.JSONDecoder()
+    rows: list[object] = []
+    position = 0
     try:
-        rows = json.loads(result.stdout)
+        while position < len(result.stdout):
+            while position < len(result.stdout) and result.stdout[position] in ' \t\r\n':
+                position += 1
+            if position >= len(result.stdout):
+                break
+            value, position = decoder.raw_decode(result.stdout, position)
+        # Each page must be an array of candidate objects; a bare object or a scalar means the
+        # response is not the release list, which is a reason to refuse, not to guess.
+            if not isinstance(value, list):
+                return None
+            rows.extend(value)
     except ValueError:
         return None
-    if not isinstance(rows, list):
+    if not rows:
         return None
     candidates: list[tuple[str, str]] = []
     for row in rows:

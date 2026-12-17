@@ -179,23 +179,43 @@ jobs:
           APP_PUBLISH: ${{ steps.app_release.outputs.deploy }}
           PREVIEW_PUBLISH: ${{ steps.app_release.outputs.preview }}
           STABLE_TAG: ${{ steps.app_release.outputs.stable_tag }}
+          # Preview staging reads the tagged tree and the tagged bytes with `gh api`. Unmapped, gh has
+          # no credential on a hosted runner at all — measured locally: with GH_TOKEN/GITHUB_TOKEN unset
+          # and no config, `gh api user` replies "please run: gh auth login" — so the read fails and the
+          # step reports a staging refusal that looks like a repository problem. The other gh-calling
+          # steps in this job already map it; this one was the exception.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           if [ "$APP_PUBLISH" = "true" ]; then
             python3 scripts/stage_pages_site.py --site _site --mode app
-            expected=4
+            # App mode publishes exactly this build: four runtime files, nothing else. That count stays
+            # an independent tripwire so a new runtime asset cannot reach Pages unannounced.
+            count="$(find _site -type f | wc -l)"
+            if [ "$count" -ne 4 ]; then
+              echo "::error::staged $count file(s) for Pages, expected 4"
+              exit 1
+            fi
           elif [ "$PREVIEW_PUBLISH" = "true" ]; then
             python3 scripts/stage_pages_site.py --site _site --mode preview --stable "$STABLE_TAG" --repo "$GITHUB_REPOSITORY"
-            expected=8
+            # The root mirrors whatever $STABLE_TAG actually published, so its file count is a property
+            # of that release and cannot be asserted from here: v1.0.0 predates manifest.webmanifest,
+            # service-worker.js and assets/pwa-icon.svg, so that root is the application alone. What
+            # must not vary is the preview slot — exactly the four runtime files this build publishes —
+            # and that the root is not empty.
+            preview_count="$(find _site/preview -type f | wc -l)"
+            root_count="$(find _site -maxdepth 1 -type f | wc -l)"
+            if [ "$preview_count" -ne 4 ]; then
+              echo "::error::/preview/ staged $preview_count file(s), expected the 4 runtime files this build publishes"
+              exit 1
+            fi
+            if [ "$root_count" -lt 1 ]; then
+              echo "::error::the site root was staged with no files: a preview publish must leave the published stable at the root URL"
+              exit 1
+            fi
+            echo "staged $root_count file(s) at the root from $STABLE_TAG and 4 preview file(s)"
           else
             echo "::error::the staging step ran without either publish authorisation"
-            exit 1
-          fi
-          # The count stays an independent tripwire — it is what the previous inline staging asserted,
-          # so a new runtime asset still cannot reach Pages unannounced.
-          count="$(find _site -type f | wc -l)"
-          if [ "$count" -ne "$expected" ]; then
-            echo "::error::staged $count file(s) for Pages, expected $expected"
             exit 1
           fi
 
