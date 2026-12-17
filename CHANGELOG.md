@@ -178,7 +178,14 @@
   shorthand still prompts on its own, so no caller can regress by passing the old shape. Controls: reverting
   the call site to the single-store check makes the new `tests/file-actions.test.mjs` (29) case fail;
   `tests/backup-preview.test.mjs` (9) pins the phrase-only, mixed-store, empty-device and Set/array/object
-  shape cases.
+  shape cases. **Hosted CI then caught what this sandbox cannot run**: `browser (chromium shard 3)` failed on
+  `tests/browser-learning.cjs`, which asserted the old sentence verbatim
+  (`Máy này đang có N từ đã học sẽ bị thay thế`) and met the new one
+  (`… 1 từ đã học và 2 từ yêu thích sẽ bị thay thế`). The scenario is precisely the case the fix targets — a
+  device holding studied words *and* starred favourites — so its assertion now derives both counts from
+  `localStorage` rather than hard-coding a phrase, and requires the sentence to stay a question. Editing that
+  suite shifts `scripts/shard_browser_suite.mjs`'s `LAYOUT` anchors by nine lines, which its own
+  `--check` reports; both were updated and the shards regenerated.
 
 - **Leaving an exam paper used to cancel its deadline; a count-up attempt could not be started at all; and
   the countdown warnings could be skipped entirely.** Four findings from the re-review of

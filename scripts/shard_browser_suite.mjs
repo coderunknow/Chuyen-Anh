@@ -75,9 +75,9 @@ export const LAYOUT = {
   shards: [
     { name: '1', start: 377, end: 1044 },
     { name: '2', start: 1045, end: 1650 },
-    { name: '3', start: 1651, end: 2497 },
-    { name: '4', start: 2498, end: 3089 },
-    { name: '5', start: 3090, end: 3620 }
+    { name: '3', start: 1651, end: 2506 },
+    { name: '4', start: 2507, end: 3098 },
+    { name: '5', start: 3099, end: 3629 }
   ],
   // Scenarios that run before the helper declarations and need no helpers.
   leading: { start: 187, end: 267 },
@@ -96,9 +96,9 @@ export const LAYOUT = {
   // by the learner. Registration now happens at page creation, so it is present in every shard.
   dialogPolicyLine: 167,   // page-level page.on('dialog', …accept()) in the prologue
   backupExport: { download: 1107, bytes: 1109 },  // activeBackup = the app's own export
-  phaseReportLine: 3618,  // full-suite diagnostics call; generated shards report their own phase timings
-  errorAssertLine: 3617,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
-  mainCloseStart: 3621    // `} catch (error) {` ... end of file
+  phaseReportLine: 3627,  // full-suite diagnostics call; generated shards report their own phase timings
+  errorAssertLine: 3626,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
+  mainCloseStart: 3630    // `} catch (error) {` ... end of file
 };
 
 // A `require('./helper.cjs')` inside the suite resolves against the directory of the *file being

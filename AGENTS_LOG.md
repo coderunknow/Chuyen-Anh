@@ -3818,3 +3818,14 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     assertion passed on the proxy. The general rule to carry forward — **when a check compares collections,
     ask which side it iterates; when it composites or accumulates, ask what the initial value is; when it
     selects, ask who ordered the list.**
+
+42. **The prompt-wording change was green for 1291 local tests and red on the first Chromium shard.** My own
+    enumeration fix broke `tests/browser-learning.cjs`, which asserted the old sentence verbatim — a browser
+    suite this sandbox cannot run (no `/tmp/chromium`), so nothing I could execute locally would have caught
+    it. Two things followed. (a) A real-app scenario that asserts an *exact sentence* is a hidden coupling
+    between UI copy and test: it now reads its expected counts out of `localStorage`, so it tests the claim
+    ("the prompt states the device's whole loss") instead of the string. (b) Editing `browser-learning.cjs`
+    invalidates `scripts/shard_browser_suite.mjs`'s `LAYOUT` line anchors — and that script *tells* you so,
+    via `--check`, which is why the layout assertions exist as content checks rather than numbers. Both
+    needed the +9 shift; `--write` regenerated the shards, and `tests/.shards/` is gitignored, so CI rebuilds
+    them from the suite rather than trusting a committed copy.

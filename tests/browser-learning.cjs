@@ -2361,7 +2361,8 @@ async function main() {
     // The bundle is exported before the device has anything studied, on purpose: importing it back must be
     // refused by a prompt that is justified by the DEVICE's progress, not by the file's. Grade a card now,
     // so "this device has N studied words that will be replaced" is true, and read the counts afterwards so
-    // progressBefore includes the graded row.
+    // progressBefore includes the graded row. The fixture also leaves favourites starred on this device, which
+    // is the second half of what the import would erase — see the assertions below.
     await page.locator('[data-view="learn"]').click();
     await page.locator('.flashcard').first().waitFor();
     await gradeCurrentCard();
@@ -2378,8 +2379,16 @@ async function main() {
     page.on('dialog', async dialog => { confirmText = dialog.message(); await dialog.dismiss(); });
     await page.locator('#import-setting').setInputFiles({ name: 'decline.json', mimeType: 'application/json', buffer: declineBackup });
     await page.locator('.toast').filter({ hasText: 'Đã hủy nhập' }).waitFor();
-    assert.match(confirmText, new RegExp(`Máy này đang có ${studiedHere} từ đã học sẽ bị thay thế`),
-      `the prompt states the device's real loss (${studiedHere} words): ${confirmText}`);
+    // The prompt has to state the device's whole loss, not the flashcard half of it. This scenario is exactly
+    // the case the single-store check got wrong: the device holds studied words AND starred favourites, and the
+    // import replaces both, so both counts belong in the sentence the learner reads before deciding.
+    assert.match(confirmText, new RegExp(`Máy này đang có ${studiedHere} từ đã học`),
+      `the prompt states the device's studied words (${studiedHere}): ${confirmText}`);
+    const starredHere = Array.isArray(await read('favorites')) ? (await read('favorites')).length : 0;
+    assert.ok(starredHere > 0, 'precondition: this device holds favourites as well as studied words');
+    assert.ok(confirmText.includes(`${starredHere} từ yêu thích`),
+      `the prompt names the favourites the import would replace (${starredHere}): ${confirmText}`);
+    assert.match(confirmText, /sẽ bị thay thế\. Tiếp tục\?/, `and it stays a question: ${confirmText}`);
     assert.deepEqual(await read('progress'), progressBefore, 'no stored progress changed');
     await page.locator('[data-view="learn"]').click();
     assert.equal(await page.locator('.flashcard').count(), 1, 'the running session survived the declined import');
