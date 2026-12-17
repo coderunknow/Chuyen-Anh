@@ -132,6 +132,37 @@
   inspects nothing must fail rather than pass**, which is why every consistency test here carries a floor
   assertion on how much it found.
 
+- **Release staging could not have worked, and no test could see it because nothing ran it.** CodeRabbit's
+  re-review of `scripts/stage_pages_site.py` produced three findings, all three confirmed at the command line.
+  (1) `fetch_stable_file()` called `gh api repos/…/contents/{path} -f ref={tag}`; gh switches any request with
+  added parameters to **POST**, which for that path is the create-a-file endpoint — `gh api --help` says so, and
+  live the call returned `{"message": "Not Found"}` for a file that exists. (2) `fetch_tree_ids()` asked for
+  `git/trees/{tag}` without `recursive=1`, so `assets/pwa-icon.svg` was never in the map the fetched bytes are
+  verified against; measured on `v1.0.0`: 35 entries, **zero** paths containing a slash. (3) The one that made
+  the other two academic: `write_stable()` required the *current build's* four-file set from the *published
+  stable* tag, and `v1.0.0`, tagged 2026-11-30, publishes only `index.html` of the four
+  (`git/trees/v1.0.0?recursive=1`: 712 entries, exactly one of them). So every preview staging attempt was
+  doomed before it started, and `deploy.yml` asserted `expected=8` on top of it. Fixing those exposed a fourth
+  bug none of them had reached: the raw **contents** transport is not byte-exact. For the tagged `index.html`
+  (blob `8e0b2a97…`, 28,279,108 bytes) it returned **28,279,060** bytes hashing to `e2ede012…` — 48 CR bytes
+  normalised away — while the JSON path returned nothing at all, because `.content` is null above GitHub's
+  inline size limit. Reads now go to `git/blobs/{sha}` with `Accept: application/vnd.github.raw`, which returned
+  28,279,108 bytes hashing to exactly the id the tagged tree named. `write_stable` now derives the root's file
+  set from the tag (`index.html` mandatory; manifest, worker and icon all-or-nothing, because a half-installed
+  PWA at the site root is worse than a refused staging), returns it, and `main()` sizes its artifact count from
+  what it got. Verification also happens **before any write**: the old loop wrote each file as it checked, so a
+  late failure left a partial root on disk. The `deploy.yml`/`pages-smoke.yml` steps that reach GitHub now map
+  `GH_TOKEN` (measured: with the token, `GITHUB_TOKEN` and the gh config removed, `gh api user` refuses), the
+  staging tripwire asserts this build's four files under `/preview/` instead of a total copied from the wrong
+  side of the stable/build distinction, and `newest_published_stable()` parses **every** page of
+  `gh api --paginate` output — a multi-page release list used to raise "Extra data", return None, and hold the
+  whole preview publish. `tests/test_stage_pages_site.py` (22) now drives the real `gh`-invoking functions
+  through a recorded-argv shim instead of only an injected map, and `tests/test_deploy_gate.py` gained the
+  general rule behind the single-step check that had left two unauthenticated steps unnoticed. Verified live:
+  preview staging against the real `v1.0.0` exits 0 with `index.html` declaring `v1.0.0` at the root and this
+  build's four files under `preview/`; app mode stages exactly four; `v1.0.0-rc11` and an unknown tag are refused
+  in complete sentences.
+
 ## Unreleased (v1.1.0-beta1) — the app can say the word out loud, Settings stops throwing focus away, and the preview channel is reachable
 
 ### Added
