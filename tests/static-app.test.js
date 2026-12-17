@@ -2810,6 +2810,21 @@ function balancedFunctionBody(script, name) {
   return '';
 }
 
+test('remediation: a settings change is only reported when the store accepted it', () => {
+  // PR #120 [P2]: `setSpeechAccent()` and `setPreference()` mutated `prefs`, called `persist()`, and returned
+  // `true` whatever happened. `learnerStores.persist()` returns false for an unavailable store, a quota refusal
+  // or a cross-tab conflict, so the Settings handler took its success path and redrew a value that existed only
+  // in memory - and after a reload the switch was back where it started.
+  const setAccent = /setSpeechAccent\(value\) \{[\s\S]{0,240}return applyPreference\(\{ prefs, key: 'speechAccent'/;
+  const setPref = /setPreference\(key, value\) \{[\s\S]{0,300}return applyPreference\(\{ prefs, key, value/;
+  assert.match(appScript[1], setAccent, 'the accent setter returns the persistence result');
+  assert.match(appScript[1], setPref, 'the component switch setter returns the persistence result');
+  assert.match(appScript[1], /function readStored\(\) \{[\s\S]{0,240}readJson\(storage, STORAGE_KEYS\.prefs, null\)/,
+    'a refused write is reconciled against what the store actually holds, not against this tab\u2019s memory');
+  assert.doesNotMatch(appScript[1], /prefs\.speechAccent = value;\s*persist\(\);\s*return true;/,
+    'the ignored-result shape must not come back');
+});
+
 test('timed practice is bounded, formatted and never negative', () => {
   assert.equal(app.sessionTimeLimit(10, { timed: false, timerMinutes: 15 }), 0, 'an untimed session has no limit');
   assert.equal(app.sessionTimeLimit(10, { timed: true, timerMinutes: 0 }), 200);
@@ -5115,4 +5130,20 @@ test('an unavailable chip is not announced as disabled, because it still works',
   assert.doesNotMatch(html, /\.chip\.is-unavailable[^}]*opacity/);
   // And the "unavailable" signal is still presented visually.
   assert.match(appScript[1], /is-unavailable/);
+});
+
+// PRIVACY.md:10 claimed both new storage keys "only hold word ids and counters". They do not share a schema,
+// and a privacy document that misstates what is persisted is worse than one that says less. PR #120 [P2].
+test('remediation: the privacy document describes the two storage keys separately', async () => {
+  const html = await readFile(new URL('PRIVACY.md', root), 'utf8');
+  assert.doesNotMatch(html, /both hold word ids/i,
+    'prefs holds settings and signals holds dismissals: one shared sentence cannot describe both');
+  assert.doesNotMatch(html, /Cả hai chỉ chứa mã từ/, 'the same claim in the Vietnamese summary');
+  assert.match(html, /`chuyen-anh\.prefs\.v1` is \*\*settings\*\*/, 'the English summary names the prefs payload');
+  assert.match(html, /`chuyen-anh\.signals\.v1` is \*\*the hints you hid\*\*/, 'and the signals payload');
+  assert.match(html, /evidence fingerprint/, 'the fingerprint is disclosed, because a dismissal is bound to it');
+  assert.match(html, /dấu vết bằng chứng/, 'in both languages');
+  // The claims have to stay true to the code: prefs carries no word id, and signals is device-only.
+  assert.doesNotMatch(html, /`chuyen-anh\.prefs\.v1`[^.]*word ids and counters/,
+    'the preferences key is not a learning-record key');
 });

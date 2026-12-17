@@ -134,3 +134,61 @@ test('an unclassified sense is in scope only when Unclassified is selected', () 
     'listing the token as a level is not a selection: only the flag admits unclassified rows');
   assert.deepEqual(app.sanitizeCefrSelection(selection(['B2'], true)).unclassified, true);
 });
+
+// A setting is only set when the store has it (src/app/core/state-and-storage.js `applyPreference`).
+//
+// Reported on PR #120 as [P2]: `learnerStores.persist()` returns false for an unavailable store, a quota
+// refusal, or a cross-tab conflict, and the Settings setters ignored that result and returned true. The
+// handler then took its success path and redrew a value that existed only in memory; after a reload the
+// switch was back where it started. The subtle half is the conflict: persist() reloads memory from the
+// OTHER tab's newer data, so restoring this tab's previous value would overwrite that tab's accepted state
+// on screen. The rule is therefore "adopt what the store holds", not "undo what you did".
+
+test('applyPreference reports the store, not the intention', () => {
+  const prefs = { darkMode: false };
+  const stored = { darkMode: false };
+  const write = (ok) => ({ ok: true, prefs, apply: () => app.applyPreference({
+    prefs, key: 'darkMode', value: true, persist: () => ok, readStored: () => stored }) });
+
+  const accepted = write(true);
+  assert.equal(accepted.apply(), true, 'a stored change is reported as a change');
+  assert.equal(prefs.darkMode, true, 'and the value stays');
+
+  const refused = write(false);
+  assert.equal(prefs.darkMode, true, 'the rejected value is written first: that is the failure being fixed');
+  assert.equal(refused.apply(), false, 'a refused write is reported as a refusal');
+  assert.equal(prefs.darkMode, false, 'and the UI is left showing the value that is actually stored');
+});
+
+test('a conflict adopts the other tab value rather than restoring this tabs own', () => {
+  const prefs = { channel: 'stable' };
+  const stored = { channel: 'preview' };
+  const applied = app.applyPreference({
+    prefs, key: 'channel', value: 'stable',
+    // persist() already reloaded memory and the store from the tab that won the race.
+    persist: () => false, readStored: () => stored });
+  assert.equal(applied, false);
+  assert.equal(prefs.channel, 'preview',
+    'the newer stored value wins: restoring the previous value would put this tab back on top of the other tab');
+});
+
+test('a store that cannot be read leaves the value it had', () => {
+  const prefs = { speechAccent: 'en-GB' };
+  assert.equal(app.applyPreference({ prefs, key: 'speechAccent', value: 'vi-VN',
+    persist: () => false, readStored: () => { throw new Error('storage gone'); } }), false);
+  assert.equal(prefs.speechAccent, 'en-GB');
+
+  const empty = { sessionSize: 20 };
+  assert.equal(app.applyPreference({ prefs: empty, key: 'sessionSize', value: 50,
+    persist: () => false, readStored: () => ({}) }), false, 'a stored prefs object without the key is not a value');
+  assert.equal(empty.sessionSize, 20);
+});
+
+test('a persist that reports nothing is treated as a success', () => {
+  // `!== false` is deliberate: several call sites persist through a façade that returns nothing, and reading
+  // `undefined` as a failure would turn every successful save into a spurious error toast.
+  const prefs = { panelSignals: true };
+  assert.equal(app.applyPreference({ prefs, key: 'panelSignals', value: false,
+    persist: () => undefined, readStored: () => null }), true);
+  assert.equal(prefs.panelSignals, false);
+});

@@ -187,6 +187,28 @@ export function writeJson(storage, key, value) {
 // localStorage has no such primitive, so a change landing between the check and
 // the first write is not excluded. The check narrows that window; it does not
 // close it.
+// Applies a preference change so that "the setting is on" means "the setting is stored".
+//
+// Reported on PR #120 as [P2]: `learnerStores.persist()` returns false when storage is unavailable, the quota
+// is exceeded, or another tab changed a store since this tab read it. The Settings setters ignored that
+// result and returned true after mutating `prefs`, so the handler took its success path and redrew a value
+// that existed only in memory — and after a reload the switch was back where it started, with no explanation.
+//
+// On failure this adopts the value the STORE holds rather than restoring the value this call replaced. Those
+// differ: a conflict means the other tab's newer data was just reloaded into memory, and putting this tab's
+// rejected choice back on top of it would overwrite that tab's accepted state in the UI the learner is
+// looking at. `readStored` returns the persisted prefs object (or null when there is none).
+export function applyPreference({ prefs, key, value, persist, readStored }) {
+  if (!prefs || typeof key !== 'string') return false;
+  const previous = prefs[key];
+  prefs[key] = value;
+  if (persist() !== false) return true;
+  let stored = null;
+  try { stored = readStored(); } catch { stored = null; }
+  prefs[key] = stored && Object.prototype.hasOwnProperty.call(stored, key) ? stored[key] : previous;
+  return false;
+}
+
 export function createWriteStaging(realStorage) {
   const writes = new Map();
   const base = new Map();

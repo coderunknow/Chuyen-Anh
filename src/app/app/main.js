@@ -1,5 +1,5 @@
 import { sessionModeLabel, stateLabel } from '../core/constants.js';
-import { COMPONENT_PREF_KEYS, escapeHtml, memorySafeStorage } from '../core/state-and-storage.js';
+import { COMPONENT_PREF_KEYS, STORAGE_KEYS, applyPreference, escapeHtml, memorySafeStorage, readJson } from '../core/state-and-storage.js';
 import { cefrSelectionSignature, countSensesByCefr, countVocabularyByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
 import { buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, recordPhraseAttempt, savePhraseProgress, selectPhraseSession } from '../domain/phrases.js';
 import { createPoolStatsCache } from '../domain/pool-stats.js';
@@ -548,7 +548,9 @@ export async function createApp(root) {
       toast,
       setLanguage: value => presentationCtl.setLanguage(value),
       setTheme: value => presentationCtl.setThemeChoice(value),
-      setKeyboardShortcuts(checked) { prefs.keyboardShortcuts = checked; persist(); },
+      setKeyboardShortcuts(checked) {
+        return applyPreference({ prefs, key: 'keyboardShortcuts', value: !!checked, persist, readStored });
+      },
       // E1 component switches. One setter per switch, validated the same way the
       // channel setter is: a non-boolean is refused so a hostile DOM write cannot
       // store a truthy string that `loadPrefs` would then read as `true` forever.
@@ -557,17 +559,13 @@ export async function createApp(root) {
       // speech engine as a language tag.
       setSpeechAccent(value) {
         if (!SPEECH_ACCENTS.includes(value)) return false;
-        prefs.speechAccent = value;
-        persist();
-        return true;
+        return applyPreference({ prefs, key: 'speechAccent', value, persist, readStored });
       },
       speechReadiness: () => speech.readiness(),
       setPreference(key, value) {
         if (typeof value !== 'boolean') return false;
         if (!COMPONENT_PREF_KEYS.includes(key)) return false;
-        prefs[key] = value;
-        persist();
-        return true;
+        return applyPreference({ prefs, key, value, persist, readStored });
       },
       setSessionSize(size) {
         prefs.sessionSize = size;
@@ -579,9 +577,7 @@ export async function createApp(root) {
       // channel untouched so a corrupt or future value can never flip the channel.
       setVersionChannel(value) {
         if (value !== 'stable' && value !== 'preview') return false;
-        prefs.channel = value;
-        persist();
-        return true;
+        return applyPreference({ prefs, key: 'channel', value, persist, readStored });
       },
       unflag(id) {
         flagged.delete(id);
@@ -678,6 +674,14 @@ export async function createApp(root) {
   // Returns whether every store was written (see learner-stores.js).
   function persist(target = storage) {
     return learnerStores.persist(target);
+  }
+
+  // Reads the preferences exactly as the store holds them, for the one case where a write did not land:
+  // the UI has to show the value the learner will still have after a reload, not the one this tab asked for.
+  // Returns null when there is no readable store, which `applyPreference` treats as "keep the previous value".
+  function readStored() {
+    if (!storage) return null;
+    try { return readJson(storage, STORAGE_KEYS.prefs, null); } catch { return null; }
   }
 
   function updateStreak() {

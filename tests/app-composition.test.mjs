@@ -162,12 +162,17 @@ const CREATE_APP_FUNCTIONS = [
   'meaningSwitchMarkup', 'renderView', 'cefrEmptyMessage', 'studyConfigMarkup', 'prioritySummaryMarkup',
   'bindStudyConfig', 'setStudyScope', 'toggleFlagged', 'toggleFavorite', 'renderDashboard', 'renderSearch',
   'phraseCefrEmptyMessage', 'startPhrasePractice', 'currentPhrase', 'answerPhrase', 'nextPhrase', 'renderPhrases',
-  'renderPhrasePractice', 'renderSettings'
+  'renderPhrasePractice', 'renderSettings', 'readStored'
 ];
 
 // `rerenderKeepingFocus` was added with PR #120 rather than moved into a controller: like
 // the `redrawPreservingInput` beside it, it is a redraw policy over `renderShell` and the
 // app root, and a controller would have to be handed both to do the same job.
+//
+// `readStored` was added on the same PR with the settings-propagation fix: a preference write that the
+// store refused (quota, no storage, or a cross-tab conflict) has to be reconciled against what the store
+// actually holds, and only `createApp` has the live `storage` and the preference key in scope together. It
+// reads; it never writes, so it cannot be mistaken for a persistence path.
 
 function declaredFunctions(source) {
   return [...source.matchAll(/^  (?:async )?function ([A-Za-z_$][\w$]*)\(/gm)].map(match => match[1]);

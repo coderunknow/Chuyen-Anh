@@ -2450,6 +2450,28 @@ export function writeJson(storage, key, value) {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+export function applyPreference({ prefs, key, value, persist, readStored }) {
+  if (!prefs || typeof key !== 'string') return false;
+  const previous = prefs[key];
+  prefs[key] = value;
+  if (persist() !== false) return true;
+  let stored = null;
+  try { stored = readStored(); } catch { stored = null; }
+  prefs[key] = stored && Object.prototype.hasOwnProperty.call(stored, key) ? stored[key] : previous;
+  return false;
+}
+
 export function createWriteStaging(realStorage) {
   const writes = new Map();
   const base = new Map();
@@ -19029,7 +19051,9 @@ export async function createApp(root) {
       toast,
       setLanguage: value => presentationCtl.setLanguage(value),
       setTheme: value => presentationCtl.setThemeChoice(value),
-      setKeyboardShortcuts(checked) { prefs.keyboardShortcuts = checked; persist(); },
+      setKeyboardShortcuts(checked) {
+        return applyPreference({ prefs, key: 'keyboardShortcuts', value: !!checked, persist, readStored });
+      },
       
       
       
@@ -19038,17 +19062,13 @@ export async function createApp(root) {
       
       setSpeechAccent(value) {
         if (!SPEECH_ACCENTS.includes(value)) return false;
-        prefs.speechAccent = value;
-        persist();
-        return true;
+        return applyPreference({ prefs, key: 'speechAccent', value, persist, readStored });
       },
       speechReadiness: () => speech.readiness(),
       setPreference(key, value) {
         if (typeof value !== 'boolean') return false;
         if (!COMPONENT_PREF_KEYS.includes(key)) return false;
-        prefs[key] = value;
-        persist();
-        return true;
+        return applyPreference({ prefs, key, value, persist, readStored });
       },
       setSessionSize(size) {
         prefs.sessionSize = size;
@@ -19060,9 +19080,7 @@ export async function createApp(root) {
       
       setVersionChannel(value) {
         if (value !== 'stable' && value !== 'preview') return false;
-        prefs.channel = value;
-        persist();
-        return true;
+        return applyPreference({ prefs, key: 'channel', value, persist, readStored });
       },
       unflag(id) {
         flagged.delete(id);
@@ -19159,6 +19177,14 @@ export async function createApp(root) {
   
   function persist(target = storage) {
     return learnerStores.persist(target);
+  }
+
+  
+  
+  
+  function readStored() {
+    if (!storage) return null;
+    try { return readJson(storage, STORAGE_KEYS.prefs, null); } catch { return null; }
   }
 
   function updateStreak() {
