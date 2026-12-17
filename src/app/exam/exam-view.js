@@ -623,11 +623,11 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     //    `session.status !== 'in-progress'` ends it after that submit, so no interval outlives the attempt.
     // `=== false`, not `!`: a hand-built container in a unit test leaves isConnected undefined, and there
     // the paint must still happen.
+    // A predicate and nothing else: it is called from click handlers that are about to change session
+    // state, and a check that also announced warnings would announce them on a page nobody is looking at.
     function deadlinePassed(now = clock()) {
       if (!session?.clock || session.status !== 'in-progress') return false;
-      const state = examClockState(session.clock, now);
-      if (state?.mode !== 'off' && state) announceCrossingThresholds(state, session);
-      return Boolean(state?.expired);
+      return Boolean(examClockState(session.clock, now)?.expired);
     }
 
     function submitAtDeadline() {
@@ -644,8 +644,9 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     // "Exactly 120 seconds left" is a value a one-second interval walks straight past: at elapsed 179 the
     // remaining time is 121 and at 181 it is 119, so `state.remaining === 120` never fired and the warning
     // was never announced. Threshold *crossing* is what the once-only flags describe, and both thresholds
-    // are checked in urgency order so a slow tab that jumps from 130 to 20 is told about two minutes before
-    // thirty seconds.
+    // are checked in urgency order, and the warning that still describes the time left is the one that
+    // lands: a tab that jumps from 130 to 20 marks both flags and says "thirty seconds", because a single
+    // live region cannot show two messages and the older one would be a lie by then.
     function announceCrossingThresholds(state, owner) {
       if (state.mode === 'off' || state.remaining === null) return;
       const warned = owner.clockWarnings || (owner.clockWarnings = {});
@@ -684,9 +685,8 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
           const current = questions[session.currentIndex];
           updateClockDom(state, examSectionState(session.clock, budgets, current?.section || '—', now));
         }
-        // Thresholds are announced from the tick, and from any interaction (see `deadlinePassed`), because
-        // the tick can be the second look at a clock that has already crossed a line while the tab was
-        // hidden. `visible` keeps a detached paper from writing into a node nobody is reading.
+        // Thresholds are announced here and only here, and only while the paper is on screen: the live
+        // region holds one message, and writing into a detached node is the bug this guard replaced.
         if (visible) announceCrossingThresholds(state, session);
         if (state.expired) submitAtDeadline();
       }, EXAM_TICK_MS);

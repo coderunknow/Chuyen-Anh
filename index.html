@@ -13851,11 +13851,11 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     
     
     
+    
+    
     function deadlinePassed(now = clock()) {
       if (!session?.clock || session.status !== 'in-progress') return false;
-      const state = examClockState(session.clock, now);
-      if (state?.mode !== 'off' && state) announceCrossingThresholds(state, session);
-      return Boolean(state?.expired);
+      return Boolean(examClockState(session.clock, now)?.expired);
     }
 
     function submitAtDeadline() {
@@ -13869,6 +13869,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       finishPractice();
     }
 
+    
     
     
     
@@ -13912,7 +13913,6 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
           const current = questions[session.currentIndex];
           updateClockDom(state, examSectionState(session.clock, budgets, current?.section || '—', now));
         }
-        
         
         
         if (visible) announceCrossingThresholds(state, session);
