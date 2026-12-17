@@ -146,3 +146,71 @@ test('the a11y probe walks the stack through the shared helper, not its own copy
     'the probe must not implement the composite walk itself');
   assert.match(gate, /flattenBackground\(row\.stackRaw\)/, 'the recorded rows are re-checked in Node');
 });
+
+/* ------------------------------------------------- the a11y probe, executed here */
+// The probe runs inside `page.evaluate`, which is also why it has twice shipped a browser-only failure:
+// a free variable resolves in the page and nowhere else, and no Node test sees it. So the probe is built
+// from its own source text here and run against a fake style system — the arithmetic is pure, and this
+// sandbox has no chromium to learn it from.
+function probeAgainstStyles(styles) {
+  const gate = readFileSync(path.join(ROOT, 'tests/a11y-wcag22-gate.cjs'), 'utf-8');
+  const body = gate.slice(gate.indexOf('const overlayProbe ='), gate.indexOf('const overlayArgs'));
+  // Take the whole arrow — parameter list and body — so the slice is still an expression that can be
+  // evaluated. Starting at the first brace gives the destructuring pattern alone; ending short of it gives a
+  // block that reads as an object literal.
+  const src = body.slice(body.indexOf('({'), body.lastIndexOf('};') + 1).replace(/;\s*$/, '');
+  const styleOf = { mark: styles.mark, owner: styles.owner, row: styles.row, page: styles.page };
+  const make = name => ({ name, className: name === 'mark' ? 'vocab-row mark' : name, parentElement: null,
+    closest(selector) { return selector.includes('vocab-word') ? owner : null; } });
+  const mark = make('mark'), owner = make('owner'), row = make('row'), page = make('page');
+  mark.parentElement = owner; owner.parentElement = row; row.parentElement = page;
+  const document = { querySelectorAll: () => [mark] };
+  const getComputedStyle = node => ({ backgroundColor: styleOf[node.name].backgroundColor, color: styleOf[node.name].color });
+  const probe = new Function('document', 'getComputedStyle', `return (${src})`)(document, getComputedStyle);
+  return probe({
+    parseColorSrc: parseCssColor.toString(), overColorSrc: overColor.toString(),
+    stackSrc: backgroundStack.toString(), compositeSrc: compositeStack.toString()
+  });
+}
+
+test('the probe composites the highlight onto the row surface, in a real call', () => {
+  const rows = probeAgainstStyles({
+    mark: { backgroundColor: 'rgba(107, 63, 240, 0.24)', color: 'rgb(15, 27, 51)' },
+    owner: { backgroundColor: 'rgba(0, 0, 0, 0)', color: 'rgb(43, 56, 81)' },
+    row: { backgroundColor: 'rgb(255, 254, 250)', color: 'rgb(43, 56, 81)' },
+    page: { backgroundColor: 'rgb(245, 247, 251)', color: 'rgb(43, 56, 81)' }
+  });
+  assert.equal(rows.length, 1, 'the fake highlight was found and measured');
+  const [row] = rows;
+  assert.deepEqual(row.background, [219, 208, 248], 'the accent at 24% over #fffefa, not over white');
+  assert.deepEqual(row.overWhite, [219, 209, 251], 'the answer the old order produced, kept for comparison');
+  assert.deepEqual(row.base, [255, 254, 250], 'and the base it was actually painted on');
+  assert.ok(row.ratio >= 4.5, `the ink still clears AA on the corrected background: ${row.ratio}`);
+  assert.ok(row.background.join() !== row.overWhite.join(),
+    'the gate control is not vacuous: the two answers differ on this pairing');
+  // Transparent layers between the mark and the surface must not create a base of their own.
+  const again = probeAgainstStyles({
+    mark: { backgroundColor: 'rgba(107, 63, 240, 0.24)', color: 'rgb(15, 27, 51)' },
+    owner: { backgroundColor: 'rgba(0, 0, 0, 0)', color: 'rgb(43, 56, 81)' },
+    row: { backgroundColor: 'rgb(255, 254, 250)', color: 'rgb(43, 56, 81)' },
+    page: { backgroundColor: 'rgb(245, 247, 251)', color: 'rgb(43, 56, 81)' }
+  });
+  assert.deepEqual(again[0].background, row.background, 'the same styles give the same answer');
+});
+
+test('every injected source the probe references is actually destructured', () => {
+  // A parameter used but not destructured is a `ReferenceError` in the page and a green suite here — which is
+  // exactly what happened when the stack helpers were added (`stackSrc is not defined`, hosted CI, chromium).
+  const gate = readFileSync(path.join(ROOT, 'tests/a11y-wcag22-gate.cjs'), 'utf-8');
+  const body = gate.slice(gate.indexOf('const overlayProbe ='), gate.indexOf('const overlayArgs'));
+  const header = /\(\{([^}]*)\}\)\s*=>/.exec(body);
+  assert.ok(header, 'the probe takes a destructured argument object');
+  const params = header[1].split(',').map(part => part.trim()).filter(Boolean);
+  const used = new Set([...body.matchAll(/\b([A-Za-z_$][\w$]*Src)\b/g)].map(match => match[1]));
+  assert.ok(used.size >= 4, `expected the probe to reference its injected sources, saw ${[...used].join(', ')}`);
+  for (const name of used) assert.ok(params.includes(name),
+    `the probe uses ${name} but does not destructure it: page.evaluate would throw ReferenceError`);
+  // And the call site passes what the parameters ask for.
+  const args = gate.slice(gate.indexOf('const overlayArgs'), gate.indexOf('const overlays = await page.evaluate'));
+  for (const name of params) assert.ok(args.includes(name), `overlayArgs never provides ${name}`);
+});

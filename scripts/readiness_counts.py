@@ -376,8 +376,9 @@ def render_changelog(counts: dict) -> str:
     return (
         f"{CHANGELOG_BEGIN}\n"
         f"- **Current follow-up totals** (measured, not typed by hand: "
-        f"`scripts/readiness_counts.py --write` regenerates this block from the same run that writes "
-        f"the readiness checklist's rows, and `--check` fails when it is stale; it supersedes the "
+        f"`scripts/readiness_counts.py --write` regenerates this block, and re-measures until the "
+        f"generated rows and the suites agree (one suite reads those rows), so every figure below is from a run "
+        f"taken with the current rows in place; `--check` fails when it is stale; it supersedes the "
         f"per-line recants below, whose figures were true on their own lines before the two v1.1.0 "
         f"implementation lines converged).\n"
         f"- {python_clause}. {archive_clause}.\n"
@@ -438,6 +439,25 @@ def check(counts: dict) -> list[str]:
     return problems
 
 
+def rendered(counts: dict) -> tuple[str, str]:
+    """Both generated blocks, as one value, so a re-measurement can be compared to the last."""
+    return render(counts), render_changelog(counts)
+
+
+def write_blocks(counts: dict) -> None:
+    # Both documents are rendered before either is written: a changelog whose
+    # markers are missing must not leave the checklist already rewritten, or
+    # the two documents would disagree because of a failed write, not a
+    # failed measurement.
+    checklist_text = replace_block(load_text(), render(counts))
+    changelog_text = replace_block(load_changelog_text(), render_changelog(counts),
+                                   CHANGELOG_BEGIN, CHANGELOG_END, CHANGELOG)
+    CHECKLIST.write_text(checklist_text, encoding="utf-8")
+    print(f"wrote {CHECKLIST.relative_to(ROOT)}")
+    CHANGELOG.write_text(changelog_text, encoding="utf-8")
+    print(f"wrote {CHANGELOG.relative_to(ROOT)}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -449,17 +469,26 @@ def main(argv: list[str] | None = None) -> int:
     counts = json.loads(args.from_json.read_text(encoding="utf-8")) if args.from_json else measure()
 
     if args.write:
-        # Both documents are rendered before either is written: a changelog whose
-        # markers are missing must not leave the checklist already rewritten, or
-        # the two documents would disagree because of a failed write, not a
-        # failed measurement.
-        checklist_text = replace_block(load_text(), render(counts))
-        changelog_text = replace_block(load_changelog_text(), render_changelog(counts),
-                                       CHANGELOG_BEGIN, CHANGELOG_END, CHANGELOG)
-        CHECKLIST.write_text(checklist_text, encoding="utf-8")
-        print(f"wrote {CHECKLIST.relative_to(ROOT)}")
-        CHANGELOG.write_text(changelog_text, encoding="utf-8")
-        print(f"wrote {CHANGELOG.relative_to(ROOT)}")
+        write_blocks(counts)
+        # The suites include a guard that compares the changelog's hand-written suite sizes against the
+        # checklist row this script generates. That makes `--write` self-referential in one direction: when a
+        # suite changes size, the guard fails *during* the run that is measuring it, because the row on disk
+        # is still the old one — twice reported as `FAIL (…, 1 fail of …)` for a suite that passes once the
+        # row is current. Re-measuring after the rewrite reaches the fixed point, and the block then records
+        # a run taken with the generated rows in place, which is what the row claims to describe. It costs a
+        # second measurement only when the numbers actually moved.
+        previous = rendered(counts)
+        for attempt in range(1, 3):
+            counts = measure()
+            current = rendered(counts)
+            if current == previous:
+                break
+            print(f"counts changed after writing the blocks; re-measuring (pass {attempt + 1})")
+            write_blocks(counts)
+            previous = current
+        else:
+            print("FAIL: the generated blocks do not settle after three measurements", file=sys.stderr)
+            return 1
         return 0
 
     problems = check(counts)

@@ -108,13 +108,17 @@ function overColor(fg, bg) {
 function backgroundStack(colorsFromInnerOut) {
   const layers = [];
   let base = null;
-  for (const raw of colorsFromInnerOut || []) {
-    const color = typeof raw === 'string' ? parseCssColor(raw) : raw;
+  const raw = [];                                        // kept so a caller can re-derive the answer
+  const list = colorsFromInnerOut || [];
+  for (let index = 0; index < list.length; index += 1) {
+    const value = list[index];
+    if (typeof value === 'string') raw.push(value);
+    const color = typeof value === 'string' ? parseCssColor(value) : value;
     if (!color || color[3] === 0) continue;              // fully transparent: nothing to composite
-    if (color[3] >= 1) { base = color; break; }          // the paint stack ends here
+    if (color[3] >= 1) { base = color; raw.push(value); break; }   // the paint stack ends here
     layers.push(color);
   }
-  return { layers, base };
+  return { layers, base, raw };
 }
 
 /** Put the collected translucent layers onto `base`, nearest layer last (the order the browser paints). */

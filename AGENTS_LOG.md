@@ -3829,3 +3829,15 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     via `--check`, which is why the layout assertions exist as content checks rather than numbers. Both
     needed the +9 shift; `--write` regenerated the shards, and `tests/.shards/` is gitignored, so CI rebuilds
     them from the suite rather than trusting a committed copy.
+
+43. **Two wiring bugs in a `page.evaluate` probe, both invisible until the probe was run outside the
+    browser.** After moving the composite walk into a shared helper I injected it as source — the pattern this
+    gate already uses for the colour parser — and hosted CI returned `ReferenceError: stackSrc is not defined`:
+    the arrow takes one destructured object, and adding parameters to the call site without adding them to the
+    pattern only fails where the string is executed. Fixing that revealed a second one the next run would have
+    met anyway — `composite(stack(colors))` handed the stack *object* to a function expecting the layer list.
+    Both became findable here by slicing the probe out of the gate file and executing it in Node against a
+    fake style system: the probe is pure arithmetic over `getComputedStyle`, so four stubbed nodes are enough.
+    Keep the two guard types, because they catch different bugs: a static one (every `*Src` identifier
+    referenced must appear in the destructuring pattern *and* in the argument object) needs no correct fake,
+    while the dynamic call caught the argument-shape mistake no static rule would reach.

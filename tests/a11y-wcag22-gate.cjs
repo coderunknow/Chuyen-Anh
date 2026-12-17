@@ -639,7 +639,7 @@ async function main() {
       // Chromium versions — the same build measured 4.46:1 hosted (fail) and passed locally, where
       // the sampler chose the row background instead. A style-derived ratio is the same number on
       // every runner, so this assertion cannot disagree with itself about the build it is testing.
-      const overlayProbe = ({ parseColorSrc, overColorSrc }) => {
+      const overlayProbe = ({ parseColorSrc, overColorSrc, stackSrc, compositeSrc }) => {
         // One shared parser, injected as source because this body runs in the page. The first copy of
         // this logic lived here and split `0.42 0.25 0.94 / 0.24` on `\s+|\/`, which yields empty
         // tokens around the alpha slash — `parseFloat('')` is NaN and reached the assertion as a
@@ -654,12 +654,16 @@ async function main() {
         // onto white and then "fixing" it with `over(acc, base)` is the whole point: `overColor` returns an
         // opaque first operand unchanged, so the old order reported the highlight over #ffffff
         // ([219.48, 208.92, 251.4]) when the row it sits on is #fffefa ([219.48, 208.16, 247.6]).
-        const opaqueBehind = el => {
+        const styleStack = el => {
           const colors = [];
           for (let node = el; node; node = node.parentElement) {
             colors.push(getComputedStyle(node).backgroundColor);
           }
-          return composite(stack(colors));
+          return stack(colors);
+        };
+        const opaqueBehind = el => {
+          const { layers, base } = styleStack(el);
+          return composite(layers, base);
         };
         const channel = v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
         const luminance = c => 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
@@ -677,9 +681,8 @@ async function main() {
           // Recorded so the assertion outside the page can prove the order mattered: `overWhite` is what the
           // same layers produce against the default white, and it must NOT equal `background` whenever the
           // real base is not white.
-          const colorsForMark = [];
-          for (let node = mark; node; node = node.parentElement) colorsForMark.push(getComputedStyle(node).backgroundColor);
-          const collected = stack(colorsForMark);
+          const collected = styleStack(mark);
+          const colorsForMark = collected.raw;
           const overWhite = composite(collected.layers, [255, 255, 255, 1]).slice(0, 3).map(Math.round);
           const baseRgb = (collected.base || [255, 255, 255, 1]).slice(0, 3).map(Math.round);
           const ownerInk = parse(getComputedStyle(owner).color);
