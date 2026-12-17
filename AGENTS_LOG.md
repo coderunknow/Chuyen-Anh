@@ -3872,7 +3872,23 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     the runner sees it, globs it against the manifest's declared inputs, and was verified by putting the old
     list back. Silent deadwood is worse than an absent job, because an absent job is obviously missing.
 
-46. **A reply to a review is a claim about code, and I wrote thirteen of them from memory.** Three were
+46. **Reasoning about a file is not reading its output — and I wrote two wrong corrections before the
+    artifact settled it.** The a11y probe composited onto white instead of onto the row's surface (a real
+    defect). The reviewer derived a number from `src/styles/app.css:5` (`--surface: #fffefa`); I checked the
+    cascade, found the beta5 re-declaration at line 676 (`#ffffff`, `--text: #0f1b33`), saw the evidence's
+    ink was [15, 27, 51], and concluded the fix changed nothing. Every step was correct and the conclusion was
+    wrong, because the rows are not all on a surface: the hosted re-measure (2564085) reports 52 highlight
+    rows, 31 on `#ffffff` where the answers coincide and **21 archived rows on `#f5f7fb`** where the corrected
+    background is [212, 203, 248] and the white-based answer is [219, 209, 251]. Two habits, in order of use.
+    (a) When a measurement is available, **read the artifact before arguing from the source** — I had the old
+    JSON in the repository and the new one 20 minutes away, and I wrote prose instead of querying either.
+    (b) Where an assertion is vacuous on part of a page, **record the reach rather than asserting on it**:
+    `report.overlayControl = {rows: 52, whiteBases: 31}` makes the skipped half visible and turns the next
+    claim about this file into something a reader can check. My replies to the review thread repeated this
+    lesson in a different form — three of thirteen needed correcting because I quoted from memory rather than
+    from the file.
+
+47. **A reply to a review is a claim about code, and I wrote thirteen of them from memory.** Three were
     wrong in ways the reader could check: I said the release reader stopped using `--jq` (it still uses it —
     the fix was a `raw_decode` loop that consumes every JSON value the flag emits), named
     `tests/test_release_channels.py` (the file is `tests/test_app_release_gate.py`, at `:369`), described the

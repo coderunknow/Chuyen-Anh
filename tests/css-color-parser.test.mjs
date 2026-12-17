@@ -189,10 +189,13 @@ test('the probe composites the highlight onto the row surface, in a real call', 
   assert.ok(row.background.join() !== row.overWhite.join(),
     'the gate control is not vacuous: the two answers differ on this pairing');
   // A white surface is the case the order cannot show: over #ffffff the corrected answer IS the
-  // white-composited one. That is the shipped page — src/styles/app.css re-declares the palette at line 676
-  // (beta5) with `--surface: #ffffff`, and a later same-specificity `:root` overrides the `#fffefa` at line 5
-  // that the review finding cited. Hence the gate keys its skip on the base and records how many rows were
-  // white-based, rather than pretending the comparison bites in the browser.
+  // white-composited one. That is 31 of the 52 rows the hosted gate measures (docs/phase-a/evidence/
+  // a11y-wcag22-chromium.json, `overlayControl`), because src/styles/app.css re-declares the palette at line
+  // 676 (beta5) with `--surface: #ffffff`, overriding the `#fffefa` at line 5 that the review finding cited.
+  // The other 21 are archived rows, which take the page background `#f5f7fb` instead of a surface: there the
+  // corrected answer is [212, 203, 248] against the white-based [219, 209, 251], so the browser-side control
+  // does bite — just not everywhere, which is why the gate keys its skip on the base and records the split
+  // instead of claiming a comparison that would be empty on more than half the page.
   const onWhite = probeAgainstStyles({
     mark: { backgroundColor: 'rgba(107, 63, 240, 0.24)', color: 'rgb(15, 27, 51)' },
     owner: { backgroundColor: 'rgba(0, 0, 0, 0)', color: 'rgb(43, 56, 81)' },

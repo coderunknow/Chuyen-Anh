@@ -249,31 +249,32 @@
   (15) adds both cases with the counts asserted at the values the damage cannot change, and the shipped page
   passes unchanged — the block and the source do agree today; the audit simply could not have proved it.
 
-- **The a11y gate's background probe ignored the surface it was measuring — and the reviewer's proposed
-  number for it was wrong too.** `opaqueBehind()` accumulated translucent layers by compositing each onto an
-  accumulator initialised to **white**, then, on reaching the first opaque ancestor, returned
-  `over(acc, ancestor)`; an already-opaque first operand absorbs the second, so the ancestor it had just found
-  was discarded. That is a structural defect whatever the page looks like. What the re-review got wrong was
-  the arithmetic it recommended: it cited `src/styles/app.css:5` (`--surface: #fffefa`) and expected
-  [219.48, 208.16, 247.6], but the beta5 design-system block **re-declares the palette later in the same
-  file** (line 676, `--surface: #ffffff`, `--text: #0f1b33`) and a later same-specificity `:root` wins — the
-  ink in the committed evidence is [15, 27, 51], i.e. `#0f1b33`, which proves the gate runs in that state. On
-  the shipped page the base really is white, so the recorded [219.48, 208.92, 251.4] was the right answer for
-  the wrong reason, and the "correction" would have changed nothing that a learner sees. Both halves are now
-  pinned rather than argued: the walk moved into `tests/helpers/css-color.cjs` as
-  `backgroundStack`/`compositeStack` (resolve the base **first**, then composite onto it), and
-  `tests/css-color-parser.test.mjs` (13) tests the rule as arithmetic — the #fffefa pairing gives
-  [219.48, 208.16, 247.6], the #ffffff pairing gives [219.48, 208.92, 251.4], and the file says which one the
-  shipped cascade produces. The gate also runs the probe's own answer back through the helper in Node for
-  every row (`stackRaw` keeps the CSS the page read), which is the non-vacuous control: on a white base the
-  differ-from-white check is empty by definition, and `report.overlayControl` now records how many rows were
-  skipped that way instead of letting the check look stronger than it is. **The rewrite then failed hosted CI
-  twice on wiring, not arithmetic**: `ReferenceError: stackSrc is not defined` (the probe destructures its
-  injected sources, and two new names were missing from the pattern) and
-  `TypeError: (layers || []).reduceRight is not a function` (the stack helper returns `{layers, base}` and the
-  probe passed the object where the layer list belonged). Both are now caught here by slicing the arrow out of
-  the gate and executing it against a fake style system, plus a static guard that every `*Src` identifier the
-  probe references appears in its destructured parameters *and* in `overlayArgs`.
+- **The a11y gate's background probe ignored the surface it was measuring, and both the review finding and my
+  first correction of it were wrong about what that cost.** `opaqueBehind()` composited translucent layers
+  onto an accumulator initialised to **white** and then called `over(acc, ancestor)` on reaching the first
+  opaque ancestor; an opaque first operand absorbs the second, so the ancestor it had just found was
+  discarded. The defect is structural. The arithmetic in the finding was not: it cited
+  `src/styles/app.css:5` (`--surface: #fffefa`) and expected [219.48, 208.16, 247.6], while the beta5 design
+  system re-declares the palette at line 676 with `--surface: #ffffff` and `--text: #0f1b33`, and the ink in
+  the committed evidence is [15, 27, 51] — that second block. My follow-up then claimed the fix changed no
+  number because the surface really is white. The re-measured artifact (2564085) settles it: of 52 highlight
+  rows, **31 sit on `#ffffff`** (normal rows, where the corrected answer and the white-composited answer are
+  the same [219, 209, 251]) and **21 sit on `#f5f7fb`** (archived rows, which take the page background rather
+  than a surface), and for all 21 the corrected background is [212, 203, 248] — different on every channel.
+  Contrast is 11.17:1 there against 11.87:1, so nothing crossed the AA bar either way; this is measurement
+  integrity, not a pass/fail flip, and it is exactly why the probe has to be right before a theme makes it
+  matter. What shipped: the walk moved to `tests/helpers/css-color.cjs` as `backgroundStack`/`compositeStack`
+  (resolve the base first, then paint onto it), the gate runs every row's own `stackRaw` back through the
+  helper in Node so the page-side and Node-side answers cannot drift, `report.overlayControl` records
+  `{rows, whiteBases}` so the vacuous half of the page is visible in the artifact instead of silently
+  skipped, and `tests/css-color-parser.test.mjs` (13) pins both surfaces arithmetically — which is the only
+  reason the #fffefa pairing was worth testing at all. **The rewrite then failed hosted CI twice on wiring
+  rather than arithmetic** (`ReferenceError: stackSrc is not defined` — the probe destructures its injected
+  sources and two names were missing; `TypeError: (layers || []).reduceRight is not a function` — the helper
+  returns `{layers, base}` and the probe passed the object where the list belonged). Both are now impossible
+  here: the probe arrow is sliced out of the gate and executed against a fake style system, and a static
+  guard requires every `*Src` identifier it references to appear in its destructured parameters *and* in
+  `overlayArgs`.
 
 - **`checks` was failing on evidence freshness and nothing was scheduled to fix it.** The blocking
   `Check evidence manifest freshness` step hashes each artifact's *generator and declared inputs*, and
@@ -288,7 +289,7 @@
   `test_the_push_trigger_watches_every_bound_input`, which reads the bound-input list out of
   `evidence_manifest.py`, globs it against the filter parsed from the YAML, and names every gap — verified by
   restoring the old list, which fails it. Re-running the mutation generator against the current tree produced
-  byte-identical evidence (51 mutants, 51 killed), so the remaining staleness is the accessibility artifact,
+  byte-identical evidence (34 mutants, 34 killed, 0 survived), so the remaining staleness was the accessibility artifact,
   which needs the hosted browser.
 
 - **`readiness_counts.py --write` reported a failure that was its own ordering.** The suites include
