@@ -3767,3 +3767,19 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     claim is only good against `git/trees/{tag}?recursive=1` on the API, so the code comments cite the API
     measurement instead. Recorded the same way here: the check that seemed to prove a fact was measuring my
     clone.
+
+39. **The gate's own comment listed nine stores and the code checked one.** `localTouched` in
+    `src/app/app/file-actions.js` walked `state.progress` and nothing else, while three lines below it the
+    commit wrote progress, prefs, favourites, history, streak, study settings, flags, badges **and phrase
+    progress** — the comment named the whole list, so the mismatch was documented in the same function it
+    describes. Consequence for a learner: practice phrases only, import a backup, get no prompt *and* the
+    sentence "This device has no studied words yet, so nothing will be lost", then lose the phrase records.
+    Fixed by mirroring the file side — `describeLocalProgress(state)` counts every store the commit replaces
+    and `importNeedsConfirmation`/`buildConfirmMessage` key on `affected` — so the number that decides whether
+    to ask is the same set of numbers the message recites. Two things worth keeping. (a) **A summary that lists
+    N things and a check that measures N−1 of them is a bug class, not a typo**: the file-side summary already
+    had `phrases`, and I had written prose enumerating the stores without ever making the code read that list.
+    Where a destructive operation's blast radius is written down, the check should be derived from the same
+    list rather than restated. (b) **Broadening a safety prompt is safe only if the "don't prompt" branch stays
+    reachable**: the empty-device rule is untouched and now asserted explicitly, because a gate that always
+    interrupts is a gate people train themselves to ignore.

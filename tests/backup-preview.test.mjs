@@ -14,7 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.join(here, '..', 'src', 'app');
 const url = rel => pathToFileURL(path.join(APP, rel)).href;
 
-const { describeProgressBackup, importNeedsConfirmation, buildConfirmMessage } = await import(url('storage/backup-preview.js'));
+const { describeProgressBackup, importNeedsConfirmation, buildConfirmMessage, describeLocalProgress } = await import(url('storage/backup-preview.js'));
 
 const NOW = Date.parse('2026-12-16T12:00:00.000Z');
 const DAY = 86400000;
@@ -107,6 +107,60 @@ test('confirmation is asked about loss, not about file size', () => {
     'an unreadable payload is never imported silently');
 });
 
+test('phrase practice is local work: an empty word list is not an empty device', () => {
+  // The bug this pins: `localTouched` walked `state.progress` only, so a learner whose only study was
+  // phrases (or favourites, flags, history) got NO prompt, and the message even promised "nothing will be
+  // lost" — seconds before the import deleted that work. `describeLocalProgress` counts every store the
+  // commit replaces, and the confirmation sentence names which ones.
+  const summary = describeProgressBackup({
+    readText: read(payloadWith({ phrases: { P001: { attempts: 4, correct: 3, wrong: 1, lastPracticed: NOW } } })),
+    validIds: new Set(['w1', 'w2', 'w3']),
+    now: NOW,
+  });
+  assert.equal(summary.phrases, 1, 'the file side already reported phrases; the local side did not');
+
+  const phraseOnly = describeLocalProgress({
+    progress: {},
+    phraseProgress: { P001: { attempts: 9, correct: 6, wrong: 3, lastPracticed: NOW } },
+    favorites: new Set(),
+    flagged: new Set(),
+    history: [],
+  });
+  assert.equal(phraseOnly.touched, 0);
+  assert.equal(phraseOnly.phrases, 1);
+  assert.equal(phraseOnly.affected, 1);
+  assert.equal(importNeedsConfirmation({ summary, local: phraseOnly }), true,
+    'a phrase-only device must be asked before its work is replaced');
+  const en = buildConfirmMessage(summary, { local: phraseOnly, language: 'en' });
+  assert.ok(en.includes('1 phrase(s)'), en);
+  assert.ok(!en.includes('nothing will be lost'), `the message cannot promise safety it is about to break: ${en}`);
+
+  const mixed = describeLocalProgress({
+    progress: { w1: { correctCount: 2, wrongCount: 0 }, w2: { correctCount: 0, wrongCount: 0 } },
+    phraseProgress: { P001: { attempts: 1, correct: 1, wrong: 0, lastPracticed: NOW } },
+    favorites: new Set(['w1']),
+    flagged: new Set(['w1', 'w2']),
+    history: [{ date: new Date(NOW).toISOString(), mode: 'mixed' }],
+  });
+  assert.equal(mixed.touched, 1, 'an unstarted row is not studied work');
+  assert.deepEqual([mixed.phrases, mixed.favorites, mixed.flagged, mixed.history, mixed.affected], [1, 1, 2, 1, 6]);
+  const vi = buildConfirmMessage(summary, { local: mixed, language: 'vi' });
+  for (const fragment of ['1 từ đã học', '1 cụm từ', '1 từ yêu thích', '2 từ đã đánh dấu', '1 lượt học', 'và']) {
+    assert.ok(vi.includes(fragment), `vietnamese message missing "${fragment}": ${vi}`);
+  }
+  assert.ok(!/undefined|NaN/.test(vi), `no holes in the enumerated message: ${vi}`);
+
+  // An genuinely empty device still gets no prompt: the rule is about loss, and prompting on nothing is
+  // the friction that teaches learners to click through real warnings.
+  const empty = describeLocalProgress({});
+  assert.equal(empty.affected, 0);
+  assert.equal(importNeedsConfirmation({ summary, local: empty }), false);
+  assert.ok(buildConfirmMessage(summary, { local: empty, language: 'en' }).includes('nothing will be lost'));
+
+  // The legacy shorthand keeps working, so no caller can quietly stop prompting by passing the old shape.
+  assert.equal(importNeedsConfirmation({ summary, localTouched: 3 }), true);
+});
+
 test('the message states both sides in numbers the learner can compare', () => {
   // Full deck, so the message describes the file rather than a filtered import; the dropped-id sentence is
   // asserted on its own after it.
@@ -117,7 +171,7 @@ test('the message states both sides in numbers the learner can compare', () => {
   }
   assert.ok(!/undefined|NaN/.test(vi), `no holes in the vietnamese message: ${vi}`);
   const en = buildConfirmMessage(summary, { localTouched: 0, language: 'en' });
-  assert.ok(en.includes('2 studied word(s)') && en.includes('no studied words yet'), en);
+  assert.ok(en.includes('2 studied word(s)') && en.includes('no study data yet'), en);
   assert.ok(!/undefined|NaN/.test(en), `no holes in the english message: ${en}`);
   const foreign = describeProgressBackup({ readText: read(payloadWith()), validIds: new Set(['w1']), now: NOW });
   assert.ok(buildConfirmMessage(foreign, { localTouched: 0, language: 'en' }).includes('not in the current deck'),

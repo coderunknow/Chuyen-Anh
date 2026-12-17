@@ -142,6 +142,50 @@ export function summarizeValidatedImport({ parsed, validated, now = Date.now() }
 }
 
 /**
+ * What *this device* holds that an import would overwrite.
+ *
+ * The mirror of `summarizeValidatedImport`, and needed because the destructive commit in
+ * `src/app/app/file-actions.js` replaces progress, favourites, history, flags and phrase progress together.
+ * Measuring only `state.progress` — which is what this call site did — meant a learner whose only work was
+ * phrase practice saw the sentence "this device has no studied words yet, so nothing will be lost" and no
+ * prompt at all, seconds before the app deleted that practice. So every store the commit writes is counted
+ * here, and `affected` is the number that decides whether to ask.
+ *
+ * Shapes are read defensively (`Set`, array, or plain object) because `state` is a façade whose getters can
+ * return any of them depending on what has loaded, and a count that silently reads zero is the failure mode
+ * this function exists to remove.
+ */
+export function describeLocalProgress(state = {}) {
+  const progress = state.progress || {};
+  const touched = countWhere(progress, value => Boolean(value)
+    && (((value.correctCount || 0) > 0) || ((value.wrongCount || 0) > 0)));
+  const mastered = countWhere(progress, value => value?.state === 'mastered');
+  // `sanitizePhraseProgress` drops records with no attempts, so a stored key means practiced work.
+  const phrases = sizeOf(state.phraseProgress);
+  const favorites = sizeOf(state.favorites);
+  const flagged = sizeOf(state.flagged);
+  const history = sizeOf(state.history);
+  return {
+    touched,
+    mastered,
+    phrases,
+    favorites,
+    flagged,
+    history,
+    affected: touched + phrases + favorites + flagged + history,
+  };
+}
+
+/** Size of a Set, array, Map or plain object; anything else is treated as empty rather than as an error. */
+function sizeOf(collection) {
+  if (!collection) return 0;
+  if (typeof collection.size === 'number') return collection.size;
+  if (Array.isArray(collection)) return collection.length;
+  if (typeof collection === 'object') return Object.keys(collection).length;
+  return 0;
+}
+
+/**
  * Whether the learner has to be asked before the import runs.
  *
  * The rule is about *loss*, not about file size: opening a backup when nothing has been studied yet cannot
@@ -150,9 +194,11 @@ export function summarizeValidatedImport({ parsed, validated, now = Date.now() }
  * enough that "which device is the real one?" is a question only the learner can answer, or when the file
  * carries ids the current deck does not know.
  */
-export function importNeedsConfirmation({ summary, localTouched = 0, staleDays = 7 } = {}) {
+export function importNeedsConfirmation({ summary, localTouched = 0, local = null, staleDays = 7 } = {}) {
   if (!summary || summary.ok !== true) return true; // an unreadable payload must never import silently
-  if (localTouched > 0) return true;
+  // `local` is the complete answer and `localTouched` is the legacy one-word shorthand; when a caller
+  // passes only the shorthand it still means "studied work exists", so neither can be ignored.
+  if (local ? local.affected > 0 : localTouched > 0) return true;
   if (summary.droppedIds > 0) return true;
   return Boolean(summary.age && summary.age.days >= staleDays);
 }
@@ -163,7 +209,7 @@ export function importNeedsConfirmation({ summary, localTouched = 0, staleDays =
  * Phrased from the numeric age rather than from an English string stitched into a Vietnamese sentence, and
  * built from the summary alone, so a test can assert on the whole string without a DOM.
  */
-export function buildConfirmMessage(summary, { localTouched = 0, language = 'vi' } = {}) {
+export function buildConfirmMessage(summary, { localTouched = 0, local = null, language = 'vi' } = {}) {
   const en = language === 'en';
   const age = !summary.age
     ? (en ? 'an unknown time' : 'thời điểm không rõ')
@@ -174,14 +220,29 @@ export function buildConfirmMessage(summary, { localTouched = 0, language = 'vi'
         ? (en ? (summary.age.hours <= 1 ? 'within the last hour' : `${summary.age.hours} hours ago`)
           : summary.age.hours <= 1 ? 'trong một giờ qua' : `${summary.age.hours} giờ trước`)
         : en ? `${summary.age.days} day(s) ago` : `${summary.age.days} ngày trước`;
+  // The file's phrase count is named for the same reason the local one now is: the commit replaces phrase
+  // practice along with everything else, and a summary that lists four stores while overwriting five is how
+  // the learner ends up trusting the wrong number.
   const counts = en
-    ? `This backup was exported ${age} and holds ${summary.touched} studied word(s), ${summary.mastered} mastered, ${summary.favorites} favourite(s), ${summary.history} session(s), a streak of ${summary.streakCurrent}.`
-    : `Bản sao lưu này được xuất ${age}, chứa ${summary.touched} từ đã học, ${summary.mastered} từ đã thuộc, ${summary.favorites} từ yêu thích, ${summary.history} lượt học, chuỗi ngày ${summary.streakCurrent}.`;
-  const to = localTouched > 0
-    ? (en ? `This device has ${localTouched} studied word(s) that will be replaced. Continue?`
-      : `Máy này đang có ${localTouched} từ đã học sẽ bị thay thế. Tiếp tục?`)
-    : (en ? 'This device has no studied words yet, so nothing will be lost. Continue?'
-      : 'Máy này chưa có từ nào đã học nên không mất gì. Tiếp tục?');
+    ? `This backup was exported ${age} and holds ${summary.touched} studied word(s), ${summary.mastered} mastered, ${summary.favorites} favourite(s), ${summary.history} session(s), ${summary.phrases || 0} phrase(s), a streak of ${summary.streakCurrent}.`
+    : `Bản sao lưu này được xuất ${age}, chứa ${summary.touched} từ đã học, ${summary.mastered} từ đã thuộc, ${summary.favorites} từ yêu thích, ${summary.history} lượt học, ${summary.phrases || 0} cụm từ, chuỗi ngày ${summary.streakCurrent}.`;
+  const shown = local || {
+    touched: localTouched, phrases: 0, favorites: 0, flagged: 0, history: 0, affected: localTouched,
+  };
+  const parts = [];
+  if (shown.touched > 0) parts.push(en ? `${shown.touched} studied word(s)` : `${shown.touched} từ đã học`);
+  if (shown.phrases > 0) parts.push(en ? `${shown.phrases} phrase(s)` : `${shown.phrases} cụm từ`);
+  if (shown.favorites > 0) parts.push(en ? `${shown.favorites} favourite(s)` : `${shown.favorites} từ yêu thích`);
+  if (shown.flagged > 0) parts.push(en ? `${shown.flagged} flagged word(s)` : `${shown.flagged} từ đã đánh dấu`);
+  if (shown.history > 0) parts.push(en ? `${shown.history} session(s)` : `${shown.history} lượt học`);
+  const list = parts.length > 1
+    ? `${parts.slice(0, -1).join(', ')} ${en ? 'and' : 'và'} ${parts[parts.length - 1]}`
+    : parts[0];
+  const to = parts.length
+    ? (en ? `This device has ${list} that will be replaced. Continue?`
+      : `Máy này đang có ${list} sẽ bị thay thế. Tiếp tục?`)
+    : (en ? 'This device has no study data yet, so nothing will be lost. Continue?'
+      : 'Máy này chưa có dữ liệu học tập nên không mất gì. Tiếp tục?');
   const dropped = summary.droppedIds > 0
     ? (en ? ` ${summary.droppedIds} id(s) in the file are not in the current deck and will be ignored.`
       : ` ${summary.droppedIds} mã không có trong bộ từ hiện tại sẽ bị bỏ qua.`)

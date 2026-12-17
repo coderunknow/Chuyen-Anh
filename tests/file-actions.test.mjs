@@ -264,6 +264,31 @@ test('backup import: confirming the preview lets the import through unchanged', 
   assert.equal(lastToast(h.log).type, 'success');
 });
 
+test('backup import: a phrase-only device is asked, because the commit replaces phrase practice too', async () => {
+  // The hole this closes: the local loss check walked `state.progress` alone, so a learner who had only ever
+  // practised phrases saw no prompt, and the message told them "nothing will be lost" before deleting that
+  // practice. The commit below the gate writes progress, favourites, history, flags, badges AND phrases.
+  const h = makeHarness({ confirmAnswer: false });
+  h.values.progress = ensureProgress({}, VOCAB);            // no word has been studied on this device
+  h.values.phraseProgress = { P001: { attempts: 6, correct: 4, wrong: 2, lastPracticed: 1700000000000 } };
+  const before = { ...snapshot(h.storage.map) };
+
+  await h.controller.importFile(eventWith(fileOf(backupText({
+    phrases: { P001: { attempts: 2, correct: 1, wrong: 1, lastPracticed: 1700000000000 } },
+  }))));
+
+  assert.equal(h.log.confirms.length, 1, 'the phrase work counts as something to lose');
+  const message = h.log.confirms[0];
+  assert.match(message, /1 cụm từ sẽ bị thay thế/, 'the sentence names the phrase store, not only words: ' + message);
+  assert.ok(!/không mất gì/.test(message), `the message cannot promise nothing is lost: ${message}`);
+
+  // Declining is still a true no-op.
+  assert.deepEqual(snapshot(h.storage.map), before, 'no stored value changed');
+  assert.equal(h.values.phraseProgress.P001.attempts, 6, 'the local phrase record survived the declined import');
+  assert.equal(h.log.clearedSessions, 0);
+  assert.deepEqual(lastToast(h.log), { message: 'Đã hủy nhập — không có gì thay đổi.', type: 'info' });
+});
+
 test('backup import: an empty device is not interrupted', async () => {
   // The prompt is about loss. Asking on a fresh device, where there is nothing to lose, is the kind of
   // friction that trains people to click through the prompt that matters.

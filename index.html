@@ -8979,9 +8979,55 @@ export function summarizeValidatedImport({ parsed, validated, now = Date.now() }
 
 
 
-export function importNeedsConfirmation({ summary, localTouched = 0, staleDays = 7 } = {}) {
+
+
+
+
+
+export function describeLocalProgress(state = {}) {
+  const progress = state.progress || {};
+  const touched = countWhere(progress, value => Boolean(value)
+    && (((value.correctCount || 0) > 0) || ((value.wrongCount || 0) > 0)));
+  const mastered = countWhere(progress, value => value?.state === 'mastered');
+  
+  const phrases = sizeOf(state.phraseProgress);
+  const favorites = sizeOf(state.favorites);
+  const flagged = sizeOf(state.flagged);
+  const history = sizeOf(state.history);
+  return {
+    touched,
+    mastered,
+    phrases,
+    favorites,
+    flagged,
+    history,
+    affected: touched + phrases + favorites + flagged + history,
+  };
+}
+
+ 
+function sizeOf(collection) {
+  if (!collection) return 0;
+  if (typeof collection.size === 'number') return collection.size;
+  if (Array.isArray(collection)) return collection.length;
+  if (typeof collection === 'object') return Object.keys(collection).length;
+  return 0;
+}
+
+
+
+
+
+
+
+
+
+
+export function importNeedsConfirmation({ summary, localTouched = 0, local = null, staleDays = 7 } = {}) {
   if (!summary || summary.ok !== true) return true; 
-  if (localTouched > 0) return true;
+  
+  
+  if (local ? local.affected > 0 : localTouched > 0) return true;
   if (summary.droppedIds > 0) return true;
   return Boolean(summary.age && summary.age.days >= staleDays);
 }
@@ -8992,7 +9038,7 @@ export function importNeedsConfirmation({ summary, localTouched = 0, staleDays =
 
 
 
-export function buildConfirmMessage(summary, { localTouched = 0, language = 'vi' } = {}) {
+export function buildConfirmMessage(summary, { localTouched = 0, local = null, language = 'vi' } = {}) {
   const en = language === 'en';
   const age = !summary.age
     ? (en ? 'an unknown time' : 'thời điểm không rõ')
@@ -9003,14 +9049,29 @@ export function buildConfirmMessage(summary, { localTouched = 0, language = 'vi'
         ? (en ? (summary.age.hours <= 1 ? 'within the last hour' : `${summary.age.hours} hours ago`)
           : summary.age.hours <= 1 ? 'trong một giờ qua' : `${summary.age.hours} giờ trước`)
         : en ? `${summary.age.days} day(s) ago` : `${summary.age.days} ngày trước`;
+  
+  
+  
   const counts = en
-    ? `This backup was exported ${age} and holds ${summary.touched} studied word(s), ${summary.mastered} mastered, ${summary.favorites} favourite(s), ${summary.history} session(s), a streak of ${summary.streakCurrent}.`
-    : `Bản sao lưu này được xuất ${age}, chứa ${summary.touched} từ đã học, ${summary.mastered} từ đã thuộc, ${summary.favorites} từ yêu thích, ${summary.history} lượt học, chuỗi ngày ${summary.streakCurrent}.`;
-  const to = localTouched > 0
-    ? (en ? `This device has ${localTouched} studied word(s) that will be replaced. Continue?`
-      : `Máy này đang có ${localTouched} từ đã học sẽ bị thay thế. Tiếp tục?`)
-    : (en ? 'This device has no studied words yet, so nothing will be lost. Continue?'
-      : 'Máy này chưa có từ nào đã học nên không mất gì. Tiếp tục?');
+    ? `This backup was exported ${age} and holds ${summary.touched} studied word(s), ${summary.mastered} mastered, ${summary.favorites} favourite(s), ${summary.history} session(s), ${summary.phrases || 0} phrase(s), a streak of ${summary.streakCurrent}.`
+    : `Bản sao lưu này được xuất ${age}, chứa ${summary.touched} từ đã học, ${summary.mastered} từ đã thuộc, ${summary.favorites} từ yêu thích, ${summary.history} lượt học, ${summary.phrases || 0} cụm từ, chuỗi ngày ${summary.streakCurrent}.`;
+  const shown = local || {
+    touched: localTouched, phrases: 0, favorites: 0, flagged: 0, history: 0, affected: localTouched,
+  };
+  const parts = [];
+  if (shown.touched > 0) parts.push(en ? `${shown.touched} studied word(s)` : `${shown.touched} từ đã học`);
+  if (shown.phrases > 0) parts.push(en ? `${shown.phrases} phrase(s)` : `${shown.phrases} cụm từ`);
+  if (shown.favorites > 0) parts.push(en ? `${shown.favorites} favourite(s)` : `${shown.favorites} từ yêu thích`);
+  if (shown.flagged > 0) parts.push(en ? `${shown.flagged} flagged word(s)` : `${shown.flagged} từ đã đánh dấu`);
+  if (shown.history > 0) parts.push(en ? `${shown.history} session(s)` : `${shown.history} lượt học`);
+  const list = parts.length > 1
+    ? `${parts.slice(0, -1).join(', ')} ${en ? 'and' : 'và'} ${parts[parts.length - 1]}`
+    : parts[0];
+  const to = parts.length
+    ? (en ? `This device has ${list} that will be replaced. Continue?`
+      : `Máy này đang có ${list} sẽ bị thay thế. Tiếp tục?`)
+    : (en ? 'This device has no study data yet, so nothing will be lost. Continue?'
+      : 'Máy này chưa có dữ liệu học tập nên không mất gì. Tiếp tục?');
   const dropped = summary.droppedIds > 0
     ? (en ? ` ${summary.droppedIds} id(s) in the file are not in the current deck and will be ignored.`
       : ` ${summary.droppedIds} mã không có trong bộ từ hiện tại sẽ bị bỏ qua.`)
@@ -17273,12 +17334,18 @@ export function createFileActionsController({
       
       
       const summary = summarizeValidatedImport({ parsed, validated: imported });
-      let localTouched = 0;
-      for (const value of Object.values(state.progress || {})) {
-        if (value && ((value.correctCount || 0) > 0 || (value.wrongCount || 0) > 0)) localTouched += 1;
-      }
-      if (importNeedsConfirmation({ summary, localTouched }) && !confirm(buildConfirmMessage(summary, { localTouched, language: state.language }))) {
-        recordTelemetry('backup', 'import-declined', { progressRows: Object.keys(imported.progress || {}).length });
+      
+      
+      
+      
+      
+      const local = describeLocalProgress(state);
+      if (importNeedsConfirmation({ summary, local }) && !confirm(buildConfirmMessage(summary, { local, language: state.language }))) {
+        recordTelemetry('backup', 'import-declined', {
+          progressRows: Object.keys(imported.progress || {}).length,
+          phraseRows: local.phrases,
+          affectedRows: local.affected,
+        });
         toast(state.language === 'en' ? 'Import cancelled — nothing was changed.' : 'Đã hủy nhập — không có gì thay đổi.', 'info');
         event.target.value = '';
         return;
