@@ -167,8 +167,12 @@ jobs:
       # staging if any runtime file is missing or an unexpected file appears.
       # Two publish modes, chosen by the application-release gate and never by this file:
       #   deploy=true   -> this build IS the site (four files at the root, as always).
-      #   preview=true  -> the build is an unpublished prerelease: the root is re-staged byte for byte
-      #                    from the newest published stable tag, and this build goes to /preview/.
+      #   preview=true  -> the build is a prerelease (published or not): the root is re-staged byte for byte
+      #                    from the stable tag the repository DECLARES (LATEST_STABLE_VERSION), and this
+      #                    build goes to /preview/. The tag arrives through $STABLE_TAG from the gate and this
+      #                    step never resolves a release itself: reading "the newest published stable" here
+      #                    would let a preview deploy perform the stable cutover that
+      #                    `stable_deploy_authorized` exists to require (DP-36).
       # Staging lives in scripts/stage_pages_site.py (tests/test_stage_pages_site.py), because the
       # preview mode must verify every fetched byte against its git object id — logic that shell
       # would hide where no test can reach it. Both modes still require the DEPLOY_HOLD gate below.

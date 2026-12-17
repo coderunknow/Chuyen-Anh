@@ -15,6 +15,7 @@ const APP = path.join(here, '..', 'src', 'app');
 const url = rel => pathToFileURL(path.join(APP, rel)).href;
 
 const { describeProgressBackup, importNeedsConfirmation, buildConfirmMessage, describeLocalProgress } = await import(url('storage/backup-preview.js'));
+const { DEFAULT_PREFS } = await import(url('core/state-and-storage.js'));
 
 const NOW = Date.parse('2026-12-16T12:00:00.000Z');
 const DAY = 86400000;
@@ -190,4 +191,87 @@ test('negative control: the counts come from the file, not from defaults', () =>
   // `due` is the one non-zero figure an empty file can produce: a row that has never been studied is due by
   // definition, which is the app's real behaviour rather than a counting mistake.
   assert.deepEqual([summary.touched, summary.mastered, summary.due, summary.favorites, summary.streakCurrent, summary.streakLongest], [0, 0, 1, 0, 0, 0]);
+});
+
+// The stores the commit replaces that the loss check used to ignore (src/app/storage/backup-preview.js).
+//
+// Reported on PR #120 as [P1]: `describeLocalProgress()` said it measured "every store the import replaces"
+// while counting only studied words, phrases, favourites, flags and history. The commit also writes prefs,
+// streak, study configuration and earned badges, so a learner who had only configured the app — or only
+// built a streak — got no prompt and had those values overwritten.
+
+test('a configured device is a device with something to lose', () => {
+  const state = {
+    progress: {},
+    phraseProgress: {},
+    favorites: new Set(),
+    flagged: new Set(),
+    history: [],
+    // `sessionSize` defaults to 20 in this build, so a customisation has to be a value the defaults
+  // do not already hold — asserting against the shipped defaults is the only way this test means anything.
+    prefs: { ...DEFAULT_PREFS, darkMode: true },
+    streak: { current: 0, longest: 0, lastDate: null },
+    studyConfig: {},
+    seenBadges: new Set(),
+  };
+  const fresh = describeLocalProgress({ ...state, prefs: { ...DEFAULT_PREFS } });
+  assert.equal(fresh.settings, 0, 'defaults are not customisation: an untouched device stays prompt-free');
+  assert.equal(fresh.affected, 0, 'and the no-confirmation path for a genuinely empty device is preserved');
+
+  const configured = describeLocalProgress(state);
+  assert.equal(configured.settings, 1, 'a non-default preference counts as local state');
+  assert.ok(configured.affected > 0, 'and it is enough to require confirmation');
+
+  // prefs back to defaults here, so the only contribution to `affected` can be the streak itself.
+  const streakOnly = describeLocalProgress({ ...state, prefs: { ...DEFAULT_PREFS }, streak: { current: 7, longest: 9, lastDate: '2026-12-17' } });
+  assert.equal(streakOnly.settings, 0);
+  assert.equal(streakOnly.streak, 1, 'a streak is work even when nothing was studied today');
+  const emptyStreak = describeLocalProgress({ ...state, prefs: { ...DEFAULT_PREFS }, streak: { current: 0, longest: 0, lastDate: null } });
+  assert.equal(emptyStreak.streak, 0, 'the record a fresh device writes is not work');
+
+  const badges = describeLocalProgress({ ...state, prefs: { ...DEFAULT_PREFS }, seenBadges: new Set(['first-ten', 'streak-7']), studyConfig: { dailyGoal: 30 } });
+  assert.equal(badges.badges, 2, 'earned badges are named as a loss');
+  assert.equal(badges.studyConfig, 1, 'and so is a study configuration');
+});
+
+test('a payload that does not carry a block does not threaten it', () => {
+  // Older backups omit `study`, `flagged`, `seenBadges` and `phrases`; the commit leaves those stores alone,
+  // so counting their local contents as loss would prompt on every restore from an old file — the friction
+  // that teaches learners to click through the warning that matters.
+  const state = {
+    progress: {}, phraseProgress: { P001: { attempts: 4, correct: 2, wrong: 2, lastPracticed: NOW } },
+    favorites: new Set(), flagged: new Set(['w1']), history: [],
+    prefs: { ...DEFAULT_PREFS }, seenBadges: new Set(['first-ten']), studyConfig: { dailyGoal: 30 },
+  };
+  const withoutOptional = describeLocalProgress(state, {
+    progress: {}, prefs: { ...DEFAULT_PREFS }, favorites: [], history: [], streak: {},
+    study: null, flagged: null, seenBadges: null, phrases: null,
+  });
+  assert.equal(withoutOptional.phrases, 0, 'no phrase block means the stored phrase progress survives');
+  assert.equal(withoutOptional.flagged, 0);
+  assert.equal(withoutOptional.badges, 0);
+  assert.equal(withoutOptional.studyConfig, 0);
+  assert.equal(withoutOptional.affected, 0, 'and this restore genuinely cannot lose anything counted');
+
+  const withOptional = describeLocalProgress(state, {
+    progress: {}, prefs: { ...DEFAULT_PREFS }, favorites: [], history: [], streak: {},
+    study: { dailyGoal: 10 }, flagged: ['w9'], seenBadges: ['x'], phrases: { P009: { attempts: 1 } },
+  });
+  assert.ok(withOptional.affected > 0, 'the same file WITH those blocks does overwrite them');
+  assert.equal(withOptional.badges, 1);
+  assert.equal(withOptional.phrases, 1, 'the device has phrase practice the payload will replace');
+});
+
+test('the confirmation sentence names what it is about to overwrite', () => {
+  const summary = { ok: true, touched: 0, mastered: 0, favorites: 0, history: 0, phrases: 0, streakCurrent: 0, droppedIds: 0, age: null };
+  const local = { touched: 0, mastered: 0, phrases: 0, favorites: 0, flagged: 0, history: 0, settings: 1, streak: 1, badges: 2, studyConfig: 1, affected: 5 };
+  const english = buildConfirmMessage(summary, { local, language: 'en' });
+  assert.match(english, /your saved settings/, 'the message has to say settings are going');
+  assert.match(english, /your streak/);
+  assert.match(english, /2 earned badge\(s\)/);
+  assert.match(english, /your study configuration/);
+  const vietnamese = buildConfirmMessage(summary, { local, language: 'vi' });
+  assert.match(vietnamese, /cài đặt đã lưu/);
+  assert.match(vietnamese, /chuỗi ngày/);
+  assert.match(vietnamese, /huy hiệu đã đạt/);
 });

@@ -204,6 +204,15 @@ export function createWriteStaging(realStorage) {
     storage: stagedStorage,
     writes,
     base,
+    // Snapshot the baseline for keys this staging has not written yet.
+    //
+    // `capture` above runs on the first write of a key, which is correct for an ordinary persist and wrong
+    // for an import that asks the learner to confirm first: the confirmation dialog is a native, blocking
+    // call, and another tab keeps running while it is open. If the baseline is taken after the learner
+    // answers, the other tab's just-written value IS the baseline, the comparison finds nothing, and the
+    // import commits a stale snapshot over newer data — a successful-looking overwrite of work this tab never
+    // saw. Preloading before the dialog turns the existing `conflict` path into one that can actually fire.
+    preload(keys) { for (const key of keys || []) capture(key); return this; },
     commit: () => commitStagedWrites(realStorage, writes, base)
   };
 }

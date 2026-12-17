@@ -464,3 +464,81 @@ test('the deadline is enforced before a pause or an answer changes the attempt',
   assert.notEqual(region2.writes.length, writesBefore, 'the expired paper was submitted, so the view changed');
   assert.ok((second.toasts || []).some(message => /Hết giờ/.test(message)), 'and the learner was told why');
 });
+
+// Two live attempts, two deadlines (src/app/exam/exam-clock.js createClockRegistry, exam/exam-view.js).
+//
+// Reported on PR #120 as [P1]: the ticker handle was controller-wide, and `startClockTicker()` began with
+// `stopClockTicker()`. Leaving paper A keeps its clock running by design, so opening paper B cancelled A's
+// ONLY deadline callback — A stayed `in-progress` and never auto-submitted, in hidden-clock mode too. The
+// registry is a unit so this contract is testable without a browser: AGENTS_LOG 43 is precisely "a green run
+// that cannot reach the browser is not a green run", and a defect like this one is invisible to a suite that
+// can only ever have one paper open.
+
+test('the clock registry keeps one callback per attempt instead of one per controller', () => {
+  const started = [];
+  const cleared = [];
+  const registry = app.createClockRegistry({
+    tickMs: 1000,
+    setInterval: (fn, ms) => { started.push({ fn, ms }); return started.length; },
+    clearInterval: handle => cleared.push(handle),
+  });
+  const a = { id: 'a' }, b = { id: 'b' };
+  let aTicks = 0, bTicks = 0;
+
+  assert.equal(registry.sync(a, () => { aTicks += 1; }), true, 'the first attempt creates an interval');
+  assert.equal(registry.sync(b, () => { bTicks += 1; }), true, 'the second attempt ADDS one, taking none away');
+  assert.equal(started.length, 2, 'two live attempts, two intervals');
+  assert.equal(cleared.length, 0, 'opening the second paper cleared nothing');
+
+  // A re-render of the same attempt swaps the closures it paints through — the DOM node was replaced, so the
+  // old `tick` refers to a detached region — without stacking or restarting an interval.
+  let repaints = 0;
+  assert.equal(registry.sync(a, () => { aTicks += 1; repaints += 1; }), false, 'a redraw does not create one');
+  assert.equal(started.length, 2, 'still two intervals after a rebind');
+  started[0].fn();
+  assert.equal(aTicks, 1, 'and the NEW closure is the one that runs');
+  assert.equal(repaints, 1);
+
+  assert.equal(registry.stop(b), true, 'stopping a live attempt releases its interval');
+  assert.equal(registry.stop(b), false, 'stopping it twice is inert, so callers need not track state');
+  assert.equal(registry.stop({ id: 'never registered' }), false, 'an unknown session is inert');
+  started[0].fn();
+  assert.equal(aTicks, 2, 'the remaining attempt still ticks after the other was stopped');
+  assert.deepEqual(cleared, [2]);
+
+  registry.stopAll();
+  assert.equal(registry.size(), 0, 'teardown releases everything');
+  assert.equal(registry.has(a), false);
+});
+
+test('a second paper cannot cancel the deadline of the first one', async () => {
+  const controller = makeController();
+  const ids = await listIds(controller);
+  const { region: regionA } = await openPaper(controller, ids[0]);
+  armedSetup(regionA, { minutes: '1' });
+  regionA.querySelector('#exam-practice-start').fire('click');
+  assert.equal(controller.tickHandles.length, 1, 'paper A has its deadline callback');
+
+  // Forty seconds in — while A is still running — the learner opens a second paper and starts it.
+  controller.advance(40 * 1000);
+  const { region: regionB } = await openPaper(controller, ids[1]);
+  armedSetup(regionB, { minutes: '1' });
+  regionB.querySelector('#exam-practice-start').fire('click');
+
+  assert.equal(controller.tickHandles.length, 2, 'paper B installed its own callback');
+  assert.equal(controller.cleared.length, 0,
+    'and opening B took nothing away from A: A is still in progress off-screen, and its interval is its only route to auto-submit');
+
+  // A's deadline has passed (100s since it started, 60s allowed); B has 20 seconds left.
+  controller.advance(25 * 1000);
+  const live = controller.tickHandles.filter((_, index) => !controller.cleared.includes(index + 1));
+  assert.equal(live.length, 2, 'both attempts are still scheduled');
+  for (const tick of live) tick();
+
+  const expired = (controller.toasts || []).filter(message => /Hết giờ|Time is up/.test(message));
+  assert.equal(expired.length, 1,
+    `exactly the attempt that ran out was submitted, got ${JSON.stringify(controller.toasts)}`);
+  const readoutB = regionB.querySelector('.exam-clock-readout');
+  assert.ok(readoutB, 'paper B still shows a clock');
+  assert.notEqual(readoutB.textContent, '00:00', 'B is not expired: 20 seconds remain and it stays active');
+});

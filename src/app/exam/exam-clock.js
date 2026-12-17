@@ -157,3 +157,61 @@ export function examSectionState(clock, budgets, section, now) {
   return { section: row.section, items: row.items, budgetSeconds: row.seconds, remainingSeconds: remaining,
     label: formatExamClock(remaining), over: elapsed > row.seconds };
 }
+
+/**
+ * One deadline callback per live attempt, keyed by the session object.
+ *
+ * This exists because the exam view used to hold a single interval handle for the whole controller, and
+ * `startClockTicker()` began by clearing it. Two attempts can be live at once — the learner leaves paper A
+ * (whose clock must keep running off-screen, by design) and opens paper B — and the shared handle meant
+ * opening B cancelled A's only deadline callback. A stayed `in-progress` forever: no auto-submit, in
+ * countdown and hidden-clock mode alike.
+ *
+ * Keeping the registry here, rather than inline in the view, is what makes that contract testable: the
+ * browser suite cannot cheaply open two papers, and a defect that only shows up in a hosted browser is a
+ * defect nobody's editor catches (`AGENTS_LOG` 43).
+ *
+ * @param {object} io
+ * @param {(fn: Function, ms: number) => any} io.setInterval
+ * @param {(handle: any) => void} io.clearInterval
+ * @param {number} [tickMs]
+ */
+export function createClockRegistry({ setInterval: start, clearInterval: end, tickMs = 1000 }) {
+  const entries = new Map();
+  return {
+    /** Attempts with a live deadline callback. */
+    size: () => entries.size,
+    has: session => entries.has(session),
+    /**
+     * Give `session` a deadline callback, or point its existing one at `tick`.
+     * @returns {boolean} true when a new interval was created
+     */
+    sync(session, tick) {
+      const existing = entries.get(session);
+      if (existing) {
+        // A re-render of the SAME attempt replaces the closures it paints and submits through, without
+        // touching the interval: restarting it would not change the clock (state derives from
+        // `session.clock`) but it would make a redraw indistinguishable from a competing paper.
+        existing.tick = tick;
+        return false;
+      }
+      const entry = { handle: null, tick };
+      entry.handle = start(() => entry.tick(), tickMs);
+      entries.set(session, entry);
+      return true;
+    },
+    /** Stop one attempt's callback. Unknown or already-stopped sessions are inert, so callers may be
+     *  careless about which of the several exit paths (submit, cancel, pause, navigate) they are on. */
+    stop(session) {
+      const entry = entries.get(session);
+      if (!entry) return false;
+      end(entry.handle);
+      entries.delete(session);
+      return true;
+    },
+    /** Stop everything: controller teardown. */
+    stopAll() {
+      for (const session of [...entries.keys()]) this.stop(session);
+    },
+  };
+}

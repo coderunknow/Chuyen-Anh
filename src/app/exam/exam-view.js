@@ -7,7 +7,7 @@ import { escapeHtml } from '../core/state-and-storage.js';
 import { examEssayRubricSpec, examIsEssayItem, extractExamTranscript, parseExamQuestions, renderExamMarkdown } from './answer-keys.js';
 import { filterExamArchive, loadExamArchive, loadExamCatalogue, sortExamArchive } from './archive.js';
 import { loadExamHistory, saveExamHistory } from './attempts.js';
-import { EXAM_DURATION_MAX_MINUTES, EXAM_DURATION_MIN_MINUTES, EXAM_TIMER_MODES, examAuthenticMinutes, examClockSeconds, examClockState, examSectionBudgets, examSectionState, pauseExamClock, resumeExamClock } from './exam-clock.js';
+import { EXAM_DURATION_MAX_MINUTES, EXAM_DURATION_MIN_MINUTES, EXAM_TIMER_MODES, createClockRegistry, examAuthenticMinutes, examClockSeconds, examClockState, examSectionBudgets, examSectionState, pauseExamClock, resumeExamClock } from './exam-clock.js';
 import { applyExamKeyCorrection, clearExamResultHistory, deleteExamResult, examCorrectionValidation, exportExamResultHistory, loadExamResultHistory } from './corrections.js';
 import { importExamResultHistory, persistExamResultHistory } from './history.js';
 import { EXAM_CORRECTION_CANDIDATE_LIMIT, addExamResult, buildExamResultJson, createExamPracticeSession, createExamResultRecord, examApplyCorrections, examCorrectionAcceptedInput, examCorrectionAnswerParts, examCorrectionLength, examCorrectionOverLimitPart, examCorrectionRestoreValue, examPracticeQuestionAnswered, examPracticeResponseLabel, examResultFilename, extractExamAnswerKeys, getQuestionVerification, recordExamPracticeResponse, scoreExamSession, submitExamPractice, summarizeExamPractice } from './rubric-grading.js';
@@ -48,7 +48,14 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
   // One interval for the whole controller, never one per render. bindExamPractice runs on every
   // redraw of the practice region; without a single owned handle each redraw would add a ticker, and
   // an exam page left open would accumulate them until each tick fired the auto-submit more than once.
-  let examClockHandle = null;
+  // One deadline callback per LIVE attempt, keyed by the session object. The registry lives in
+  // src/app/exam/exam-clock.js so its contract is unit-tested in Node; a single controller-wide handle used
+  // to mean that opening paper B cancelled paper A's auto-submit while A stayed `in-progress` forever.
+  const examClocks = createClockRegistry({
+    setInterval: (fn, ms) => timers.setInterval(fn, ms),
+    clearInterval: handle => timers.clearInterval(handle),
+    tickMs: EXAM_TICK_MS,
+  });
   const examQuestionCache = new Map();
 
   function pruneExamAttempts(records) {
@@ -555,7 +562,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
 
     region.querySelector('#exam-practice-start')?.addEventListener('click', startPractice);
     region.querySelector('#exam-practice-restart')?.addEventListener('click', () => {
-      stopClockTicker();
+      stopClockTicker(examPracticeSessions.get(record.id));
       examPracticeSessions.delete(record.id);
       openExamDetail(record.id);
       toast(L('Phiên mới chưa bắt đầu: chọn lại chế độ bấm giờ rồi bấm Bắt đầu.',
@@ -606,9 +613,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       if (status) status.textContent = message; else toast(message, 'info');
     }
 
-    function stopClockTicker() {
-      if (examClockHandle !== null) { timers.clearInterval(examClockHandle); examClockHandle = null; }
-    }
+    function stopClockTicker(target) { examClocks.stop(target); }
 
     // The deadline, expressed once. Two rules it has to hold at the same time:
     //  * **An answer recorded after the deadline must not be applied.** The ticker only runs while a paper
@@ -631,7 +636,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     }
 
     function submitAtDeadline() {
-      stopClockTicker();
+      stopClockTicker(session);
       if (region.isConnected !== false) {
         announce(isEnglish()
           ? 'Time is up — your answers were submitted automatically.'
@@ -666,18 +671,26 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     // redraw replaces the node — but see `deadlinePassed`: leaving the paper stops the painting, it does
     // not stop the clock.
     function startClockTicker() {
-      stopClockTicker();
-      if (!session?.clock || session.status !== 'in-progress') return;
-      if (session.clock.pausedAt !== null) return;
-      examClockHandle = timers.setInterval(() => {
+      if (!session?.clock || session.status !== 'in-progress') { stopClockTicker(session); return; }
+      if (session.clock.pausedAt !== null) { stopClockTicker(session); return; }
+      // A live interval for THIS attempt already exists (the paper was re-rendered, or another view bound
+      // it): point it at the current closures and leave the handle alone. Only a different session may add
+      // an interval, which is exactly what the shared handle used to prevent from happening.
+      examClocks.sync(session, tick);
+    }
+
+    // The body is a named function so a rebind can swap it into a live interval. It closes over `record`,
+    // `region`, `questions` and `session` from the render that bound it, which is why `examPracticeSessions
+    // .get(record.id) !== session` is the ownership test: a newer session for the same paper ends this tick.
+    function tick() {
         // The interval belongs to an attempt, not to a rendering: it ends when the session is replaced or
         // when the attempt is over, so a paper that expired off-screen cannot leave a tick running forever.
         if (examPracticeSessions.get(record.id) !== session || session.status !== 'in-progress') {
-          stopClockTicker();
+          stopClockTicker(session);
           return;
         }
         const state = examClockState(session.clock, clock());
-        if (!state) { stopClockTicker(); return; }
+        if (!state) { stopClockTicker(session); return; }
         const visible = region.isConnected !== false;
         const now = clock();
         if (visible) {
@@ -689,7 +702,6 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
         // region holds one message, and writing into a detached node is the bug this guard replaced.
         if (visible) announceCrossingThresholds(state, session);
         if (state.expired) submitAtDeadline();
-      }, EXAM_TICK_MS);
     }
 
     region.querySelector('#exam-clock-pause')?.addEventListener('click', () => {

@@ -61,13 +61,13 @@ def release_is_published(version: str, repo: str) -> bool:
 
 
 def stable_tag_matches_main(version: str, repo: str, main_sha: str) -> bool:
-    """True only if the stable release tag resolves to exactly `main_sha`.
+    """True only if the release tag (stable or prerelease) resolves to exactly `main_sha`.
 
     Fail-closed: a query error, a timeout, a non-dict payload, a missing/abbreviated
     `sha`, or any difference is False. Ancestry and version strings are not
     evidence — the deploy must publish the very commit the tag names.
     """
-    if not VERSION.fullmatch(version or '') or '-' in version:
+    if not VERSION.fullmatch(version or ''):
         return False
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo or ''):
         return False
@@ -131,8 +131,13 @@ def deployed_runtime_assets() -> dict[str, str]:
 
 
 def release_runtime_assets(repo: str, version: str) -> dict[str, str]:
-    """GitHub object IDs for all runtime assets at a stable release tag, or {}."""
-    if not VERSION.fullmatch(version or '') or '-' in version:
+    """GitHub object IDs for all runtime assets at a release tag, stable or prerelease, or {}.
+
+    Rejecting prereleases here used to make a prerelease deployment never compare its bytes with its own tag:
+    `v1.1.0-beta1` published at commit A could then be deployed from commit B, so the published identity stopped
+    naming the application learners received. Binding an identity to bytes is not a stable-only property.
+    """
+    if not VERSION.fullmatch(version or ''):
         return {}
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo or ''):
         return {}
@@ -172,14 +177,14 @@ def deployed_application() -> str:
 
 
 def release_application_sha(repo: str, version: str) -> str:
-    """Object id of `index.html` at the stable tag, read from GitHub, or ''.
+    """Object id of `index.html` at a release tag (stable or prerelease), read from GitHub, or ''.
 
     This is the *second* half of the SHA consistency guard: the tag must name
     the same application bytes the deploy publishes, which is what makes a
     release "the one deployed" even though `main` may carry later non-app
     commits (a docs or workflow commit must not freeze Pages forever).
     """
-    if not VERSION.fullmatch(version or '') or '-' in version:
+    if not VERSION.fullmatch(version or ''):
         return ''
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo or ''):
         return ''
@@ -214,6 +219,24 @@ def stable_tag_matches_deployment(version: str, repo: str, deployed: str) -> boo
     # is exactly the corresponding stable-tag asset. Matching index.html alone
     # cannot authorize an untagged worker, manifest or icon.
     return bool(tag_assets) and tag_assets == deployed_assets
+
+
+def declared_stable_version() -> str:
+    """`LATEST_STABLE_VERSION` as this repository declares it, or '' when it is not declared uniquely.
+
+    The site root's identity is a reviewed decision, not ambient release state. Owner decision DP-36 keeps
+    stable at the root and beta under `/preview/`, and `src/app/core/constants.js` is where that choice is
+    declared and where the app itself reads it (`release-channels.js`), so the deploy gate uses the same
+    source. Deriving it from `newest_published_stable()` instead let a preview deployment perform a stable
+    cutover: publish a new stable, leave its separate stable-deploy authorization pending, run any eligible
+    preview deploy, and the new stable reached the root without that approval.
+    """
+    try:
+        source = (ROOT / 'src' / 'app' / 'core' / 'constants.js').read_text(encoding='utf-8')
+    except OSError:
+        return ''
+    hits = re.findall(r"^export const LATEST_STABLE_VERSION = '([^']+)';$", source, re.MULTILINE)
+    return hits[0] if len(hits) == 1 else ''
 
 
 def newest_published_stable(repo: str) -> str | None:
@@ -280,13 +303,29 @@ def newest_published_stable(repo: str) -> str | None:
     candidates.sort(key=lambda item: item[1], reverse=True)
     return candidates[0][0]
 
+def preview_root_version(repo: str) -> str | None:
+    """Which version the site root must declare while a prerelease occupies `/preview/`, or None.
+
+    One resolution, used by the gate and by `served_versions()`, because the smoke test that checks the
+    published site has to expect exactly what the gate staged: the DECLARED stable identity
+    (`LATEST_STABLE_VERSION` in `src/app/core/constants.js`), and only when that tag is a published release
+    the staging step can actually fetch. A declaration that has not been published, or a newer stable someone
+    published without authorizing its deployment, both resolve to None — which holds the preview instead of
+    letting either one silently become the root.
+    """
+    declared = declared_stable_version()
+    if not declared or not release_is_published(declared, repo):
+        return None
+    return declared
+
+
 def served_versions(version: str | None, repo: str) -> tuple[str | None, str | None]:
     """What the live site must declare at its root, and what /preview/ must declare.
 
     The deploy gate publishes one of two shapes, and the smoke test has to expect the same one:
-      * a stable build, or a prerelease whose release is published  -> this build owns the whole site;
-      * an UNPUBLISHED prerelease (the preview channel)             -> the root keeps the newest
-        published stable release and this build appears under /preview/.
+      * a stable build                                             -> this build owns the whole site;
+      * any prerelease, published or not (the preview channel)     -> the root keeps the DECLARED stable
+        identity (`LATEST_STABLE_VERSION`, DP-36) and this build appears under /preview/.
 
     Returns (root_version, preview_version), with preview None when there is no preview path. It
     fails closed: an unclassifiable version yields (None, None) so a caller cannot probe a page whose
@@ -297,9 +336,37 @@ def served_versions(version: str | None, repo: str) -> tuple[str | None, str | N
         return (None, None)
     if '-' not in version:
         return (version, None)
-    if release_is_published(version, repo):
-        return (version, None)
-    return (newest_published_stable(repo) or None, version)
+    # DP-36: a prerelease is the preview slot whether or not its release is published. Publication decides
+    # whether the slot may be written, never which version the root declares - that belongs to the stable
+    # channel, and it is the reason a published beta must not read as `(version, None)` here.
+    return (preview_root_version(repo), version)
+
+def resolve_repo() -> tuple[str, str]:
+    """The repository whose release state this gate reads, and where that name came from.
+
+    Every GitHub lookup here is scoped to `owner/repo`. A runner supplies it through `GITHUB_REPOSITORY`; a
+    plain shell does not, and an empty name makes each lookup fail exactly as an unpublished release does — so
+    a developer running this script locally was told "v1.0.0 is not a published release" about a release that
+    is published, and sent looking for a defect that only existed in their environment. Falling back to the
+    `origin` remote makes a checkout answer the same question the runner answers, and the source is returned
+    with it so the printed line states its own reach.
+    """
+    from_env = (os.environ.get('GITHUB_REPOSITORY') or '').strip().strip('/')
+    if from_env:
+        return from_env, 'GITHUB_REPOSITORY'
+    url = ''
+    try:
+        url = subprocess.run(['git', 'config', '--get', 'remote.origin.url'], cwd=str(ROOT),
+                             capture_output=True, text=True, timeout=15).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        url = ''
+    if url:
+        path = url.split('://', 1)[-1] if '://' in url else url.split('@', 1)[-1]
+        parts = [seg for seg in path.replace(':', '/').split('/') if seg][-2:]
+        if len(parts) == 2 and all(parts):
+            return '/'.join(parts).removesuffix('.git'), 'git remote origin'
+    return '', 'unavailable'
+
 
 def main() -> int:
     """Evaluate application release publication and stable-deploy authorization for GitHub Actions.
@@ -317,18 +384,24 @@ def main() -> int:
     stable_auth = os.environ.get('STABLE_DEPLOY_AUTHORIZED', '').strip().lower() in {'1', 'true', 'yes'}
     version = app_version(ROOT / 'index.html')
     is_stable = bool(version and '-' not in version)
-    repo = os.environ.get('GITHUB_REPOSITORY', '')
+    repo, repo_source = resolve_repo()
+    reach = 'gh api' if repo else 'no repository name, so every release lookup fails'
+    print(f'app-release gate: release state read from {repo or "UNRESOLVED"} ({repo_source}; {reach})')
     published = bool(version and release_is_published(version, repo))
     # Stable publication and authorization are necessary but not sufficient: the
     # release tag must name the exact commit this job deploys. Checked before any
     # decision branch so no override combination (force, stable_deploy_authorized)
     # can deploy a stable build from a different commit.
+    # The identity being deployed has to name the bytes being deployed, in either channel. `is_stable` used
+    # to gate this, so a published prerelease could deploy from a later `main` commit: the tag still said
+    # `v1.1.0-beta1` while learners received different code, which makes the release neither reproducible nor
+    # reviewable. An unpublished prerelease has no tag yet, so there is nothing to bind.
     sha_mismatch = False
-    if is_stable:
+    if version and ((is_stable and version) or ('-' in version and published)):
         sha_mismatch = not stable_tag_matches_deployment(version, repo, deployed_commit())
     if sha_mismatch:
         allowed = False
-        reason = (f'stable release {version} tag does not carry the exact application being '
+        reason = (f'release {version} tag does not carry the exact application being '
                   'deployed (or the SHA could not be verified); held')
     elif force and (version is None or is_stable) and not stable_auth:
         if version is None:
@@ -347,6 +420,13 @@ def main() -> int:
     elif is_stable and not stable_auth:
         allowed = False
         reason = f'stable release {version} requires separate stable_deploy_authorized=true; held'
+    elif version and '-' in version:
+        # DP-36, and the point of this branch: publishing the beta release is not a promotion of the beta to
+        # the site root. `release-published-dispatch.yml` fires on any published release, so without this the
+        # act of testing a prerelease in public would replace the stable application at `/`.
+        allowed = False
+        reason = (f'prerelease {version} is published, but the site root belongs to the stable channel '
+                  '(DP-36); this build may publish under /preview/ only')
     else:
         allowed = True
         reason = f'exact release {version} published in the correct channel'
@@ -360,14 +440,32 @@ def main() -> int:
     # maintainer decision about the root), and the newest published stable tag can actually be read.
     # No git tag and no GitHub release is created by this path; nothing here authorises a stable
     # deploy, and `stable_deploy_authorized` never appears in it.
-    preview = (not allowed and not force and version is not None and '-' in version
+    # `not sha_mismatch` belongs here: the same drift that holds a stable deploy holds a preview publish. If
+    # `v1.1.0-beta1` is published at commit A and this checkout carries different runtime bytes, writing them
+    # to /preview/ under that identity makes the published release lie about what it contains.
+    preview = (not allowed and not force and not sha_mismatch and version is not None and '-' in version
                and VERSION.fullmatch(version) is not None)
     stable_tag = ''
     if preview:
-        stable_tag = newest_published_stable(repo) or ''
+        # The root is staged from the identity the owner declared, not from whatever stable was published most
+        # recently: reading the newest tag made a preview deployment perform the stable cutover that
+        # `stable_deploy_authorized` exists to require. The declared tag must also be real, because staging
+        # fetches its tree and bytes - an unpublished or misspelled declaration holds the preview too.
+        stable_tag = preview_root_version(repo) or ''
         if not stable_tag:
             preview = False
-            reason += '; preview channel held (no published stable release could be identified)'
+            reason += ('; preview channel held (LATEST_STABLE_VERSION is not declared uniquely in '
+                       'src/app/core/constants.js, or that tag is not a published release)')
+        if not preview:
+            # Cleared, not left populated: `stable_tag` is an output the workflow feeds to staging, and a
+            # held publish must not hand it a tag it was never authorized to stage.
+            stable_tag = ''
+        else:
+            newest = newest_published_stable(repo)
+            if newest and newest != stable_tag:
+                # Reported, not obeyed: promoting a newer stable to the root is its own authorized deploy.
+                reason += (f'; root stays the declared {stable_tag} although {newest} is published '
+                           '(a stable cutover needs its own authorization)')
     print(f'app-release gate: deploy={str(allowed).lower()} ({reason})')
     if preview:
         print(f'app-release gate: preview=true (root stays {stable_tag}, this build {version} is published under /preview/)')

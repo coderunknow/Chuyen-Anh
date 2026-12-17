@@ -3910,3 +3910,37 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     and "measured less" are the same bytes otherwise. (b) A diagnostic must not itself be able to crash: the
     first `measure_env()` raised `FileNotFoundError` when `node` was missing, on the code path whose whole job
     is to explain a failure.
+
+49. **A gate's conclusion about the outside world is a measurement, and it has to report where the reading came
+    from.** `app_release_gate.py` took the repository name from `GITHUB_REPOSITORY`, which only a runner sets. In
+    a plain shell every release lookup ran against an empty name, so the gate reported that `v1.0.0` — a release
+    that is published — was "not declared uniquely, or not a published release", and refused the `/preview/`
+    staging DP-36 exists to allow. I read that sentence, believed it, and started auditing the regex that parses
+    `constants.js`; the regex was fine. Lesson 48 made a *count* print its environment; the same rule applies to
+    any boolean derived from a remote lookup, because "false" from an unreachable source and "false" from the
+    source itself are indistinguishable otherwise. So: resolve what you can from the checkout (`origin`), keep
+    the environment as the authority when it is present, and print one reach line *before* the verdict —
+    `release state read from owner/repo (GITHUB_REPOSITORY; gh api)`. A hold that is really "I could not look" is
+    the most expensive kind of false lead, because it sends a competent reader to the correct-looking place.
+
+50. **An assertion that slices text between two markers is measuring order, not content.**
+    `tests/static-app.test.js` located the session timer as `script.indexOf('function startTimer(')` up to
+    `script.indexOf('function tick(')`. Adding one import to `exam-view.js` changed the bundle's topological sort,
+    the end marker moved before the start marker, the slice silently became `''`, and the test reported "zero
+    `setInterval` in the timer" about code that was intact. A slice that can be empty without any message is the
+    bug; the assertion never failed for the reason it claimed. Extract by structure (count braces from the
+    declaration) and assert the extraction is non-empty before asserting anything about its contents.
+
+51. **A self-referential generator deadlocks on a hand-written row, and only a human can break the cycle.**
+    `readiness_counts.py --write` measures the suites and re-measures until the generated blocks settle. It
+    settled — on `unittest **FAILED (485/486)**`, twice — because the failing case was
+    `test_readiness_hand_ticked_rows`, which compares a *hand-ticked* checklist row (the dual-gate command's
+    "127 tests") against a fresh run of that command. My new gate cases made it 136, so the measurement was red
+    while the row was stale; a red measurement makes the generator write a FAILED clause; and the two changelog
+    consistency tests refuse a FAILED clause on principle (a historical total must not be rewritten to mirror a
+    transient red). The loop `write → measure → rewrite` therefore converges on the wrong answer and exits 0.
+    The fix was to run the command myself, read 136, edit the row, and only then re-run `--write`. Two rules:
+    when `--write` records a failure, read *which* test failed before believing the document is honest — if it is
+    a row-reading test, the generator is describing its own staleness; and a hand-ticked row next to a generated
+    one is a promise someone has to keep by hand, so give it a re-runner (`test_readiness_hand_ticked_rows.py`
+    exists for exactly this, and it was the only thing that told me).

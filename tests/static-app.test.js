@@ -2792,6 +2792,24 @@ test('a v1 backup still imports and an absent block keeps the device list instea
   assert.equal(olderImport.seenBadges, null);
 });
 
+// The text of a top-level `function <name>(...) { ... }` in the bundled script, braces counted so nested
+// functions stay inside the result. Returns '' when the function is not found.
+function balancedFunctionBody(script, name) {
+  const at = script.indexOf(`function ${name}(`);
+  if (at < 0) return '';
+  const open = script.indexOf('{', at);
+  if (open < 0) return '';
+  let depth = 0;
+  for (let i = open; i < script.length; i += 1) {
+    if (script[i] === '{') depth += 1;
+    else if (script[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return script.slice(at, i + 1);
+    }
+  }
+  return '';
+}
+
 test('timed practice is bounded, formatted and never negative', () => {
   assert.equal(app.sessionTimeLimit(10, { timed: false, timerMinutes: 15 }), 0, 'an untimed session has no limit');
   assert.equal(app.sessionTimeLimit(10, { timed: true, timerMinutes: 0 }), 200);
@@ -2809,8 +2827,14 @@ test('timed practice is bounded, formatted and never negative', () => {
   assert.equal(app.formatClock(3599), '59:59');
   assert.equal(app.formatClock(-4), '00:00');
   // The session timer is a single interval owned by startTimer in session-controller.js (bundled here).
-  const timerBody = appScript[1].slice(appScript[1].indexOf('function startTimer('), appScript[1].indexOf('function tick('));
-  assert.equal((timerBody.match(/setInterval/g) || []).length, 1);
+  //
+  // The body is extracted by balanced braces rather than by slicing between two function names: the bundle's
+  // module order is a topological sort that shifts whenever an import is added, and a slice whose end marker
+  // moves before its start marker silently becomes an empty string — which reads as "no setInterval here"
+  // and fails a test that was never about the timer.
+  const timerBody = balancedFunctionBody(appScript[1], 'startTimer');
+  assert.ok(timerBody.length > 0, 'startTimer is present in the bundled script');
+  assert.equal((timerBody.match(/setInterval/g) || []).length, 1, 'one interval owns the session countdown');
   assert.match(timerBody, /stopTimer\(\);/);
   assert.match(appScript[1], /function tick\(\)[\s\S]{0,400}expire\(\);/);
   assert.match(appScript[1], /if \(token !== confettiToken\) \{ canvas\.remove\(\); return; \}/, 'a stale confetti frame loop stops itself');
@@ -3773,8 +3797,12 @@ test('remediation: the importer commits staged writes as one all-or-nothing step
   assert.match(appScript[1], /commitLearnerImport\(storage, \{/, 'importFile commits through the single transaction');
   assert.match(appScript[1], /async function importFile([\s\S]{0,6000})reloadLearnerStores\(\);/,
     'a failed import brings memory back to the untouched store before reporting');
-  assert.match(learnerImport, /const staged = createWriteStaging\(realStorage\);/,
-    'the commit stages every write before touching storage');
+  assert.match(learnerImport, /const staged = prebuiltStaging \|\| createWriteStaging\(realStorage\);/,
+    'the commit stages every write before touching storage, and honours a staging the caller built earlier');
+  assert.match(appScript[1], /staging\.preload\(/,
+    'the importer snapshots the stored values BEFORE the blocking confirmation dialog (cross-tab conflict check)');
+  assert.match(appScript[1], /describeLocalProgress\(state, imported\)/,
+    'the loss check is measured against the blocks the incoming file actually replaces');
   assert.match(learnerImport, /if \(state\.writePhrases\) savePhraseProgress\(state\.phraseProgress, staged\.storage\);/,
     'the phrase block flows through the same transaction');
   assert.match(learnerImport, /const committed = staged\.commit\(\);/, 'the staged set is committed explicitly');

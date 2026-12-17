@@ -14,6 +14,7 @@
 // different deck version is exactly the case where the learner needs to know before, not after.
 import { PROGRESS_BACKUP_MAX_BYTES } from '../storage/device-settings.js';
 import { validateImportPayload } from '../storage/learner-data.js';
+import { DEFAULT_PREFS } from '../core/state-and-storage.js';
 
 const BACKUP_PREVIEW_DAY_MS = 86400000;
 const BACKUP_PREVIEW_MS_PER_HOUR = 3600000;
@@ -155,7 +156,29 @@ export function summarizeValidatedImport({ parsed, validated, now = Date.now() }
  * return any of them depending on what has loaded, and a count that silently reads zero is the failure mode
  * this function exists to remove.
  */
-export function describeLocalProgress(state = {}) {
+export function describeLocalProgress(state = {}, incoming = null) {
+  // Which stores this import actually replaces. `progress`, `prefs`, `favorites`, `history` and `streak` are
+  // part of the v1 backup contract, so a validated payload always carries them; `study`, `flagged`,
+  // `seenBadges` and `phrases` are optional blocks that older files omit, and when one is absent the commit
+  // leaves that store alone. Counting an untouched store as a loss would prompt on every restore from an old
+  // backup, which is the friction that teaches learners to click through real warnings.
+  //
+  // Callers that pass no payload are treated as replacing everything: failing toward the prompt is the safe
+  // direction, and it keeps the pre-existing single-argument behaviour honest.
+  const replaces = !incoming ? {
+    progress: true, prefs: true, favorites: true, history: true, streak: true,
+    studyConfig: true, flagged: true, badges: true, phrases: true,
+  } : {
+    progress: incoming.progress !== null && incoming.progress !== undefined,
+    prefs: incoming.prefs !== null && incoming.prefs !== undefined,
+    favorites: incoming.favorites !== null && incoming.favorites !== undefined,
+    history: incoming.history !== null && incoming.history !== undefined,
+    streak: incoming.streak !== null && incoming.streak !== undefined,
+    studyConfig: Boolean(incoming.study),
+    flagged: Boolean(incoming.flagged),
+    badges: Boolean(incoming.seenBadges),
+    phrases: Boolean(incoming.phrases),
+  };
   const progress = state.progress || {};
   const touched = countWhere(progress, value => Boolean(value)
     && (((value.correctCount || 0) > 0) || ((value.wrongCount || 0) > 0)));
@@ -165,15 +188,44 @@ export function describeLocalProgress(state = {}) {
   const favorites = sizeOf(state.favorites);
   const flagged = sizeOf(state.flagged);
   const history = sizeOf(state.history);
+  // The stores the commit writes that this function used to ignore. Each was a way to lose work without a
+  // word: a learner who had only configured the app (or only earned badges, or only built a streak) was
+  // told "nothing will be lost" and then had it overwritten.
+  const settings = replaces.prefs && prefsAreCustomised(state.prefs) ? 1 : 0;
+  const streak = replaces.streak && streakHasWork(state.streak) ? 1 : 0;
+  const badges = replaces.badges ? sizeOf(state.seenBadges) : 0;
+  const studyConfig = replaces.studyConfig ? sizeOf(state.studyConfig) : 0;
+  const countedPhrases = replaces.phrases ? phrases : 0;
+  const countedFlagged = replaces.flagged ? flagged : 0;
   return {
     touched,
     mastered,
-    phrases,
-    favorites,
-    flagged,
-    history,
-    affected: touched + phrases + favorites + flagged + history,
+    phrases: countedPhrases,
+    favorites: replaces.favorites ? favorites : 0,
+    flagged: countedFlagged,
+    history: replaces.history ? history : 0,
+    settings,
+    streak,
+    badges,
+    studyConfig,
+    affected: touched + countedPhrases + (replaces.favorites ? favorites : 0)
+      + countedFlagged + (replaces.history ? history : 0) + settings + streak + badges + studyConfig,
   };
+}
+
+/** Whether this device's preferences say anything the shipped defaults do not. */
+function prefsAreCustomised(prefs) {
+  // No prefs object is not "customised": a state façade that has not loaded preferences must not manufacture
+  // a prompt. Only a value that differs from the shipped default on a key the app actually declares counts.
+  if (!prefs || typeof prefs !== 'object') return false;
+  return Object.keys(DEFAULT_PREFS).some(key => Object.prototype.hasOwnProperty.call(prefs, key)
+    && !Object.is(prefs[key], DEFAULT_PREFS[key]));
+}
+
+/** Whether a streak record represents practice, rather than the empty record a fresh device writes. */
+function streakHasWork(streak) {
+  if (!streak || typeof streak !== 'object') return false;
+  return (streak.current || 0) > 0 || (streak.longest || 0) > 0 || Boolean(streak.lastDate);
 }
 
 /** Size of a Set, array, Map or plain object; anything else is treated as empty rather than as an error. */
@@ -234,6 +286,10 @@ export function buildConfirmMessage(summary, { localTouched = 0, local = null, l
   if (shown.phrases > 0) parts.push(en ? `${shown.phrases} phrase(s)` : `${shown.phrases} cụm từ`);
   if (shown.favorites > 0) parts.push(en ? `${shown.favorites} favourite(s)` : `${shown.favorites} từ yêu thích`);
   if (shown.flagged > 0) parts.push(en ? `${shown.flagged} flagged word(s)` : `${shown.flagged} từ đã đánh dấu`);
+  if (shown.settings > 0) parts.push(en ? 'your saved settings' : 'cài đặt đã lưu của bạn');
+  if (shown.streak > 0) parts.push(en ? 'your streak' : 'chuỗi ngày của bạn');
+  if (shown.badges > 0) parts.push(en ? `${shown.badges} earned badge(s)` : `${shown.badges} huy hiệu đã đạt`);
+  if (shown.studyConfig > 0) parts.push(en ? 'your study configuration' : 'cấu hình học tập');
   if (shown.history > 0) parts.push(en ? `${shown.history} session(s)` : `${shown.history} lượt học`);
   const list = parts.length > 1
     ? `${parts.slice(0, -1).join(', ')} ${en ? 'and' : 'và'} ${parts[parts.length - 1]}`

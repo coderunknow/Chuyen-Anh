@@ -2467,6 +2467,15 @@ export function createWriteStaging(realStorage) {
     storage: stagedStorage,
     writes,
     base,
+    
+    
+    
+    
+    
+    
+    
+    
+    preload(keys) { for (const key of keys || []) capture(key); return this; },
     commit: () => commitStagedWrites(realStorage, writes, base)
   };
 }
@@ -9029,7 +9038,29 @@ export function summarizeValidatedImport({ parsed, validated, now = Date.now() }
 
 
 
-export function describeLocalProgress(state = {}) {
+export function describeLocalProgress(state = {}, incoming = null) {
+  
+  
+  
+  
+  
+  
+  
+  
+  const replaces = !incoming ? {
+    progress: true, prefs: true, favorites: true, history: true, streak: true,
+    studyConfig: true, flagged: true, badges: true, phrases: true,
+  } : {
+    progress: incoming.progress !== null && incoming.progress !== undefined,
+    prefs: incoming.prefs !== null && incoming.prefs !== undefined,
+    favorites: incoming.favorites !== null && incoming.favorites !== undefined,
+    history: incoming.history !== null && incoming.history !== undefined,
+    streak: incoming.streak !== null && incoming.streak !== undefined,
+    studyConfig: Boolean(incoming.study),
+    flagged: Boolean(incoming.flagged),
+    badges: Boolean(incoming.seenBadges),
+    phrases: Boolean(incoming.phrases),
+  };
   const progress = state.progress || {};
   const touched = countWhere(progress, value => Boolean(value)
     && (((value.correctCount || 0) > 0) || ((value.wrongCount || 0) > 0)));
@@ -9039,15 +9070,44 @@ export function describeLocalProgress(state = {}) {
   const favorites = sizeOf(state.favorites);
   const flagged = sizeOf(state.flagged);
   const history = sizeOf(state.history);
+  
+  
+  
+  const settings = replaces.prefs && prefsAreCustomised(state.prefs) ? 1 : 0;
+  const streak = replaces.streak && streakHasWork(state.streak) ? 1 : 0;
+  const badges = replaces.badges ? sizeOf(state.seenBadges) : 0;
+  const studyConfig = replaces.studyConfig ? sizeOf(state.studyConfig) : 0;
+  const countedPhrases = replaces.phrases ? phrases : 0;
+  const countedFlagged = replaces.flagged ? flagged : 0;
   return {
     touched,
     mastered,
-    phrases,
-    favorites,
-    flagged,
-    history,
-    affected: touched + phrases + favorites + flagged + history,
+    phrases: countedPhrases,
+    favorites: replaces.favorites ? favorites : 0,
+    flagged: countedFlagged,
+    history: replaces.history ? history : 0,
+    settings,
+    streak,
+    badges,
+    studyConfig,
+    affected: touched + countedPhrases + (replaces.favorites ? favorites : 0)
+      + countedFlagged + (replaces.history ? history : 0) + settings + streak + badges + studyConfig,
   };
+}
+
+ 
+function prefsAreCustomised(prefs) {
+  
+  
+  if (!prefs || typeof prefs !== 'object') return false;
+  return Object.keys(DEFAULT_PREFS).some(key => Object.prototype.hasOwnProperty.call(prefs, key)
+    && !Object.is(prefs[key], DEFAULT_PREFS[key]));
+}
+
+ 
+function streakHasWork(streak) {
+  if (!streak || typeof streak !== 'object') return false;
+  return (streak.current || 0) > 0 || (streak.longest || 0) > 0 || Boolean(streak.lastDate);
 }
 
  
@@ -9108,6 +9168,10 @@ export function buildConfirmMessage(summary, { localTouched = 0, local = null, l
   if (shown.phrases > 0) parts.push(en ? `${shown.phrases} phrase(s)` : `${shown.phrases} cụm từ`);
   if (shown.favorites > 0) parts.push(en ? `${shown.favorites} favourite(s)` : `${shown.favorites} từ yêu thích`);
   if (shown.flagged > 0) parts.push(en ? `${shown.flagged} flagged word(s)` : `${shown.flagged} từ đã đánh dấu`);
+  if (shown.settings > 0) parts.push(en ? 'your saved settings' : 'cài đặt đã lưu của bạn');
+  if (shown.streak > 0) parts.push(en ? 'your streak' : 'chuỗi ngày của bạn');
+  if (shown.badges > 0) parts.push(en ? `${shown.badges} earned badge(s)` : `${shown.badges} huy hiệu đã đạt`);
+  if (shown.studyConfig > 0) parts.push(en ? 'your study configuration' : 'cấu hình học tập');
   if (shown.history > 0) parts.push(en ? `${shown.history} session(s)` : `${shown.history} lượt học`);
   const list = parts.length > 1
     ? `${parts.slice(0, -1).join(', ')} ${en ? 'and' : 'và'} ${parts[parts.length - 1]}`
@@ -9435,8 +9499,11 @@ export function sortResults(results, sort = 'az') {
 
 
 
-export function commitLearnerImport(realStorage, state) {
-  const staged = createWriteStaging(realStorage);
+export function commitLearnerImport(realStorage, state, prebuiltStaging = null) {
+  
+  
+  
+  const staged = prebuiltStaging || createWriteStaging(realStorage);
   if (state.writePhrases) savePhraseProgress(state.phraseProgress, staged.storage);
   saveStudyConfig(state.studyConfig, staged.storage);
   saveFlagged(state.flagged, staged.storage);
@@ -11463,6 +11530,64 @@ export function examSectionState(clock, budgets, section, now) {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export function createClockRegistry({ setInterval: start, clearInterval: end, tickMs = 1000 }) {
+  const entries = new Map();
+  return {
+     
+    size: () => entries.size,
+    has: session => entries.has(session),
+    
+
+
+
+    sync(session, tick) {
+      const existing = entries.get(session);
+      if (existing) {
+        
+        
+        
+        existing.tick = tick;
+        return false;
+      }
+      const entry = { handle: null, tick };
+      entry.handle = start(() => entry.tick(), tickMs);
+      entries.set(session, entry);
+      return true;
+    },
+    
+
+    stop(session) {
+      const entry = entries.get(session);
+      if (!entry) return false;
+      end(entry.handle);
+      entries.delete(session);
+      return true;
+    },
+     
+    stopAll() {
+      for (const session of [...entries.keys()]) this.stop(session);
+    },
+  };
+}
+
+
+
 export function examRuntimeFallbackInference(question) {
   if (question?.responseType !== 'essay') return null;
   const rubric = examEssayRubricSpec(question);
@@ -13276,7 +13401,14 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
   
   
   
-  let examClockHandle = null;
+  
+  
+  
+  const examClocks = createClockRegistry({
+    setInterval: (fn, ms) => timers.setInterval(fn, ms),
+    clearInterval: handle => timers.clearInterval(handle),
+    tickMs: EXAM_TICK_MS,
+  });
   const examQuestionCache = new Map();
 
   function pruneExamAttempts(records) {
@@ -13783,7 +13915,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
 
     region.querySelector('#exam-practice-start')?.addEventListener('click', startPractice);
     region.querySelector('#exam-practice-restart')?.addEventListener('click', () => {
-      stopClockTicker();
+      stopClockTicker(examPracticeSessions.get(record.id));
       examPracticeSessions.delete(record.id);
       openExamDetail(record.id);
       toast(L('Phiên mới chưa bắt đầu: chọn lại chế độ bấm giờ rồi bấm Bắt đầu.',
@@ -13834,9 +13966,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       if (status) status.textContent = message; else toast(message, 'info');
     }
 
-    function stopClockTicker() {
-      if (examClockHandle !== null) { timers.clearInterval(examClockHandle); examClockHandle = null; }
-    }
+    function stopClockTicker(target) { examClocks.stop(target); }
 
     
     
@@ -13859,7 +13989,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     }
 
     function submitAtDeadline() {
-      stopClockTicker();
+      stopClockTicker(session);
       if (region.isConnected !== false) {
         announce(isEnglish()
           ? 'Time is up — your answers were submitted automatically.'
@@ -13894,18 +14024,26 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     
     
     function startClockTicker() {
-      stopClockTicker();
-      if (!session?.clock || session.status !== 'in-progress') return;
-      if (session.clock.pausedAt !== null) return;
-      examClockHandle = timers.setInterval(() => {
+      if (!session?.clock || session.status !== 'in-progress') { stopClockTicker(session); return; }
+      if (session.clock.pausedAt !== null) { stopClockTicker(session); return; }
+      
+      
+      
+      examClocks.sync(session, tick);
+    }
+
+    
+    
+    
+    function tick() {
         
         
         if (examPracticeSessions.get(record.id) !== session || session.status !== 'in-progress') {
-          stopClockTicker();
+          stopClockTicker(session);
           return;
         }
         const state = examClockState(session.clock, clock());
-        if (!state) { stopClockTicker(); return; }
+        if (!state) { stopClockTicker(session); return; }
         const visible = region.isConnected !== false;
         const now = clock();
         if (visible) {
@@ -13917,7 +14055,6 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
         
         if (visible) announceCrossingThresholds(state, session);
         if (state.expired) submitAtDeadline();
-      }, EXAM_TICK_MS);
     }
 
     region.querySelector('#exam-clock-pause')?.addEventListener('click', () => {
@@ -17449,7 +17586,14 @@ export function createFileActionsController({
       
       
       
-      const local = describeLocalProgress(state);
+      const local = describeLocalProgress(state, imported);
+      
+      
+      
+      
+      const staging = createWriteStaging(storage);
+      staging.preload([...Object.values(STORAGE_KEYS), PHRASE_STORAGE_KEY,
+        STUDY_STORAGE_KEYS.study, STUDY_STORAGE_KEYS.flagged, STUDY_STORAGE_KEYS.badges]);
       if (importNeedsConfirmation({ summary, local }) && !confirm(buildConfirmMessage(summary, { local, language: state.language }))) {
         recordTelemetry('backup', 'import-declined', {
           progressRows: Object.keys(imported.progress || {}).length,
@@ -17494,7 +17638,7 @@ export function createFileActionsController({
         favorites: state.favorites,
         history: state.history,
         streak: state.streak,
-      });
+      }, staging);
       if (!importSucceeded(outcome)) {
         
         
