@@ -7,23 +7,23 @@
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 14.56,
-      "after": 14.54
+      "before": 16.17,
+      "after": 16.04
     },
     "parseMs": {
-      "before": 34.85,
-      "after": 34.85
+      "before": 37.14,
+      "after": 37.42
     },
     "bootMs": {
-      "before": 70.03,
-      "after": 70.63
+      "before": 75.7,
+      "after": 75.08
     }
   },
   "payload": {
     "beforeVocabBytes": 2920195,
     "afterVocabBytes": 2920195,
-    "beforePageBytes": 13732121,
-    "afterPageBytes": 13732121,
+    "beforePageBytes": 13736455,
+    "afterPageBytes": 13736455,
     "vocabBytesRemoved": 0,
     "pageBytesRemoved": 0,
     "deckBefore": 6841,
@@ -31,31 +31,31 @@
   },
   "before": {
     "n": 31,
-    "medianMs": 119.2,
-    "meanMs": 119.54,
-    "sdMs": 1.59,
-    "p95Ms": 122.32,
-    "minMs": 117.26,
-    "maxMs": 122.57,
+    "medianMs": 128.94,
+    "meanMs": 131.39,
+    "sdMs": 5.75,
+    "p95Ms": 141.76,
+    "minMs": 124.86,
+    "maxMs": 141.77,
     "ci95Ms": [
-      118.5,
-      119.9
+      126.4,
+      131.48
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 120.13,
-    "meanMs": 120.09,
-    "sdMs": 1.6,
-    "p95Ms": 122.68,
-    "minMs": 117.24,
-    "maxMs": 123.06,
+    "medianMs": 128.04,
+    "meanMs": 130.89,
+    "sdMs": 5.61,
+    "p95Ms": 140.67,
+    "minMs": 125.22,
+    "maxMs": 141.21,
     "ci95Ms": [
-      119.42,
-      120.83
+      125.56,
+      130.52
     ]
   },
-  "medianShiftPct": 0.78,
+  "medianShiftPct": -0.7,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",

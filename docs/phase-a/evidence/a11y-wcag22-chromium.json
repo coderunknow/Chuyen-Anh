@@ -1353,20 +1353,42 @@
         1
       ],
       "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
     },
     {
       "owner": "vocab-word",
@@ -1380,6 +1402,22 @@
         219,
         209,
         251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -1404,6 +1442,22 @@
         219,
         209,
         251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -1425,20 +1479,42 @@
         1
       ],
       "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
     },
     {
       "owner": "vocab-word",
@@ -1452,6 +1528,22 @@
         219,
         209,
         251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -1476,6 +1568,22 @@
         219,
         209,
         251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -14108,6 +14216,22 @@
         209,
         251
       ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
       "ownerInk": [
@@ -14132,6 +14256,22 @@
         209,
         251
       ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
       "ownerInk": [
@@ -14156,6 +14296,22 @@
         209,
         251
       ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
       "ownerInk": [
@@ -14179,6 +14335,22 @@
         219,
         209,
         251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -14200,20 +14372,42 @@
         1
       ],
       "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14224,20 +14418,42 @@
         1
       ],
       "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
     },
     {
       "owner": "vocab-meaning (archived)",
@@ -14248,20 +14464,42 @@
         1
       ],
       "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
     },
     {
       "owner": "vocab-meaning",
@@ -14275,6 +14513,22 @@
         219,
         209,
         251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -14300,149 +14554,21 @@
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        77,
-        91,
-        117,
-        1
-      ],
-      "ownerRatio": 4.737040980214184,
-      "ownerRatioReported": 4.74
-    },
-    {
-      "owner": "vocab-meaning",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        77,
-        91,
-        117,
-        1
+      "base": [
+        255,
+        255,
+        255
       ],
-      "ownerRatio": 4.737040980214184,
-      "ownerRatioReported": 4.74
-    },
-    {
-      "owner": "vocab-meaning (archived)",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
-      ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        43,
-        56,
-        81,
-        1
-      ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
-    },
-    {
-      "owner": "vocab-meaning",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
-      ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        77,
-        91,
-        117,
-        1
-      ],
-      "ownerRatio": 4.737040980214184,
-      "ownerRatioReported": 4.74
-    },
-    {
-      "owner": "vocab-meaning (archived)",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
-      ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        43,
-        56,
-        81,
-        1
-      ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
-    },
-    {
-      "owner": "vocab-meaning (archived)",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
-      ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        43,
-        56,
-        81,
-        1
-      ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
-    },
-    {
-      "owner": "vocab-meaning",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -14468,53 +14594,21 @@
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        77,
-        91,
-        117,
-        1
-      ],
-      "ownerRatio": 4.737040980214184,
-      "ownerRatioReported": 4.74
-    },
-    {
-      "owner": "vocab-meaning",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        77,
-        91,
-        117,
-        1
+      "base": [
+        255,
+        255,
+        255
       ],
-      "ownerRatio": 4.737040980214184,
-      "ownerRatioReported": 4.74
-    },
-    {
-      "owner": "vocab-meaning",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -14536,20 +14630,42 @@
         1
       ],
       "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
     },
     {
       "owner": "vocab-meaning",
@@ -14564,29 +14680,21 @@
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        77,
-        91,
-        117,
-        1
-      ],
-      "ownerRatio": 4.737040980214184,
-      "ownerRatioReported": 4.74
-    },
-    {
-      "owner": "vocab-meaning",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
+      "overWhite": [
         219,
         209,
         251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -14608,20 +14716,88 @@
         1
       ],
       "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
     },
     {
       "owner": "vocab-meaning",
@@ -14635,6 +14811,142 @@
         219,
         209,
         251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -14656,68 +14968,42 @@
         1
       ],
       "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
-    },
-    {
-      "owner": "vocab-meaning (archived)",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
-      ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        43,
-        56,
-        81,
-        1
-      ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
-    },
-    {
-      "owner": "vocab-meaning (archived)",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
-      ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        43,
-        56,
-        81,
-        1
-      ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
     },
     {
       "owner": "vocab-meaning",
@@ -14731,6 +15017,22 @@
         219,
         209,
         251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -14756,53 +15058,21 @@
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        77,
-        91,
-        117,
-        1
-      ],
-      "ownerRatio": 4.737040980214184,
-      "ownerRatioReported": 4.74
-    },
-    {
-      "owner": "vocab-meaning (archived)",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        43,
-        56,
-        81,
-        1
+      "base": [
+        255,
+        255,
+        255
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
-    },
-    {
-      "owner": "vocab-meaning",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -14824,92 +15094,42 @@
         1
       ],
       "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
-    },
-    {
-      "owner": "vocab-meaning (archived)",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
-      ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        43,
-        56,
-        81,
-        1
-      ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
-    },
-    {
-      "owner": "vocab-meaning (archived)",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
-      ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        43,
-        56,
-        81,
-        1
-      ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
-    },
-    {
-      "owner": "vocab-meaning (archived)",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
-      ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        43,
-        56,
-        81,
-        1
-      ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
     },
     {
       "owner": "vocab-meaning",
@@ -14924,53 +15144,21 @@
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        77,
-        91,
-        117,
-        1
-      ],
-      "ownerRatio": 4.737040980214184,
-      "ownerRatioReported": 4.74
-    },
-    {
-      "owner": "vocab-meaning",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        77,
-        91,
-        117,
-        1
+      "base": [
+        255,
+        255,
+        255
       ],
-      "ownerRatio": 4.737040980214184,
-      "ownerRatioReported": 4.74
-    },
-    {
-      "owner": "vocab-meaning",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -14992,20 +15180,134 @@
         1
       ],
       "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
     },
     {
       "owner": "vocab-meaning",
@@ -15019,6 +15321,22 @@
         219,
         209,
         251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -15044,77 +15362,21 @@
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        77,
-        91,
-        117,
-        1
-      ],
-      "ownerRatio": 4.737040980214184,
-      "ownerRatioReported": 4.74
-    },
-    {
-      "owner": "vocab-meaning",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        77,
-        91,
-        117,
-        1
+      "base": [
+        255,
+        255,
+        255
       ],
-      "ownerRatio": 4.737040980214184,
-      "ownerRatioReported": 4.74
-    },
-    {
-      "owner": "vocab-meaning",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
-      ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
-      "ownerInk": [
-        77,
-        91,
-        117,
-        1
-      ],
-      "ownerRatio": 4.737040980214184,
-      "ownerRatioReported": 4.74
-    },
-    {
-      "owner": "vocab-meaning",
-      "ink": [
-        15,
-        27,
-        51,
-        1
-      ],
-      "background": [
-        219,
-        209,
-        251
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -15136,20 +15398,42 @@
         1
       ],
       "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
     },
     {
       "owner": "vocab-meaning",
@@ -15163,6 +15447,22 @@
         219,
         209,
         251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
       ],
       "ratio": 11.868285241290538,
       "ratioReported": 11.87,
@@ -15184,20 +15484,682 @@
         1
       ],
       "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
         219,
         209,
         251
       ],
-      "ratio": 11.868285241290538,
-      "ratioReported": 11.87,
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
       "ownerInk": [
         43,
         56,
         81,
         1
       ],
-      "ownerRatio": 8.157839112548306,
-      "ownerRatioReported": 8.16
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
     }
-  ]
+  ],
+  "overlayControl": {
+    "rows": 52,
+    "whiteBases": 31
+  }
 }
