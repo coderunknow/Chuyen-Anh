@@ -213,6 +213,53 @@
   listener left. The browser teardown is now independent of the server close, and a failing `browser.close()`
   can no longer strand the port.
 
+- **A pronunciation button was a network round trip, while the settings screen promised it was not.** The
+  English interface says *"the app never downloads audio — it uses the voices already on your device"*, and
+  `pickVoice` selected whatever the engine listed first for the accent. Chromium lists its **Google** voices
+  first and marks them `localService: false`: they synthesise on a server, so pressing the speaker sent the
+  headword and the example sentence off the device. `voiceIsOnDevice()` is now a first-class rule (an absent
+  flag counts as on-device — Safari and Firefox do not implement it, and treating unknown as remote would
+  silence pronunciation), `pickVoice` prefers an exact-match local voice over an exact-match remote one and
+  does the same for the language fallback, and `speechReadiness()` reports `onDevice` and `remote` separately
+  so the settings panel can say what the device actually offers. The remote voice is still *reachable* as a
+  fallback, deliberately: a Chrome install with no local English voice would otherwise stop speaking, and
+  leaving `utterance.voice` unset does not protect anything either — the engine resolves `lang` itself and
+  can land on the same remote voice. What changed is that the app no longer *chooses* it, and the learner is
+  told when choosing is impossible: a device whose only matching voice is network-backed now reads *"The only
+  voice that matches this accent is a browser network voice: reading aloud sends the text to that service."*
+  `tests/pronunciation.test.mjs` (14) pins the preference, the fallback, the absent-flag control and the
+  counts; `tests/settings-view.test.mjs` (50) covers the disclosure and asserts a mixed list still gets the
+  count sentence, so the warning cannot fire where it would be wrong.
+
+- **The interned-archive audit could not see a paper that was replaced by a duplicate of its neighbour.**
+  `verifyInternedRoundTrip` walked the shipped records and compared each against
+  `data/exam-answer-keys.json`. Overwrite `2022/binh-phuoc/so` with a copy of `2022/an-giang/so` and the block
+  still holds 106 records, both copies of an-giang match their source on every field, and binh-phuoc is never
+  asked about — `ok` stays true and `papers` stays 106. The same blind spot hid a dropped paper, because the
+  count was reported without anything to compare it to. The comparison is now bidirectional: duplicate ids
+  are rejected on either side, every source id absent from the block is named, and the result carries
+  `sourcePapers` next to `papers` so a gap is arithmetic rather than prose. `tests/exam-archive-interning.test.mjs`
+  (15) adds both cases with the counts asserted at the values the damage cannot change, and the shipped page
+  passes unchanged — the block and the source do agree today; the audit simply could not have proved it.
+
+- **The a11y gate measured the search highlight against the wrong surface.** Its background probe collected
+  translucent layers by compositing each one onto the accumulator *initialised to white*, then, on reaching
+  the first opaque ancestor, returned `over(acc, ancestor)` — and an already-opaque first operand wins an
+  alpha composite untouched, so the ancestor was discarded. For the shipped classic-light pairing (`--accent`
+  at 24% over `--surface: #fffefa`) that reported [219.48, 208.92, 251.4], the answer for pure white, instead
+  of [219.48, 208.16, 247.6]. Both are comfortably above the 4.5:1 bar, so nothing had failed — which is the
+  problem with a lenient bug: it stays, and it is the reason this probe was written from styles rather than
+  pixels. The walk moved into `tests/helpers/css-color.cjs` as `backgroundStack`/`compositeStack`, resolving
+  the base **first** and compositing onto it, so the ordering rule is now unit-testable arithmetic:
+  `tests/css-color-parser.test.mjs` (11) pins the shipped pairing, the both-answers-differ control, the
+  nearest-opaque-ancestor rule, transparent-skip, empty-stack, non-commutative layer order, and the
+  `page.evaluate` source round trip (the helpers take their parser and compositor as injected parameters,
+  which is exactly what makes the rebuild in the page work). The gate also records `stackRaw`, `base` and
+  `overWhite` per row and re-derives each reported triple in Node, so a probe that drifts back to an inlined
+  walk fails a test instead of quietly producing a nicer number. The committed
+  `docs/phase-a/evidence/a11y-wcag22-chromium.json` rows predate the correction and keep the old triples:
+  they are what the code at that time measured, and the next hosted run replaces them.
+
 ## Unreleased (v1.1.0-beta1) — the app can say the word out loud, Settings stops throwing focus away, and the preview channel is reachable
 
 ### Added
@@ -436,7 +483,7 @@ last bullet.
     again as defence in depth.
   - Tapping twice cancels before speaking; changing card, ending the session or navigating away
     cancels the queue, so speech belongs to the text on screen.
-  - Covered by `tests/pronunciation.test.mjs` (12), 8 new scenarios in
+  - Covered by `tests/pronunciation.test.mjs` (14), 8 new scenarios in
     `tests/settings-view.test.mjs`, 3 in `tests/search-view.test.mjs`, 4 in
     `tests/learn-view.test.mjs`, and a new real-browser suite `tests/browser-speech.cjs` that
     records what the engine is handed (the suites stub `speechSynthesis`, because headless
@@ -1694,7 +1741,7 @@ measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.
 <!-- readiness-counts:changelog:begin (generated by scripts/readiness_counts.py) -->
 - **Current follow-up totals** (measured, not typed by hand: `scripts/readiness_counts.py --write` regenerates this block from the same run that writes the readiness checklist's rows, and `--check` fails when it is stale; it supersedes the per-line recants below, whose figures were true on their own lines before the two v1.1.0 implementation lines converged).
 - Python `unittest` **481 OK** (`discover` collects 481; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
-- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (80 files) = **1291 pass, 5 skipped, 0 fail** (1296 declared; a case that skips for want of an optional dependency or a browser is still counted as declared, and it runs in CI, which installs both): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `backup-preview.test.mjs` (`9`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `css-color-parser.test.mjs` (`6`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`7`), `distractor-availability.test.mjs` (`8`), `evidence-prose-consistency.test.mjs` (`10`), `exam-anomalies.test.js` (`7`), `exam-archive-interning.test.mjs` (`13`), `exam-archive-tiers.test.mjs` (`11`), `exam-clock.test.mjs` (`18`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`29`), `harness-report-fidelity.test.mjs` (`6`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`52`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`11`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`12`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `release-channels.test.mjs` (`11`), `search-recall.test.mjs` (`8`), `search-view.test.mjs` (`18`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`50`), `shard-browser-suite.test.mjs` (`15`), `shell-view.test.mjs` (`18`), `soak-window-guard.test.mjs` (`7`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`33`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-annotation.test.mjs` (`6`), `workflow-injection-scan.test.mjs` (`22`).
+- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (80 files) = **1299 pass, 5 skipped, 1 fail** (1305 declared): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `backup-preview.test.mjs` (`9`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`11`), `critical-path-invariants.test.js` (`24`), `css-color-parser.test.mjs` (`11`), `dashboard-view.test.mjs` (`18`), `def04-install-log.test.mjs` (`7`), `distractor-availability.test.mjs` (`8`), `evidence-prose-consistency.test.mjs` (`10`), `exam-anomalies.test.js` (`7`), `exam-archive-interning.test.mjs` (`15`), `exam-archive-tiers.test.mjs` (`11`), `exam-clock.test.mjs` (`18`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`29`), `harness-report-fidelity.test.mjs` (`6`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`52`), `learner-import.test.mjs` (`5`), `learner-stores.test.mjs` (`24`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`11`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`23`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`14`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `release-channels.test.mjs` (`11`), `search-recall.test.mjs` (`8`), `search-view.test.mjs` (`18`), `sec01-html-escaping.test.js` (`15`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`31`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`50`), `shard-browser-suite.test.mjs` (`15`), `shell-view.test.mjs` (`18`), `soak-window-guard.test.mjs` (`7`), `static-app.test.js` (`156`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`33`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-annotation.test.mjs` (`6`), `workflow-injection-scan.test.mjs` (`22`).
 <!-- readiness-counts:changelog:end -->
 - **Browser suites outside the readiness universe.** The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
 - **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **378 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.

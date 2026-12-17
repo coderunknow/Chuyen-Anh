@@ -87,8 +87,29 @@ export function speechReadiness(env, accent = DEFAULT_SPEECH_ACCENT) {
   }
   if (!voices.length) return { state: 'unknown', voices: 0, matched: 0 };
   const base = accentBase(accent);
-  const matched = voices.filter(voice => String(voice?.lang || '').toLowerCase().startsWith(base)).length;
-  return { state: matched ? 'ready' : 'missing', voices: voices.length, matched };
+  const matched = voices.filter(voice => String(voice?.lang || '').toLowerCase().startsWith(base));
+  // Counted separately from `matched`, because the settings panel has to be able to tell the learner the
+  // difference between "four voices for this accent" and "the only voice for this accent leaves the device".
+  const remote = matched.filter(voice => !voiceIsOnDevice(voice)).length;
+  return {
+    state: matched.length ? 'ready' : 'missing',
+    voices: voices.length,
+    matched: matched.length,
+    onDevice: matched.length - remote,
+    remote,
+  };
+}
+
+/**
+ * Whether a voice can be counted on to synthesise without the text leaving the device.
+ *
+ * `SpeechSynthesisVoice.localService` is `false` exactly for the voices a browser backs with a network
+ * service — Chrome's "Google …" voices, which is why they are missing offline. Engines that do not
+ * implement the property report `undefined`, and those voices ARE on-device, so an absent flag must not
+ * silence a learner's pronunciation: only an explicit `false` counts as remote.
+ */
+export function voiceIsOnDevice(voice) {
+  return Boolean(voice) && voice.localService !== false;
 }
 
 /**
@@ -100,9 +121,31 @@ export function pickVoice(voices, accent = DEFAULT_SPEECH_ACCENT) {
   const list = Array.isArray(voices) ? voices : [];
   const wanted = String(accent || '').toLowerCase();
   const base = accentBase(accent);
-  return list.find(voice => String(voice?.lang || '').toLowerCase() === wanted)
-    || list.find(voice => String(voice?.lang || '').toLowerCase().startsWith(`${base}-`) || String(voice?.lang || '').toLowerCase() === base)
-    || null;
+  const matches = [
+    voice => String(voice?.lang || '').toLowerCase() === wanted,
+    voice => String(voice?.lang || '').toLowerCase().startsWith(`${base}-`) || String(voice?.lang || '').toLowerCase() === base,
+  ];
+  // On-device first. The settings screen promises "the app never downloads audio — it uses the voices
+  // already on your device", and the voice list is engine-ordered, which in Chrome puts the network-backed
+  // Google voices at the top: selecting one of those sends the headword and the example sentence to a
+  // synthesis service, so a pronunciation button quietly became a text-exfiltration path. An exact-match
+  // local voice therefore beats an exact-match remote one.
+  //
+  // The fallback to a remote voice is deliberate and is the whole reason this is a preference rather than a
+  // filter. A device whose only English voice is network-backed (Chrome with no local voices installed)
+  // would otherwise stop speaking, and a learner who cannot hear a word gets no pronunciation at all —
+  // worse than the disclosure the settings panel now makes for that case. Refusing to select is also not a
+  // privacy boundary the app controls: leaving `utterance.voice` unset lets the engine resolve `lang`
+  // itself, and that default can be the same remote voice.
+  for (const test of matches) {
+    const local = list.find(voice => voiceIsOnDevice(voice) && test(voice));
+    if (local) return local;
+  }
+  for (const test of matches) {
+    const any = list.find(test);
+    if (any) return any;
+  }
+  return null;
 }
 
 /**

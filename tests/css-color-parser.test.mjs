@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseCssColor, overColor } from './helpers/css-color.cjs';
+import { parseCssColor, overColor, backgroundStack, compositeStack, flattenBackground } from './helpers/css-color.cjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const r = value => value.map(n => Math.round(n * 100) / 100);
@@ -68,4 +68,81 @@ test('the gate probe uses the shared parser rather than its own copy', () => {
   assert.ok(!/const parse = value =>/.test(probe), 'the probe must not define a second parser');
   // `className.split(' ')` is legitimate; a regex split is how a colour string gets parsed.
   assert.ok(!/\.split\(\//.test(probe), 'the probe must not parse colour strings itself');
+});
+
+/* ------------------------------------------------------------------ the paint stack */
+// The classic-light search highlight: `mark { background: color-mix(in srgb, var(--accent) 24%, transparent) }`
+// over a row whose surface is `--surface: #fffefa`. The probe used to composite the accent over white and then
+// place that result on the row — and since `overColor` returns an opaque first operand unchanged, the row
+// colour was silently dropped. The two answers differ in the second channel by 0.76, so this is arithmetic a
+// unit test can pin without a browser.
+
+test('a translucent layer is composited onto the first opaque ancestor, not onto white', () => {
+  const accent = 'rgba(107, 63, 240, 0.24)';            // --accent #6b3ff0 at 24%
+  const surface = '#fffefa';                            // --surface, classic light
+  const stacked = flattenBackground([accent, surface, '#f5f7fb']);
+  assert.deepEqual(r(stacked.slice(0, 3)), [219.48, 208.16, 247.6], JSON.stringify(r(stacked)));
+  // The old answer, kept visible because it is the one that flattered the result and the one a regression
+  // would produce again.
+  const onWhite = flattenBackground([accent, '#ffffff']);
+  assert.deepEqual(r(onWhite.slice(0, 3)), [219.48, 208.92, 251.4], JSON.stringify(r(onWhite)));
+  assert.notDeepEqual(r(stacked.slice(0, 3)), r(onWhite.slice(0, 3)),
+    'the row surface is not white, so a white-based composite is a different colour');
+  assert.equal(stacked[3], 1, 'the flattened colour is opaque: it is a background, not a layer');
+});
+
+test('the walk stops at the first opaque colour and skips what paints nothing', () => {
+  const { layers, base } = backgroundStack([
+    'rgba(107, 63, 240, 0.24)', 'transparent', 'rgba(0, 0, 0, 0)', 'rgb(255, 254, 250)', 'rgb(10, 20, 30)'
+  ]);
+  assert.equal(layers.length, 1, 'transparent layers are not part of the stack');
+  assert.deepEqual(base, [255, 254, 250, 1], 'the NEAREST opaque ancestor is the base; deeper ones never show');
+  const deeper = backgroundStack(['rgba(107, 63, 240, 0.24)', 'rgb(10, 20, 30)']);
+  assert.deepEqual(deeper.base, [10, 20, 30, 1], 'and it is found even when it is the only one');
+  // Nothing opaque anywhere: only then is white the base.
+  const none = backgroundStack(['rgba(107, 63, 240, 0.24)']);
+  assert.equal(none.base, null);
+  assert.deepEqual(r(flattenBackground(['rgba(107, 63, 240, 0.24)'], [255, 255, 255, 1]).slice(0, 3)), [219.48, 208.92, 251.4]);
+  assert.deepEqual(flattenBackground([]).slice(0, 3), [255, 255, 255], 'an empty stack is white, not NaN');
+  assert.deepEqual(flattenBackground(null).slice(0, 3), [255, 255, 255]);
+  assert.deepEqual(flattenBackground(['not a colour', '#fffefa']).slice(0, 3), [255, 254, 250],
+    'an unparseable colour is skipped rather than poisoning the composite');
+});
+
+test('layer order is the painting order, so swapping two layers changes the answer', () => {
+  const a = 'rgba(107, 63, 240, 0.4)';
+  const b = 'rgba(20, 200, 120, 0.4)';
+  const ab = compositeStack([parseCssColor(a), parseCssColor(b)], parseCssColor('#fffefa'));
+  const ba = compositeStack([parseCssColor(b), parseCssColor(a)], parseCssColor('#fffefa'));
+  assert.notDeepEqual(r(ab), r(ba), 'two translucent layers are not commutative');
+  // innermost layer is nearest the text, so it is composited LAST: [outer, inner] over base === inner over outer.
+  const manual = overColor(parseCssColor(a), overColor(parseCssColor(b), parseCssColor('#fffefa')));
+  assert.deepEqual(r(ab), r(manual), 'the nearest layer ends up on top');
+});
+
+test('the stack helpers survive the source round trip used inside page.evaluate', () => {
+  // They take their parser and compositor as injected parameters precisely so this rebuild works; a free
+  // variable would resolve to `undefined` in the page and every overlay row would come back NaN.
+  const stack = new Function('parseCssColor', `return (${backgroundStack.toString()})`)(parseCssColor);
+  const composite = new Function('overColor', `return (${compositeStack.toString()})`)(overColor);
+  const { layers, base } = stack(['rgba(107, 63, 240, 0.24)', '#fffefa']);
+  const rebuilt = composite(layers, base);
+  assert.deepEqual(r(rebuilt.slice(0, 3)), [219.48, 208.16, 247.6], JSON.stringify(r(rebuilt)));
+  const src = readFileSync(path.join(ROOT, 'tests/helpers/css-color.cjs'), 'utf8');
+  for (const name of ['backgroundStack', 'compositeStack', 'flattenBackground']) {
+    assert.match(src, new RegExp(`function ${name}\\(`), `${name} must stay a plain function declaration`);
+  }
+});
+
+test('the a11y probe walks the stack through the shared helper, not its own copy', () => {
+  const gate = readFileSync(path.join(ROOT, 'tests/a11y-wcag22-gate.cjs'), 'utf-8');
+  assert.match(gate, /stackSrc: backgroundStack\.toString\(\)/);
+  assert.match(gate, /compositeSrc: compositeStack\.toString\(\)/);
+  // Comments describe the old bug at length, and this guard is about code, so the comment text is
+  // dropped before scanning.
+  const probe = gate.slice(gate.indexOf('const overlayProbe ='), gate.indexOf('const overlayArgs'))
+    .replace(/\/\/.*$/gm, '');
+  assert.ok(!/reduceRight|over\(acc,|acc \|\| \[255, 255, 255, 1\]|let acc = null/.test(probe),
+    'the probe must not implement the composite walk itself');
+  assert.match(gate, /flattenBackground\(row\.stackRaw\)/, 'the recorded rows are re-checked in Node');
 });

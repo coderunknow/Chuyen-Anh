@@ -27,7 +27,7 @@ const path = require('node:path');
 const playwright = require('playwright-core');
 const { announceFailure } = require(path.join(__dirname, 'helpers/workflow-annotation.cjs'));
 const { measureRenderedContrast } = require('./a11y-rendered-contrast.cjs');
-const { parseCssColor, overColor } = require('./helpers/css-color.cjs');
+const { parseCssColor, overColor, backgroundStack, compositeStack, flattenBackground } = require('./helpers/css-color.cjs');
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -646,19 +646,20 @@ async function main() {
         // NaN:1 contrast ratio rather than a parser bug.
         const parse = new Function(`return ${parseColorSrc}`)();
         const over = new Function(`return ${overColorSrc}`)();
+        // Bound to this probe's own parser/compositor so there is still exactly one definition of each.
+        const stack = new Function('parseCssColor', `return (${stackSrc})`)(parse);
+        const composite = new Function('overColor', `return (${compositeSrc})`)(over);
+        // The walk itself lives in tests/helpers/css-color.cjs, injected as source like the parser, and is
+        // unit-tested there — compositing translucent layers onto the FIRST opaque ancestor rather than
+        // onto white and then "fixing" it with `over(acc, base)` is the whole point: `overColor` returns an
+        // opaque first operand unchanged, so the old order reported the highlight over #ffffff
+        // ([219.48, 208.92, 251.4]) when the row it sits on is #fffefa ([219.48, 208.16, 247.6]).
         const opaqueBehind = el => {
-          // Composite every translucent layer down to the first opaque ancestor. Returning that
-          // ancestor on its own was the other bug: a 24%-alpha highlight over a white row came back
-          // as plain white, which is the lenient answer and exactly the pairing the hosted sampler
-          // complained about.
-          let acc = null;
+          const colors = [];
           for (let node = el; node; node = node.parentElement) {
-            const c = parse(getComputedStyle(node).backgroundColor);
-            if (!c || c[3] === 0) continue;
-            if (c[3] >= 1) return acc ? over(acc, c) : c;
-            acc = over(c, acc || [255, 255, 255, 1]);
+            colors.push(getComputedStyle(node).backgroundColor);
           }
-          return acc || [255, 255, 255, 1];
+          return composite(stack(colors));
         };
         const channel = v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
         const luminance = c => 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
@@ -673,12 +674,21 @@ async function main() {
           const ink = parse(getComputedStyle(mark).color);
           if (!ink) continue;
           const bg = opaqueBehind(mark);
+          // Recorded so the assertion outside the page can prove the order mattered: `overWhite` is what the
+          // same layers produce against the default white, and it must NOT equal `background` whenever the
+          // real base is not white.
+          const colorsForMark = [];
+          for (let node = mark; node; node = node.parentElement) colorsForMark.push(getComputedStyle(node).backgroundColor);
+          const collected = stack(colorsForMark);
+          const overWhite = composite(collected.layers, [255, 255, 255, 1]).slice(0, 3).map(Math.round);
+          const baseRgb = (collected.base || [255, 255, 255, 1]).slice(0, 3).map(Math.round);
           const ownerInk = parse(getComputedStyle(owner).color);
           const measured = ratio(ink, bg);
           const inherited = ownerInk ? ratio(ownerInk, bg) : null;
           rows.push({
             owner: `${owner.className.split(' ')[0]}${owner.closest('.vocab-row--archived') ? ' (archived)' : ''}`,
             ink: ink.map(Math.round), background: bg.slice(0, 3).map(Math.round),
+            overWhite, base: baseRgb, stackRaw: colorsForMark,
             // `ratio` is the value the assertion below compares, at full precision, and `ratioReported` is
             // the 2-dp number for readers. These used to be one field: `Math.round(ratio * 100) / 100`
             // made a true 4.495:1 read as 4.5:1 and *pass* the AA bar it does not clear. Rounding is a
@@ -696,7 +706,8 @@ async function main() {
         return rows;
       };
       const overlayArgs = {
-        parseColorSrc: parseCssColor.toString(), overColorSrc: overColor.toString()
+        parseColorSrc: parseCssColor.toString(), overColorSrc: overColor.toString(),
+        stackSrc: backgroundStack.toString(), compositeSrc: compositeStack.toString()
       };
       const overlays = await page.evaluate(overlayProbe, overlayArgs);
       report.overlays = overlays;
@@ -721,6 +732,25 @@ async function main() {
         `a Vietnamese query highlighted the gloss: ${glossOverlays.map(r => r.owner).join(', ')}`);
       for (const row of glossOverlays) {
         assert.ok(row.ratio >= 4.5, `WCAG 1.4.3 (gloss): ${row.owner} ink ${row.ink} under ${row.background} is ${row.ratio.toFixed(2)}:1 (needs 4.5:1)`);
+      }
+      // Control for the compositing order, so a regression here cannot hide behind a comfortable margin.
+      // The rows are painted on `--surface: #fffefa`, which is not white, so an answer built over the default
+      // white has to differ from the answer this probe reports. Skipped when a base really is white — there
+      // the two are the same number and the check would prove nothing.
+      for (const row of [...overlays, ...glossOverlays]) {
+        if (!row.base || !row.overWhite || row.base.join() === row.overWhite.join()) continue;
+        assert.ok(row.background.join() !== row.overWhite.join(),
+          `highlight composited over the default white instead of its ${row.base} ancestor: ${row.background}`);
+        // Two ways this measurement can be wrong, both seen in this file's history. (a) The probe drifting
+        // away from the shared helper: `stackRaw` is the CSS the page actually read, so recomputing it in
+        // Node has to reproduce the reported triple exactly — an inlined second walk, which is what shipped
+        // the white-based answer, fails here rather than in the evidence. (b) Choosing the base because it
+        // looks better: when the ancestor is not white, the answer must not be the white-composited one.
+        const recomputed = flattenBackground(row.stackRaw);
+        for (let i = 0; i < 3; i += 1) {
+          assert.ok(Math.abs(recomputed[i] - row.background[i]) <= 1,
+            `the probe and the shared helper disagree on ${row.owner} channel ${i}: ${row.background} vs ${recomputed.map(Math.round)}`);
+        }
       }
       const searchWidths = report.reflow[report.reflow.length - 1];
       assert.ok(searchWidths.scroll <= searchWidths.client,

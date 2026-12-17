@@ -62,7 +62,11 @@ export function createSettingsView({ live, data, format, actions }) {
       ? 'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.'
       : readiness.state === 'unknown'
         ? 'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.'
-        : `Có ${readiness.matched} giọng phù hợp với accent bạn chọn.`;
+        : readiness.remote > 0 && !readiness.onDevice
+          // The disclosure the promise needs: this accent can only be spoken by a voice the browser backs
+          // with a network service, so the word leaves the device when it is read aloud.
+          ? 'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt: khi đọc, ứng dụng gửi từ cần đọc tới dịch vụ đó. Cài một giọng tiếng Anh trong hệ điều hành để mọi nội dung ở lại trên máy.'
+          : `Có ${readiness.matched} giọng phù hợp với accent bạn chọn.`;
   }
   // One row shape for every switch, so a new component toggle cannot drift away from
   // the accessible naming the existing switches use (label + description wired to the

@@ -327,7 +327,12 @@ test('pronunciation: the picker explains an engine that cannot deliver', () => {
     [{ state: 'unavailable' }, 'không cung cấp giọng đọc'],
     [{ state: 'missing' }, 'Không tìm thấy giọng tiếng Anh'],
     [{ state: 'unknown' }, 'đang được nạp'],
-    [{ state: 'ready', matched: 3 }, 'Có 3 giọng phù hợp']
+    [{ state: 'ready', matched: 3 }, 'Có 3 giọng phù hợp'],
+    // A device whose only matching voice is network-backed has to be told: the pronunciation button is about
+    // to send the word to a synthesis service, which is the one case where the app's promise cannot hold.
+    [{ state: 'ready', matched: 1, onDevice: 0, remote: 1 }, 'giọng trực tuyến'],
+    // A mixed list is not that case — an on-device voice will be chosen — so the count stays the message.
+    [{ state: 'ready', matched: 3, onDevice: 2, remote: 1 }, 'Có 3 giọng phù hợp']
   ];
   for (const [readiness, expected] of cases) {
     const { container } = render({

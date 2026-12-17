@@ -95,4 +95,38 @@ function overColor(fg, bg) {
   ];
 }
 
-module.exports = { parseCssColor, overColor };
+// The background a element actually paints against, given the `background-color` of the element and each of
+// its ancestors, nearest first.
+//
+// WHY THIS IS A SEPARATE FUNCTION. The a11y gate used to composite the translucent layers over white and
+// *then* reach for the row's real background — and `overColor(opaque, base)` returns the opaque operand
+// unchanged, so the fix-up was a no-op: a 24%-alpha accent over the classic-light row surface `#fffefa`
+// reported [219.48, 208.92, 251.4] (the answer for `#ffffff`) instead of [219.48, 208.16, 247.6]. That is
+// the lenient direction, on exactly the pairing the probe exists to measure. Walking the stack in one
+// place, with the base resolved first, is what keeps the order right; it lives here rather than inline in
+// the probe so a Node test can assert the arithmetic without a browser.
+function backgroundStack(colorsFromInnerOut) {
+  const layers = [];
+  let base = null;
+  for (const raw of colorsFromInnerOut || []) {
+    const color = typeof raw === 'string' ? parseCssColor(raw) : raw;
+    if (!color || color[3] === 0) continue;              // fully transparent: nothing to composite
+    if (color[3] >= 1) { base = color; break; }          // the paint stack ends here
+    layers.push(color);
+  }
+  return { layers, base };
+}
+
+/** Put the collected translucent layers onto `base`, nearest layer last (the order the browser paints). */
+function compositeStack(layers, base) {
+  const under = base && base.length ? base : [255, 255, 255, 1];   // white only when nothing opaque exists
+  return (layers || []).reduceRight((acc, top) => overColor(top, acc), under);
+}
+
+/** The one-call form: resolve the stack, then composite it. */
+function flattenBackground(colorsFromInnerOut, fallbackBase) {
+  const { layers, base } = backgroundStack(colorsFromInnerOut);
+  return compositeStack(layers, base || fallbackBase);
+}
+
+module.exports = { parseCssColor, overColor, backgroundStack, compositeStack, flattenBackground };

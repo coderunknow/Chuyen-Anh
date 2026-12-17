@@ -84,14 +84,44 @@ export function readExamBlock(filePath, id = 'exam-data') {
  * the point is to catch a reference that decodes to the wrong *meaning*, so the comparison is on expanded
  * values.
  *
- * Returns `{ ok, papers, entries, mismatches }`, where each mismatch names the paper, the question and the
- * two values, truncated so a report stays readable.
+ * The comparison is bidirectional on purpose. Walking only the shipped records would miss the two failures
+ * that do not change a shipped value: a paper dropped from the block, and a paper replaced by a duplicate of
+ * another one. Both leave `expanded.length` at 106 and every per-field comparison passing, because the
+ * duplicated record matches its own source perfectly — the missing paper is simply never asked about. So the
+ * id sets are compared as well, and duplicate ids are rejected on either side.
+ *
+ * Returns `{ ok, papers, sourcePapers, entries, mismatches }`, where each mismatch names the paper, the
+ * question and the two values, truncated so a report stays readable.
  */
 export function verifyInternedRoundTrip({ envelope, sourceRecords }) {
   const expanded = expandExamPayload(envelope);
   const mismatches = [];
   let entries = 0;
-  const sourceById = new Map((Array.isArray(sourceRecords) ? sourceRecords : []).map(record => [record.id, record]));
+  const sourceList = Array.isArray(sourceRecords) ? sourceRecords : [];
+  const sourceById = new Map();
+  const sourceDuplicates = new Set();
+  for (const record of sourceList) {
+    if (sourceById.has(record.id)) sourceDuplicates.add(record.id);
+    sourceById.set(record.id, record);
+  }
+  // Counted before the loop, so a paper that is absent from the block and one that was overwritten by a
+  // duplicate of its neighbour are both visible as set differences rather than as a unchanged record count.
+  const shippedCounts = new Map();
+  for (const record of expanded) shippedCounts.set(record.id, (shippedCounts.get(record.id) || 0) + 1);
+  const shippedIds = new Set(shippedCounts.keys());
+  for (const [id, count] of shippedCounts) {
+    if (count > 1) {
+      mismatches.push({ paper: id, questionId: null, field: '(duplicate id)', expected: 1, actual: count });
+    }
+  }
+  for (const id of sourceDuplicates) {
+    mismatches.push({ paper: id, questionId: null, field: '(duplicate source id)', expected: 1, actual: 'several' });
+  }
+  for (const id of sourceById.keys()) {
+    if (!shippedIds.has(id)) {
+      mismatches.push({ paper: id, questionId: null, field: '(paper)', expected: 'present in the archive source', actual: 'absent from the shipped block' });
+    }
+  }
   for (const record of expanded) {
     const source = sourceById.get(record.id);
     if (!source) {
@@ -130,5 +160,11 @@ export function verifyInternedRoundTrip({ envelope, sourceRecords }) {
       }
     }
   }
-  return { ok: mismatches.length === 0, papers: expanded.length, entries, mismatches: mismatches.slice(0, 20), mismatchTotal: mismatches.length };
+  return {
+    ok: mismatches.length === 0,
+    papers: expanded.length,
+    sourcePapers: sourceList.length,
+    entries,
+    mismatches: mismatches.slice(0, 20),
+    mismatchTotal: mismatches.length, };
 }

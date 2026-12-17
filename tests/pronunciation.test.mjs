@@ -23,7 +23,7 @@ const url = rel => pathToFileURL(path.join(APP, rel)).href;
 
 const {
   SPEECH_ACCENTS, DEFAULT_SPEECH_ACCENT, SPEECH_MAX_CHARS, SPEECH_RATE,
-  isSpeechAccent, resolveSpeechAccent, accentBase, speechReadiness, pickVoice, speechRequests, speaksEnglish
+  isSpeechAccent, resolveSpeechAccent, accentBase, speechReadiness, pickVoice, speechRequests, speaksEnglish, voiceIsOnDevice
 } = await import(url('domain/pronunciation.js'));
 const { createSpeechController } = await import(url('ui/speech.js'));
 const { sanitizePrefs, loadPrefs } = await import(url('storage/learner-data.js'));
@@ -99,6 +99,59 @@ test('readiness: a populated list with no voice for the accent says so', () => {
   assert.equal(state.state, 'missing', 'the learner must be told, not left with a silent button');
   assert.equal(state.voices, 1);
   assert.equal(state.matched, 0);
+});
+
+test('a network-backed voice is never chosen while an on-device voice can speak', () => {
+  // Chrome orders its voice list with the Google voices first, and those are `localService: false`: they
+  // synthesise on a server. Selecting one sent the headword and the example sentence off the device, while
+  // the settings screen promised the opposite — so the *order* the engine reports must not decide.
+  const remoteFirst = [
+    { name: 'Google UK English Female', lang: 'en-GB', voiceURI: 'Google+UK+Female', localService: false },
+    { name: 'Daniel', lang: 'en-GB', voiceURI: 'en-GB+Daniel', localService: true },
+  ];
+  assert.equal(pickVoice(remoteFirst, 'en-GB').voiceURI, 'en-GB+Daniel', 'on-device wins an exact tie');
+  assert.equal(pickVoice([
+    { name: 'Google US English', lang: 'en-US', voiceURI: 'Google+US', localService: false },
+    { name: 'Daniel', lang: 'en-GB', voiceURI: 'en-GB+Daniel', localService: true },
+  ], 'en-GB').voiceURI, 'en-GB+Daniel', 'the language fallback also prefers the local voice');
+
+  // Engines that do not implement the flag report `undefined`, and those voices ARE on-device. Treating an
+  // absent flag as remote would silence pronunciation on Safari and Firefox — a control, not a footnote.
+  assert.equal(pickVoice(VOICES, 'en-GB').voiceURI, 'en-GB+Daniel', 'no localService means on-device');
+  assert.equal(voiceIsOnDevice({ name: 'x', lang: 'en-GB' }), true);
+  assert.equal(voiceIsOnDevice({ name: 'x', lang: 'en-GB', localService: true }), true);
+  assert.equal(voiceIsOnDevice({ name: 'x', lang: 'en-GB', localService: false }), false);
+  assert.equal(voiceIsOnDevice(null), false, 'a missing voice is not on-device, it is absent');
+
+  // The fallback is a preference, not a filter: a learner whose device offers only a network voice still
+  // hears the word. Refusing here would take pronunciation away rather than protect anything — leaving
+  // `voice` unset lets the engine resolve `lang`, and that default can be the same remote voice.
+  const onlyRemote = [{ name: 'Google UK English Male', lang: 'en-GB', voiceURI: 'Google+UK+Male', localService: false }];
+  assert.equal(pickVoice(onlyRemote, 'en-GB').voiceURI, 'Google+UK+Male', 'a remote voice still speaks when nothing else can');
+  assert.equal(pickVoice([], 'en-GB'), null);
+
+  // And the request the view builds carries the chosen voice, so the preference reaches the utterance.
+  const requests = speechRequests({ word: 'parkour', example: '', accent: 'en-GB', voices: remoteFirst });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].voice.voiceURI, 'en-GB+Daniel', 'the spoken utterance uses the on-device voice');
+});
+
+test('readiness counts on-device and network voices separately, because the advice differs', () => {
+  const mixed = [
+    { name: 'Google UK English Female', lang: 'en-GB', localService: false },
+    { name: 'Daniel', lang: 'en-GB', localService: true },
+    { name: 'Samantha', lang: 'en-US' },
+    { name: 'Lexi', lang: 'vi-VN', localService: true },
+  ];
+  const { env } = fakeEngine({ voices: mixed });
+  const state = speechReadiness(env, 'en-GB');
+  assert.equal(state.matched, 3, 'matching is by language base, so the en-US voice counts too');
+  assert.equal(state.onDevice, 2, 'Daniel (explicitly local) and Samantha (flag absent) stay on the device');
+  assert.equal(state.remote, 1, 'only the Google voice is network-backed');
+  const remoteOnly = speechReadiness(fakeEngine({ voices: [mixed[0]] }).env, 'en-GB');
+  assert.equal(remoteOnly.state, 'ready', 'the button still works: a network voice can speak');
+  assert.equal(remoteOnly.onDevice, 0);
+  assert.equal(remoteOnly.remote, 1, 'and the panel must be able to say so');
 });
 
 test('voices: the exact accent wins, then any voice of the same language, then nothing', () => {

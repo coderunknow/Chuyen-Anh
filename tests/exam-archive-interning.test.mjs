@@ -242,6 +242,44 @@ test('negative control: a re-pointed in-range reference is caught, and named', (
   assert.equal(hit.questionId, target.questionId);
 });
 
+test('a paper replaced by a duplicate of its neighbour is caught, though every count still matches', () => {
+  // The blind spot of walking only the shipped records: overwrite `2022/binh-phuoc/so` with a copy of
+  // `2022/an-giang/so` and the block still holds 106 records, the duplicate matches its own source on every
+  // field, and the absent paper is never asked about. Both halves are named — the id that appears twice and
+  // the id that appears once too few.
+  const a = sourceRecords.findIndex(record => record.id === '2022/an-giang/so');
+  const b = sourceRecords.findIndex(record => record.id === '2022/binh-phuoc/so');
+  assert.ok(a >= 0 && b >= 0 && a !== b, 'precondition: both papers exist in the archive source');
+  const damaged = structuredClone(envelope());
+  assert.equal(damaged.records.length, 106, 'precondition: the shipped block carries every paper');
+  damaged.records[b] = structuredClone(damaged.records[a]);
+  const result = scriptBlock.verifyInternedRoundTrip({ envelope: damaged, sourceRecords });
+  assert.equal(result.ok, false, 'a substituted paper must not pass the gate');
+  assert.equal(result.papers, 106, 'the record count is exactly what this damage cannot see');
+  const fields = result.mismatches.map(m => m.field);
+  assert.ok(fields.includes('(duplicate id)'), `the duplicate must be named: ${JSON.stringify(fields)}`);
+  assert.ok(fields.includes('(paper)'), `the absent paper must be named: ${JSON.stringify(fields)}`);
+  const absent = result.mismatches.find(m => m.field === '(paper)');
+  assert.equal(absent.paper, sourceRecords[b].id, 'and it must be the paper that was overwritten');
+});
+
+test('a dropped paper is caught, and duplicate ids in the source are refused too', () => {
+  const damaged = structuredClone(envelope());
+  damaged.records.pop();
+  const result = scriptBlock.verifyInternedRoundTrip({ envelope: damaged, sourceRecords });
+  assert.equal(result.ok, false);
+  assert.equal(result.papers, 105);
+  assert.equal(result.sourcePapers, 106, 'the report says how many papers the source holds, so a count cannot hide a gap');
+  assert.match(JSON.stringify(result.mismatches), /\(paper\)/);
+
+  // The audit compares against `data/exam-answer-keys.json` as the source of truth, so a source that lists
+  // one paper twice is not a source: it would let a shipped block pass while carrying the wrong total.
+  const twice = [...sourceRecords.slice(0, 2), sourceRecords[0]];
+  const sourceCheck = scriptBlock.verifyInternedRoundTrip({ envelope: envelope(), sourceRecords: twice });
+  assert.equal(sourceCheck.ok, false, 'a duplicated source id must not be trusted');
+  assert.ok(sourceCheck.mismatches.some(m => m.field === '(duplicate source id)'));
+});
+
 test('the gate does not trust a matching record count in place of the values', () => {
   // A dropped key and an added one cancel out in any count-based check, so both are named here.
   const damaged = structuredClone(envelope());

@@ -3800,3 +3800,21 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
    duration field and then refused to start on the stale number in it, with a message pointing at an input
    the learner could not edit without undoing their own choice — a dead end built out of two individually
    sensible features.
+
+41. **Three findings that shared one shape: a check that measures a *proxy* of the thing it was written to
+    protect.** (a) The interned-archive audit compared every shipped record against the source, which is the
+    right idea, but iterated only the shipped side — so a paper replaced by a duplicate of its neighbour
+    produced 106 records, 106 matches, and a clean report about a broken block. Counting what you have is not
+    checking what you lost; the comparison now runs both directions and reports `papers` next to
+    `sourcePapers`. (b) The background probe composited translucent layers over **white** and then tried to
+    place them on the row's real surface with `over(acc, opaque)` — and an opaque first operand absorbs the
+    second, so the "fix-up" was a no-op and the answer stayed the white one. The base has to be resolved
+    *before* anything is painted onto it; the ordering rule now lives in one helper and is unit-tested
+    arithmetically, because a browser-only measurement cannot be reviewed. (c) `pickVoice` selected the
+    engine's first language match, which in Chromium is a `localService: false` Google voice synthesised on a
+    server — a pronunciation button that quietly sent the word to a third party while the settings copy
+    promised on-device voices. Selection order is a privacy decision, and an unfulfilled promise in UI copy is
+    a finding even when the code is "correct". All three were invisible to the suites around them: each
+    assertion passed on the proxy. The general rule to carry forward — **when a check compares collections,
+    ask which side it iterates; when it composites or accumulates, ask what the initial value is; when it
+    selects, ask who ordered the list.**

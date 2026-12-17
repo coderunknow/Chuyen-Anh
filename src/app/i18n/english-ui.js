@@ -790,6 +790,8 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Giọng đọc': 'Voice accent',
   'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.':
     'This device or browser provides no speech engine. Turning the option on will do nothing until a voice is chosen in your system settings.',
+  'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt: khi đọc, ứng dụng gửi từ cần đọc tới dịch vụ đó. Cài một giọng tiếng Anh trong hệ điều hành để mọi nội dung ở lại trên máy.':
+    'The only voice that matches this accent is a browser network voice: reading aloud sends the text to that service. Install an English voice in your system settings to keep everything on this device.',
   'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.':
     'No English voice was found on this device. Add an "en" voice in your system settings, or pick a different accent above.',
   'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.':
