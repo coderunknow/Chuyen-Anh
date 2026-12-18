@@ -337,6 +337,16 @@ jobs:
             rm -f "$askpass"
           else
             git commit -m "chore: re-measure evidence artifacts against current build"
+            # The branch does not stop moving while this job measures: a commit made
+            # during the ~20 minutes of measurement leaves this checkout behind the tip,
+            # and `git push` then rejects the re-bound evidence as non-fast-forward —
+            # the measurement is lost and the freshness step stays red. Replay it onto
+            # the current tip first. The re-measured files are regenerated artifacts, so
+            # a concurrent docs commit and this one do not touch the same lines; a real
+            # conflict fails the step rather than overwriting either side.
+            GIT_ASKPASS="$askpass" git fetch --no-tags origin \
+              "refs/heads/${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+            GIT_ASKPASS="$askpass" git rebase FETCH_HEAD
             GIT_ASKPASS="$askpass" git push \
               "https://x-access-token@github.com/${GITHUB_REPOSITORY}.git" \
               "HEAD:refs/heads/${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"

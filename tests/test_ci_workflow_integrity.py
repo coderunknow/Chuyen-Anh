@@ -924,6 +924,30 @@ class EvidenceJobTests(unittest.TestCase):
         self.assertIn('echo "pushed=true" >> "$GITHUB_OUTPUT"', rebind["script"],
                       "the push step must report that it pushed, or the dispatch can never fire")
 
+    def test_the_remeasure_pushes_onto_the_current_tip(self) -> None:
+        """A measurement takes twenty minutes; the branch does not wait for it.
+
+        `actions/checkout` pins the ref the run started from, so a commit made while the
+        job was measuring leaves the checkout behind the branch tip and `git push` rejects
+        the re-bound evidence as non-fast-forward — the freshness step then stays red on an
+        artifact the job had just regenerated correctly. The step must fetch the branch and
+        replay its commit onto that tip before pushing, and the replay must come after the
+        commit (there is nothing to replay before it) and before the push.
+        """
+        rebind = self.step("Commit the re-measured artifacts")
+        script = rebind["script"]
+        commit = script.index('git commit -m "chore: re-measure evidence artifacts')
+        fetch = script.index("git fetch --no-tags origin")
+        rebase = script.index("git rebase FETCH_HEAD")
+        push = script.index("git push")
+        self.assertLess(commit, fetch, "the branch must be fetched after the commit exists")
+        self.assertLess(fetch, rebase, "rebase without a fetch replays onto a stale tip")
+        self.assertLess(rebase, push, "pushing before the replay is the rejection this fixes")
+        self.assertIn("refs/heads/${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}", script,
+                      "the fetch must target the branch that was pushed to, not a local name")
+        self.assertIn('GIT_ASKPASS="$askpass" git fetch', script,
+                      "with persist-credentials disabled the fetch needs the same helper the push uses")
+
     def test_the_manifest_is_proven_green_after_the_rebind(self) -> None:
         """`--write` alone proves nothing: the same job must re-run `--check`."""
         writers = [step for step in self.steps() if "evidence_manifest.py --write" in step["script"]]
