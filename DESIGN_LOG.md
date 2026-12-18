@@ -3685,3 +3685,44 @@ continuation instruction, not a product request, so nothing below is attributed 
    session, so no conformance is claimed. Phase A and Phase C exits remain unclaimed, `DEPLOY_HOLD` still
    names `v1.0.0`, and no tag, GitHub Release or stable cutover was created. The one number that will move
    after this entry is the evidence manifest, which is re-bound by the re-measure rather than by hand.
+
+## 2026-12-18 (later) — proving the static innerHTML slots from the code, and the scanner that hung while reading them
+
+1. **What was decided.** A11's remaining gap was the one the phase report had been honest about: the 16
+   static-reasoned `innerHTML` sites were justified by reading, and "the code-level checks that would prove
+   each invariant are not yet written". This entry writes them. `scripts/sec01_invariants.mjs` re-reads the
+   shipped source, takes each static site's recorded interpolation list, keeps only the outermost slots (a
+   nested slot cannot be safer or more dangerous than the expression containing it) and proves each one:
+   literal, number, an escaper, `translateUiText` over copy the application wrote, or a helper proved
+   recursively from its own body with *this* call's arguments bound across the call boundary.
+
+2. **What changed.** 339 outermost slots across the 18 static sites: **280 proved** — 36 number, 155
+   literal, 36 escaped, 51 helper, 2 fixed copy — and **41 frozen in `EXCEPTIONS`**, each with the reason the
+   classifier could not prove it. The exceptions are the honest residue: parameters whose callers are not all
+   visible, and runtime object handles (`data.vocabulary`, `previousPaper`, `rendered.html`, `question`) that a
+   static proof cannot reach. They are a reviewable artefact, not a generated one: `tests/sec01-invariants.test.mjs`
+   fails when a slot is neither proved nor excepted, when an excepted slot no longer occurs in shipped source,
+   and when the list grows past 45 entries, so adding one is a code change that has to be reviewed.
+
+3. **The bug the work surfaced.** `scripts/sec01_interpolations.mjs` skipped strings with
+   `while (src[j] !== c) { … }` and no end bound. `escapeHtml` contains
+   `replace(/[&<>"']/g, …)`; the scanner met the `'` inside that regular expression, never found a closing
+   quote, and spun forever — the audit hung on the first file that used it. The skip is now bounded, `/* … */`
+   without a closer no longer rewinds the scan to offset 0, and regular-expression literals are skipped so a
+   quote inside one is not read as a string. This is a fix to the *tooling*, not to shipped application code.
+
+4. **What was verified.** `node --test` on the CI static-checks list: **1235 tests, 1230 pass, 5 skipped,
+   0 fail** (the new suite contributes 6). `tests/sec01-static-interpolations.test.mjs` and
+   `tests/sec01-html-escaping.test.js` still pass 20/20, so the register's exact-list contract is unchanged.
+   Python `unittest discover`: 498 OK. Mutation matrix `scripts/mutation_critical_paths.mjs`: 34/34 killed.
+   `evidence_manifest.py --check`: 0 failures, 0 unbound. `evidence-prose-consistency`: 10/10. The readiness
+   checklist's Node row now names `sec01-invariants.test.mjs` (`6`) and totals 1339 declared, which is what
+   `tests/test_ci_gate_coverage.py` checks; `tests.test_ci_gate_coverage` 11/11 OK. The new suite is wired into
+   `.github/workflows/ci.yml` next to the other SEC-01 suites.
+
+5. **What is deliberately not claimed.** This does not close A11 by itself: 41 of 339 slots are *excepted*,
+   not proved, and the exception reasons say what the classifier could not derive rather than asserting
+   safety. Their safety still rests on the register's reviewed classification, the exact-list test and the
+   runtime hostile-input suites. No browser suite was run in this session (no local Playwright), so the
+   browser matrix result still comes from CI. Phase A exit remains unclaimed; A3, A4, A5 and the manual
+   keyboard/screen-reader layers are untouched by this entry.

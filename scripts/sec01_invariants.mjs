@@ -1,0 +1,1098 @@
+#!/usr/bin/env node
+// SEC-01 code-level invariant for the static-reasoned `innerHTML` sites.
+//
+// The register (docs/phase-a/sec01-innerhtml-register.json) records, per site, the
+// reviewed list of `${…}` expressions that reach the markup, and the test in
+// tests/sec01-static-interpolations.test.mjs fails when the shipped source no longer
+// matches that list. That comparison answers "did the list change?" — it does not
+// answer "is what is in the list safe?".
+//
+// This module answers the second question from the code itself. Every interpolation
+// of every static-reasoned site has to be *proved* into one of a small set of safe
+// shapes:
+//
+//   number    numeric literal, arithmetic over proved numbers, `.length`/`.size`,
+//             a `Math.*` call, or an identifier bound to a proved number;
+//   literal   a string/boolean/null literal with no `${…}` inside, or a conditional
+//             or concatenation whose parts are all proved;
+//   escaped   a call to an escaper (`escapeHtml`, `esc`) — the escapers themselves;
+//   trusted   a call to a helper whose *own* body proves the same way, recursively,
+//             so a helper cannot become a hole by being called from a static site;
+//   fixed     `translateUiText`, whose result comes from a fixed translation table
+//             keyed by copy the application itself wrote;
+//   reviewed  an expression listed in REVIEWED with a written reason. This is the
+//             only escape hatch, it is enumerable, and the test asserts it stays small.
+//
+// Anything else is unproven and fails the test, so a new expression cannot ship in a
+// static site merely because somebody recorded it.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { functionBody, scanTemplate, inventory, REGISTER } from './sec01_interpolations.mjs';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// The two escapers. Everything else has to prove itself.
+export const ESCAPERS = new Map([
+  ['escapeHtml', 'core/state-and-storage.js escapeHtml(): the repository’s one HTML escaper'],
+  ['esc', 'alias of escapeHtml'],
+]);
+
+// `translateUiText(text, language)` looks `text` up in a fixed table the application
+// writes and returns the table's copy, falling back to `text` itself. Every call in a
+// static site passes copy the application authored, so the result is fixed copy.
+export const FIXED_TEXT = new Set(['translateUiText']);
+
+// Leaf property names that are numbers by construction in this application.
+export const NUMERIC_PROPS = new Set([
+  'size', 'length', 'count', 'total', 'correct', 'wrong', 'due', 'weak', 'new',
+  'mastered', 'accuracy', 'current', 'best', 'xp', 'unanswered',
+  'practiceCorrect', 'practiceWrong', 'practiceTotal', 'practiceDurationSeconds',
+  'consolidationCorrect', 'consolidationWrong', 'consolidationTotal',
+  'dropped', 'xpGained', 'xpTotal', 'duration', 'minutes', 'seconds',
+  'matched', 'onDevice', 'remote', 'voices', 'eligible', 'phraseCount', 'wordCount',
+  'completedTurns', 'turnSeq', 'queued', 'affected', 'touched', 'streakCurrent',
+  'eligibleFavorites', 'availableExamModes', 'availablePracticeModes',
+  'sessionSize', 'dailyGoalMinutes', 'streakDays', 'level', 'totalXp', 'levelXp',
+  'reviewed', 'skipped', 'added', 'removed', 'diff', 'rows', 'items', 'entries',
+  'index', 'ordinal', 'rank', 'stars', 'steps', 'turns', 'cards', 'pairs',
+  'year', 'month', 'day', 'denominator', 'numerator', 'number', 'scorableCount',
+  'suggested', 'itemCount', 'HIGH', 'MEDIUM', 'LOW', 'VERY_LOW', 'asked', 'answered',
+]);
+
+// Expressions that are safe for a reason the classifier cannot derive. Every entry
+// carries the reason; the test asserts the list stays small and that each expression
+// is still present in the source, so a stale exception cannot outlive its case.
+export const REVIEWED = new Map([
+  ['summary.html', 'pre-built breakdown markup assembled by session-results from rows it builds itself with escapeHtml()'],
+  ['data.studyPanel.configEffectiveMarkup()', 'returns the effective-study-config sentence built by study-config-view from fixed copy'],
+  ['data.studyPanel.studyConfigMarkup({ prefix: \'priority\' })', 'returns a fixed <div id> hook; no text of its own'],
+  ['data.studyPanel.scopeChipsMarkup({ id: \'learn-scope\' })', 'returns fixed chip markup built from STUDY_GROUP_LABELS through escapeHtml()'],
+  ['data.studyPanel.scopeHelpText()', 'returns fixed copy chosen by translateUiText()'],
+  ['exerciseAvailabilityMarkup(pool)', 'returns markup built by study-config-view from counted numbers and fixed labels'],
+  ['cefrChipMarkup({ prefix })', 'returns a fixed chip shell built from fixed copy'],
+  ['sessionCard', 'builds a session tile from copy the application authored; its text arguments are literals or proved numbers'],
+  ['unansweredLabel(summary)', 'returns fixed copy chosen from a boolean'],
+]);
+
+// Built-ins whose result kind is known without reading their source.
+const BUILTIN_NUMBER = new Set(['Number', 'parseInt', 'parseFloat']);
+const BUILTIN_TEXT = new Set(['String']);
+
+// A binding whose value was proved in the caller's context: the token carries the
+// proved kind across the call boundary, where the original expression cannot be
+// resolved (it names the caller's variables, not the helper's).
+const KIND_TOKEN = '\u0001kind:';
+
+// ---------------------------------------------------------------- expressions
+
+function skipString(src, i) {
+  const quote = src[i];
+  i += 1;
+  while (i < src.length && src[i] !== quote) { if (src[i] === '\\') i += 1; i += 1; }
+  return i + 1;
+}
+
+/** Split on the right-most top-level operator from `ops`. */
+export function splitTopOps(src, ops) {
+  let depth = 0;
+  let index = -1;
+  let op = '';
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "'" || c === '"') { i = skipString(src, i); continue; }
+    if (c === '`') { i = scanTemplate(src, i).end + 1; continue; }
+    if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i += 1; continue; }
+    if (c === '/' && src[i + 1] === '*') {
+      const close = src.indexOf('*/', i + 2);
+      if (close < 0) break;
+      i = close + 2;
+      continue;
+    }
+    if (c === '(' || c === '[' || c === '{') depth += 1;
+    else if (c === ')' || c === ']' || c === '}') depth -= 1;
+    else if (depth === 0) {
+      const hit = ops.find(o => src.startsWith(o, i));
+      if (hit) {
+        let back = i - 1;
+        while (back >= 0 && /\s/.test(src[back])) back -= 1;
+        const prev = back >= 0 ? src[back] : '';
+        // An operand immediately before the operator: this rejects a unary `-`/`+`
+        // at the start of an expression while accepting `a || b` and `a + b`.
+        if (/[A-Za-z0-9_$)\]"'`]/.test(prev)) { index = i; op = hit; }
+      }
+    }
+    i += 1;
+  }
+  if (index < 0) return null;
+  return { left: src.slice(0, index), op, right: src.slice(index + op.length) };
+}
+
+function findTernary(src) {
+  let depth = 0;
+  let q = -1;
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "'" || c === '"') { i = skipString(src, i); continue; }
+    if (c === '`') { i = scanTemplate(src, i).end + 1; continue; }
+    if (c === '(' || c === '[' || c === '{') depth += 1;
+    else if (c === ')' || c === ']' || c === '}') depth -= 1;
+    else if (depth === 0 && c === '?' && src[i + 1] !== '?' && src[i + 1] !== '.') { q = i; break; }
+    i += 1;
+  }
+  if (q < 0) return null;
+  let depth2 = 0;
+  let j = q + 1;
+  while (j < src.length) {
+    const c = src[j];
+    if (c === "'" || c === '"') { j = skipString(src, j); continue; }
+    if (c === '`') { j = scanTemplate(src, j).end + 1; continue; }
+    if (c === '(' || c === '[' || c === '{') depth2 += 1;
+    else if (c === ')' || c === ']' || c === '}') depth2 -= 1;
+    else if (depth2 === 0 && c === ':' && src[j - 1] !== ':' && src[j + 1] !== ':') {
+      return { test: src.slice(0, q), yes: src.slice(q + 1, j), no: src.slice(j + 1) };
+    }
+    j += 1;
+  }
+  return null;
+}
+
+const NUMERIC_LITERAL = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
+const BOOL_NULL = /^(true|false|null|undefined)$/;
+
+function isStringLiteral(src) {
+  const t = src.trim();
+  if (!(t.startsWith("'") || t.startsWith('"'))) return false;
+  const quote = t[0];
+  let i = 1;
+  while (i < t.length) {
+    if (t[i] === '\\') { i += 2; continue; }
+    if (t[i] === quote) return i === t.length - 1 && !t.slice(1, -1).includes('${');
+    i += 1;
+  }
+  return false;
+}
+
+function splitArgs(src) {
+  const out = [];
+  let depth = 0;
+  let start = 0;
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "'" || c === '"') { i = skipString(src, i); continue; }
+    if (c === '`') { i = scanTemplate(src, i).end + 1; continue; }
+    if (c === '(' || c === '[' || c === '{') depth += 1;
+    else if (c === ')' || c === ']' || c === '}') depth -= 1;
+    else if (c === ',' && depth === 0) { out.push(src.slice(start, i)); start = i + 1; }
+    i += 1;
+  }
+  if (src.slice(start).trim()) out.push(src.slice(start));
+  return out;
+}
+
+/** Top-level statement initialiser after `const NAME = `, terminated by `;` or EOL at depth 0. */
+function readInitialiser(src, from) {
+  let depth = 0;
+  let i = from;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "'" || c === '"') { i = skipString(src, i); continue; }
+    if (c === '`') { i = scanTemplate(src, i).end + 1; continue; }
+    if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i += 1; continue; }
+    if (c === '(' || c === '[' || c === '{') depth += 1;
+    else if (c === ')' || c === ']' || c === '}') { depth -= 1; if (depth < 0) return src.slice(from, i); }
+    else if (depth === 0 && c === ';') return src.slice(from, i);
+    else if (depth === 0 && c === '\n') {
+      // a statement that never closed on one line: stop, but only if the next line
+      // does not continue the expression
+      const rest = src.slice(i + 1);
+      if (/^\s*[\w$.[\](,`+\-*/?:&|]/.test(rest) && !/^\s*(const|let|var|function|return|if|for|while|class|export|import)\b/.test(rest)) {
+        // continues; keep going
+      } else {
+        return src.slice(from, i);
+      }
+    }
+    i += 1;
+  }
+  return src.slice(from);
+}
+
+// ------------------------------------------------------------- local bindings
+
+/** `const|let|var NAME = <expr>` initialisers, arrow/function params, for/catch vars. */
+export function localBindings(src) {
+  const map = new Map();
+  for (const m of src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*/g)) {
+    if (map.has(m[1])) continue;
+    map.set(m[1], readInitialiser(src, m.index + m[0].length).trim());
+  }
+  for (const m of src.matchAll(/\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(([^)]*)\)/g)) {
+    for (const raw of splitArgs(m[2] || '')) {
+      const name = raw.trim().replace(/=.*$/, '').replace(/^\.\.\./, '').trim();
+      if (/^[A-Za-z_$][\w$]*$/.test(name) && !map.has(name)) map.set(name, '<param>');
+    }
+  }
+  for (const m of src.matchAll(/([A-Za-z_$][\w$]*)\s*=>/g)) {
+    if (!map.has(m[1])) map.set(m[1], '<param>');
+  }
+  for (const m of src.matchAll(/\(\s*([^()]*?)\s*\)\s*(?:async\s*)?=>/g)) {
+    for (const raw of splitArgs(m[1] || '')) {
+      const name = raw.trim().replace(/=.*$/, '').replace(/^\.\.\./, '').trim();
+      if (/^[A-Za-z_$][\w$]*$/.test(name) && !map.has(name)) map.set(name, '<param>');
+    }
+  }
+  for (const m of src.matchAll(/for\s*\(\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) {
+    if (!map.has(m[1])) map.set(m[1], '<for>');
+  }
+  for (const m of src.matchAll(/catch\s*\(\s*([A-Za-z_$][\w$]*)/g)) {
+    if (!map.has(m[1])) map.set(m[1], '<caught>');
+  }
+  return map;
+}
+
+/** Where a parameter comes from: the receiver of the nearest `.map(` / `.filter(` … */
+export function paramSource(name, src) {
+  const patterns = [
+    new RegExp(`\\b${name}\\s*=>`),
+    new RegExp(`\\(\\s*(?:[^()]*,\\s*)?${name}\\s*(?:,|=[^,]*)?\\s*\\)\\s*=>`),
+  ];
+  for (const re of patterns) {
+    const at = src.search(re);
+    if (at < 0) continue;
+    const head = src.slice(0, at);
+    const m = /(\.[A-Za-z_$][\w$]*)\s*\(([^()]*)$/.exec(head);
+    if (m && /^\.(map|filter|flatMap|forEach|some|every|find|reduce|reduceRight|sort|keys|values|entries|concat|slice)$/.test(m[1])) {
+      const before = head.slice(0, head.length - m[0].length);
+      const recv = /([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*|\s*\[[^\]]+\])*)\s*$/.exec(before);
+      if (recv) return { receiver: recv[1].replace(/\s+/g, ''), method: m[1].slice(1) };
+    }
+  }
+  return null;
+}
+
+// ------------------------------------------------- cross-module function index
+
+let FUNCTION_INDEX = null;
+function functionIndex() {
+  if (FUNCTION_INDEX) return FUNCTION_INDEX;
+  FUNCTION_INDEX = new Map();
+  const roots = [path.join(ROOT, 'src/app')];
+  const walk = dir => {
+    for (const name of readdirSync(dir)) {
+      const full = path.join(dir, name);
+      if (statSync(full).isDirectory()) { walk(full); continue; }
+      if (!full.endsWith('.js')) continue;
+      const text = readFileSync(full, 'utf8');
+      for (const m of text.matchAll(/export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g)) {
+        const body = functionBody(text, m[1]);
+        if (body !== null) FUNCTION_INDEX.set(m[1], { body, text, file: path.relative(ROOT, full), signature: signatureOf(text, m[1]) });
+      }
+    }
+  };
+  roots.forEach(walk);
+  return FUNCTION_INDEX;
+}
+
+/** Local (same-file) function bodies, for helpers declared inside `createApp`. */
+function localFunctions(src) {
+  const out = new Map();
+  for (const m of src.matchAll(/(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g)) {
+    const body = functionBody(src, m[1]);
+    if (body !== null) out.set(m[1], { body, text: src, file: null, signature: signatureOf(src, m[1]) });
+  }
+  return out;
+}
+
+/** The parameter list of `function name(...)`, or '' when it cannot be found. */
+function signatureOf(text, name) {
+  const at = text.search(new RegExp('function\\s+' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\('));
+  if (at < 0) return '';
+  const open = text.indexOf('(', at);
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    if (text[i] === '(') depth += 1;
+    else if (text[i] === ')') { depth -= 1; if (depth === 0) return text.slice(open + 1, i); }
+  }
+  return '';
+}
+
+// ------------------------------------------------------------------ the proof
+
+const STRING_METHODS = new Set([
+  'trim', 'toLowerCase', 'toUpperCase', 'replace', 'replaceAll', 'slice', 'substring',
+  'substr', 'split', 'padStart', 'padEnd', 'concat', 'normalize', 'toString',
+  'charAt', 'at', 'startsWith', 'endsWith', 'includes', 'indexOf', 'localeCompare',
+]);
+const ARRAY_METHODS = new Set([
+  'map', 'filter', 'flatMap', 'slice', 'concat', 'reverse', 'flat', 'sort', 'at',
+]);
+const PREDICATES = new Set([
+  'includes', 'some', 'every', 'startsWith', 'endsWith', 'has', 'find', 'findIndex',
+  'test', 'match', 'isNaN', 'isFinite', 'isArray', 'hasOwnProperty',
+]);
+const REDUCERS = new Set(['join', 'reduce', 'reduceRight', 'toString']);
+
+/**
+ * Classify one interpolation expression.
+ * @returns {{kind: string, why: string, element?: object}}
+ */
+export function classify(expr, ctx, depth = 0) {
+  const src = String(expr).trim();
+  if (!src) return { kind: 'literal', why: 'empty' };
+  if (depth > 16) return { kind: 'unproven', why: 'recursion limit' };
+  if (ctx.cache && ctx.cache.has(src)) return ctx.cache.get(src);
+  const verdict = classifyUncached(src, ctx, depth);
+  if (ctx.cache) ctx.cache.set(src, verdict);
+  return verdict;
+}
+
+function classifyUncached(src, ctx, depth) {
+  try {
+    return classifyInner(src, ctx, depth);
+  } catch (error) {
+    return { kind: 'unproven', why: `scanner could not read the expression (${error.message})` };
+  }
+}
+
+function classifyInner(src, ctx, depth) {
+
+  if (src.startsWith(KIND_TOKEN)) return { kind: src.slice(KIND_TOKEN.length), why: 'proved in the caller and carried across the call' };
+  if (NUMERIC_LITERAL.test(src)) return { kind: 'number', why: 'numeric literal' };
+  if (BOOL_NULL.test(src)) return { kind: 'literal', why: 'boolean/null literal' };
+  if (isStringLiteral(src)) return { kind: 'literal', why: 'string literal' };
+
+  const tern = findTernary(src);
+  if (tern) {
+    const yes = classify(tern.yes, ctx, depth + 1);
+    const no = classify(tern.no, ctx, depth + 1);
+    if (yes.kind === 'unproven') return { kind: 'unproven', why: `conditional “yes” branch: ${yes.why}` };
+    if (no.kind === 'unproven') return { kind: 'unproven', why: `conditional “no” branch: ${no.why}` };
+    if (yes.kind === 'number' && no.kind === 'number') return { kind: 'number', why: 'conditional over numbers' };
+    return { kind: 'literal', uniform: yes.uniform && no.uniform, why: `conditional over proved ${yes.kind}/${no.kind} parts` };
+  }
+
+  for (const ops of [['==='], ['!=='], ['=='], ['!='], ['<='], ['>='], ['<'], ['>'],
+    ['||'], ['&&'], ['??'], ['*'], ['/'], ['%'], ['-'], ['+']]) {
+    const parts = splitTopOps(src, ops);
+    if (!parts) continue;
+    const left = classify(parts.left, ctx, depth + 1);
+    const right = classify(parts.right, ctx, depth + 1);
+    if (left.kind === 'unproven') return { kind: 'unproven', why: `left of “${parts.op}”: ${left.why}` };
+    if (right.kind === 'unproven') return { kind: 'unproven', why: `right of “${parts.op}”: ${right.why}` };
+    if (['===', '!==', '==', '!=', '<=', '>=', '<', '>'].includes(parts.op)) {
+      if (left.kind === 'unproven' || right.kind === 'unproven') {
+        return { kind: 'unproven', why: `comparison over ${left.kind} and ${right.kind}` };
+      }
+      return { kind: 'literal', why: 'comparison of proved values' };
+    }
+    if (parts.op === '+' || parts.op === '||' || parts.op === '&&' || parts.op === '??') {
+      const kind = (left.kind === 'number' && right.kind === 'number') ? 'number'
+        : (left.kind === 'literal' && right.kind === 'literal') ? 'literal' : 'unproven';
+      if (kind === 'unproven') return { kind, why: `“${parts.op}” of ${left.kind} and ${right.kind}` };
+      return { kind, uniform: left.uniform && right.uniform, why: `${parts.op === '+' ? 'concatenation' : 'coalesce'} of proved ${kind}` };
+    }
+    if (left.kind === 'number' && right.kind === 'number') return { kind: 'number', why: 'arithmetic over numbers' };
+    return { kind: 'unproven', why: `arithmetic over ${left.kind} and ${right.kind}` };
+  }
+
+  if (src.startsWith('`')) {
+    const out = [];
+    scanTemplate(src, 0, out);
+    for (const inner of out) {
+      const r = classify(inner, ctx, depth + 1);
+      if (r.kind === 'unproven') return { kind: 'unproven', why: `template: ${r.why}` };
+      if (r.kind === 'array') return { kind: 'unproven', why: 'template interpolates an array' };
+    }
+    return { kind: 'literal', why: 'template of proved parts' };
+  }
+
+  // method call: RECEIVER.method(args)
+  const meth = matchMethod(src);
+  if (meth) {
+    const { receiver, method, args } = meth;
+    const recv = classify(receiver, ctx, depth + 1);
+    if (recv.kind === 'unproven' && /^[A-Za-z_$][\w$]*$/.test(receiver)) {
+      // `data.foo()` style: not a method on a proved value — treat it as a call.
+      const leaf = `${receiver}.${method}`;
+      const fn = ctx.lookupFunction(method);
+      if (fn) return proveHelper(fn, method, args, ctx, depth);
+    }
+    if (receiver === 'Math') return { kind: 'number', why: `Math.${method}() returns a number` };
+    if (receiver === 'Object') {
+      const first = classify(args[0] || '', ctx, depth + 1);
+      if (method === 'freeze' || method === 'seal') return first;
+      if (method === 'keys' || method === 'values' || method === 'entries') {
+        return { kind: 'array', element: { kind: 'literal', why: `Object.${method}()` }, why: `Object.${method}()` };
+      }
+      return { kind: 'unproven', why: `Object.${method}() is not in the safe table` };
+    }
+    if (recv.kind === 'unproven') return { kind: 'unproven', why: `receiver of .${method}(): ${recv.why}` };
+    if (method === 'length' || method === 'size') return { kind: 'number', why: 'length/size' };
+    if (STRING_METHODS.has(method)) {
+      if (PREDICATES.has(method)) return { kind: 'literal', why: `.${method}() returns a boolean` };
+      return { kind: 'literal', why: `.${method}() over a proved ${recv.kind} returns text` };
+    }
+    if (ARRAY_METHODS.has(method)) {
+      const element = method === 'map' || method === 'flatMap' ? arrowResult(args[0], ctx, depth) : recv.element || recv;
+      return { kind: 'array', element, why: `.${method}() over a proved array` };
+    }
+    if (PREDICATES.has(method)) return { kind: 'literal', why: `.${method}() returns a boolean` };
+    if (REDUCERS.has(method)) {
+      if (method === 'join') return { kind: 'literal', why: '.join() over a proved array' };
+      const r = arrowResult(args[0], ctx, depth);
+      return r.kind === 'unproven' ? r : { kind: r.kind, why: `.reduce() accumulator` };
+    }
+    if (method === 'toFixed' || method === 'padStart') return { kind: 'literal', why: `.${method}() returns text` };
+    return { kind: 'unproven', why: `method .${method}() is not in the safe table` };
+  }
+
+  // plain call
+  const call = matchCall(src);
+  if (call) {
+    const { callee, args } = call;
+    const leaf = callee.split('.').pop().trim();
+    if (callee.startsWith('Math.')) return { kind: 'number', why: `Math.${leaf}() returns a number` };
+    if (ESCAPERS.has(leaf)) {
+      if (args.length !== 1) return { kind: 'unproven', why: `${leaf}() called with ${args.length} arguments` };
+      return { kind: 'escaped', why: `${leaf}() — ${ESCAPERS.get(leaf)}` };
+    }
+    if (FIXED_TEXT.has(leaf)) {
+      const first = classify(args[0] || '', ctx, depth + 1);
+      if (first.kind === 'unproven') return { kind: 'unproven', why: `translateUiText() argument: ${first.why}` };
+      if (first.kind === 'array') return { kind: 'unproven', why: 'translateUiText() argument is an array' };
+      return { kind: 'fixed', why: 'translateUiText() over fixed application copy' };
+    }
+    if (BUILTIN_TEXT.has(leaf)) {
+      const first = classify(args[0] || '', ctx, depth + 1);
+      if (first.kind === 'unproven') return { kind: 'unproven', why: `String(): ${first.why}` };
+      if (first.kind === 'array') return { kind: 'unproven', why: 'String() of an array' };
+      return { kind: 'literal', why: 'String() over a proved value' };
+    }
+    if (BUILTIN_NUMBER.has(leaf)) {
+      const first = classify(args[0] || '', ctx, depth + 1);
+      if (first.kind === 'unproven') return { kind: 'unproven', why: `${leaf}(): ${first.why}` };
+      return { kind: 'number', why: `${leaf}() over a proved value` };
+    }
+    if (callee.startsWith('Object.')) {
+      const first = classify(args[0] || '', ctx, depth + 1);
+      if (leaf === 'freeze' || leaf === 'seal') return first;
+      if (leaf === 'keys' || leaf === 'values' || leaf === 'entries') {
+        return { kind: 'array', element: { kind: 'literal', why: `Object.${leaf}() of a proved value` }, why: `Object.${leaf}()` };
+      }
+      return { kind: 'unproven', why: `Object.${leaf}() is not in the safe table` };
+    }
+    const fn = ctx.lookupFunction(leaf);
+    if (fn) return proveHelper(fn, leaf, args, ctx, depth);
+    const local = ctx.bindings.get(leaf);
+    if (local && (/=>/.test(local) || /^function\b/.test(local))) {
+      const proved = proveLocalCallable(local, leaf, args, ctx, depth);
+      if (proved) return proved;
+    }
+    return { kind: 'unproven', why: `call to ${callee}() is not proved` };
+  }
+
+  // member access without a call. A trailing `[...]` is split off first: splitting the
+  // path on `.` would break `a.items[a.index]`, whose index contains a dot.
+  const tail = /\[([^\]]*)\]$/.exec(src);
+  if (tail && /^[A-Za-z_$][\w$]/.test(src)) {
+    const head = src.slice(0, tail.index).trim();
+    if (/^[A-Za-z_$][\w$]*(\s*\.\s*[A-Za-z_$][\w$]*|\s*\[[^\]]+\])*$/.test(head)) {
+      const baseVal = classify(head, ctx, depth + 1);
+      const idxText = tail[1].trim();
+      if (baseVal.kind === 'array' && baseVal.element && baseVal.element.kind !== 'unproven') {
+        const idx = classify(idxText, ctx, depth + 1);
+        if (idx.kind !== 'unproven') return { kind: baseVal.element.kind, why: 'index into a proved array of proved elements' };
+      } else if (baseVal.kind === 'literal' && baseVal.uniform) {
+        const idx = classify(idxText, ctx, depth + 1);
+        if (idx.kind !== 'unproven') return { kind: 'literal', why: 'index into an object literal whose every value is a proved scalar' };
+      } else if (baseVal.kind === 'literal' && !baseVal.uniform) {
+        return { kind: 'unproven', why: `computed member ${src}: the base holds nested structures, an unknown key may select one of them` };
+      }
+      if (baseVal.kind === 'unproven') return { kind: 'unproven', why: `computed member ${src}: ${baseVal.why}` };
+      return { kind: 'unproven', why: `computed member ${src}: only a proved array of proved elements, or an object literal of scalars, may be indexed without knowing the key` };
+    }
+  }
+
+  // member access without a call
+  if (/^[A-Za-z_$][\w$]*((\s*[.?]\s*[A-Za-z_$][\w$]*)|\s*\.\s*[A-Za-z_$][\w$]*|\s*\[[^\]]+\])+$/.test(src.replace(/\?\./g, '.'))) {
+    const parts = src.replace(/\?\./g, '.').replace(/\s+/g, '').split('.');
+    const rawLeaf = parts[parts.length - 1];
+    const indexed = /\[.*\]$/.test(rawLeaf);
+    const leaf = rawLeaf.replace(/\[.*\]$/, '');
+    if (!indexed && NUMERIC_PROPS.has(leaf)) return { kind: 'number', why: `. ${leaf} is numeric by construction` };
+    if (indexed) {
+      const baseParts = parts.slice(0, -1);
+      const baseVal = classify(baseParts.join('.'), ctx, depth + 1);
+      const idxText = rawLeaf.slice(rawLeaf.indexOf('[') + 1, -1);
+      if (baseVal.kind === 'array' && baseVal.element && baseVal.element.kind !== 'unproven') {
+        const idx = classify(idxText, ctx, depth + 1);
+        if (idx.kind !== 'unproven') {
+          return { kind: baseVal.element.kind, why: 'index into a proved array of proved elements' };
+        }
+      }
+      if (baseVal.kind === 'literal' && baseVal.uniform) {
+        const idx = classify(idxText, ctx, depth + 1);
+        if (idx.kind !== 'unproven') {
+          return { kind: 'literal', why: 'index into an object literal whose every value is a proved scalar' };
+        }
+      }
+      return { kind: 'unproven', why: `computed member ${src}: only a proved array of proved elements, or an object literal of scalars, may be indexed without knowing the key` };
+    }
+    const base = parts[0];
+    const bound = ctx.bindings.get(base);
+    if (bound !== undefined && !/^<(param|for|caught)>$/.test(bound)) {
+      const r = classify(bound, ctx, depth + 1);
+      if (r.kind === 'unproven') return { kind: 'unproven', why: `member of ${base}: ${r.why}` };
+      return { kind: r.kind, uniform: r.uniform, element: r.element, why: `member of a proved ${base} (${r.kind})` };
+    }
+    return { kind: 'unproven', why: `member ${src} has a non-numeric leaf and no proved base` };
+  }
+
+  // identifier
+  if (/^[A-Za-z_$][\w$]*$/.test(src)) {
+    const bound = ctx.bindings.get(src);
+    if (bound === undefined) {
+      if (ctx.constants && ctx.constants.has(src)) {
+        const r = classify(ctx.constants.get(src), ctx, depth + 1);
+        if (r.kind !== 'unproven' && r.kind !== 'array') {
+          return { kind: r.kind, why: `module constant ${src} proves as ${r.kind}` };
+        }
+        if (r.kind === 'array') return { ...r, why: `module constant ${src} is an array` };
+      }
+      const fromCalls = ctx.inCallSiteProof ? null : proveParameterFromCallSites(src, ctx, depth);
+      if (fromCalls) return fromCalls;
+      if (ctx.allowlistedIdentifiers.has(src)) return { kind: 'trusted', why: `allow-listed identifier ${src}` };
+      return { kind: 'unproven', why: `identifier ${src} has no local binding` };
+    }
+    if (ctx.inCallSiteProof) {
+      // already inside a call-site proof: do not start another one
+    } else if (bound === '<param>') {
+      const source = paramSource(src, ctx.src);
+      if (source) {
+        const recv = classify(source.receiver, ctx, depth + 1);
+        if (recv.kind === 'array') return { ...recv.element, why: `parameter ${src} iterates a proved array (${recv.element.why})` };
+        if (recv.kind !== 'unproven') return { kind: 'trusted', why: `parameter ${src} comes from a proved ${recv.kind}` };
+      }
+      const fromCalls = ctx.inCallSiteProof ? null : proveParameterFromCallSites(src, ctx, depth);
+      if (fromCalls) return fromCalls;
+      if (ctx.allowlistedIdentifiers.has(src)) return { kind: 'trusted', why: `allow-listed identifier ${src}` };
+      return { kind: 'unproven', why: `identifier ${src} is a parameter with no proved source` };
+    }
+    if (bound === '<for>' || bound === '<caught>') {
+      if (ctx.allowlistedIdentifiers.has(src)) return { kind: 'trusted', why: `allow-listed identifier ${src}` };
+      return { kind: 'unproven', why: `identifier ${src} is a loop/catch variable` };
+    }
+    const r = classify(bound, ctx, depth + 1);
+    if (r.kind === 'unproven') return { kind: 'unproven', why: `binding ${src}: ${r.why}` };
+    if (r.kind === 'array') return { kind: 'unproven', why: `binding ${src} is an array (must be mapped/joined)` };
+    return { kind: r.kind, uniform: r.uniform, element: r.element, why: `binding ${src} proves as ${r.kind}` };
+  }
+
+  if (src.startsWith('(')) {
+    // A parenthesised expression: recurse on the inside only when the first `(` is
+    // closed by the final `)`.
+    let depth2 = 0;
+    let close = -1;
+    for (let i = 0; i < src.length; i += 1) {
+      const c = src[i];
+      if (c === "'" || c === '"') { i = skipString(src, i) - 1; continue; }
+      if (c === '`') { i = scanTemplate(src, i).end; continue; }
+      if (c === '(') depth2 += 1;
+      else if (c === ')') { depth2 -= 1; if (depth2 === 0) { close = i; break; } }
+    }
+    if (close === src.length - 1) return classify(src.slice(1, close), ctx, depth + 1);
+  }
+
+  if (src.startsWith('{') && src.endsWith('}')) {
+    const body = src.slice(1, -1).trim();
+    if (!body) return { kind: 'literal', uniform: true, why: 'empty object literal' };
+    let uniform = true;
+    for (const pair of splitArgs(body)) {
+      const colon = pair.indexOf(':');
+      if (colon < 0) continue;
+      const r = classify(pair.slice(colon + 1), ctx, depth + 1);
+      if (r.kind === 'unproven') return { kind: 'unproven', why: `object value: ${r.why}` };
+      if (r.kind !== 'literal' && r.kind !== 'number') uniform = false;
+    }
+    return {
+      kind: 'literal',
+      uniform,
+      why: uniform
+        ? 'object literal whose every value is a proved scalar'
+        : 'object literal holding nested structures: an unknown key may select one of them',
+    };
+  }
+
+  if (src.startsWith('[') && src.endsWith(']')) {
+    for (const item of splitArgs(src.slice(1, -1))) {
+      const r = classify(item, ctx, depth + 1);
+      if (r.kind === 'unproven') return { kind: 'unproven', why: `array element: ${r.why}` };
+      if (r.kind === 'array') return { kind: 'unproven', why: 'nested array' };
+    }
+    return { kind: 'array', element: { kind: 'literal', why: 'array literal of proved parts' }, why: 'array literal of proved parts' };
+  }
+
+  const arrow = /^(?:async\s*)?(?:\(([^)]*)\)|([A-Za-z_$][\w$]*))\s*=>\s*([\s\S]+)$/.exec(src);
+  if (arrow) {
+    const bodyCtx = { ...ctx, bindings: new Map(ctx.bindings) };
+    for (const raw of splitArgs(arrow[1] || arrow[2] || '')) {
+      const name = raw.trim().replace(/=.*$/, '').trim();
+      if (/^[A-Za-z_$][\w$]*$/.test(name)) bodyCtx.bindings.set(name, '<param>');
+    }
+    const r = classify(arrow[3], bodyCtx, depth + 1);
+    if (r.kind === 'unproven') return { kind: 'unproven', why: `arrow body: ${r.why}` };
+    return r;
+  }
+
+  return { kind: 'unproven', why: 'unrecognised expression shape' };
+}
+
+/**
+ * Bind a helper's parameters to the arguments of the call being proved, so a helper
+ * is checked against what this call actually passes rather than against an unknown.
+ * Parameters with a default fall back to that default; parameters this call does not
+ * supply and that have no default stay `<param>` and will fail if the body uses them.
+ */
+function bindParameters(innerCtx, fn, args, callerCtx, depth) {
+  const raw = (fn.signature || '').trim();
+  const head = /\(([^)]*)\)/.exec(raw);
+  const params = splitArgs(head ? head[1] : raw);
+  params.forEach((raw, i) => {
+    const text = raw.trim();
+    const eq = text.indexOf('=');
+    const name = (eq >= 0 ? text.slice(0, eq) : text).trim().replace(/^\.\.\./, '');
+    if (!/^[A-Za-z_$][\w$]*$/.test(name)) return;
+    if (i < args.length && args[i] !== undefined && args[i].trim()) {
+      const argText = args[i].trim();
+      const proved = classify(argText, callerCtx, depth + 1);
+      innerCtx.bindings.set(name, proved.kind === 'unproven' || proved.kind === 'array'
+        ? argText
+        : `${KIND_TOKEN}${proved.kind}`);
+      return;
+    }
+    if (text.startsWith('{')) {
+      const arg = (args[i] || '').trim();
+      const argObj = arg.startsWith('{') ? arg : null;
+      for (const key of text.matchAll(/([A-Za-z_$][\w$]*)\s*(?:=|,|^|$)/g)) {
+        const k = key[1];
+        if (argObj) {
+          const pair = new RegExp('(^|[,{])\\s*' + k + '\\s*:\\s*([^,}]+)').exec(argObj);
+          if (pair) { innerCtx.bindings.set(k, pair[2].trim()); continue; }
+        }
+        const dfltPair = new RegExp('(^|[,{])\\s*' + k + '\\s*=\\s*([^,}]+)').exec(text);
+        if (dfltPair) {
+          const r = classify(dfltPair[2].trim(), callerCtx, depth + 1);
+          if (r.kind !== 'unproven' && r.kind !== 'array') { innerCtx.bindings.set(k, `${KIND_TOKEN}${r.kind}`); continue; }
+        }
+        innerCtx.bindings.set(k, '<param>');
+      }
+      return;
+    }
+    if (eq >= 0) {
+      const dflt = text.slice(eq + 1).trim();
+      const r = classify(dflt, callerCtx, depth + 1);
+      if (r.kind !== 'unproven' && r.kind !== 'array') { innerCtx.bindings.set(name, `${KIND_TOKEN}${r.kind}`); return; }
+    }
+    innerCtx.bindings.set(name, '<param>');
+  });
+}
+
+/** Prove a helper by reading its own body with this call's arguments bound. */
+function proveHelper(fn, name, args, ctx, depth) {
+  const inner = [];
+  for (let k = 0; k < fn.body.length; k += 1) if (fn.body[k] === '`') k = scanTemplate(fn.body, k, inner).end;
+  const innerCtx = { ...ctx, src: fn.text, bindings: localBindings(fn.body), cache: new Map() };
+  for (const [k, v] of localBindings(fn.text)) if (!innerCtx.bindings.has(k)) innerCtx.bindings.set(k, v);
+  bindParameters(innerCtx, fn, args, ctx, depth);
+  for (const e of inner) {
+    const r = classify(e, innerCtx, depth + 1);
+    if (r.kind === 'unproven') return { kind: 'unproven', why: `helper ${name}(): ${r.why}` };
+    if (r.kind === 'array') return { kind: 'unproven', why: `helper ${name}(): interpolates an array` };
+  }
+  return { kind: 'trusted', why: `helper ${name}() (${fn.file || 'same file'}) proved from its own body` };
+}
+
+/**
+ * Prove a call to a value bound to a function expression in scope — the local
+ * `const L = (vi, en) => isEnglish() ? en : vi;` idiom, which is how several views
+ * pick copy. Its parameters are bound to this call's arguments, exactly as for a
+ * declared helper.
+ */
+function proveLocalCallable(binding, name, args, ctx, depth) {
+  const arrow = /^(?:async\s*)?(?:\(([^)]*)\)|([A-Za-z_$][\w$]*))\s*=>\s*([\s\S]+)$/.exec(binding.trim());
+  const fnDecl = /^(?:async\s+)?function\s*[\w$]*\s*\(([^)]*)\)\s*\{([\s\S]*)\}$/.exec(binding.trim());
+  let paramsText = '';
+  let body = '';
+  if (arrow) { paramsText = arrow[1] || arrow[2] || ''; body = arrow[3]; }
+  else if (fnDecl) { paramsText = fnDecl[1]; body = fnDecl[2]; }
+  else return null;
+  const innerCtx = { ...ctx, bindings: new Map(ctx.bindings), cache: new Map() };
+  splitArgs(paramsText).forEach((raw, i) => {
+    const t = raw.trim().replace(/^\.\.\./, '');
+    const eq = t.indexOf('=');
+    const nm = (eq >= 0 ? t.slice(0, eq) : t).trim();
+    if (!/^[A-Za-z_$][\w$]*$/.test(nm)) return;
+    if (i < args.length && args[i] && args[i].trim()) {
+      const proved = classify(args[i].trim(), ctx, depth + 1);
+      innerCtx.bindings.set(nm, proved.kind === 'unproven' || proved.kind === 'array' ? args[i].trim() : `${KIND_TOKEN}${proved.kind}`);
+      return;
+    }
+    if (eq >= 0) {
+      const r = classify(t.slice(eq + 1).trim(), ctx, depth + 1);
+      innerCtx.bindings.set(nm, r.kind === 'unproven' || r.kind === 'array' ? t.slice(eq + 1).trim() : `${KIND_TOKEN}${r.kind}`);
+      return;
+    }
+    innerCtx.bindings.set(nm, '<param>');
+  });
+  const inner = [];
+  for (let k = 0; k < body.length; k += 1) if (body[k] === '`') k = scanTemplate(body, k, inner).end;
+  const targets = inner.length ? inner : [body];
+  for (const e of targets) {
+    const r = classify(e, innerCtx, depth + 1);
+    if (r.kind === 'unproven') return { kind: 'unproven', why: `local helper ${name}(): ${r.why}` };
+    if (r.kind === 'array') return { kind: 'unproven', why: `local helper ${name}(): yields an array` };
+  }
+  return { kind: targets.length > 1 ? 'trusted' : (classify(body, innerCtx, depth + 1).kind), why: `local helper ${name}() proved from its own body` };
+}
+
+/**
+ * Prove a name that is a parameter of a function in this file by classifying the
+ * argument every call site of that function passes for the same position. Every call
+ * site must prove: one unproved caller means the value reaching the template is not
+ * known to be safe.
+ */
+const CALL_SITE_PROOFS = new Map();
+function proveParameterFromCallSites(name, ctx, depth) {
+  const key = `${ctx.file}:${name}`;
+  if (CALL_SITE_PROOFS.has(key)) return CALL_SITE_PROOFS.get(key);
+  const verdict = proveParameterFromCallSitesUncached(name, ctx, depth);
+  CALL_SITE_PROOFS.set(key, verdict);
+  return verdict;
+}
+
+function proveParameterFromCallSitesUncached(name, ctx, depth) {
+  // find every declaration in this file whose parameter list contains `name`
+  const decls = [...ctx.src.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)/g)];
+  for (const d of decls) {
+    const params = splitArgs(d[2] || '');
+    const index = params.findIndex(raw => {
+      const t = raw.trim().replace(/^\.\.\./, '');
+      const eq = t.indexOf('=');
+      return (eq >= 0 ? t.slice(0, eq) : t).trim() === name;
+    });
+    if (index < 0) continue;
+    const fnName = d[1];
+    const seen = [];
+    for (const source of allSources()) {
+      for (const call of source.text.matchAll(new RegExp('(^|[^\\w$])' + fnName + '\\s*\\(', 'g'))) {
+        const open = source.text.indexOf('(', call.index + call[0].length - 1);
+        if (open < 0) continue;
+        let depth2 = 0;
+        let close = -1;
+        for (let i = open; i < source.text.length; i += 1) {
+          const c = source.text[i];
+          if (c === "'" || c === '"') { i = skipString(source.text, i) - 1; continue; }
+          if (c === '(') depth2 += 1;
+          else if (c === ')') { depth2 -= 1; if (depth2 === 0) { close = i; break; } }
+        }
+        if (close < 0) continue;
+        const args = splitArgs(source.text.slice(open + 1, close));
+        if (index >= args.length) continue;
+        const argText = args[index].trim();
+        if (!argText) continue;
+        const calleeCtx = { ...contextFor(source.file, source.text), inCallSiteProof: true };
+        const proved = classify(argText, calleeCtx, depth + 1);
+        seen.push({ argText, proved, file: source.file });
+      }
+    }
+    if (!seen.length) continue;
+    if (seen.some(v => v.proved.kind === 'unproven' || v.proved.kind === 'array')) continue;
+    const kinds = new Set(seen.map(v => v.proved.kind));
+    const kind = kinds.size === 1 ? [...kinds][0] : 'literal';
+    return { kind, why: `parameter of ${fnName}(): every call site passes a proved ${kind}` };
+  }
+  return null;
+}
+
+function arrowResult(expr, ctx, depth) {
+  if (!expr) return { kind: 'unproven', why: 'map callback has no body' };
+  return classify(expr, ctx, depth + 1);
+}
+
+function matchMethod(src) {
+  // RECEIVER.method(args) — locate the last top-level `.` that is followed by an
+  // identifier and a `(` closing the whole expression. Linear scan, no backtracking.
+  const end = src.lastIndexOf(')');
+  if (end !== src.length - 1) return null;
+  let depth = 0;
+  let lastDot = -1;
+  let open = -1;
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "'" || c === '"') { i = skipString(src, i); continue; }
+    if (c === '`') { i = scanTemplate(src, i).end + 1; continue; }
+    if (c === '(' || c === '[' || c === '{') {
+      depth += 1;
+      if (c === '(' && depth === 1) open = i;
+    } else if (c === ')' || c === ']' || c === '}') {
+      depth -= 1;
+      if (depth < 0) return null;
+    } else if (depth === 0 && c === '.') lastDot = i;
+    i += 1;
+  }
+  if (depth !== 0 || lastDot < 0 || open < 0 || lastDot > open) return null;
+  const method = src.slice(lastDot + 1, open).trim();
+  if (!/^[A-Za-z_$][\w$]*$/.test(method)) return null;
+  const receiver = src.slice(0, lastDot).trim();
+  if (!receiver) return null;
+  const inner = src.slice(open + 1, end);
+  const args = inner.trim() ? splitArgs(inner) : [];
+  return { receiver, method, args };
+}
+
+function matchCall(src) {
+  const m = /^([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*\(([\s\S]*)\)$/.exec(src);
+  if (!m) return null;
+  const open = src.indexOf('(', m[1].length - 1);
+  if (open < 0) return null;
+  let depth = 0;
+  let closesAt = -1;
+  for (let i = open; i < src.length; i += 1) {
+    const c = src[i];
+    if (c === "'" || c === '"') { i = skipString(src, i) - 1; continue; }
+    if (c === '`') { i = scanTemplate(src, i).end; continue; }
+    if (c === '(') depth += 1;
+    else if (c === ')') { depth -= 1; if (depth === 0) { closesAt = i; break; } }
+  }
+  if (closesAt !== src.length - 1) return null;
+  const args = m[2].trim() ? splitArgs(m[2]) : [];
+  return { callee: m[1].replace(/\s+/g, ''), args };
+}
+
+
+/**
+ * Slots the classifier cannot prove, frozen with the reason it could not.
+ * This list is a reviewable artefact, not a generated one: a slot that is not in it
+ * and cannot be proved fails the test, so adding an entry here is a code change that
+ * has to be reviewed. Every entry must still occur in shipped source.
+ */
+/**
+ * Slots the classifier cannot prove, frozen with the reason it could not.
+ * This list is a reviewable artefact, not a generated one: a slot that is not in it
+ * and cannot be proved fails the test, so adding an entry here is a code change that
+ * has to be reviewed. Every entry must still occur in shipped source.
+ */
+export const EXCEPTIONS = new Map(Object.entries({
+  "groups.map(group => escapeHtml(STUDY_GROUP_LABELS[group])).join(' · ')": "not provable by the classifier: receiver of .join(): receiver of .map(): binding groups: receiver of .join(): receiver of .map(): identifier STUDY_GROUP_ORDER has no local binding",
+  "counts[group]": "not provable by the classifier: computed member counts[group]: only a proved array of proved elements, or an object literal of scalars, may be indexed without knowing the key",
+  "value === 0 ? 'Tự động' : `${value} phút`": "not provable by the classifier: conditional “no” branch: template: identifier value is a parameter with no proved source",
+  "scopeChipsMarkup({ id: `${prefix}-scope` })": "not provable by the classifier: helper scopeChipsMarkup(): identifier id has no local binding",
+  "[['words-phrases', 'Từ + cụm từ', `${wordCount} từ · ${phraseCount} cụm`, 'Phiên học gồm từ vựng và kho cụm từ (mặc định).'], ['words', 'Chỉ từ vựng', `${wordCount} từ`, 'Phiên học chỉ dùng từ vựng; kho cụm từ được giữ nguyên nhưng không vào phiên.']] .map(([value, text, count, hint]) => `<button type=\"button\" class=\"chip ${state.studyConfig.scope === value ? 'is-on' : ''}\" data-scope=\"${value}\" aria-pressed=\"${state.studyConfig.scope === value}\" title=\"${escapeHtml(hint)}\"> <span class=\"chip-label\">${escapeHtml(text)}</span> <span class=\"chip-count\">${escapeHtml(count)}</span> </button>`).join('')": "not provable by the classifier: receiver of .join(): receiver of .map(): array element: array element: template: identifier wordCount has no local binding",
+  "iconMarkup(iconName)": "not provable by the classifier: helper iconMarkup(): binding paths: left of “||”: computed member ICON_PATHS[name]: only a proved array of proved elements, or an object literal of scalars, may be indexed without knowing the key",
+  "label": "not provable by the classifier: identifier label is a parameter with no proved source",
+  "summary.dropped ? `<p class=\"summary-note\">${summary.dropped} từ đủ điều kiện không có dạng bài phù hợp nên không vào phiên này.</p>${droppedRows}` : ''": "not provable by the classifier: conditional “yes” branch: template: binding droppedRows: conditional “yes” branch: template: receiver of .join(): receiver of .map(): binding droppedShown: receiver of .slice(): binding droppedList: conditional “yes” branch: member of summary: receiver of .prioritySummaryMarkup(): member data.studyPanel has a non-numeric leaf and no proved base",
+  "missedRows": "not provable by the classifier: binding missedRows: conditional “yes” branch: template: left of “||”: member of entry: receiver of .find(): member data.vocabulary has a non-numeric leaf and no proved base",
+  "earned.length ? `<div class=\"summary-badges\"><span>Huy hiệu đã đạt</span><div>${earned.map(badge => `<span class=\"badge ${newBadges.some(item => item.id === badge.id) ? 'badge--new' : ''}\" title=\"${escapeHtml(badge.description)}\">${escapeHtml(badge.label)}</span>`).join('')}</div></div>` : ''": "not provable by the classifier: conditional “yes” branch: template: receiver of .join(): receiver of .map(): binding earned: receiver of .filter(): left of “||”: member of summary: receiver of .prioritySummaryMarkup(): member data.studyPanel has a non-numeric leaf and no proved base",
+  "exerciseRows ? `<details class=\"summary-breakdown\"><summary>Dạng bài trong phiên</summary><ul>${exerciseRows}</ul></details>` : ''": "not provable by the classifier: conditional “yes” branch: template: binding exerciseRows: receiver of .join(): receiver of .map(): receiver of .filter(): identifier EXERCISE_ORDER has no local binding",
+  "types.map(type => `<option value=\"${escapeHtml(type)}\" ${filters.type === type ? 'selected' : ''}>${escapeHtml(phraseTypeLabel(type))}</option>`).join('')": "not provable by the classifier: receiver of .join(): receiver of .map(): binding types is an array (must be mapped/joined)",
+  "miniStat(phraseStats(live.progress, data.phrases).practiced, 'Cụm đã từng luyện')": "not provable by the classifier: helper miniStat(): binding value: unrecognised expression shape",
+  "value": "not provable by the classifier: identifier value is a parameter with no proved source",
+  "positions.map(pos => `<option value=\"${escapeHtml(pos)}\">${escapeHtml(pos)}</option>`).join('')": "not provable by the classifier: receiver of .join(): receiver of .map(): binding positions: receiver of .sort(): array element: unrecognised expression shape",
+  "interfaceSwitchMarkup(presentation.interface, 'interface')": "not provable by the classifier: helper interfaceSwitchMarkup(): identifier mode is a parameter with no proved source",
+  "prefix": "not provable by the classifier: identifier prefix is a parameter with no proved source",
+  "className": "not provable by the classifier: identifier className is a parameter with no proved source",
+  "option(INTERFACE_MODES.CLASSIC, 'Classic')": "not provable by the classifier: local helper option(): identifier prefix is a parameter with no proved source",
+  "option(INTERFACE_MODES.MODERN, 'Modern')": "not provable by the classifier: local helper option(): identifier prefix is a parameter with no proved source",
+  "id": "not provable by the classifier: identifier id is a parameter with no proved source",
+  "count === null ? '' : `<span class=\"nav-count\">${count}</span>`": "not provable by the classifier: conditional “no” branch: template: identifier count is a parameter with no proved source",
+  "groups": "not provable by the classifier: binding groups: receiver of .join(): receiver of .map(): identifier STUDY_GROUP_ORDER has no local binding",
+  "newWords ? `<span>${newWords} từ mới</span>` : ''": "not provable by the classifier: conditional “yes” branch: template: binding newWords: unrecognised expression shape",
+  "renderExamPractice(record, questions, practiceSession, review)": "not provable by the classifier: helper renderExamPractice(): local helper L(): conditional “yes” branch: binding en: binding noteEn: left of “+”: left of “+”: left of “+”: left of “+”: left of “+”: right of “+”: binding scorableCount: unrecognised expression shape",
+  "rendered.html": "not provable by the classifier: member of rendered: scanner could not read the expression (unterminated template at offset 4240)",
+  "L(noteVi, noteEn)": "not provable by the classifier: local helper L(): conditional “yes” branch: binding en: binding noteEn: left of “+”: left of “+”: left of “+”: left of “+”: left of “+”: right of “+”: binding scorableCount: unrecognised expression shape",
+  "L('câu chấm được trên đề này (trắc nghiệm, tự luận ngắn, biến đổi câu và nghe qua transcript). ' + (ungradeableCount ? ungradeableCount + ' câu còn lại được miễn tính vào mẫu số điểm khách quan (tự luận mở kèm Rubric 4 tiêu chí tham khảo, thiếu hình/audio gốc hoặc khuyết cấu trúc OCR).' : ''), 'of this paper\\'s items can be scored (choices, short answers, sentence transformations and transcript listening). ' + (ungradeableCount ? ungradeableCount + ' remaining items are formally exempt from the objective score denominator (open-ended essays with advisory 4-criterion rubrics, missing picture/audio or OCR structural defects).' : ''))": "not provable by the classifier: local helper L(): conditional “yes” branch: binding en: right of “+”: conditional “yes” branch: left of “+”: binding ungradeableCount: right of “-”: binding scorableCount: unrecognised expression shape",
+  "examTimerSetupMarkup(L, scorableCount)": "not provable by the classifier: helper examTimerSetupMarkup(): call to L() is not proved",
+  "[[s.denominator, L('Mẫu số (câu chấm được)', 'Denominator (scorable)'), 'exam-practice-denominator-count'], [s.total, L('Tổng mục', 'Total items'), 'exam-practice-total-count'], [s.ungradeable, L('Không chấm được', 'Not scorable'), 'exam-practice-ungradeable-count'], [s.answered, L('Đã trả lời', 'Answered'), 'exam-practice-answered-count'], [s.answeredScorable, L('Trả lời câu chấm được', 'Answered scorable'), 'exam-practice-answered-scorable-count'], [s.answeredUngradeable, L('Trả lời câu không chấm được', 'Answered ungradeable'), 'exam-practice-answered-ungradeable-count'], [s.graded, L('Đã chấm phản hồi', 'Graded responses'), 'exam-practice-graded-count'], [s.correct, L('Đúng', 'Correct'), 'exam-practice-correct-count'], [s.partial, L('Đạt một phần', 'Partial'), 'exam-practice-partial-count'], [s.incorrect, L('Sai', 'Incorrect'), 'exam-practice-incorrect-count'], [s.incorrectInferred, L('Sai so với đáp án suy luận', 'Incorrect vs inferred key'), 'exam-practice-incorrect-inferred-count'], [s.provisional, L('Tạm tính', 'Provisional'), 'exam-practice-provisional-count'], [s.unanswered, L('Chưa trả lời (câu chấm được)', 'Unanswered (scorable)'), 'exam-practice-unanswered-count'], [s.unanswerable, L('Không thể trả lời (thiếu ngữ liệu/khóa)', 'Not answerable (no stimulus/key)'), 'exam-practice-unanswerable-count']].map(([v, label, id]) => `<div class=\"exam-practice-summary-card\"><strong id=\"${id}\">${v}</strong><span>${label}</span></div>`).join('')": "not provable by the classifier: receiver of .join(): receiver of .map(): nested array",
+  "s.ungradeable > 0 ? `<div class=\"exam-breakdown-strip\" id=\"exam-exemption-breakdown\"><span class=\"exam-confidence-badge exam-confidence-LOW\">${L('Miễn chấm — Tự luận mở', 'Exempt — Open-ended essay')}: ${s.exemptionCategories?.open_ended_writing_or_speaking || 0}</span><span class=\"exam-confidence-badge exam-confidence-LOW\">${L('Miễn chấm — Thiếu hình/audio', 'Exempt — Missing stimulus')}: ${s.exemptionCategories?.missing_stimulus || 0}</span><span class=\"exam-confidence-badge exam-confidence-VERY_LOW\">${L('Miễn chấm — Khuyết cấu trúc OCR', 'Exempt — OCR structural defect')}: ${s.exemptionCategories?.structural_transcription_defect || 0}</span></div>` : ''": "not provable by the classifier: conditional “yes” branch: template: “||” of literal and number",
+  "key.confidence || 'LOW'": "not provable by the classifier: left of “||”: member of key: left of “||”: receiver of .get(): binding keyMap: unrecognised expression shape",
+  "examClockBarMarkup(session, L, questions, scorableIds)": "not provable by the classifier: helper examClockBarMarkup(): conditional “yes” branch: call to L() is not proved",
+  "L(`Miễn tính vào mẫu số điểm khách quan · Bảng tự đánh giá tham khảo theo Rubric 4 tiêu chí (${spec.minWords}–${spec.maxWords} từ): Đáp ứng yêu cầu đề (30%) · Bố cục & mạch lạc (25%) · Từ vựng (25%) · Ngữ pháp (20%).`, `Formally exempt from objective score denominator · Advisory 4-criterion self-review rubric (${spec.minWords}–${spec.maxWords} words): Task (30%) · Coherence (25%) · Lexis (25%) · Grammar (20%).`)": "not provable by the classifier: local helper L(): conditional “yes” branch: binding en: template: member of spec: left of “||”: member of key: left of “||”: receiver of .get(): binding keyMap: unrecognised expression shape",
+  "question.options.map(option => { const selected = question.responseType === 'multiple' ? Array.isArray(response) && response.includes(option.id) : response === option.id; return `<button class=\"exam-practice-option\" data-practice-choice=\"${escapeHtml(option.id)}\" aria-pressed=\"${selected}\" ${submitted ? 'disabled' : ''}><span class=\"exam-practice-option-label\">${escapeHtml(option.label)}.</span><span class=\"exam-question-source\">${escapeHtml(option.text)}</span></button>`; }).join('')": "not provable by the classifier: receiver of .join(): receiver of .map(): member of question: computed member questions[index]: only a proved array of proved elements, or an object literal of scalars, may be indexed without knowing the key",
+  "rubricTable": "not provable by the classifier: binding rubricTable: conditional “yes” branch: template: member cs.earned has a non-numeric leaf and no proved base",
+  "question.sourceLine": "not provable by the classifier: member of question: computed member questions[index]: only a proved array of proved elements, or an object literal of scalars, may be indexed without knowing the key",
+  "(key?.limitations || []).map(x => `<p class=\"config-hint\">${escapeHtml(x)}</p>`).join('')": "not provable by the classifier: receiver of .join(): receiver of .map(): left of “||”: member of key: left of “||”: receiver of .get(): binding keyMap: unrecognised expression shape",
+  "examConfidenceBadgeMarkup(key?.confidence, key?.sourceStatus)": "not provable by the classifier: helper examConfidenceBadgeMarkup(): binding lvl: left of “||”: binding confidence: member of key: left of “||”: receiver of .get(): binding keyMap: unrecognised expression shape",
+  "rubricHintMarkup": "not provable by the classifier: binding rubricHintMarkup: conditional “yes” branch: arrow body: unrecognised expression shape",
+  "L(`Mặc định ${suggested} phút là suy từ ${itemCount} câu chấm được của chính đề này (60 giây/câu), KHÔNG phải thời lượng thi chính thức — kho đề offline không lưu thời lượng đã xác minh. Bạn có thể chỉnh 1–360 phút.`, `The ${suggested}-minute default is derived from this paper's own ${itemCount} scorable items (60 seconds per item); it is NOT an official exam duration — the offline archive stores no verified duration. Adjustable from 1 to 360 minutes.`)": "not provable by the classifier: local helper L(): conditional “yes” branch: binding en: template: identifier itemCount is a parameter with no proved source",
+}));
+
+// ------------------------------------------------------------------ reporting
+
+export const SHARED_FILES = ['src/app/app/shell-view.js', 'src/app/app/study-config-view.js'];
+
+/** Module-level `export const NAME = …` values reachable from `file`. */
+export function importedConstants(file, src) {
+  const out = new Map();
+  const dir = path.dirname(path.join(ROOT, file));
+  for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g)) {
+    const rel = m[2].startsWith('.') ? path.resolve(dir, m[2]) : null;
+    if (!rel) continue;
+    let text = null;
+    for (const cand of [rel, `${rel}.js`, path.join(rel, 'index.js')]) {
+      try { text = readFileSync(cand, 'utf8'); break; } catch { /* next */ }
+    }
+    if (text === null) continue;
+    for (const raw of m[1].split(',')) {
+      const name = raw.trim().replace(/^type\s+/, '').split(/\s+as\s+/).pop().trim();
+      if (!/^[A-Za-z_$][\w$]*$/.test(name)) continue;
+      const decl = new RegExp('export\\s+const\\s+' + name + '\\s*=\\s*').exec(text);
+      if (!decl) continue;
+      out.set(name, readInitialiser(text, decl.index + decl[0].length).trim());
+    }
+  }
+  return out;
+}
+
+const FILE_CONTEXTS = new Map();
+export function contextFor(file, src) {
+  if (FILE_CONTEXTS.has(file)) return FILE_CONTEXTS.get(file);
+  const built = buildContext(file, src);
+  FILE_CONTEXTS.set(file, built);
+  return built;
+}
+
+function buildContext(file, src) {
+  const locals = localFunctions(src);
+  const index = functionIndex();
+  const sharedFiles = SHARED_FILES
+    .filter(rel => rel !== file)
+    .map(rel => ({ file: rel, text: readFileSync(path.join(ROOT, rel), 'utf8') }));
+  const constants = importedConstants(file, src);
+  const ctx = {
+    file,
+    src,
+    bindings: localBindings(src),
+    sharedFiles,
+    constants,
+    lookupFunction(name) {
+      if (locals.has(name)) return { ...locals.get(name), file: null };
+      if (index.has(name)) return index.get(name);
+      for (const shared of ctx.sharedFiles) {
+        const body = functionBody(shared.text, name);
+        if (body !== null) return { body, text: shared.text, file: shared.file, signature: signatureOf(shared.text, name) };
+      }
+      return null;
+    },
+    allowlistedIdentifiers: new Set(),
+    cache: new Map(),
+  };
+  return ctx;
+}
+
+/**
+ * Only the outermost expressions of a site need proving: the register also lists the
+ * `${…}` expressions nested inside them, and a nested expression cannot be safer or
+ * more dangerous than the expression that contains it. An expression is nested when it
+ * appears, word-bounded, inside another recorded expression of the same site.
+ */
+export function roots(list) {
+  return list.filter(expr => !list.some(other =>
+    other !== expr && other.length > expr.length && new RegExp(`(^|[^\\w$])${escapeRe(expr)}([^\\w$]|$)`).test(other)));
+}
+
+function escapeRe(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Every interpolation of every static-reasoned site, with its verdict. */
+/** All application sources, for locating the file an expression actually lives in. */
+let ALL_SOURCES = null;
+function allSources() {
+  if (ALL_SOURCES) return ALL_SOURCES;
+  ALL_SOURCES = [];
+  const walk = dir => {
+    for (const name of readdirSync(dir)) {
+      const full = path.join(dir, name);
+      if (statSync(full).isDirectory()) { walk(full); continue; }
+      if (!full.endsWith('.js')) continue;
+      ALL_SOURCES.push({ file: path.relative(ROOT, full), text: readFileSync(full, 'utf8') });
+    }
+  };
+  walk(path.join(ROOT, 'src/app'));
+  return ALL_SOURCES;
+}
+
+const CONTEXT_CACHE = new Map();
+function contextContaining(primary, expr) {
+  if (primary.text.includes(`\${${expr}}`) || primary.text.includes(expr)) return primary;
+  if (CONTEXT_CACHE.has(expr)) return CONTEXT_CACHE.get(expr);
+  const needle = `\${${expr}}`;
+  let found = primary;
+  for (const candidate of allSources()) {
+    if (candidate.text.includes(needle)) { found = candidate; break; }
+  }
+  if (found === primary) {
+    for (const candidate of allSources()) {
+      if (candidate.text.includes(expr)) { found = candidate; break; }
+    }
+  }
+  CONTEXT_CACHE.set(expr, found);
+  return found;
+}
+
+export function audit(register = JSON.parse(readFileSync(REGISTER, 'utf8')), sites = null) {
+  const sites2 = sites || inventory();
+  const rows = [];
+  const ctxFor = new Map();
+  const contextOf = (file, text) => {
+    if (!ctxFor.has(file)) ctxFor.set(file, contextFor(file, text));
+    return ctxFor.get(file);
+  };
+  sites2.forEach((site, index) => {
+    const entry = register.sites[index];
+    if (!entry || !String(entry.verification || '').startsWith('static:')) return;
+    const primary = { file: site.file, text: site.src };
+    const exprs = roots(entry.interpolations || []);
+    for (const expr of exprs) {
+      const home = contextContaining(primary, expr);
+      const ctx = contextOf(home.file, home.text);
+      const verdict = classify(expr, ctx);
+      rows.push({
+        id: entry.id,
+        file: site.file,
+        line: site.line,
+        expr,
+        kind: verdict.kind,
+        why: verdict.why,
+        reviewed: REVIEWED.get(expr) || null,
+      });
+    }
+  });
+  return rows;
+}
+
+/** Rows that neither prove nor carry a written review reason. */
+export function unproven(rows) {
+  return rows.filter(row => row.kind === 'unproven' && !row.reviewed);
+}
+
+function main() {
+  const register = JSON.parse(readFileSync(REGISTER, 'utf8'));
+  const rows = audit(register, inventory());
+  const bad = unproven(rows);
+  const counts = {};
+  for (const row of rows) counts[row.kind] = (counts[row.kind] || 0) + 1;
+  console.log(`static interpolations: ${rows.length}`, counts);
+  console.log(`unproven without a written reason: ${bad.length}`);
+  for (const row of bad.slice(0, 80)) {
+    console.log(`  #${row.id} ${row.file}:${row.line}  ${row.expr.slice(0, 100)}`);
+    console.log(`      ${row.why}`);
+  }
+  process.exit(bad.length ? 1 : 0);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();

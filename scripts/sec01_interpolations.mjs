@@ -47,6 +47,31 @@ export function scanTemplate(src, i, out = []) {
   throw new Error(`unterminated template at offset ${i}`);
 }
 
+
+// A `/` that opens a regular expression literal rather than a comment. Needed because
+// `replace(/[&<>"']/g, …)` contains quote characters that a naive string scanner would
+// treat as an unterminated string (and, before this existed, spin forever).
+const REGEX_PRECEDERS = new Set(['(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '+', '-', '*', '%', '~', '^', '<', '>', '\n', undefined]);
+function skipRegexLiteral(src, j) {
+  let k = j + 1;
+  let inClass = false;
+  while (k < src.length) {
+    const ch = src[k];
+    if (ch === '\\') { k += 2; continue; }
+    if (ch === '[') inClass = true;
+    else if (ch === ']') inClass = false;
+    else if (ch === '/' && !inClass) return k + 1;
+    else if (ch === '\n') return -1;
+    k += 1;
+  }
+  return -1;
+}
+function opensRegex(src, j) {
+  let k = j - 1;
+  while (k >= 0 && /\s/.test(src[k])) k -= 1;
+  return REGEX_PRECEDERS.has(k < 0 ? undefined : src[k]);
+}
+
 // Scan from `i` (just after an opening brace) to the matching closing brace.
 // Strings and nested templates are skipped; templates inside are scanned into `out`.
 export function scanBraced(src, i, out = []) {
@@ -57,12 +82,13 @@ export function scanBraced(src, i, out = []) {
     if (c === '`') { j = scanTemplate(src, j, out).end + 1; continue; }
     if (c === '"' || c === "'") {
       j += 1;
-      while (src[j] !== c) { if (src[j] === '\\') j += 1; j += 1; }
+      while (j < src.length && src[j] !== c) { if (src[j] === '\\') j += 1; j += 1; }
       j += 1;
       continue;
     }
     if (c === '/' && src[j + 1] === '/') { while (j < src.length && src[j] !== '\n') j += 1; continue; }
     if (c === '/' && src[j + 1] === '*') { j = src.indexOf('*/', j + 2) + 2; continue; }
+    if (c === '/' && opensRegex(src, j)) { const e = skipRegexLiteral(src, j); if (e < 0) break; j = e; continue; }
     if (c === '{') depth += 1;
     else if (c === '}') { if (depth === 0) return j; depth -= 1; }
     j += 1;
@@ -80,10 +106,11 @@ export function rhsAt(src, eq) {
     if (c === '`') { j = scanTemplate(src, j).end + 1; continue; }
     if (c === '"' || c === "'") {
       j += 1;
-      while (src[j] !== c) { if (src[j] === '\\') j += 1; j += 1; }
+      while (j < src.length && src[j] !== c) { if (src[j] === '\\') j += 1; j += 1; }
       j += 1;
       continue;
     }
+    if (c === '/' && src[j + 1] !== '/' && src[j + 1] !== '*' && opensRegex(src, j)) { const e = skipRegexLiteral(src, j); if (e < 0) break; j = e; continue; }
     if (c === '(' || c === '[' || c === '{') depth += 1;
     else if (c === ')' || c === ']' || c === '}') { if (depth === 0) break; depth -= 1; }
     else if (c === ';' && depth === 0) break;
