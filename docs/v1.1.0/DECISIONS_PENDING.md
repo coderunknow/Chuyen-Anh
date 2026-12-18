@@ -24,7 +24,7 @@ Entry types, each labelled:
 | DP-01 | PR #90 | USER | Keep open, as it is | nothing | Remains open and unmodified |
 | DP-02 | Windows signing route and spend | OWNER spend | Research done; spend needs approval | Public signed Windows release only | Unsigned internal builds with SmartScreen disclosure; no spend |
 | DP-03 | Windows framework (Tauri 2) | AGENT | Conditional on Windows prototype (D0) | Windows pipeline (D3) | Tauri 2; Electron only if WebView2 limits are measured |
-| DP-04 | Android device model, OS, RAM | OWNER info | Open | Device-specific acceptance only | Acceptance on the best available device, recorded as such |
+| DP-04 | Android device model, OS, RAM | OWNER info | **Target device: Redmi 13C (owner). Android version / API level and RAM are still unknown and must be requested from the owner whenever a gate needs them** | Device-specific acceptance only | Never assume an API level or a RAM figure; acceptance is recorded against the device actually inspected |
 | DP-05 | Accounts and opt-in sync in scope | USER scope; AGENT design | In scope; mandatory-gated (DP-19) | F gates | Per-class sync rules (DP-23) |
 | DP-05a | Exam-result sync | RESOLVED BY EVIDENCE + AGENT | Resolved (rev 2): see entry | nothing | Scores and history synced under sync opt-in; item answers under a separate toggle, off by default |
 | DP-06 | (consolidated into DP-02) | — | — | — | — |
@@ -40,9 +40,9 @@ Entry types, each labelled:
 | DP-14a | Apple Developer enrolment | OWNER spend | Research and non-distributable prototypes allowed; enrolment needs approval (rev 2) | D5 macOS/iOS public distribution | No enrolment; macOS/iOS not shipped |
 | DP-15 | Auto-update: notify, user installs | USER (answer 44) | Decided | — | — |
 | DP-16 | Exam Engine profiles | USER (answer 59); AGENT design | In scope | C4 | — |
-| DP-17 | UX prototype direction (answer 69) | USER requirement; OWNER choice | Exam-setup prototypes built and measured; other flows not yet built; NOT selected by owner | B2 | Owner decides; if unanswered, B2 starts with the Classic/Studio redesign tokens only, not a layout |
+| DP-17 | UX prototype direction (answer 69) | USER requirement; OWNER decision (recorded 2026-12-18) | **DECIDED: prototype A approved for exam setup.** Every other major flow needs 2–3 prototypes plus comparative task and accessibility benchmarks first; once the benchmarks exist the agent selects a direction autonomously on that evidence | B1, B2 | Exam setup proceeds on prototype A. No other flow may enter B2 on a single unbenchmarked prototype |
 | DP-18 | Gamification and personalisation controls | USER (answers 71–73); AGENT defaults | In scope; defaults off | E1 | Defaults off |
-| DP-19 | Release-blocking status of E and F | OWNER (no recorded answer) | AGENT RECOMMENDATION — OWNER APPROVAL PENDING; not a settled decision | Release gate only | Until approved: the recommended split (roadmap §7) is applied as a proposal; approved scope is not removed |
+| DP-19 | Release-blocking status of E and F | OWNER decision (recorded 2026-12-18) | **DECIDED: A–D release-blocking; E release-optional but fully implemented; F mandatory-gated** | Release gate | Roadmap §7 states the owner's split rather than a recommendation. E does not block, but it is still built in full; F stays in scope with a gate, not a deferral |
 | DP-20 | Answers 2–38 (not supplied) and answer 80 (question supplied, no answer) | OWNER | 2–38 unavailable; 80 unanswered; answers 58, 63, 66, 70 are recorded | Rows marked UNAVAILABLE in the traceability matrix | Not inferred |
 | DP-27 | Meaning of the D > C > A selection | OWNER clarification | UNRESOLVED; descriptions of A, C, D not supplied | Nothing blocked; priority statement applied as recorded | Engineering priority statement applies; no mapping invented |
 | DP-28 | Owner requirement vs agent proposal | AGENT classification; OWNER approval for optional proposals | Classification in PRODUCT_SPEC §9; optional proposals await approval | Proposal-only features | Not built unless approved |
@@ -53,7 +53,7 @@ Entry types, each labelled:
 | DP-25 | Telemetry retention wording | USER instruction | Decided: keep corrected text; no scheduled purge | — | — |
 | DP-26 | School field and school filter | AGENT proposal (rev 2) | Proposal only; not a requirement | C1 schema, C6 filter | Optional field; no school filter unless the metadata exists |
 | DP-28 | Requirement vs proposal classification | AGENT; OWNER approval for optional items | Classified (see section) | Proposal features | Not built unless approved |
-| DP-29 | Desktop and cloud as one product (clarification 2) | OWNER | UNANSWERED | — | Assumption not approved |
+| DP-29 | Desktop and cloud as one product (clarification 2) | OWNER decision (recorded 2026-12-18) | **DECIDED: one product across Web, Android and Windows; offline-first; accounts optional; sync opt-in** | B3, D2, D3, F1, F2 | Offline-first is the baseline: no feature may require an account or a network round-trip to do its job |
 | DP-30 | Meaning of v1.1.0-dev1 (clarification 3) | OWNER | ANSWERED | Build identity of the current tree | None; see section |
 | DP-31 | Phrase bank vs no-new-headwords (answer 66) | OWNER | CONFIRMED (2026-12-03) within stated limits | CQ-03 | Phrase entries only; no headwords |
 | DP-32 | Phonetic-gloss deletion rule (answer 64) | OWNER | CONFIRMED (2026-12-03) within stated limits; option D not applied | CQ-02 | Deletions logged |
@@ -99,17 +99,18 @@ Entry types, each labelled:
 
 ---
 
-## DP-04 — Android test device (OWNER INPUT NEEDED, non-blocking)
+## DP-04 — Android test device (target known, API/RAM still OWNER INPUT NEEDED)
 
-**USER INPUT:** answer 74: a low-end Android device is available. Its model, Android version (API level), and RAM are not supplied and must not be invented.
+**OWNER INPUT (recorded 2026-12-18):** the target device is a **Redmi 13C**.
+**Still missing:** the Android version (API level) and the RAM. Neither may be assumed, and both must be requested from the owner as soon as a gate needs them — package minimum SDK, TWA target, and the memory/performance acceptance all read them.
 **Blocks:** only device-specific performance baseline and Android package acceptance. Web work, the TWA build, and the desktop work are not blocked.
-**Default:** acceptance on the closest available device, with the actual model and API level recorded in the test report.
+**Default:** acceptance on the Redmi 13C actually inspected, with the model, API level and RAM recorded in the test report rather than guessed.
 
 ---
 
 ## DP-05 — Accounts and cloud sync: IN v1.1.0 SCOPE (optional, opt-in)
 
-**Status:** In scope. Release class: mandatory-gated (DP-19 recommendation; roadmap §7). Gating is allowed; deferral is not.
+**Status:** In scope. Release class: mandatory-gated (DP-19 owner decision; roadmap §7). Gating is allowed; deferral is not.
 
 **USER DECISIONS:**
 - Answer 48: accounts are not mandatory; sign-in exists only for sync.
@@ -316,11 +317,19 @@ Entry types, each labelled:
 
 ---
 
-## DP-19 — Release-blocking status of Phases E and F (OWNER INPUT NEEDED, with recommendation) (rev 2)
+## DP-19 — Release-blocking status of Phases E and F (DECIDED BY THE OWNER, 2026-12-18)
 
-**Context:** answers 1 and 73 list personalisation and gamification improvements as goals. The release status of E and F was never confirmed.
+**Context:** answers 1 and 73 list personalisation and gamification improvements as goals.
 
-**Recommendation (roadmap §7; revised in revision 4):**
+**Owner decision:**
+- Release-blocking: **A, B, C, D** (A–D).
+- Release-optional but **fully implemented**: **E1–E3** — E may be left out of a release only with owner approval, and is built in full either way.
+- Mandatory-gated: **F1–F5** (accounts and sync).
+- Post-release: **E4** (scheduler change), per DP-24.
+
+**What the recommendation (below) still records:** the reasoning that produced the split, kept so the decision can be re-read against it.
+
+**Recommendation that the decision adopted (roadmap §7; revised in revision 4):**
 - Release-blocking: A, B, C1–C6, D1–D4.
 - Mandatory-gated (in scope; deferral not allowed by owner instruction): C7–C8 (IELTS, TOEFL, VSTEP), F1–F5 (accounts and sync).
 - Optional (owner may approve shipping v1.1.0 without them): D5, E1–E3.
@@ -420,11 +429,12 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 
 ---
 
-## DP-29 — Desktop and cloud as parts of one product (CLARIFICATION 2; UNANSWERED)
+## DP-29 — Desktop and cloud as parts of one product (DECIDED BY THE OWNER, 2026-12-18)
 
 - **Question supplied:** must one account share progress across Web, Android and Windows while still working offline?
-- **Current planning assumption (not an owner decision):** accounts are optional and sync is in v1.1.0 scope (answers 48, 51). Offline study is the baseline for every platform.
-- **Blocks:** nothing now; it affects F2 design and the D-phase packaging order. Do not treat the assumption as approved.
+- **Owner decision:** one product across **Web, Android and Windows**, **offline-first**, accounts **optional**, sync **opt-in**.
+- **What follows from it:** offline study is the baseline on every platform, so no feature may require an account or a network round-trip to do its job; accounts exist only to sync, and sync exists only when the learner turns it on. It shapes F1/F2 design and the D-phase packaging order (D2 Android TWA, D3 Windows `.exe`).
+- **Blocks:** nothing now that it is decided; F2 must still implement per-class conflict rules (DP-23) rather than universal last-writer-wins.
 
 ## DP-30 — Meaning of `v1.1.0-dev1` (ANSWERED BY THE OWNER, 2026-12-14)
 
@@ -545,7 +555,7 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 | DP-01 | USER | Keep open | — | No action by planning PRs |
 | DP-02 | USER + AGENT; OWNER spend | Research done | Before a public signed release | No spend without approval |
 | DP-03 | AGENT, conditional | Provisional | D0 prototype | |
-| DP-04 | OWNER info | Open, non-blocking | D2 device acceptance | |
+| DP-04 | OWNER info | Target Redmi 13C; API level and RAM unknown — request when a gate needs them | D2 device acceptance | |
 | DP-05 | USER scope; AGENT design | In scope | F0 and F2 gates | |
 | DP-05a | Resolved | Resolved (rev 2) | — | Override possible |
 | DP-07 | AGENT | Settled | C2 | |
@@ -560,9 +570,9 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 | DP-14a | OWNER spend | Research allowed; enrolment needs approval | D5 macOS/iOS | Rev 2 |
 | DP-15 | USER | Decided | D4 | |
 | DP-16 | USER + AGENT | In scope | C4 | |
-| DP-17 | USER + OWNER choice | Prototypes measured; owner chooses | B2 (exam setup) | Default A |
+| DP-17 | USER + OWNER choice | **Decided 2026-12-18:** prototype A approved for exam setup; every other flow needs 2–3 prototypes plus comparative task/accessibility benchmarks, then autonomous evidence-based selection | B1, B2 | Exam setup ships prototype A |
 | DP-18 | USER + AGENT | In scope; defaults off | E1 | |
-| DP-19 | OWNER | Recommendation given | Release-readiness gate | Default: recommended split |
+| DP-19 | OWNER | **Decided 2026-12-18:** A–D release-blocking; E release-optional but fully implemented; F mandatory-gated | Release-readiness gate | Owner split, not a recommendation |
 | DP-20 | OWNER | Not in source | Traceability rows | |
 | DP-21 | USER | Decided | — | Rev 2 clarifies |
 | DP-22 | USER | Decided | — | |

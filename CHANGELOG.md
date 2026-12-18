@@ -1,5 +1,24 @@
 # Changelog
 
+- **Every PR #120 review thread is answered with evidence, and the answers are checked.**
+  The 76 threads on #120 are resolved one at a time, each after its own verification: the fix is
+  present in the tree, a named regression suite passes, and the fix mutated back out makes that
+  suite fail. Fifty of the findings got a new or strengthened case in this pass — eleven had a code
+  change with nothing that would fail without it (`T11`, `T16`, `T22`, `T24`, `T26`, `T33`, `T34`,
+  `T37`, `T41`, `T42`, `T68`) — and two tests were found to be unable to fail and were fixed rather
+  than counted: the English `#accent-help` assertion read `help.textContent`, which is always `""`
+  in the settings fixture, and the `T23` privacy claim had no assertion at all. The ledger gains the
+  `T6`/`T70` row it was missing for the PRIVACY two-key split.
+
+- **The four owner decisions are recorded where the plans read them.** DP-17 (prototype A approved
+  for exam setup; other flows need 2–3 prototypes plus comparative task and accessibility benchmarks
+  before an autonomous evidence-based choice), DP-19 (A–D release-blocking, E release-optional but
+  fully implemented, F mandatory-gated), DP-29 (one product across Web/Android/Windows,
+  offline-first, optional accounts, opt-in sync) and DP-04 (Redmi 13C target; API level and RAM are
+  unknown and are requested rather than assumed) now appear in `DECISIONS_PENDING.md` as decisions,
+  in `ROADMAP_V1.1.0.md` §7 as the owner's split rather than a recommendation, and in
+  `RISK_REGISTER.md` as the outstanding input instead of a pending choice.
+
 - **A setting is only set when the store has it.** `learnerStores.persist()` returns false for an unavailable
   store, a quota refusal, or a cross-tab conflict; `setSpeechAccent()`, `setPreference()`,
   `setVersionChannel()` and `setKeyboardShortcuts()` mutated `prefs`, called it, and returned `true` anyway — so

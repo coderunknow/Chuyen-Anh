@@ -136,7 +136,7 @@ Every approved feature has one release class:
 - **Optional:** in v1.1.0 scope by owner answer, but the owner may approve shipping v1.1.0 without it. Until approved, it is planned in full.
 - **Post-release:** evidence-dependent work that cannot be justified for v1.1.0; not a v1.1.0 deliverable unless evidence arrives.
 
-DP-19 asks the owner whether Phases E and F block release. The agent's recommendation, with justification, follows. If the owner does not decide, this recommendation applies; no feature is removed from scope.
+**DP-19 is decided (owner, recorded 2026-12-18): Phases A–D are release-blocking, Phase E is release-optional but must still be fully implemented, and Phase F is mandatory-gated.** The table below is that split, not a recommendation; the justification column records why each item sits where the owner put it. Nothing is removed from scope by this decision.
 
 | Work | Class | Justification (value · dependencies · complexity · maintenance · regression risk) |
 |---|---|---|
