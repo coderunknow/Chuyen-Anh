@@ -7,31 +7,31 @@
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample",
   "before": {
     "n": 21,
-    "medianMs": 36.5,
-    "meanMs": 36.57,
-    "sdMs": 0.29,
-    "p95Ms": 37.28,
-    "minMs": 36.17,
-    "maxMs": 37.32,
+    "medianMs": 34.65,
+    "meanMs": 34.55,
+    "sdMs": 0.91,
+    "p95Ms": 35.52,
+    "minMs": 32.61,
+    "maxMs": 35.98,
     "ci95Ms": [
-      36.34,
-      36.65
+      34.16,
+      35.13
     ]
   },
   "after": {
     "n": 21,
-    "medianMs": 36.5,
-    "meanMs": 36.73,
-    "sdMs": 0.58,
-    "p95Ms": 37.71,
-    "minMs": 36.33,
-    "maxMs": 38.58,
+    "medianMs": 34.67,
+    "meanMs": 34.56,
+    "sdMs": 0.94,
+    "p95Ms": 35.88,
+    "minMs": 32.67,
+    "maxMs": 36.01,
     "ci95Ms": [
-      36.19,
-      36.81
+      34.16,
+      35.17
     ]
   },
-  "medianShiftPct": 0,
+  "medianShiftPct": 0.06,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "Node cold parse + evaluate of the app module; no browser, no layout",
