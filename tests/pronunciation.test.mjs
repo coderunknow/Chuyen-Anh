@@ -291,3 +291,57 @@ test('storage: a wrong-typed speech preference falls back and an unknown accent 
   assert.equal(sanitizePrefs({ speech: true, speechAccent: 'en-AU' }).speechAccent, 'en-AU');
   assert.equal(loadPrefs({ getItem: () => null }).speech, false, 'a stored profile from before this version reads as off');
 });
+
+// PR #120, T34: `speak()` returns true the moment the engine accepts the request. A refusal
+// arrives later, on the utterance's `error` event, and is not an exception anybody throws —
+// so without a listener the click looked successful and the learner heard nothing, with no
+// message explaining why. The listener has to be attached to the utterance itself, because
+// that is the only object that knows.
+test('an engine that refuses after speak() returned true is still reported (T34)', () => {
+  const utterances = [];
+  class Utterance {
+    constructor(text) {
+      this.text = text; this.lang = null; this.rate = 1; this.voice = null;
+      this.handlers = Object.create(null);
+      utterances.push(this);
+    }
+    addEventListener(type, handler) { this.handlers[type] = handler; }
+  }
+  const env = {
+    SpeechSynthesisUtterance: Utterance,
+    speechSynthesis: {
+      speak() {}, cancel() {},
+      getVoices() { return VOICES; },
+      addEventListener() {}
+    }
+  };
+  const toasts = [];
+  const speech = createSpeechController({ env, getPrefs: () => ({ speech: true, speechAccent: 'en-GB' }),
+    toast: (message, type) => toasts.push([message, type]), language: () => 'en' });
+  assert.equal(speech.speak({ word: 'abandon' }), true,
+    'the click is accepted: the refusal has not happened yet');
+  assert.equal(toasts.length, 0, 'nothing is reported before the engine answers');
+  assert.equal(typeof utterances[0].handlers.error, 'function',
+    'the utterance itself is listened to, which is the only place the failure appears');
+  utterances[0].handlers.error();
+  assert.equal(toasts.length, 1, 'the async refusal reaches the learner');
+  assert.equal(toasts[0][1], 'error', 'it is reported as an error, not as success');
+});
+
+// PR #120, T26: the learn view binds the panel again after the answer, and the card's own
+// button was already bound during the render. Without a per-button guard one click ran two
+// cancel-and-speak sequences — the second cancel cut the first utterance off mid-word.
+test('controller: binding the same scope twice adds no second handler (T26)', () => {
+  const { env, spoken } = fakeEngine();
+  const speech = createSpeechController({ env, getPrefs: () => ({ speech: true, speechAccent: 'en-US' }) });
+  const handlers = [];
+  const button = { dataset: { speakText: 'abandon', speakExample: '' },
+    addEventListener: (type, fn) => handlers.push([type, fn]) };
+  const scope = { querySelectorAll: selector => (selector === '[data-speak]' ? [button] : []) };
+  const resolve = b => ({ word: b.dataset.speakText, example: b.dataset.speakExample || '' });
+  assert.equal(speech.bind(scope, resolve), 1, 'the first pass binds the button');
+  assert.equal(speech.bind(scope, resolve), 0, 'the second pass binds nothing new');
+  assert.equal(handlers.length, 1, 'exactly one handler is attached');
+  handlers[0][1]();
+  assert.equal(spoken.length, 1, 'one click speaks once, not twice');
+});

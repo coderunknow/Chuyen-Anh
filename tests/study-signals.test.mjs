@@ -717,3 +717,38 @@ test('wiring: the signal kind list is the only source of truth for a dismissal k
     assert.ok(SIGNAL_KINDS.includes(kind), `${kind} is a declared kind`);
   }
 });
+
+// PR #120, T11: the recurring-miss sentence used to say the word was "never listed under weak
+// words". `wrongCount` survives a move back to `learning`, so the stored record supports a claim
+// about NOW and nothing about history — and a learner who is looking at the row must not be told
+// something the data cannot back. The fingerprint has to carry the state the sentence prints too,
+// otherwise the row's own numbers can change under a dismissed claim.
+test('the recurring-miss sentence claims only what the stored record supports (T11)', () => {
+  const found = signals({ a: record('learning', { wrong: SIGNAL_RULES.recurringMisses }) }, { language: 'en' });
+  const row = found.find(signal => signal.kind === 'recurringMiss');
+  assert.ok(row, 'enough misses on a non-weak word still raise the row');
+  assert.match(row.evidence, /not currently listed/, 'the claim is about the present state');
+  assert.doesNotMatch(row.evidence, /\bnever\b/, 'history is not claimed from a counter that survives a state move');
+  assert.equal(row.evidenceValue, `${SIGNAL_RULES.recurringMisses}:learning`,
+    'the fingerprint quotes exactly what the sentence prints, state included');
+  // And the state changing under the row must re-raise it, which is the same claim in the other direction.
+  const promoted = signals({ a: record('weak', { wrong: SIGNAL_RULES.recurringMisses }) }, { language: 'en' });
+  assert.equal(promoted.some(signal => signal.kind === 'recurringMiss'), false,
+    'a word that became weak is no longer "not currently listed"');
+});
+
+// PR #120, T41: a dismissal that fails to persist used to be kept in memory and reported as
+// success, so the row vanished until reload and came back with no explanation. The write has
+// to be the gate: keep the dismissal only when the storage accepted it, and say so when it
+// did not. This reads the composition root because that is where the two live together.
+test('a refused dismissal write keeps the row on screen and says why (T41)', () => {
+  const main = fs.readFileSync(path.join(APP, 'app', 'main.js'), 'utf8');
+  const gate = main.indexOf('if (!saveSignalDismissals(next, storage))');
+  assert.ok(gate >= 0, 'main.js checks whether the write was accepted');
+  const block = main.slice(gate, gate + 400);
+  assert.match(block, /return false;/, 'a refused write returns before the dismissal is kept');
+  assert.match(block, /toast\([^)]*'error'\)/, 'the learner is told, not left to discover it');
+  const kept = main.indexOf('signalDismissals = next;', gate);
+  assert.ok(kept > gate, 'the in-memory dismissal is assigned only after the gate');
+  assert.ok(kept - gate < 400, 'nothing else sits between the gate and the assignment');
+});

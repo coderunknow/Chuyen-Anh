@@ -64,21 +64,54 @@ function makeContainer() {
         addEventListener(type, fn) { this.listeners.push({ type, fn }); },
         click() { this.listeners.filter(l => l.type === 'click').forEach(l => l.fn({})); }
       }));
+      // The signal panel's Hide buttons are the controls a keyboard learner is standing on
+      // when a row disappears, so they are parsed the same way: an id, the fingerprint the
+      // click carries, and a click that runs what was registered.
+      this.dismissButtons = [...value.matchAll(/<button[^>]*data-signal-dismiss="([^"]*)"[^>]*>/g)]
+        .map((match, index) => {
+          const tag = match[0];
+          const listeners = [];
+          return {
+            id: (tag.match(/id="([^"]*)"/) || [])[1] || `signal-dismiss-${index}`,
+            dataset: {
+              signalDismiss: match[1],
+              signalEvidence: (tag.match(/data-signal-evidence="([^"]*)"/) || [])[1] || ''
+            },
+            addEventListener(type, fn) { if (type === 'click') listeners.push(fn); },
+            click() { listeners.forEach(fn => fn({})); }
+          };
+        });
     },
-    querySelectorAll(selector) { return selector === '[data-session="weak"]' ? this.buttons : []; }
+    querySelectorAll(selector) {
+      if (selector === '[data-session="weak"]') return this.buttons;
+      if (selector === '[data-signal-dismiss]') return this.dismissButtons || [];
+      return [];
+    },
+    querySelector(selector) {
+      if (!selector.startsWith('#')) return this.querySelectorAll(selector)[0] ?? null;
+      const id = selector.slice(1);
+      return (this.dismissButtons || []).find(button => button.id === id)
+        || (id === 'signals-heading' ? { id, focus() {} } : null);
+    }
   };
   return container;
 }
 
 function build({ deck = [], progress = {}, history = [], streak = { current: 0, longest: 0, lastDate: null },
-  seenBadges = new Set(), language = 'vi', poolIds = null, studyConfig = { dailyGoal: 0 } } = {}) {
+  seenBadges = new Set(), language = 'vi', poolIds = null, studyConfig = { dailyGoal: 0 },
+  prefs = null, signals = null, onDismiss = null } = {}) {
   const pool = poolIds ?? new Set(deck.map(entry => entry.id));
   const poolRecords = Object.fromEntries(Object.entries(progress).filter(([id]) => pool.has(id)));
   const calls = [];
+  // `data.studySignals()` is read once for the markup and once more after a dismissal, so the
+  // fixture hands back ONE array the test may shrink — that is what makes recomputing the
+  // length after the click observable instead of an argument from render time.
+  const liveSignals = signals ? [...signals] : null;
   const view = createDashboardView({
-    state: { progress, history, streak, seenBadges, studyConfig, language },
+    state: { progress, history, streak, seenBadges, studyConfig, language, prefs: prefs || undefined },
     data: {
       deck,
+      ...(liveSignals ? { studySignals: () => liveSignals } : {}),
       studyStats: () => calculateStats(poolRecords),
       lifetimeStats: () => calculateStats(progress),
       studyPoolIds: () => new Set(pool),
@@ -90,7 +123,17 @@ function build({ deck = [], progress = {}, history = [], streak = { current: 0, 
       }
     },
     format,
-    actions: { startSession: type => calls.push(type) }
+    actions: {
+      startSession: type => calls.push(type),
+      ...(liveSignals ? {
+        dismissSignal: (key, evidence) => {
+          calls.push(['dismissSignal', key, evidence]);
+          if (onDismiss) onDismiss(liveSignals);
+          return true;
+        },
+        rerenderKeepingFocus: target => calls.push(['rerenderKeepingFocus', target])
+      } : {})
+    }
   });
   const container = makeContainer();
   view.renderDashboard(container);
@@ -295,4 +338,44 @@ test('boundary: the module writes no storage and calls no progress mutator', () 
   for (const forbidden of ['localStorage', 'sessionStorage', 'updateProgress', 'saveHistory', 'saveFavorites', 'savePrefs', 'saveStreak']) {
     assert.ok(!source.includes(forbidden), `dashboard-view.js must not reference ${forbidden}`);
   }
+});
+
+// PR #120, T24: hiding a row removes the control the learner is standing on, so the redraw
+// has to say where focus goes next. The old arithmetic reused the length from render time: a
+// refused dismissal did not shrink the list, so focus jumped one row up for no reason, and an
+// emptied panel pointed at an index that no longer existed instead of the panel heading.
+test('after Hide the focus fallback matches the list the learner is looking at (T24)', () => {
+  const rows = count => Array.from({ length: count }, (_, index) => ({
+    word: `w${index}`, kind: 'recurring-miss', label: 'Recurring miss',
+    evidence: '14 of 40 in English (35%)', dismissKey: `recurring-miss:w${index}`, fingerprint: ''
+  }));
+  const focusTarget = harness => {
+    const recorded = harness.calls.filter(entry => Array.isArray(entry) && entry[0] === 'rerenderKeepingFocus');
+    assert.ok(recorded.length, 'the redraw is told where focus goes');
+    return recorded[recorded.length - 1][1];
+  };
+
+  // (a) The write was refused: six rows are still on screen, so focus must not move up one.
+  const refused = build({ deck, progress, prefs: { panelSignals: true }, signals: rows(6),
+    onDismiss: () => { /* storage said no: nothing is hidden */ } });
+  const buttons = refused.container.querySelectorAll('[data-signal-dismiss]');
+  assert.equal(buttons.length, 6, 'six Hide buttons are rendered');
+  assert.equal(buttons[5].dataset.signalDismiss, 'recurring-miss:w5');
+  buttons[5].click();
+  assert.equal(focusTarget(refused), '#signal-dismiss-5',
+    'the row did not move, so the focus target does not either');
+
+  // (b) Five of six rows remain: the row that slid into the last position takes the focus.
+  const promoted = build({ deck, progress, prefs: { panelSignals: true }, signals: rows(6),
+    onDismiss: list => list.pop() });
+  promoted.container.querySelectorAll('[data-signal-dismiss]')[5].click();
+  assert.equal(focusTarget(promoted), '#signal-dismiss-4',
+    'the promoted row takes the focus');
+
+  // (c) The panel is empty now: there is no row to move to, so the heading takes focus.
+  const emptied = build({ deck, progress, prefs: { panelSignals: true }, signals: rows(1),
+    onDismiss: list => list.pop() });
+  emptied.container.querySelectorAll('[data-signal-dismiss]')[0].click();
+  assert.equal(focusTarget(emptied), '#signals-heading',
+    'an emptied panel points at the heading, not at an index that is gone');
 });

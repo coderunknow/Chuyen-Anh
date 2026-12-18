@@ -970,3 +970,31 @@ test('pronunciation: the feedback panel speaks, not just the card (the panel is 
   assert.deepEqual(h.calls.filter(([name]) => name === 'speak'),
     [['speak', { word: 'apple', example: 'I ate an apple.' }]], 'one click speaks the word then its example');
 });
+
+// PR #120, T22: the match-result row prints a word and its meaning and nothing else, so the
+// speaker on that row must read the word and nothing else. Passing the example used to make
+// the control read a sentence the learner could not see on the row — "the button's label names
+// what it says" is the same rule the card and the ordinary feedback already follow.
+test('the match result speaks only the word the row displays (T22)', () => {
+  const h = harness({ prefs: { speech: true } });
+  const item = matchItem(h.progress);
+  h.state.session = [item];
+  h.state.question = { mode: MODES.RECOGNITION, prompt: '', answer: '', options: [] };
+  h.view.renderFlashcard(h.container);
+  wordTile(h.container, 'w1').click({ detail: 1 });
+  meaningTile(h.container, 'w1').click({ detail: 1 });
+  wordTile(h.container, 'w2').click({ detail: 1 });
+  meaningTile(h.container, 'w2').click({ detail: 1 });
+  const rows = h.container.querySelectorAll('.match-result-row');
+  assert.equal(rows.length, 2, 'both resolved pairs are summarised');
+  rows.forEach((row, index) => {
+    const wordEl = row.querySelector('.vocab-word');
+    const button = row.querySelector('[data-speak]');
+    assert.ok(wordEl, `row ${index} prints a word`);
+    assert.ok(button, `row ${index} offers a speaker`);
+    assert.equal(button.dataset.speakText, wordEl.text(),
+      `row ${index} reads exactly the word it prints`);
+    assert.equal('speakExample' in button.dataset, false,
+      `row ${index} never offers an example it does not display`);
+  });
+});
