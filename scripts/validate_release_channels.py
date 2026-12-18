@@ -124,6 +124,42 @@ def offline_checks() -> list[str]:
     return findings
 
 
+def json_stream(text: str) -> object:
+    """Every JSON value in `gh api --paginate` output, not only the first.
+
+    `--paginate` fetches one page at a time, so a release list that spans pages arrives as several
+    JSON values concatenated — `[...]` then `[...]`. `json.loads` reads the first and reports
+    "Extra data" on the second, which fails on exactly the repositories large enough to paginate:
+    reported as an unreadable query rather than as "no stable release", so the annotation still
+    points at the network instead of at the release process. `scripts/app_release_gate.py` has the
+    same loop for the same endpoint; this is that loop, kept beside its own caller because the two
+    scripts are run by different workflows and neither may import the other's module.
+    """
+    decoder = json.JSONDecoder()
+    values: list[object] = []
+    position = 0
+    while position < len(text):
+        while position < len(text) and text[position] in ' \t\r\n':
+            position += 1
+        if position >= len(text):
+            break
+        value, position = decoder.raw_decode(text, position)
+        values.append(value)
+    if not values:
+        raise ValueError('the response contained no JSON value')
+    if len(values) == 1:
+        return values[0]
+    # Pages of one list endpoint are lists. Anything else means the response is not the release
+    # list, which is a reason to refuse — not to concatenate shapes and guess.
+    if not all(isinstance(value, list) for value in values):
+        kinds = ', '.join(type(value).__name__ for value in values)
+        raise ValueError(f'the paginated response is {len(values)} JSON values that are not all lists ({kinds})')
+    merged: list[object] = []
+    for value in values:
+        merged.extend(value)
+    return merged
+
+
 def gh_json(args: list[str]) -> tuple[object | None, str | None]:
     """Run `gh api`, returning (payload, reason). The reason is never None-safe to skip.
 
@@ -143,7 +179,7 @@ def gh_json(args: list[str]) -> tuple[object | None, str | None]:
         detail = (result.stderr or '').strip().replace('\n', ' ')[:200]
         return None, f'gh api exited {result.returncode}: {detail or "no stderr"}'
     try:
-        return json.loads(result.stdout), None
+        return json_stream(result.stdout), None
     except ValueError as error:
         return None, f'gh api did not return JSON: {error}'
 

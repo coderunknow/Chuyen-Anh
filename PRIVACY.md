@@ -75,8 +75,8 @@ Kho đề, từ vựng và cụm từ nằm trong chính tệp HTML; không có 
 học trong **Cài đặt → Sao lưu tiến độ** không ảnh hưởng nhật ký, và ngược lại.
 
 **Nghe phát âm (tùy chọn, mặc định tắt):** ứng dụng không tải âm thanh từ mạng và không gửi gì đi. Nút Loa đưa đúng chữ đang hiện
-trên màn hình cho giọng nói có sẵn của hệ điều hành đọc; tên giọng đọc và accent bạn chọn chỉ được lưu trong `chuyen-anh.prefs.v1`
-trên máy bạn.
+trên màn hình cho giọng nói có sẵn của hệ điều hành đọc; chỉ accent bạn chọn được lưu trong `chuyen-anh.prefs.v1` trên máy bạn —
+ứng dụng không lưu tên của bất kỳ giọng đọc nào, vì giọng đọc trên máy được hệ điều hành chọn từ accent đó.
 
 ## Liên hệ
 

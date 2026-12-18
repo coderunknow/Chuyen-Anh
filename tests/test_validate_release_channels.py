@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import contextlib
 import io
-
 import importlib.util
+import json
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -152,6 +153,44 @@ class GithubTests(unittest.TestCase):
         with mock.patch.object(vrc, 'gh_json', return_value=([], None)):
             findings = vrc.github_checks('v1.0.0', 'o/r')
         self.assertIn('no published stable release exists', findings[0])
+
+    def test_a_paginated_release_list_is_read_across_every_page(self):
+        """`--paginate` fetches page by page, so stdout is several JSON values concatenated.
+
+        `json.loads` reads the first and reports "Extra data" on the second — on exactly the
+        repositories large enough to paginate — and this script would then report an unreadable
+        query instead of the releases. The newest stable here is deliberately on the second page,
+        so the single-value parse this replaces cannot pass.
+        """
+        page1 = json.dumps([{'tag_name': 'v1.0.0', 'draft': False, 'prerelease': False,
+                             'published_at': '2026-11-30T00:00:00Z'}])
+        page2 = json.dumps([{'tag_name': 'v1.1.0', 'draft': False, 'prerelease': False,
+                             'published_at': '2026-12-12T00:00:00Z'}])
+        streamed = page1 + '\n' + page2
+        completed = subprocess.CompletedProcess(['gh', 'api'], 0, streamed, '')
+        with mock.patch.object(vrc.subprocess, 'run', return_value=completed):
+            rows, reason = vrc.published_stables('o/r')
+        self.assertIsNone(reason, reason)
+        self.assertEqual([tag for tag, _ in rows], ['v1.1.0', 'v1.0.0'])
+        # The premise, asserted rather than described.
+        self.assertRaises(json.JSONDecodeError, json.loads, streamed)
+
+    def test_a_paginated_response_that_is_not_a_list_fails_closed(self):
+        """Pages of mixed shape mean the response is not the release list; refuse, do not merge."""
+        streamed = json.dumps([{'tag_name': 'v1.0.0'}]) + '\n' + json.dumps({'tag_name': 'v1.1.0'})
+        with self.assertRaises(ValueError) as caught:
+            vrc.json_stream(streamed)
+        self.assertIn('not all lists', str(caught.exception))
+        # `gh_json` turns that into a reason an annotation can carry, never into a payload.
+        completed = subprocess.CompletedProcess(['gh', 'api'], 0, streamed, '')
+        with mock.patch.object(vrc.subprocess, 'run', return_value=completed):
+            payload, reason = vrc.gh_json(['--paginate', 'repos/o/r/releases'])
+        self.assertIsNone(payload)
+        self.assertIn('not all lists', reason)
+        with mock.patch.object(vrc, 'gh_json', return_value=(None, reason)):
+            findings = vrc.github_checks('v1.0.0', 'o/r')
+        self.assertTrue(any('could not be read from GitHub' in f for f in findings), findings)
+        self.assertFalse(any('no published stable release exists' in f for f in findings), findings)
 
     def test_findings_reach_the_check_run_annotations(self):
         # Actions logs are unreachable from this workspace; the annotation stream is the only remote

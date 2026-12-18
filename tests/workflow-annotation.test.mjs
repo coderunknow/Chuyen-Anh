@@ -12,6 +12,23 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { announceFailure, escapeWorkflowMessage, formatWorkflowError } from './helpers/workflow-annotation.cjs';
 
+test('a browser suite registers its server cleanup before the navigation that can fail', () => {
+  // `openPage` binds a listening server, then runs `newPage`, two init scripts, `goto` and a
+  // 120 s boot wait. Only once all of that succeeded did it push a closer, so a throw anywhere
+  // in between leaked the socket: the process never exits and CI reports a timeout on a run
+  // whose assertions had already passed (T35). The order is the property; assert it as order.
+  const source = readFileSync(new URL('./browser-speech.cjs', import.meta.url), 'utf8');
+  const bound = source.indexOf('const server = await serve(html);');
+  const registered = source.indexOf('open.push(closeServer);');
+  const navigated = source.indexOf('await page.goto(');
+  assert.ok(bound >= 0 && registered >= 0 && navigated >= 0,
+    `anchors missing: bound=${bound} registered=${registered} navigated=${navigated}`);
+  assert.ok(bound < registered && registered < navigated,
+    'the server closer must be registered after the socket opens and before anything that can fail');
+  assert.match(source, /let serverClosed = false;/,
+    'the closer must be idempotent: the phase close and the finally sweep both reach it');
+});
+
 test('a workflow message cannot carry raw line breaks or percent signs', () => {
   // `%` first: escaping it last would re-encode the `%` of the sequences just written.
   assert.equal(escapeWorkflowMessage('a % b\nc\r\nd'), 'a %25 b%0Ac%0D%0Ad');

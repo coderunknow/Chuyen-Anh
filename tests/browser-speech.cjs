@@ -123,6 +123,18 @@ function serve(html) {
 async function openPage(context, open, { prefs, exercises, voices, patch }) {
   const { html, deck } = servedHtml(patch);
   const server = await serve(html);
+  // Registered before anything that can fail once the socket is open. `newPage`, the two init
+  // scripts, `goto` and the boot wait all run below, and a throw in any of them used to leave a
+  // listening server behind: the process then never exits, and CI reports a timeout on a run
+  // whose assertions had already passed (T35). Idempotent, because the phase's own `close()` and
+  // the `finally` that sweeps `open` both reach it.
+  let serverClosed = false;
+  const closeServer = async () => {
+    if (serverClosed) return;
+    serverClosed = true;
+    await server.close();
+  };
+  open.push(closeServer);
   const page = await context.newPage();
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
@@ -132,11 +144,10 @@ async function openPage(context, open, { prefs, exercises, voices, patch }) {
   // The single-file page is ~15 MB of inline data: two cores can take well over half a minute
   // to parse and evaluate it, so the boot wait is generous and the state check is `attached`.
   await page.waitForSelector('[data-view="learn"]', { state: 'attached', timeout: 120_000 });
-  const close = async () => { await page.close(); await server.close(); };
-  // Registered immediately: a phase that fails an assertion never reaches its own `close()`, and
-  // a page or socket left open means the process never exits — CI would report a timeout on a run
-  // whose assertions had already passed.
-  open.push(close);
+  const close = async () => { await page.close(); await closeServer(); };
+  // The page half is registered here for the same reason: a phase that fails an assertion never
+  // reaches its own `close()`, and a page or socket left open means the process never exits.
+  open.push(async () => { await page.close(); });
   return { page, pageErrors, deck, close };
 }
 

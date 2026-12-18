@@ -41,10 +41,15 @@ const record = (state, { correct = 0, wrong = 0, last = NOW, next = NOW + DAY } 
 
 const rows = (...pairs) => new Map(pairs.map(([id, word]) => [id, { id, word, meaning: word }]));
 
-// Run the rules over `{ id: record }` with a deck that names every id.
+// Run the rules over `{ id: record }` with a deck that names every id. The deck is built from the
+// keys the same defensive way the rules themselves read them: the hostile-payload test passes
+// `null`, `undefined`, a string and a number, and a helper that called `Object.keys` on them
+// crashed before the function under test ever saw the value (T12).
 function signals(progress, options = {}) {
+  const ids = progress && typeof progress === 'object' && !Array.isArray(progress)
+    ? Object.keys(progress) : [];
   return evaluateStudySignals({
-    progress, rowsById: rows(...Object.keys(progress).map(id => [id, `word-${id}`])),
+    progress, rowsById: rows(...ids.map(id => [id, `word-${id}`])),
     now: NOW, ...options
   });
 }
@@ -205,7 +210,9 @@ test('rules: labels and evidence follow the interface language without re-rankin
 
 test('rules: hostile stored progress yields nothing instead of throwing', () => {
   const payloads = [null, undefined, 'string', 42, [], [1, 2], new Date(NOW), true];
-  for (const progress of payloads) assert.deepEqual(signals({}), [], `${typeof progress} is not a progress map`);
+  // The payload under test has to reach the function: `signals({})` asserted the empty map on
+  // every iteration, so none of these eight hostile shapes was ever evaluated (T12).
+  for (const progress of payloads) assert.deepEqual(signals(progress), [], `${typeof progress} is not a progress map`);
   for (const value of payloads) {
     assert.deepEqual(signals({ a: value }), [], `a ${typeof value} record is skipped`);
   }

@@ -303,7 +303,7 @@ def newest_published_stable(repo: str) -> str | None:
     candidates.sort(key=lambda item: item[1], reverse=True)
     return candidates[0][0]
 
-def preview_root_version(repo: str) -> str | None:
+def preview_root_version(repo: str, declared: str | None = None) -> str | None:
     """Which version the site root must declare while a prerelease occupies `/preview/`, or None.
 
     One resolution, used by the gate and by `served_versions()`, because the smoke test that checks the
@@ -313,19 +313,26 @@ def preview_root_version(repo: str) -> str | None:
     published without authorizing its deployment, both resolve to None — which holds the preview instead of
     letting either one silently become the root.
     """
-    declared = declared_stable_version()
-    if not declared or not release_is_published(declared, repo):
+    # `declared` lets a caller state the identity the DEPLOYMENT was staged with instead of reading
+    # this checkout's constant. A pull-request checkout may carry a different `LATEST_STABLE_VERSION`
+    # than the build Pages is serving, so the smoke test that derives the root expectation from this
+    # function has to pass the deployed build's own declaration (T50).
+    stable = declared_stable_version() if declared is None else declared
+    if not stable or not release_is_published(stable, repo):
         return None
-    return declared
+    return stable
 
 
-def served_versions(version: str | None, repo: str) -> tuple[str | None, str | None]:
+def served_versions(version: str | None, repo: str, declared: str | None = None) -> tuple[str | None, str | None]:
     """What the live site must declare at its root, and what /preview/ must declare.
 
     The deploy gate publishes one of two shapes, and the smoke test has to expect the same one:
       * a stable build                                             -> this build owns the whole site;
       * any prerelease, published or not (the preview channel)     -> the root keeps the DECLARED stable
         identity (`LATEST_STABLE_VERSION`, DP-36) and this build appears under /preview/.
+
+    `declared` is the `LATEST_STABLE_VERSION` the deployed build declares; when it is None the
+    declaration is read from this checkout (the deploy gate's own case).
 
     Returns (root_version, preview_version), with preview None when there is no preview path. It
     fails closed: an unclassifiable version yields (None, None) so a caller cannot probe a page whose
@@ -339,7 +346,7 @@ def served_versions(version: str | None, repo: str) -> tuple[str | None, str | N
     # DP-36: a prerelease is the preview slot whether or not its release is published. Publication decides
     # whether the slot may be written, never which version the root declares - that belongs to the stable
     # channel, and it is the reason a published beta must not read as `(version, None)` here.
-    return (preview_root_version(repo), version)
+    return (preview_root_version(repo, declared), version)
 
 def resolve_repo() -> tuple[str, str]:
     """The repository whose release state this gate reads, and where that name came from.

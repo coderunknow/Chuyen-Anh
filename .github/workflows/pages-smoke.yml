@@ -191,10 +191,30 @@ jobs:
             exit 1
           fi
           echo "deployed=$sha declared=$version" >> "$GITHUB_STEP_SUMMARY"
+          # The root identity of a prerelease deployment is the stable that build DECLARES, and it
+          # has to be read from the DEPLOYED commit: this checkout is the pull request's merge ref,
+          # which may declare a different stable than the build Pages is serving. Deriving it from
+          # release metadata (or from this checkout) let a state that the deployment does not
+          # reflect move the expectation ahead of the page (T50). The declaration is fetched with
+          # the raw media type for the same reason the version is: constants.js is small, but the
+          # pattern is the one that already works for index.html here.
+          declared_raw="$(mktemp)"
+          if ! gh api -H "Accept: application/vnd.github.raw" \
+              "repos/${GITHUB_REPOSITORY}/contents/src/app/core/constants.js?ref=${sha}" > "$declared_raw"; then
+            rm -f "$declared_raw"
+            echo "::error::src/app/core/constants.js at deployed commit ${sha} could not be read"
+            exit 1
+          fi
+          declared="$(python3 -c "import re,sys; from pathlib import Path; t=Path(sys.argv[1]).read_text(encoding='utf-8'); h=re.findall(r\"^export const LATEST_STABLE_VERSION = '([^']+)';\", t, re.MULTILINE); print(h[0] if len(h)==1 else '')" "$declared_raw")"
+          rm -f "$declared_raw"
           # Only a PR that changes this workflow can be expected to watch the
           # other assertions; the version itself must match what is served.
-          root="$(python3 -c "import sys; from scripts.app_release_gate import served_versions; print(served_versions(sys.argv[1], sys.argv[2])[0] or '')" "$version" "$GITHUB_REPOSITORY")"
-          preview="$(python3 -c "import sys; from scripts.app_release_gate import served_versions; print(served_versions(sys.argv[1], sys.argv[2])[1] or '')" "$version" "$GITHUB_REPOSITORY")"
+          root="$(python3 -c "import sys; from scripts.app_release_gate import served_versions; print(served_versions(sys.argv[1], sys.argv[2], sys.argv[3] or None)[0] or '')" "$version" "$GITHUB_REPOSITORY" "$declared")"
+          preview="$(python3 -c "import sys; from scripts.app_release_gate import served_versions; print(served_versions(sys.argv[1], sys.argv[2], sys.argv[3] or None)[1] or '')" "$version" "$GITHUB_REPOSITORY" "$declared")"
+          if [ -n "$preview" ] && [ -z "$root" ]; then
+            echo "::error::the deployed build ${version} is a prerelease whose declared stable is not a published release; the root expectation cannot be derived"
+            exit 1
+          fi
           echo "expected=${root:-$version}" >> "$GITHUB_OUTPUT"
           echo "preview=$preview" >> "$GITHUB_OUTPUT"
           if [ "$sha" = "$BASE_SHA" ]; then

@@ -394,6 +394,33 @@ class AppReleaseGateTests(unittest.TestCase):
         self.assertRaises(json.JSONDecodeError, json.loads, streamed)
 
 
+    def test_a_newer_published_stable_does_not_move_a_deployed_expectation(self):
+        """The smoke test derives the root from what the deployment staged, not from release state.
+
+        `preview_root_version()` reads `LATEST_STABLE_VERSION` from this checkout, but a pull
+        request's checkout may declare a different stable than the build Pages is serving, and the
+        published-state of a NEWER stable must not enter the answer at all: publishing v1.2.0 and
+        leaving its separate stable-deploy authorization pending is exactly the window in which the
+        root still serves v1.0.0 (T50). The caller passes the deployed build's declaration.
+        """
+        with patch.object(gate, 'release_is_published', return_value=True), \
+                patch.object(gate, 'newest_published_stable', return_value='v1.2.0'), \
+                patch.object(gate, 'declared_stable_version', return_value='v1.9.0'):
+            self.assertEqual(gate.served_versions('v1.1.0-beta1', 'owner/repo', declared='v1.0.0'),
+                             ('v1.0.0', 'v1.1.0-beta1'),
+                             'the deployed declaration decides, not the newest publication and not this checkout')
+            # Without the override the checkout still decides, which is the deploy gate's own case.
+            self.assertEqual(gate.served_versions('v1.1.0-beta1', 'owner/repo'),
+                             ('v1.9.0', 'v1.1.0-beta1'))
+        # An unpublished deployed declaration still fails closed: there is nothing to expect at the root.
+        with patch.object(gate, 'release_is_published', return_value=False):
+            self.assertEqual(gate.served_versions('v1.1.0-beta1', 'owner/repo', declared='v1.0.0'),
+                             (None, 'v1.1.0-beta1'))
+        # A stable deployment never consults either: it owns the whole site.
+        with patch.object(gate, 'release_is_published', return_value=True):
+            self.assertEqual(gate.served_versions('v1.0.0', 'owner/repo', declared='v1.0.0'),
+                             ('v1.0.0', None))
+
     def test_the_preview_channel_never_opens_without_an_identifiable_stable(self):
         # Without a stable tag the root would have nothing to serve, so the whole publish is held.
         for stable in (None, ''):
