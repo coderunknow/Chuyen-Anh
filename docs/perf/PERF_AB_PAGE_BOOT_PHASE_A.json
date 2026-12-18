@@ -7,55 +7,55 @@
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 15.66,
-      "after": 15.67
+      "before": 14.89,
+      "after": 14.85
     },
     "parseMs": {
-      "before": 38.3,
-      "after": 37.92
+      "before": 36.25,
+      "after": 36.31
     },
     "bootMs": {
-      "before": 74.83,
-      "after": 75.02
+      "before": 72.61,
+      "after": 71.99
     }
   },
   "payload": {
     "beforeVocabBytes": 2920195,
     "afterVocabBytes": 2920195,
-    "beforePageBytes": 13744637,
+    "beforePageBytes": 13746223,
     "afterPageBytes": 13746223,
     "vocabBytesRemoved": 0,
-    "pageBytesRemoved": -1586,
+    "pageBytesRemoved": 0,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 129.17,
-    "meanMs": 128.76,
-    "sdMs": 3.96,
-    "p95Ms": 134.01,
-    "minMs": 119.47,
-    "maxMs": 134.99,
+    "medianMs": 123.8,
+    "meanMs": 123.83,
+    "sdMs": 1.31,
+    "p95Ms": 127.16,
+    "minMs": 121.62,
+    "maxMs": 127.47,
     "ci95Ms": [
-      127.42,
-      130.92
+      123.23,
+      124.38
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 128.32,
-    "meanMs": 128.32,
-    "sdMs": 4.06,
-    "p95Ms": 135.89,
-    "minMs": 121.82,
-    "maxMs": 139.79,
+    "medianMs": 123.22,
+    "meanMs": 123.53,
+    "sdMs": 1.29,
+    "p95Ms": 125.53,
+    "minMs": 121,
+    "maxMs": 126.48,
     "ci95Ms": [
-      126.53,
-      130.12
+      122.65,
+      123.79
     ]
   },
-  "medianShiftPct": -0.66,
+  "medianShiftPct": -0.47,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",

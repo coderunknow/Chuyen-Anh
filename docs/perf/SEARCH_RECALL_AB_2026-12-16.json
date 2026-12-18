@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T08:16:20.306Z",
+  "generatedAt": "2026-12-18T09:55:53.072Z",
   "build": {
     "path": "index.html",
     "sha256": "c271511a7e51509ce8861a40bbd12c0c6f08bce8ac464ca6c0adadae3df925dd",
@@ -39,34 +39,34 @@
   },
   "latencyMsPerQuery": {
     "overall": {
-      "old": 0.7656,
-      "new": 1.0533,
-      "ratio": 1.376
+      "old": 0.7561,
+      "new": 1.071,
+      "ratio": 1.416
     },
     "byKind": {
       "exact-headword": {
         "n": 351,
-        "oldMs": 0.717,
-        "newMs": 0.7897,
-        "ratio": 1.101
+        "oldMs": 0.707,
+        "newMs": 0.7992,
+        "ratio": 1.13
       },
       "reordered": {
         "n": 2160,
-        "oldMs": 0.7819,
-        "newMs": 0.9745,
-        "ratio": 1.246
+        "oldMs": 0.777,
+        "newMs": 0.9939,
+        "ratio": 1.279
       },
       "typo-delete": {
         "n": 360,
-        "oldMs": 0.7381,
-        "newMs": 2.2986,
-        "ratio": 3.114
+        "oldMs": 0.7297,
+        "newMs": 2.3139,
+        "ratio": 3.171
       },
       "typo-transpose": {
         "n": 360,
-        "oldMs": 0.8024,
-        "newMs": 2.4245,
-        "ratio": 3.022
+        "oldMs": 0.7983,
+        "newMs": 2.4374,
+        "ratio": 3.053
       }
     }
   },
