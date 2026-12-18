@@ -563,8 +563,12 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
   requires the EX-09 scoring gate and the EX-05/EX-07 rights tiers. Nothing here claims a Phase C exit.
 - **What this branch still owes the register:** `DEF-04` (the hosted `checks` job fails at the
   evidence-manifest freshness step with 21 findings and 0 unbound — measured against an older build);
-  `PERF-01` needs re-measurement on this build; `tests/browser-pwa-update.cjs` has still never been run
-  anywhere.
+  `PERF-01` needs re-measurement on this build. *Corrected 2026-12-18:* the third item named a file
+  that does not exist — `tests/browser-pwa-update.cjs` has never existed in this repository
+  (`git log --all` finds no such path). The service-worker update scenario it describes is
+  `tests/browser-pwa.cjs` (in-session worker discovery, the update prompt, decline leaving the worker
+  waiting), which is registered in both suite lists of `tests/run-browser-suites.sh` and therefore runs
+  in the hosted browser matrix. See §15.12.
 
 ### 15.11 What changed in this register on the `v1.1.0-beta1` branch (2026-12-16)
 
@@ -600,6 +604,48 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
   (`app.css:1373`), and pausing those animations at their midpoint reproduces the same four nodes with the
   same ratios (3.89 / 3.91 / 3.89 / 3.89) in chromium. The audit waits for the fade to settle and asserts
   it did; no axe rule was demoted, no selector excluded, no colour changed. See `AGENTS_LOG.md` item 18.
-  `tests/browser-pwa-update.cjs` has still never
-  been run anywhere; Phase A and Phase C exits are not claimed (PERF-01 in particular has no device run);
+  Phase A and Phase C exits are not claimed (PERF-01 in particular has no device run);
+  `DEPLOY_HOLD` still names `v1.0.0`. The `browser-pwa-update.cjs` sentence that used to sit here named a
+  file that does not exist; corrected in §15.12.
+
+### 15.12 What changed in this register on the `v1.1.0-beta1` branch (2026-12-18)
+
+- **The review ledger is closed.** `docs/v1.1.0/REVIEW_FINDINGS_LEDGER.md` re-fetched all 76 PR #120
+  review threads (every inline comment, reply and review body) and deduplicated them to **42 finding
+  rows**. Every row is now `FIXED-VERIFIED` (40), `ACCEPTED LIMIT` (1 — `T38`, a speaker inside a
+  match-board button would be a nested interactive control) or `folded` (1 — `T45b`, superseded).
+  **Zero rows are `OPEN`.** Each fixed row records the test that fails without the fix, and the claims
+  that had been made in replies were checked against the tree rather than taken on trust.
+- **A1 / CI reliability — the apt-lock investigation is closed by evidence, not by reruns.** The three
+  install steps that ran `sudo fuser` (which is not installed in the Ubuntu image, so the probe always
+  "succeeded" by never finding the lock) now use `fuser` itself with 18 probes × 5 s, the browser install
+  wait is 7 minutes and the remeasure install 13, both inside their job timeouts, and
+  `tests/test_ci_workflow_integrity.py` (58 tests) pins the privileged probe, the install-inside-job
+  bound and the job timeout. `remeasure-evidence.yml` also gained `actions: write`, a `rebind` step that
+  reports `pushed=true`, and a `workflow_dispatch` of `ci.yml` on the commit it just pushed — so a green
+  re-measure now starts the checks on its own new head instead of leaving the next run to be triggered by
+  hand. That path is no longer theoretical: run `50255247593` ("Static checks" on `0e135e9`, dispatched
+  by the re-measure of `cfefdc8`) completed **successfully**.
+- **Correctness findings closed with regression tests.** `T72` — exam section deadlines are counted
+  cumulatively and the view passes `scorableIds` through (`tests/exam-clock.test.mjs`, 21 tests).
+  `T73`/`T36` — term highlighting now splits the query and caches its patterns so reordered terms still
+  match, and fuzzy rows are labelled rather than marked (`tests/search-view.test.mjs`, 19 tests).
+  `T46` — `validate_release_channels.gh_json()` shares the `raw_decode` loop with the release gate, so a
+  paginated release list is read instead of raising "Extra data" (`tests/test_validate_release_channels.py`,
+  22 tests). `T50` — the pull-request step derives the root identity from the deployed build's own
+  `LATEST_STABLE_VERSION`, fetched at the deployed SHA, not from the checkout and not from release state,
+  and fails closed when a prerelease's declared stable is unpublished (`tests/test_pages_smoke.py`,
+  `tests/test_app_release_gate.py`). `T12`, `T35`, `T23` — the hostile-progress loop passes its own payload,
+  the browser suite registers its server closer before the navigation that can fail (with an order test),
+  and PRIVACY's Vietnamese no longer claims a voice *name* is stored.
+- **SEC-01 register regenerated** from the current sources: 33 classified sites, `tests/sec01-static-interpolations.test.mjs` 5/5.
+- **Readiness counts are measured, not typed.** `scripts/readiness_counts.py --write` re-ran the whole
+  universe against this head and both generated blocks are green: Python **502 declared / 502 pass**,
+  Node **1323 declared / 1318 pass / 5 skipped / 0 fail**, archive **5/5**, and the hand-ticked
+  "Dual release/deploy gates" row re-measured at **137**.
+- **What this branch still owes the register:** the evidence manifest must be re-bound against this head
+  (the re-measure was in flight when this section was written); `PERF-01` has no low-end Android run and
+  stays **BLOCKED** — `adb` is not installed in this sandbox, so no device claim is made; the manual
+  keyboard and screen-reader layers of B4 are **not run**, so no WCAG 2.2 AA conformance is claimed
+  (the axe gate is one of three layers); **Phase A and Phase C exits are still not claimed**;
   `DEPLOY_HOLD` still names `v1.0.0`.

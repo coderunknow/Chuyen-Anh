@@ -3619,3 +3619,69 @@ continuation instruction, not a product request, so nothing below is attributed 
    desktop-Chromium timings, not transfer bytes or device numbers — Pages serves a compressed response (so
    the download saving is smaller than 1.7 MB), and no iOS/Android run exists for either the parse win or the
    expansion cost, which on a low-end phone is the one figure worth re-measuring.
+
+## 2026-12-18 — closing the review ledger: five places where the right answer was to stop asking the world
+
+1. **A pull request must derive the root identity from the build it is asking about.**
+   `pages-smoke.yml`'s pull-request step reads the deployed commit's `index.html` for `APP_VERSION`, then
+   asked the *current* release state what the root should declare. Two things are wrong with that, and only
+   one of them was in the review. The reported one — a newer published stable moving the expectation —
+   had already been designed out: `preview_root_version()` resolves `LATEST_STABLE_VERSION` from
+   `src/app/core/constants.js`, and the gate's job is to *report* a newer publication
+   (`root stays the declared v1.0.0 although v1.2.0 is published`) without obeying it. What remained was
+   that the declaration itself came from the pull request's own merge ref, so a branch that edits
+   `LATEST_STABLE_VERSION` would expect a root the deployment never staged. The step now fetches
+   `constants.js` at the deployed SHA — the same raw-media-type call it already uses for `index.html` —
+   and passes it into `served_versions(..., declared=...)`. The design rule behind it: **an expectation
+   about a deployment is a function of the deployment**, plus only those live facts the deploy gate itself
+   had to read (is that declared tag published?). Everything else is release state, and release state is
+   what the deploy job is for.
+   The same reasoning sets the failure mode. A prerelease whose declared stable is not published has no
+   root to probe; the old code fell back to `expected=$version`, i.e. asserted that the beta is served at
+   the root — a page that is never published there. It now errors, in the same wording and the same shape
+   as the release-event step, because two paths that compute the same expectation should refuse the same way.
+   `preview_root_version()` and `served_versions()` take `declared` as an optional third argument so the
+   deploy gate keeps reading its own checkout (it *is* the build being staged) with no call-site change.
+
+2. **`--paginate` is a stream, not a document, and the reader has to know which one it was given.**
+   `gh_json` in `validate_release_channels.py` used `json.loads`. The flag emits one array per page
+   concatenated, so a single-page repository parsed and a large one raised `Extra data` — and the reason
+   string then said the releases endpoint was unreadable, sending the next reader to the network. The fix
+   is the `raw_decode` loop `app_release_gate.py` already carries, deliberately **not** extracted into a
+   shared module: the two scripts are invoked by different workflows with different `sys.path`, and a
+   shared helper would buy 30 lines at the cost of coupling two release gates that fail independently.
+   Each page must be an array; a bare object or scalar means the response is not a release list and is
+   refused rather than merged. `json_stream()` sits next to `gh_json` because it exists only for that caller.
+
+3. **A cleanup function belongs next to the resource, not next to the success path.**
+   `tests/browser-speech.cjs` acquired its server closer when the lease fix landed, but it was pushed
+   onto the `open` list after `newPage` — and `newPage` alone waits up to 120 s for the app to boot, with
+   two `addInitScript` calls and a `goto` in between. Any failure in that window leaked the server.
+   `closeServer` now runs immediately after `serve()`, is idempotent through a `serverClosed` flag (the
+   phase `close()` also calls it), and `page.close` stays on `open` so both orders still run exactly once.
+   The regression is pinned structurally, not by running the flaky path: `tests/workflow-annotation.test.mjs`
+   reads `browser-speech.cjs` and asserts `serve < open.push(closeServer) < page.goto`, because a timing
+   test that only fails when the socket actually leaks would be a test nobody waits for.
+
+4. **A test helper must be able to survive the shape the test is about.**
+   `tests/study-signals.test.mjs`'s `signals()` helper called `Object.keys` on its input before any rule
+   ran, so the hostile case — `Object.create(null)`, `null`, `undefined`, `42` — failed in the *setup*
+   with `TypeError`, and the three rules the case existed for were never exercised. The helper now builds
+   its index from `Object.keys(... ?? {})`, so a hostile payload reaches the code under test. This is the
+   general form of a lesson the repository has already learned twice: the fixture must not be stricter
+   than the subject, or the assertion you get is about the fixture.
+
+5. **Privacy prose is a contract, and the two languages were stating different contracts.**
+   The English paragraph in `PRIVACY.md` already said only the accent is stored and that the app never
+   records a voice name; the Vietnamese said the chosen voice's *name* was saved. With DP-34 (local voices
+   only, default off) the code stores `speechAccent` in `prefs` and nothing else, so the English text was
+   right and the Vietnamese was a promise the app does not keep. Both now say the same thing, in their own
+   language, and `T6` — which had asked for exactly this distinction between the `prefs` and `signals`
+   stores — was verified already satisfied rather than re-fixed.
+
+6. **What is deliberately not claimed.** No device evidence exists: `adb` is not installed in this
+   sandbox, so `PERF-01`, DP-04 device acceptance and the Android path stay **BLOCKED**, never PASS. The
+   axe gate is one of three WCAG layers; the manual keyboard and screen-reader layers were not run in this
+   session, so no conformance is claimed. Phase A and Phase C exits remain unclaimed, `DEPLOY_HOLD` still
+   names `v1.0.0`, and no tag, GitHub Release or stable cutover was created. The one number that will move
+   after this entry is the evidence manifest, which is re-bound by the re-measure rather than by hand.

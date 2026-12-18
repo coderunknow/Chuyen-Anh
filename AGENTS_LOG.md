@@ -3944,3 +3944,62 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     a row-reading test, the generator is describing its own staleness; and a hand-ticked row next to a generated
     one is a promise someone has to keep by hand, so give it a re-runner (`test_readiness_hand_ticked_rows.py`
     exists for exactly this, and it was the only thing that told me).
+
+## 2026-12-18 — the review ledger, the root identity a pull request could not see, and a re-measure that now starts its own checks
+
+1. **Order of work.** The 76 PR #120 review threads were re-fetched and deduplicated to 42 finding rows
+   in `docs/v1.1.0/REVIEW_FINDINGS_LEDGER.md`, then every row was checked against the tree rather than
+   against the reply that claimed it. Three commits carry the result: `155e1f3` (DP-34 local voices plus
+   the speech, signal and import findings it makes mandatory), `cfefdc8` (exam section deadlines, term
+   highlighting, the CI retry arithmetic and the rebind dispatch) and `67e25ca` (the remaining rows).
+   **Zero rows are `OPEN`** — 40 `FIXED-VERIFIED`, 1 `ACCEPTED LIMIT` (`T38`), 1 `folded` (`T45b`).
+2. **A paginated `gh api` response is not one JSON document.** `validate_release_channels.gh_json()` called
+   `json.loads` on `gh api --paginate` output, which is one array per page concatenated. The first page
+   parsed and the second raised `Extra data`, and the annotation blamed the releases endpoint rather than
+   the reader — on exactly the repositories large enough to paginate. The `raw_decode` loop already in
+   `app_release_gate.py` was copied beside its own caller (the two scripts run in different workflows).
+   Negative control: restoring `json.loads` fails 2 of the 22 tests in `tests/test_validate_release_channels.py`.
+3. **The root identity a pull request could not see (T50).** The reviewer's scenario — a newer published
+   stable moving the expectation ahead of the page — no longer exists: `preview_root_version()` resolves
+   the *declared* `LATEST_STABLE_VERSION`, and the gate reports a newer publication without obeying it.
+   What was left was narrower and real: the pull-request step read that declaration from **its own merge
+   ref**, which can differ from the build Pages is serving. It now fetches `constants.js` at the deployed
+   SHA and passes it into `served_versions(..., declared=...)`, and fails closed — in the same shape the
+   release-event step already used — instead of silently falling back to expecting the beta at the root.
+   Negative control: dropping `?ref=${sha}` fails `tests/test_pages_smoke.py`.
+4. **A closer that is registered after the thing that can fail is not a closer.** `tests/browser-speech.cjs`
+   pushed `closeServer` to `open` after `newPage`, two init scripts and `goto` — the `newPage` path alone
+   waits up to 120 s for boot. The registration now sits immediately after `serve()`, and
+   `tests/workflow-annotation.test.mjs` gained an order test that reads the source and fails if the push
+   moves past the navigation. (The first anchor I searched for did not exist: the comment says "half a
+   minute", not "half a second" — read the file before quoting it.)
+5. **The hostile loop was never running its own payload.** `tests/study-signals.test.mjs`'s hostile case
+   passed a bare object to `signals()`, and the helper's `Object.keys` raised on `null` **before the rules
+   under test were reached**. The loop now passes its own `progress`, and the helper builds its index
+   defensively so a hostile shape is the subject of the test rather than its setup failure. 33/33.
+6. **PRIVACY's Vietnamese claimed something the code does not do.** The English paragraph correctly said
+   only the accent is stored; the Vietnamese said the chosen voice *name* was stored. Both now say only
+   the accent, and that no voice name is ever recorded (DP-34).
+7. **T50-adjacent: `browser-pwa-update.cjs` does not exist.** Two register lines owed a run of a file that
+   has never existed in this repository (`git log --all` finds no such path). The update scenario lives in
+   `tests/browser-pwa.cjs` — in-session worker discovery, the update prompt, decline leaving the worker
+   waiting — which is registered in both suite lists and therefore runs in the hosted matrix. The register
+   lines were corrected rather than quietly deleted.
+8. **The hand-ticked row bit again, and the generator could not break the cycle by itself.** Adding one
+   gate test moved "Dual release/deploy gates" from 136 to 137; `readiness_counts.py --write` then recorded
+   a red Python row (its own count test was the failing one) and the changelog consistency tests refused to
+   mirror a transient red — so `write → measure → rewrite` converged on the wrong answer. Running the
+   command, editing the row, and only then re-running `--write` produced both blocks green and
+   `--check` exit 0. Same lesson as item 51: when `--write` records a failure, read *which* test failed
+   before believing the document.
+9. **Hosted CI, and the dispatch loop closing.** Run `50255247593` ("Static checks" on `0e135e9`) completed
+   **successfully** — it was dispatched by the re-measure of `cfefdc8`, i.e. by the `T15` path, so the
+   re-measure now starts the checks on the head it just pushed instead of leaving them to be triggered by
+   hand. The re-measure itself succeeded on `155e1f3` and `cfefdc8`.
+10. **Measured at this head:** Python **502 declared / 502 pass**, Node **1323 declared / 1318 pass /
+    5 skipped / 0 fail**, archive **5/5**, `build_app.py --check`, `validate_module_graph.py`, SEC-01 5/5,
+    the workflow injection scan (`findings: []`), and `readiness_counts.py --check` exit 0.
+11. **Still not claimed, and not to be claimed without evidence:** `PERF-01` (no low-end Android run —
+    `adb` is not installed here), the manual keyboard and screen-reader layers of B4 (so no WCAG 2.2 AA
+    conformance), Phase A and Phase C exits, and device acceptance. `tests/evidence_manifest.py --check`
+    needs the re-measure in flight to re-bind against this head.
