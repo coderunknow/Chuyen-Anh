@@ -7,55 +7,55 @@
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 14.65,
-      "after": 14.66
+      "before": 11.69,
+      "after": 11.68
     },
     "parseMs": {
-      "before": 35.08,
-      "after": 35.47
+      "before": 43.92,
+      "after": 43.97
     },
     "bootMs": {
-      "before": 70.68,
-      "after": 71.25
+      "before": 80.01,
+      "after": 80.79
     }
   },
   "payload": {
     "beforeVocabBytes": 2920195,
     "afterVocabBytes": 2920195,
-    "beforePageBytes": 13740281,
-    "afterPageBytes": 13740983,
+    "beforePageBytes": 13740983,
+    "afterPageBytes": 13744637,
     "vocabBytesRemoved": 0,
-    "pageBytesRemoved": -702,
+    "pageBytesRemoved": -3654,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 120.8,
-    "meanMs": 120.54,
-    "sdMs": 2.1,
-    "p95Ms": 123.61,
-    "minMs": 116.85,
-    "maxMs": 124.3,
+    "medianMs": 135.53,
+    "meanMs": 135.88,
+    "sdMs": 1.92,
+    "p95Ms": 138.76,
+    "minMs": 132.32,
+    "maxMs": 139.81,
     "ci95Ms": [
-      119.87,
-      121.72
+      134.69,
+      136.38
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 121.45,
-    "meanMs": 121.06,
-    "sdMs": 2.24,
-    "p95Ms": 123.13,
-    "minMs": 114.3,
-    "maxMs": 125,
+    "medianMs": 136.74,
+    "meanMs": 136.92,
+    "sdMs": 1.74,
+    "p95Ms": 139.8,
+    "minMs": 134.09,
+    "maxMs": 139.83,
     "ci95Ms": [
-      120.46,
-      122.44
+      135.97,
+      137.51
     ]
   },
-  "medianShiftPct": 0.54,
+  "medianShiftPct": 0.89,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",

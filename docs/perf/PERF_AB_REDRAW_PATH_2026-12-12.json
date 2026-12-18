@@ -1,6 +1,6 @@
 {
   "protocolVersion": 1,
-  "generatedAt": "2026-12-17T18:29:27.921Z",
+  "generatedAt": "2026-12-18T06:49:47.055Z",
   "trees": {
     "before": "/home/runner/work/_temp/base-tree",
     "after": "."
@@ -23,31 +23,31 @@
   },
   "before": {
     "n": 15,
-    "medianMs": 9.61,
-    "meanMs": 9.66,
-    "sdMs": 0.36,
-    "p95Ms": 9.97,
-    "minMs": 9.17,
-    "maxMs": 10.57,
+    "medianMs": 9.53,
+    "meanMs": 9.37,
+    "sdMs": 0.41,
+    "p95Ms": 9.77,
+    "minMs": 8.59,
+    "maxMs": 9.84,
     "ci95Ms": [
-      9.38,
-      9.84
+      9.27,
+      9.78
     ]
   },
   "after": {
     "n": 15,
-    "medianMs": 9.46,
-    "meanMs": 9.5,
-    "sdMs": 0.26,
-    "p95Ms": 9.91,
-    "minMs": 9.14,
-    "maxMs": 10.11,
+    "medianMs": 9.4,
+    "meanMs": 9.22,
+    "sdMs": 0.43,
+    "p95Ms": 9.74,
+    "minMs": 8.64,
+    "maxMs": 9.84,
     "ci95Ms": [
-      9.29,
-      9.62
+      9.13,
+      9.68
     ]
   },
-  "medianShiftPct": -1.6,
+  "medianShiftPct": -1.4,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise"
 }
