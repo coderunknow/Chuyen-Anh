@@ -67,6 +67,9 @@ concurrency:
 
 permissions:
   contents: write
+  # Only to start `ci.yml` on the head this job pushes (see the dispatch step
+  # below). Without it a green re-bind has no check on the new commit.
+  actions: write
 
 jobs:
   remeasure:
@@ -128,11 +131,15 @@ jobs:
 
       - name: Install Chromium for Playwright
         if: steps.needed.outputs.needed == 'true'
-        timeout-minutes: 10
+        # 13, not 10: 3 attempts x 180 s + 2 pauses + TWO apt waits of 18 x 5 s = 730 s, which
+        # does not fit a 10-minute bound once the wait is counted (it was not counted before).
+        timeout-minutes: 13
         env:
           INSTALL_LOG: ${{ runner.temp }}/install-remeasure-chromium.log
           INSTALL_ATTEMPTS: 3
           INSTALL_ATTEMPT_SECONDS: 180
+          INSTALL_WAIT_PROBES: 18
+          INSTALL_WAIT_SECONDS: 5
         run: |
           set -o pipefail
           : > "$INSTALL_LOG"
@@ -141,10 +148,13 @@ jobs:
           # /var/lib/apt/lists/lock, so the install dies with exit 100 on a busy lock. Wait it out
           # rather than retrying into the same holder.
           wait_for_apt() {
-            for _ in $(seq 1 18); do
-              fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
+            for _ in $(seq 1 "$INSTALL_WAIT_PROBES"); do
+              # `sudo` is load-bearing, not decoration: an unprivileged `fuser` cannot read another
+              # user's /proc/<pid>/fd, so a root-held lock was invisible, the probe reported "free"
+              # and the wait returned at once — the exact failure the wait exists to prevent.
+              sudo fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
               echo "apt lock held, waiting" >> "$INSTALL_LOG"
-              sleep 5
+              sleep "$INSTALL_WAIT_SECONDS"
             done
             return 1
           }
@@ -284,6 +294,7 @@ jobs:
       # never in the command line (visible in `ps` and in the step echo), never in
       # a remote URL, and therefore never in .git/config or in any artifact.
       - name: Commit the re-measured artifacts and the manifest
+        id: rebind
         if: steps.needed.outputs.needed == 'true'
         env:
           CHUYEN_ANH_PUSH_TOKEN: ${{ github.token }}
@@ -330,7 +341,33 @@ jobs:
               "https://x-access-token@github.com/${GITHUB_REPOSITORY}.git" \
               "HEAD:refs/heads/${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
             rm -f "$askpass"
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # The push above was made with the repository GITHUB_TOKEN, and GitHub does
+      # not let that token start a `push` or `pull_request` workflow — the
+      # recursive-workflow guard. So the branch moved and nothing ran: the new head
+      # carried a green re-bind with no check on it, and a reader could not tell a
+      # measured head from an unmeasured one. `workflow_dispatch` is the documented
+      # exception to that guard, so this starts `ci.yml` on the ref just pushed,
+      # which runs it at the new head. It is a dispatch, not a re-run: the token
+      # cannot forge a `pull_request` event, and none is needed — the check that
+      # matters is the one on the commit.
+      - name: Start static checks on the re-measured head
+        if: steps.rebind.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          target_ref="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+          echo "dispatching ci.yml on $target_ref"
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --url "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/dispatches" \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --data "{\"ref\":\"${target_ref}\"}"
 
       # On failure, commit the captured install and measure logs to the branch so
       # the error is readable from the repository (the Actions log and artifact

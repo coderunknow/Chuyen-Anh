@@ -143,11 +143,44 @@ test('section budgets are derived honestly and always add up to the clock', () =
   assert.equal(flat.length, 1, 'unlabelled items form one bucket instead of a division by zero');
   assert.equal(examSectionBudgets(examClockSeconds({ mode: 'elapsed', minutes: 10, now: 0 }), questions).length, 0,
     'a stopwatch has no per-section deadline to show');
+  // A section's window is CUMULATIVE: Listening runs 0..2025, Reading 2025..5400. Reading used to
+  // be measured against its own 3375 s slice alone, so it read "over budget" from the moment the
+  // paper opened and its deadline was 3375 instead of the end of the paper.
+  const listening = examSectionState(clock, budgets, 'Listening', 3_000_000);
+  assert.equal(listening.over, true, 'Listening ended at 2025 s, so 3000 s is past it');
+  assert.equal(listening.remainingSeconds, 0, 'a section past its deadline has no time left, not a negative number');
   const reading = examSectionState(clock, budgets, 'Reading', 3_000_000);
-  assert.equal(reading.over, false, 'inside the derived budget');
-  assert.equal(reading.label, '06:15', '3375 s budget minus 3000 s elapsed');
-  assert.equal(examSectionState(clock, budgets, 'Reading', 5_000_000).over, true, 'over budget is said, not hidden');
+  assert.equal(reading.over, false, 'Reading runs to the end of the paper, and 3000 s is inside it');
+  assert.equal(reading.label, '40:00', '5400 s paper end minus 3000 s elapsed');
+  assert.equal(examSectionState(clock, budgets, 'Reading', 5_000_000).over, false,
+    'the last section is not over until the paper itself is');
+  assert.equal(examSectionState(clock, budgets, 'Reading', 5_600_000).over, true,
+    'past the end of the paper the section is over, and that is said, not hidden');
   assert.equal(examSectionState(clock, budgets, 'Writing', 0), null, 'an unknown section is not guessed at');
+  assert.equal(budgets.reduce((sum, row) => sum + row.seconds, 0),
+    examSectionState(clock, budgets, budgets.at(-1).section, 0).budgetSeconds
+      + budgets.slice(0, -1).reduce((sum, row) => sum + row.seconds, 0),
+    'the last section ends where the paper does');
+});
+
+test('section budgets divide the clock over the same scorable population the duration was sized from', () => {
+  const clock = examClockSeconds({ mode: 'countdown', minutes: 60, now: 0 });
+  const questions = [
+    ...Array.from({ length: 10 }, (_, i) => ({ id: `r${i}`, section: 'Reading' })),
+    ...Array.from({ length: 10 }, (_, i) => ({ id: `w${i}`, section: 'Writing' }))
+  ];
+  // Every Writing item is exempt (no usable key): the 60-minute default was derived from the ten
+  // scorable Reading items, so Reading must get the whole clock rather than half of it.
+  const scorableIds = new Set(questions.slice(0, 10).map(question => question.id));
+  const budgets = examSectionBudgets(clock, questions, scorableIds);
+  assert.deepEqual(budgets.map(row => [row.section, row.seconds]), [['Reading', 3600], ['Writing', 0]],
+    'a section carrying no scorable item is not handed a share of a clock sized without it');
+  assert.equal(budgets.reduce((sum, row) => sum + row.seconds, 0), 3600, 'still exactly the clock');
+  assert.deepEqual(examSectionBudgets(clock, questions).map(row => row.seconds), [1800, 1800],
+    'without key information the caller still gets the every-question split');
+  const unscorable = examSectionBudgets(clock, questions, new Set());
+  assert.deepEqual(unscorable.map(row => row.seconds), [1800, 1800],
+    'an all-exempt paper falls back instead of dividing by zero');
 });
 
 /* ------------------------------------------------------------------- view */

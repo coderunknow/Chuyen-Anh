@@ -67,7 +67,13 @@ test('pronunciation: a hostile headword cannot escape the label or the speak pay
   assert.ok(button, 'the button is still drawn for a hostile word');
   assert.ok(!button[1].includes('<img') || button[1].includes('&lt;'), 'the payload stays escaped');
   const resolve = w.calls.resolve;
-  const payload = resolve({ dataset: { speakText: hostile, speakExample: '' } });
+  // The value a browser puts in `dataset.speakText` is the DECODED attribute, not the string the view
+  // interpolated into the markup. Handing `resolve` the original string meant the assertion compared
+  // the payload against itself: a view that escaped twice would still have passed, and the learner
+  // would have heard `&lt;img ...`.
+  const decoded = decode(button[1]);
+  assert.equal(decoded, hostile, 'the attribute decodes back to the headword exactly once');
+  const payload = resolve({ dataset: { speakText: decoded, speakExample: '' } });
   assert.deepEqual(payload, { word: hostile }, 'a search row speaks its headword and nothing else; escaping is the markup layer\'s job');
 });
 
@@ -259,6 +265,26 @@ test('typing filters the list, highlights the match, and a new query returns to 
   w.field().value = 'nghịch';
   w.field().dispatch('input');
   assert.match(resultsHtml(w.container), /<mark>nghịch<\/mark> cảnh/, 'the gloss is highlighted too');
+});
+
+test('highlighting: a query of reordered terms marks each one where it actually occurs', () => {
+  // `searchVocabulary` requires every term somewhere, in any order. The marker used to ask for the
+  // raw query as one contiguous phrase, so a row the filter matched came back with nothing marked and
+  // no way to see why it was there.
+  assert.equal(highlightMatch('menial work', 'work menial'), '<mark>menial</mark> <mark>work</mark>',
+    'each term is marked in place, not the phrase the text does not contain');
+  assert.equal(highlightMatch('adversity', 'adv'), '<mark>adv</mark>ersity',
+    'a single term behaves exactly as it did');
+  assert.equal(highlightMatch('adversity', 'challengng'), 'adversity',
+    'a tolerant row whose term is absent from the text is not marked with something that is not there');
+
+  const w = world();
+  w.draw();
+  w.field().value = 'cảnh nghịch';
+  w.field().dispatch('input');
+  assert.deepEqual(words(w.container), ['adversity'], 'the reordered query still matches the row');
+  assert.match(resultsHtml(w.container), /<mark>nghịch<\/mark> <mark>cảnh<\/mark>/,
+    'and the row it matched shows both terms underlined');
 });
 
 test('input and change events redraw, and the clear button empties the field and focuses it', () => {

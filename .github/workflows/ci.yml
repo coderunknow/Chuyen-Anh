@@ -154,6 +154,13 @@ on:
     # stale. YAML anchors must name their target to work - the anchor was
     # declared and then re-typed, which is not an alias.
     paths: *ci-paths
+  # A run on a named ref, started through the API. `remeasure-evidence.yml` uses
+  # this after it commits: a commit made with the repository GITHUB_TOKEN does not
+  # start a `push` or `pull_request` workflow (GitHub's recursive-workflow guard),
+  # so a green re-bind used to leave the new head with no check at all. A
+  # `workflow_dispatch` is the documented exception to that guard, so the run this
+  # starts does happen, at the head that was just pushed.
+  workflow_dispatch:
 concurrency:
   group: static-checks-${{ github.ref }}
   cancel-in-progress: true
@@ -385,6 +392,8 @@ jobs:
           INSTALL_LOG: ${{ runner.temp }}/install-a11y-chromium.log
           INSTALL_ATTEMPTS: 2
           INSTALL_ATTEMPT_SECONDS: 180
+          INSTALL_WAIT_PROBES: 18
+          INSTALL_WAIT_SECONDS: 5
         run: |
           set -o pipefail
           : > "$INSTALL_LOG"
@@ -396,10 +405,13 @@ jobs:
           # so a locked apt must not be able to block a download that does not need them. Webkit is the
           # exception (docs/phase-a/DEF04_INSTALL_TIMINGS.md, 2026-12-16: libwayland-server.so.0).
           wait_for_apt() {
-            for _ in $(seq 1 18); do
-              fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
+            for _ in $(seq 1 "$INSTALL_WAIT_PROBES"); do
+              # `sudo` is load-bearing, not decoration: an unprivileged `fuser` cannot read another
+              # user's /proc/<pid>/fd, so a root-held lock was invisible, the probe reported "free"
+              # and the wait returned at once — the exact failure the wait exists to prevent.
+              sudo fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
               echo "apt lock held, waiting" >> "$INSTALL_LOG"
-              sleep 5
+              sleep "$INSTALL_WAIT_SECONDS"
             done
             return 1
           }
@@ -552,11 +564,17 @@ jobs:
       # docs/phase-a/DEF04_INSTALL_TIMINGS.md take 15-92 s, so two attempts of 135 s leave room for
       # the shard itself, and a second attempt only happens when the first failed.
       - name: Install ${{ matrix.browser }} for Playwright
-        timeout-minutes: 6
+        # 7, not 6: the worst case is 2 attempts x 135 s + the 5 s kill grace + ONE apt wait of
+        # 18 x 5 s = 365 s, which does not fit a 6-minute bound. The bound is a ceiling — a normal
+        # install still takes the measured 15-92 s — and a step bound that the retry cannot meet is
+        # how the retry gets killed mid-flight instead of failing with its own message.
+        timeout-minutes: 7
         env:
           INSTALL_LOG: ${{ runner.temp }}/install-${{ matrix.browser }}.log
           INSTALL_ATTEMPTS: 2
           INSTALL_ATTEMPT_SECONDS: 135
+          INSTALL_WAIT_PROBES: 18
+          INSTALL_WAIT_SECONDS: 5
         run: |
           set -o pipefail
           : > "$INSTALL_LOG"
@@ -568,10 +586,13 @@ jobs:
           # so a locked apt must not be able to block a download that does not need them. Webkit is the
           # exception (docs/phase-a/DEF04_INSTALL_TIMINGS.md, 2026-12-16: libwayland-server.so.0).
           wait_for_apt() {
-            for _ in $(seq 1 18); do
-              fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
+            for _ in $(seq 1 "$INSTALL_WAIT_PROBES"); do
+              # `sudo` is load-bearing, not decoration: an unprivileged `fuser` cannot read another
+              # user's /proc/<pid>/fd, so a root-held lock was invisible, the probe reported "free"
+              # and the wait returned at once — the exact failure the wait exists to prevent.
+              sudo fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
               echo "apt lock held, waiting" >> "$INSTALL_LOG"
-              sleep 5
+              sleep "$INSTALL_WAIT_SECONDS"
             done
             return 1
           }

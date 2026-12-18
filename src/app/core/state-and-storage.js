@@ -100,6 +100,44 @@ export function escapeHtml(value) {
 // Marking the *escaped* string matches entity names ("amp", "lt", "#39") and
 // splits the entity, so the raw text is marked first and every piece is escaped
 // afterwards. Highlighting therefore never changes the text the learner reads.
+// Compiled once per distinct query, not once per cell: a keystroke highlights every word and every
+// gloss on the page against the same query, and building the same RegExp fifty times was pure cost.
+// Bounded, because the field is free text — a cleared cache is a recompile, nothing more.
+const highlightPatterns = new Map();
+
+/**
+ * The pattern that marks a query in displayed text.
+ *
+ * The query is split on whitespace and the terms are alternated, because that is the rule the search
+ * filter itself uses: every term must occur somewhere, in any order. Marking the raw query as one
+ * contiguous phrase marked nothing at all for `work menial` on a row reading "menial work" — a row the
+ * filter had already matched and ranked. Alternating longest-first means a short term cannot claim the
+ * inside of a longer one at the same position (`ad` must not eat `adversity` when `adversity` was typed).
+ *
+ * Returns null when the pattern cannot be built or used: a query with tens of thousands of atoms (the
+ * search field has no length cap) overflows the engine's own matcher, and the caller then falls back to
+ * plain escaped text rather than to an unescaped one.
+ */
+function highlightPattern(query) {
+  const cached = highlightPatterns.get(query);
+  if (cached !== undefined) return cached;
+  let pattern = null;
+  try {
+    const terms = [...new Set(query.split(/\s+/).filter(Boolean))]
+      .sort((a, b) => b.length - a.length);
+    if (terms.length) {
+      // V8 compiles a RegExp body lazily, so the constructor can succeed and the first use still
+      // throw; `matchAll` is what would throw, and the caller's try/catch covers it.
+      pattern = new RegExp(terms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
+    }
+  } catch {
+    pattern = null;
+  }
+  if (highlightPatterns.size > 32) highlightPatterns.clear();
+  highlightPatterns.set(query, pattern);
+  return pattern;
+}
+
 export function highlightMatch(text, query) {
   const source = String(text ?? '');
   const needle = String(query ?? '').trim();
@@ -108,14 +146,11 @@ export function highlightMatch(text, query) {
   // escaped segments. No sentinel character is used, so stored text containing
   // control characters cannot create a stray <mark> or </mark>.
   try {
-    const pattern = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    const pattern = highlightPattern(needle);
+    if (!pattern) return escapeHtml(source);
     let out = '';
     let last = 0;
     let found = false;
-    // V8 compiles a RegExp body lazily, so the constructor can succeed and the
-    // first use still throw: a query with tens of thousands of atoms (the search
-    // field has no length cap) overflows the engine's own matcher. The catch
-    // below is the constructor-failure contract: plain escaped text, no <mark>.
     for (const match of source.matchAll(pattern)) {
       if (!match[0]) continue;
       found = true;

@@ -735,7 +735,7 @@
         "escapeHtml(prov)",
         "pill === 'correct' ? 'exam-pill-success' : pill === 'partial' || pill === 'provisional' ? 'exam-pill-warning' : pill === 'incorrect' ? 'exam-pill-danger' : 'exam-pill-neutral'",
         "escapeHtml(pillText)",
-        "examClockBarMarkup(session, L, questions)",
+        "examClockBarMarkup(session, L, questions, scorableIds)",
         "submitted ? L('Xem lại bài nộp & độ tin cậy từng câu', 'Review submission & item confidence') : L('Xem lại trước khi nộp', 'Review before submitting')",
         "L('Đáp án cụ thể chỉ hiển thị sau khi nộp bài.', 'Exact answer keys are shown only after submission.')",
         "rows",

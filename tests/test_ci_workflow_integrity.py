@@ -275,18 +275,57 @@ class BrowserMatrixTests(unittest.TestCase):
         step_minutes = int(re.search(r"timeout-minutes: (\d+)", step).group(1))
         attempts = int(re.search(r"INSTALL_ATTEMPTS: (\d+)", step).group(1))
         per_attempt = int(re.search(r"INSTALL_ATTEMPT_SECONDS: (\d+)", step).group(1))
+        # The apt wait is part of the cost, and it was left out of this sum. `wait_for_apt` runs
+        # before every attempt EXCEPT the last - the condition is
+        # `[ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt`, and the left side short-circuits
+        # on the final attempt - so the worst case adds (attempts - 1) windows of
+        # INSTALL_WAIT_PROBES x INSTALL_WAIT_SECONDS. Without them a step could be killed by its own
+        # timeout-minutes in the middle of a retry, which is the unexplained failure the retry exists
+        # to remove (T18/T39/T40).
+        wait_probes = int(re.search(r"INSTALL_WAIT_PROBES: (\d+)", step).group(1))
+        wait_seconds = int(re.search(r"INSTALL_WAIT_SECONDS: (\d+)", step).group(1))
+        waits = attempts - 1
         self.assertLess(step_minutes, job_minutes,
                         f"the install step ({step_minutes} min) must stay inside the job limit "
                         f"({job_minutes} min), or the job is cancelled instead of the step failing")
-        needed_seconds = attempts * per_attempt + (attempts - 1) * 5
+        needed_seconds = (attempts * per_attempt + waits * 5
+                          + waits * wait_probes * wait_seconds)
         self.assertLessEqual(
             needed_seconds, step_minutes * 60,
-            f"{attempts} attempts of {per_attempt}s plus pauses need {needed_seconds}s, "
+            f"{attempts} attempts of {per_attempt}s, {waits} apt wait(s) of "
+            f"{wait_probes * wait_seconds}s and the pauses need {needed_seconds}s, "
             f"which does not fit in a {step_minutes}-minute step bound")
         self.assertGreaterEqual(attempts, 2, "one attempt is not a retry")
         self.assertGreaterEqual(
             per_attempt, 120,
             "each attempt must allow at least the measured 15-92 s install with slack for a slow day")
+        self.assertGreaterEqual(
+            wait_probes * wait_seconds, 30,
+            "the wait must be able to outlast a background package update, or it is not a wait")
+
+    def test_the_apt_lock_probe_can_see_a_lock_it_does_not_own(self) -> None:
+        """`fuser` run as the runner user cannot read another user's /proc/<pid>/fd.
+
+        A root-held lock was therefore invisible: the probe exited non-zero, `wait_for_apt`
+        returned 0 as if the lock were free, and the wait that exists to outlast
+        `unattended-upgrades` returned at once - the exact failure it was added for. Every helper
+        in every workflow has to escalate, and the negative control is a helper that does not.
+        """
+        helpers = 0
+        for path in sorted(WORKFLOWS.glob("*.yml")):
+            text = path.read_text(encoding="utf-8")
+            for line in text.splitlines():
+                if "fuser /var/lib/apt" not in line:
+                    continue
+                helpers += 1
+                self.assertIn(
+                    "sudo fuser", line,
+                    f"{path.name}: the apt lock probe must run privileged, or a root-held lock "
+                    f"reads as free")
+        self.assertGreaterEqual(helpers, 3, "all three install helpers must be covered")
+        # Negative control: the same check against an unprivileged probe must fail.
+        probe = "              fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0"
+        self.assertNotIn("sudo fuser", probe)
 
     @staticmethod
     def job_timeout_minutes(job: str) -> int:
@@ -853,6 +892,37 @@ class EvidenceJobTests(unittest.TestCase):
                     self.assertNotIn("token@", line,
                                      "a token embedded in the remote URL is written to .git/config "
                                      "by the fetch it also enables")
+
+    def test_a_green_rebind_starts_the_checks_on_the_new_head(self) -> None:
+        """A push made with `github.token` does not start a `push` or `pull_request` workflow.
+
+        GitHub's recursive-workflow guard drops it, so the branch moved and nothing ran: the new
+        head carried a green re-bind with no check on it, and a reader could not tell a measured
+        head from an unmeasured one. `workflow_dispatch` is the documented exception to that
+        guard, so this job dispatches `ci.yml` on the ref it just pushed. It must also be
+        conditional on actually having pushed — a re-bind that committed nothing would otherwise
+        start twenty minutes of checks on an identical tree.
+        """
+        ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        self.assertRegex(ci, r"(?m)^  workflow_dispatch:$",
+                         "ci.yml must accept a dispatch, or the POST below is a 422 and the "
+                         "new head still has no check")
+        permissions = re.search(r"(?ms)^permissions:\n((?:  \S.*\n)+)", self.text)
+        self.assertIsNotNone(permissions, "the job must declare its permissions")
+        self.assertIn("actions: write", permissions.group(1),
+                      "starting a workflow needs actions:write; contents:write alone cannot")
+        dispatched = self.step("Start static checks on the re-measured head")
+        self.assertIn("actions/workflows/ci.yml/dispatches", dispatched["script"],
+                      "the dispatch must name ci.yml by file, which is what the API routes on")
+        self.assertIn("GITHUB_HEAD_REF:-${GITHUB_REF_NAME}", dispatched["script"],
+                      "the dispatch must target the ref that was pushed, not the default branch")
+        self.assertIn("Authorization: Bearer", dispatched["script"],
+                      "an unauthenticated POST is a 401, and a silent one leaves the head bare")
+        self.assertEqual("steps.rebind.outputs.pushed == 'true'", dispatched["if"],
+                         "only a run that actually moved the branch needs a check on its new head")
+        rebind = self.step("Commit the re-measured artifacts")
+        self.assertIn('echo "pushed=true" >> "$GITHUB_OUTPUT"', rebind["script"],
+                      "the push step must report that it pushed, or the dispatch can never fire")
 
     def test_the_manifest_is_proven_green_after_the_rebind(self) -> None:
         """`--write` alone proves nothing: the same job must re-run `--check`."""

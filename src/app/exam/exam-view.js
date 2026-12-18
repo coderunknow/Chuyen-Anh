@@ -318,11 +318,11 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     </div>`;
   }
 
-  function examClockBarMarkup(session, L, questions) {
+  function examClockBarMarkup(session, L, questions, scorableIds = null) {
     if (!session?.clock) return '';
     const state = examClockState(session.clock, clock());
     const hidden = state.mode === 'off';
-    const budgets = examSectionBudgets(session.clock, questions || []);
+    const budgets = examSectionBudgets(session.clock, questions || [], scorableIds);
     const current = (questions || [])[session.currentIndex];
     const section = examSectionState(session.clock, budgets, current?.section || '—', clock());
     const countdown = state.mode !== 'elapsed';
@@ -344,6 +344,10 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     const rawKeys = questions.length ? examAnswerKeysFor(record, questions) : [];
     const effectiveKeys = examApplyCorrections(rawKeys, examResults.corrections, record.id);
     const keyMap = new Map(effectiveKeys.map(k => [k.questionId, k]));
+    // The population the clock's default duration was sized from (the scorable items, after learner
+    // corrections). The section split divides that same total over those same items — see
+    // `examSectionBudgets`.
+    const scorableIds = new Set(effectiveKeys.filter(key => key.scorable !== false).map(key => key.questionId));
     const transcript = extractExamTranscript(record.markdown);
     const hasMissingFigure = rawKeys.some(k => k.stimulusFallback === 'missing_diagram_or_figure' || k.stimulusFallback === 'visual_placeholder_only');
     const scored = session?.status === 'submitted' ? scoreExamSession(session, rawKeys, examResults.corrections, record.id) : null;
@@ -399,7 +403,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
         const prov = submitted ? `[${grade.confidence}] ${examSourceStatusLabel(grade.sourceStatus)} · ${examCandidateLabel(question, key)}` : `[${key.confidence || 'LOW'}] ${examSourceStatusLabel(key.sourceStatus)}`;
         return `<button class="exam-practice-review-item" data-review-question="${index}"><span><b>${L('Câu', 'Q')} ${question.number}</b><small>${escapeHtml(question.section || '')}</small></span><small class="exam-question-source">${escapeHtml(response)}</small><small class="exam-question-provenance">${escapeHtml(prov)}</small><span class="state-pill ${pill === 'correct' ? 'exam-pill-success' : pill === 'partial' || pill === 'provisional' ? 'exam-pill-warning' : pill === 'incorrect' ? 'exam-pill-danger' : 'exam-pill-neutral'}">${escapeHtml(pillText)}</span></button>`;
       }).join('');
-      body = `<div>${examClockBarMarkup(session, L, questions)}<h3 tabindex="-1">${submitted ? L('Xem lại bài nộp & độ tin cậy từng câu', 'Review submission & item confidence') : L('Xem lại trước khi nộp', 'Review before submitting')}</h3><p>${L('Đáp án cụ thể chỉ hiển thị sau khi nộp bài.', 'Exact answer keys are shown only after submission.')}</p><div class="exam-practice-review-list">${rows}</div><div class="exam-practice-actions"><button class="btn" id="exam-practice-back">${submitted ? L('Về tóm tắt', 'Back to summary') : L('Về câu hỏi', 'Back to question')}</button>${submitted ? '' : `<button class="btn primary" id="exam-submit">${L('Nộp bài', 'Submit Exam')}</button>`}</div></div>`;
+      body = `<div>${examClockBarMarkup(session, L, questions, scorableIds)}<h3 tabindex="-1">${submitted ? L('Xem lại bài nộp & độ tin cậy từng câu', 'Review submission & item confidence') : L('Xem lại trước khi nộp', 'Review before submitting')}</h3><p>${L('Đáp án cụ thể chỉ hiển thị sau khi nộp bài.', 'Exact answer keys are shown only after submission.')}</p><div class="exam-practice-review-list">${rows}</div><div class="exam-practice-actions"><button class="btn" id="exam-practice-back">${submitted ? L('Về tóm tắt', 'Back to summary') : L('Về câu hỏi', 'Back to question')}</button>${submitted ? '' : `<button class="btn primary" id="exam-submit">${L('Nộp bài', 'Submit Exam')}</button>`}</div></div>`;
     } else {
       const index = Math.min(Math.max(0, session.currentIndex || 0), questions.length - 1);
       session.currentIndex = index;
@@ -456,7 +460,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       const feedback = submitted ? `${inferredNote}<div class="exam-result-summary"><p><b>${examVerdictLabel(grade, question)} (${grade.earnedCredit}/1)</b> · ${examStatusLabel(grade.verificationStatus)}${grade.provisional ? ` · ${L('Tạm tính — không phải khóa chính thức', 'Provisional — not an official key')}` : ''}${grade.needsReview ? ` · ${L('cần người chấm xem lại', 'needs human review')}` : ''}</p>${examConfidenceBadgeMarkup(grade.confidence, grade.sourceStatus)}<p>${L('Đáp án / Rubric đối chiếu', 'Key / Rubric')}: <span class="exam-question-source">${escapeHtml(examCandidateLabel(question, key))}</span></p>${grade.reasoning ? `<p>${L('Cơ sở & suy luận', 'Reasoning basis')}: ${escapeHtml(grade.reasoning)}</p>` : ''}${rubricTable}<p>${L('Nguồn định vị', 'Source locator')}: ${escapeHtml(key?.sources?.[0]?.locator || record.id)} · ${L('dòng', 'line')} ${question.sourceLine}</p>${(key?.limitations || []).map(x => `<p class="config-hint">${escapeHtml(x)}</p>`).join('')}
         <details class="exam-key-correction"><summary>${L('Xác nhận hoặc hiệu chỉnh đáp án / điểm câu này', 'Confirm or override key / credit')}</summary><label for="exam-key-correct-input">${corrLabel}</label><input class="search-input" id="exam-key-correct-input" value="${escapeHtml(corrInputVal)}" aria-describedby="exam-key-correct-hint" data-correction-length aria-live="off"><span class="config-hint" id="exam-key-correct-hint">${L('Tối đa 1000 ký tự cho mỗi đáp án hiệu chỉnh.', 'At most 1000 characters per corrected answer.')}</span><span class="config-hint" id="exam-key-correct-length" role="status"></span><label for="exam-key-correct-note">${L('Ghi chú nguồn/lý do', 'Source/reason note')}</label><input class="search-input" id="exam-key-correct-note" maxlength="1000"><p class="config-hint">${L('Hiệu chỉnh là do người học cung cấp trên máy này, không phải xác minh chính thức.', 'A correction is user-provided on this device, not official verification.')}</p><button class="btn primary" id="exam-key-correct-save" data-question-id="${escapeHtml(question.id)}">${L('Lưu hiệu chỉnh & tính lại', 'Save correction & recalculate')}</button></details></div>` : `<p class="exam-question-instruction">${L('Đáp án và đúng/sai chỉ hiển thị sau khi nộp.', 'Key and correctness feedback appear only after submission.')}</p>`;
       const questionButtons = questions.map((item, i) => `<button class="exam-question-nav ${i === index ? 'is-current' : ''} ${examPracticeQuestionAnswered(session, item) ? 'is-answered' : ''}" data-question-index="${i}" aria-label="${L('Câu', 'Q')} ${item.number}" ${i === index ? 'aria-current="step"' : ''}><span>${item.number}</span></button>`).join('');
-      body = `${examClockBarMarkup(session, L, questions)}<div class="exam-practice-status"><span><b id="exam-practice-answered-count">${summary.answered}</b> ${L('đã trả lời', 'answered')}</span><span><b id="exam-practice-unanswered-count">${summary.unanswered}</b> ${L('chưa trả lời', 'unanswered')}</span><span><b>${summary.total}</b> ${L('mục', 'items')}</span><span><b>${scorableCount}</b> ${L('chấm được (mẫu số)', 'scorable (denominator)')}</span><span><b>${ungradeableCount}</b> ${L('miễn chấm / ngoài mẫu số', 'exempt / not scorable')}</span></div><section class="exam-practice-question" aria-labelledby="exam-current-question-heading"><p class="exam-question-meta">${L('Câu nguồn', 'Source Q')} <strong>${question.number}</strong> · ${escapeHtml(question.section || '')} · ${index + 1}/${questions.length}</p>${examConfidenceBadgeMarkup(key?.confidence, key?.sourceStatus)}<h3 id="exam-current-question-heading" tabindex="-1"><span class="exam-question-source">${escapeHtml(question.prompt)}</span></h3>${question.instruction ? `<p class="exam-question-instruction">${escapeHtml(question.instruction)}</p>` : ''}${notScorableMarkup}${listeningFallbackMarkup}${rubricHintMarkup}${options}${feedback}</section><div class="exam-question-grid">${questionButtons}</div><div class="exam-practice-actions"><div><button class="btn" id="exam-question-prev" ${index === 0 ? 'disabled' : ''}>${L('Câu trước', 'Previous')}</button><button class="btn" id="exam-question-next" ${index >= questions.length - 1 ? 'disabled' : ''}>${L('Câu sau', 'Next')}</button></div><div>${submitted ? `<button class="btn" id="exam-practice-back">${L('Về tóm tắt', 'Back to summary')}</button>` : `<button class="btn" id="exam-review-answers">${L('Xem lại', 'Review')}</button><button class="btn primary" id="exam-submit">${L('Nộp bài', 'Submit Exam')}</button>`}</div></div>`;
+      body = `${examClockBarMarkup(session, L, questions, scorableIds)}<div class="exam-practice-status"><span><b id="exam-practice-answered-count">${summary.answered}</b> ${L('đã trả lời', 'answered')}</span><span><b id="exam-practice-unanswered-count">${summary.unanswered}</b> ${L('chưa trả lời', 'unanswered')}</span><span><b>${summary.total}</b> ${L('mục', 'items')}</span><span><b>${scorableCount}</b> ${L('chấm được (mẫu số)', 'scorable (denominator)')}</span><span><b>${ungradeableCount}</b> ${L('miễn chấm / ngoài mẫu số', 'exempt / not scorable')}</span></div><section class="exam-practice-question" aria-labelledby="exam-current-question-heading"><p class="exam-question-meta">${L('Câu nguồn', 'Source Q')} <strong>${question.number}</strong> · ${escapeHtml(question.section || '')} · ${index + 1}/${questions.length}</p>${examConfidenceBadgeMarkup(key?.confidence, key?.sourceStatus)}<h3 id="exam-current-question-heading" tabindex="-1"><span class="exam-question-source">${escapeHtml(question.prompt)}</span></h3>${question.instruction ? `<p class="exam-question-instruction">${escapeHtml(question.instruction)}</p>` : ''}${notScorableMarkup}${listeningFallbackMarkup}${rubricHintMarkup}${options}${feedback}</section><div class="exam-question-grid">${questionButtons}</div><div class="exam-practice-actions"><div><button class="btn" id="exam-question-prev" ${index === 0 ? 'disabled' : ''}>${L('Câu trước', 'Previous')}</button><button class="btn" id="exam-question-next" ${index >= questions.length - 1 ? 'disabled' : ''}>${L('Câu sau', 'Next')}</button></div><div>${submitted ? `<button class="btn" id="exam-practice-back">${L('Về tóm tắt', 'Back to summary')}</button>` : `<button class="btn" id="exam-review-answers">${L('Xem lại', 'Review')}</button><button class="btn primary" id="exam-submit">${L('Nộp bài', 'Submit Exam')}</button>`}</div></div>`;
     }
     return `<section class="exam-practice panel" aria-labelledby="exam-practice-title"><h2 class="panel-heading" id="exam-practice-title" tabindex="-1">${L('Luyện tập & chấm điểm toàn đề', 'Full-paper scored practice')}</h2><div class="panel-body">${ocrBanner}${figureBanner}${note}${body}</div></section>`;
   }
@@ -517,6 +521,10 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     if (!region) return;
     const L = (vi, en) => (isEnglish() ? en : vi);
     const keys = questions.length ? examAnswerKeysFor(record, questions) : [];
+    // Same population as the render side, so the ticking update and the painted bar agree.
+    const scorableIds = new Set(
+      examApplyCorrections(keys, examResults.corrections, record.id)
+        .filter(key => key.scorable !== false).map(key => key.questionId));
     const rerender = (selector = '#exam-practice-title') => { refreshExamPracticeRegion(container, record, questions, requiresManualReview); container.querySelector(selector)?.focus({ preventScroll: true }); };
     /* ---- clock: setup, tick, pause, expiry ------------------------------------ */
 
@@ -694,7 +702,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
         const visible = region.isConnected !== false;
         const now = clock();
         if (visible) {
-          const budgets = examSectionBudgets(session.clock, questions);
+          const budgets = examSectionBudgets(session.clock, questions, scorableIds);
           const current = questions[session.currentIndex];
           updateClockDom(state, examSectionState(session.clock, budgets, current?.section || '—', now));
         }
@@ -713,7 +721,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       const paused = session.clock.pausedAt === null;
       session.clock = paused ? pauseExamClock(session.clock, now) : resumeExamClock(session.clock, now);
       const state = examClockState(session.clock, now);
-      const budgets = examSectionBudgets(session.clock, questions);
+      const budgets = examSectionBudgets(session.clock, questions, scorableIds);
       const current = questions[session.currentIndex];
       updateClockDom(state, examSectionState(session.clock, budgets, current?.section || '—', now));
       announce(paused

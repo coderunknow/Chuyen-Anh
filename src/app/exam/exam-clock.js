@@ -126,36 +126,68 @@ export function formatExamClock(seconds) {
  * Questions without a `section` fall into a single "all" bucket, so a paper with no structure still
  * gets an honest number instead of a division by zero. Proportions use integer seconds and the
  * remainder is given to the largest section, so the parts always sum to the whole duration.
+ *
+ * `scorableIds` is the set of `question.id` the TOTAL duration was derived from (the paper's
+ * scorable answer keys). Splitting the clock over a different population than the clock itself was
+ * sized for gave a section full of exempt items more time than a section carrying the score, so
+ * when the caller has key information the allocation counts only those items. A caller without it
+ * — and a paper whose keys are all exempt, which would leave nothing to divide by — keeps counting
+ * every parsed question.
+ *
+ * @param {object} clock
+ * @param {object[]} questions
+ * @param {Set<string>|null} [scorableIds]
  */
-export function examSectionBudgets(clock, questions) {
+export function examSectionBudgets(clock, questions, scorableIds = null) {
   if (!clock || clock.mode === 'elapsed') return [];
   const order = [];
   const counts = new Map();
+  let scorable = 0;
   for (const question of questions || []) {
     const key = typeof question?.section === 'string' && question.section ? question.section : '—';
-    if (!counts.has(key)) { counts.set(key, 0); order.push(key); }
-    counts.set(key, counts.get(key) + 1);
+    if (!counts.has(key)) { counts.set(key, { all: 0, scorable: 0 }); order.push(key); }
+    const bucket = counts.get(key);
+    bucket.all += 1;
+    if (!scorableIds || scorableIds.has(question?.id)) { bucket.scorable += 1; scorable += 1; }
   }
   if (!order.length) return [];
+  const useScorable = scorableIds !== null && scorable > 0;
+  const weight = key => (useScorable ? counts.get(key).scorable : counts.get(key).all);
   const total = clock.durationSeconds;
-  const items = order.reduce((sum, key) => sum + counts.get(key), 0);
+  const items = order.reduce((sum, key) => sum + weight(key), 0);
+  if (!items) return order.map(key => ({ section: key, items: counts.get(key).all, seconds: 0 }));
   let assigned = 0;
   const rows = order.map(key => {
-    const share = Math.floor((counts.get(key) / items) * total);
+    const share = Math.floor((weight(key) / items) * total);
     assigned += share;
-    return { section: key, items: counts.get(key), seconds: share };
+    return { section: key, items: weight(key), seconds: share };
   });
   rows.reduce((best, row) => (row.items > best.items ? row : best), rows[0]).seconds += total - assigned;
   return rows;
 }
 
+/**
+ * The deadline for one section, measured against the clock's own timeline.
+ *
+ * `budgets` arrive in the order the sections appear in the paper, and each row's `seconds` is that
+ * section's slice. A section's window therefore starts where the previous one ended: comparing the
+ * running clock against a section's OWN slice alone — which is what this did — made every section
+ * after the first read "over budget" the moment the paper opened, and made the last section's
+ * deadline the whole paper's duration divided by the item count rather than the end of the paper.
+ *
+ * @returns {{section: string, items: number, budgetSeconds: number, remainingSeconds: number,
+ *   label: string, over: boolean}|null} null when the section is not in this paper
+ */
 export function examSectionState(clock, budgets, section, now) {
-  const row = (budgets || []).find(budget => budget.section === section);
-  if (!row || !clock) return null;
+  const index = (budgets || []).findIndex(budget => budget.section === section);
+  if (index < 0 || !clock) return null;
+  const row = budgets[index];
   const elapsed = examClockElapsed(clock, now);
-  const remaining = Math.max(0, row.seconds - Math.min(row.seconds, elapsed));
+  const startsAt = budgets.slice(0, index).reduce((sum, prior) => sum + prior.seconds, 0);
+  const endsAt = startsAt + row.seconds;
+  const remaining = Math.max(0, endsAt - elapsed);
   return { section: row.section, items: row.items, budgetSeconds: row.seconds, remainingSeconds: remaining,
-    label: formatExamClock(remaining), over: elapsed > row.seconds };
+    label: formatExamClock(remaining), over: elapsed > endsAt };
 }
 
 /**
