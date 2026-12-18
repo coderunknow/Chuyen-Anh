@@ -6,7 +6,7 @@ import { createPoolStatsCache } from '../domain/pool-stats.js';
 import { shouldPrewarmSearchIndex } from '../domain/search.js';
 import { STUDY_SCOPES } from '../domain/study-config.js';
 import { dailyGoalProgress, dueForecast } from '../domain/study-goal.js';
-import { SIGNAL_KINDS, dismissSignal, evaluateStudySignals, loadSignalDismissals, saveSignalDismissals, signalKey, visibleSignals } from '../domain/study-signals.js';
+import { SIGNAL_KINDS, dismissSignal, evidenceFingerprint, evaluateStudySignals, loadSignalDismissals, saveSignalDismissals, signalKey, visibleSignals } from '../domain/study-signals.js';
 import { activityHeatmap, activitySummary, ACTIVITY_WEEKS_DEFAULT } from '../domain/study-activity.js';
 import { meaningConcealed } from '../domain/study-plan.js';
 import { createExamController } from '../exam/exam-view.js';
@@ -288,11 +288,19 @@ export async function createApp(root) {
     get flagged() { return flagged; },
     set flagged(value) { flagged = value; }
   };
+  // The speech controller is created further down (it needs `prefs` and `language`, which
+  // exist by then), but the session transitions that have to stop it are created here. One
+  // mutable holder keeps that ordering honest instead of duplicating a cancel at four view
+  // call sites — which is exactly how keyboard Enter and sprint auto-advance ended up not
+  // cancelling at all. Assigned the moment `speech` exists; a no-op until then, because
+  // nothing can be speaking before the first render.
+  let cancelSpeechNow = () => {};
   const sessionFlow = createSessionFlow({
     state: sessionState,
     derived: { root, deck, storage },
     actions: {
       toast, renderShell,
+      cancelSpeech: () => cancelSpeechNow(),
       renderFlashcard: container => renderFlashcard(container),
       updateStreak: () => updateStreak(),
       persist: target => persist(target),
@@ -356,6 +364,16 @@ export async function createApp(root) {
     language: () => language,
     toast: (message, type) => toast(message, type)
   });
+  // From here on, a card transition stops whatever the previous card was saying.
+  cancelSpeechNow = () => speech.cancel();
+  // Settings draws its pronunciation advice once, but the engine fills `getVoices()`
+  // asynchronously: without this the page keeps saying "the voice list is still loading" on a
+  // machine that is already ready until the learner happens to redraw it (CodeRabbit, PR #120).
+  // A plain `renderShell()` would also be wrong — it would drop a keyboard learner's focus out
+  // of Settings — so the redraw keeps focus the way every other in-place redraw here does.
+  speech.onVoiceListChange(() => {
+    if (view === 'settings' && prefs.speech === true) rerenderKeepingFocus('#accent-setting');
+  });
 
   const learnView = createLearnView({
     state: {
@@ -397,11 +415,12 @@ export async function createApp(root) {
       // this decides whether anything can come out of the machine.
       speak: payload => speech.speak(payload),
       bindSpeech: (container, resolve) => speech.bind(container, resolve),
-      // Speech belongs to the card that is on screen: turning the page or ending the session
-      // must stop it, or an example sentence keeps talking over the next word.
-      advanceCard: () => { speech.cancel(); advanceCard(); },
-      clearActiveSession: () => { speech.cancel(); clearActiveSession(); },
-      skipCard: () => { speech.cancel(); skipCard(); },
+      // Speech belongs to the card that is on screen, and every transition that replaces the
+      // card now stops it from inside `session-flow.js` (the `cardChanged()` hook). The four
+      // wrappers that used to live here covered only the button paths — keyboard Enter/Space,
+      // sprint auto-advance and `returnToSkipped` slipped through — so they are gone rather
+      // than kept as a second, partial copy of the same rule.
+      advanceCard, clearActiveSession, skipCard,
       handleAnswer, renderShell, returnToSkipped, setMeanings,
       startFirstLookQuiz, startPrioritySession, startSession, startReviewSession, toggleFavorite, toggleFlagged, updateTimerDom
     }
@@ -459,7 +478,7 @@ export async function createApp(root) {
       // Dismissal is stored eagerly: the panel re-renders from `signalDismissals`,
       // and a dismissal that only lived until the next reload would be a button
       // that does nothing but scroll the row away.
-      dismissSignal(key) {
+      dismissSignal(key, shownFingerprint) {
         if (!Object.hasOwn(signalDismissals, key) && !key) return false;
         // A key the app never issued (a stale button after a data change, or a
         // hand-edited store) must not be written: it would grow the store with
@@ -469,8 +488,22 @@ export async function createApp(root) {
         const known = evaluateStudySignals({ progress, poolIds: studyPoolIds(), rowsById: deckIndex, language });
         const match = known.find(signal => signalKey(signal.id, signal.kind) === key);
         if (!match) return false;
-        signalDismissals = dismissSignal(signalDismissals, match);
-        if (!saveSignalDismissals(signalDismissals, storage)) toast('Không thể lưu tùy chọn ẩn tín hiệu.', 'error');
+        // Hide binds to the evidence the learner was LOOKING at. If the numbers moved
+        // between the render and the click (an overdue row crossing a day boundary while
+        // the dashboard stayed open), storing the new fingerprint would silence a claim
+        // nobody has seen — and the panel's own sentence promises the opposite. Nothing is
+        // stored; the caller redraws and the row comes back with its current numbers.
+        if (typeof shownFingerprint === 'string' && shownFingerprint
+          && shownFingerprint !== evidenceFingerprint(match)) return false;
+        const next = dismissSignal(signalDismissals, match);
+        if (!saveSignalDismissals(next, storage)) {
+          // Eager storage, but not eager belief: a refused write must not hide the row until
+          // reload, because the button would then look like it worked and the row would
+          // reappear later with no explanation.
+          toast('Không thể lưu tùy chọn ẩn tín hiệu.', 'error');
+          return false;
+        }
+        signalDismissals = next;
         return true;
       }
     }

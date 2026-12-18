@@ -383,9 +383,20 @@ test('switches: a wrong-typed prefs value is refused instead of quietly defaulte
   };
   for (const prefs of [{ panelSignals: 'true' }, { celebrations: 1 }, { panelActivity: null },
     { panelWeakSpotlight: 'on' }, { lookupCefrNarrow: 'yes' }, { channel: 'nightly' },
-    { sessionSize: 7 }, { keyboardShortcuts: 'yes' }, { darkMode: 'dark' }]) {
+    { sessionSize: 7 }, { keyboardShortcuts: 'yes' }, { darkMode: 'dark' },
+    // A present-but-invalid accent used to be coerced to `en-GB` by `sanitizePrefs`, so the
+    // file imported "successfully" while changing the learner's voice (CodeRabbit + Codex,
+    // PR #120). It is refused on the same terms as `channel`.
+    { speechAccent: 42 }, { speechAccent: 'en-NZ' }, { speechAccent: null }]) {
     assert.throws(() => validateImportPayload({ ...base, prefs }), /Cài đặt/,
       `${JSON.stringify(prefs)} must be reported as a corrupt backup`);
+  }
+  // An absent accent, and a real one, keep importing: refusing those would break every
+  // backup written before pronunciation shipped.
+  for (const prefs of [{}, { speechAccent: 'en-US' }, { speechAccent: 'en-AU' }]) {
+    const result = validateImportPayload({ ...base, prefs }, new Set(['a']));
+    assert.equal(result.prefs.speechAccent, prefs.speechAccent || 'en-GB',
+      `${JSON.stringify(prefs)} still imports`);
   }
   // A non-object prefs block is still the pre-existing error, not a type crash.
   assert.throws(() => validateImportPayload({ ...base, prefs: 'nope' }), /Cài đặt không hợp lệ\./);
@@ -410,6 +421,10 @@ test('render: the dashboard obeys each switch and binds the dismiss button', asy
   const { createDashboardView } = await import(url('app/dashboard-view.js'));
   const { escapeHtml } = await import(url('core/state-and-storage.js'));
   const shown = [{ id: 'a', kind: 'recurringMiss', word: 'Ambiguous', evidence: 'Đã sai 2 lần mà không nằm trong danh sách Từ yếu (trạng thái: review).', label: 'Sai nhiều lần ngoài danh sách yếu', dismissKey: 'recurringMiss:a' }];
+  // The real binding recomputes from the stored dismissals, so a dismissed row is GONE the
+  // next time it is asked for. A fixture that returns a constant list cannot model that, and
+  // the focus target (which is derived from the post-dismissal length) reads it.
+  let visible = [...shown];
   const state = {
     progress: {}, history: [], streak: { current: 0, longest: 0, lastDate: null }, seenBadges: new Set(),
     studyConfig: { dailyGoal: 0 }, language: 'vi', prefs: null
@@ -430,7 +445,7 @@ test('render: the dashboard obeys each switch and binds the dismiss button', asy
     state, data, format: { escapeHtml, formatCount: value => String(value), formatDate: () => '', stateLabel: () => '', sessionModeLabel: () => '', passiveGlossSegment: () => '' },
     actions: { startSession: () => {}, renderShell: () => calls.push('render'),
       rerenderKeepingFocus: selector => calls.push(`focus:${selector}`),
-      dismissSignal: key => calls.push(`dismiss:${key}`) }
+      dismissSignal: key => { calls.push(`dismiss:${key}`); visible = visible.filter(row => row.dismissKey !== key); } }
   });
 
   const render = prefs => {
@@ -451,7 +466,7 @@ test('render: the dashboard obeys each switch and binds the dismiss button', asy
   // Off by default: the panel renders nothing and the signals are not even computed.
   state.prefs = { ...DEFAULT_PREFS };
   let computed = 0;
-  data.studySignals = () => { computed++; return shown; };
+  data.studySignals = () => { computed++; return visible; };
   let out = render({ ...DEFAULT_PREFS });
   assert.equal(computed, 0, 'a hidden panel must not pay for the computation');
   assert.ok(!out.html.includes('Tín hiệu học tập'));
@@ -470,6 +485,7 @@ test('render: the dashboard obeys each switch and binds the dismiss button', asy
   out.bindings.click({});
   assert.deepEqual(calls.slice(-2), ['dismiss:recurringMiss:a', 'focus:#signals-heading'],
     'the button dismisses its own row and returns focus to the heading: it was the last row');
+  visible = [...shown]; // the switch assertions below re-render a panel with its row back
 
   // The other two switches gate their own blocks and nothing else.
   const noActivity = render({ ...DEFAULT_PREFS, panelSignals: true, panelActivity: false });
@@ -519,13 +535,20 @@ test('render: a dismissal returns focus to the row that took its place', async (
     seenBadges: new Set(), studyConfig: { dailyGoal: 0 }, language: 'vi',
     prefs: { ...DEFAULT_PREFS, panelSignals: true } };
   const calls = [];
+  // Mutable, because the binding it stands in for is: `main.js` recomputes from the stored
+  // dismissals, so the length the focus target clamps against is the length AFTER the click.
+  let visible = [...shown];
+  // Non-null only for the capped-panel case below: with a pool, dismissing removes the row
+  // from the POOL and the display cap re-fills the panel from what is left, which is what
+  // `visibleSignals(signals, dismissals, limit)` does in `main.js`.
+  let pool = null;
   const data = {
     deck: [{ id: 'a', word: 'Ambiguous', meaning: 'mơ hồ' }, { id: 'b', word: 'Reluctant', meaning: 'miễn cưỡng' }],
     studyStats: () => ({}), lifetimeStats: () => ({}), studyPoolIds: () => new Set(['a', 'b']),
     dailyGoalProgress: () => ({ active: false, ratio: 0, studied: 0, target: 0 }),
     dueForecast: () => ({ today: 0, tomorrow: 0, week: 0 }),
     studyActivity: () => ({ heatmap: { weeks: [] }, summary: { activeDays: 0, currentStreak: 0, best: 0 } }),
-    studySignals: () => shown
+    studySignals: () => visible
   };
   const view = createDashboardView({
     state, data,
@@ -533,7 +556,11 @@ test('render: a dismissal returns focus to the row that took its place', async (
       sessionModeLabel: () => '', passiveGlossSegment: () => '' },
     actions: { startSession: () => {}, renderShell: () => calls.push('render'),
       rerenderKeepingFocus: selector => calls.push(`focus:${selector}`),
-      dismissSignal: key => calls.push(`dismiss:${key}`) }
+      dismissSignal: key => {
+        calls.push(`dismiss:${key}`);
+        if (pool) { pool = pool.filter(row => row.dismissKey !== key); visible = pool.slice(0, 5); }
+        else visible = visible.filter(row => row.dismissKey !== key);
+      } }
   });
   const buttons = shown.map((signal, index) => ({
     id: `signal-dismiss-${index}`, dataset: { signalDismiss: signal.dismissKey }, handler: null,
@@ -546,10 +573,41 @@ test('render: a dismissal returns focus to the row that took its place', async (
   buttons[0].handler({});
   assert.deepEqual(calls.slice(-2), ['dismiss:recurringMiss:a', 'focus:#signal-dismiss-0'],
     'the surviving row moved up to position 0, and focus moves with it');
+  // Reset: the second case is "the last row of a full pair", which is a fresh panel, not a
+  // consequence of the dismissal above.
+  visible = [...shown];
   calls.length = 0;
   buttons[1].handler({});
   assert.deepEqual(calls.slice(-2), ['dismiss:overdue:b', 'focus:#signal-dismiss-0'],
     'dismissing the last row of a pair lands on the row above, not on nothing');
+
+  // And the case the old arithmetic got wrong: a panel that PROMOTES a replacement instead of
+  // shrinking. Five rows shown out of six candidates; hiding the fifth puts the sixth at the
+  // same position, so focus must stay where the learner was — `Math.min(index, remaining-1)`
+  // sent it one row up.
+  // Six candidates, five shown — the cap `visibleSignals` applies AFTER dismissal filtering.
+  // The pool, not the displayed list, is what shrinks.
+  const poolRows = Array.from({ length: 6 }, (_, index) => ({
+    id: `w${index}`, kind: 'overdue', word: `W${index}`, evidence: `${index} ngày.`,
+    label: 'Đến hạn', dismissKey: `overdue:w${index}`
+  }));
+  pool = [...poolRows];
+  visible = pool.slice(0, 5);
+  data.studySignals = () => visible;
+  calls.length = 0;
+  const promotedButtons = visible.map((signal, index) => ({
+    id: `signal-dismiss-${index}`, dataset: { signalDismiss: signal.dismissKey }, handler: null,
+    addEventListener(type, fn) { if (type === 'click') this.handler = fn; }
+  }));
+  const promotedContainer = { innerHTML: '', querySelectorAll: selector => (selector === '[data-signal-dismiss]' ? promotedButtons : []) };
+  view.renderDashboard(promotedContainer);
+  promotedButtons[4].handler({});
+  // The dismissal removed w4 from the pool, so the sixth candidate takes position 4 and the
+  // panel is still five rows long: focus must stay on position 4, not fall to position 3.
+  assert.equal(visible.length, 5, 'the panel is still full after a promotion');
+  assert.equal(visible[4].id, 'w5', 'the sixth candidate is the one now at position 4');
+  assert.deepEqual(calls.slice(-2), ['dismiss:overdue:w4', 'focus:#signal-dismiss-4'],
+    'a promoted replacement occupies the dismissed position, so focus stays on it');
 });
 
 test('render: an empty signal list explains itself instead of showing a blank panel', async () => {

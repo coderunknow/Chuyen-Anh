@@ -790,8 +790,12 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Giọng đọc': 'Voice accent',
   'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.':
     'This device or browser provides no speech engine. Turning the option on will do nothing until a voice is chosen in your system settings.',
-  'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt: khi đọc, ứng dụng gửi từ cần đọc tới dịch vụ đó. Cài một giọng tiếng Anh trong hệ điều hành để mọi nội dung ở lại trên máy.':
-    'The only voice that matches this accent is a browser network voice: reading aloud sends the text to that service. Install an English voice in your system settings to keep everything on this device.',
+  'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt nên ứng dụng không dùng. Cài một giọng tiếng Anh trong hệ điều hành để mọi nội dung ở lại trên máy.':
+    'The only voice that matches this accent is a browser network voice, so the app will not use it. Install an English voice in your system settings to keep everything on this device.',
+  'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt nên ứng dụng không dùng. Cài một giọng tiếng Anh trong cài đặt hệ điều hành để nghe phát âm.':
+    'The only voice that matches this accent is a browser network voice, so the app will not use it. Install an English voice in your system settings to hear pronunciation.',
+  'Danh sách giọng đọc đang được nạp. Thử lại sau giây lát.':
+    'The voice list is still loading. Try again in a moment.',
   'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.':
     'No English voice was found on this device. Add an "en" voice in your system settings, or pick a different accent above.',
   'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.':
@@ -880,6 +884,8 @@ export const EN_UI_PATTERNS = [
    /^(.+) · (\d+) từ đã xếp · (\d+) lượt còn lại$/, (_match, mode, queued, remaining) =>
     `${EN_UI_TRANSLATIONS[mode] || mode} · ${queued} ${Number(queued) === 1 ? 'word' : 'words'} queued · ${remaining} ${Number(remaining) === 1 ? 'turn' : 'turns'} left`],
   [/^(\d+) phiên$/, (_match, count) => pluralCount(count, 'session', 'sessions')],
+  [/^Có (\d+) giọng trên máy khớp với accent bạn chọn\.$/,
+    (_match, count) => `${pluralCount(count, 'on-device voice', 'on-device voices')} ${Number(count) === 1 ? 'matches' : 'match'} your chosen accent.`],
   [/^(\d+) đã học$/, (_match, count) => `${count} learned`],
   [/^(\d+) từ đang đến hạn$/, (_match, count) => `${pluralCount(count, 'word', 'words')} ${Number(count) === 1 ? 'is' : 'are'} due`],
   [/^(\d+) lần sai$/, (_match, count) => `Missed ${pluralCount(count, 'time', 'times')}`],

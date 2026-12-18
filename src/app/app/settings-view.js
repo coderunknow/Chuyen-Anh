@@ -54,19 +54,32 @@ export function createSettingsView({ live, data, format, actions }) {
   // Read once per render, never at creation: `createSettingsView` must not touch `actions`
   // before a page is rendered, and the engine's voice list arrives asynchronously, so the
   // advice the learner reads has to be the advice that is true now.
+  // Read once per render, never at creation: `createSettingsView` must not touch `actions`
+  // before a page is rendered, and the engine's voice list arrives asynchronously, so the
+  // advice the learner reads has to be the advice that is true now. The returned string is
+  // Vietnamese and is translated by the caller — every branch, including the counted one,
+  // which used to be interpolated raw and left an English Settings page with a Vietnamese
+  // sentence in it (CodeRabbit + Codex, PR #120).
+  //
+  // The order follows the decision table in `domain/pronunciation.js` under DP-34: an
+  // engine that cannot speak, a list that has not arrived, a list that arrived with no
+  // usable voice (split into "only network voices" and "no English voice at all", because
+  // the two need different fixes), and finally a working state that names how many
+  // ON-DEVICE voices match — the number that decides whether the button speaks.
   function speechHint() {
     const readiness = actions.speechReadiness ? actions.speechReadiness() : { state: 'unknown' };
-    return readiness.state === 'unavailable'
-    ? 'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.'
-    : readiness.state === 'missing'
-      ? 'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.'
-      : readiness.state === 'unknown'
-        ? 'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.'
-        : readiness.remote > 0 && !readiness.onDevice
-          // The disclosure the promise needs: this accent can only be spoken by a voice the browser backs
-          // with a network service, so the word leaves the device when it is read aloud.
-          ? 'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt: khi đọc, ứng dụng gửi từ cần đọc tới dịch vụ đó. Cài một giọng tiếng Anh trong hệ điều hành để mọi nội dung ở lại trên máy.'
-          : `Có ${readiness.matched} giọng phù hợp với accent bạn chọn.`;
+    if (readiness.state === 'unavailable') {
+      return 'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.';
+    }
+    if (readiness.state === 'unknown') return 'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.';
+    if (readiness.state === 'missing') {
+      // The disclosure the promise needs: this accent can only be spoken by a voice the browser
+      // backs with a network service, and DP-34 says the app will not use it.
+      return readiness.remote > 0 && !readiness.onDevice
+        ? 'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt nên ứng dụng không dùng. Cài một giọng tiếng Anh trong hệ điều hành để mọi nội dung ở lại trên máy.'
+        : 'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.';
+    }
+    return `Có ${readiness.onDevice || 0} giọng trên máy khớp với accent bạn chọn.`;
   }
   // One row shape for every switch, so a new component toggle cannot drift away from
   // the accessible naming the existing switches use (label + description wired to the
@@ -135,7 +148,7 @@ export function createSettingsView({ live, data, format, actions }) {
         ${switchRow('xp-setting', 'xp-label', 'xp-help', 'Điểm kinh nghiệm và cấp độ', 'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.', prefs.panelXp !== false)}
         ${switchRow('badges-setting', 'badges-label', 'badges-help', 'Danh hiệu', 'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.', prefs.panelBadges !== false)}
         ${switchRow('speech-setting', 'speech-label', 'speech-help', 'Nghe phát âm', 'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.', prefs.speech === true)}
-        ${live.prefs.speech === true ? `<div class="setting-row"><div><b id="accent-label">Giọng đọc</b><small id="accent-help">${speechHint()}</small></div><select class="setting-select" id="accent-setting" aria-labelledby="accent-label" aria-describedby="accent-help" style="width:180px;max-width:45%">${SPEECH_ACCENT_CHOICES.map(([value, label]) => `<option value="${value}" ${String(prefs.speechAccent || 'en-GB') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>` : ''}
+        ${live.prefs.speech === true ? `<div class="setting-row"><div><b id="accent-label">${translateUiText('Giọng đọc', live.language)}</b><small id="accent-help">${translateUiText(speechHint(), live.language)}</small></div><select class="setting-select" id="accent-setting" aria-labelledby="accent-label" aria-describedby="accent-help" style="width:180px;max-width:45%">${SPEECH_ACCENT_CHOICES.map(([value, label]) => `<option value="${value}" ${String(prefs.speechAccent || 'en-GB') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>` : ''}
       </div></section>
       <section class="panel"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
         <p class="settings-copy">Cấu hình này được dùng cho “Phiên ưu tiên” trên trang Học và được giữ sau khi tải lại.</p>
@@ -208,11 +221,16 @@ export function createSettingsView({ live, data, format, actions }) {
     actions.bindExamHistory(container);
     container.querySelectorAll('[data-unflag]').forEach((button, index, all) => button.addEventListener('click', () => {
       actions.unflag(button.dataset.unflag);
-      // The row disappears, so focus follows the POSITION the list re-forms into: the next row
-      // slides up, or the last one when the removed row was at the end, or the heading when the
-      // list empties. Same policy as a dismissed learning signal.
-      const next = all[index + 1] || all[index - 1] || null;
-      actions.rerenderKeepingFocus(next ? `#${next.id}` : '#flagged-title');
+      // The row disappears, so focus follows the POSITION the list re-forms into. The ids are
+      // positional (`unflag-row-0`, `unflag-row-1`, …) and they are renumbered by the redraw,
+      // so the target must be derived from the position rather than copied from the removed
+      // node: taking `all[index + 1].id` before the redraw focused the row AFTER the successor
+      // once the ids shifted down (CodeRabbit, PR #120). Same policy as a dismissed signal —
+      // the successor's position, the last row when the removed one was last, the heading when
+      // the list empties.
+      const remaining = all.length - 1;
+      const target = remaining > 0 ? `#unflag-row-${Math.min(index, remaining - 1)}` : '#flagged-title';
+      actions.rerenderKeepingFocus(target);
     }));
     container.querySelectorAll('[data-session="priority"]').forEach(button => button.addEventListener('click', () => actions.startPrioritySession()));
     container.querySelectorAll('[data-session="flagged"]').forEach(button => button.addEventListener('click', () => actions.startPrioritySession({ poolIds: live.flagged, mode: 'flagged' })));

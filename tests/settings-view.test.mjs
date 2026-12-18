@@ -327,12 +327,14 @@ test('pronunciation: the picker explains an engine that cannot deliver', () => {
     [{ state: 'unavailable' }, 'không cung cấp giọng đọc'],
     [{ state: 'missing' }, 'Không tìm thấy giọng tiếng Anh'],
     [{ state: 'unknown' }, 'đang được nạp'],
-    [{ state: 'ready', matched: 3 }, 'Có 3 giọng phù hợp'],
-    // A device whose only matching voice is network-backed has to be told: the pronunciation button is about
-    // to send the word to a synthesis service, which is the one case where the app's promise cannot hold.
-    [{ state: 'ready', matched: 1, onDevice: 0, remote: 1 }, 'giọng trực tuyến'],
-    // A mixed list is not that case — an on-device voice will be chosen — so the count stays the message.
-    [{ state: 'ready', matched: 3, onDevice: 2, remote: 1 }, 'Có 3 giọng phù hợp']
+    // DP-34: the count that matters is the ON-DEVICE count, because that is the number of
+    // voices the app is willing to use. A list of 3 with only 1 on-device used to read
+    // "Có 3 giọng phù hợp", which told a learner the feature had more reach than it does.
+    [{ state: 'ready', matched: 3, onDevice: 3, remote: 0 }, 'Có 3 giọng trên máy'],
+    // A remote-only accent is `missing`, not `ready`, and gets the disclosure that explains
+    // why the app will not use it.
+    [{ state: 'missing', matched: 1, onDevice: 0, remote: 1 }, 'giọng trực tuyến'],
+    [{ state: 'ready', matched: 3, onDevice: 2, remote: 1 }, 'Có 2 giọng trên máy']
   ];
   for (const [readiness, expected] of cases) {
     const { container } = render({
@@ -343,6 +345,21 @@ test('pronunciation: the picker explains an engine that cannot deliver', () => {
     assert.ok(help, 'the picker is always described');
     const text = help.textContent || stripTags(container.innerHTML);
     assert.ok(text.includes(expected), `${readiness.state}: expected "${expected}" in "${text}"`);
+  }
+  // The whole hint — every branch, including the counted one — must survive the trip to the
+  // English interface. The counted sentence used to be interpolated raw, so an English
+  // Settings page showed a Vietnamese line (CodeRabbit + Codex, PR #120).
+  for (const readiness of [{ state: 'unavailable' }, { state: 'unknown' }, { state: 'missing' },
+    { state: 'missing', matched: 1, onDevice: 0, remote: 1 },
+    { state: 'ready', matched: 3, onDevice: 3, remote: 0 }]) {
+    const { container } = render({
+      state: { prefs: { speech: true }, language: 'en' },
+      actions: { speechReadiness: () => readiness }
+    });
+    const help = container.querySelector('#accent-help');
+    assert.ok(help, 'the picker is described in English too');
+    assert.ok(!/[ăâđêôơưÀ-ỹ]/.test(help.textContent || ''),
+      `no Vietnamese letters may survive into an English hint: "${help.textContent}"`);
   }
 });
 

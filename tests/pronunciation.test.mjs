@@ -123,11 +123,16 @@ test('a network-backed voice is never chosen while an on-device voice can speak'
   assert.equal(voiceIsOnDevice({ name: 'x', lang: 'en-GB', localService: false }), false);
   assert.equal(voiceIsOnDevice(null), false, 'a missing voice is not on-device, it is absent');
 
-  // The fallback is a preference, not a filter: a learner whose device offers only a network voice still
-  // hears the word. Refusing here would take pronunciation away rather than protect anything — leaving
-  // `voice` unset lets the engine resolve `lang`, and that default can be the same remote voice.
+  // DP-34 (owner, 2026-12-18: "local voices only"): there is NO remote fallback any more. A learner
+  // whose device offers only a network voice gets `null` and hears nothing, because the alternative
+  // is sending the headword to a synthesis service behind a settings screen that says it does not.
+  // The old assertion here pinned exactly that exfiltration path as intended behaviour; it is
+  // replaced rather than deleted so the decision has a test that fails if the fallback returns.
   const onlyRemote = [{ name: 'Google UK English Male', lang: 'en-GB', voiceURI: 'Google+UK+Male', localService: false }];
-  assert.equal(pickVoice(onlyRemote, 'en-GB').voiceURI, 'Google+UK+Male', 'a remote voice still speaks when nothing else can');
+  assert.equal(pickVoice(onlyRemote, 'en-GB'), null,
+    'DP-34: a remote-only accent selects nothing instead of exfiltrating the word');
+  assert.deepEqual(speechRequests({ word: 'parkour', accent: 'en-GB', voices: onlyRemote }), [],
+    'DP-34: with no on-device voice there is no request to submit at all');
   assert.equal(pickVoice([], 'en-GB'), null);
 
   // And the request the view builds carries the chosen voice, so the preference reaches the utterance.
@@ -149,9 +154,13 @@ test('readiness counts on-device and network voices separately, because the advi
   assert.equal(state.onDevice, 2, 'Daniel (explicitly local) and Samantha (flag absent) stay on the device');
   assert.equal(state.remote, 1, 'only the Google voice is network-backed');
   const remoteOnly = speechReadiness(fakeEngine({ voices: [mixed[0]] }).env, 'en-GB');
-  assert.equal(remoteOnly.state, 'ready', 'the button still works: a network voice can speak');
+  assert.equal(remoteOnly.state, 'missing',
+    'DP-34: a remote-only accent is `missing`, not `ready` — the button must not claim it works');
   assert.equal(remoteOnly.onDevice, 0);
-  assert.equal(remoteOnly.remote, 1, 'and the panel must be able to say so');
+  assert.equal(remoteOnly.remote, 1, 'and the panel must be able to say why');
+  // An empty list is still `unknown` (the list has not arrived) rather than `missing` (it arrived
+  // and has nothing usable): the two say different things to the learner and are handled apart.
+  assert.equal(speechReadiness(fakeEngine({ voices: [] }).env, 'en-GB').state, 'unknown');
 });
 
 test('voices: the exact accent wins, then any voice of the same language, then nothing', () => {
@@ -179,8 +188,11 @@ test('requests: the word first, then the example; nothing empty, nothing endless
   assert.deepEqual(speechRequests({ word: 'x'.repeat(SPEECH_MAX_CHARS + 1), voices: VOICES }), [],
     'an oversized request is refused rather than truncated: half a word spoken is a wrong word');
   assert.equal(speechRequests({ word: 'x'.repeat(SPEECH_MAX_CHARS), voices: VOICES }).length, 1);
-  assert.equal(speechRequests({ word: 'abandon', voices: [] })[0].voice, null,
-    'no voice object is still a speakable request: the engine resolves the language tag');
+  // DP-34: an empty voice list yields NO request. The previous assertion here expected a request
+  // with `voice: null`, i.e. one that `ui/speech.js` could only fulfil by letting the engine
+  // resolve `lang` itself — which on Chrome is the network voice this decision removes.
+  assert.deepEqual(speechRequests({ word: 'abandon', voices: [] }), [],
+    'no confirmed on-device voice means nothing is submitted');
 });
 
 test('language guard: only Latin-without-Vietnamese-diacritics text may be spoken', () => {

@@ -108,7 +108,7 @@ export function createDashboardView({ state, data, format, actions }) {
         <span class="signal-copy"><b>${esc(signal.word)}</b>
           <span class="signal-kind signal-kind--${esc(signal.kind)}">${esc(signal.label)}</span>
           <small class="signal-evidence">${esc(signal.evidence)}</small></span>
-        <button class="btn small" id="signal-dismiss-${index}" data-signal-dismiss="${esc(signal.dismissKey)}">${translateUiText('Ẩn gợi ý này', state.language)}</button>
+        <button class="btn small" id="signal-dismiss-${index}" data-signal-dismiss="${esc(signal.dismissKey)}" data-signal-evidence="${esc(signal.fingerprint || '')}">${translateUiText('Ẩn gợi ý này', state.language)}</button>
       </div>`).join('');
     return `<section class="panel"><div class="panel-heading" id="signals-heading" tabindex="-1">${translateUiText('Tín hiệu học tập', state.language)}</div><div class="panel-body signal-panel">
       ${rows}
@@ -228,11 +228,18 @@ export function createDashboardView({ state, data, format, actions }) {
     // a keyboard learner at the top of the dashboard mid-list.
     const dismissButtons = [...container.querySelectorAll('[data-signal-dismiss]')];
     dismissButtons.forEach((button, index) => button.addEventListener('click', () => {
-      const remaining = dismissButtons.length - 1;
-      const fallback = remaining > 0
-        ? `#signal-dismiss-${Math.min(index, remaining - 1)}`
-        : '#signals-heading';
-      actions.dismissSignal(button.dataset.signalDismiss);
+      // The fingerprint travels with the click so `dismissSignal` can refuse to hide
+      // evidence the learner never saw (see `main.js`); either way the panel is redrawn.
+      actions.dismissSignal(button.dataset.signalDismiss, button.dataset.signalEvidence);
+      // The target is the row that NOW occupies this position, not the row that used to.
+      // Two things the old arithmetic got wrong: with six candidates a fifth dismissal
+      // promotes the sixth onto position `index`, so `Math.min(index, remaining-1)` landed
+      // one row too high; and if the dismissal was refused the list did not shrink at all,
+      // so subtracting one from a length that did not change was simply wrong. Recompute the
+      // length after the dismissal and clamp to it — that expression is correct for the
+      // promoting case, the shrinking case, the refused case and the empty panel.
+      const after = typeof data.studySignals === 'function' ? data.studySignals().length : 0;
+      const fallback = after > 0 ? `#signal-dismiss-${Math.min(index, after - 1)}` : '#signals-heading';
       actions.rerenderKeepingFocus(fallback);
     }));
   }

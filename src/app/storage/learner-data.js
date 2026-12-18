@@ -192,6 +192,14 @@ export function validateImportPayload(payload, validIds = null) {
     && !['stable', 'preview'].includes(payload.prefs.channel)) {
     throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   }
+  // Same contract for the accent: `sanitizePrefs` would silently coerce a present-but-invalid
+  // `speechAccent` to `en-GB`, so a corrupt file reported a successful restore while quietly
+  // changing the learner's chosen voice — the exact failure the `channel` check above exists
+  // to prevent. An ABSENT accent is still fine (files written before v1.1.0 name none).
+  if (payload.prefs && Object.hasOwn(payload.prefs, 'speechAccent')
+    && !SPEECH_ACCENTS.includes(payload.prefs.speechAccent)) {
+    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
+  }
   if (payload.study !== undefined && (!payload.study || typeof payload.study !== 'object' || Array.isArray(payload.study))) {
     throw new Error('Cài đặt phiên học không hợp lệ.');
   }

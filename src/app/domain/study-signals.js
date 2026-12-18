@@ -149,8 +149,10 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
         // the state is printed too: a word that later becomes weak stops being a
         // recurring-miss-off-the-list claim, and the old row must not suppress that.
         evidenceValue: `${wrongCount}:${record.state}`,
+        // "not currently", never "never": `wrongCount` survives a move back to `learning`,
+        // so the stored record supports a claim about NOW and not about history.
         evidence: language === 'en'
-          ? `Missed ${wrongCount} times and never listed under "weak words" (state: ${record.state}).`
+          ? `Missed ${wrongCount} times and not currently listed under "weak words" (state: ${record.state}).`
           : `Đã sai ${wrongCount} lần mà không nằm trong danh sách Từ yếu (trạng thái: ${record.state}).` });
       continue;
     }
@@ -182,7 +184,13 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
   return found.slice(0, cap).map(signal => ({
     ...signal,
     label: SIGNAL_LABELS[signal.kind][language === 'en' ? 'en' : 'vi'],
-    dismissKey: signalKey(signal.id, signal.kind)
+    dismissKey: signalKey(signal.id, signal.kind),
+    // Carried on the row so the view can hand it back when Hide is pressed. The dashboard
+    // used to send only the key, and `main.js` then re-read the CURRENT evidence: a row that
+    // said "3 days late" at render time could be dismissed on "4 days late" without the
+    // learner ever seeing 4. Hide applies to what was on screen, so the fingerprint the
+    // screen showed travels with the click.
+    fingerprint: evidenceFingerprint(signal)
   }));
 }
 

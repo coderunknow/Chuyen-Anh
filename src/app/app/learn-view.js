@@ -218,11 +218,13 @@ export function createLearnView({ state, data, actions }) {
     })) || 0;
   }
 
-  function speakButton(text, { example = '', kind = 'word' } = {}) {
-    // A recall or spelling prompt is the Vietnamese meaning: this view must not offer to read
-    // it with an English voice, and `speechRequests` would refuse it anyway — so the button is
-    // not drawn rather than drawn and dead.
-    if (!state.prefs?.speech || !speaksEnglish(text)) return '';
+  function speakButton(text, { example = '', kind = 'word', lang = 'en' } = {}) {
+    // `lang` is declared by the question builder (`promptLang` in `domain/masks.js`), not
+    // inferred here. Inferring it with `speaksEnglish(text)` tested only for Vietnamese
+    // diacritics, and the shipped entry `divide → chia` is a plain-ASCII Vietnamese meaning:
+    // a recall prompt of `chia` was therefore drawn as an English-voice button and read out
+    // by an `en-*` voice. Absence of a diacritic is not evidence of a language.
+    if (!state.prefs?.speech || lang !== 'en' || !speaksEnglish(text)) return '';
     const en = state.language === 'en';
     const label = en ? `Hear: ${text}` : `Nghe phát âm: ${text}`;
     return `<button type="button" class="btn small speak-btn" data-speak="${kind}" data-speak-text="${escapeHtml(text)}"${example ? ` data-speak-example="${escapeHtml(example)}"` : ''} aria-label="${escapeHtml(label)}">${iconMarkup('speaker', 'icon')}<span>${en ? 'Hear' : 'Nghe'}</span></button>`;
@@ -344,7 +346,7 @@ export function createLearnView({ state, data, actions }) {
               <div id="feedback-area"></div>`
             : `
             <div class="mode-label">${item.practice ? 'Luyện lại · ' : ''}${consolidationTurn ? 'Củng cố · ' : ''}${modeText} · ${escapeHtml(item.vocab.pos)}</div>
-            <div class="prompt">${escapeHtml(state.question.prompt)} ${speakButton(String(state.question.prompt || ''), { kind: 'prompt' })}</div><div class="sub-prompt">${escapeHtml(state.question.subPrompt || '')}</div>
+            <div class="prompt">${escapeHtml(state.question.prompt)} ${speakButton(String(state.question.prompt || ''), { kind: 'prompt', lang: state.question.promptLang || 'en' })}</div><div class="sub-prompt">${escapeHtml(state.question.subPrompt || '')}</div>
             ${exerciseNote(item)}
             <div id="question-area"></div>
             ${state.question.mode === MODES.FLASHCARD && !state.revealed ? `<div class="flip-hint"><span>Nhấn <kbd>Space</kbd> hoặc bấm nút để lật thẻ</span><button class="btn primary" id="flip-card">Lật thẻ</button></div>` : ''}
@@ -482,7 +484,11 @@ export function createLearnView({ state, data, actions }) {
     const result = state.answerResult;
     const turn = data.sessionControl.match()?.turn;
     if (!result?.match || !turn) return;
-    const rows = turn.pairs.map(pair => `<div class="match-result-row ${pair.missed ? 'is-wrong' : 'is-correct'}"><span aria-hidden="true">${pair.missed ? '✕' : '✓'}</span><span><strong class="vocab-word">${escapeHtml(pair.vocab.word)}</strong> ${speakButton(pair.vocab.word, { example: exampleSentence(pair.vocab) })}· <span class="vocab-meaning">${escapeHtml(pair.vocab.meaning)}</span></span></div>`).join('');
+    // The row prints the word and its meaning and nothing else, so the button reads the word
+    // and nothing else. Passing the example here used to make the control read a sentence the
+    // learner could not see — "the button's label names what it says" is the same rule the
+    // card and the ordinary feedback already follow.
+    const rows = turn.pairs.map(pair => `<div class="match-result-row ${pair.missed ? 'is-wrong' : 'is-correct'}"><span aria-hidden="true">${pair.missed ? '✕' : '✓'}</span><span><strong class="vocab-word">${escapeHtml(pair.vocab.word)}</strong> ${speakButton(pair.vocab.word)}· <span class="vocab-meaning">${escapeHtml(pair.vocab.meaning)}</span></span></div>`).join('');
     container.querySelector('#feedback-area').innerHTML = `<div class="feedback ${result.correct ? 'correct' : 'wrong'}" role="alert">
       <div class="feedback-title">${result.correct ? '✓ Đúng cả bàn' : `✕ ${result.correctCount}/${result.total} cặp đúng ngay lần đầu`}</div>
       <div class="match-result">${rows}</div>

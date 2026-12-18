@@ -15,10 +15,22 @@
 // THE VOICE-LIST TIMING TRAP. Chromium (and Safari) return an EMPTY `getVoices()` array at
 // first call and populate it asynchronously, firing `voiceschanged`. Treating an empty list
 // as "no English voice available" would disable pronunciation on every real browser on the
-// first render. So `speechReadiness` distinguishes `unknown` (no list yet — still speak, the
-// engine picks a default voice for the language tag) from `missing` (a non-empty list that
-// contains no voice for the language — say so, because a silent button is worse than an
-// absent one).
+// first render. So `speechReadiness` distinguishes `unknown` (the list has not arrived yet)
+// from `missing` (a non-empty list that contains no *on-device* voice for the language —
+// say so, because a silent button is worse than an absent one).
+//
+// LOCAL VOICES ONLY (owner decision DP-34, 2026-12-18: "retain pronunciation; local voices
+// only, default off"). The button may only ever be driven by a voice the browser reports as
+// on-device. Two consequences that used to be trade-offs and are now refusals:
+//   * `pickVoice` no longer falls back to a matching voice just because no local one exists.
+//     A device whose only English voice is network-backed gets `missing`, not a silent
+//     text-exfiltration path behind a settings screen that promises the opposite.
+//   * `unknown` (the list has not arrived) no longer speaks. With an empty list there is no
+//     evidence that any voice is on-device, so "the engine picks a default for the language
+//     tag" is exactly the remote-default path this decision closes. The button waits for
+//     `voiceschanged` instead.
+// The one thing this cannot prove is an engine that omits `localService` entirely; see
+// `voiceIsOnDevice` for why an absent flag is still counted as on-device.
 
 export const SPEECH_ACCENTS = Object.freeze(['en-GB', 'en-US', 'en-AU']);
 export const DEFAULT_SPEECH_ACCENT = 'en-GB';
@@ -69,34 +81,38 @@ export function accentBase(accent) {
 }
 
 /**
- * Can this engine speak at all, and does it have a voice for the accent?
- * `state` is `ready` | `unknown` | `unavailable`, and only `unavailable` may hide the
- * control; `unknown` still speaks (see the voice-list timing note above).
+ * Can this engine speak at all, and does it have an ON-DEVICE voice for the accent?
+ * `state` is `ready` | `unknown` | `missing` | `unavailable`.
+ *
+ * `ready` now means "at least one on-device voice matches" — DP-34 makes a network-backed
+ * voice a non-answer, so `matched` (which still counts remote voices) is reported for the
+ * settings disclosure and never used to decide that the button works.
+ * `unknown` means the list has not arrived; it may not speak (see the module header).
  */
 export function speechReadiness(env, accent = DEFAULT_SPEECH_ACCENT) {
   const synthesis = env?.speechSynthesis;
   if (!synthesis || typeof synthesis.speak !== 'function' || typeof env?.SpeechSynthesisUtterance !== 'function') {
-    return { state: 'unavailable', voices: 0, matched: 0 };
+    return { state: 'unavailable', voices: 0, matched: 0, onDevice: 0, remote: 0 };
   }
   let voices = [];
   try {
     voices = Array.isArray(synthesis.getVoices ? synthesis.getVoices() : []) ? synthesis.getVoices() : [];
   } catch {
     // A privacy mode or a blocked engine: report unknown rather than throwing in a render.
-    return { state: 'unknown', voices: 0, matched: 0 };
+    return { state: 'unknown', voices: 0, matched: 0, onDevice: 0, remote: 0 };
   }
-  if (!voices.length) return { state: 'unknown', voices: 0, matched: 0 };
+  if (!voices.length) return { state: 'unknown', voices: 0, matched: 0, onDevice: 0, remote: 0 };
   const base = accentBase(accent);
   const matched = voices.filter(voice => String(voice?.lang || '').toLowerCase().startsWith(base));
   // Counted separately from `matched`, because the settings panel has to be able to tell the learner the
   // difference between "four voices for this accent" and "the only voice for this accent leaves the device".
-  const remote = matched.filter(voice => !voiceIsOnDevice(voice)).length;
+  const onDevice = matched.filter(voiceIsOnDevice).length;
   return {
-    state: matched.length ? 'ready' : 'missing',
+    state: onDevice ? 'ready' : 'missing',
     voices: voices.length,
     matched: matched.length,
-    onDevice: matched.length - remote,
-    remote,
+    onDevice,
+    remote: matched.length - onDevice,
   };
 }
 
@@ -113,9 +129,14 @@ export function voiceIsOnDevice(voice) {
 }
 
 /**
- * The voice to use for an accent. Exact tag first (`en-GB`), then any voice of the same
- * language, then nothing — and "nothing" is a valid answer, because the engine will still
- * pick its own default when an utterance carries a language tag.
+ * The ON-DEVICE voice to use for an accent: exact tag first (`en-GB`), then any on-device
+ * voice of the same language, then `null`.
+ *
+ * `null` is a real answer and the caller must honour it (DP-34): it means "no confirmed
+ * on-device voice for this accent", and `ui/speech.js` refuses to speak rather than
+ * leaving `utterance.voice` unset. Leaving it unset is not a neutral choice — the engine
+ * then resolves `lang` itself and picks its own default, which on Chrome is a network
+ * voice. Refusing is the only option that keeps the promise the settings screen makes.
  */
 export function pickVoice(voices, accent = DEFAULT_SPEECH_ACCENT) {
   const list = Array.isArray(voices) ? voices : [];
@@ -125,25 +146,14 @@ export function pickVoice(voices, accent = DEFAULT_SPEECH_ACCENT) {
     voice => String(voice?.lang || '').toLowerCase() === wanted,
     voice => String(voice?.lang || '').toLowerCase().startsWith(`${base}-`) || String(voice?.lang || '').toLowerCase() === base,
   ];
-  // On-device first. The settings screen promises "the app never downloads audio — it uses the voices
-  // already on your device", and the voice list is engine-ordered, which in Chrome puts the network-backed
-  // Google voices at the top: selecting one of those sends the headword and the example sentence to a
-  // synthesis service, so a pronunciation button quietly became a text-exfiltration path. An exact-match
-  // local voice therefore beats an exact-match remote one.
-  //
-  // The fallback to a remote voice is deliberate and is the whole reason this is a preference rather than a
-  // filter. A device whose only English voice is network-backed (Chrome with no local voices installed)
-  // would otherwise stop speaking, and a learner who cannot hear a word gets no pronunciation at all —
-  // worse than the disclosure the settings panel now makes for that case. Refusing to select is also not a
-  // privacy boundary the app controls: leaving `utterance.voice` unset lets the engine resolve `lang`
-  // itself, and that default can be the same remote voice.
+  // The voice list is engine-ordered and Chrome puts the network-backed Google voices at the
+  // top, so the filter is `voiceIsOnDevice` and nothing else. Before DP-34 there was a second
+  // loop here that accepted any matching voice when no local one existed; that loop is gone,
+  // and with it the case where enabling the switch silently sent the headword to a synthesis
+  // service while the settings copy said the opposite.
   for (const test of matches) {
     const local = list.find(voice => voiceIsOnDevice(voice) && test(voice));
     if (local) return local;
-  }
-  for (const test of matches) {
-    const any = list.find(test);
-    if (any) return any;
   }
   return null;
 }
@@ -156,6 +166,10 @@ export function pickVoice(voices, accent = DEFAULT_SPEECH_ACCENT) {
 export function speechRequests({ word = '', example = '', accent = DEFAULT_SPEECH_ACCENT, rate = SPEECH_RATE,
   voices = [] } = {}) {
   const chosen = pickVoice(voices, accent);
+  // DP-34: no confirmed on-device voice means no request at all. Returning a request with a
+  // null voice would hand the decision back to `ui/speech.js`, and the only thing that file
+  // could then do is speak it — which is the remote-default path this module exists to stop.
+  if (!chosen) return [];
   const items = [String(word || '').trim(), String(example || '').trim()].filter(Boolean)
     // Whatever a view draws, the engine is only ever asked to speak English.
     .filter(speaksEnglish);

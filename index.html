@@ -3512,8 +3512,12 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Giọng đọc': 'Voice accent',
   'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.':
     'This device or browser provides no speech engine. Turning the option on will do nothing until a voice is chosen in your system settings.',
-  'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt: khi đọc, ứng dụng gửi từ cần đọc tới dịch vụ đó. Cài một giọng tiếng Anh trong hệ điều hành để mọi nội dung ở lại trên máy.':
-    'The only voice that matches this accent is a browser network voice: reading aloud sends the text to that service. Install an English voice in your system settings to keep everything on this device.',
+  'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt nên ứng dụng không dùng. Cài một giọng tiếng Anh trong hệ điều hành để mọi nội dung ở lại trên máy.':
+    'The only voice that matches this accent is a browser network voice, so the app will not use it. Install an English voice in your system settings to keep everything on this device.',
+  'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt nên ứng dụng không dùng. Cài một giọng tiếng Anh trong cài đặt hệ điều hành để nghe phát âm.':
+    'The only voice that matches this accent is a browser network voice, so the app will not use it. Install an English voice in your system settings to hear pronunciation.',
+  'Danh sách giọng đọc đang được nạp. Thử lại sau giây lát.':
+    'The voice list is still loading. Try again in a moment.',
   'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.':
     'No English voice was found on this device. Add an "en" voice in your system settings, or pick a different accent above.',
   'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.':
@@ -3602,6 +3606,8 @@ export const EN_UI_PATTERNS = [
    /^(.+) · (\d+) từ đã xếp · (\d+) lượt còn lại$/, (_match, mode, queued, remaining) =>
     `${EN_UI_TRANSLATIONS[mode] || mode} · ${queued} ${Number(queued) === 1 ? 'word' : 'words'} queued · ${remaining} ${Number(remaining) === 1 ? 'turn' : 'turns'} left`],
   [/^(\d+) phiên$/, (_match, count) => pluralCount(count, 'session', 'sessions')],
+  [/^Có (\d+) giọng trên máy khớp với accent bạn chọn\.$/,
+    (_match, count) => `${pluralCount(count, 'on-device voice', 'on-device voices')} ${Number(count) === 1 ? 'matches' : 'match'} your chosen accent.`],
   [/^(\d+) đã học$/, (_match, count) => `${count} learned`],
   [/^(\d+) từ đang đến hạn$/, (_match, count) => `${pluralCount(count, 'word', 'words')} ${Number(count) === 1 ? 'is' : 'are'} due`],
   [/^(\d+) lần sai$/, (_match, count) => `Missed ${pluralCount(count, 'time', 'times')}`],
@@ -3951,6 +3957,18 @@ export function translateUiText(value, language = 'vi') {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 export const SPEECH_ACCENTS = Object.freeze(['en-GB', 'en-US', 'en-AU']);
 export const DEFAULT_SPEECH_ACCENT = 'en-GB';
 
@@ -4004,30 +4022,34 @@ export function accentBase(accent) {
 
 
 
+
+
+
+
 export function speechReadiness(env, accent = DEFAULT_SPEECH_ACCENT) {
   const synthesis = env?.speechSynthesis;
   if (!synthesis || typeof synthesis.speak !== 'function' || typeof env?.SpeechSynthesisUtterance !== 'function') {
-    return { state: 'unavailable', voices: 0, matched: 0 };
+    return { state: 'unavailable', voices: 0, matched: 0, onDevice: 0, remote: 0 };
   }
   let voices = [];
   try {
     voices = Array.isArray(synthesis.getVoices ? synthesis.getVoices() : []) ? synthesis.getVoices() : [];
   } catch {
     
-    return { state: 'unknown', voices: 0, matched: 0 };
+    return { state: 'unknown', voices: 0, matched: 0, onDevice: 0, remote: 0 };
   }
-  if (!voices.length) return { state: 'unknown', voices: 0, matched: 0 };
+  if (!voices.length) return { state: 'unknown', voices: 0, matched: 0, onDevice: 0, remote: 0 };
   const base = accentBase(accent);
   const matched = voices.filter(voice => String(voice?.lang || '').toLowerCase().startsWith(base));
   
   
-  const remote = matched.filter(voice => !voiceIsOnDevice(voice)).length;
+  const onDevice = matched.filter(voiceIsOnDevice).length;
   return {
-    state: matched.length ? 'ready' : 'missing',
+    state: onDevice ? 'ready' : 'missing',
     voices: voices.length,
     matched: matched.length,
-    onDevice: matched.length - remote,
-    remote,
+    onDevice,
+    remote: matched.length - onDevice,
   };
 }
 
@@ -4048,6 +4070,11 @@ export function voiceIsOnDevice(voice) {
 
 
 
+
+
+
+
+
 export function pickVoice(voices, accent = DEFAULT_SPEECH_ACCENT) {
   const list = Array.isArray(voices) ? voices : [];
   const wanted = String(accent || '').toLowerCase();
@@ -4061,20 +4088,9 @@ export function pickVoice(voices, accent = DEFAULT_SPEECH_ACCENT) {
   
   
   
-  
-  
-  
-  
-  
-  
-  
   for (const test of matches) {
     const local = list.find(voice => voiceIsOnDevice(voice) && test(voice));
     if (local) return local;
-  }
-  for (const test of matches) {
-    const any = list.find(test);
-    if (any) return any;
   }
   return null;
 }
@@ -4087,6 +4103,10 @@ export function pickVoice(voices, accent = DEFAULT_SPEECH_ACCENT) {
 export function speechRequests({ word = '', example = '', accent = DEFAULT_SPEECH_ACCENT, rate = SPEECH_RATE,
   voices = [] } = {}) {
   const chosen = pickVoice(voices, accent);
+  
+  
+  
+  if (!chosen) return [];
   const items = [String(word || '').trim(), String(example || '').trim()].filter(Boolean)
     
     .filter(speaksEnglish);
@@ -5830,7 +5850,15 @@ export function generateQuestion(item, vocabulary, modeHint = null) {
   
   const planned = plannedExercise && EXERCISE_TO_MODE[plannedExercise] === mode
     ? plannedExercise : MODE_TO_EXERCISE[mode];
-  const base = { id: entry.id, exercise: exerciseHint || planned };
+  
+  
+  
+  
+  
+  
+  const PROMPT_LANG = { [MODES.RECALL]: 'vi', [MODES.SPELLING]: 'vi' };
+  const base = { id: entry.id, exercise: exerciseHint || planned,
+    promptLang: PROMPT_LANG[mode] || 'en' };
 
   if (mode === MODES.RECOGNITION) {
     
@@ -8548,6 +8576,9 @@ export function buildPhraseQuestion(entry, phrases = [], { mode = null, phrasePr
     mode: exercise,
     
     
+    promptLang: 'vi',
+    
+    
     prompt: maskAnswerInPrompt(entry.meaning, entry.phrase),
     subPrompt: `${PHRASE_TYPES[entry.type] || entry.type} · ${phraseTag(entry, 'level', '')}`.trim(),
     answer: entry.phrase,
@@ -8786,6 +8817,14 @@ export function validateImportPayload(payload, validIds = null) {
   }
   if (payload.prefs && Object.hasOwn(payload.prefs, 'channel')
     && !['stable', 'preview'].includes(payload.prefs.channel)) {
+    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
+  }
+  
+  
+  
+  
+  if (payload.prefs && Object.hasOwn(payload.prefs, 'speechAccent')
+    && !SPEECH_ACCENTS.includes(payload.prefs.speechAccent)) {
     throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   }
   if (payload.study !== undefined && (!payload.study || typeof payload.study !== 'object' || Array.isArray(payload.study))) {
@@ -9699,9 +9738,23 @@ export function launchConfetti({ enabled = true } = {}) {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
 export function createSpeechController({ env = globalThis, getPrefs = () => ({}), toast = () => {}, language = () => 'vi' } = {}) {
   let cachedVoices = [];
   let listening = false;
+  const boundButtons = new WeakSet();
 
   function refreshVoices() {
     const synthesis = env?.speechSynthesis;
@@ -9718,15 +9771,35 @@ export function createSpeechController({ env = globalThis, getPrefs = () => ({})
   
   
   
+  
+  
+  
+  
+  let voiceListListener = null;
   const synthesisForEvents = env?.speechSynthesis;
   if (!listening && synthesisForEvents && typeof synthesisForEvents.addEventListener === 'function') {
     listening = true;
-    try { synthesisForEvents.addEventListener('voiceschanged', refreshVoices); } catch { listening = false; }
+    try {
+      synthesisForEvents.addEventListener('voiceschanged', () => {
+        refreshVoices();
+        try { voiceListListener?.(); } catch {   }
+      });
+    } catch { listening = false; }
   }
   refreshVoices();
 
+   
+  function onVoiceListChange(listener) {
+    voiceListListener = listener;
+    return () => { if (voiceListListener === listener) voiceListListener = null; };
+  }
+
   function readiness() {
     return speechReadiness(env, resolveSpeechAccent(getPrefs()?.speechAccent));
+  }
+
+  function say(message, type = 'error') {
+    toast(translateUiText(message, language()), type);
   }
 
   
@@ -9737,52 +9810,89 @@ export function createSpeechController({ env = globalThis, getPrefs = () => ({})
   function speak(payload = {}) {
     const prefs = getPrefs() || {};
     if (prefs.speech !== true) return false;
+    
+    
+    refreshVoices();
     const state = readiness();
     if (state.state === 'unavailable') {
-      toast(translateUiText('Máy này không hỗ trợ đọc phát âm.', language()), 'error');
+      say('Máy này không hỗ trợ đọc phát âm.');
+      return false;
+    }
+    if (state.state === 'unknown') {
+      
+      
+      say('Danh sách giọng đọc đang được nạp. Thử lại sau giây lát.');
       return false;
     }
     if (state.state === 'missing') {
-      toast(translateUiText('Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.', language()), 'error');
+      say(state.remote > 0 && !state.onDevice
+        ? 'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt nên ứng dụng không dùng. Cài một giọng tiếng Anh trong cài đặt hệ điều hành để nghe phát âm.'
+        : 'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.');
       return false;
     }
     const requests = speechRequests({
       word: payload.word, example: payload.example,
       accent: resolveSpeechAccent(prefs.speechAccent), voices: cachedVoices
     });
+    
+    
     if (!requests.length) return false;
     const synthesis = env.speechSynthesis;
     try {
       synthesis.cancel();
       for (const request of requests) {
+        
+        
+        if (!request.voice) return false;
         const utterance = new env.SpeechSynthesisUtterance(request.text);
         utterance.lang = request.lang;
         utterance.rate = request.rate;
-        
-        
-        if (request.voice) utterance.voice = request.voice;
+        utterance.voice = request.voice;
+        attachErrorReport(utterance);
         synthesis.speak(utterance);
       }
       return true;
     } catch {
       
-      toast(translateUiText('Không thể đọc phát âm ngay bây giờ.', language()), 'error');
+      say('Không thể đọc phát âm ngay bây giờ.');
       return false;
     }
   }
 
-   
+  
+
+
+
+
+
+  function attachErrorReport(utterance) {
+    const report = event => {
+      const reason = event?.error;
+      if (reason === 'canceled' || reason === 'interrupted' || reason === 'done') return;
+      say('Không thể đọc phát âm ngay bây giờ.');
+    };
+    if (typeof utterance.addEventListener === 'function') utterance.addEventListener('error', report);
+    else utterance.onerror = report;
+  }
+
+  
+
+
+
+
   function bind(container, resolve = () => null) {
     if (!container || typeof container.querySelectorAll !== 'function') return 0;
     const buttons = container.querySelectorAll('[data-speak]');
     let bound = 0;
     for (const button of buttons) {
+      if (boundButtons.has(button)) continue;
       const handler = () => {
         const payload = resolve(button);
         if (payload) speak(payload);
       };
       if (typeof button.addEventListener === 'function') {
         button.addEventListener('click', handler);
+        boundButtons.add(button);
         bound += 1;
       }
     }
@@ -9793,7 +9903,7 @@ export function createSpeechController({ env = globalThis, getPrefs = () => ({})
     try { env?.speechSynthesis?.cancel?.(); } catch {   }
   }
 
-  return { speak, bind, cancel, readiness };
+  return { speak, bind, cancel, readiness, onVoiceListChange };
 }
 
 
@@ -15793,11 +15903,13 @@ export function createLearnView({ state, data, actions }) {
     })) || 0;
   }
 
-  function speakButton(text, { example = '', kind = 'word' } = {}) {
+  function speakButton(text, { example = '', kind = 'word', lang = 'en' } = {}) {
     
     
     
-    if (!state.prefs?.speech || !speaksEnglish(text)) return '';
+    
+    
+    if (!state.prefs?.speech || lang !== 'en' || !speaksEnglish(text)) return '';
     const en = state.language === 'en';
     const label = en ? `Hear: ${text}` : `Nghe phát âm: ${text}`;
     return `<button type="button" class="btn small speak-btn" data-speak="${kind}" data-speak-text="${escapeHtml(text)}"${example ? ` data-speak-example="${escapeHtml(example)}"` : ''} aria-label="${escapeHtml(label)}">${iconMarkup('speaker', 'icon')}<span>${en ? 'Hear' : 'Nghe'}</span></button>`;
@@ -15919,7 +16031,7 @@ export function createLearnView({ state, data, actions }) {
               <div id="feedback-area"></div>`
             : `
             <div class="mode-label">${item.practice ? 'Luyện lại · ' : ''}${consolidationTurn ? 'Củng cố · ' : ''}${modeText} · ${escapeHtml(item.vocab.pos)}</div>
-            <div class="prompt">${escapeHtml(state.question.prompt)} ${speakButton(String(state.question.prompt || ''), { kind: 'prompt' })}</div><div class="sub-prompt">${escapeHtml(state.question.subPrompt || '')}</div>
+            <div class="prompt">${escapeHtml(state.question.prompt)} ${speakButton(String(state.question.prompt || ''), { kind: 'prompt', lang: state.question.promptLang || 'en' })}</div><div class="sub-prompt">${escapeHtml(state.question.subPrompt || '')}</div>
             ${exerciseNote(item)}
             <div id="question-area"></div>
             ${state.question.mode === MODES.FLASHCARD && !state.revealed ? `<div class="flip-hint"><span>Nhấn <kbd>Space</kbd> hoặc bấm nút để lật thẻ</span><button class="btn primary" id="flip-card">Lật thẻ</button></div>` : ''}
@@ -16057,7 +16169,11 @@ export function createLearnView({ state, data, actions }) {
     const result = state.answerResult;
     const turn = data.sessionControl.match()?.turn;
     if (!result?.match || !turn) return;
-    const rows = turn.pairs.map(pair => `<div class="match-result-row ${pair.missed ? 'is-wrong' : 'is-correct'}"><span aria-hidden="true">${pair.missed ? '✕' : '✓'}</span><span><strong class="vocab-word">${escapeHtml(pair.vocab.word)}</strong> ${speakButton(pair.vocab.word, { example: exampleSentence(pair.vocab) })}· <span class="vocab-meaning">${escapeHtml(pair.vocab.meaning)}</span></span></div>`).join('');
+    
+    
+    
+    
+    const rows = turn.pairs.map(pair => `<div class="match-result-row ${pair.missed ? 'is-wrong' : 'is-correct'}"><span aria-hidden="true">${pair.missed ? '✕' : '✓'}</span><span><strong class="vocab-word">${escapeHtml(pair.vocab.word)}</strong> ${speakButton(pair.vocab.word)}· <span class="vocab-meaning">${escapeHtml(pair.vocab.meaning)}</span></span></div>`).join('');
     container.querySelector('#feedback-area').innerHTML = `<div class="feedback ${result.correct ? 'correct' : 'wrong'}" role="alert">
       <div class="feedback-title">${result.correct ? '✓ Đúng cả bàn' : `✕ ${result.correctCount}/${result.total} cặp đúng ngay lần đầu`}</div>
       <div class="match-result">${rows}</div>
@@ -16352,8 +16468,10 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
         
         
         evidenceValue: `${wrongCount}:${record.state}`,
+        
+        
         evidence: language === 'en'
-          ? `Missed ${wrongCount} times and never listed under "weak words" (state: ${record.state}).`
+          ? `Missed ${wrongCount} times and not currently listed under "weak words" (state: ${record.state}).`
           : `Đã sai ${wrongCount} lần mà không nằm trong danh sách Từ yếu (trạng thái: ${record.state}).` });
       continue;
     }
@@ -16385,7 +16503,13 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
   return found.slice(0, cap).map(signal => ({
     ...signal,
     label: SIGNAL_LABELS[signal.kind][language === 'en' ? 'en' : 'vi'],
-    dismissKey: signalKey(signal.id, signal.kind)
+    dismissKey: signalKey(signal.id, signal.kind),
+    
+    
+    
+    
+    
+    fingerprint: evidenceFingerprint(signal)
   }));
 }
 
@@ -16561,7 +16685,7 @@ export function createDashboardView({ state, data, format, actions }) {
         <span class="signal-copy"><b>${esc(signal.word)}</b>
           <span class="signal-kind signal-kind--${esc(signal.kind)}">${esc(signal.label)}</span>
           <small class="signal-evidence">${esc(signal.evidence)}</small></span>
-        <button class="btn small" id="signal-dismiss-${index}" data-signal-dismiss="${esc(signal.dismissKey)}">${translateUiText('Ẩn gợi ý này', state.language)}</button>
+        <button class="btn small" id="signal-dismiss-${index}" data-signal-dismiss="${esc(signal.dismissKey)}" data-signal-evidence="${esc(signal.fingerprint || '')}">${translateUiText('Ẩn gợi ý này', state.language)}</button>
       </div>`).join('');
     return `<section class="panel"><div class="panel-heading" id="signals-heading" tabindex="-1">${translateUiText('Tín hiệu học tập', state.language)}</div><div class="panel-body signal-panel">
       ${rows}
@@ -16681,11 +16805,18 @@ export function createDashboardView({ state, data, format, actions }) {
     
     const dismissButtons = [...container.querySelectorAll('[data-signal-dismiss]')];
     dismissButtons.forEach((button, index) => button.addEventListener('click', () => {
-      const remaining = dismissButtons.length - 1;
-      const fallback = remaining > 0
-        ? `#signal-dismiss-${Math.min(index, remaining - 1)}`
-        : '#signals-heading';
-      actions.dismissSignal(button.dataset.signalDismiss);
+      
+      
+      actions.dismissSignal(button.dataset.signalDismiss, button.dataset.signalEvidence);
+      
+      
+      
+      
+      
+      
+      
+      const after = typeof data.studySignals === 'function' ? data.studySignals().length : 0;
+      const fallback = after > 0 ? `#signal-dismiss-${Math.min(index, after - 1)}` : '#signals-heading';
       actions.rerenderKeepingFocus(fallback);
     }));
   }
@@ -17157,19 +17288,32 @@ export function createSettingsView({ live, data, format, actions }) {
   
   
   
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   function speechHint() {
     const readiness = actions.speechReadiness ? actions.speechReadiness() : { state: 'unknown' };
-    return readiness.state === 'unavailable'
-    ? 'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.'
-    : readiness.state === 'missing'
-      ? 'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.'
-      : readiness.state === 'unknown'
-        ? 'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.'
-        : readiness.remote > 0 && !readiness.onDevice
-          
-          
-          ? 'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt: khi đọc, ứng dụng gửi từ cần đọc tới dịch vụ đó. Cài một giọng tiếng Anh trong hệ điều hành để mọi nội dung ở lại trên máy.'
-          : `Có ${readiness.matched} giọng phù hợp với accent bạn chọn.`;
+    if (readiness.state === 'unavailable') {
+      return 'Máy hoặc trình duyệt này không cung cấp giọng đọc. Bật tùy chọn sẽ không có tác dụng cho tới khi bạn chọn một giọng trong hệ điều hành.';
+    }
+    if (readiness.state === 'unknown') return 'Các giọng đọc đang được nạp. Nếu không nghe thấy gì, hãy chọn giọng khác trong cài đặt hệ điều hành.';
+    if (readiness.state === 'missing') {
+      
+      
+      return readiness.remote > 0 && !readiness.onDevice
+        ? 'Giọng duy nhất khớp accent này là giọng trực tuyến của trình duyệt nên ứng dụng không dùng. Cài một giọng tiếng Anh trong hệ điều hành để mọi nội dung ở lại trên máy.'
+        : 'Không tìm thấy giọng tiếng Anh nào trên máy. Hãy thêm giọng en trong cài đặt hệ điều hành, hoặc chọn giọng khác ở trên.';
+    }
+    return `Có ${readiness.onDevice || 0} giọng trên máy khớp với accent bạn chọn.`;
   }
   
   
@@ -17238,7 +17382,7 @@ export function createSettingsView({ live, data, format, actions }) {
         ${switchRow('xp-setting', 'xp-label', 'xp-help', 'Điểm kinh nghiệm và cấp độ', 'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.', prefs.panelXp !== false)}
         ${switchRow('badges-setting', 'badges-label', 'badges-help', 'Danh hiệu', 'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.', prefs.panelBadges !== false)}
         ${switchRow('speech-setting', 'speech-label', 'speech-help', 'Nghe phát âm', 'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.', prefs.speech === true)}
-        ${live.prefs.speech === true ? `<div class="setting-row"><div><b id="accent-label">Giọng đọc</b><small id="accent-help">${speechHint()}</small></div><select class="setting-select" id="accent-setting" aria-labelledby="accent-label" aria-describedby="accent-help" style="width:180px;max-width:45%">${SPEECH_ACCENT_CHOICES.map(([value, label]) => `<option value="${value}" ${String(prefs.speechAccent || 'en-GB') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>` : ''}
+        ${live.prefs.speech === true ? `<div class="setting-row"><div><b id="accent-label">${translateUiText('Giọng đọc', live.language)}</b><small id="accent-help">${translateUiText(speechHint(), live.language)}</small></div><select class="setting-select" id="accent-setting" aria-labelledby="accent-label" aria-describedby="accent-help" style="width:180px;max-width:45%">${SPEECH_ACCENT_CHOICES.map(([value, label]) => `<option value="${value}" ${String(prefs.speechAccent || 'en-GB') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>` : ''}
       </div></section>
       <section class="panel"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
         <p class="settings-copy">Cấu hình này được dùng cho “Phiên ưu tiên” trên trang Học và được giữ sau khi tải lại.</p>
@@ -17314,8 +17458,13 @@ export function createSettingsView({ live, data, format, actions }) {
       
       
       
-      const next = all[index + 1] || all[index - 1] || null;
-      actions.rerenderKeepingFocus(next ? `#${next.id}` : '#flagged-title');
+      
+      
+      
+      
+      const remaining = all.length - 1;
+      const target = remaining > 0 ? `#unflag-row-${Math.min(index, remaining - 1)}` : '#flagged-title';
+      actions.rerenderKeepingFocus(target);
     }));
     container.querySelectorAll('[data-session="priority"]').forEach(button => button.addEventListener('click', () => actions.startPrioritySession()));
     container.querySelectorAll('[data-session="flagged"]').forEach(button => button.addEventListener('click', () => actions.startPrioritySession({ poolIds: live.flagged, mode: 'flagged' })));
@@ -17822,6 +17971,21 @@ export function createSessionFlow({ state, derived, actions }) {
   const { root, deck, storage } = derived;
 
   
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  function cardChanged() {
+    actions.cancelSpeech?.();
+  }
+
+  
   const sessionCtl = createSessionController({
     state,
     actions: {
@@ -17867,6 +18031,7 @@ export function createSessionFlow({ state, derived, actions }) {
   }
 
   function clearActiveSession() {
+    cardChanged();
     sessionCtl.stopTimer();
     state.lastAnswer = null;
     state.session = null;
@@ -18208,6 +18373,7 @@ export function createSessionFlow({ state, derived, actions }) {
 
   function startFirstLookQuiz() {
     if (!state.firstLook || !state.session?.length) return;
+    cardChanged();
     const item = state.session[0];
     if (item.match) {
       for (const pair of matchFirstLookPairs(item)) pair.taught = true;
@@ -18338,6 +18504,7 @@ export function createSessionFlow({ state, derived, actions }) {
 
   function advanceCard() {
     if (!state.answered || !state.session?.length) return;
+    cardChanged();
     state.session.shift();
     if (!state.session.length) return finishSession();
     nextQuestion();
@@ -18347,6 +18514,7 @@ export function createSessionFlow({ state, derived, actions }) {
   function skipCard() {
     if (!state.session?.length || state.answered || state.revealed) return;
     if (state.session[0].consolidation || state.session[0].match) return;
+    cardChanged();
     
     
     state.skippedIds.add(state.session[0].vocab.id);
@@ -18362,6 +18530,7 @@ export function createSessionFlow({ state, derived, actions }) {
   function returnToSkipped(id) {
     if (!state.session?.length || !id) return;
     if (!bringSessionCardToFront(state.session, id)) return;
+    cardChanged();
     state.skippedIds.delete(id);
     state.lastAnswer = null;
     state.answered = false;
@@ -18421,6 +18590,9 @@ export function createSessionFlow({ state, derived, actions }) {
 
   function finishSession({ expired = false } = {}) {
     if (!state.sessionStats) { actions.renderShell(); return; }
+    
+    
+    cardChanged();
     sessionCtl.stopTimer();
     const total = state.sessionStats.total;
     const accuracy = total ? Math.round(state.sessionStats.correct / total * 100) : 0;
@@ -18791,11 +18963,19 @@ export async function createApp(root) {
     get flagged() { return flagged; },
     set flagged(value) { flagged = value; }
   };
+  
+  
+  
+  
+  
+  
+  let cancelSpeechNow = () => {};
   const sessionFlow = createSessionFlow({
     state: sessionState,
     derived: { root, deck, storage },
     actions: {
       toast, renderShell,
+      cancelSpeech: () => cancelSpeechNow(),
       renderFlashcard: container => renderFlashcard(container),
       updateStreak: () => updateStreak(),
       persist: target => persist(target),
@@ -18859,6 +19039,16 @@ export async function createApp(root) {
     language: () => language,
     toast: (message, type) => toast(message, type)
   });
+  
+  cancelSpeechNow = () => speech.cancel();
+  
+  
+  
+  
+  
+  speech.onVoiceListChange(() => {
+    if (view === 'settings' && prefs.speech === true) rerenderKeepingFocus('#accent-setting');
+  });
 
   const learnView = createLearnView({
     state: {
@@ -18902,9 +19092,10 @@ export async function createApp(root) {
       bindSpeech: (container, resolve) => speech.bind(container, resolve),
       
       
-      advanceCard: () => { speech.cancel(); advanceCard(); },
-      clearActiveSession: () => { speech.cancel(); clearActiveSession(); },
-      skipCard: () => { speech.cancel(); skipCard(); },
+      
+      
+      
+      advanceCard, clearActiveSession, skipCard,
       handleAnswer, renderShell, returnToSkipped, setMeanings,
       startFirstLookQuiz, startPrioritySession, startSession, startReviewSession, toggleFavorite, toggleFlagged, updateTimerDom
     }
@@ -18962,7 +19153,7 @@ export async function createApp(root) {
       
       
       
-      dismissSignal(key) {
+      dismissSignal(key, shownFingerprint) {
         if (!Object.hasOwn(signalDismissals, key) && !key) return false;
         
         
@@ -18972,8 +19163,22 @@ export async function createApp(root) {
         const known = evaluateStudySignals({ progress, poolIds: studyPoolIds(), rowsById: deckIndex, language });
         const match = known.find(signal => signalKey(signal.id, signal.kind) === key);
         if (!match) return false;
-        signalDismissals = dismissSignal(signalDismissals, match);
-        if (!saveSignalDismissals(signalDismissals, storage)) toast('Không thể lưu tùy chọn ẩn tín hiệu.', 'error');
+        
+        
+        
+        
+        
+        if (typeof shownFingerprint === 'string' && shownFingerprint
+          && shownFingerprint !== evidenceFingerprint(match)) return false;
+        const next = dismissSignal(signalDismissals, match);
+        if (!saveSignalDismissals(next, storage)) {
+          
+          
+          
+          toast('Không thể lưu tùy chọn ẩn tín hiệu.', 'error');
+          return false;
+        }
+        signalDismissals = next;
         return true;
       }
     }
