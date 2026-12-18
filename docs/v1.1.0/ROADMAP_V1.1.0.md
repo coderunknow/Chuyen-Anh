@@ -543,7 +543,7 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
 - Phase C exit: DEF-02 and EX-08 closed before any Exam Engine release claim; EX-09 gate in place for any scoring change; EX-05 gated by EX-07 rights tiers.
 - Phase D exit: PL-04 update tests pass; PL-06 `.msi` decision recorded; PL-01 measured on the device once DP-04 is supplied.
 - Phase F exit: SY-01 tests pass for every data category (SY-05); SY-02 audit and rollback tested; ACC-01 proves core flows work signed out.
-- Release classification in §7 is unchanged for Phases A–D. DP-19 remains an agent recommendation awaiting owner approval, and does not reduce the scope of sync or external exams.
+- Release classification in §7 is unchanged for Phases A–D. **DP-19 is now the owner's decision** (A–D release-blocking, E release-optional but fully implemented, F mandatory-gated); it does not reduce the scope of sync or external exams.
 
 ### 15.10 What changed in this register on the `v1.1.0-beta1` branch (2026-12-15)
 
