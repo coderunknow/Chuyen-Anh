@@ -358,8 +358,15 @@ test('pronunciation: the picker explains an engine that cannot deliver', () => {
     });
     const help = container.querySelector('#accent-help');
     assert.ok(help, 'the picker is described in English too');
-    assert.ok(!/[ăâđêôơưÀ-ỹ]/.test(help.textContent || ''),
-      `no Vietnamese letters may survive into an English hint: "${help.textContent}"`);
+    // `help.textContent` is empty in this fake DOM (the parser leaves the leaf's own text on the
+    // container), so reading it alone made this assertion check the empty string — it could not
+    // fail however untranslated the hint was. Take the element's own rendered text instead: the
+    // hint carries no nested markup, so the slice between its id and the next tag is exactly it.
+    const hintText = help.textContent
+      || (String(container.innerHTML).match(/id="accent-help"[^>]*>([^<]*)/) || [,''])[1];
+    assert.ok(hintText, 'the English hint is readable at all');
+    assert.ok(!/[ăâđêôơưÀ-ỹ]/.test(hintText),
+      `no Vietnamese letters may survive into an English hint: "${hintText}"`);
   }
 });
 

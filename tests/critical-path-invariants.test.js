@@ -237,6 +237,17 @@ test('privacy: the retention text matches the code, which has no scheduled purge
   assert.match(privacy, /stays until an accepted report in a later hour/);
   // The false claim was the Vietnamese "deleted automatically" wording; it must not return.
   assert.doesNotMatch(privacy, /bị xóa tự động/);
+
+  // PR #120 T23: the pronunciation paragraph used to say a selected *voice name* is stored.
+  // It is not — `loadPrefs` reads `speechAccent` and nothing else — and a privacy document
+  // that overstates what leaves the device is worse than one that says less. Both summaries
+  // now name the accent as the only thing kept, and deny storing a voice name outright.
+  assert.match(privacy, /chỉ accent bạn chọn được lưu/,
+    'the Vietnamese summary says the accent is what is stored');
+  assert.match(privacy, /không lưu tên của bất kỳ giọng đọc nào/,
+    'and denies storing a voice name');
+  assert.match(privacy, /stores only the accent you picked/,
+    'the English summary says the same thing');
 });
 
 // ---- Import validation: invalid backups are refused before any write --------
