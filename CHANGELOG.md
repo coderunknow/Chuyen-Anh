@@ -1,5 +1,35 @@
 # Changelog
 
+- **Every PR #121 review thread is answered with evidence, and the answers are checked.** Five
+  threads were open on #121 and all five were real. (1) `voiceIsOnDevice()` read an *absent*
+  `localService` as "on-device", which let the app assert a locality it had no evidence for; it now
+  requires the literal `true`, so a voice that cannot attest that it stays on the device is not
+  offered at all — `tests/pronunciation.test.mjs` (16) pins `true` / `false` / missing / a non-boolean
+  and the `pickVoice` refusal that follows, and the readiness counts no longer claim an unattested
+  voice as on-device. (2) `mode: 'off'` hid the exam clock's readout *and* the only pause control, on
+  a clock that still expires and still auto-submits; the pause/resume button is now part of the bar
+  in every mode, and `tests/exam-clock.test.mjs` (22) starts a hidden one-minute attempt, pauses it
+  past the deadline and asserts that nothing expires, then resumes and asserts that the paper does
+  submit. (3) `importFile()` cleared the active session and swapped every in-memory store *before*
+  `commitLearnerImport()`, so a quota refusal or a cross-tab conflict destroyed the session the
+  learner was in the middle of for an import that never happened; the values are now computed into
+  locals, committed, and only then applied — `tests/file-actions.test.mjs` (31) covers a refused
+  write and a conflict raised from inside the confirmation dialog, and the pre-existing success case
+  still clears the session exactly once. (4) the search highlighter built its RegExp from the raw
+  query and ran it over the raw row while the filter matched on `normalize()`d text, so a query typed
+  without diacritics ranked a row and marked nothing; both sides now share one normalisation (NFD,
+  combining marks dropped, `đ` → `d`, lowercased) and the match is mapped back onto the original
+  string through a per-character offset table, so the learner still reads exactly what is stored —
+  `tests/search-view.test.mjs` (20), including the negative control that a query the filter rejects
+  marks nothing. (5) `readiness_counts.py` counted the Python skips inside `unit['pass']` while
+  `count_cell` subtracted them a second time, so `unmeasured` went negative and the row would have
+  gone red the first time anything skipped; the pass count now excludes skips, a green run needs
+  `pass + skipped` to reach the declaration, the numerator is the measured pass count rather than the
+  declaration, and `tests/test_readiness_counts_generation.py` (16) asserts the
+  `pass + skipped + fail + unmeasured = declared` identity on a row that skips, with the old
+  skip-inclusive numerator fed back in as a negative control. Each of the four code fixes was mutated
+  back out and its own suite went red.
+
 - **Every PR #120 review thread is answered with evidence, and the answers are checked.**
   The 76 threads on #120 are resolved one at a time, each after its own verification: the fix is
   present in the tree, a named regression suite passes, and the fix mutated back out makes that
@@ -47,7 +77,7 @@
   clock on a paper that was still due. `src/app/exam/exam-clock.js` now exports `createClockRegistry()` — one
   interval per session, `sync()` rebinds a live session's closure without stacking a second timer, `stop()` is
   inert for an unknown session, `stopAll()` releases every handle — and `src/app/exam/exam-view.js` feeds it the
-  injected `timers`, so the registry is testable without a browser. `tests/exam-clock.test.mjs` (21) gained the
+  injected `timers`, so the registry is testable without a browser. `tests/exam-clock.test.mjs` (22) gained the
   registry unit test and a view test that starts paper A at one minute, opens and starts paper B at forty
   seconds, ticks both past A's deadline, and asserts exactly one expiry toast with B's readout still counting.
   Injecting the old `stopAll()` back into `startClockTicker` turns that test red, which is how the fix was
@@ -270,7 +300,7 @@
   comparison were missing. The empty-device rule is unchanged — no prompt when nothing exists, because prompting
   on nothing is what trains learners to click through the warning that matters — and the legacy `localTouched`
   shorthand still prompts on its own, so no caller can regress by passing the old shape. Controls: reverting
-  the call site to the single-store check makes the new `tests/file-actions.test.mjs` (29) case fail;
+  the call site to the single-store check makes the new `tests/file-actions.test.mjs` (31) case fail;
   `tests/backup-preview.test.mjs` (12) pins the phrase-only, mixed-store, empty-device and Set/array/object
   shape cases. **Hosted CI then caught what this sandbox cannot run**: `browser (chromium shard 3)` failed on
   `tests/browser-learning.cjs`, which asserted the old sentence verbatim
@@ -302,7 +332,7 @@
   with "Duration must be a whole number of minutes from 1 to 360", pointing at an input that cannot be
   corrected without switching modes back. Count-up has no deadline, so it now takes the same derived default
   the setup screen advertises, while countdown and hidden-clock keep the full range check (asserted, so the
-  relaxation cannot leak into the modes that honour a deadline). `tests/exam-clock.test.mjs` (21) drives all
+  relaxation cannot leak into the modes that honour a deadline). `tests/exam-clock.test.mjs` (22) drives all
   four through the injected clock, and five single-line mutations of the fixes — equality thresholds,
   validating the disabled field, no pause guard, the old detach guard, no answer guard — each fail the suite.
   The review's fifth finding, `tests/browser-exam-clock.cjs` leaving its fixture server listening when the
@@ -441,7 +471,7 @@
   feature is deterministic in tests because `createExamController` now takes an injected `clock` and
   `timers` (the pattern `createSessionController` already used). Two things the code does not claim:
   the clock is not a proctoring mechanism, and a stored attempt from before this change carries no
-  clock, so history entries stay exactly what they were. `tests/exam-clock.test.mjs` (21) covers the
+  clock, so history entries stay exactly what they were. `tests/exam-clock.test.mjs` (22) covers the
   model and the view, and a new real-browser suite `tests/browser-exam-clock.cjs` (24 checks, registered
   in `tests/run-browser-suites.sh`) proves it on the shipped page in Chromium, Firefox and WebKit: the
   page schedules its own `setInterval` (a one-minute exam really moves from `01:00` to `00:59` on wall
@@ -1893,8 +1923,8 @@ measurements are recorded in `audit-evidence/round9/actions/OPTIMIZATION_REPORT.
 
 <!-- readiness-counts:changelog:begin (generated by scripts/readiness_counts.py) -->
 - **Current follow-up totals** (measured, not typed by hand: `scripts/readiness_counts.py --write` regenerates this block, and re-measures until the generated rows and the suites agree (one suite reads those rows), so every figure below is from a run taken with the current rows in place; `--check` fails when it is stale; it supersedes the per-line recants below, whose figures were true on their own lines before the two v1.1.0 implementation lines converged).
-- Python `unittest` **498 OK** (`discover` collects 498; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
-- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (81 files) = **1334 pass, 5 skipped, 0 fail** (1339 declared; a case that skips for want of an optional dependency or a browser is still counted as declared, and it runs in CI, which installs both): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `backup-preview.test.mjs` (`12`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`15`), `critical-path-invariants.test.js` (`24`), `css-color-parser.test.mjs` (`13`), `dashboard-view.test.mjs` (`19`), `def04-install-log.test.mjs` (`7`), `distractor-availability.test.mjs` (`8`), `evidence-prose-consistency.test.mjs` (`10`), `exam-anomalies.test.js` (`7`), `exam-archive-interning.test.mjs` (`15`), `exam-archive-tiers.test.mjs` (`11`), `exam-clock.test.mjs` (`21`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`29`), `harness-report-fidelity.test.mjs` (`6`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`53`), `learner-import.test.mjs` (`7`), `learner-stores.test.mjs` (`25`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`11`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`24`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`16`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `release-channels.test.mjs` (`11`), `search-recall.test.mjs` (`8`), `search-view.test.mjs` (`19`), `sec01-html-escaping.test.js` (`15`), `sec01-invariants.test.mjs` (`6`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`33`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`50`), `shard-browser-suite.test.mjs` (`15`), `shell-view.test.mjs` (`18`), `soak-window-guard.test.mjs` (`7`), `static-app.test.js` (`158`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`35`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-annotation.test.mjs` (`7`), `workflow-injection-scan.test.mjs` (`22`).
+- Python `unittest` **500 OK** (`discover` collects 500; the telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed, and CI installs it before discovery). Archive conversion **5/5 pass**.
+- Node: every `tests/*.test.js` and `tests/*.test.mjs` suite (81 files) = **1338 pass, 5 skipped, 0 fail** (1343 declared; a case that skips for want of an optional dependency or a browser is still counted as declared, and it runs in CI, which installs both): `app-comment-stripping.test.mjs` (`7`), `app-composition.test.mjs` (`12`), `app-initial-state.test.mjs` (`24`), `audit-scripts.test.mjs` (`27`), `availability-report-ui.test.mjs` (`4`), `availability-report.test.mjs` (`19`), `backup-preview.test.mjs` (`12`), `boot-recovery.test.mjs` (`10`), `cefr-deck-memo.test.mjs` (`11`), `composition-root-inputs.test.mjs` (`5`), `confetti.test.mjs` (`4`), `core-invariants.test.js` (`15`), `critical-path-invariants.test.js` (`24`), `css-color-parser.test.mjs` (`13`), `dashboard-view.test.mjs` (`19`), `def04-install-log.test.mjs` (`7`), `distractor-availability.test.mjs` (`8`), `evidence-prose-consistency.test.mjs` (`10`), `exam-anomalies.test.js` (`7`), `exam-archive-interning.test.mjs` (`15`), `exam-archive-tiers.test.mjs` (`11`), `exam-clock.test.mjs` (`22`), `exam-detail-loading.test.mjs` (`5`), `exam-exempt-rubric.test.js` (`7`), `exam-paper-nav-order.test.mjs` (`6`), `exam-persistence.test.js` (`36`), `exam-scored-counts.test.mjs` (`5`), `exam-scoring.test.js` (`63`), `exam-view-controller.test.mjs` (`5`), `exercise-availability-cache.test.mjs` (`6`), `file-actions.test.mjs` (`31`), `harness-report-fidelity.test.mjs` (`6`), `heap-snapshot-diff.test.mjs` (`7`), `i18n-translation-cache.test.mjs` (`6`), `learn-view.test.mjs` (`53`), `learner-import.test.mjs` (`7`), `learner-stores.test.mjs` (`25`), `mutation-harness-controls.test.mjs` (`8`), `mutation-lock.test.mjs` (`4`), `page-data-block.test.mjs` (`8`), `perf-ab-node-parse.test.mjs` (`8`), `perf-ab-page-boot.test.mjs` (`4`), `perf-ab-render-latency.test.mjs` (`11`), `perf-ab-stats.test.mjs` (`9`), `phrase-view.test.mjs` (`24`), `plan-equivalence.test.mjs` (`6`), `pool-stats.test.mjs` (`13`), `presentation-controller.test.mjs` (`34`), `pronunciation.test.mjs` (`16`), `pwa-offline-notice.test.mjs` (`4`), `rc10-cefr.test.js` (`10`), `release-channels.test.mjs` (`11`), `search-recall.test.mjs` (`8`), `search-view.test.mjs` (`20`), `sec01-html-escaping.test.js` (`15`), `sec01-invariants.test.mjs` (`6`), `sec01-static-interpolations.test.mjs` (`5`), `sec01-stem-leakage.test.mjs` (`20`), `session-controller.test.mjs` (`31`), `session-flow-exports.test.mjs` (`3`), `session-results.test.mjs` (`18`), `session-review-exercise.test.mjs` (`33`), `session-review-omission.test.mjs` (`13`), `settings-view.test.mjs` (`50`), `shard-browser-suite.test.mjs` (`15`), `shell-view.test.mjs` (`18`), `soak-window-guard.test.mjs` (`7`), `static-app.test.js` (`158`), `storage-fault-matrix.test.mjs` (`22`), `storage-multitab-conflict.test.mjs` (`9`), `study-activity.test.mjs` (`14`), `study-config-view.test.mjs` (`35`), `study-goal.test.mjs` (`12`), `study-signals.test.mjs` (`35`), `telemetry-api.test.js` (`20`), `telemetry-entrypoint.test.js` (`3`), `typed-text-cache.test.mjs` (`5`), `v100-senses.test.js` (`8`), `vocabulary_payload.test.mjs` (`7`), `workflow-annotation.test.mjs` (`7`), `workflow-injection-scan.test.mjs` (`22`).
 <!-- readiness-counts:changelog:end -->
 - **Browser suites outside the readiness universe.** The four suites the PWA port adds (`mutation-lock.test.mjs`, `service-worker.test.cjs`, `storage-inventory.test.cjs`, `embedded-data.test.cjs`) run in both `ci.yml` and `deploy.yml`; the `.cjs` suites are outside the readiness universe (it counts `*.test.js`/`*.test.mjs` only) and are listed here for visibility.
 - **Current follow-up totals** (refreshed on the stable candidate PR head, 2026-11-29). Python `unittest` **378 OK** (9 telemetry-smoke gate tests skip on a fresh checkout until `tests/requirements.txt` is installed; CI installs it). Node `static-app.test.js` (`151`) + `exam-scoring.test.js` (`63`) + `exam-anomalies.test.js` (`7`) + `rc10-cefr.test.js` (`10`) + `v100-senses.test.js` (`8`) + `telemetry-api.test.js` (`20`) + `telemetry-entrypoint.test.js` (`3`) + `exam-exempt-rubric.test.js` (`7`) + `core-invariants.test.js` (`11`) + `exam-persistence.test.js` (`36`) + `audit-scripts.test.mjs` (`26`, the round-11 fail-verified audit-script regression controls incl. the learner key-source model, the mutation-harness CRLF/sweep-invariant baseline pins, the sweep submission-shape fixtures and the repo-rooted-target pin) = **342 pass / 0 fail**. These are the current suite totals; the initial Round 9 checkpoint figures above are retained as historical evidence.

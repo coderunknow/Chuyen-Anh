@@ -362,6 +362,48 @@ test('pause freezes the readout and resume restarts the same ticker', async () =
   assert.notEqual(clockNode._text, atOneMinute, 'resuming continues the same clock, not a new one');
 });
 
+test('a hidden clock keeps its pause control, and pausing freezes the deadline behind it', async () => {
+  // PR #121: `mode: 'off'` hid the readout and took the pause button with it. The hidden clock is not
+  // an untimed practice — it still expires (answer 61 F) — so removing the only pause control left a
+  // learner who chose "no timer shown" with a deadline they could neither see nor stop. Hiding is a
+  // display choice; pause and resume belong to the bar in every mode.
+  const controller = makeController({ mode: 'off' });
+  const ids = await listIds(controller);
+  const { region } = await openPaper(controller, ids[0]);
+  armedSetup(region, { mode: 'off', minutes: '1' });
+  region.querySelector('#exam-practice-start').fire('click');
+
+  // The markup assertion is the regression: the fake container's querySelector invents a node for any
+  // selector, so clicking `#exam-clock-pause` would "work" even if the button were never rendered.
+  assert.match(region.outerHTML, /id="exam-clock-pause"/,
+    'the pause control is rendered even when the clock is hidden');
+  assert.match(region.outerHTML, /Đồng hồ ẩn/, 'what `off` hides is the readout, not the bar');
+  assert.match(region.outerHTML, /·:·/, 'the hidden readout is the placeholder, not a countdown');
+  const pauseButton = region.querySelector('#exam-clock-pause');
+  assert.ok(pauseButton.events.some(event => event.type === 'click'),
+    'and the rendered control is actually bound, not just present in the markup');
+
+  const tick = () => controller.tickHandles[controller.tickHandles.length - 1]();
+  controller.advance(30_000);
+  tick();
+  pauseButton.fire('click');
+  // Paused: 90 more seconds pass without the attempt reaching its 60-second deadline.
+  controller.advance(90_000);
+  tick();
+  assert.ok(!(controller.toasts || []).some(message => /Hết giờ/.test(message)),
+    'a paused hidden clock never reaches its deadline, however long the pause lasts');
+
+  pauseButton.fire('click');
+  controller.advance(61_000);
+  tick();
+  assert.ok((controller.toasts || []).some(message => /Hết giờ/.test(message)),
+    'resuming restarts the same deadline, and expiry still submits the paper');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const painted = region.writes[region.writes.length - 1];
+  assert.match(painted, /Kết quả luyện đề|exam-submission-summary/,
+    'the hidden-clock attempt finishes exactly as a visible one does');
+});
+
 test('leaving the paper stops the painting but keeps the deadline', async () => {
   // The ticker used to stop entirely on detach. That looked safe and cost the learner their result: going
   // back to the archive at 00:10 left, and nothing ever submitted the attempt — and while it sat there the

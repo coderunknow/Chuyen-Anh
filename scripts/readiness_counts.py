@@ -220,9 +220,13 @@ def measure() -> dict:
     # and skipped tests are still collected. The checklist-reading tests are in that total;
     # they are excluded from the measured run (they read the file this script writes, so
     # measuring them here has no fixed point) and their outcome is verified by --check.
-    # So the numerator counts every collected test that did not FAIL, which is the same
-    # convention the Node row uses (`pass`, not `pass + skipped`).
-    unit = {"pass": measured_unit["collected"] - measured_unit["fail"],
+    # So the numerator counts every collected test that PASSED — not one that skipped. Subtracting
+    # only `fail` folded the skips into the pass count, and `count_cell` then computed
+    # `unmeasured = declared - pass - skipped - fail` as a NEGATIVE number the moment anything
+    # skipped: the row went red for a green run, and `pass + skipped + fail + unmeasured` could
+    # never equal `declared`. The Node row's `pass` already excludes its skips (item 27); this is
+    # the same convention, so both rows can be read the same way.
+    unit = {"pass": measured_unit["collected"] - measured_unit["fail"] - measured_unit["skipped"],
             "fail": measured_unit["fail"],
             "skipped": measured_unit["skipped"], "exit": measured_unit["exit"],
             "collected": measured_unit["collected"], "failed_ids": measured_unit["failed_ids"]}
@@ -277,9 +281,11 @@ def python_status(counts: dict) -> tuple[str, int, int]:
 
     The denominator is the declared size of both suites (`Ran N tests`), not the sum of what
     happened to pass: with `scripts/exams/requirements.txt` absent the archive suite runs 3 of
-    its 5 cases, and a denominator of 3 made the same commit render two different rows. On green
-    the numerator is that same declared total; on red it is the real pass count, so a failing run
-    can never read "FAIL (n/n)".
+    its 5 cases, and a denominator of 3 made the same commit render two different rows. The
+    numerator is always the MEASURED pass count — never the declaration, because `count_cell`
+    adds the skips and any unmeasured remainder back beside it, and a `pass` that already
+    contained them would count them twice. A failing run can therefore never read "FAIL (n/n)",
+    and a green one that skipped reads "n pass, k skipped … of n+k declared".
     """
     py = counts["python"]
     # `parse_unittest_output` never emits a `ran` key, so the old fallback chain resolved the archive half of
@@ -289,14 +295,24 @@ def python_status(counts: dict) -> tuple[str, int, int]:
     # all of them passed. `test_ci_gate_coverage` reads `discover`, saw 457, and rejected its own document.
     #
     # The denominator is therefore a DECLARATION (`collected`, the same value the gate tests re-derive), and a
-    # PASS additionally requires that the measured passes reach it. A short or unparseable run can now only
-    # render as `FAIL (passed/declared)` — which is the shape this row was always meant to be able to express.
+    # PASS additionally requires that the measured passes PLUS the skips reach it (a skip is a measured
+    # outcome; only a test nobody ran is a shortfall). A short or unparseable run can now only render as
+    # `FAIL (passed/declared)` — which is the shape this row was always meant to be able to express.
     declared = (py["unit"].get("ran") or py["unit"]["collected"]) + (py["archive"].get("ran") or py["archive"]["collected"])
     passed = py["unit"]["pass"] + py["archive"]["pass"]
+    # `pass` no longer contains the skips (it must not: `count_cell` adds them back separately), so a
+    # run that skipped nothing and a run that skipped N are both complete when `pass + skipped`
+    # reaches the declaration. Checking `passed >= declared` alone would call every green run with a
+    # skip a failure.
+    skipped = py["unit"].get("skipped", 0) + py["archive"].get("skipped", 0)
     ok = (py["unit"]["fail"] == 0 and py["archive"]["fail"] == 0
           and py["unit"]["exit"] == 0 and py["archive"]["exit"] == 0
-          and passed >= declared)
-    return ("PASS" if ok else "FAIL"), (declared if ok else passed), declared
+          and passed + skipped >= declared)
+    # The numerator is ALWAYS the measured pass count. Returning `declared` on green was a no-op while
+    # `pass` still contained the skips (the two were equal whenever `ok` held), and it became a double
+    # count the moment they were separated: the cell would have printed `503 pass, 3 skipped … of 503
+    # declared`. The denominator stays the declaration either way, so a shortfall is still visible.
+    return ("PASS" if ok else "FAIL"), passed, declared
 
 
 def node_parts(counts: dict) -> str:
@@ -362,7 +378,9 @@ def render_changelog(counts: dict) -> str:
         )
     else:
         python_clause = (
-            f"Python `unittest` **FAILED ({unit_total - unit['fail']}/{unit_total})** "
+            # `unit['pass']` excludes the skips; `unit_total - fail` counted them as passes, so a
+            # red run that had also skipped something understated its own failures.
+            f"Python `unittest` **FAILED ({unit['pass']}/{unit_total})** "
             f"(`discover` collects {unit_total})"
         )
     archive_clause = f"Archive conversion **{archive_pass}/{archive_declared} pass**"

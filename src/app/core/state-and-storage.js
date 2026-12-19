@@ -106,13 +106,67 @@ export function escapeHtml(value) {
 const highlightPatterns = new Map();
 
 /**
+ * One character reduced exactly the way `normalize()` reduces it: NFD, combining marks dropped,
+ * `đ`/`Đ` → `d`, lowercased. Written per character rather than by calling `normalize()` because
+ * `normalize()` owns a bounded memo that a page of rows would thrash, and because its trim and
+ * whitespace collapse move offsets without helping a term match (no term contains whitespace).
+ *
+ * The combining-mark test is a code-point range rather than a regular expression so that this file
+ * gains no new escape sequences to get wrong; it is the same range `normalize()` strips.
+ */
+function normalizeHighlightPiece(ch) {
+  let decomposed = '';
+  for (const part of ch.normalize('NFD')) {
+    const code = part.codePointAt(0);
+    if (code >= 0x300 && code <= 0x36f) continue;
+    decomposed += part;
+  }
+  return decomposed.replace(/[đĐ]/g, 'd').toLowerCase();
+}
+
+/**
+ * `normalize()`'s text for `text`, plus the map that puts any match back on the original string.
+ *
+ * The search filter matches against normalised text, so the highlighter has to as well: a query typed
+ * as `nghich` (or with combining marks, or with `d` where the row says `đ`) filters the row in and used
+ * to mark nothing, because the RegExp was built from the raw query and run over the raw row. Two
+ * parallel arrays do the translation — `starts[i]` is the offset of the source character that produced
+ * normalised character `i`, `ends[i]` is the offset just past it — so a match becomes a slice of the
+ * ORIGINAL text and the learner always reads exactly what was stored.
+ *
+ * A source character that normalises to nothing (a lone combining mark) contributes no normalised
+ * character, so it is folded into the previous character's `end`: a match that ends on `e` still
+ * covers `é`'s accent, and highlighting never drops a code point the row displays.
+ */
+function normalizeWithMap(text) {
+  const starts = [];
+  const ends = [];
+  let out = '';
+  let i = 0;
+  for (const ch of text) {
+    const start = i;
+    i += ch.length;
+    const piece = normalizeHighlightPiece(ch);
+    if (!piece) {
+      if (ends.length) ends[ends.length - 1] = i;
+      continue;
+    }
+    out += piece;
+    for (let k = 0; k < piece.length; k += 1) { starts.push(start); ends.push(i); }
+  }
+  return { text: out, starts, ends };
+}
+
+/**
  * The pattern that marks a query in displayed text.
  *
- * The query is split on whitespace and the terms are alternated, because that is the rule the search
- * filter itself uses: every term must occur somewhere, in any order. Marking the raw query as one
- * contiguous phrase marked nothing at all for `work menial` on a row reading "menial work" — a row the
- * filter had already matched and ranked. Alternating longest-first means a short term cannot claim the
- * inside of a longer one at the same position (`ad` must not eat `adversity` when `adversity` was typed).
+ * `query` arrives already normalised (see `highlightMatch`), so the terms this builds are the same
+ * terms `queryTerms()` hands the filter, and the two can no longer disagree about what matched. The
+ * terms are split on whitespace and alternated, because that is the rule the search filter itself
+ * uses: every term must occur somewhere, in any order. Marking the raw query as one contiguous phrase
+ * marked nothing at all for `work menial` on a row reading "menial work" — a row the filter had
+ * already matched and ranked. Alternating longest-first means a short term cannot claim the inside of a
+ * longer one at the same position (`ad` must not eat `adversity` when `adversity` was typed).
  *
  * Returns null when the pattern cannot be built or used: a query with tens of thousands of atoms (the
  * search field has no length cap) overflows the engine's own matcher, and the caller then falls back to
@@ -146,16 +200,29 @@ export function highlightMatch(text, query) {
   // escaped segments. No sentinel character is used, so stored text containing
   // control characters cannot create a stray <mark> or </mark>.
   try {
-    const pattern = highlightPattern(needle);
+    // The pattern is built from the NORMALISED query, which is what the filter matched on, so a query
+    // without diacritics (or with `d` for `đ`) marks the row it just ranked instead of highlighting
+    // nothing. The cache key is that normalised form, so `nghịch` and `nghich` share one RegExp.
+    const pattern = highlightPattern(normalize(needle));
     if (!pattern) return escapeHtml(source);
+    // ASCII rows keep the identity mapping: NFD, mark stripping and `đ` are all no-ops there, so the
+    // offsets of a match in the source are the offsets of the match in the row — which is every
+    // English headword, and the reason this path stays allocation-free.
+    const mapped = ASCII_ONLY_RE.test(source) ? null : normalizeWithMap(source);
+    const haystack = mapped ? mapped.text : source;
     let out = '';
     let last = 0;
     let found = false;
-    for (const match of source.matchAll(pattern)) {
+    for (const match of haystack.matchAll(pattern)) {
       if (!match[0]) continue;
+      const from = mapped ? mapped.starts[match.index] : match.index;
+      const to = mapped ? mapped.ends[match.index + match[0].length - 1] : match.index + match[0].length;
+      // The map is monotonic, so these guards are belt-and-braces: they exist so that a malformed
+      // match can only ever lose a highlight, never reorder or overlap one.
+      if (from === undefined || to === undefined || to <= from || from < last) continue;
       found = true;
-      out += escapeHtml(source.slice(last, match.index)) + '<mark>' + escapeHtml(match[0]) + '</mark>';
-      last = match.index + match[0].length;
+      out += escapeHtml(source.slice(last, from)) + '<mark>' + escapeHtml(source.slice(from, to)) + '</mark>';
+      last = to;
     }
     if (!found) return escapeHtml(source);
     return out + escapeHtml(source.slice(last));

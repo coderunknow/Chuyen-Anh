@@ -148,3 +148,39 @@ The following were re-validated as part of this pass and are **green at this HEA
    `unknown` (the list has not arrived), and the button waits for `voiceschanged`.
 3. **E4 stays post-release.** No scheduler change ships: the repository holds no real
    learner-usage data (DP-24), so there is no evidence a replacement is better.
+
+---
+
+## 4. PR #121 review threads (2026-12-18)
+
+**Source:** PR #121 (`coderunknow/Chuyen-Anh#121`), branch `arena/27fc588f-chuyen-anh`.
+**Re-fetched:** 2026-12-18 via GraphQL `reviewThreads(first: 50, after: …)` with pagination —
+**5 threads, all `isResolved: false`**, plus 4 bot issue comments (Codex limit, Qodo billing,
+CodeRabbit auto-summary) and 0 review objects. Bodies saved under `/tmp/audit/pr121_inline.json`,
+`/tmp/audit/threads121.json`.
+**Method:** same as §1 — each thread was verified against the working tree at this ledger's HEAD
+before anything was changed, fixed at the root, given a regression test with a negative control, and
+mutated back out to prove the test can fail. **A thread is resolved only after the fix is pushed and
+the pushed HEAD's CI is green.**
+
+| thread id | file:line | Finding | Status |
+|---|---|---|---|
+| `PRRT_kwDOUZBbI87GJ8LE` (comment `4978679502`) | `src/app/domain/pronunciation.js:128` | **An absent `localService` was read as "on-device".** `voiceIsOnDevice()` returned `voice.localService !== false`, so a voice that never attested where synthesis happens was counted as local, offered by `pickVoice()`, and reported `ready` in Settings — a locality claim with no evidence behind it, against DP-34. | `FIXED-VERIFIED` — `voice.localService === true` is the only attestation; `tests/pronunciation.test.mjs` (16) pins `true`/`false`/missing/non-boolean, the `pickVoice` refusal for an unattested voice, and the mixed-list readiness counts. Control C4 (restore `!== false`) turns the suite red. |
+| `PRRT_kwDOUZBbI87GJ8LL` (comment `4978679516`) | `src/app/exam/exam-view.js:337` | **`mode: 'off'` removed the only pause control.** The bar hid the readout *and* `#exam-clock-pause`, but a hidden clock still expires and still auto-submits, so the learner had a deadline they could neither see nor stop, and no way to resume a paused one. | `FIXED-VERIFIED` — the button is plain markup in the bar in every mode; `tests/exam-clock.test.mjs` (22) starts a hidden one-minute attempt, pauses past the deadline (no expiry), resumes (expiry submits), and asserts the control is in the markup (the fake container's `querySelector` invents nodes, so a click alone proves nothing). Control C1 (restore the conditional) turns the suite red. |
+| `PRRT_kwDOUZBbI87GJ8LS` (comment `4978679522`) | `src/app/app/file-actions.js:158` | **`clearActiveSession()` ran before `commitLearnerImport()`.** A commit that then refused — quota, cross-tab conflict, failed rollback — left the old stores on the device and the learner's active session already destroyed in memory, for an import that never happened. | `FIXED-VERIFIED` — values are computed into locals, committed, and applied to `state` only after `importSucceeded()`; `tests/file-actions.test.mjs` (31) asserts `clearedSessions === 0` and unchanged storage for a refused write and for a conflict raised from inside the confirmation dialog, with the pre-existing success case as the positive control. Control C2 (clear before the commit) turns the suite red. |
+| `PRRT_kwDOUZBbI87GJ8LY` (comment `4978679529`) | `src/app/core/state-and-storage.js:126` | **The highlighter and the filter used different text.** `searchVocabulary()` matches `normalize()`d text (NFD, combining marks dropped, `đ` → `d`, lowercased) while `highlightMatch()` compiled the raw query and ran it over the raw row, so a query typed without diacritics ranked a row and marked nothing. | `FIXED-VERIFIED` — one normalisation is shared; a non-ASCII row gets a per-character offset table that maps a match back to a slice of the original, with a character that normalises to nothing folded into the previous character's `end` so no displayed code point is dropped; ASCII rows keep the identity mapping. `tests/search-view.test.mjs` (20) covers `nghich` → `nghịch`, `dang` → `đáng`, combining vs precomposed, a negative control for a query the filter rejects, and byte-for-byte restoration with escaping intact. Control C3 (raw query, raw source) turns the suite red. |
+| `PRRT_kwDOUZBbI87GJ8Ld` (comment `4978679542`) | `scripts/readiness_counts.py:315` | **The Python pass count contained the skips.** `unit['pass'] = collected - fail` already includes skipped tests, and `count_cell()` subtracts `skipped` again, so `unmeasured` went negative and a green run with any skip rendered `[ ] FAIL`; `python_status()` also returned `declared` as the numerator on green, which is the same double count. | `FIXED-VERIFIED` — `unit['pass']` excludes skips, a green run requires `passed + skipped >= declared`, and the numerator is the measured pass count. `tests/test_readiness_counts_generation.py` (16) asserts `pass + skipped + fail + unmeasured = declared` on a row that skips and renders `[x] PASS (500 pass, 3 skipped, 0 fail of 503 declared)`, with the old skip-inclusive numerator fed back in as the negative control (`[ ] FAIL`). The shipped checklist now reads `[x] PASS (496 pass, 9 skipped, 0 fail of 505 declared)`. |
+
+**Verification at this ledger's HEAD** (`readiness_counts.py --check` → `ok: readiness counts match
+the measured suites`):
+
+- Node readiness universe (81 files, `NODE_PATH` set): **1343 declared, 1338 pass, 5 skipped, 0 fail**.
+- Python `unittest discover`: **500 OK (skipped=9)**.
+- Mutation matrix `scripts/mutation_critical_paths.mjs`: **34/34 killed**.
+- `evidence_manifest.py --check`: 0 failures, 0 unbound (13 entries); `evidence-prose-consistency` 10/10.
+- SEC-01 unchanged: **339 roots, 280 proved, 41 in `EXCEPTIONS`**; only register site 39's list moved
+  (232 → 231), re-recorded with `scripts/sec01_interpolations.mjs --write`.
+- Negative controls C1–C4 above, each: mutate → named suite red → restore → suite green.
+
+**Not claimed:** no browser suite ran in this session (no local Playwright), so the browser matrix
+result still comes from CI. Phase A exit remains unclaimed; this section closes review threads only.

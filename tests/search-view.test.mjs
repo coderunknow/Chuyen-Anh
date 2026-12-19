@@ -287,6 +287,55 @@ test('highlighting: a query of reordered terms marks each one where it actually 
     'and the row it matched shows both terms underlined');
 });
 
+test('highlighting agrees with the filter: a normalised query marks the row it ranked', () => {
+  // PR #121: the filter matches on `normalize()`d text (NFD, combining marks stripped, `đ` → `d`,
+  // lowercased) while the highlighter built its RegExp from the RAW query and ran it over the RAW row.
+  // A learner typing without diacritics — the natural thing on an English keyboard — got the row in the
+  // list with nothing marked, and no way to see which part of it had matched. The two now share one
+  // normalisation, and the match is mapped back onto the original string so the row still reads as
+  // stored.
+  const w = world();
+  w.draw();
+
+  // 1. No diacritics in the query, diacritics in the row.
+  w.field().value = 'nghich';
+  w.field().dispatch('input');
+  assert.deepEqual(words(w.container), ['adversity'], 'the filter already matched this query');
+  assert.ok(resultsHtml(w.container).includes('<mark>nghịch</mark> cảnh'),
+    'and the highlighter marks the same row the filter ranked: ' + resultsHtml(w.container));
+  assert.equal(highlightMatch('nghịch cảnh', 'nghich'), '<mark>nghịch</mark> cảnh',
+    'the unit agrees with the view');
+
+  // 2. `d` where the row says `đ` — the same substitution the index applies to the headword.
+  assert.equal(highlightMatch('đáng lắm', 'dang'), '<mark>đáng</mark> lắm');
+  assert.equal(highlightMatch('Đắk Lắk', 'dak lak'), '<mark>Đắk</mark> <mark>Lắk</mark>');
+
+  // 3. Combining marks in the query, precomposed characters in the row: two byte-different strings
+  //    that normalise to the same thing.
+  const combiningAcute = 'cafe' + String.fromCharCode(0x301);
+  assert.notEqual(combiningAcute, 'café', 'the fixture really is a different byte sequence');
+  assert.equal(highlightMatch('café', combiningAcute), '<mark>café</mark>');
+
+  // 4. Negative control: a query the filter does NOT match must not mark anything. Sharing the
+  //    normalisation must not become a licence to underline a near miss.
+  w.field().value = 'nghichx';
+  w.field().dispatch('input');
+  assert.deepEqual(words(w.container), [], 'the filter rejects it');
+  assert.equal(resultsHtml(w.container).includes('<mark>'), false, 'and nothing is marked');
+  assert.equal(highlightMatch('nghịch cảnh', 'nghichx'), 'nghịch cảnh');
+
+  // 5. Marking is insertion, never substitution: strip the markers and the row is byte-identical,
+  //    escaping included. The offset map is the part that could break this.
+  const marked = highlightMatch('nghịch cảnh', 'nghich');
+  assert.equal(marked.replaceAll('<mark>', '').replaceAll('</mark>', ''), 'nghịch cảnh',
+    'the learner reads exactly what is stored, accent and all');
+  assert.equal(highlightMatch('<b>x</b> & y', 'y'), '&lt;b&gt;x&lt;/b&gt; &amp; <mark>y</mark>',
+    'escaping is untouched by the offset mapping');
+  assert.equal(highlightMatch('café <script>alert(1)</script>', 'script'),
+    'café &lt;<mark>script</mark>&gt;alert(1)&lt;/<mark>script</mark>&gt;',
+    'a non-ASCII row still cannot escape through the mapped path');
+});
+
 test('input and change events redraw, and the clear button empties the field and focuses it', () => {
   const w = world();
   w.draw();

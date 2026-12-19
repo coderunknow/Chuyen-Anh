@@ -315,5 +315,62 @@ class CountCellTests(unittest.TestCase):
         self.assertNotIn("[x] FAIL", text, "a checked box beside FAIL claims readiness the numbers deny")
 
 
+class PythonRowBalanceTests(unittest.TestCase):
+    """`pass + skipped + fail + unmeasured` must equal `declared` on a row that HAS skips.
+
+    `unit['pass']` used to be `collected - fail`, which folds the skips into the pass count, and
+    `count_cell` then subtracts them a second time: `unmeasured` went to -3 for a green run that had
+    skipped three tests, the cell rendered `[ ] FAIL` beside a `python_status` of `PASS`, and the
+    accounting identity `test_audit_document_counts` asserts held only because nothing had ever
+    skipped. The generator now counts a skip as a skip on both rows, and this pair pins it from both
+    sides: the balanced row, and the old numerator fed back in as a negative control.
+    """
+
+    @staticmethod
+    def _counts(unit_pass: int, unit_skipped: int, unit_collected: int) -> dict:
+        return {
+            "node": {"a.test.mjs": {"pass": 10, "skipped": 0, "fail": 0, "total": 10, "exit": 0}},
+            "node_total": {"pass": 10, "skipped": 0, "fail": 0, "declared": 10,
+                           "all_ok": True, "exit": {"a.test.mjs": 0}},
+            "python": {
+                "unit": {"collected": unit_collected, "pass": unit_pass, "fail": 0,
+                         "skipped": unit_skipped, "exit": 0},
+                "archive": {"collected": 5, "ran": 5, "pass": 5, "fail": 0, "skipped": 0, "exit": 0},
+                "unit_files": 46,
+            },
+        }
+
+    @staticmethod
+    def _python_row(counts: dict) -> str:
+        return next(line for line in generator.render(counts).splitlines() if "test_archive.py" in line)
+
+    def test_a_green_run_that_skipped_renders_a_checked_row_that_balances(self) -> None:
+        counts = self._counts(unit_pass=495, unit_skipped=3, unit_collected=498)
+        status, numerator, denominator = generator.python_status(counts)
+        self.assertEqual(("PASS", 500, 503), (status, numerator, denominator),
+                         "the numerator counts passes only: the three skips are added back by the cell, "
+                         "and the denominator stays the declaration")
+        row = self._python_row(counts)
+        self.assertIn("[x] PASS (500 pass, 3 skipped, 0 fail of 503 declared)", row)
+        match = CELL_RE.search(row)
+        passed, skipped, failed = int(match.group(3)), int(match.group(4)), int(match.group(5))
+        unmeasured = int(match.group(6) or 0)
+        declared = int(match.group(7))
+        self.assertEqual(declared, passed + skipped + failed + unmeasured,
+                         "every declared test is a pass, a skip, a failure or unmeasured — nothing else")
+        self.assertEqual(declared, 498 + 5, "the denominator is the declaration, skips included")
+
+    def test_a_pass_count_that_includes_the_skips_is_rejected(self) -> None:
+        # Negative control for the test above: the OLD numerator (`collected - fail`, i.e. 498 for a
+        # 498-test suite that skipped 3) fed straight in. It counts the three skips a second time,
+        # `unmeasured` goes negative, and the cell must go red. If this assertion ever flips to a
+        # checked box, the double count is back.
+        counts = self._counts(unit_pass=498, unit_skipped=3, unit_collected=498)
+        row = self._python_row(counts)
+        self.assertIn("[ ] FAIL (503 pass, 3 skipped, 0 fail of 503 declared)", row)
+        self.assertNotIn("unmeasured", row,
+                         "a negative remainder prints no tail; the unchecked box is the signal")
+
+
 if __name__ == "__main__":
     unittest.main()

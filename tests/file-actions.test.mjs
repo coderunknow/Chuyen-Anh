@@ -66,7 +66,7 @@ const STATE_NAMES = [
 const fileOf = (text, size = new TextEncoder().encode(text).length) => ({ size, text: async () => text });
 const eventWith = file => ({ target: { files: file ? [file] : [], value: 'picked.json' } });
 
-function makeHarness({ seed = {}, refuse = () => false, confirmAnswer = true } = {}) {
+function makeHarness({ seed = {}, refuse = () => false, confirmAnswer = true, onConfirm = null } = {}) {
   const storage = fakeStorage({ seed, refuse });
   const values = Object.fromEntries(STATE_NAMES.map(name => [name, null]));
   const state = {};
@@ -104,7 +104,9 @@ function makeHarness({ seed = {}, refuse = () => false, confirmAnswer = true } =
       persist: () => learnerStores.persist(),
     },
     download: (filename, text, mimeType) => { log.downloads.push({ filename, text, mimeType }); },
-    confirm: message => { log.confirms.push(message); return confirmAnswer; },
+    // `onConfirm` runs while the (simulated) native confirmation dialog is open — the window in which
+    // another tab keeps writing. That is how the conflict path is reached deterministically.
+    confirm: message => { log.confirms.push(message); onConfirm?.(storage); return confirmAnswer; },
   });
   return { storage, state, values, log, controller };
 }
@@ -439,6 +441,55 @@ test('import backup: a refused write leaves stored values unchanged, reloads mem
   assert.ok(messages.includes('Không thể lưu dữ liệu vừa nhập; tải lại trang sẽ khôi phục dữ liệu cũ.'));
   assert.ok(!messages.some(text => text.startsWith('Đã khôi phục')), 'no success message follows a failure');
   assert.equal(h.log.telemetry.some(entry => entry.name === 'import-ok'), false, 'a failed import is not recorded as ok');
+});
+
+// PR #121: `clearActiveSession()` and the whole in-memory swap ran BEFORE `commitLearnerImport()`.
+// A commit that then refused — a quota refusal, a conflict with another tab, a rollback that could not
+// finish — left the OLD stores on the device and the learner's active session already destroyed in
+// memory: the import failed, and the queue was gone anyway. Memory now follows the stores; it never
+// leads them. The positive control for the other direction is
+// "a valid file restores progress, writes it, reports success and clears the old session" above:
+// on a successful commit the session is still cleared exactly once.
+test('import backup: a quota refusal leaves the running session and memory as they were', async () => {
+  const h = makeHarness({ refuse: () => true });
+  const before = snapshot(h.storage.map);
+
+  await h.controller.importFile(eventWith(fileOf(backupText())));
+
+  assert.equal(h.log.clearedSessions, 0,
+    'the active session must survive an import that never committed');
+  assert.equal(h.log.progressChanges ?? 0, 0,
+    'no progress-change note is recorded for a restore that did not happen');
+  assert.deepEqual(snapshot(h.storage.map), before, 'storage was not touched either');
+  assert.ok(h.log.toasts.some(entry => entry.type === 'error'), 'the failure is still reported');
+  assert.ok(!h.log.toasts.some(entry => entry.type === 'success'), 'and never as a success');
+});
+
+test('import backup: a conflict found at commit time never clears the session it failed to replace', async () => {
+  // The conflict only exists because the baseline is captured BEFORE the confirmation dialog: another
+  // tab writes the progress store while the dialog is open, the commit refuses, and nothing is written.
+  // The snapshot has to be taken at that moment — the other tab's write IS the state the import must
+  // leave behind, and it did not exist when the test started.
+  let afterOtherTabWrite = null;
+  const h = makeHarness({
+    confirmAnswer: true,
+    onConfirm: store => {
+      store.setItem('chuyen-anh.progress.v1', '{"written-by":"another-tab"}');
+      afterOtherTabWrite = snapshot(store.map);
+    },
+  });
+  h.values.progress = studiedDevice();
+
+  await h.controller.importFile(eventWith(fileOf(backupText())));
+
+  assert.equal(h.log.clearedSessions, 0,
+    'a conflict must not cost the learner the session they were in the middle of');
+  assert.deepEqual(snapshot(h.storage.map), afterOtherTabWrite,
+    'the other tab\'s write is left exactly as it was: nothing is committed over it');
+  assert.ok(h.log.toasts.some(entry => /tab khác|thay đổi/.test(entry.message)),
+    'the learner is told the data changed elsewhere rather than that the file was bad');
+  assert.ok(!h.log.toasts.some(entry => entry.type === 'success'), 'a conflict is never a success');
+  assert.equal(h.log.telemetry.some(entry => entry.name === 'import-ok'), false);
 });
 
 test('import device settings: a refused write keeps the old settings, reloads memory and says so', async () => {

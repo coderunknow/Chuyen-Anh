@@ -327,6 +327,11 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     const section = examSectionState(session.clock, budgets, current?.section || '—', clock());
     const countdown = state.mode !== 'elapsed';
     const readout = hidden ? '·:·' : state.label;
+    // Hiding the clock hides the READOUT, never the control. `mode: 'off'` is the "no timer shown"
+    // option, and the pause button was previously the one thing `off` also removed — which left a
+    // learner who wanted the deadline invisible with no way to stop it, and no way to restart a
+    // paused clock either. The bar keeps its pause/resume in every mode; only the number and the
+    // section pacing are conditional on `hidden`.
     const ariaVi = hidden ? 'Đồng hồ đang ẩn' : countdown ? `Còn lại ${state.label}` : `Đã dùng ${state.label}`;
     const ariaEn = hidden ? 'Clock hidden' : countdown ? `${state.label} remaining` : `${state.label} elapsed`;
     return `<div class="exam-clock-bar">
@@ -334,7 +339,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
         <span class="exam-clock-title">${hidden ? L('Đồng hồ ẩn', 'Clock hidden') : countdown ? L('Còn lại', 'Remaining') : L('Đã dùng', 'Elapsed')}</span>
         <b id="exam-clock" role="timer" aria-live="off" aria-label="${L(ariaVi, ariaEn)}">${readout}</b>
       </span>${section && !hidden ? `<span class="exam-clock-section" id="exam-clock-section" aria-live="off"><small>${L('Mức thời gian phần', 'Section pacing')}</small> ${escapeHtml(section.section)} · <b id="exam-clock-section-value">${section.over ? L('Quá mức', 'Over budget') : section.label}</b></span>` : ''}
-      ${state.mode === 'off' ? '' : `<button class="btn small" id="exam-clock-pause" type="button">${state.paused ? L('Tiếp tục', 'Resume') : L('Tạm dừng', 'Pause')}</button>`}
+      <button class="btn small" id="exam-clock-pause" type="button">${state.paused ? L('Tiếp tục', 'Resume') : L('Tạm dừng', 'Pause')}</button>
       <span id="exam-clock-status" class="exam-clock-status" role="status" aria-live="polite"></span>
     </div>`;
   }

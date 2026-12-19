@@ -30,7 +30,7 @@
 //     tag" is exactly the remote-default path this decision closes. The button waits for
 //     `voiceschanged` instead.
 // The one thing this cannot prove is an engine that omits `localService` entirely; see
-// `voiceIsOnDevice` for why an absent flag is still counted as on-device.
+// `voiceIsOnDevice` for why an absent flag is treated as NOT on-device.
 
 export const SPEECH_ACCENTS = Object.freeze(['en-GB', 'en-US', 'en-AU']);
 export const DEFAULT_SPEECH_ACCENT = 'en-GB';
@@ -119,13 +119,20 @@ export function speechReadiness(env, accent = DEFAULT_SPEECH_ACCENT) {
 /**
  * Whether a voice can be counted on to synthesise without the text leaving the device.
  *
- * `SpeechSynthesisVoice.localService` is `false` exactly for the voices a browser backs with a network
- * service — Chrome's "Google …" voices, which is why they are missing offline. Engines that do not
- * implement the property report `undefined`, and those voices ARE on-device, so an absent flag must not
- * silence a learner's pronunciation: only an explicit `false` counts as remote.
+ * The promise this backs is DP-34's — "local voices only" — so the test is an attestation, not the
+ * absence of a denial: `localService` must be the literal `true`. It is `false` exactly for the voices a
+ * browser backs with a network service (Chrome's "Google …" voices, which is why they are missing
+ * offline), and it is `undefined` on an engine that does not implement the property at all.
+ *
+ * An absent flag used to be read as "on-device", which meant the app asserted a locality it had no
+ * evidence for and could ship a headword to a synthesis service behind a settings screen that says it
+ * does not. Unknown now FAILS CLOSED: a voice that cannot attest that it stays on the device is not
+ * offered. The cost is real and visible — an engine that never reports the property shows "no on-device
+ * voice for this accent" instead of speaking — and it is the only reading that keeps the promise, because
+ * "probably local" is not locality.
  */
 export function voiceIsOnDevice(voice) {
-  return Boolean(voice) && voice.localService !== false;
+  return Boolean(voice) && voice.localService === true;
 }
 
 /**

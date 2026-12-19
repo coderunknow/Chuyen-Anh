@@ -853,8 +853,7 @@
         "escapeHtml(section.section)",
         "section.over ? L('Quá mức', 'Over budget') : section.label",
         "section && !hidden ? `<span class=\"exam-clock-section\" id=\"exam-clock-section\" aria-live=\"off\"><small>${L('Mức thời gian phần', 'Section pacing')}</small> ${escapeHtml(section.section)} · <b id=\"exam-clock-section-value\">${section.over ? L('Quá mức', 'Over budget') : section.label}</b></span>` : ''",
-        "state.paused ? L('Tiếp tục', 'Resume') : L('Tạm dừng', 'Pause')",
-        "state.mode === 'off' ? '' : `<button class=\"btn small\" id=\"exam-clock-pause\" type=\"button\">${state.paused ? L('Tiếp tục', 'Resume') : L('Tạm dừng', 'Pause')}</button>`"
+        "state.paused ? L('Tiếp tục', 'Resume') : L('Tạm dừng', 'Pause')"
       ],
       "anchor": "container.innerHTML = `",
       "templateFunctions": [

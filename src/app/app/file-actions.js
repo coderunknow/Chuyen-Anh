@@ -168,46 +168,50 @@ export function createFileActionsController({
         event.target.value = '';
         return;
       }
-      // The imported scheduler state must not continue an in-memory queue that no
-      // longer matches it; the practice/first-look marks belong to the old session.
-      clearActiveSession();
-      state.progress = ensureProgress(imported.progress, vocabulary);
-      noteProgressChange();
-      state.prefs = { ...DEFAULT_PREFS, ...imported.prefs };
-      state.favorites = imported.favorites;
-      state.history = imported.history;
-      state.streak = imported.streak;
-      if (imported.study) state.studyConfig = imported.study;
-      if (imported.flagged) state.flagged = new Set([...imported.flagged].filter(id => validIds.has(id)));
-      if (imported.seenBadges) state.seenBadges = new Set(imported.seenBadges);
+      // Every value the commit is about to write is computed into a local first, and NOTHING in
+      // memory is touched until that commit has succeeded. The order matters: clearing the active
+      // session and swapping `state` used to happen BEFORE `commitLearnerImport()`, so a commit that
+      // then refused — a conflict with another tab, a quota refusal, a rollback that could not
+      // finish — left the learner with the old stores on the device and the old session already
+      // destroyed in memory. The import failed, the queue was gone anyway.
+      const keptBlocks = [imported.study, imported.flagged, imported.seenBadges, imported.phrases].filter(value => value === null).length;
+      const nextProgress = ensureProgress(imported.progress, vocabulary);
+      const nextPrefs = { ...DEFAULT_PREFS, ...imported.prefs };
+      const nextStudyConfig = imported.study ? imported.study : state.studyConfig;
+      const nextFlagged = imported.flagged
+        ? new Set([...imported.flagged].filter(id => validIds.has(id)))
+        : state.flagged;
+      const nextSeenBadges = imported.seenBadges ? new Set(imported.seenBadges) : state.seenBadges;
+      let nextPhraseProgress = state.phraseProgress;
       if (imported.phrases) {
         const phraseIds = new Set(phrases.map(entry => entry.id));
-        state.phraseProgress = sanitizePhraseProgress(Object.fromEntries(
+        nextPhraseProgress = sanitizePhraseProgress(Object.fromEntries(
           Object.entries(imported.phrases).filter(([id]) => phraseIds.has(id))
         ));
       }
-      const keptBlocks = [imported.study, imported.flagged, imported.seenBadges, imported.phrases].filter(value => value === null).length;
       // Every write is staged first and committed as one all-or-nothing step
       // (RT-07): a near-quota restore frees the big stores before the phrase
       // block is written, and a genuinely short store fails before any key
       // changes — no success toast with a block missing, no half-written state.
       const outcome = commitLearnerImport(storage, {
         writePhrases: Boolean(imported.phrases),
-        phraseProgress: state.phraseProgress,
-        studyConfig: state.studyConfig,
-        flagged: state.flagged,
-        seenBadges: state.seenBadges,
-        progress: state.progress,
-        prefs: state.prefs,
-        favorites: state.favorites,
-        history: state.history,
-        streak: state.streak,
+        phraseProgress: nextPhraseProgress,
+        studyConfig: nextStudyConfig,
+        flagged: nextFlagged,
+        seenBadges: nextSeenBadges,
+        progress: nextProgress,
+        prefs: nextPrefs,
+        favorites: imported.favorites,
+        history: imported.history,
+        streak: imported.streak,
       }, staging);
       if (!importSucceeded(outcome)) {
-        // Bring memory back to whatever storage really holds, and report the
-        // failure honestly: the "reloading restores the old data" reassurance
-        // is only true when the rollback completed ('rollback-failed' means
-        // the store may be half written).
+        // Memory was never swapped, so the active session is already exactly as it was — that is
+        // the point of computing into locals. `reloadLearnerStores()` still runs because the
+        // failure is not always "nothing was written": 'rollback-failed' means a block may have
+        // been written and then not restored, so memory has to be re-read from whatever the store
+        // really holds, and the "reloading restores the old data" reassurance is only true when
+        // that rollback completed.
         // The first toast is the one the persist step has always shown; the second
         // explains the outcome. Both are kept as before the extraction.
         if (!outcome.persisted) toast('Không thể lưu dữ liệu trên thiết bị này.', 'error');
@@ -220,6 +224,21 @@ export function createFileActionsController({
         renderShell();
         return;
       }
+      // The stores hold the import now, so memory may follow them. The imported scheduler state
+      // must not continue an in-memory queue that no longer matches it; the practice/first-look
+      // marks belong to the old session. Doing this here — and only here — is what makes a failed
+      // commit harmless to the session the learner was in the middle of.
+      clearActiveSession();
+      state.progress = nextProgress;
+      noteProgressChange();
+      state.prefs = nextPrefs;
+      state.favorites = imported.favorites;
+      state.history = imported.history;
+      state.streak = imported.streak;
+      state.studyConfig = nextStudyConfig;
+      state.flagged = nextFlagged;
+      state.seenBadges = nextSeenBadges;
+      state.phraseProgress = nextPhraseProgress;
       const skippedNote = imported.skippedUnknownIds
         ? ` Bỏ qua ${imported.skippedUnknownIds} mục không còn trong bộ từ hiện tại.`
         : '';

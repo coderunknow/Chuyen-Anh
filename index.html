@@ -2377,6 +2377,60 @@ const highlightPatterns = new Map();
 
 
 
+function normalizeHighlightPiece(ch) {
+  let decomposed = '';
+  for (const part of ch.normalize('NFD')) {
+    const code = part.codePointAt(0);
+    if (code >= 0x300 && code <= 0x36f) continue;
+    decomposed += part;
+  }
+  return decomposed.replace(/[đĐ]/g, 'd').toLowerCase();
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function normalizeWithMap(text) {
+  const starts = [];
+  const ends = [];
+  let out = '';
+  let i = 0;
+  for (const ch of text) {
+    const start = i;
+    i += ch.length;
+    const piece = normalizeHighlightPiece(ch);
+    if (!piece) {
+      if (ends.length) ends[ends.length - 1] = i;
+      continue;
+    }
+    out += piece;
+    for (let k = 0; k < piece.length; k += 1) { starts.push(start); ends.push(i); }
+  }
+  return { text: out, starts, ends };
+}
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -2409,16 +2463,29 @@ export function highlightMatch(text, query) {
   
   
   try {
-    const pattern = highlightPattern(needle);
+    
+    
+    
+    const pattern = highlightPattern(normalize(needle));
     if (!pattern) return escapeHtml(source);
+    
+    
+    
+    const mapped = ASCII_ONLY_RE.test(source) ? null : normalizeWithMap(source);
+    const haystack = mapped ? mapped.text : source;
     let out = '';
     let last = 0;
     let found = false;
-    for (const match of source.matchAll(pattern)) {
+    for (const match of haystack.matchAll(pattern)) {
       if (!match[0]) continue;
+      const from = mapped ? mapped.starts[match.index] : match.index;
+      const to = mapped ? mapped.ends[match.index + match[0].length - 1] : match.index + match[0].length;
+      
+      
+      if (from === undefined || to === undefined || to <= from || from < last) continue;
       found = true;
-      out += escapeHtml(source.slice(last, match.index)) + '<mark>' + escapeHtml(match[0]) + '</mark>';
-      last = match.index + match[0].length;
+      out += escapeHtml(source.slice(last, from)) + '<mark>' + escapeHtml(source.slice(from, to)) + '</mark>';
+      last = to;
     }
     if (!found) return escapeHtml(source);
     return out + escapeHtml(source.slice(last));
@@ -4096,8 +4163,15 @@ export function speechReadiness(env, accent = DEFAULT_SPEECH_ACCENT) {
 
 
 
+
+
+
+
+
+
+
 export function voiceIsOnDevice(voice) {
-  return Boolean(voice) && voice.localService !== false;
+  return Boolean(voice) && voice.localService === true;
 }
 
 
@@ -13879,6 +13953,11 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     const section = examSectionState(session.clock, budgets, current?.section || '—', clock());
     const countdown = state.mode !== 'elapsed';
     const readout = hidden ? '·:·' : state.label;
+    
+    
+    
+    
+    
     const ariaVi = hidden ? 'Đồng hồ đang ẩn' : countdown ? `Còn lại ${state.label}` : `Đã dùng ${state.label}`;
     const ariaEn = hidden ? 'Clock hidden' : countdown ? `${state.label} remaining` : `${state.label} elapsed`;
     return `<div class="exam-clock-bar">
@@ -13886,7 +13965,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
         <span class="exam-clock-title">${hidden ? L('Đồng hồ ẩn', 'Clock hidden') : countdown ? L('Còn lại', 'Remaining') : L('Đã dùng', 'Elapsed')}</span>
         <b id="exam-clock" role="timer" aria-live="off" aria-label="${L(ariaVi, ariaEn)}">${readout}</b>
       </span>${section && !hidden ? `<span class="exam-clock-section" id="exam-clock-section" aria-live="off"><small>${L('Mức thời gian phần', 'Section pacing')}</small> ${escapeHtml(section.section)} · <b id="exam-clock-section-value">${section.over ? L('Quá mức', 'Over budget') : section.label}</b></span>` : ''}
-      ${state.mode === 'off' ? '' : `<button class="btn small" id="exam-clock-pause" type="button">${state.paused ? L('Tiếp tục', 'Resume') : L('Tạm dừng', 'Pause')}</button>`}
+      <button class="btn small" id="exam-clock-pause" type="button">${state.paused ? L('Tiếp tục', 'Resume') : L('Tạm dừng', 'Pause')}</button>
       <span id="exam-clock-status" class="exam-clock-status" role="status" aria-live="polite"></span>
     </div>`;
   }
@@ -17852,40 +17931,44 @@ export function createFileActionsController({
       }
       
       
-      clearActiveSession();
-      state.progress = ensureProgress(imported.progress, vocabulary);
-      noteProgressChange();
-      state.prefs = { ...DEFAULT_PREFS, ...imported.prefs };
-      state.favorites = imported.favorites;
-      state.history = imported.history;
-      state.streak = imported.streak;
-      if (imported.study) state.studyConfig = imported.study;
-      if (imported.flagged) state.flagged = new Set([...imported.flagged].filter(id => validIds.has(id)));
-      if (imported.seenBadges) state.seenBadges = new Set(imported.seenBadges);
+      
+      
+      
+      
+      const keptBlocks = [imported.study, imported.flagged, imported.seenBadges, imported.phrases].filter(value => value === null).length;
+      const nextProgress = ensureProgress(imported.progress, vocabulary);
+      const nextPrefs = { ...DEFAULT_PREFS, ...imported.prefs };
+      const nextStudyConfig = imported.study ? imported.study : state.studyConfig;
+      const nextFlagged = imported.flagged
+        ? new Set([...imported.flagged].filter(id => validIds.has(id)))
+        : state.flagged;
+      const nextSeenBadges = imported.seenBadges ? new Set(imported.seenBadges) : state.seenBadges;
+      let nextPhraseProgress = state.phraseProgress;
       if (imported.phrases) {
         const phraseIds = new Set(phrases.map(entry => entry.id));
-        state.phraseProgress = sanitizePhraseProgress(Object.fromEntries(
+        nextPhraseProgress = sanitizePhraseProgress(Object.fromEntries(
           Object.entries(imported.phrases).filter(([id]) => phraseIds.has(id))
         ));
       }
-      const keptBlocks = [imported.study, imported.flagged, imported.seenBadges, imported.phrases].filter(value => value === null).length;
       
       
       
       
       const outcome = commitLearnerImport(storage, {
         writePhrases: Boolean(imported.phrases),
-        phraseProgress: state.phraseProgress,
-        studyConfig: state.studyConfig,
-        flagged: state.flagged,
-        seenBadges: state.seenBadges,
-        progress: state.progress,
-        prefs: state.prefs,
-        favorites: state.favorites,
-        history: state.history,
-        streak: state.streak,
+        phraseProgress: nextPhraseProgress,
+        studyConfig: nextStudyConfig,
+        flagged: nextFlagged,
+        seenBadges: nextSeenBadges,
+        progress: nextProgress,
+        prefs: nextPrefs,
+        favorites: imported.favorites,
+        history: imported.history,
+        streak: imported.streak,
       }, staging);
       if (!importSucceeded(outcome)) {
+        
+        
         
         
         
@@ -17902,6 +17985,21 @@ export function createFileActionsController({
         renderShell();
         return;
       }
+      
+      
+      
+      
+      clearActiveSession();
+      state.progress = nextProgress;
+      noteProgressChange();
+      state.prefs = nextPrefs;
+      state.favorites = imported.favorites;
+      state.history = imported.history;
+      state.streak = imported.streak;
+      state.studyConfig = nextStudyConfig;
+      state.flagged = nextFlagged;
+      state.seenBadges = nextSeenBadges;
+      state.phraseProgress = nextPhraseProgress;
       const skippedNote = imported.skippedUnknownIds
         ? ` Bỏ qua ${imported.skippedUnknownIds} mục không còn trong bộ từ hiện tại.`
         : '';

@@ -3726,3 +3726,72 @@ continuation instruction, not a product request, so nothing below is attributed 
    runtime hostile-input suites. No browser suite was run in this session (no local Playwright), so the
    browser matrix result still comes from CI. Phase A exit remains unclaimed; A3, A4, A5 and the manual
    keyboard/screen-reader layers are untouched by this entry.
+
+## 2026-12-18 (later still) — five review threads on #121, and the four places the shipped code was wrong
+
+1. **What was found.** PR #121 carried five unresolved review threads; re-fetching them (GraphQL
+   `reviewThreads`, paginated, `isResolved: false`) returned exactly those five and nothing newer, so
+   each was verified against the working tree rather than against the comment's wording. Four were
+   real defects in shipped code, one was a real defect in a measurement script:
+   (a) `voiceIsOnDevice()` read an *absent* `localService` as "on-device";
+   (b) `mode: 'off'` hid the exam clock's readout and the pause control with it, on a clock that still
+   expires and still auto-submits;
+   (c) `importFile()` called `clearActiveSession()` and swapped every in-memory store before
+   `commitLearnerImport()`, so a refusal destroyed the session for an import that never happened;
+   (d) `highlightMatch()` built its RegExp from the raw query and ran it over the raw row while
+   `searchVocabulary()` matched on `normalize()`d text;
+   (e) `readiness_counts.py` wrote `unit['pass'] = collected - fail`, which contains the skips, and
+   `count_cell()` subtracted them a second time.
+
+2. **What was changed, and the shape of each fix.** (a) `localService === true` is now the only
+   attestation that counts — DP-34 is a promise about where the text goes, so "probably local" is not
+   locality, and an engine that never reports the property shows *no on-device voice* instead of
+   speaking. (b) the pause button became plain markup inside the bar; only the number and the section
+   pacing stay conditional on `hidden`. (c) every value the commit writes is computed into a local,
+   committed, and applied to `state` only after `importSucceeded()` — memory follows the stores, it
+   never leads them; the failure path still calls `reloadLearnerStores()` because `rollback-failed`
+   means the store may be half written. (d) one normalisation is now shared: `highlightMatch()`
+   normalises the query before compiling (so the cache key is the normalised form) and, for a
+   non-ASCII row, builds a per-character offset table that maps a match in normalised space back to a
+   slice of the original string — a character that normalises to nothing is folded into the previous
+   character's `end`, so highlighting never drops a code point the row displays. ASCII rows keep the
+   identity mapping, which is every English headword. (e) `unit['pass']` excludes skips, a green run
+   requires `passed + skipped >= declared`, and `python_status()` returns the measured pass count as
+   its numerator instead of the declaration (a no-op while `pass` contained the skips, a double count
+   the moment it did not).
+
+3. **What was tested.** `tests/pronunciation.test.mjs` (16) — true/false/missing/non-boolean, the
+   `pickVoice` refusal for an unattested voice, and the readiness counts for a mixed list;
+   `tests/exam-clock.test.mjs` (22) — a hidden one-minute attempt is paused past its deadline and
+   never expires, then resumed and does, with the markup assertion that the control is actually
+   rendered (the fake container's `querySelector` invents a node for any selector, so a click alone
+   would have proven nothing);
+   `tests/file-actions.test.mjs` (31) — a quota refusal and a conflict raised from inside the
+   confirmation dialog both leave `clearedSessions === 0` and storage untouched, with the existing
+   success case as the positive control;
+   `tests/search-view.test.mjs` (20) — a diacritic-free query that the filter ranks is marked, `d`
+   for `đ`, combining marks against precomposed characters, a negative control for a query the filter
+   rejects, and byte-for-byte restoration of the row with its escaping intact;
+   `tests/test_readiness_counts_generation.py` (16) — a green run that skipped renders a checked,
+   balanced row, and the old skip-inclusive numerator fed straight back in renders `[ ] FAIL`.
+
+4. **What was verified.** Each of the four code fixes was mutated back out and its own suite went
+   red, then restored: all four controls reported `CONTROL OK`. Node's full readiness universe
+   (81 files, `NODE_PATH` set): **1343 declared, 1338 pass, 5 skipped, 0 fail**. Python
+   `unittest discover`: **500 OK (skipped=9)**. `scripts/readiness_counts.py --check`:
+   `ok: readiness counts match the measured suites`, with the checklist's Python row
+   `[x] PASS (496 pass, 9 skipped, 0 fail of 505 declared)` and Node row
+   `[x] PASS (1338 pass, 5 skipped, 0 fail of 1343 declared)` — both satisfying
+   `pass + skipped + fail + unmeasured = declared`. Mutation matrix `scripts/mutation_critical_paths.mjs`:
+   **34/34 killed**. `evidence_manifest.py --check`: 0 failures, 0 unbound (13 entries).
+   `evidence-prose-consistency`: 10/10. The SEC-01 numbers are unchanged — **339 roots, 280 proved
+   (36 number / 155 literal / 36 escaped / 51 helper / 2 fixed), 41 in `EXCEPTIONS`** — because the
+   removed clock interpolation and the interpolation it exposed are one root either way; only
+   `docs/phase-a/sec01-innerhtml-register.json` site 39's list moved (232 → 231 entries), re-recorded
+   with `scripts/sec01_interpolations.mjs --write`.
+
+5. **What is deliberately not claimed.** No browser suite was run in this session (no local
+   Playwright), so the browser matrix result still comes from CI. The pronunciation change makes an
+   engine that omits `localService` unable to speak; that is the fail-closed reading the finding and
+   DP-34 require, and it is stated rather than hidden. Phase A exit remains unclaimed: A3, A4, A5,
+   DEF-04 and the manual keyboard/screen-reader layers are untouched by this entry.

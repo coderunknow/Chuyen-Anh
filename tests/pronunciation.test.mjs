@@ -30,12 +30,15 @@ const { sanitizePrefs, loadPrefs } = await import(url('storage/learner-data.js')
 const { DEFAULT_PREFS } = await import(url('core/state-and-storage.js'));
 
 
+// Every entry carries `localService`, because DP-34's "local voices only" is an ATTESTATION: a voice
+// that does not say `localService: true` is not offered. The list therefore models an engine that
+// reports the property the way Chrome, Edge and Firefox do, with one network-backed voice mixed in.
 const VOICES = [
-  { name: 'Daniel', lang: 'en-GB', voiceURI: 'en-GB+Daniel' },
-  { name: 'Google UK English Female', lang: 'en-GB', voiceURI: 'Google+UK+Female' },
-  { name: 'Samantha', lang: 'en-US', voiceURI: 'en-US+Samantha' },
-  { name: 'Karen', lang: 'en-AU', voiceURI: 'en-AU+Karen' },
-  { name: 'Lexi', lang: 'vi-VN', voiceURI: 'vi-VN+Lexi' }
+  { name: 'Daniel', lang: 'en-GB', voiceURI: 'en-GB+Daniel', localService: true },
+  { name: 'Google UK English Female', lang: 'en-GB', voiceURI: 'Google+UK+Female', localService: false },
+  { name: 'Samantha', lang: 'en-US', voiceURI: 'en-US+Samantha', localService: true },
+  { name: 'Karen', lang: 'en-AU', voiceURI: 'en-AU+Karen', localService: true },
+  { name: 'Lexi', lang: 'vi-VN', voiceURI: 'vi-VN+Lexi', localService: true }
 ];
 
 function fakeEngine({ voices = VOICES, throwOnSpeak = false, noApi = false, throwOnList = false } = {}) {
@@ -115,13 +118,24 @@ test('a network-backed voice is never chosen while an on-device voice can speak'
     { name: 'Daniel', lang: 'en-GB', voiceURI: 'en-GB+Daniel', localService: true },
   ], 'en-GB').voiceURI, 'en-GB+Daniel', 'the language fallback also prefers the local voice');
 
-  // Engines that do not implement the flag report `undefined`, and those voices ARE on-device. Treating an
-  // absent flag as remote would silence pronunciation on Safari and Firefox — a control, not a footnote.
-  assert.equal(pickVoice(VOICES, 'en-GB').voiceURI, 'en-GB+Daniel', 'no localService means on-device');
-  assert.equal(voiceIsOnDevice({ name: 'x', lang: 'en-GB' }), true);
+  // An engine that does not implement the flag reports `undefined`. That is an ABSENCE of evidence
+  // about where the synthesis happens, and DP-34 is a promise about where the text goes: unknown now
+  // FAILS CLOSED. These four lines are the contract — `true` is the only attestation that counts —
+  // and the test below adds the case that used to be pinned the other way round.
   assert.equal(voiceIsOnDevice({ name: 'x', lang: 'en-GB', localService: true }), true);
   assert.equal(voiceIsOnDevice({ name: 'x', lang: 'en-GB', localService: false }), false);
+  assert.equal(voiceIsOnDevice({ name: 'x', lang: 'en-GB' }), false,
+    'an absent localService is not an attestation; the app must not assert locality it cannot prove');
   assert.equal(voiceIsOnDevice(null), false, 'a missing voice is not on-device, it is absent');
+  assert.equal(voiceIsOnDevice({ name: 'x', lang: 'en-GB', localService: 'true' }), false,
+    'only the literal boolean true is an attestation; a string is not evidence');
+  // And the choice follows the predicate: an unattested voice is never selected, so a device whose
+  // voices all omit the property gets `null` (no request) rather than an off-device utterance.
+  const unattested = [{ name: 'Daniel', lang: 'en-GB', voiceURI: 'en-GB+Daniel' }];
+  assert.equal(pickVoice(unattested, 'en-GB'), null,
+    'a voice that cannot attest locality is not offered, even though it is the only match');
+  assert.equal(pickVoice(VOICES, 'en-GB').voiceURI, 'en-GB+Daniel',
+    'with an attested on-device voice available, the attested one wins');
 
   // DP-34 (owner, 2026-12-18: "local voices only"): there is NO remote fallback any more. A learner
   // whose device offers only a network voice gets `null` and hears nothing, because the alternative
@@ -151,8 +165,8 @@ test('readiness counts on-device and network voices separately, because the advi
   const { env } = fakeEngine({ voices: mixed });
   const state = speechReadiness(env, 'en-GB');
   assert.equal(state.matched, 3, 'matching is by language base, so the en-US voice counts too');
-  assert.equal(state.onDevice, 2, 'Daniel (explicitly local) and Samantha (flag absent) stay on the device');
-  assert.equal(state.remote, 1, 'only the Google voice is network-backed');
+  assert.equal(state.onDevice, 1, 'only Daniel attests `localService: true`; Samantha cannot, so it is not claimed');
+  assert.equal(state.remote, 2, 'the Google voice is network-backed and Samantha never said otherwise — both are unavailable to DP-34');
   const remoteOnly = speechReadiness(fakeEngine({ voices: [mixed[0]] }).env, 'en-GB');
   assert.equal(remoteOnly.state, 'missing',
     'DP-34: a remote-only accent is `missing`, not `ready` — the button must not claim it works');
@@ -166,9 +180,9 @@ test('readiness counts on-device and network voices separately, because the advi
 test('voices: the exact accent wins, then any voice of the same language, then nothing', () => {
   assert.equal(pickVoice(VOICES, 'en-GB').voiceURI, 'en-GB+Daniel', 'the first exact match is stable');
   assert.equal(pickVoice(VOICES, 'en-AU').voiceURI, 'en-AU+Karen');
-  assert.equal(pickVoice([{ name: 'X', lang: 'en-US', voiceURI: 'en-US-X' }], 'en-GB').voiceURI, 'en-US-X',
+  assert.equal(pickVoice([{ name: 'X', lang: 'en-US', voiceURI: 'en-US-X', localService: true }], 'en-GB').voiceURI, 'en-US-X',
     'same language beats nothing: an en-US voice still pronounces an English word');
-  assert.equal(pickVoice([{ name: 'X', lang: 'EN-us', voiceURI: 'en-US-X' }], 'en-GB').voiceURI, 'en-US-X',
+  assert.equal(pickVoice([{ name: 'X', lang: 'EN-us', voiceURI: 'en-US-X', localService: true }], 'en-GB').voiceURI, 'en-US-X',
     'language tags are case-insensitive');
   assert.equal(pickVoice(VOICES, 'de-DE'), null, 'a German accent has no voice here');
   assert.equal(pickVoice(null, 'en-GB'), null);
