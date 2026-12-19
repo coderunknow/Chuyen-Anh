@@ -3933,3 +3933,63 @@ continuation instruction, not a product request, so nothing below is attributed 
    does not start C4/C5. Phase A exit is untouched and still unclaimed: A1.4/DEF-04,
    A2.3 and A2.4 remain BLOCKED on owner-side log, assistive-technology and device
    access.
+
+## 2026-12-19 (later still) — F0: making the conflict table earn the word "confirmed"
+
+1. **What was actually blocking, and what was not.** Phase A exit needs owner hardware
+   and assistive technology, which this sandbox does not have. That blocks *A*, and only
+   A. §9 lists five tracks that are independent of it; C1 shipped this morning. D0 was
+   checked first and is genuinely stuck: `rustc`, `cargo`, `java`, `javac`, `adb`,
+   `gradle` and `dotnet` are all absent, so a Tauri Windows prototype or a TWA build
+   cannot be started here — recorded, not worked around. That left F0 and E0. F0 went
+   first because SY-01 is P0 and the roadmap explicitly puts it "parallel from the
+   start".
+
+2. **The thing being tested was a table that had never been run.** DP-23 states six
+   conflict rules and then says, in its own words: *"Gate: F0 two-device tests. Revise
+   the table if the tests show a loss."* Until today nobody had run them, so the table
+   in `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7 was a proposal with a gate attached that
+   nobody had walked through.
+
+3. **The design that makes a pass mean something.** Every scenario runs twice: once
+   under the DP-23 rule, which must lose nothing, and once under universal
+   last-write-wins by timestamp — the strategy the owner rejected as a *universal* rule
+   (answer 52) — which must lose something. If the control also loses nothing, the
+   scenario is reported `inconclusive` and is not counted as evidence. Result: **6
+   scenarios, 0 losses under the rules, 6 losses under the control.** The rules are not
+   passing because the tests are gentle.
+
+   | class | what the scenario does |
+   |---|---|
+   | review events | both devices record offline, one upload duplicates; union by client ID keeps all three, LWW keeps one device's log |
+   | exam attempts | identical duplicate collapses; a *differing* payload for a submitted ID is reported and score 24 survives instead of becoming 40; a correction is `att-2 → att-1` |
+   | favourites | concurrent add survives; a remove that **saw** the add still removes; LWW's stale snapshot drops the add |
+   | scheduler state | replay of the union converges both devices to 4 reviews; LWW hands one device a 3-review state |
+   | preferences | theme from A and language from B both survive per-field; whole-object LWW reverts the theme |
+   | unclassified | withheld from the projection; a copy-every-key projection would emit it |
+
+4. **The open question DP-23 handed to F0 is answered: add-wins.** A concurrent add and
+   remove on a favourite resolve to the add — but *only* when neither device saw the
+   other's operation. A later removal that observed the add still removes. That split is
+   the whole rule: losing an explicit add without ever having seen it is the failure
+   DP-23 names, while a removal made with full knowledge is simply a removal.
+
+5. **The harness failed itself, correctly.** The per-field preference merge reported
+   winners as `local`/`remote`, so `merge(a, b)` and `merge(b, a)` produced different
+   logs for the same merge. The order-independence test caught it on the first run. It
+   now records *which device's clock won* — the only form two devices could ever
+   compare. Worth noting because it is exactly the class of bug that a sync log has and
+   a single-device app cannot have.
+
+6. **Scope held.** A test walks `src/` and `index.html` and fails if either mentions
+   `sync_conflict_prototype`. The prototype is a harness, not an engine: no server, no
+   endpoint, no queue, no credentials. The artifact says so in its own `scope` and
+   `limitations` fields, including that the histories are synthetic because DP-24 is
+   right that the repository holds no real learner-usage data.
+
+7. **What F0 did not buy.** Phase F's entry gate still needs C4's exam-result schema,
+   and F2 still owes idempotent upload, server-side dedup, a restart-surviving queue and
+   conflict UI. Confirming the rules is one row of that gate, not the gate. Phase A exit
+   remains unclaimed; A1.4/DEF-04, A2.3 and A2.4 are still BLOCKED on owner-side log,
+   assistive-technology and device access. Next from the independent tracks: E0
+   (evidence protocol and simulation harness), then C2/C3/C7 on the content track.

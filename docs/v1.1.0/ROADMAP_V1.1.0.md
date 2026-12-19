@@ -382,6 +382,22 @@ Exit criteria: each component has an on/off toggle; defaults off; every signal s
 Goal: optional accounts and synchronisation across devices, without making sign-in mandatory (answers 48–54).
 
 - **F0 Data model and conflict prototype (Track 5).** In a test harness, not production. Compare event-level merge (review events, exam attempts) with last-write-wins for preference fields only, under two-device offline scenarios. Output: the per-class rule table in `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7, confirmed or revised by test results.
+
+  **F0 status (2026-12-19): DONE — table CONFIRMED, no revision.** `scripts/sync_conflict_prototype.mjs`
+  (test harness only; a test asserts no file under `src/` and not `index.html` references it) with
+  `tests/sync-conflict-prototype.test.mjs` (14 tests) and verdict artifact
+  `docs/v1.1.0/evidence/f0-conflict-prototype.json`. Measured: **6 two-device offline scenarios, 0 losses
+  under the DP-23 rules, 6 losses under universal last-write-wins** (the control, so no scenario passes
+  because it is too weak to lose), 0 convergence-property failures (commutative, associative, idempotent,
+  earliest-clock event survives). Every DP-23 class has a passing scenario: append-only review events;
+  write-once exam attempts where a differing payload is *reported* and the submitted record survives;
+  favourite tombstones; scheduler state derived by replay; per-field preference LWW; unclassified withheld.
+  The one question DP-23 left open is answered: **a concurrent add and remove on a favourite resolve to
+  add-wins**, while a remove that *saw* the add still removes. Full result table and limitations:
+  `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7.3; DP-23's gate line is marked run. **Not established:** this is a
+  simulation on synthetic histories (DP-24 — the repository holds no real learner-usage data, no server is
+  contacted), it is not a sync engine (F2 still owes idempotent upload, server dedup, a restart-surviving
+  queue and conflict UI), and Phase F's entry gate additionally needs C4's exam-result schema.
 - **F1 Optional accounts.** Sign-in methods chosen from agent research (answer 49E; ACC-02), validated against current Supabase Auth documentation (`(unverified)` until checked). Learning works signed out.
 - **F2 Sync engine.** Per-class rules from F0. Idempotent upload keyed by client-generated IDs; server-side deduplication; a sync queue that survives restarts; conflict UI only where data cannot merge automatically. Covers all meaningful user data (answer 51).
 - **F3 Account controls.** Export all data; delete account and cloud data; sign out of all devices; sync status and history (answer 53).

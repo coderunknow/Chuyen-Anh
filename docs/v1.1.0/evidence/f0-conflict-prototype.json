@@ -1,0 +1,190 @@
+{
+  "schema": "f0-conflict-prototype/1",
+  "generatedBy": "scripts/sync_conflict_prototype.mjs",
+  "scope": "test harness only; nothing here is wired to application code or to a server",
+  "protocol": {
+    "rules": "DP-23 rev 2",
+    "table": "docs/v1.1.0/ARCHITECTURE_PROPOSAL_V1.1.0.md section 7",
+    "trigger": "roadmap SY-01 / Track 5 (F0), parallel from the start; does not wait for Phase B"
+  },
+  "ruleTable": [
+    {
+      "dataClass": "review/learning events",
+      "rule": "append-only union by client event ID, idempotent upload",
+      "scenarios": [
+        "S1-review-events-offline-both-devices"
+      ],
+      "verdict": "confirmed"
+    },
+    {
+      "dataClass": "exam attempts and results",
+      "rule": "write-once after submission; a correction is a new record referencing the original",
+      "scenarios": [
+        "S2-exam-attempt-write-once"
+      ],
+      "verdict": "confirmed"
+    },
+    {
+      "dataClass": "favourites and flags",
+      "rule": "set with add and remove tombstones; add wins when the two operations are concurrent",
+      "scenarios": [
+        "S3-favourite-concurrent-add-and-remove"
+      ],
+      "verdict": "confirmed"
+    },
+    {
+      "dataClass": "scheduler state",
+      "rule": "derived: rebuilt by replaying the union of review events for the card",
+      "scenarios": [
+        "S4-scheduler-derived-by-replay"
+      ],
+      "verdict": "confirmed"
+    },
+    {
+      "dataClass": "preferences and settings",
+      "rule": "per-field last-write-wins with a hybrid logical clock",
+      "scenarios": [
+        "S5-preferences-per-field"
+      ],
+      "verdict": "confirmed"
+    },
+    {
+      "dataClass": "unclassified",
+      "rule": "not synced until classified",
+      "scenarios": [
+        "S6-unclassified-not-synced"
+      ],
+      "verdict": "confirmed"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S1-review-events-offline-both-devices",
+      "dataClass": "review/learning events",
+      "rule": "append-only union by client event ID, idempotent upload",
+      "dp23": {
+        "lost": false,
+        "detail": "3 events, duplicate collapsed"
+      },
+      "universalLwwControl": {
+        "lost": true,
+        "detail": "dropped ev-3"
+      },
+      "verdict": "confirmed",
+      "notes": "The DP-23 rule preserved what universal last-write-wins destroyed."
+    },
+    {
+      "id": "S2-exam-attempt-write-once",
+      "dataClass": "exam attempts and results",
+      "rule": "write-once after submission; a correction is a new record referencing the original",
+      "dp23": {
+        "lost": false,
+        "detail": "correction recorded as a new attempt referencing the original"
+      },
+      "universalLwwControl": {
+        "lost": true,
+        "detail": "submitted score 24 replaced by 40"
+      },
+      "verdict": "confirmed",
+      "notes": "The DP-23 rule preserved what universal last-write-wins destroyed."
+    },
+    {
+      "id": "S3-favourite-concurrent-add-and-remove",
+      "dataClass": "favourites and flags",
+      "rule": "set with add and remove tombstones; add wins when the two operations are concurrent",
+      "dp23": {
+        "lost": false,
+        "detail": "concurrent add kept (concurrent add and remove: add wins); an observed later remove still removes"
+      },
+      "universalLwwControl": {
+        "lost": true,
+        "detail": "device A add vanished under the stale snapshot"
+      },
+      "verdict": "confirmed",
+      "notes": "The DP-23 rule preserved what universal last-write-wins destroyed."
+    },
+    {
+      "id": "S4-scheduler-derived-by-replay",
+      "dataClass": "scheduler state",
+      "rule": "derived: rebuilt by replaying the union of review events for the card",
+      "dp23": {
+        "lost": false,
+        "detail": "replay of 4 events on both devices, identical state (device A alone saw 3)"
+      },
+      "universalLwwControl": {
+        "lost": true,
+        "detail": "picked one device's state (3 reviews) instead of the replayed 4"
+      },
+      "verdict": "confirmed",
+      "notes": "The DP-23 rule preserved what universal last-write-wins destroyed."
+    },
+    {
+      "id": "S5-preferences-per-field",
+      "dataClass": "preferences and settings",
+      "rule": "per-field last-write-wins with a hybrid logical clock",
+      "dp23": {
+        "lost": false,
+        "detail": "theme from A (dark) and language from B (en) both survive"
+      },
+      "universalLwwControl": {
+        "lost": true,
+        "detail": "whole-object LWW produced {\"theme\":\"light\",\"language\":\"en\",\"cefr\":\"B2\"}"
+      },
+      "verdict": "confirmed",
+      "notes": "The DP-23 rule preserved what universal last-write-wins destroyed."
+    },
+    {
+      "id": "S6-unclassified-not-synced",
+      "dataClass": "unclassified",
+      "rule": "not synced until classified",
+      "dp23": {
+        "lost": false,
+        "detail": "withheld draftExperiment, localOnlyScratch; emitted reviewEvents, preferences"
+      },
+      "universalLwwControl": {
+        "lost": true,
+        "detail": "a naive projection emitted every key"
+      },
+      "verdict": "confirmed",
+      "notes": "The DP-23 rule preserved what universal last-write-wins destroyed."
+    }
+  ],
+  "properties": [
+    {
+      "id": "P1-commutative",
+      "holds": true,
+      "detail": "merge(a, b) === merge(b, a) for review events"
+    },
+    {
+      "id": "P2-associative",
+      "holds": true,
+      "detail": "merge order across three devices does not change the result"
+    },
+    {
+      "id": "P3-idempotent",
+      "holds": true,
+      "detail": "re-applying the same payload changes nothing (idempotent upload)"
+    },
+    {
+      "id": "P4-no-universal-timestamp-overwrite",
+      "holds": true,
+      "detail": "the earliest-clock event (ev-1) survives a merge that also carries every later one"
+    }
+  ],
+  "summary": {
+    "scenarios": 6,
+    "lossesUnderDp23Rule": 0,
+    "lossesUnderUniversalLwwControl": 6,
+    "inconclusive": 0,
+    "classesRequiringRevision": 0,
+    "propertyFailures": 0,
+    "universalLwwIsNotFitAsARule": true
+  },
+  "verdict": "CONFIRMED",
+  "limitations": [
+    "Simulation on synthetic two-device histories: the repository holds no real learner-usage data (DP-24), and no server is contacted.",
+    "Concurrency is modelled by observed-event sets, not by wall clocks, so \"concurrent\" means neither device had seen the other operation.",
+    "Hybrid logical clocks are simulated; no network partition, clock skew beyond the scenarios, or partial upload failure is exercised here.",
+    "Favourites resolve concurrent add-and-remove to add-wins; this is the choice DP-23 left to F0 and it is the one this harness tests."
+  ]
+}

@@ -381,6 +381,15 @@ Entry types, each labelled:
 
 **Gate:** F0 two-device tests (offline edits on both devices, then reconnect). Revise the table if the tests show a loss.
 
+**Gate run (2026-12-19): PASSED — table CONFIRMED, no revision.** `tests/sync-conflict-prototype.test.mjs`
+(14 tests) over `scripts/sync_conflict_prototype.mjs`, verdict in
+`docs/v1.1.0/evidence/f0-conflict-prototype.json`: 6 two-device offline scenarios, **0 losses under these
+rules**, **6 losses under universal last-write-wins** (the control, so the scenarios discriminate),
+0 convergence-property failures. The one open question this decision left to F0 — favourites: add-wins or
+remove-wins on a *concurrent* add and remove — is now answered **add-wins**, tested, with a later removal
+that observed the add still removing. Recorded in `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7.3. This confirms the
+**rules**; it is not a sync implementation (F2) and establishes no infrastructure.
+
 ---
 
 ## DP-24 — Scheduler replacement (AGENT DECISION, rev 2)
