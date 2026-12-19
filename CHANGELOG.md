@@ -1,5 +1,28 @@
 # Changelog
 
+- **Documented Phase A state re-measured against the tree, and the prose corrected to match it.** Every
+  evidence cell in `docs/phase-a/PHASE_A_TASK_REGISTER.md` and every status statement in
+  `docs/phase-a/PHASE_A_REPORT.md` and `docs/v1.1.0/ROADMAP_V1.1.0.md` was re-read against a live
+  measurement on head `451b561` rather than against itself. Four things had drifted while the PR #121
+  threads were being answered: the register's A11.3 cell claimed **16** static-reasoned sites where
+  `sec01-innerhtml-register.json` `verificationSummary` and `tests/sec01-html-escaping.test.js` (15)
+  both say **18**; the A11.4 cell claimed only **6** invariant tests and a Node list of
+  1235/1230/5/0 where `tests/sec01-invariants.test.mjs` now holds **13** (19 across the pair with
+  `tests/sec01-static-interpolations.test.mjs` (6)) and the Node list is **1255/1250/5/0**; the A5 cell quoted 23 and 24 tests for the fault-matrix and learner-stores suites
+  where `grep -c "^test("` gives **22** and **25**; and the report and
+  roadmap still described `createApp` as a 2,941-line closure with A4 not started, 7 allowlisted import
+  cycles, 32 sinks and 16 static-reasoned sites, where `src/app/app/main.js` is **1,149 lines** with
+  `createApp` at line 34, `src/app/modules.json` orders **64** modules, `KNOWN_CYCLES` is empty
+  (**0 reviewed import cycles**), and the register carries **33** `innerHTML` sites plus 1 `otherSink`.
+  Corrections are append-dated — §34 appended to the report, a 2026-12-19 Phase A status block added to
+  the roadmap after the 2026-12-05 one, a new entry in the register's append-only log — so the earlier
+  records still say what was true at head `1ce61f8`. **A11.4 is unchanged as shipped**: 339 slots,
+  280/339 proved (36 number / 155 literal / 36 escaped / 51 trusted / 2 fixed), 41 written `EXCEPTIONS`,
+  the scanner fix, the original six invariant tests and both negative controls. Nothing here changes a
+  status: Phase A stays **PARTIAL**, its exit stays **unclaimed**, and A1.4/DEF-04, A2.3 and A2.4 stay
+  BLOCKED on owner-side log, assistive-technology and device access — no device, screen-reader or
+  manual-layer result is claimed, simulated or emulated anywhere in the corrected text.
+
 - **Every PR #121 review thread is answered with evidence, and the answers are checked.** Five
   threads were open on #121 and all five were real. (1) `voiceIsOnDevice()` read an *absent*
   `localService` as "on-device", which let the app assert a locality it had no evidence for; it now

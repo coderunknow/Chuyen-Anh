@@ -238,6 +238,51 @@ Entry: roadmap approved (planning). Exit criteria:
 - NOT DONE: remaining `createApp` decomposition into state, store, UI and application components (ARCH, A4); exam next-question latency and a root-caused long-session memory trend (A3); code-level invariant checks for the 16 static-reasoned `innerHTML` sites (A11; all 32 sinks now have runtime or static-reasoned classification, and 0 are static-not-runtime).
 - Phase A exit is not claimed. Phase B does not start until the NOT DONE items are closed or formally accepted by the owner.
 
+**Phase A status (2026-12-19): PARTIAL — supersedes the 2026-12-05 block above.** Code head `451b561`
+(all 4 workflows green on that SHA; every Chromium/Firefox/WebKit shard and the `accessibility (WCAG 2.2 AA
+gate)` job pass). Every figure below was re-measured from the tree with the command named, not copied forward.
+Full pass: `docs/phase-a/PHASE_A_REPORT.md` §34; row-by-row: `docs/phase-a/PHASE_A_TASK_REGISTER.md`
+(append-only log, 2026-12-19).
+- **Closed since 2026-12-05 — the old "NOT DONE" list:**
+  - *A4 `createApp` decomposition* — **DONE.** `src/app/app/main.js` is now **1,149 lines** (was 2,941),
+    `export async function createApp(root)` at line 34, and it is a composition root. `src/app/modules.json`
+    orders **64** modules; `tests/test_module_graph_is_dag.py` (6 tests) pins the DAG, the removed/kept
+    edges and two negative controls. `KNOWN_CYCLES = frozenset()` — **0 reviewed import cycles** (was 7).
+  - *A11 code-level invariant for the static-reasoned sites* — **DONE, A11.3 and A11.4 both.** Register is
+    **33 `innerHTML` sites + 1 `otherSink`** (was 32), `verificationSummary` = 15 runtime `innerHTML` +
+    **18 static-reasoned** (was 16) + 0 static-not-runtime, `runtimeVerified` 16. `node scripts/sec01_invariants.mjs`
+    exits 0: **339 slots, 280 proved (36 number / 155 literal / 36 escaped / 51 trusted helper / 2 fixed), 59
+    unproven, 41 `EXCEPTIONS` entries with a written reason each, 9 `REVIEWED`, 0 unproven without a reason.**
+    Suites: `tests/sec01-invariants.test.mjs` **13/13** (the original six plus seven),
+    `tests/sec01-static-interpolations.test.mjs` **6/6**, `tests/sec01-html-escaping.test.js` **15/15**.
+  - *A5 storage/rollback/multi-tab* — **DONE.** `tests/storage-fault-matrix.test.mjs` (22),
+    `tests/learner-stores.test.mjs` (25), `tests/browser-a5-two-tab-save.cjs`, `tests/storage-multitab-conflict.test.mjs`.
+  - *A3 exam latency* — measured: dispatch **1.1 ms** next question, first frame **~21–23 ms**
+    (`docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json`, `docs/perf/PERF_BASELINE_PHASE_A.json`, `docs/perf/PERF_TRACE_STARTUP_PHASE_A.json`).
+    Sandbox-only; no low-end device figure.
+  - *A11.4 row* is a separate DONE row from the Phase A exit and does not imply it.
+- **Still open (unchanged, and unchanged by any prose edit):**
+  - **A2.3 BLOCKED — manual keyboard and screen-reader layers have not been run.** No screen reader, display
+    or audio output is available here; a virtual screen reader was explicitly rejected as non-evidence.
+    Owner action: provide AT access.
+  - **A2.4 BLOCKED — no device / no `adb` / no device farm.** No touch or on-device result is claimed.
+    Owner action: provide a device or a farm.
+  - **A1.4 / DEF-04 BLOCKED —** the historical failing Firefox install log lives on an unreachable host
+    and cannot be downloaded from this sandbox. Owner action: supply the log or the run.
+  - **A3 partial remainder —** the 30-minute memory trend and the detached search-shell DOM still have no
+    established cause. Forced-GC probes show navigation and exam returning to baseline; the learn-session
+    workload is untested under forced GC.
+  - **PERF-01** and the manual two-layer verification remain unrun.
+- **Measured gates at `451b561`:** Node CI list **1255 tests / 1250 pass / 5 skipped / 0 fail**; Python
+  **502 OK**; mutation **34/34 killed**; evidence manifest **13 entries, 0 failures, 0 unbound**; readiness
+  `--check` `ok` (Python 507 of 507; Node 1354/5/0 of 1359); `scripts/validate_module_graph.py` →
+  `64 modules, 691 top-level names, no implicit references, 0 reviewed import cycles`.
+- **Phase A exit is still NOT claimed.** §10.2 and §10.3 require the manual WCAG layers and the device
+  evidence that are BLOCKED above. Nothing has been simulated, emulated or substituted for a device or an
+  assistive-technology result. Phase B does not start until those items pass or the owner accepts them
+  explicitly. Tracks that §9 marks independent of Phase A exit (Track 2 = C1/C2/C3/C7, Track 4 = D0,
+  Track 5 = F0, Track 6 = E0) are not blocked by this.
+
 ### Phase B — Web experience, PWA, offline (P0, release-blocking)
 
 Goal: redesign the whole application, prioritising examination workflows and reduced scrolling. Keep Classic and Studio, both redesigned (answer 68).

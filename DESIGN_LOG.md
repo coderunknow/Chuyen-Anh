@@ -3795,3 +3795,61 @@ continuation instruction, not a product request, so nothing below is attributed 
    engine that omits `localService` unable to speak; that is the fail-closed reading the finding and
    DP-34 require, and it is stated rather than hidden. Phase A exit remains unclaimed: A3, A4, A5,
    DEF-04 and the manual keyboard/screen-reader layers are untouched by this entry.
+
+## 2026-12-19 — the register, the report and the roadmap disagreed with the tree, so the tree won
+
+1. **What was checked.** Every *evidence cell* in `docs/phase-a/PHASE_A_TASK_REGISTER.md`, and every
+   *status statement* in `docs/phase-a/PHASE_A_REPORT.md` and `docs/v1.1.0/ROADMAP_V1.1.0.md`, was
+   re-read against a live measurement on the working tree at `451b561`. Nothing was edited in place
+   where it recorded history; stale statements were superseded by dated appends instead.
+
+2. **What was wrong, and the command that said so.**
+
+   | Where | It said | The tree says | Measured by |
+   |---|---|---|---|
+   | register, A11.3 | **16** static-reasoned sites | **18** | `sec01-innerhtml-register.json` `verificationSummary.staticReasoned`; `tests/sec01-html-escaping.test.js` recomputes it from the per-site strings (15/15) |
+   | register, A11.4 | `sec01-invariants.test.mjs` **6/6**; Node list **1235/1230/5/0** | **13/13** (6 across the pair → **19**); Node **1255/1250/5/0** | `grep -c "^test("`; `node --test` over the 72-file `ci.yml:289` list |
+   | register, A5 | fault matrix **23**, learner-stores **24** | **22** and **25** | `grep -c "^test("` |
+   | report §12 verdict, A4 row, §12.4, §13.4 | `createApp` is a **2,941-line** closure, A4 "not started"/"PARTIAL" | **1,149 lines**, `createApp` at `main.js:34`, composition root; `src/app/modules.json` orders **64** modules and `tests/test_module_graph_is_dag.py` is 6/6 | `wc -l`; `grep -n`; `python3 -m unittest tests.test_module_graph_is_dag` |
+   | report §12 ARCH row | "7 import cycles are reviewed and allowlisted"; closure of 2,940 lines | **0 reviewed import cycles**; `KNOWN_CYCLES = frozenset()` | `python3 scripts/validate_module_graph.py` |
+   | report §12 A11 row, §13.4 | **32** sinks; invariants "6 tests" | **33** `innerHTML` + 1 `otherSink`; invariants **13**, register **6**, escaping **15** | `grep -c`; `node --test` |
+   | roadmap `:234`/`:238` | "2,941-line closure"; "16 static-reasoned … 32 sinks" | see above | see above |
+
+   None of these was a disagreement about *right versus wrong behaviour*. Every one was a number that had
+   moved while the PR #121 review threads were being answered, and that nobody had written back into the
+   prose. That is exactly the failure mode the review process exists to catch, and it had gone unnoticed
+   because the prose is not a gate — nothing in CI reads these sentences.
+
+3. **What was not touched.** A11.4 is preserved exactly as shipped: 339 slots, **280/339 proven**, **41**
+   bounded `EXCEPTIONS` with a written reason each, the scanner-hang fix in `scripts/sec01_interpolations.mjs`,
+   the six original invariant tests, and **both** negative controls. The buckets (36 number / 155 literal /
+   36 escaped / 51 trusted / 2 fixed) were re-measured and are identical. `sec01-innerhtml-register.json` is
+   byte-for-byte unchanged — it was regenerated only by `node scripts/sec01_interpolations.mjs --write`, and
+   that ran with a zero diff.
+
+4. **What was written, and how.**
+   - `docs/phase-a/PHASE_A_TASK_REGISTER.md` — four evidence cells corrected in place (they are measurements
+     of the present, not history) plus a dated entry in the append-only log at `## Append-only log`.
+   - `docs/phase-a/PHASE_A_REPORT.md` — **§34** appended, superseding §12/§13's status statements with a
+     claim/measurement table. §12 and §13 themselves are untouched: they record head `1ce61f8`, and rewriting
+     them would destroy the trail.
+   - `docs/v1.1.0/ROADMAP_V1.1.0.md` — a dated **Phase A status (2026-12-19)** block inserted after the
+     2026-12-05 block, which stays where it is.
+   - `CHANGELOG.md` and this file — dated entries.
+
+5. **What the corrections do not buy.** Phase A is still **PARTIAL** and its exit is still **not claimed**.
+   Fixing a sentence is not an exit criterion. The three BLOCKED rows — A1.4/DEF-04 (the historical Firefox
+   log, unreachable from here), A2.3 (manual keyboard and screen-reader layers; no screen reader, display or
+   audio output exists in this sandbox, and a virtual screen reader was rejected as non-evidence), A2.4
+   (no device, no `adb`, no farm) — all need **owner-side hardware or AT access** and none has been
+   simulated. The A3 30-minute memory trend and PERF-01 remain unmeasured. §9's independent tracks (C1
+   provenance/copyright schema, D0 spikes, F0 conflict prototype, E0 evidence protocol) do not wait on any
+   of this, and they are where the work goes next.
+
+6. **A finding left open on purpose.** `docs/v1.1.0/evidence/check_planning_package.py` exits **1** with
+   **17** errors at `451b561` — bare filenames (`ci.yml`, `main.js`, `session-flow.js`, …) that it resolves
+   against the repository root. It is documented in the roadmap as "run it before each commit" but it is
+   **not wired into CI**, so it has been red for a while without anyone noticing. It is a pre-existing
+   baseline, was not made worse here, and is recorded in `PHASE_A_REPORT.md` §34.5 rather than silently
+   fixed, because touching four planning documents inside a documentation-reconciliation pass would blur
+   what this commit changed.
