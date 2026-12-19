@@ -255,9 +255,14 @@ function readInitialiser(src, from) {
 /** `const|let|var NAME = <expr>` initialisers, arrow/function params, for/catch vars. */
 export function localBindings(src) {
   const map = new Map();
+  const paramNames = new Set();
+  const literalConsts = new Set();
+  const LITERAL = /^(['"`][\s\S]*['"`]|-?\d+(?:\.\d+)?|true|false|null|undefined)$/;
   for (const m of src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*/g)) {
     if (map.has(m[1])) continue;
-    map.set(m[1], readInitialiser(src, m.index + m[0].length).trim());
+    const init = readInitialiser(src, m.index + m[0].length).trim();
+    map.set(m[1], init);
+    if (LITERAL.test(init)) literalConsts.add(m[1]);
   }
   // Destructured parameters are bindings as well: `function renderShellView({ streak, stats: currentStats })`
   // declares both names inside that function. Without them the classifier sees an application-supplied
@@ -276,7 +281,7 @@ export function localBindings(src) {
     return names;
   };
   for (const m of src.matchAll(/function\s*\*?\s*[A-Za-z_$][\w$]*\s*\(([^)]*)\)\s*\{/g)) {
-    for (const name of destructuredNames(m[1])) if (!map.has(name)) map.set(name, '<param>');
+    for (const name of destructuredNames(m[1])) { paramNames.add(name); if (!map.has(name)) map.set(name, '<param>'); }
   }
   for (const m of src.matchAll(/(?:async\s*)?\(\s*\{([^}]*)\}\s*\)\s*=>/g)) {
     for (const name of destructuredNames(m[1])) if (!map.has(name)) map.set(name, '<param>');
@@ -284,7 +289,9 @@ export function localBindings(src) {
   for (const m of src.matchAll(/\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(([^)]*)\)/g)) {
     for (const raw of splitArgs(m[2] || '')) {
       const name = raw.trim().replace(/=.*$/, '').replace(/^\.\.\./, '').trim();
-      if (/^[A-Za-z_$][\w$]*$/.test(name) && !map.has(name)) map.set(name, '<param>');
+      if (!/^[A-Za-z_$][\w$]*$/.test(name)) continue;
+      paramNames.add(name);
+      if (!map.has(name)) map.set(name, '<param>');
     }
   }
   for (const m of src.matchAll(/([A-Za-z_$][\w$]*)\s*=>/g)) {
@@ -301,6 +308,13 @@ export function localBindings(src) {
   }
   for (const m of src.matchAll(/catch\s*\(\s*([A-Za-z_$][\w$]*)/g)) {
     if (!map.has(m[1])) map.set(m[1], '<caught>');
+  }
+  // Without positions the two declarations cannot be told apart, and guessing is what the finding
+  // is about: `const value = 'safe'` in one function was answering for `function render(value)` in
+  // another. A literal initialiser plus a same-named parameter is exactly that shape, so it fails
+  // closed instead of picking a winner.
+  for (const name of paramNames) {
+    if (literalConsts.has(name)) map.set(name, '<ambiguous>');
   }
   return map;
 }
@@ -620,7 +634,7 @@ function classifyInner(src, ctx, depth) {
     }
     const base = parts[0];
     const bound = ctx.bindings.get(base);
-    if (bound !== undefined && !/^<(param|for|caught)>$/.test(bound)) {
+    if (bound !== undefined && !/^<(param|for|caught|ambiguous)>$/.test(bound)) {
       const r = classify(bound, ctx, depth + 1);
       if (r.kind === 'unproven') return { kind: 'unproven', why: `member of ${base}: ${r.why}` };
       return { kind: r.kind, uniform: r.uniform, element: r.element, why: `member of a proved ${base} (${r.kind})` };
@@ -661,6 +675,9 @@ function classifyInner(src, ctx, depth) {
     if (bound === '<for>' || bound === '<caught>') {
       if (ctx.allowlistedIdentifiers.has(src)) return { kind: 'trusted', why: `allow-listed identifier ${src}` };
       return { kind: 'unproven', why: `identifier ${src} is a loop/catch variable` };
+    }
+    if (bound === '<ambiguous>') {
+      return { kind: 'unproven', why: `identifier ${src} is declared both as a literal and as a parameter in this file` };
     }
     const r = classify(bound, ctx, depth + 1);
     if (r.kind === 'unproven') return { kind: 'unproven', why: `binding ${src}: ${r.why}` };

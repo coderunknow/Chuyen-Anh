@@ -227,3 +227,21 @@ test('SEC-01 invariants negative control: a shadowed Math is not the intrinsic',
   assert.equal(inv.classify('Math.max(lower, upper)', plain).kind, 'number',
     'the unshadowed Math.max() is unchanged');
 });
+
+test('SEC-01 invariants negative control: a literal const does not answer for a parameter', () => {
+  // `localBindings()` scans the whole module, so `const value = 'safe'` in one function used to be
+  // the binding for `function render(value)` in another and the slot proved as a safe literal while
+  // the runtime value was caller-controlled. Without positions the two declarations cannot be told
+  // apart, so the collision fails closed instead of picking a winner.
+  const ctx = inv.contextFor(
+    'tests/__probe-ambiguous__.js',
+    'function first() { const value = "safe"; return value; }\nfunction render(value) { return value; }\n');
+  const verdict = inv.classify('value', ctx);
+  assert.equal(verdict.kind, 'unproven',
+    `a name declared as a literal and as a parameter must not prove, got ${verdict.kind}: ${verdict.why}`);
+  assert.match(verdict.why, /declared both as a literal and as a parameter/);
+
+  // The ordinary single-declaration path is untouched.
+  const plain = inv.contextFor('tests/__probe-single__.js', 'const total = 3;\nconst shown = total;\n');
+  assert.equal(inv.classify('total', plain).kind, 'number', 'a lone literal const still proves');
+});
