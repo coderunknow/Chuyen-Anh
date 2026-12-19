@@ -328,6 +328,41 @@ Goal: reliable exam practice across the approved exam systems, with honest prove
   paper distributable and does not unblock C4/C5 screens**; the next Track 2 items are C2 and C7, which
   depend only on this schema. Phase A exit is untouched and still unclaimed.
 - **C2 Vocabulary and phrase quality.** CEFR audit of the 1,846 `editorial_estimate` senses (evidence-based changes only, DP-07). Each sense gets a simple English definition and an advanced usage note (answer 65). Vietnamese glosses audited for natural terminology; invented phonetic substitutes removed or flagged (answer 64). No new headwords. Phrase bank: idioms and phrasal verbs first.
+
+  **C2 status (2026-12-19): PARTIAL — audit complete, answer 65 authoring BLOCKED on a
+  source.** `scripts/audit_gloss_phrase.py` (`--write`/`--check`, standard library only)
+  writes `docs/v1.1.0/evidence/c2-gloss-phrase-audit.json`, guarded by
+  `tests/test_gloss_phrase_audit.py` (22 tests). Measured on the shipped payload:
+  **7 checks pass, 0 fail, 3 need human review, 1 blocked.** What passed: every one of
+  the 8,852 headwords carries a non-empty gloss; **no gloss carries invented phonetic
+  notation (0 of 8,852)**, so DP-32's deletion rule has nothing left to remove; all
+  8,928 senses carry a valid CEFR level (A1–C2) and one of the four evidence kinds;
+  and all 1,846 `editorial_estimate` senses are flagged
+  `needsIndependentValidation` (1,846 of 1,846), so no estimate is presented as settled.
+  The phrase bank is inventoried and complete: **53 entries — 24 idioms, 13 phrasal
+  verbs, 9 collocations, 3 phrases, 2 prep phrases, 2 grammar — 0 incomplete**, each
+  with a gloss, a sense, a CEFR level and an evidence kind. For human review, listed and
+  never rewritten: 6 glosses that repeat the headword (`internet`, `modem`, `kiwi`,
+  `sushi`, `pate`, `cocktail` — loanwords where the Vietnamese term is the same word),
+  115 glosses written without diacritics (unmarked Vietnamese and loanwords, which DP-32
+  forbids replacing by invention), and **99 senses flagged for validation that are *not*
+  editorial estimates** (64 `source_supported`, 35 `disputed`) — reported, not cleared,
+  because an estimate is not the only reason to want a second opinion.
+  **The detector matters as much as the result.** The first draft used the Latin
+  Extended range, which contains `ơ`, `ư` and `đ`, and would have flagged **6,854
+  perfectly valid Vietnamese glosses** as phonetic notation and authorised deleting
+  them; the test now feeds that exact corpus back through the detector as a negative
+  control, and a positive control keeps it honest by requiring it to still catch real
+  IPA — which is how `θ`, `ð`, `ŋ` and `æ` were found to sit outside the IPA Extensions
+  block. Widening to include them leaves the corpus result at 0, so the finding is not
+  an artifact of a narrow range. **BLOCKED:** answer 65 / DP-08 asks for a simple
+  definition and an advanced usage note on every sense; **0 of 8,928 senses carry
+  either**. Writing them from nothing would be fabrication and CONTENT_QUALITY_PLAN
+  §11 rule 6 forbids invented glosses, so the check reports `BLOCKED` with the
+  prerequisite named (a source-backed or explicitly editorial authoring pass) instead
+  of being filled in. No gloss was rewritten and no headword added — the payload count
+  is pinned at 8,852 so an addition has to be deliberate. Phase A exit remains
+  unclaimed.
 - **C3 Listening and explanations.** Play audio only where redistribution is permitted; transcript fallback labelled as a substitute. Explanations are either source-backed or editorial; the two are labelled, and unverified AI text is never presented as an official answer.
 - **C4 Exam Engine core.** One engine; declarative profiles (sections, question types, timer policy, scoring policy, exemption rules, provenance requirements). The existing `gradeExamQuestion` path for Chuyên Anh is protected and not rewritten; new profiles sit beside it (answer 59; DP-16). Depends on C1.
 - **C5 Mock composition (three modes).** Random across papers; by skill and difficulty; authentic structure and ratios (answer 60; DP-10). Each mock records its source question IDs, composition parameters, and provenance labels; it is labelled as assembled practice material, never as an official paper. Depends on C4.

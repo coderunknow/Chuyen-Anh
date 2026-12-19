@@ -4060,3 +4060,69 @@ continuation instruction, not a product request, so nothing below is attributed 
    `index.html` references it, and asserts the harness does not define its own
    `updateProgress` or `isDue`. A harness that could be talked into claiming evidence
    would be worse than none, so it cannot be.
+
+## 2026-12-19 (later still) — C2: the detector that would have deleted the corpus
+
+1. **The dangerous half of an audit is the detector, not the verdict.** C2 asks for
+   Vietnamese glosses to be audited and for invented phonetic substitutes to be removed
+   or flagged (answer 64 / DP-32) — with the standing rule that Vietnamese terms are
+   kept and nothing is replaced by invention. So the only part of this audit that can
+   cause damage is the thing that decides what counts as "phonetic". The first draft
+   tested `\u0250-\u02AF` plus `\u00C0-\u024F`. The second half of that range is Latin
+   Extended-A/B, which is exactly where `ơ` (U+01A1), `ư` (U+01B0) and `đ` (U+0111)
+   live. It reported **6,854 of 8,852 glosses as phonetic notation** — `tỉ mỉ, kỹ
+   lưỡng`, `nghịch cảnh`, `sự mơ hồ` — a deletion list for the entire corpus, and it
+   would have looked entirely plausible in a report.
+
+2. **The fix is a narrow set plus two controls that pull against each other.**
+   `IPA_SYMBOLS` is now the IPA Extensions block plus the transcription modifiers plus
+   `θðŋæχβγ` (letters used in broad transcription that live outside the block), minus
+   every Vietnamese letter, and the module asserts the two sets do not intersect. The
+   **negative control** feeds the seventeen Vietnamese glosses above back through the
+   detector on every run: a detector that flags Vietnamese fails immediately. The
+   **positive control** is the one that keeps the negative control honest — a detector
+   that flags *nothing* would also pass — so it requires real IPA to be caught. That
+   control is what found `θ` missing: `θ` is Greek (U+03B8), `ð` is U+00F0, `ŋ` is
+   U+014B and `æ` is U+00E6, all outside the IPA Extensions block. Widening to include
+   them leaves the corpus result at **0**, which is the point: the finding does not
+   depend on a conveniently narrow range.
+
+3. **What the audit actually found.** 7 pass, 0 fail, 3 for human review, 1 blocked.
+   Zero empty glosses. Zero glosses with phonetic notation — DP-32's deletion rule has
+   nothing left to remove, and that is a real result rather than a shrug. All 8,928
+   senses carry a valid CEFR level and one of the four evidence kinds. All 1,846
+   `editorial_estimate` senses are flagged `needsIndependentValidation`, so no estimate
+   is presented as settled. The phrase bank — idioms and phrasal verbs first — is 53
+   entries (24 idioms, 13 phrasal verbs, 9 collocations, 3 phrases, 2 prep phrases, 2
+   grammar) and **none is incomplete**.
+
+4. **The review list is not a failure list.** 6 glosses repeat their headword
+   (`internet`, `modem`, `kiwi`, `sushi`, `pate`, `cocktail`) — loanwords where the
+   Vietnamese term genuinely is the same word. 115 glosses carry no diacritics
+   (`nhanh`, `phim`, `ca-lo`, `vi-ta-min`, `ghi danh`): unmarked Vietnamese, which is
+   still Vietnamese and which DP-32 forbids replacing by invention. Both are `REVIEW`,
+   listed with their headwords for a human, and neither is rewritten. Treating either
+   as an error would produce exactly the over-deletion the detector had to be saved
+   from.
+
+5. **A finding that is easy to get wrong in the comfortable direction.** 99 senses are
+   flagged `needsIndependentValidation` while *not* being editorial estimates — 64
+   `source_supported`, 35 `disputed`. The tempting move is to clear them, since the
+   flag "belongs" to estimates. It does not: `disputed` is precisely a sense someone
+   already disagreed with, and `source_supported` with a flag is someone asking for a
+   second opinion on sourced material. They stay flagged and are reported.
+
+6. **Answer 65 is the part that could not be done honestly.** It asks for a simple
+   definition and an advanced usage note on every sense. **0 of 8,928 carry either.**
+   There is no source in the repository that would make 8,928 English definitions
+   non-fabricated, and CONTENT_QUALITY_PLAN §11 rule 6 forbids invented glosses — the
+   same rule that saved the Vietnamese. So the check reports `BLOCKED` with its
+   prerequisite named (a source-backed or explicitly editorial authoring pass, with
+   DP-08 defining the two fields and DP-32 forbidding invention), and
+   `verdict.authoringComplete` is `false`. The audit's own `state` is
+   `AUDIT_COMPLETE_AUTHORING_BLOCKED`, which cannot be mistaken for a finished C2.
+
+7. **Nothing was changed in the payload.** The auditor only reads `index.html`; a test
+   asserts no `write_text` in it ever names the payload. The headword count is pinned at
+   8,852 so that adding one has to be deliberate. C2 is PARTIAL, not DONE, and the
+   roadmap says so in the same breath as the numbers.
