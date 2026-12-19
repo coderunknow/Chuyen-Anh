@@ -369,6 +369,29 @@ Exit criteria:
 Goal: deeper learning support that the learner controls.
 
 - **E0 Evidence protocol (Track 6).** Offline simulation on existing review data; a labelled study design for any scheduler change. Repository holds no real learner-usage data (DP-24).
+
+  **E0 status (2026-12-19): DONE — protocol written, harness runs, no scheduler change
+  authorised.** `docs/v1.1.0/E0_EVIDENCE_PROTOCOL.md` fixes the question, the primary
+  metric (review cost at equal mastery), the secondary metrics, the design (randomised
+  within-subject two-arm crossover), the hypotheses H1–H3 and the stopping rules
+  *before* any data exists, and states the five conditions E4 would need. The harness is
+  `scripts/evidence_protocol_sim.mjs` → `docs/v1.1.0/evidence/e0-scheduler-simulation.json`,
+  guarded by `tests/e0-evidence-protocol.test.mjs` (18 tests). It drives the **shipped**
+  scheduler (`updateProgress`, `isDue`, `deriveStudiedState` imported from
+  `src/app/domain/scheduler.js`, not copied) over seeded synthetic histories under three
+  forgetting models. Measured: **4/4 controls pass, verdict `SIMULATION_ONLY`,
+  `canLicenseReplacement: false`** — the shipped scheduler dominates a never-graduating
+  policy under every model, a probe carrying a fixed advantage is registered under every
+  model, a replay of the shipped policy reproduces itself exactly, and the daily review
+  cap does not bind, so the run measures the scheduler rather than the cap. The oracle
+  that reads the model's own answer key is reported as an **observation**, not a control:
+  it strictly beats the shipped scheduler under `steep` forgetting, while under
+  `baseline` and `flat` the shipped scheduler already masters the whole deck and an upper
+  bound has no headroom. **Not established, and not establishable here:** that any policy
+  is better for learners — the histories are synthetic, the forgetting model is an
+  assumption rather than an observation, and DP-24 is right that the repository holds no
+  real learner-usage data. The shipped scheduler is unchanged and E4 remains
+  post-release.
 - **E1 Component toggles.** Each gamification and personalisation component individually toggleable. Defaults off unless evidence supports on.
 - **E2 Gamification.** XP, levels, badges, streaks, leagues, and animations, each optional. Rewards follow genuine recall, not answer volume (answer 71). No reward for spamming practice; no daily-streak pressure; XP never shown as a skill level (answer 72). Animation is purposeful and respects reduced motion.
 - **E3 Personalisation signals.** Forgotten words, recurring mistakes, false mastery. Each signal shows its evidence, can be dismissed, and can be disabled (answer 73).

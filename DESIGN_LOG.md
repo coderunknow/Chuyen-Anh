@@ -3993,3 +3993,70 @@ continuation instruction, not a product request, so nothing below is attributed 
    remains unclaimed; A1.4/DEF-04, A2.3 and A2.4 are still BLOCKED on owner-side log,
    assistive-technology and device access. Next from the independent tracks: E0
    (evidence protocol and simulation harness), then C2/C3/C7 on the content track.
+
+## 2026-12-19 (later still) — E0: four times the harness told me it was broken
+
+1. **What E0 is allowed to be.** DP-24 says a scheduler improvement "cannot be shown
+   offline by simulation alone", because this repository holds no real learner-usage
+   data. So E0 is not a search for a better scheduler. It is two things: a protocol
+   written *before* any result exists, and a harness good enough to be quoted as a
+   harness. `docs/v1.1.0/E0_EVIDENCE_PROTOCOL.md` fixes the primary metric, the design,
+   H1-H3, the sample rule and the stopping rules, then lists the five conditions E4
+   would need — and states that inventing review logs to satisfy them would be
+   fabricating evidence.
+
+2. **Why the primary metric is "review cost at equal mastery".** Every secondary metric
+   can be bought with something else. Retention is bought with more reviews: a policy
+   that reviews a card daily will show near-perfect projected retention and be worse
+   for everyone. Success rate is bought by reviewing sooner than necessary — which is
+   exactly what the first draft of C3 measured. Mastery is bought by never stopping.
+   Only cost-at-equal-mastery resists all three, and it is fixed here so it cannot be
+   swapped later for whichever number flatters.
+
+3. **Run 1: zero reviews in every run.** The harness polled `isDue` for all cards.
+   `isDue` returns `false` for state `new` by design — new cards belong to New sessions,
+   not the review backlog — so nothing was ever due and the simulation produced an
+   empty grid. The controls reported `HARNESS_UNRELIABLE` immediately. The fix was to
+   model both sessions the way the application splits them: a New session introduces
+   cards, a Review session drains the backlog.
+
+4. **Run 2: three policies, one deck.** Every policy replayed the *same* `cards` array,
+   so `never` and `oracle` inherited `current`'s stability and mastery mutations. The
+   numbers looked entirely plausible — `never` and `current` reported an identical
+   mastery rate, which should have been impossible for a policy that forces
+   `interval = 1` and therefore can never derive `mastered`. Cards are now cloned per
+   run.
+
+5. **Run 3: comparing luck, not schedulers.** Outcomes came from one global PRNG
+   stream, so a policy that reviewed in a different order received a different series
+   of draws — the comparison would have been a comparison of luck. The outcome of a
+   card's k-th review is now a pure function of `(seed, cardId, k)`, which is what
+   makes "identical workload" a fact rather than a claim.
+
+6. **Run 4: the metric that measured the wrong thing.** C3 required the oracle to
+   review at higher expected recall. Under flat forgetting the *shipped* scheduler
+   scored higher (0.94 vs 0.90) simply because it reviews more often and so catches
+   cards while they are still fresh. Higher recall at review means "reviewing sooner
+   than necessary", not "reviewing better". The control was replaced with one that
+   carries an unconditional advantage — a probe for which every answer is correct —
+   which the harness must register under every model. Whether the oracle wins is now
+   reported as an *observation*, because it depends on how fast memory fades, which is
+   the simulator's assumption and not a fact about the shipped scheduler.
+
+7. **What the run actually says.** 4/4 controls pass, verdict `SIMULATION_ONLY`,
+   `canLicenseReplacement: false`. The shipped scheduler strictly dominates a
+   never-graduating policy under steep, baseline and flat forgetting; the probe
+   advantage is registered under all three; a replay reproduces itself exactly; the
+   daily cap binds on 0 of 180 days for the shipped scheduler. The oracle beats the
+   shipped scheduler under steep (3443 vs 5353 reviews at higher mastery) and has no
+   headroom under baseline and flat, where the shipped scheduler already masters the
+   whole deck.
+
+8. **The restraint is enforced by tests, not by goodwill.**
+   `tests/e0-evidence-protocol.test.mjs` (18) pins the verdict at `SIMULATION_ONLY`
+   and `canLicenseReplacement: false`, asserts the label names itself as not evidence,
+   asserts the report's limitations name DP-24 and the absence of learner data, asserts
+   the harness never calls `Date.now()`, asserts no file under `src/` and not
+   `index.html` references it, and asserts the harness does not define its own
+   `updateProgress` or `isDue`. A harness that could be talked into claiming evidence
+   would be worse than none, so it cannot be.

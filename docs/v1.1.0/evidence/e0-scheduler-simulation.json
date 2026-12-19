@@ -1,0 +1,311 @@
+{
+  "schema": "e0-scheduler-simulation/1",
+  "generatedBy": "scripts/evidence_protocol_sim.mjs",
+  "label": "SIMULATION ON SYNTHETIC HISTORIES — NOT EVIDENCE FOR A SCHEDULER CHANGE",
+  "canLicenseReplacement": false,
+  "protocol": {
+    "design": "docs/v1.1.0/E0_EVIDENCE_PROTOCOL.md",
+    "rules": "DP-24 (no scheduler replacement in v1.1.0), GM-03, roadmap phase E",
+    "drivenBy": "src/app/domain/scheduler.js — imported read-only, not copied"
+  },
+  "setup": {
+    "horizonDays": 180,
+    "cards": 120,
+    "dailyReviewCap": 60,
+    "dailyNewIntroductions": 6,
+    "seed": 20261219,
+    "models": [
+      {
+        "key": "steep",
+        "stabilityScale": 0.4,
+        "note": "fast forgetting: a card halves in well under a day when new"
+      },
+      {
+        "key": "baseline",
+        "stabilityScale": 1,
+        "note": "moderate forgetting"
+      },
+      {
+        "key": "flat",
+        "stabilityScale": 2.5,
+        "note": "slow forgetting: intervals dominate the outcome"
+      }
+    ],
+    "policies": [
+      {
+        "key": "current",
+        "label": "shipped scheduler (src/app/domain/scheduler.js), unmodified"
+      },
+      {
+        "key": "never",
+        "label": "shipped scheduler with graduation removed: interval forced back to 1 after every correct answer"
+      },
+      {
+        "key": "gifted",
+        "label": "SENSITIVITY PROBE, not a scheduler: every answer is treated as correct, so it carries a fixed stated advantage"
+      },
+      {
+        "key": "oracle",
+        "label": "interval replaced by the simulator model's own 80%-recall gap (upper bound, not a candidate)"
+      }
+    ],
+    "workloadIdentity": "cards are cloned per policy run; the outcome of a card's k-th review is a pure function of (seed, cardId, k), so no policy gains by reviewing in a different order",
+    "rankingBasis": "review cost, then mastery rate. Projected retention at the horizon is reported but not ranked, because a policy that reviews constantly buys retention with reviews."
+  },
+  "controls": [
+    {
+      "id": "C1-identical-policy-zero-delta",
+      "question": "Does the harness report a difference when there is none?",
+      "expected": "a fresh replay of the shipped policy on the same history reproduces itself exactly",
+      "passed": true,
+      "detail": "the shipped policy replayed on the same model and seed reproduces every metric exactly"
+    },
+    {
+      "id": "C2-never-graduates-is-separated",
+      "question": "Can the harness tell the shipped scheduler from an obviously worse one?",
+      "expected": "shipped strictly dominates never-graduates under every model",
+      "passed": true,
+      "detail": "shipped dominates never-graduates under steep, baseline, flat"
+    },
+    {
+      "id": "C3-advantage-is-detected",
+      "question": "Can the harness register an improvement when one genuinely exists?",
+      "expected": "a probe carrying a fixed, stated advantage strictly dominates the shipped scheduler under every model",
+      "passed": true,
+      "detail": "steep: probe reviews=840, mastery=1 vs shipped reviews=5353, mastery=0.8 | baseline: probe reviews=840, mastery=1 vs shipped reviews=1390, mastery=1 | flat: probe reviews=840, mastery=1 vs shipped reviews=1081, mastery=1"
+    },
+    {
+      "id": "C4-daily-cap-not-the-only-thing-measured",
+      "question": "Is the comparison dominated by the review cap rather than by the scheduler?",
+      "expected": "the daily cap does not bind for the shipped scheduler under every model",
+      "passed": true,
+      "detail": "steep: capped on 0/180 days | baseline: capped on 0/180 days | flat: capped on 0/180 days"
+    }
+  ],
+  "modelSensitivity": {
+    "modelsRun": [
+      "steep",
+      "baseline",
+      "flat"
+    ],
+    "shippedDominatesNeverUnderEveryModel": true,
+    "probeAdvantageDetectedUnderEveryModel": true,
+    "robust": true
+  },
+  "oracleComparison": [
+    {
+      "model": "steep",
+      "shippedReviews": 5353,
+      "oracleReviews": 3443,
+      "shippedMasteryRate": 0.8,
+      "oracleMasteryRate": 0.925,
+      "oracleStrictlyDominates": true,
+      "shippedStrictlyDominates": false,
+      "reading": "the model-aware oracle strictly beats the shipped scheduler here: fewer reviews and at least as much mastery"
+    },
+    {
+      "model": "baseline",
+      "shippedReviews": 1390,
+      "oracleReviews": 1360,
+      "shippedMasteryRate": 1,
+      "oracleMasteryRate": 0.9917,
+      "oracleStrictlyDominates": false,
+      "shippedStrictlyDominates": false,
+      "reading": "the shipped scheduler already masters 1 of the deck, so an upper bound has no headroom to show"
+    },
+    {
+      "model": "flat",
+      "shippedReviews": 1081,
+      "oracleReviews": 1079,
+      "shippedMasteryRate": 1,
+      "oracleMasteryRate": 0.9667,
+      "oracleStrictlyDominates": false,
+      "shippedStrictlyDominates": false,
+      "reading": "the shipped scheduler already masters 1 of the deck, so an upper bound has no headroom to show"
+    }
+  ],
+  "results": [
+    {
+      "model": "steep",
+      "modelNote": "fast forgetting: a card halves in well under a day when new",
+      "metrics": {
+        "current": {
+          "policy": "current",
+          "reviews": 5353,
+          "reviewsPerCard": 44.6083,
+          "successRate": 0.3228,
+          "recallAtReview": 0.3234,
+          "masteryRate": 0.8,
+          "meanDaysToMastery": 32.6563,
+          "cappedDays": 0,
+          "backlogDays": 0,
+          "probeRecallAtHorizon": 0.7188
+        },
+        "never": {
+          "policy": "never",
+          "reviews": 9613,
+          "reviewsPerCard": 80.1083,
+          "successRate": 0.6335,
+          "recallAtReview": 0.6337,
+          "masteryRate": 0,
+          "meanDaysToMastery": null,
+          "cappedDays": 5,
+          "backlogDays": 12,
+          "probeRecallAtHorizon": 0.8248
+        },
+        "gifted": {
+          "policy": "gifted",
+          "reviews": 840,
+          "reviewsPerCard": 7,
+          "successRate": 0.5071,
+          "recallAtReview": 0.5064,
+          "masteryRate": 1,
+          "meanDaysToMastery": 24.5,
+          "cappedDays": 0,
+          "backlogDays": 0,
+          "probeRecallAtHorizon": 0.0945
+        },
+        "oracle": {
+          "policy": "oracle",
+          "reviews": 3443,
+          "reviewsPerCard": 28.6917,
+          "successRate": 0.4694,
+          "recallAtReview": 0.4676,
+          "masteryRate": 0.925,
+          "meanDaysToMastery": 62.3604,
+          "cappedDays": 0,
+          "backlogDays": 0,
+          "probeRecallAtHorizon": 0.8982
+        }
+      }
+    },
+    {
+      "model": "baseline",
+      "modelNote": "moderate forgetting",
+      "metrics": {
+        "current": {
+          "policy": "current",
+          "reviews": 1390,
+          "reviewsPerCard": 11.5833,
+          "successRate": 0.895,
+          "recallAtReview": 0.8878,
+          "masteryRate": 1,
+          "meanDaysToMastery": 27.375,
+          "cappedDays": 0,
+          "backlogDays": 0,
+          "probeRecallAtHorizon": 0.8991
+        },
+        "never": {
+          "policy": "never",
+          "reviews": 7030,
+          "reviewsPerCard": 58.5833,
+          "successRate": 0.9903,
+          "recallAtReview": 0.9887,
+          "masteryRate": 0,
+          "meanDaysToMastery": null,
+          "cappedDays": 0,
+          "backlogDays": 0,
+          "probeRecallAtHorizon": 1
+        },
+        "gifted": {
+          "policy": "gifted",
+          "reviews": 840,
+          "reviewsPerCard": 7,
+          "successRate": 0.756,
+          "recallAtReview": 0.7495,
+          "masteryRate": 1,
+          "meanDaysToMastery": 24.5,
+          "cappedDays": 0,
+          "backlogDays": 0,
+          "probeRecallAtHorizon": 0.3656
+        },
+        "oracle": {
+          "policy": "oracle",
+          "reviews": 1360,
+          "reviewsPerCard": 11.3333,
+          "successRate": 0.8993,
+          "recallAtReview": 0.8929,
+          "masteryRate": 0.9917,
+          "meanDaysToMastery": 55.4286,
+          "cappedDays": 0,
+          "backlogDays": 0,
+          "probeRecallAtHorizon": 0.9405
+        }
+      }
+    },
+    {
+      "model": "flat",
+      "modelNote": "slow forgetting: intervals dominate the outcome",
+      "metrics": {
+        "current": {
+          "policy": "current",
+          "reviews": 1081,
+          "reviewsPerCard": 9.0083,
+          "successRate": 0.9426,
+          "recallAtReview": 0.9422,
+          "masteryRate": 1,
+          "meanDaysToMastery": 25.9583,
+          "cappedDays": 0,
+          "backlogDays": 0,
+          "probeRecallAtHorizon": 0.9217
+        },
+        "never": {
+          "policy": "never",
+          "reviews": 6977,
+          "reviewsPerCard": 58.1417,
+          "successRate": 0.9963,
+          "recallAtReview": 0.9959,
+          "masteryRate": 0,
+          "meanDaysToMastery": null,
+          "cappedDays": 0,
+          "backlogDays": 0,
+          "probeRecallAtHorizon": 1
+        },
+        "gifted": {
+          "policy": "gifted",
+          "reviews": 840,
+          "reviewsPerCard": 7,
+          "successRate": 0.9,
+          "recallAtReview": 0.8955,
+          "masteryRate": 1,
+          "meanDaysToMastery": 24.5,
+          "cappedDays": 0,
+          "backlogDays": 0,
+          "probeRecallAtHorizon": 0.7241
+        },
+        "oracle": {
+          "policy": "oracle",
+          "reviews": 1079,
+          "reviewsPerCard": 8.9917,
+          "successRate": 0.9045,
+          "recallAtReview": 0.8989,
+          "masteryRate": 0.9667,
+          "meanDaysToMastery": 56.0345,
+          "cappedDays": 0,
+          "backlogDays": 0,
+          "probeRecallAtHorizon": 0.9426
+        }
+      }
+    }
+  ],
+  "verdict": {
+    "state": "SIMULATION_ONLY",
+    "controlsPassed": 4,
+    "controlsTotal": 4,
+    "canLicenseReplacement": false,
+    "reason": "Controls pass, so the harness measures what it claims to. It still cannot support a scheduler change: DP-24 requires evidence the repository does not contain.",
+    "whatWouldBeNeeded": [
+      "Real review logs: per-review timestamp, outcome and response time from consenting learners over weeks — the repository holds none (DP-24).",
+      "The labelled prototype study E0_EVIDENCE_PROTOCOL.md specifies: pre-registered hypotheses, a fixed primary metric, a stated sample and duration.",
+      "A comparison on that data with the shipped scheduler as the control arm.",
+      "Only then may E4 even be proposed; it is post-release unless that evidence exists."
+    ]
+  },
+  "limitations": [
+    "Every history is synthetic and generated from a stated forgetting model; the model is an assumption, not an observation.",
+    "The oracle policy reads the simulator's model, so it is an upper bound on timing and not a candidate anyone could ship.",
+    "No learner behaviour is modelled beyond recall: no session abandonment, no cramming, no device switching, no new-word introduction beyond a fixed daily rate.",
+    "Retention at the horizon is a projection from the model, not a measurement of recall, and is not used to rank policies.",
+    "Nothing here is wired to the application; the shipped scheduler is imported read-only and is not modified by this harness."
+  ]
+}
