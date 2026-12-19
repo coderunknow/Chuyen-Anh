@@ -43,7 +43,12 @@ function installSpeechStub(voiceSpecs) {
   window.__spoken = [];
   window.__calls = [];
   const api = {
-    getVoices: () => voiceSpecs.map(spec => ({ name: spec.name, lang: spec.lang, voiceURI: `${spec.lang}+${spec.name}` })),
+    // `localService: true` is an ATTESTATION this fixture makes on the engine's behalf, not a
+    // default the app may assume: `voiceIsOnDevice()` (DP-34, local voices only) refuses any voice
+    // that does not report the property, so a stub that omitted it would model an engine the app
+    // is required to stay silent on — and the assertion below would then be asserting nothing.
+    // The refusal side is pinned in tests/pronunciation.test.mjs, for true / false / missing.
+    getVoices: () => voiceSpecs.map(spec => ({ name: spec.name, lang: spec.lang, voiceURI: `${spec.lang}+${spec.name}`, localService: true })),
     addEventListener: type => { window.__calls.push(`listen:${type}`); },
     speak: utterance => {
       window.__calls.push('speak');
