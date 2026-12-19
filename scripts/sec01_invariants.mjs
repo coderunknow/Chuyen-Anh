@@ -38,12 +38,42 @@ export const ESCAPERS = new Map([
   ['esc', 'alias of escapeHtml'],
 ]);
 
+/**
+ * The escaper table describes a *symbol*, not a spelling. `esc` is an alias of `escapeHtml` only while
+ * nothing in the file redefines that name: a local `function esc(value) { return value; }` must never
+ * reach the `escaped` verdict, because it forwards the raw input this gate exists to stop. A member
+ * call on a local object (`data.esc(x)`) is not the import either.
+ */
+export function escaperIsCanonical(callee, ctx) {
+  const parts = String(callee).split('.');
+  if (parts.length > 1) return false; // `data.esc(x)` is a member call, never the import.
+  const name = parts[0].trim();
+  const bound = ctx.bindings.get(name);
+  if (bound !== undefined) {
+    if (!/=>/.test(bound) && !/^function\b/.test(bound)) return false; // a value, not an implementation.
+    return /\bescapeHtml\s*\(/.test(bound); // a local wrapper counts only when it forwards.
+  }
+  const fn = ctx.lookupFunction(name);
+  // A function this file itself declares is a redefinition, not the import: only the canonical
+  // `escapeHtml` may be the implementation, and only in the file that owns it. A local
+  // `function esc(value) { return value; }` therefore never reaches the `escaped` verdict.
+  if (fn && fn.file === null) {
+    if (name === 'escapeHtml') {
+      return /state-and-storage\.js$/.test(ctx.file || '') || /\bescapeHtml\s*\(/.test(fn.body || '');
+    }
+    return /\bescapeHtml\s*\(/.test(fn.body || '');
+  }
+  return true; // module-level import/export: the canonical symbol itself.
+}
+
 // `translateUiText(text, language)` looks `text` up in a fixed table the application
 // writes and returns the table's copy, falling back to `text` itself. Every call in a
 // static site passes copy the application authored, so the result is fixed copy.
 export const FIXED_TEXT = new Set(['translateUiText']);
 
-// Leaf property names that are numbers by construction in this application.
+// Leaf property names that are numbers by construction in this application — and ONLY on a receiver
+// this file declares. Collection-shaped names (`items`, `entries`, `rows`, `cards`, `pairs`) are not
+// numeric at all, so they are deliberately absent: `${payload.items}` is an array, never a count.
 export const NUMERIC_PROPS = new Set([
   'size', 'length', 'count', 'total', 'correct', 'wrong', 'due', 'weak', 'new',
   'mastered', 'accuracy', 'current', 'best', 'xp', 'unanswered',
@@ -54,8 +84,8 @@ export const NUMERIC_PROPS = new Set([
   'completedTurns', 'turnSeq', 'queued', 'affected', 'touched', 'streakCurrent',
   'eligibleFavorites', 'availableExamModes', 'availablePracticeModes',
   'sessionSize', 'dailyGoalMinutes', 'streakDays', 'level', 'totalXp', 'levelXp',
-  'reviewed', 'skipped', 'added', 'removed', 'diff', 'rows', 'items', 'entries',
-  'index', 'ordinal', 'rank', 'stars', 'steps', 'turns', 'cards', 'pairs',
+  'reviewed', 'skipped', 'added', 'removed', 'diff',
+  'index', 'ordinal', 'rank', 'stars', 'steps', 'turns',
   'year', 'month', 'day', 'denominator', 'numerator', 'number', 'scorableCount',
   'suggested', 'itemCount', 'HIGH', 'MEDIUM', 'LOW', 'VERY_LOW', 'asked', 'answered',
 ]);
@@ -228,6 +258,28 @@ export function localBindings(src) {
   for (const m of src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*/g)) {
     if (map.has(m[1])) continue;
     map.set(m[1], readInitialiser(src, m.index + m[0].length).trim());
+  }
+  // Destructured parameters are bindings as well: `function renderShellView({ streak, stats: currentStats })`
+  // declares both names inside that function. Without them the classifier sees an application-supplied
+  // value as an unknown identifier, which is exactly the gap the scope finding describes.
+  const destructuredNames = (text) => {
+    const names = [];
+    // The capture still carries the object's own braces: strip them before splitting, or the whole
+    // pattern arrives as one piece and `stats: currentStats` never yields a name.
+    const inner = String(text || '').trim().replace(/^\{/, '').replace(/\}$/, '');
+    for (const piece of splitArgs(inner)) {
+      const withoutRest = piece.replace(/^\s*\.\.\./, '');
+      const afterColon = withoutRest.includes(':') ? withoutRest.slice(withoutRest.indexOf(':') + 1) : withoutRest;
+      const name = /^([A-Za-z_$][\w$]*)\s*(?:=[\s\S]*)?$/.exec(afterColon.trim());
+      if (name) names.push(name[1]);
+    }
+    return names;
+  };
+  for (const m of src.matchAll(/function\s*\*?\s*[A-Za-z_$][\w$]*\s*\(([^)]*)\)\s*\{/g)) {
+    for (const name of destructuredNames(m[1])) if (!map.has(name)) map.set(name, '<param>');
+  }
+  for (const m of src.matchAll(/(?:async\s*)?\(\s*\{([^}]*)\}\s*\)\s*=>/g)) {
+    for (const name of destructuredNames(m[1])) if (!map.has(name)) map.set(name, '<param>');
   }
   for (const m of src.matchAll(/\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(([^)]*)\)/g)) {
     for (const raw of splitArgs(m[2] || '')) {
@@ -420,11 +472,18 @@ function classifyInner(src, ctx, depth) {
       const fn = ctx.lookupFunction(method);
       if (fn) return proveHelper(fn, method, args, ctx, depth);
     }
+    // The intrinsic table is reachable only through the *unshadowed* global: a helper parameter or a
+    // local binding called `Math`/`Object` must not inherit it, so the shadowing check runs before the
+    // method table and refuses as soon as the name resolves to anything this file declares.
+    if ((receiver === 'Math' || receiver === 'Object') && ctx.bindings.has(receiver)) {
+      return { kind: 'unproven', why: `${receiver} is shadowed here by a local binding` };
+    }
     if (receiver === 'Math') return { kind: 'number', why: `Math.${method}() returns a number` };
     if (receiver === 'Object') {
       const first = classify(args[0] || '', ctx, depth + 1);
       if (method === 'freeze' || method === 'seal') return first;
       if (method === 'keys' || method === 'values' || method === 'entries') {
+        if (first.kind === 'unproven') return { kind: 'unproven', why: `Object.${method}() of an unproved value: ${first.why}` };
         return { kind: 'array', element: { kind: 'literal', why: `Object.${method}()` }, why: `Object.${method}()` };
       }
       return { kind: 'unproven', why: `Object.${method}() is not in the safe table` };
@@ -454,9 +513,16 @@ function classifyInner(src, ctx, depth) {
   if (call) {
     const { callee, args } = call;
     const leaf = callee.split('.').pop().trim();
+    const callRoot = callee.split('.')[0].trim();
+    if ((callee.startsWith('Math.') || callee.startsWith('Object.')) && ctx.bindings.has(callRoot)) {
+      return { kind: 'unproven', why: `${callRoot} is shadowed here by a local binding` };
+    }
     if (callee.startsWith('Math.')) return { kind: 'number', why: `Math.${leaf}() returns a number` };
     if (ESCAPERS.has(leaf)) {
       if (args.length !== 1) return { kind: 'unproven', why: `${leaf}() called with ${args.length} arguments` };
+      if (!escaperIsCanonical(callee, ctx)) {
+        return { kind: 'unproven', why: `${callee}() does not resolve to the canonical escaper` };
+      }
       return { kind: 'escaped', why: `${leaf}() — ${ESCAPERS.get(leaf)}` };
     }
     if (FIXED_TEXT.has(leaf)) {
@@ -480,6 +546,7 @@ function classifyInner(src, ctx, depth) {
       const first = classify(args[0] || '', ctx, depth + 1);
       if (leaf === 'freeze' || leaf === 'seal') return first;
       if (leaf === 'keys' || leaf === 'values' || leaf === 'entries') {
+        if (first.kind === 'unproven') return { kind: 'unproven', why: `Object.${leaf}() of an unproved value: ${first.why}` };
         return { kind: 'array', element: { kind: 'literal', why: `Object.${leaf}() of a proved value` }, why: `Object.${leaf}()` };
       }
       return { kind: 'unproven', why: `Object.${leaf}() is not in the safe table` };
@@ -522,7 +589,17 @@ function classifyInner(src, ctx, depth) {
     const rawLeaf = parts[parts.length - 1];
     const indexed = /\[.*\]$/.test(rawLeaf);
     const leaf = rawLeaf.replace(/\[.*\]$/, '');
-    if (!indexed && NUMERIC_PROPS.has(leaf)) return { kind: 'number', why: `. ${leaf} is numeric by construction` };
+    if (!indexed && NUMERIC_PROPS.has(leaf)) {
+      // The leaf name is a numeric *schema field* only on a path this file actually owns. A receiver
+      // the classifier cannot resolve at all (`payload.count`) may hold any string, so the name alone
+      // must not decide the type — the receiver has to be a declared name or a module constant.
+      const root = parts[0];
+      const rootOwned = ctx.bindings.has(root) || (ctx.constants && ctx.constants.has(root));
+      if (!rootOwned) {
+        return { kind: 'unproven', why: `numeric leaf .${leaf}: the receiver ${root} is not a name this file declares` };
+      }
+      return { kind: 'number', why: `. ${leaf} is numeric on the declared application object ${root}` };
+    }
     if (indexed) {
       const baseParts = parts.slice(0, -1);
       const baseVal = classify(baseParts.join('.'), ctx, depth + 1);
@@ -611,8 +688,24 @@ function classifyInner(src, ctx, depth) {
     if (!body) return { kind: 'literal', uniform: true, why: 'empty object literal' };
     let uniform = true;
     for (const pair of splitArgs(body)) {
+      const trimmed = pair.trim();
+      // `{ userText }`, `{ ...untrusted }`, `{ get x() {} }` and `{ key() {} }` all contribute a member
+      // this loop never evaluated. Skipping them left `uniform` untouched, so the object was reported
+      // as one "whose every value is a proved scalar" and a later `values[key]` inherited that verdict.
+      if (trimmed.startsWith('...')) {
+        return { kind: 'unproven', why: 'object spread: the inherited fields were never evaluated' };
+      }
       const colon = pair.indexOf(':');
-      if (colon < 0) continue;
+      if (colon < 0) {
+        const shorthand = /^([A-Za-z_$][\w$]*)\s*(?:=[\s\S]*)?$/.exec(trimmed);
+        if (!shorthand) {
+          return { kind: 'unproven', why: `object member ${trimmed} is a method or accessor, not a proved value` };
+        }
+        const shorthandValue = classify(shorthand[1], ctx, depth + 1);
+        if (shorthandValue.kind === 'unproven') return { kind: 'unproven', why: `shorthand value: ${shorthandValue.why}` };
+        if (shorthandValue.kind !== 'literal' && shorthandValue.kind !== 'number') uniform = false;
+        continue;
+      }
       const r = classify(pair.slice(colon + 1), ctx, depth + 1);
       if (r.kind === 'unproven') return { kind: 'unproven', why: `object value: ${r.why}` };
       if (r.kind !== 'literal' && r.kind !== 'number') uniform = false;
@@ -701,6 +794,50 @@ function bindParameters(innerCtx, fn, args, callerCtx, depth) {
 }
 
 /** Prove a helper by reading its own body with this call's arguments bound. */
+/**
+ * Every value-producing `return` in a helper body, as source text. Strings, templates and comments
+ * are skipped, so the word "return" inside copy never counts. This is what stops
+ * `function render(raw) { return raw; }` from being accepted on the strength of some other path —
+ * or of no template at all, which is how the helper used to fall through and be reported trusted.
+ */
+function returnExpressions(body) {
+  const out = [];
+  let i = 0;
+  while (i < body.length) {
+    const c = body[i];
+    if (c === "'" || c === '"') { i = skipString(body, i); continue; }
+    // `.end` is the index of the CLOSING backtick, so the scan has to step past it: landing on it
+    // again would read that backtick as an opening one and run to the end of the body.
+    if (c === '`') { i = scanTemplate(body, i).end + 1; continue; }
+    if (c === '/' && body[i + 1] === '/') { const nl = body.indexOf('\n', i); i = nl < 0 ? body.length : nl + 1; continue; }
+    if (c === '/' && body[i + 1] === '*') { const close = body.indexOf('*/', i + 2); i = close < 0 ? body.length : close + 2; continue; }
+    const isReturn = body.startsWith('return', i)
+      && !/[A-Za-z0-9_$]/.test(body[i - 1] || ' ')
+      && !/[A-Za-z0-9_$]/.test(body[i + 6] || ' ');
+    if (isReturn) {
+      let j = i + 6;
+      while (j < body.length && /\s/.test(body[j])) j += 1;
+      if (j >= body.length || body[j] === ';' || body[j] === '}') { i = j; continue; }
+      let depth = 0;
+      let k = j;
+      for (; k < body.length; k += 1) {
+        const ch = body[k];
+        if (ch === "'" || ch === '"') { k = skipString(body, k) - 1; continue; }
+        if (ch === '`') { k = scanTemplate(body, k).end; continue; }
+        if (ch === '(' || ch === '[' || ch === '{') depth += 1;
+        else if (ch === ')' || ch === ']' || ch === '}') { if (depth === 0) break; depth -= 1; }
+        else if (ch === ';' && depth === 0) break;
+      }
+      const expr = body.slice(j, k).trim();
+      if (expr) out.push(expr);
+      i = k;
+      continue;
+    }
+    i += 1;
+  }
+  return out;
+}
+
 function proveHelper(fn, name, args, ctx, depth) {
   const inner = [];
   for (let k = 0; k < fn.body.length; k += 1) if (fn.body[k] === '`') k = scanTemplate(fn.body, k, inner).end;
@@ -711,6 +848,23 @@ function proveHelper(fn, name, args, ctx, depth) {
     const r = classify(e, innerCtx, depth + 1);
     if (r.kind === 'unproven') return { kind: 'unproven', why: `helper ${name}(): ${r.why}` };
     if (r.kind === 'array') return { kind: 'unproven', why: `helper ${name}(): interpolates an array` };
+  }
+  // A helper that hands back exactly what it was given proves nothing about that input, whatever the
+  // rest of its body contains: `function render(raw) { return raw; }` used to reach `trusted` with no
+  // line of it examined, and so did a second branch that returns raw input beside a safe template.
+  // Only a bare name is refused here — a computed return is a different claim and is judged by the
+  // template evidence above, so this closes the forwarding hole without reclassifying a return the
+  // reviewer already accepted.
+  const returns = returnExpressions(fn.body);
+  for (const e of returns) {
+    if (!/^[A-Za-z_$][\w$]*$/.test(e)) continue;
+    const r = classify(e, innerCtx, depth + 1);
+    if (r.kind === 'unproven') {
+      return { kind: 'unproven', why: `helper ${name}() returns the unproved name ${e}: ${r.why}` };
+    }
+  }
+  if (!inner.length && !returns.length) {
+    return { kind: 'unproven', why: `helper ${name}(): no template and no return path to prove` };
   }
   return { kind: 'trusted', why: `helper ${name}() (${fn.file || 'same file'}) proved from its own body` };
 }
@@ -930,6 +1084,58 @@ export const EXCEPTIONS = new Map(Object.entries({
   "L(`Mặc định ${suggested} phút là suy từ ${itemCount} câu chấm được của chính đề này (60 giây/câu), KHÔNG phải thời lượng thi chính thức — kho đề offline không lưu thời lượng đã xác minh. Bạn có thể chỉnh 1–360 phút.`, `The ${suggested}-minute default is derived from this paper's own ${itemCount} scorable items (60 seconds per item); it is NOT an official exam duration — the offline archive stores no verified duration. Adjustable from 1 to 360 minutes.`)": "not provable by the classifier: local helper L(): conditional “yes” branch: binding en: template: identifier itemCount is a parameter with no proved source",
 }));
 
+
+/**
+ * The exact `file#id` sites each frozen exception was reviewed at. `EXCEPTIONS` alone is keyed by
+ * expression text, so a *new* `${value}` in any other static site would silently inherit this review:
+ * narrowing the exemption to the reviewed site is what makes an added slot fail the gate instead.
+ * This table is hand-maintained on purpose — nothing regenerates it, so changing it is a review event.
+ */
+export const EXCEPTION_SITES = new Map(Object.entries({
+  "(key?.limitations || []).map(x => `<p class=\"config-hint\">${escapeHtml(x)}</p>`).join('')": new Set(["src/app/exam/exam-view.js#39"]),
+  "[['words-phrases', 'Từ + cụm từ', `${wordCount} từ · ${phraseCount} cụm`, 'Phiên học gồm từ vựng và kho cụm từ (mặc định).'], ['words', 'Chỉ từ vựng', `${wordCount} từ`, 'Phiên học chỉ dùng từ vựng; kho cụm từ được giữ nguyên nhưng không vào phiên.']] .map(([value, text, count, hint]) => `<button type=\"button\" class=\"chip ${state.studyConfig.scope === value ? 'is-on' : ''}\" data-scope=\"${value}\" aria-pressed=\"${state.studyConfig.scope === value}\" title=\"${escapeHtml(hint)}\"> <span class=\"chip-label\">${escapeHtml(text)}</span> <span class=\"chip-count\">${escapeHtml(count)}</span> </button>`).join('')": new Set(["src/app/app/learn-view.js#31"]),
+  "[[s.denominator, L('Mẫu số (câu chấm được)', 'Denominator (scorable)'), 'exam-practice-denominator-count'], [s.total, L('Tổng mục', 'Total items'), 'exam-practice-total-count'], [s.ungradeable, L('Không chấm được', 'Not scorable'), 'exam-practice-ungradeable-count'], [s.answered, L('Đã trả lời', 'Answered'), 'exam-practice-answered-count'], [s.answeredScorable, L('Trả lời câu chấm được', 'Answered scorable'), 'exam-practice-answered-scorable-count'], [s.answeredUngradeable, L('Trả lời câu không chấm được', 'Answered ungradeable'), 'exam-practice-answered-ungradeable-count'], [s.graded, L('Đã chấm phản hồi', 'Graded responses'), 'exam-practice-graded-count'], [s.correct, L('Đúng', 'Correct'), 'exam-practice-correct-count'], [s.partial, L('Đạt một phần', 'Partial'), 'exam-practice-partial-count'], [s.incorrect, L('Sai', 'Incorrect'), 'exam-practice-incorrect-count'], [s.incorrectInferred, L('Sai so với đáp án suy luận', 'Incorrect vs inferred key'), 'exam-practice-incorrect-inferred-count'], [s.provisional, L('Tạm tính', 'Provisional'), 'exam-practice-provisional-count'], [s.unanswered, L('Chưa trả lời (câu chấm được)', 'Unanswered (scorable)'), 'exam-practice-unanswered-count'], [s.unanswerable, L('Không thể trả lời (thiếu ngữ liệu/khóa)', 'Not answerable (no stimulus/key)'), 'exam-practice-unanswerable-count']].map(([v, label, id]) => `<div class=\"exam-practice-summary-card\"><strong id=\"${id}\">${v}</strong><span>${label}</span></div>`).join('')": new Set(["src/app/exam/exam-view.js#39"]),
+  "className": new Set(["src/app/app/shell-view.js#2"]),
+  "count === null ? '' : `<span class=\"nav-count\">${count}</span>`": new Set(["src/app/app/shell-view.js#2"]),
+  "counts[group]": new Set(["src/app/app/learn-view.js#31", "src/app/app/study-config-view.js#3"]),
+  "earned.length ? `<div class=\"summary-badges\"><span>Huy hiệu đã đạt</span><div>${earned.map(badge => `<span class=\"badge ${newBadges.some(item => item.id === badge.id) ? 'badge--new' : ''}\" title=\"${escapeHtml(badge.description)}\">${escapeHtml(badge.label)}</span>`).join('')}</div></div>` : ''": new Set(["src/app/app/learn-view.js#14"]),
+  "examClockBarMarkup(session, L, questions, scorableIds)": new Set(["src/app/exam/exam-view.js#39"]),
+  "examConfidenceBadgeMarkup(key?.confidence, key?.sourceStatus)": new Set(["src/app/exam/exam-view.js#39"]),
+  "examTimerSetupMarkup(L, scorableCount)": new Set(["src/app/exam/exam-view.js#39"]),
+  "exerciseRows ? `<details class=\"summary-breakdown\"><summary>Dạng bài trong phiên</summary><ul>${exerciseRows}</ul></details>` : ''": new Set(["src/app/app/learn-view.js#14"]),
+  "groups": new Set(["src/app/app/study-config-view.js#3"]),
+  "groups.map(group => escapeHtml(STUDY_GROUP_LABELS[group])).join(' · ')": new Set(["src/app/app/learn-view.js#31", "src/app/app/study-config-view.js#4"]),
+  "iconMarkup(iconName)": new Set(["src/app/app/learn-view.js#31", "src/app/app/shell-view.js#2"]),
+  "id": new Set(["src/app/app/shell-view.js#2"]),
+  "interfaceSwitchMarkup(presentation.interface, 'interface')": new Set(["src/app/app/shell-view.js#2"]),
+  "key.confidence || 'LOW'": new Set(["src/app/exam/exam-view.js#39"]),
+  "L('câu chấm được trên đề này (trắc nghiệm, tự luận ngắn, biến đổi câu và nghe qua transcript). ' + (ungradeableCount ? ungradeableCount + ' câu còn lại được miễn tính vào mẫu số điểm khách quan (tự luận mở kèm Rubric 4 tiêu chí tham khảo, thiếu hình/audio gốc hoặc khuyết cấu trúc OCR).' : ''), 'of this paper\\'s items can be scored (choices, short answers, sentence transformations and transcript listening). ' + (ungradeableCount ? ungradeableCount + ' remaining items are formally exempt from the objective score denominator (open-ended essays with advisory 4-criterion rubrics, missing picture/audio or OCR structural defects).' : ''))": new Set(["src/app/exam/exam-view.js#39"]),
+  "L(`Mặc định ${suggested} phút là suy từ ${itemCount} câu chấm được của chính đề này (60 giây/câu), KHÔNG phải thời lượng thi chính thức — kho đề offline không lưu thời lượng đã xác minh. Bạn có thể chỉnh 1–360 phút.`, `The ${suggested}-minute default is derived from this paper's own ${itemCount} scorable items (60 seconds per item); it is NOT an official exam duration — the offline archive stores no verified duration. Adjustable from 1 to 360 minutes.`)": new Set(["src/app/exam/exam-view.js#39"]),
+  "L(`Miễn tính vào mẫu số điểm khách quan · Bảng tự đánh giá tham khảo theo Rubric 4 tiêu chí (${spec.minWords}–${spec.maxWords} từ): Đáp ứng yêu cầu đề (30%) · Bố cục & mạch lạc (25%) · Từ vựng (25%) · Ngữ pháp (20%).`, `Formally exempt from objective score denominator · Advisory 4-criterion self-review rubric (${spec.minWords}–${spec.maxWords} words): Task (30%) · Coherence (25%) · Lexis (25%) · Grammar (20%).`)": new Set(["src/app/exam/exam-view.js#39"]),
+  "L(noteVi, noteEn)": new Set(["src/app/exam/exam-view.js#39"]),
+  "label": new Set(["src/app/app/learn-view.js#8", "src/app/app/phrase-view.js#19", "src/app/app/phrase-view.js#21", "src/app/app/shell-view.js#2"]),
+  "miniStat(phraseStats(live.progress, data.phrases).practiced, 'Cụm đã từng luyện')": new Set(["src/app/app/phrase-view.js#21"]),
+  "missedRows": new Set(["src/app/app/learn-view.js#14"]),
+  "newWords ? `<span>${newWords} từ mới</span>` : ''": new Set(["src/app/app/study-config-view.js#5"]),
+  "option(INTERFACE_MODES.CLASSIC, 'Classic')": new Set(["src/app/app/shell-view.js#2"]),
+  "option(INTERFACE_MODES.MODERN, 'Modern')": new Set(["src/app/app/shell-view.js#2"]),
+  "positions.map(pos => `<option value=\"${escapeHtml(pos)}\">${escapeHtml(pos)}</option>`).join('')": new Set(["src/app/app/search-view.js#16"]),
+  "prefix": new Set(["src/app/app/shell-view.js#2"]),
+  "question.options.map(option => { const selected = question.responseType === 'multiple' ? Array.isArray(response) && response.includes(option.id) : response === option.id; return `<button class=\"exam-practice-option\" data-practice-choice=\"${escapeHtml(option.id)}\" aria-pressed=\"${selected}\" ${submitted ? 'disabled' : ''}><span class=\"exam-practice-option-label\">${escapeHtml(option.label)}.</span><span class=\"exam-question-source\">${escapeHtml(option.text)}</span></button>`; }).join('')": new Set(["src/app/exam/exam-view.js#39"]),
+  "question.sourceLine": new Set(["src/app/exam/exam-view.js#39"]),
+  "rendered.html": new Set(["src/app/exam/exam-view.js#39"]),
+  "renderExamPractice(record, questions, practiceSession, review)": new Set(["src/app/exam/exam-view.js#39"]),
+  "rubricHintMarkup": new Set(["src/app/exam/exam-view.js#39"]),
+  "rubricTable": new Set(["src/app/exam/exam-view.js#39"]),
+  "s.ungradeable > 0 ? `<div class=\"exam-breakdown-strip\" id=\"exam-exemption-breakdown\"><span class=\"exam-confidence-badge exam-confidence-LOW\">${L('Miễn chấm — Tự luận mở', 'Exempt — Open-ended essay')}: ${s.exemptionCategories?.open_ended_writing_or_speaking || 0}</span><span class=\"exam-confidence-badge exam-confidence-LOW\">${L('Miễn chấm — Thiếu hình/audio', 'Exempt — Missing stimulus')}: ${s.exemptionCategories?.missing_stimulus || 0}</span><span class=\"exam-confidence-badge exam-confidence-VERY_LOW\">${L('Miễn chấm — Khuyết cấu trúc OCR', 'Exempt — OCR structural defect')}: ${s.exemptionCategories?.structural_transcription_defect || 0}</span></div>` : ''": new Set(["src/app/exam/exam-view.js#39"]),
+  "scopeChipsMarkup({ id: `${prefix}-scope` })": new Set(["src/app/app/learn-view.js#31", "src/app/app/study-config-view.js#3"]),
+  "summary.dropped ? `<p class=\"summary-note\">${summary.dropped} từ đủ điều kiện không có dạng bài phù hợp nên không vào phiên này.</p>${droppedRows}` : ''": new Set(["src/app/app/learn-view.js#14"]),
+  "types.map(type => `<option value=\"${escapeHtml(type)}\" ${filters.type === type ? 'selected' : ''}>${escapeHtml(phraseTypeLabel(type))}</option>`).join('')": new Set(["src/app/app/phrase-view.js#19"]),
+  "value": new Set(["src/app/app/phrase-view.js#21", "src/app/app/shell-view.js#2"]),
+  "value === 0 ? 'Tự động' : `${value} phút`": new Set(["src/app/app/learn-view.js#31", "src/app/app/study-config-view.js#3"]),
+}));
+
+
 // ------------------------------------------------------------------ reporting
 
 export const SHARED_FILES = ['src/app/app/shell-view.js', 'src/app/app/study-config-view.js'];
@@ -1068,11 +1274,25 @@ export function audit(register = JSON.parse(readFileSync(REGISTER, 'utf8')), sit
         expr,
         kind: verdict.kind,
         why: verdict.why,
-        reviewed: REVIEWED.get(expr) || null,
+        reviewed: reviewedReason(expr, `${site.file}#${entry.id}`),
       });
     }
   });
   return rows;
+}
+
+/**
+ * One predicate for "does this unproven slot carry a written reason", shared by the CLI, the audit
+ * rows and the test. `REVIEWED` entries are reviewed wherever they appear; `EXCEPTIONS` entries are
+ * frozen *per site*, so an expression that shows up somewhere new has no reason until it is reviewed
+ * there too.
+ */
+export function reviewedReason(expr, site) {
+  const reason = REVIEWED.get(expr) || EXCEPTIONS.get(expr) || null;
+  if (!reason || !EXCEPTIONS.has(expr)) return reason;
+  const sites = EXCEPTION_SITES.get(expr);
+  if (!sites || !site || !sites.has(site)) return null;
+  return reason;
 }
 
 /** Rows that neither prove nor carry a written review reason. */

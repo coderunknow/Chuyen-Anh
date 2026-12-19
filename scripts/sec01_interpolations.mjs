@@ -163,6 +163,18 @@ export function interpolationsOf(src, rhs, templateFunctions = []) {
   return [...new Set(out.map(expr => expr.replace(/\s+/g, ' ')))];
 }
 
+// Every line that assigns to the innerHTML sink, in all three forms a contributor can write:
+// `el.innerHTML = …`, the compound `el.innerHTML += …`, and the computed `el['innerHTML'] = …`.
+// A scanner that only knows the first form would let an injection ship without ever entering the
+// register, so this is exported on its own for the negative controls that prove each form is seen.
+const SINK_LINE = /\.innerHTML\s*\+?=(?!=)|\[\s*['"]innerHTML['"]\s*\]\s*\+?=(?!=)/;
+
+export function sinkLines(lines) {
+  const hits = [];
+  lines.forEach((line, index) => { if (SINK_LINE.test(line)) hits.push(index); });
+  return hits;
+}
+
 // Inventory of innerHTML assignments, in the register's order (file order, line order).
 export function inventory() {
   const sites = [];
@@ -171,11 +183,12 @@ export function inventory() {
     const lines = src.split('\n');
     let offset = 0;
     const starts = lines.map(line => { const s = offset; offset += line.length + 1; return s; });
-    lines.forEach((line, index) => {
-      if (!/\.innerHTML\s*=/.test(line)) return;
-      const eq = starts[index] + line.indexOf('=', line.indexOf('innerHTML'));
+    for (const index of sinkLines(lines)) {
+      const line = lines[index];
+      const anchor = line.search(/\.innerHTML\s*\+?=|\[\s*['"]innerHTML['"]\s*\]\s*\+?=/);
+      const eq = starts[index] + line.indexOf('=', anchor);
       sites.push({ file: path.relative(ROOT, file).split(path.sep).join('/'), line: index + 1, src, eq });
-    });
+    }
   }
   return sites;
 }

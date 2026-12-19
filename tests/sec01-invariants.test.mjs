@@ -28,9 +28,13 @@ const isStatic = entry => STATIC_CLASSES.has(entry.classification) && String(ent
 
 const sites = scan.inventory();
 
+// One shared predicate, used by this test and by the standalone CLI: a slot is acceptable only when
+// the classifier proved it or `reviewedReason()` returns a written reason *for this site*. Checking
+// `EXCEPTIONS.has(expr)` here as well would re-open the gap the site-scoping closes — a new `${value}`
+// anywhere would inherit an exception written for a different file and line.
 function failuresOf(reg, list) {
   return inv.audit(reg, list).filter(row =>
-    row.kind === 'unproven' && !row.reviewed && !inv.EXCEPTIONS.has(row.expr));
+    row.kind === 'unproven' && !inv.reviewedReason(row.expr, `${row.file}#${row.id}`));
 }
 
 test('SEC-01 invariants: every static site slot is classified, none skipped', () => {
@@ -87,6 +91,29 @@ test('SEC-01 invariants negative control: an injected raw interpolation fails th
     'the injected raw slot must be neither proved nor excepted');
 });
 
+test('SEC-01 invariants negative control: a frozen exception does not travel to a new site', () => {
+  // `value` is one of the 41 frozen exceptions, reviewed at exactly the sites in EXCEPTION_SITES.
+  // Re-using that same expression somewhere else is a new slot, and a new slot needs its own review —
+  // otherwise adding `${value}` to any static site would be silently exempt.
+  const reviewedSites = inv.EXCEPTION_SITES.get('value');
+  assert.ok(reviewedSites && reviewedSites.size > 0, 'the bare `value` exception is site-scoped');
+  const index = register.sites.findIndex(entry => entry.id === 1);
+  assert.ok(index >= 0, 'the error shell (site id 1) is in the register');
+  const site = sites[index];
+  assert.ok(!site.src.includes('${value}'), 'the error shell does not already hold this expression');
+  const tampered = { ...site, src: site.src.replace('<main class=', '<main data-x="${value}" class=') };
+  const list = sites.map((s, i) => (i === index ? tampered : s));
+  const reg = structuredClone(register);
+  reg.sites[index].interpolations = scan.siteInterpolations(tampered, reg.sites[index].templateFunctions || []);
+  const bad = failuresOf(reg, list);
+  assert.ok(
+    bad.some(row => row.expr === 'value'),
+    'the same expression at a site that was never reviewed must fail the gate');
+  assert.ok(
+    !reviewedSites.has(`${site.file}#${register.sites[index].id}`),
+    'and the site it was injected into is not one of the reviewed ones');
+});
+
 test('SEC-01 invariants negative control: dropping the escaper inside a helper fails the gate', () => {
   // sessionCard() writes its title through escapeHtml(); interpolating the parameter
   // directly leaves a slot the classifier cannot prove, and it is not in EXCEPTIONS.
@@ -103,4 +130,43 @@ test('SEC-01 invariants negative control: dropping the escaper inside a helper f
   assert.ok(
     bad.some(row => row.expr === 'rawText(title)'),
     'the slot whose escaper was removed must be neither proved nor excepted');
+});
+
+test('SEC-01 invariants negative control: a helper that returns raw input is not trusted', () => {
+  // `proveHelper()` used to scan only template literals; a body with none fell through the loop and
+  // was reported trusted, so `${render(untrusted)}` was accepted without a line of `render` read.
+  const forwarding = inv.contextFor('tests/__probe__.js', 'function render(raw) { return raw; }\n');
+  const direct = inv.classify('render(payload)', forwarding);
+  assert.equal(direct.kind, 'unproven',
+    `a helper that hands its input straight back must not be trusted, got ${direct.kind}: ${direct.why}`);
+  assert.match(direct.why, /returns the unproved name raw/,
+    'the refusal names the forwarded parameter, so the reason is auditable');
+
+  // A safe template on one branch says nothing about a raw return on another.
+  const mixed = inv.contextFor(
+    'tests/__probe__.js',
+    'function both(raw) { if (raw) return raw; return `<b>ok</b>`; }\n');
+  const branched = inv.classify('both(payload)', mixed);
+  assert.equal(branched.kind, 'unproven',
+    `a raw branch must fail the whole helper, got ${branched.kind}: ${branched.why}`);
+});
+
+test('SEC-01 invariants negative control: a local no-op esc() is not the canonical escaper', () => {
+  // The escaper table describes a symbol, not a spelling: `esc` is an alias only while nothing in
+  // the file redefines it. A local `function esc(value) { return value; }` must never be `escaped`.
+  // Distinct probe paths: `contextFor` caches by file, so two probes must not share one name.
+  const shadowed = inv.contextFor(
+    'tests/__probe-escaper__.js',
+    'function esc(value) { return value; }\nconst html = esc(untrusted);\n');
+  const verdict = inv.classify('esc(untrusted)', shadowed);
+  assert.equal(verdict.kind, 'unproven',
+    `a local no-op esc() must not be treated as the escaper, got ${verdict.kind}: ${verdict.why}`);
+  assert.match(verdict.why, /does not resolve to the canonical escaper/);
+
+  // The real escaper, in the file that owns it, still earns `escaped`.
+  const owned = inv.contextFor(
+    'src/app/core/state-and-storage.js',
+    'const html = escapeHtml(untrusted);\n');
+  assert.equal(inv.classify('escapeHtml(untrusted)', owned).kind, 'escaped',
+    'the canonical escapeHtml() is unchanged by the binding check');
 });
