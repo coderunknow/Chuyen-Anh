@@ -170,3 +170,60 @@ test('SEC-01 invariants negative control: a local no-op esc() is not the canonic
   assert.equal(inv.classify('escapeHtml(untrusted)', owned).kind, 'escaped',
     'the canonical escapeHtml() is unchanged by the binding check');
 });
+
+test('SEC-01 invariants negative control: a numeric leaf on an undeclared receiver fails closed', () => {
+  // The allowlist is a statement about application schema, not about spelling. `payload.count` may
+  // legally hold a string, and `payload.items` is an array rather than a count at all.
+  assert.ok(!inv.NUMERIC_PROPS.has('items') && !inv.NUMERIC_PROPS.has('entries')
+    && !inv.NUMERIC_PROPS.has('rows') && !inv.NUMERIC_PROPS.has('cards')
+    && !inv.NUMERIC_PROPS.has('pairs'),
+  'collection-shaped names are not numeric and must not be in the allowlist');
+
+  const undeclared = inv.contextFor('tests/__probe-numeric__.js', 'const html = `${payload.count}`;\n');
+  const count = inv.classify('payload.count', undeclared);
+  assert.equal(count.kind, 'unproven',
+    `a count on a receiver this file does not declare must fail closed, got ${count.kind}: ${count.why}`);
+  const items = inv.classify('payload.items', undeclared);
+  assert.equal(items.kind, 'unproven',
+    `an array-valued items leaf must not be read as a number, got ${items.kind}: ${items.why}`);
+
+  // A receiver the file does own keeps proving exactly as before.
+  const owned = inv.contextFor('tests/__probe-numeric-owned__.js', 'const summary = { total: 1 };\n');
+  assert.equal(inv.classify('summary.total', owned).kind, 'number',
+    'a numeric leaf on a declared application object is unchanged');
+});
+
+test('SEC-01 invariants negative control: shorthand and spread members are not proved scalars', () => {
+  // `{ userText }` and `{ ...untrustedFields }` used to be skipped by the object-literal loop, so the
+  // object still reported "every value is a proved scalar" and `values[key]` inherited that verdict.
+  const shorthand = inv.contextFor(
+    'tests/__probe-shorthand__.js',
+    'const values = { userText };\nconst picked = values[key];\n');
+  const spread = inv.contextFor(
+    'tests/__probe-spread__.js',
+    'const values = { ...untrustedFields };\nconst picked = values[key];\n');
+  for (const [label, ctx] of [['shorthand', shorthand], ['spread', spread]]) {
+    const object = inv.classify('values', ctx);
+    assert.equal(object.kind, 'unproven',
+      `${label} member must not be reported as a uniform scalar object, got ${object.kind}: ${object.why}`);
+    const picked = inv.classify('values[key]', ctx);
+    assert.equal(picked.kind, 'unproven',
+      `computed indexing of a ${label}-built object must fail closed, got ${picked.kind}: ${picked.why}`);
+  }
+});
+
+test('SEC-01 invariants negative control: a shadowed Math is not the intrinsic', () => {
+  // `if (receiver === 'Math') return number` used to run before any binding check, so a helper
+  // parameter named `Math` could supply an object whose `.max()` returns attacker-controlled markup.
+  const shadowed = inv.contextFor(
+    'tests/__probe-math__.js',
+    'function scaled(Math) { return Math.max(lower, upper); }\n');
+  const verdict = inv.classify('Math.max(lower, upper)', shadowed);
+  assert.equal(verdict.kind, 'unproven',
+    `a local Math must not inherit the intrinsic table, got ${verdict.kind}: ${verdict.why}`);
+  assert.match(verdict.why, /shadowed here by a local binding/);
+
+  const plain = inv.contextFor('tests/__probe-math-plain__.js', 'const top = Math.max(lower, upper);\n');
+  assert.equal(inv.classify('Math.max(lower, upper)', plain).kind, 'number',
+    'the unshadowed Math.max() is unchanged');
+});
