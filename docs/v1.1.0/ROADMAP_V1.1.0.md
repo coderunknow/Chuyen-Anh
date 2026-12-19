@@ -136,7 +136,7 @@ Every approved feature has one release class:
 - **Optional:** in v1.1.0 scope by owner answer, but the owner may approve shipping v1.1.0 without it. Until approved, it is planned in full.
 - **Post-release:** evidence-dependent work that cannot be justified for v1.1.0; not a v1.1.0 deliverable unless evidence arrives.
 
-DP-19 asks the owner whether Phases E and F block release. The agent's recommendation, with justification, follows. If the owner does not decide, this recommendation applies; no feature is removed from scope.
+**DP-19 is decided (owner, recorded 2026-12-18): Phases A–D are release-blocking, Phase E is release-optional but must still be fully implemented, and Phase F is mandatory-gated.** The table below is that split, not a recommendation; the justification column records why each item sits where the owner put it. Nothing is removed from scope by this decision.
 
 | Work | Class | Justification (value · dependencies · complexity · maintenance · regression risk) |
 |---|---|---|
@@ -238,6 +238,51 @@ Entry: roadmap approved (planning). Exit criteria:
 - NOT DONE: remaining `createApp` decomposition into state, store, UI and application components (ARCH, A4); exam next-question latency and a root-caused long-session memory trend (A3); code-level invariant checks for the 16 static-reasoned `innerHTML` sites (A11; all 32 sinks now have runtime or static-reasoned classification, and 0 are static-not-runtime).
 - Phase A exit is not claimed. Phase B does not start until the NOT DONE items are closed or formally accepted by the owner.
 
+**Phase A status (2026-12-19): PARTIAL — supersedes the 2026-12-05 block above.** Code head `451b561`
+(all 4 workflows green on that SHA; every Chromium/Firefox/WebKit shard and the `accessibility (WCAG 2.2 AA
+gate)` job pass). Every figure below was re-measured from the tree with the command named, not copied forward.
+Full pass: `docs/phase-a/PHASE_A_REPORT.md` §34; row-by-row: `docs/phase-a/PHASE_A_TASK_REGISTER.md`
+(append-only log, 2026-12-19).
+- **Closed since 2026-12-05 — the old "NOT DONE" list:**
+  - *A4 `createApp` decomposition* — **DONE.** `src/app/app/main.js` is now **1,149 lines** (was 2,941),
+    `export async function createApp(root)` at line 34, and it is a composition root. `src/app/modules.json`
+    orders **64** modules; `tests/test_module_graph_is_dag.py` (6 tests) pins the DAG, the removed/kept
+    edges and two negative controls. `KNOWN_CYCLES = frozenset()` — **0 reviewed import cycles** (was 7).
+  - *A11 code-level invariant for the static-reasoned sites* — **DONE, A11.3 and A11.4 both.** Register is
+    **33 `innerHTML` sites + 1 `otherSink`** (was 32), `verificationSummary` = 15 runtime `innerHTML` +
+    **18 static-reasoned** (was 16) + 0 static-not-runtime, `runtimeVerified` 16. `node scripts/sec01_invariants.mjs`
+    exits 0: **339 slots, 280 proved (36 number / 155 literal / 36 escaped / 51 trusted helper / 2 fixed), 59
+    unproven, 41 `EXCEPTIONS` entries with a written reason each, 9 `REVIEWED`, 0 unproven without a reason.**
+    Suites: `tests/sec01-invariants.test.mjs` **13/13** (the original six plus seven),
+    `tests/sec01-static-interpolations.test.mjs` **6/6**, `tests/sec01-html-escaping.test.js` **15/15**.
+  - *A5 storage/rollback/multi-tab* — **DONE.** `tests/storage-fault-matrix.test.mjs` (22),
+    `tests/learner-stores.test.mjs` (25), `tests/browser-a5-two-tab-save.cjs`, `tests/storage-multitab-conflict.test.mjs`.
+  - *A3 exam latency* — measured: dispatch **1.1 ms** next question, first frame **~21–23 ms**
+    (`docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json`, `docs/perf/PERF_BASELINE_PHASE_A.json`, `docs/perf/PERF_TRACE_STARTUP_PHASE_A.json`).
+    Sandbox-only; no low-end device figure.
+  - *A11.4 row* is a separate DONE row from the Phase A exit and does not imply it.
+- **Still open (unchanged, and unchanged by any prose edit):**
+  - **A2.3 BLOCKED — manual keyboard and screen-reader layers have not been run.** No screen reader, display
+    or audio output is available here; a virtual screen reader was explicitly rejected as non-evidence.
+    Owner action: provide AT access.
+  - **A2.4 BLOCKED — no device / no `adb` / no device farm.** No touch or on-device result is claimed.
+    Owner action: provide a device or a farm.
+  - **A1.4 / DEF-04 BLOCKED —** the historical failing Firefox install log lives on an unreachable host
+    and cannot be downloaded from this sandbox. Owner action: supply the log or the run.
+  - **A3 partial remainder —** the 30-minute memory trend and the detached search-shell DOM still have no
+    established cause. Forced-GC probes show navigation and exam returning to baseline; the learn-session
+    workload is untested under forced GC.
+  - **PERF-01** and the manual two-layer verification remain unrun.
+- **Measured gates at `451b561`:** Node CI list **1255 tests / 1250 pass / 5 skipped / 0 fail**; Python
+  **502 OK**; mutation **34/34 killed**; evidence manifest **13 entries, 0 failures, 0 unbound**; readiness
+  `--check` `ok` (Python 507 of 507; Node 1354/5/0 of 1359); `scripts/validate_module_graph.py` →
+  `64 modules, 691 top-level names, no implicit references, 0 reviewed import cycles`.
+- **Phase A exit is still NOT claimed.** §10.2 and §10.3 require the manual WCAG layers and the device
+  evidence that are BLOCKED above. Nothing has been simulated, emulated or substituted for a device or an
+  assistive-technology result. Phase B does not start until those items pass or the owner accepts them
+  explicitly. Tracks that §9 marks independent of Phase A exit (Track 2 = C1/C2/C3/C7, Track 4 = D0,
+  Track 5 = F0, Track 6 = E0) are not blocked by this.
+
 ### Phase B — Web experience, PWA, offline (P0, release-blocking)
 
 Goal: redesign the whole application, prioritising examination workflows and reduced scrolling. Keep Classic and Studio, both redesigned (answer 68).
@@ -261,7 +306,63 @@ Entry: Phase A exit criteria met. Exit criteria:
 Goal: reliable exam practice across the approved exam systems, with honest provenance, without new headwords.
 
 - **C1 Provenance and copyright schema.** Separate properties: provenance (source URL, publisher, year, region, retrieval date, reliability `official` / `repost` / `unknown`), verification status, and copyright/redistribution status (`cleared` / `not-cleared` / `pending` / `unknown`). `reposted` describes provenance only, never permission. `school` is an optional proposal (DP-23), not a required field. Curated answer keys stay SHA-256 bound.
+
+  **C1 status (2026-12-19): schema shipped and gated.** `docs/v1.1.0/exam-provenance.schema.json`
+  (draft 2020-12) + `scripts/validate_exam_provenance.py` (`--write`/`--check`, standard library only)
+  generate and gate `docs/v1.1.0/exam-provenance-registry.json`: **106 records**, one per audited paper,
+  holding `provenance`, `verification` and `copyright` as three separate blocks. Measured today:
+  reliability **official 0 / repost 106 / unknown 0** (the provenance audit has never recorded a
+  `verified-primary` source, so nothing is called official); verification **curated_verified 69 /
+  source_transcription_unverified 31 / incomplete_stimulus 6**, every value re-derived from
+  `data/exam-curated-keys.json`; copyright **unknown 106, `clearableForRedistribution` 0** — status is
+  recorded per paper as §10 requires and **none is assumed cleared**, so the distribution gate still
+  blocks every artifact until rights evidence exists. `school` is absent from all 106 records and is
+  **not** in the required set (DP-26 is a proposal; this row previously cited DP-23, which is the sync
+  conflict-rule decision and is corrected here). `modifications` is `unknown`, never a filler `none`.
+  Curated claims stay SHA-256 bound: a `curated_verified` record is rejected if the key file stops
+  holding a well-formed `promptSha256`/`optionsSha256` for a scorable question. Gate:
+  `tests/test_exam_provenance.py` (31 tests) runs `--check`, pins the validator's enums to the schema
+  file, validates the schema with a real draft 2020-12 implementation, and applies 20 negative controls
+  (fabricated paper, dropped paper, tampered field, forged year, duplicate id, typed summary count,
+  stale input hash, unbacked curated claim, …) each requiring a named failure. **C1 does not make any
+  paper distributable and does not unblock C4/C5 screens**; the next Track 2 items are C2 and C7, which
+  depend only on this schema. Phase A exit is untouched and still unclaimed.
 - **C2 Vocabulary and phrase quality.** CEFR audit of the 1,846 `editorial_estimate` senses (evidence-based changes only, DP-07). Each sense gets a simple English definition and an advanced usage note (answer 65). Vietnamese glosses audited for natural terminology; invented phonetic substitutes removed or flagged (answer 64). No new headwords. Phrase bank: idioms and phrasal verbs first.
+
+  **C2 status (2026-12-19): PARTIAL — audit complete, answer 65 authoring BLOCKED on a
+  source.** `scripts/audit_gloss_phrase.py` (`--write`/`--check`, standard library only)
+  writes `docs/v1.1.0/evidence/c2-gloss-phrase-audit.json`, guarded by
+  `tests/test_gloss_phrase_audit.py` (22 tests). Measured on the shipped payload:
+  **7 checks pass, 0 fail, 3 need human review, 1 blocked.** What passed: every one of
+  the 8,852 headwords carries a non-empty gloss; **no gloss carries invented phonetic
+  notation (0 of 8,852)**, so DP-32's deletion rule has nothing left to remove; all
+  8,928 senses carry a valid CEFR level (A1–C2) and one of the four evidence kinds;
+  and all 1,846 `editorial_estimate` senses are flagged
+  `needsIndependentValidation` (1,846 of 1,846), so no estimate is presented as settled.
+  The phrase bank is inventoried and complete: **53 entries — 24 idioms, 13 phrasal
+  verbs, 9 collocations, 3 phrases, 2 prep phrases, 2 grammar — 0 incomplete**, each
+  with a gloss, a sense, a CEFR level and an evidence kind. For human review, listed and
+  never rewritten: 6 glosses that repeat the headword (`internet`, `modem`, `kiwi`,
+  `sushi`, `pate`, `cocktail` — loanwords where the Vietnamese term is the same word),
+  115 glosses written without diacritics (unmarked Vietnamese and loanwords, which DP-32
+  forbids replacing by invention), and **99 senses flagged for validation that are *not*
+  editorial estimates** (64 `source_supported`, 35 `disputed`) — reported, not cleared,
+  because an estimate is not the only reason to want a second opinion.
+  **The detector matters as much as the result.** The first draft used the Latin
+  Extended range, which contains `ơ`, `ư` and `đ`, and would have flagged **6,854
+  perfectly valid Vietnamese glosses** as phonetic notation and authorised deleting
+  them; the test now feeds that exact corpus back through the detector as a negative
+  control, and a positive control keeps it honest by requiring it to still catch real
+  IPA — which is how `θ`, `ð`, `ŋ` and `æ` were found to sit outside the IPA Extensions
+  block. Widening to include them leaves the corpus result at 0, so the finding is not
+  an artifact of a narrow range. **BLOCKED:** answer 65 / DP-08 asks for a simple
+  definition and an advanced usage note on every sense; **0 of 8,928 senses carry
+  either**. Writing them from nothing would be fabrication and CONTENT_QUALITY_PLAN
+  §11 rule 6 forbids invented glosses, so the check reports `BLOCKED` with the
+  prerequisite named (a source-backed or explicitly editorial authoring pass) instead
+  of being filled in. No gloss was rewritten and no headword added — the payload count
+  is pinned at 8,852 so an addition has to be deliberate. Phase A exit remains
+  unclaimed.
 - **C3 Listening and explanations.** Play audio only where redistribution is permitted; transcript fallback labelled as a substitute. Explanations are either source-backed or editorial; the two are labelled, and unverified AI text is never presented as an official answer.
 - **C4 Exam Engine core.** One engine; declarative profiles (sections, question types, timer policy, scoring policy, exemption rules, provenance requirements). The existing `gradeExamQuestion` path for Chuyên Anh is protected and not rewritten; new profiles sit beside it (answer 59; DP-16). Depends on C1.
 - **C5 Mock composition (three modes).** Random across papers; by skill and difficulty; authentic structure and ratios (answer 60; DP-10). Each mock records its source question IDs, composition parameters, and provenance labels; it is labelled as assembled practice material, never as an official paper. Depends on C4.
@@ -303,6 +404,29 @@ Exit criteria:
 Goal: deeper learning support that the learner controls.
 
 - **E0 Evidence protocol (Track 6).** Offline simulation on existing review data; a labelled study design for any scheduler change. Repository holds no real learner-usage data (DP-24).
+
+  **E0 status (2026-12-19): DONE — protocol written, harness runs, no scheduler change
+  authorised.** `docs/v1.1.0/E0_EVIDENCE_PROTOCOL.md` fixes the question, the primary
+  metric (review cost at equal mastery), the secondary metrics, the design (randomised
+  within-subject two-arm crossover), the hypotheses H1–H3 and the stopping rules
+  *before* any data exists, and states the five conditions E4 would need. The harness is
+  `scripts/evidence_protocol_sim.mjs` → `docs/v1.1.0/evidence/e0-scheduler-simulation.json`,
+  guarded by `tests/e0-evidence-protocol.test.mjs` (18 tests). It drives the **shipped**
+  scheduler (`updateProgress`, `isDue`, `deriveStudiedState` imported from
+  `src/app/domain/scheduler.js`, not copied) over seeded synthetic histories under three
+  forgetting models. Measured: **4/4 controls pass, verdict `SIMULATION_ONLY`,
+  `canLicenseReplacement: false`** — the shipped scheduler dominates a never-graduating
+  policy under every model, a probe carrying a fixed advantage is registered under every
+  model, a replay of the shipped policy reproduces itself exactly, and the daily review
+  cap does not bind, so the run measures the scheduler rather than the cap. The oracle
+  that reads the model's own answer key is reported as an **observation**, not a control:
+  it strictly beats the shipped scheduler under `steep` forgetting, while under
+  `baseline` and `flat` the shipped scheduler already masters the whole deck and an upper
+  bound has no headroom. **Not established, and not establishable here:** that any policy
+  is better for learners — the histories are synthetic, the forgetting model is an
+  assumption rather than an observation, and DP-24 is right that the repository holds no
+  real learner-usage data. The shipped scheduler is unchanged and E4 remains
+  post-release.
 - **E1 Component toggles.** Each gamification and personalisation component individually toggleable. Defaults off unless evidence supports on.
 - **E2 Gamification.** XP, levels, badges, streaks, leagues, and animations, each optional. Rewards follow genuine recall, not answer volume (answer 71). No reward for spamming practice; no daily-streak pressure; XP never shown as a skill level (answer 72). Animation is purposeful and respects reduced motion.
 - **E3 Personalisation signals.** Forgotten words, recurring mistakes, false mastery. Each signal shows its evidence, can be dismissed, and can be disabled (answer 73).
@@ -316,6 +440,22 @@ Exit criteria: each component has an on/off toggle; defaults off; every signal s
 Goal: optional accounts and synchronisation across devices, without making sign-in mandatory (answers 48–54).
 
 - **F0 Data model and conflict prototype (Track 5).** In a test harness, not production. Compare event-level merge (review events, exam attempts) with last-write-wins for preference fields only, under two-device offline scenarios. Output: the per-class rule table in `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7, confirmed or revised by test results.
+
+  **F0 status (2026-12-19): DONE — table CONFIRMED, no revision.** `scripts/sync_conflict_prototype.mjs`
+  (test harness only; a test asserts no file under `src/` and not `index.html` references it) with
+  `tests/sync-conflict-prototype.test.mjs` (14 tests) and verdict artifact
+  `docs/v1.1.0/evidence/f0-conflict-prototype.json`. Measured: **6 two-device offline scenarios, 0 losses
+  under the DP-23 rules, 6 losses under universal last-write-wins** (the control, so no scenario passes
+  because it is too weak to lose), 0 convergence-property failures (commutative, associative, idempotent,
+  earliest-clock event survives). Every DP-23 class has a passing scenario: append-only review events;
+  write-once exam attempts where a differing payload is *reported* and the submitted record survives;
+  favourite tombstones; scheduler state derived by replay; per-field preference LWW; unclassified withheld.
+  The one question DP-23 left open is answered: **a concurrent add and remove on a favourite resolve to
+  add-wins**, while a remove that *saw* the add still removes. Full result table and limitations:
+  `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7.3; DP-23's gate line is marked run. **Not established:** this is a
+  simulation on synthetic histories (DP-24 — the repository holds no real learner-usage data, no server is
+  contacted), it is not a sync engine (F2 still owes idempotent upload, server dedup, a restart-surviving
+  queue and conflict UI), and Phase F's entry gate additionally needs C4's exam-result schema.
 - **F1 Optional accounts.** Sign-in methods chosen from agent research (answer 49E; ACC-02), validated against current Supabase Auth documentation (`(unverified)` until checked). Learning works signed out.
 - **F2 Sync engine.** Per-class rules from F0. Idempotent upload keyed by client-generated IDs; server-side deduplication; a sync queue that survives restarts; conflict UI only where data cannot merge automatically. Covers all meaningful user data (answer 51).
 - **F3 Account controls.** Export all data; delete account and cloud data; sign out of all devices; sync status and history (answer 53).
@@ -543,4 +683,109 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
 - Phase C exit: DEF-02 and EX-08 closed before any Exam Engine release claim; EX-09 gate in place for any scoring change; EX-05 gated by EX-07 rights tiers.
 - Phase D exit: PL-04 update tests pass; PL-06 `.msi` decision recorded; PL-01 measured on the device once DP-04 is supplied.
 - Phase F exit: SY-01 tests pass for every data category (SY-05); SY-02 audit and rollback tested; ACC-01 proves core flows work signed out.
-- Release classification in §7 is unchanged for Phases A–D. DP-19 remains an agent recommendation awaiting owner approval, and does not reduce the scope of sync or external exams.
+- Release classification in §7 is unchanged for Phases A–D. **DP-19 is now the owner's decision** (A–D release-blocking, E release-optional but fully implemented, F mandatory-gated); it does not reduce the scope of sync or external exams.
+
+### 15.10 What changed in this register on the `v1.1.0-beta1` branch (2026-12-15)
+
+- **DEF-02 — closed on this branch.** The exam practice screen runs a real clock. `createExamAttempt`
+  no longer sits unused: `src/app/exam/exam-clock.js` is the single clock model, the practice view is
+  wired to it, and the duplicate `examClockState` that lived in `exam/attempts.js` was removed (the
+  build shares one scope, so one name may be declared once). Evidence: `tests/exam-clock.test.mjs`
+  (14 tests) and `tests/browser-exam-clock.cjs` (21 real-browser checks, registered in
+  `tests/run-browser-suites.sh`).
+- **EX-08 — closed on this branch, with one deliberate limit.** Every option answer 61 asked for is
+  built and tested: countdown, count-up, hidden, adjustable duration, pause/resume, per-section
+  remaining time, automatic submission on expiry (including with the timer hidden). The
+  "authentic duration default" is **derived from the paper** rather than an official figure, because no
+  verified per-paper duration exists in the archive; the UI says so. **DP-37** records that and the
+  other three decisions the wiring forced.
+- **Phase C exit is still not claimed.** These two rows are Phase C items (`C5`), and the exit also
+  requires the EX-09 scoring gate and the EX-05/EX-07 rights tiers. Nothing here claims a Phase C exit.
+- **What this branch still owes the register:** `DEF-04` (the hosted `checks` job fails at the
+  evidence-manifest freshness step with 21 findings and 0 unbound — measured against an older build);
+  `PERF-01` needs re-measurement on this build. *Corrected 2026-12-18:* the third item named a file
+  that does not exist — `tests/browser-pwa-update.cjs` has never existed in this repository
+  (`git log --all` finds no such path). The service-worker update scenario it describes is
+  `tests/browser-pwa.cjs` (in-session worker discovery, the update prompt, decline leaving the worker
+  waiting), which is registered in both suite lists of `tests/run-browser-suites.sh` and therefore runs
+  in the hosted browser matrix. See §15.12.
+
+### 15.11 What changed in this register on the `v1.1.0-beta1` branch (2026-12-16)
+
+- **PERF-01 — advanced, not closed.** The shipped single file dropped from **15,416,621 to 13,716,266
+  bytes (−11.0 %)** by interning the repeated answer-key prose inside `#exam-data`
+  (10,849,195 → 9,146,634 bytes, −15.7 %, over a 3,634-entry string table). The change is provably
+  lossless against the build it replaces — same 106 records, same 6,708 answer-key entries, same
+  `contentSha256` list, so no `paperKey`, history entry or recorded score moves — and a damaged
+  envelope is refused rather than guessed. **DP-38** records the scope decisions, including what was
+  deliberately left uncompressed and why two decoders exist.
+  The bound artifacts were re-run on this build and `docs/evidence/MANIFEST.json` re-bound from those
+  runs — **0 findings, 0 unbound** — including the 30-minute exam soak (2,045 cycles, 0 action failures,
+  heap slope −0.01 MB/min) and the mutation matrix (34/34 killed). Measured on the alternating A/B, not
+  across sessions: page boot **−9.3 %** (184.99 → 167.78 ms median, non-overlapping intervals), exam-open
+  loader path **−0.42 %** (within noise, so the new decode step costs nothing resolvable), node module
+  parse **0 %**. `PERF-01` is still **not** closed: every one of those numbers is desktop Chromium in a
+  2-core sandbox, and the roadmap's PERF-01 acceptance needs a real low-end Android run, which has not
+  happened on any build.
+- **Register hygiene, from the same round.** `tests/exam-archive-interning.test.mjs` (9 tests) joined the
+  Node suite list in both workflows, and `audit/v100/FINAL_READINESS_CHECKLIST.md` plus the changelog
+  figures were regenerated by `scripts/readiness_counts.py --write` rather than typed.
+- **DEF-04 — closed on this branch by the re-bound manifest.** The `checks` job's blocking freshness step
+  reported 22 findings across 12 artifacts at `8f77eeb`; after every generator was re-run against the
+  current build, `scripts/evidence_manifest.py --check` reports **0 findings, 0 unbound** and the bindings
+  in `docs/evidence/MANIFEST.json` were rewritten from those runs (12 entries). The hosted confirmation is
+  the run of the commit that carries this text.
+- **What this branch still owes the register:** `DEF-04` is green for the `checks` job (manifest at 0
+  findings on `5c04681`) but **not** for the browser matrix: `browser (firefox shard 5)` failed that run
+  in `tests/browser-exam-clock.cjs`'s axe phase with `color-contrast (4)` on three timed-view selectors,
+  while chromium and webkit passed the same suite on the same ref, and the identical annotation
+  reproduced on the following docs-only run — stable per engine, not a flake. **Now closed, and the cause
+  was the harness:** the phase audited the view during its `opacity: 0 → 1` entrance animation
+  (`app.css:1373`), and pausing those animations at their midpoint reproduces the same four nodes with the
+  same ratios (3.89 / 3.91 / 3.89 / 3.89) in chromium. The audit waits for the fade to settle and asserts
+  it did; no axe rule was demoted, no selector excluded, no colour changed. See `AGENTS_LOG.md` item 18.
+  Phase A and Phase C exits are not claimed (PERF-01 in particular has no device run);
+  `DEPLOY_HOLD` still names `v1.0.0`. The `browser-pwa-update.cjs` sentence that used to sit here named a
+  file that does not exist; corrected in §15.12.
+
+### 15.12 What changed in this register on the `v1.1.0-beta1` branch (2026-12-18)
+
+- **The review ledger is closed.** `docs/v1.1.0/REVIEW_FINDINGS_LEDGER.md` re-fetched all 76 PR #120
+  review threads (every inline comment, reply and review body) and deduplicated them to **42 finding
+  rows**. Every row is now `FIXED-VERIFIED` (40), `ACCEPTED LIMIT` (1 — `T38`, a speaker inside a
+  match-board button would be a nested interactive control) or `folded` (1 — `T45b`, superseded).
+  **Zero rows are `OPEN`.** Each fixed row records the test that fails without the fix, and the claims
+  that had been made in replies were checked against the tree rather than taken on trust.
+- **A1 / CI reliability — the apt-lock investigation is closed by evidence, not by reruns.** The three
+  install steps that ran `sudo fuser` (which is not installed in the Ubuntu image, so the probe always
+  "succeeded" by never finding the lock) now use `fuser` itself with 18 probes × 5 s, the browser install
+  wait is 7 minutes and the remeasure install 13, both inside their job timeouts, and
+  `tests/test_ci_workflow_integrity.py` (58 tests) pins the privileged probe, the install-inside-job
+  bound and the job timeout. `remeasure-evidence.yml` also gained `actions: write`, a `rebind` step that
+  reports `pushed=true`, and a `workflow_dispatch` of `ci.yml` on the commit it just pushed — so a green
+  re-measure now starts the checks on its own new head instead of leaving the next run to be triggered by
+  hand. That path is no longer theoretical: run `50255247593` ("Static checks" on `0e135e9`, dispatched
+  by the re-measure of `cfefdc8`) completed **successfully**.
+- **Correctness findings closed with regression tests.** `T72` — exam section deadlines are counted
+  cumulatively and the view passes `scorableIds` through (`tests/exam-clock.test.mjs`, 21 tests).
+  `T73`/`T36` — term highlighting now splits the query and caches its patterns so reordered terms still
+  match, and fuzzy rows are labelled rather than marked (`tests/search-view.test.mjs`, 19 tests).
+  `T46` — `validate_release_channels.gh_json()` shares the `raw_decode` loop with the release gate, so a
+  paginated release list is read instead of raising "Extra data" (`tests/test_validate_release_channels.py`,
+  22 tests). `T50` — the pull-request step derives the root identity from the deployed build's own
+  `LATEST_STABLE_VERSION`, fetched at the deployed SHA, not from the checkout and not from release state,
+  and fails closed when a prerelease's declared stable is unpublished (`tests/test_pages_smoke.py`,
+  `tests/test_app_release_gate.py`). `T12`, `T35`, `T23` — the hostile-progress loop passes its own payload,
+  the browser suite registers its server closer before the navigation that can fail (with an order test),
+  and PRIVACY's Vietnamese no longer claims a voice *name* is stored.
+- **SEC-01 register regenerated** from the current sources: 33 classified sites, `tests/sec01-static-interpolations.test.mjs` 5/5.
+- **Readiness counts are measured, not typed.** `scripts/readiness_counts.py --write` re-ran the whole
+  universe against this head and both generated blocks are green: Python **502 declared / 502 pass**,
+  Node **1323 declared / 1318 pass / 5 skipped / 0 fail**, archive **5/5**, and the hand-ticked
+  "Dual release/deploy gates" row re-measured at **137**.
+- **What this branch still owes the register:** the evidence manifest must be re-bound against this head
+  (the re-measure was in flight when this section was written); `PERF-01` has no low-end Android run and
+  stays **BLOCKED** — `adb` is not installed in this sandbox, so no device claim is made; the manual
+  keyboard and screen-reader layers of B4 are **not run**, so no WCAG 2.2 AA conformance is claimed
+  (the axe gate is one of three layers); **Phase A and Phase C exits are still not claimed**;
+  `DEPLOY_HOLD` still names `v1.0.0`.

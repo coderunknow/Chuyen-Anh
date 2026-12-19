@@ -17,8 +17,26 @@ set -u
 cd /home/user/Chuyen-Anh || exit 1
 export BROWSER_EXECUTABLE=/tmp/chromium
 export LD_LIBRARY_PATH=/tmp/al2023/lib
-BASELINE_HTML=/home/user/index.html.baseline-dde95a9
-BASELINE_TREE=/tmp/baseline-dde95a9
+BASELINE_HTML=${BASELINE_HTML:-/home/user/index.html.baseline-dde95a9}
+BASELINE_TREE=${BASELINE_TREE:-/tmp/baseline-dde95a9}
+# Preflight, added after this round: the frozen baseline this script names is not guaranteed to exist.
+# A fresh sandbox persists only files under the repository root, `dde95a9` is outside a shallow clone, and
+# the v1.0.0 release asset is served from a host the sandbox cannot reach. Measuring against a missing
+# baseline is worse than not measuring: the A/B scripts would compare against an empty or stale file and
+# write an artifact that looks like a result. So refuse, and say what to use instead — the hosted re-measure
+# job (`--mode=HEAD^1` by default) compares against the previous commit for exactly this reason, and an
+# A/B against HEAD^1 answers "did this change regress anything", which is the question a round asks.
+if [ ! -s "$BASELINE_HTML" ]; then
+  echo "final-evidence-pass: no baseline build at $BASELINE_HTML" >&2
+  echo "  either provide one (BASELINE_HTML=/path/to/index.html), or measure against the previous commit:" >&2
+  echo "  git show HEAD^1:index.html > /tmp/base-index.html && BASELINE_HTML=/tmp/base-index.html" >&2
+  echo "  Record which baseline was used: the numbers are only comparable to others measured the same way." >&2
+  exit 1
+fi
+if [ ! -d "$BASELINE_TREE" ]; then
+  echo "final-evidence-pass: no baseline source tree at $BASELINE_TREE (needed by perf_ab_redraw_path.mjs)" >&2
+  exit 1
+fi
 STATUS=/tmp/logs/final3.status
 mkdir -p /tmp/logs
 : > "$STATUS"

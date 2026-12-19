@@ -380,3 +380,33 @@ test('the baseline is not shared between two storages (an importer staging objec
   // judged by the first tab's writes.
   assert.equal(second.stores.persist(), true);
 });
+
+// PR #120, T33/T42: `sanitizePrefs` would silently coerce a present-but-invalid `speechAccent`
+// to `en-GB`, so a corrupt backup reported a successful restore while quietly changing the
+// learner's chosen voice. `channel` was already refused for exactly that reason; the accent has
+// to be refused too. An ABSENT accent is still fine — files written before v1.1.0 name none.
+test('a backup naming a speech accent this app does not offer is refused, not coerced (T33/T42)', async () => {
+  const { validateImportPayload } = await import(pathToFileURL(path.join(APP, 'storage', 'learner-data.js')).href);
+  const base = () => ({
+    app: 'chuyen-anh-flashcard', version: 1,
+    progress: { w1: { state: 'learning', correctCount: 2, wrongCount: 1, streak: 0, interval: 1,
+      ease: 2.5, difficulty: 0.5, lastReviewed: 1700000000000, nextReview: 1700000000000 } },
+    favorites: [], history: [], streak: { current: 0, longest: 0, lastDate: null },
+    prefs: {}
+  });
+  // A control: the same file with a real accent imports.
+  const good = base();
+  good.prefs = { speechAccent: 'en-US' };
+  assert.deepEqual(validateImportPayload(good).prefs.speechAccent, 'en-US', 'a genuine accent is kept');
+  // An accent outside the offer list is a corrupt file, not a default.
+  const bad = base();
+  bad.prefs = { speechAccent: 'en-GB-silenced' };
+  assert.throws(() => validateImportPayload(bad), /Cài đặt chứa giá trị không hợp lệ/,
+    'the restore fails instead of quietly re-picking the voice');
+  // Absent stays legal: a pre-v1.1.0 file names no accent and must still import.
+  const absent = base();
+  absent.prefs = { sessionSize: 20 };
+  const restored = validateImportPayload(absent);
+  assert.equal(restored.prefs.speechAccent, 'en-GB',
+    'a file written before the accent existed still restores, falling back to the shipped default');
+});

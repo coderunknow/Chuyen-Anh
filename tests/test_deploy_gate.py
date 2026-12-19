@@ -179,10 +179,27 @@ class HoldMarkerLifecycleTests(unittest.TestCase):
         live = re.search(r"APP_VERSION = '([^']+)'", html)
         self.assertIsNotNone(live, 'the shipped file declares its version')
         version = live.group(1)
-        self.assertEqual(version, 'v1.0.0',
-                         'the shipped build carries the released identity v1.0.0')
-        self.assertEqual(hold, version,
-                         'once the stable release is published the marker names it')
+        # Derived, never typed: the page must carry the identity the sources declare,
+        # so a forgotten `scripts/build_app.py` run fails here instead of a literal
+        # needing an edit at release time (tests/helpers/release_version.cjs).
+        declared = re.search(r"^export const APP_VERSION = '([^']+)';$",
+                             (ROOT / 'src' / 'app' / 'core' / 'constants.js').read_text(encoding='utf-8'),
+                             re.MULTILINE)
+        self.assertIsNotNone(declared, 'src/app/core/constants.js declares APP_VERSION')
+        self.assertEqual(declared.group(1), version,
+                         'the shipped page must carry the identity the sources declare')
+        if '-' in version:
+            # A prerelease identity is never tagged, released or deployed (DP-30), so
+            # a marker naming it could never be satisfied: Pages would stay held until
+            # someone edited DEPLOY_HOLD under pressure. The marker stays pinned to the
+            # last published stable release while a dev build is what the tree carries.
+            self.assertRegex(hold, r'^v\d+\.\d+\.\d+$',
+                             'while the build is a prerelease the marker must name a stable release')
+            self.assertNotEqual(hold, version,
+                                'a prerelease build must not be the release the deploy gate waits for')
+        else:
+            self.assertEqual(hold, version,
+                             'once the stable release is published the marker names it')
         # The hold must be openable exactly in the channel its tag names, and
         # must not be openable in the other one.
         mod = load_module()
@@ -219,11 +236,15 @@ class DeployWorkflowContractTests(unittest.TestCase):
         self.assertIn('ref: main', text[checkout:checkout + 180],
                       'release-triggered dispatches must deploy main, not an older tag ref')
         self.assertIn("if: steps.gate.outputs.deploy == 'true'", text)
-        for step in ('Stage web app and PWA assets', 'Configure Pages', 'Upload Pages artifact', 'Deploy'):
+        for step in ('Stage the Pages site for the release channels', 'Configure Pages',
+                     'Upload Pages artifact', 'Deploy'):
             marker = f'- name: {step}'
             index = text.index(marker)
-            self.assertIn("if: steps.gate.outputs.deploy == 'true'", text[index:index + 200],
+            self.assertIn("if: steps.gate.outputs.deploy == 'true'", text[index:index + 400],
                           f'the "{step}" step must be gated')
+            # The preview channel may publish only under the same hold gate, never beside it.
+            self.assertIn("steps.app_release.outputs.preview == 'true'", text[index:index + 400],
+                          f'the "{step}" step must also honour the preview authorisation')
         self.assertIn('force_deploy', text)
         self.assertNotIn('types: [published]', text,
                          'release tags must dispatch the deploy workflow on main through a separate workflow')
@@ -231,15 +252,43 @@ class DeployWorkflowContractTests(unittest.TestCase):
         self.assertIn('DEPLOY_HOLD', text)
         self.assertIn('scripts/deploy_gate.py', text)
         # Tests run before the gate can skip publishing, so a held merge still verifies content.
-        self.assertLess(text.index('Run Python unit tests'), text.index('Stage web app and PWA assets'))
+        self.assertLess(text.index('Run Python unit tests'), text.index('Stage the Pages site for the release channels'))
 
     def test_pages_artifact_contains_the_complete_pwa_support_set(self):
         text = (ROOT / '.github' / 'workflows' / 'deploy.yml').read_text(encoding='utf-8')
-        stage = text.split('- name: Stage web app and PWA assets', 1)[1].split('- name: Configure Pages', 1)[0]
+        stage = text.split('- name: Stage the Pages site for the release channels', 1)[1].split('- name: Configure Pages', 1)[0]
+        # The file list itself moved into scripts/stage_pages_site.py (it needs byte-level verification
+        # against the stable tag), so the workflow contract is: the tested script runs in both modes,
+        # and the step still counts the staged files independently.
+        self.assertIn('scripts/stage_pages_site.py --site _site --mode app', stage)
+        self.assertIn('--mode preview', stage)
+        # The preview branch no longer asserts a total of 8. That number was this build's file set
+        # multiplied by two — the same category of mistake as a checklist numerator copied from a
+        # declaration — and the published stable it has to re-stage is `v1.0.0`, tagged 2026-11-30
+        # without manifest.webmanifest, service-worker.js or assets/pwa-icon.svg (verified with
+        # `git cat-file -e v1.0.0:service-worker.js`: absent). The root's count is therefore a property
+        # of that release, not of this build. What stays asserted independently of the script is the
+        # part that IS a property of this build: four files under /preview/, and a non-empty root.
+        self.assertIn('-ne 4', stage, 'the single-build site must still stage exactly four files')
+        self.assertIn('find _site/preview -type f', stage,
+                      'a preview publish must stage exactly this build\'s runtime files under /preview/')
+        self.assertIn('find _site -maxdepth 1 -type f', stage,
+                      'the root must hold the published stable application, whatever else that release shipped')
+        self.assertIn('find _site -type f', stage, 'staging fails if a runtime file is missing or added silently')
+        listing = (ROOT / 'scripts' / 'stage_pages_site.py').read_text(encoding='utf-8')
         for required in ('index.html', 'manifest.webmanifest', 'service-worker.js', 'assets/pwa-icon.svg'):
-            self.assertIn(required, stage, f'the Pages artifact includes {required}')
-        self.assertIn('"$(find _site -type f | wc -l)" -eq 4', stage,
-                      'staging fails if a PWA runtime file is missing or unexpected output is added')
+            self.assertIn(required, listing, f'the Pages artifact includes {required}')
+
+    def test_the_release_channel_check_can_ask_github_what_is_published(self):
+        # `--against-github` is the half that catches a constant claiming a stable that was never
+        # published. It is a `gh api` query, so the step needs the runtime token exported: without it
+        # the query returns nothing and the step reports "no published stable release", which sends
+        # the reader to the release process instead of to the workflow.
+        text = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')
+        step = text.split('- name: Verify the declared release channels', 1)[1].split('- name: ', 1)[0]
+        self.assertIn('GH_TOKEN: ${{ github.token }}', step)
+        self.assertIn('GITHUB_REPOSITORY: ${{ github.repository }}', step)
+        self.assertIn('scripts/validate_release_channels.py --against-github', step)
 
     def test_static_checks_cover_the_release_and_gate_scripts(self):
         text = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')
@@ -437,6 +486,85 @@ class WorkflowTimeoutAndHoldPathsContractTests(unittest.TestCase):
         step = text[start:start + 400]
         self.assertIn('GH_TOKEN', step,
                       'the release lookup must run authenticated or it degrades to constant failures')
+
+    @staticmethod
+    def run_steps(text: str) -> list[dict]:
+        """Each `- run:` step in a workflow: its name, its shell body, and its whole block.
+
+        The body is what matters. Comments and `env:` lines mention `gh` all the time; the step that
+        invokes it — directly or through a script that does — is the one that needs a credential.
+        """
+        steps = []
+        starts = [match.start() for match in re.finditer(r"^      - (?:name|uses|run):", text, re.M)]
+        for index, start in enumerate(starts):
+            block = text[start:starts[index + 1]] if index + 1 < len(starts) else text[start:]
+            name = re.search(r"^      - name:\s*(.+)$", block, re.M)
+            # Two spellings of a step body exist in this repository, and a parser that only reads the
+            # block form misses every single-line one — which is how the two gate steps in deploy.yml
+            # (`run: python3 scripts/deploy_gate.py`) sat outside the guard that is supposed to catch
+            # exactly that class of omission.
+            block_run = re.search(r"^        run:\s*[|>]?-?\s*$", block, re.M)
+            if block_run:
+                body_lines = []
+                for line in block[block_run.end():].splitlines():
+                    if re.match(r"^        \S", line):
+                        break
+                    body_lines.append(line)
+                body = "\n".join(body_lines)
+            else:
+                inline = re.search(r"^        run:\s*(\S.*)$", block, re.M)
+                if not inline:
+                    continue
+                body = inline.group(1)
+            steps.append({"name": (name.group(1).strip().strip('"\'') if name else "?"),
+                          "body": body, "block": block})
+        return steps
+
+    @staticmethod
+    def gh_calling_scripts() -> set[str]:
+        """Scripts that shell out to the GitHub CLI, found by reading them rather than by a list.
+
+        A hard-coded list would go stale the moment a new script starts calling `gh api` — which is
+        exactly how `stage_pages_site.py` reached a `gh`-calling step with no token: the workflows name
+        the script, and nothing connected the script's needs to the step's environment.
+        """
+        names = set()
+        for script in (ROOT / "scripts").glob("*.py"):
+            text = script.read_text(encoding="utf-8")
+            if re.search(r"['\"]gh['\"]\s*,\s*['\"]api|\bgh\s+api", text):
+                names.add(script.name)
+        return names
+
+    def test_every_step_that_reaches_github_maps_a_token(self) -> None:
+        """Every workflow step that runs `gh`, directly or through one of these scripts, must map
+        GH_TOKEN. This is the general form of `test_gate_step_keeps_its_gh_token`, which covered one
+        step while two others were unauthenticated and invisible: the Pages staging step sits behind
+        DEPLOY_HOLD so it never runs in CI, and the served-version lookup is `skipped` on every
+        pull_request run (measured on hosted run 49983299562, steps 3, 4, 5 and 7 all skipped).
+
+        Premise measured on this box: with GH_TOKEN, GITHUB_TOKEN and the gh configuration all removed,
+        `gh api user` answers "please run: gh auth login". Actions does not place the token in a step
+        environment by itself, which is why these workflows map it by hand everywhere else.
+        """
+        scripts = self.gh_calling_scripts()
+        self.assertGreaterEqual(len(scripts), 4,
+                                f"the script scan should find the gh callers; found {sorted(scripts)}")
+        checked = 0
+        for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            text = workflow.read_text(encoding="utf-8")
+            for step in self.run_steps(text):
+                direct = re.search(r"(?m)^\s*[^#\n]*\bgh\s+\w", step["body"])
+                via_script = next((name for name in sorted(scripts) if name in step["body"]), None)
+                if not direct and not via_script:
+                    continue
+                checked += 1
+                self.assertIn("GH_TOKEN", step["block"],
+                              f"{workflow.name}: step {step['name']!r} reaches GitHub"
+                              + (f" through {via_script}" if via_script and not direct else "")
+                              + " without mapping GH_TOKEN")
+        self.assertGreaterEqual(checked, 8,
+                                "this guard must keep finding the steps that reach GitHub; a parser "
+                                f"or scan that returns too few silently deletes the rule (found {checked})")
 
     def test_all_workflows_pin_immutable_node24_action_shas_and_three_browser_matrix(self):
         workflow_dir = ROOT / '.github' / 'workflows'

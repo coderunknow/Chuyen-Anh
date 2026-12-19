@@ -247,7 +247,7 @@ Status values: DONE (implemented and verified), PARTIAL (some verified, some not
 | **A7 / DEF-01** import rejects valid backups | DONE | Stale ID with an invalid state is accepted and counted (`skippedUnknownIds`); a malformed entry inside the current deck is still rejected (fail-closed). Pinned in `tests/critical-path-invariants.test.js`. |
 | **A9 / DEF-05** readiness counts generated | DONE | The checklist's Python row states the collected `discover` total (360) and its PASS total is assembled from the measured run plus the checklist-reading tests, which `--check` runs against the file. The Node row is generated under CI conditions (`CI=true`, pinned `yaml@2.9.1`), where workflow-injection-scan runs 22 tests. The gate runs in the `checks` job and passed on `1ce61f8` (run `47342462759`). Status history: marked DONE at `df82e6d`, but the Python row was then typed by hand outside the generated block. The generator first ran in CI on `4b0fa19` and `0f5e8d6` (runs `47338212253`, `47339789452`), which failed on the archive dependencies and the injection parser; both are fixed and the head above is the first green run of this gate. |
 | **A10 / DEF-04** CI browser cancel and Firefox shard failures | **BLOCKED** | The historical root cause (`662362c` WebKit cancel; `d564141` Firefox shard 4) is **not established**. Separately, a reproducible Firefox part 5 failure on `e6b6de4`–`8d89c78` was **found and fixed** in this pass (§12.2). That fix does not explain the historical failures. |
-| **A11 / SEC-01** innerHTML audit | PARTIAL | Of 32 sinks (31 `innerHTML` + 1 `outerHTML`; register `docs/phase-a/sec01-innerhtml-register.json`, enforced by `tests/sec01-html-escaping.test.js`, 14/14): **16 runtime-verified** with a real-browser hostile-input suite and a negative control for each path: sinks 7, 10, 12, 24 (`browser-sec01-learn-hostile.cjs`); sink 11 (`browser-sec01-ambiguous-hostile.cjs`); sinks 13 (match feedback, `browser-sec01-match-hostile.cjs`), 15 (dashboard history rows, `browser-sec01-dashboard-hostile.cjs`), 22 and 23 (phrase search and practice, `browser-sec01-phrase-hostile.cjs`), 26 (exam load error, `browser-sec01-exam-error-hostile.cjs`), and the learner-typed exam response. **16 static-reasoned**: constant, numeric, or fixed-copy markup with no learner or stored text in it. These are justified by reading; the code-level checks that would prove each invariant are not yet written. **0 static-not-runtime.** Negative controls disable `escapeHtml` for the whole served page (and, for sinks 15 and 26, the sanitizer or id guard on that path); they show the harness detects unescaped output on each path, not one sink in isolation. The new suites (13, 15, 22, 23, 26) passed Chromium locally and passed in hosted run `47483269147` on Chromium, Firefox and WebKit (Part 5); the hosted pass does not replace a logged per-engine result. |
+| **A11 / SEC-01** innerHTML audit | PARTIAL | Of 32 sinks (31 `innerHTML` + 1 `outerHTML`; register `docs/phase-a/sec01-innerhtml-register.json`, enforced by `tests/sec01-html-escaping.test.js`, 14/14): **16 runtime-verified** with a real-browser hostile-input suite and a negative control for each path: sinks 7, 10, 12, 24 (`browser-sec01-learn-hostile.cjs`); sink 11 (`browser-sec01-ambiguous-hostile.cjs`); sinks 13 (match feedback, `browser-sec01-match-hostile.cjs`), 15 (dashboard history rows, `browser-sec01-dashboard-hostile.cjs`), 22 and 23 (phrase search and practice, `browser-sec01-phrase-hostile.cjs`), 26 (exam load error, `browser-sec01-exam-error-hostile.cjs`), and the learner-typed exam response. **16 static-reasoned**: constant, numeric, or fixed-copy markup with no learner or stored text in it. The code-level invariant for those sites is now written: `scripts/sec01_invariants.mjs` re-reads the shipped source, expands each static site's recorded list to its 339 outermost `${…}` slots and proves each one from the code (literal, number, escaped, `translateUiText`, or a helper proved recursively from its own body with this call's arguments bound). **280 of 339 slots are proved** (36 number, 155 literal, 36 escaped, 51 trusted helper, 2 fixed copy); **41 slots (59 rows) are frozen in `EXCEPTIONS`** with the reason the classifier could not prove them — mostly parameters whose callers are not all visible and runtime object handles such as `data.vocabulary`, `previousPaper` and `rendered.html`. `tests/sec01-invariants.test.mjs` (6 tests) fails when a slot is neither proved nor excepted, when an excepted slot disappears from the source, or when the list grows past 45 entries, and its two negative controls inject a raw `${entry.word}` and remove an escaper from `sessionCard()`. Writing it also fixed a real hang in `scripts/sec01_interpolations.mjs`: the string scanner had no end bound, so a regex literal containing a quote (`replace(/[&<>"']/g, …)` in `escapeHtml`) spun forever. **0 static-not-runtime.** Negative controls disable `escapeHtml` for the whole served page (and, for sinks 15 and 26, the sanitizer or id guard on that path); they show the harness detects unescaped output on each path, not one sink in isolation. The new suites (13, 15, 22, 23, 26) passed Chromium locally and passed in hosted run `47483269147` on Chromium, Firefox and WebKit (Part 5); the hosted pass does not replace a logged per-engine result. |
 | **PERF-01** startup decomposition and optimisation | PARTIAL | Trace-level decomposition done; one confirmed bottleneck reduced (§12.2). Exam latency measured with real input. Long-session memory **open** (detached search-shell DOM, no established cause). |
 | **ARCH / modularisation** | PARTIAL | 28 ES modules and a deterministic build. Module graph validated (`scripts/validate_module_graph.py`): 7 import cycles are reviewed and allowlisted, and a new cycle fails the build. `createApp` remains one closure of 2,940 lines. |
 | **Build pipeline** | PARTIAL | Compact data embedding (`scripts/build_app.py`); `--check` and module checks pass; the build refuses a graph that fails validation (negative controls in `scripts/graph_checks/`, run by `ci.yml` and `deploy.yml`). Stale-output detection is `--check` only; wiring the full stale-output check into a separate CI step is **NOT DONE**. |
@@ -1733,3 +1733,75 @@ Three earlier attempts at these numbers were discarded rather than reported: two
 running (load from the same 2-vCPU sandbox), and one silently produced a Node-only artifact after a missing
 `playwright-core` made the browser series skip. Every artifact above was read back and checked for the
 browser series and for sha256 `cd259fef19f4…` before it was believed.
+
+## 34. Reconciliation of this report against the tree at `451b561` (2026-12-19)
+
+This section supersedes the **status** statements in §12 and §13 that no longer match the tree. Those
+earlier passages are left untouched on purpose: they record what was true at head `1ce61f8`, and
+rewriting history would destroy the audit trail this report exists to provide. Everything asserted below
+was re-measured on the working tree at `451b561` with the command printed beside it — nothing is copied
+from this document or from its predecessors.
+
+### 34.1 Statements superseded
+
+| Claim being superseded | Where it appears | What the tree says at `451b561` | Measured by |
+|---|---|---|---|
+| "`createApp` decomposition is partial (2,941 lines)" | §12 verdict paragraph | `src/app/app/main.js` is **1,149 lines**; `export async function createApp(root)` sits at line 34 and is a composition root, not a closure of app logic | `wc -l src/app/app/main.js`; `grep -n 'export async function createApp' src/app/app/main.js` |
+| A4 "PARTIAL"; `createApp` reduced 3,472 → **2,941 lines**; "state, store, UI and application components **NOT DONE**" | §12 status table, A4 row | **A4 is DONE.** `src/app/modules.json` orders **64** modules; `tests/test_module_graph_is_dag.py` (6 tests) pins the DAG, the removed/kept edges and two negative controls | `python3 -m unittest tests.test_module_graph_is_dag` → `Ran 6 tests … OK` |
+| "`createApp` remains one closure of 2,940 lines"; "7 import cycles are reviewed and allowlisted" | §12 status table, ARCH row | **0 reviewed import cycles.** `KNOWN_CYCLES = frozenset()` | `python3 scripts/validate_module_graph.py` → `module graph ok: 64 modules, 691 top-level names, no implicit references, 0 reviewed import cycles` |
+| "`src/app/app/main.js` is 2,941 lines, still one closure … Not done; the architecture claim is not satisfied" | §12.4 | superseded by the two rows above | as above |
+| "SEC-01 static-reasoned sinks **(16)**: no new code-level invariants were written" | §13.4 | **18** static-reasoned sites, and the code-level invariant for every one of their 339 slots is now written and enforced | `sec01-innerhtml-register.json` `verificationSummary.staticReasoned = 18`; `node scripts/sec01_invariants.mjs` → exit 0, `unproven without a written reason: 0` |
+| "Of **32** sinks (31 `innerHTML` + 1 `outerHTML`)"; "`tests/sec01-invariants.test.mjs` (**6 tests**)" | §12 status table, A11 row | **33** `innerHTML` sites + 1 other sink; `sec01-invariants.test.mjs` **13** tests, `sec01-static-interpolations.test.mjs` **6** (19 across the pair), `sec01-html-escaping.test.js` **15** | `grep -c "^test(" tests/sec01-*`; `node --test` on the three files |
+| A4 "not started" | §13.4 | see the A4 row of §34.1 — DONE | as above |
+
+### 34.2 Statements re-measured and confirmed unchanged
+
+These were the numbers most likely to have drifted while the review threads were being answered. They did not:
+
+- **SEC-01 register, unchanged byte-for-byte:** 33 sites = **15 runtime `innerHTML` + 18 static-reasoned + 0 static-not-runtime**, plus 1 `otherSink` (`current.outerHTML`) → `runtimeVerified` **16**.
+- **`node scripts/sec01_invariants.mjs`** → exit 0: 339 outermost slots, **280 proved** (36 number / 155 literal / 36 escaped / 51 trusted helper / 2 fixed copy), **59 unproven**, **41 `EXCEPTIONS`** entries, **9 `REVIEWED`**, `unproven without a written reason: 0`.
+- **A11.4 as shipped, preserved exactly:** 339 slots, 280/339 proven, 41 bounded documented exceptions, the scanner hang fix in `scripts/sec01_interpolations.mjs`, the six original invariant tests, and **both** negative controls (raw `${entry.word}` injected into the error shell; `escapeHtml(title)` dropped from `sessionCard()`).
+- **Buckets:** number 36 / trusted 51 / literal 155 / escaped 36 / fixed 2 / unproven 59 → 36+51+155+36+2 = **280 proved**.
+
+### 34.3 Gates measured on this build
+
+| Gate | Result at `451b561` | Command |
+|---|---|---|
+| SEC-01 invariant suite | **13/13** | `node --test tests/sec01-invariants.test.mjs` |
+| SEC-01 register suite | **6/6** | `node --test tests/sec01-static-interpolations.test.mjs` |
+| SEC-01 escaping / register-drift suite | **15/15** | `node --test tests/sec01-html-escaping.test.js` |
+| Node CI list | **1255 tests / 1250 pass / 5 skipped / 0 fail** (72 files at `ci.yml:289` + `tests/ci-install-retry.test.mjs`) | `node --test` over the `ci.yml:289` list |
+| Python | **Ran 502 tests, OK** | `python3 -m unittest discover -s tests -p 'test_*.py'` |
+| Module graph | `64 modules, 691 top-level names, no implicit references, 0 reviewed import cycles` | `python3 scripts/validate_module_graph.py` |
+| Mutation matrix | **34/34 killed** | `node scripts/mutation_critical_paths.mjs --json` |
+| Evidence manifest | **13 entries, 0 failures, 0 unbound** | `python3 scripts/evidence_manifest.py --check` |
+| Readiness counts | `ok` — Python **507/0/0 of 507**, Node **1354/5/0 of 1359** | `python3 scripts/readiness_counts.py --check` |
+| Hosted CI on `451b561` | all 4 workflows **success**; every Chromium/Firefox/WebKit shard green; `accessibility (WCAG 2.2 AA gate)` green | GitHub Actions |
+
+### 34.4 Phase A status is unchanged by this section
+
+**Phase A remains `PARTIAL`.** Correcting stale prose is not an exit criterion.
+
+- §10.2 still needs: the Firefox shard resolved **or** explicitly documented (it is green here, but its
+  historical DEF-04 log still cannot be downloaded from this sandbox — `A1.4`/DEF-04 stays BLOCKED),
+  the manual keyboard and screen-reader layers (**unrun**, `A2.3` BLOCKED: no screen reader, display or
+  audio output available), and touch on a real device (**unrun**, `A2.4` BLOCKED: no device, no `adb`).
+- **No device result, no assistive-technology result and no manual-layer result is claimed anywhere in
+  this document. None has been simulated or emulated.**
+- Register state after this pass: **18 DONE / 3 BLOCKED** across 21 rows (`A11.4` is a 22nd, separate, DONE
+  row for the invariant work). The three BLOCKED rows all require **owner-side hardware or AT access**;
+  the exact missing prerequisite for each is recorded in the register's `owner decisions` section.
+- The one still-open PR #121 thread (`7Ga550`, assignment-join coverage 277/339) is a *proposed* tightening
+  of `EXCEPTIONS`, not a regression: 277 < 280 and the control suite is the constraint. The real fix is
+  positional nearest-preceding-declaration scoping in `sec01_invariants.mjs`, which is **not started** and
+  is **not** part of Phase A's exit criteria.
+
+### 34.5 Cross-document consistency findings this pass did not close
+
+- `docs/v1.1.0/evidence/check_planning_package.py` currently exits **1** with **17 errors** (bare filenames
+  such as `ci.yml`, `main.js`, `session-flow.js` that the checker resolves against the repository root). This
+  is a **pre-existing baseline at `451b561`**, it is **not wired into CI**, and it was not made worse by this
+  pass. Recorded here so the next reader does not mistake it for damage done by this section.
+- `docs/v1.1.0/REVIEW_FINDINGS_LEDGER.md` §4 still carries a five-row table. It described the PR #120 ledger;
+  PR #121 ran **24 threads, 23 resolved, 1 open (`7Ga550`, replied and deliberately left open)** with the
+  thread-by-thread record in `AGENTS_LOG.md`. Superseding it is deferred to the ledger's next dated append.

@@ -60,8 +60,23 @@ function checkInstallLog(text) {
   if (install.includes('continue-on-error')) {
     problems.push('install step must not be masked by continue-on-error');
   }
-  if (/INSTALL_ATTEMPTS/.test(install) && !install.includes('::error::')) {
+  // The exhaustion message is matched by name, not by "the step contains an ::error::": the webkit
+  // refusal below also emits one, and a check that passes because some unrelated annotation exists is
+  // the vacuous kind this file keeps getting called out for.
+  if (/INSTALL_ATTEMPTS/.test(install) && !install.includes('::error::could not install')) {
     problems.push('a bounded retry must still fail the step when the attempts are exhausted');
+  }
+  // DEF-04 (2026-12-16): the no-deps fallback is only safe for engines whose system libraries ship in
+  // the runner image. Webkit is not one of them -- an install without --with-deps produced a MiniBrowser
+  // that died on libwayland-server.so.0, and the failure surfaced ten minutes later inside the learning
+  // shard as `Target page, context or browser has been closed`. The step must refuse that combination and
+  // say why, instead of handing a broken browser to a suite that will be blamed for it.
+  const fallback = install.indexOf("DEPS=''");
+  const webkitGuard = install.search(/=\s*webkit\s*\]/);
+  if (fallback === -1) {
+    problems.push('the no-deps fallback is missing, so a locked apt blocks every engine');
+  } else if (webkitGuard === -1 || webkitGuard > fallback) {
+    problems.push('webkit must be refused before the no-deps fallback is taken');
   }
   if (upload === null) {
     problems.push('install log upload step is missing');
@@ -113,4 +128,13 @@ test('DEF-04 negative control: a masked installer is detected', () => {
   const broken = workflow.replace(install, install.replace('        run: |', '        continue-on-error: true\n        run: |'));
   assert.notEqual(broken, workflow, 'the mutation applied');
   assert.ok(checkInstallLog(broken).some(p => p.includes('must not be masked')));
+});
+test('DEF-04 negative control: dropping the webkit refusal is detected', () => {
+  const install = stepBlock(workflow, INSTALL);
+  const from = install.indexOf('              if [ "${{ matrix.browser }}" = webkit ]; then');
+  const to = install.indexOf("              DEPS=''");
+  assert.ok(from !== -1 && to > from, 'the guard is present to be removed');
+  const broken = workflow.replace(install, install.slice(0, from) + install.slice(to));
+  assert.notEqual(broken, workflow, 'the mutation applied');
+  assert.ok(checkInstallLog(broken).some(p => p.includes('webkit must be refused')), checkInstallLog(broken).join('; '));
 });

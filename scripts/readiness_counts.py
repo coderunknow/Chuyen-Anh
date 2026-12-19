@@ -36,7 +36,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -218,9 +220,13 @@ def measure() -> dict:
     # and skipped tests are still collected. The checklist-reading tests are in that total;
     # they are excluded from the measured run (they read the file this script writes, so
     # measuring them here has no fixed point) and their outcome is verified by --check.
-    # So the numerator counts every collected test that did not FAIL, which is the same
-    # convention the Node row uses (`pass`, not `pass + skipped`).
-    unit = {"pass": measured_unit["collected"] - measured_unit["fail"],
+    # So the numerator counts every collected test that PASSED — not one that skipped. Subtracting
+    # only `fail` folded the skips into the pass count, and `count_cell` then computed
+    # `unmeasured = declared - pass - skipped - fail` as a NEGATIVE number the moment anything
+    # skipped: the row went red for a green run, and `pass + skipped + fail + unmeasured` could
+    # never equal `declared`. The Node row's `pass` already excludes its skips (item 27); this is
+    # the same convention, so both rows can be read the same way.
+    unit = {"pass": measured_unit["collected"] - measured_unit["fail"] - measured_unit["skipped"],
             "fail": measured_unit["fail"],
             "skipped": measured_unit["skipped"], "exit": measured_unit["exit"],
             "collected": measured_unit["collected"], "failed_ids": measured_unit["failed_ids"]}
@@ -238,13 +244,36 @@ def measure() -> dict:
     total_declared = sum(v["total"] for v in node.values())
     total_passed = sum(v["pass"] for v in node.values())
     total_fail = sum(v["fail"] for v in node.values())
+    total_skipped = sum(v["skipped"] for v in node.values())
     return {
         "node": node,
         "node_total": {"pass": total_passed, "declared": total_declared, "fail": total_fail,
+                       "skipped": total_skipped,
                        "all_ok": all(v["exit"] == 0 and v["fail"] == 0 for v in node.values()),
                        "exit": {name: v["exit"] for name, v in node.items()}},
         "python": {"unit": unit, "archive": archive, "unit_files": py_files},
     }
+
+
+CELL_SHAPE = "{} pass, {} skipped, {} fail{} of {} declared"
+
+
+def count_cell(passed: int, skipped: int, failed: int, declared: int, ok: bool) -> str:
+    """One grammar for both suite rows: every outcome named, the declared total stated, and any
+    unmeasured remainder printed instead of folded into the pass count.
+
+    The rows used to read `PASS (1288/1288)` while five cases had been skipped for want of a browser, and
+    `[x] FAIL (…)` when a suite was red — a checked box next to a failed word. Both forms asserted a
+    numerator the measurement did not produce. Here the numerator is what passed, the skips are named, the
+    declared total is stated separately, and anything the run never measured appears as `unmeasured`
+    (AGENTS_LOG items 27 and 33).
+    """
+    unmeasured = declared - passed - skipped - failed
+    tail = f", {unmeasured} unmeasured" if unmeasured > 0 else ""
+    green = ok and failed == 0 and unmeasured == 0
+    status = "PASS" if green else "FAIL"
+    mark = "x" if green else " "
+    return f"[{mark}] {status} ({CELL_SHAPE.format(passed, skipped, failed, tail, declared)})"
 
 
 def python_status(counts: dict) -> tuple[str, int, int]:
@@ -252,16 +281,38 @@ def python_status(counts: dict) -> tuple[str, int, int]:
 
     The denominator is the declared size of both suites (`Ran N tests`), not the sum of what
     happened to pass: with `scripts/exams/requirements.txt` absent the archive suite runs 3 of
-    its 5 cases, and a denominator of 3 made the same commit render two different rows. On green
-    the numerator is that same declared total; on red it is the real pass count, so a failing run
-    can never read "FAIL (n/n)".
+    its 5 cases, and a denominator of 3 made the same commit render two different rows. The
+    numerator is always the MEASURED pass count — never the declaration, because `count_cell`
+    adds the skips and any unmeasured remainder back beside it, and a `pass` that already
+    contained them would count them twice. A failing run can therefore never read "FAIL (n/n)",
+    and a green one that skipped reads "n pass, k skipped … of n+k declared".
     """
     py = counts["python"]
-    declared = py["unit"].get("ran", py["unit"]["collected"]) + py["archive"].get("ran", py["archive"]["pass"])
+    # `parse_unittest_output` never emits a `ran` key, so the old fallback chain resolved the archive half of
+    # this sum to `archive["pass"]` — the number that HAPPENED to pass. Under load (a browser suite competing
+    # for the box) the archive suite measured 5 instead of 7, and the row rendered `PASS (455/455)`: internally
+    # consistent, and wrong, because it dropped two unmeasured tests from the denominator while still claiming
+    # all of them passed. `test_ci_gate_coverage` reads `discover`, saw 457, and rejected its own document.
+    #
+    # The denominator is therefore a DECLARATION (`collected`, the same value the gate tests re-derive), and a
+    # PASS additionally requires that the measured passes PLUS the skips reach it (a skip is a measured
+    # outcome; only a test nobody ran is a shortfall). A short or unparseable run can now only render as
+    # `FAIL (passed/declared)` — which is the shape this row was always meant to be able to express.
+    declared = (py["unit"].get("ran") or py["unit"]["collected"]) + (py["archive"].get("ran") or py["archive"]["collected"])
     passed = py["unit"]["pass"] + py["archive"]["pass"]
+    # `pass` no longer contains the skips (it must not: `count_cell` adds them back separately), so a
+    # run that skipped nothing and a run that skipped N are both complete when `pass + skipped`
+    # reaches the declaration. Checking `passed >= declared` alone would call every green run with a
+    # skip a failure.
+    skipped = py["unit"].get("skipped", 0) + py["archive"].get("skipped", 0)
     ok = (py["unit"]["fail"] == 0 and py["archive"]["fail"] == 0
-          and py["unit"]["exit"] == 0 and py["archive"]["exit"] == 0)
-    return ("PASS" if ok else "FAIL"), (declared if ok else passed), declared
+          and py["unit"]["exit"] == 0 and py["archive"]["exit"] == 0
+          and passed + skipped >= declared)
+    # The numerator is ALWAYS the measured pass count. Returning `declared` on green was a no-op while
+    # `pass` still contained the skips (the two were equal whenever `ok` held), and it became a double
+    # count the moment they were separated: the cell would have printed `503 pass, 3 skipped … of 503
+    # declared`. The denominator stays the declaration either way, so a shortfall is still visible.
+    return ("PASS" if ok else "FAIL"), passed, declared
 
 
 def node_parts(counts: dict) -> str:
@@ -275,21 +326,20 @@ def render(counts: dict) -> str:
     node = counts["node"]
     total = counts["node_total"]
     node_ok = total["fail"] == 0 and all(v["exit"] == 0 for v in node.values())
-    node_status = "PASS" if node_ok else "FAIL"
-    # Green: all declared tests accounted for. Red: what actually passed, never the declared total.
-    numerator = total["declared"] if node_ok else total["pass"]
     py_status, py_pass, py_denominator = python_status(counts)
     py = counts["python"]
+    py_skipped = py["unit"].get("skipped", 0) + py["archive"].get("skipped", 0)
+    py_failed = py["unit"]["fail"] + py["archive"]["fail"]
     return (
         f"{BEGIN}\n"
         f"| **Python test suites** | `{py['unit']['collected']}` unit tests in `tests/` "
-        f"(`discover`, {py['unit_files']} `test_*.py` files) + `{py['archive'].get('ran', py['archive']['pass'])}` "
+        f"(`discover`, {py['unit_files']} `test_*.py` files) + `{py['archive'].get('collected') or py['archive'].get('ran') or py['archive']['pass']}` "
         f"conversion/archive tests in `{ARCHIVE_SCRIPT}` (needs `scripts/exams/requirements.txt`) | "
         f"`python3 -m unittest discover -s tests -p 'test_*.py'`; `python3 {ARCHIVE_SCRIPT}` | "
-        f"`[x] {py_status} ({py_pass}/{py_denominator})` |\n"
+        f"`{count_cell(py_pass, py_skipped, py_failed, py_denominator, py_status == 'PASS')}` |\n"
         f"| **Node test suites** | {parts} | "
         f"`node --test` on every `tests/*.test.js` and `tests/*.test.mjs` file named above | "
-        f"`[x] {node_status} ({numerator}/{total['declared']})` |\n"
+        f"`{count_cell(total['pass'], total.get('skipped', 0), total['fail'], total['declared'], node_ok)}` |\n"
         f"{END}"
     )
 
@@ -317,7 +367,7 @@ def render_changelog(counts: dict) -> str:
     node_fail = total["fail"]
     unit_ok = unit["fail"] == 0 and unit["exit"] == 0
     unit_total = unit["collected"]
-    archive_declared = archive.get("ran", archive["pass"])
+    archive_declared = archive.get("ran") or archive["collected"]  # declaration, never the observed pass count
     archive_ok = archive["fail"] == 0 and archive["exit"] == 0
     archive_pass = archive_declared if archive_ok else archive["pass"]
     if unit_ok:
@@ -328,22 +378,27 @@ def render_changelog(counts: dict) -> str:
         )
     else:
         python_clause = (
-            f"Python `unittest` **FAILED ({unit_total - unit['fail']}/{unit_total})** "
+            # `unit['pass']` excludes the skips; `unit_total - fail` counted them as passes, so a
+            # red run that had also skipped something understated its own failures.
+            f"Python `unittest` **FAILED ({unit['pass']}/{unit_total})** "
             f"(`discover` collects {unit_total})"
         )
     archive_clause = f"Archive conversion **{archive_pass}/{archive_declared} pass**"
     if node_ok:
         node_clause = (
-            f"**{numerator} pass / {node_fail} fail** ({numerator} declared; a case that skips for "
-            f"want of an optional dependency is counted as declared and runs in CI)"
+            f"**{total['pass']} pass, {total.get('skipped', 0)} skipped, {node_fail} fail** "
+            f"({total['declared']} declared; a case that skips for want of an optional dependency or a "
+            f"browser is still counted as declared, and it runs in CI, which installs both)"
         )
     else:
-        node_clause = f"**{numerator} pass / {node_fail} fail** ({total['declared']} declared)"
+        node_clause = (f"**{total['pass']} pass, {total.get('skipped', 0)} skipped, {node_fail} fail** "
+                       f"({total['declared']} declared)")
     return (
         f"{CHANGELOG_BEGIN}\n"
         f"- **Current follow-up totals** (measured, not typed by hand: "
-        f"`scripts/readiness_counts.py --write` regenerates this block from the same run that writes "
-        f"the readiness checklist's rows, and `--check` fails when it is stale; it supersedes the "
+        f"`scripts/readiness_counts.py --write` regenerates this block, and re-measures until the "
+        f"generated rows and the suites agree (one suite reads those rows), so every figure below is from a run "
+        f"taken with the current rows in place; `--check` fails when it is stale; it supersedes the "
         f"per-line recants below, whose figures were true on their own lines before the two v1.1.0 "
         f"implementation lines converged).\n"
         f"- {python_clause}. {archive_clause}.\n"
@@ -404,6 +459,66 @@ def check(counts: dict) -> list[str]:
     return problems
 
 
+def rendered(counts: dict) -> tuple[str, str]:
+    """Both generated blocks, as one value, so a re-measurement can be compared to the last."""
+    return render(counts), render_changelog(counts)
+
+
+def write_blocks(counts: dict) -> None:
+    # Both documents are rendered before either is written: a changelog whose
+    # markers are missing must not leave the checklist already rewritten, or
+    # the two documents would disagree because of a failed write, not a
+    # failed measurement.
+    checklist_text = replace_block(load_text(), render(counts))
+    changelog_text = replace_block(load_changelog_text(), render_changelog(counts),
+                                   CHANGELOG_BEGIN, CHANGELOG_END, CHANGELOG)
+    CHECKLIST.write_text(checklist_text, encoding="utf-8")
+    print(f"wrote {CHECKLIST.relative_to(ROOT)}")
+    CHANGELOG.write_text(changelog_text, encoding="utf-8")
+    print(f"wrote {CHANGELOG.relative_to(ROOT)}")
+
+
+def measure_env() -> str:
+    """What this measurement could reach, because the totals depend on it.
+
+    Two axes move the numbers in this repository's own suites, neither of which is a code change. The Node
+    suites resolve the optional `yaml` package through `NODE_PATH` (ci.yml installs it under `$RUNNER_TEMP`
+    and exports it), and without it a handful of guards skip instead of pass; the Python discover step skips
+    nine telemetry tests unless `tests/requirements.txt` is installed. So a `--check` run in a plain shell
+    disagrees with a `--write` run in the CI-parity environment, and the disagreement looks exactly like a
+    stale file — I hit that twice and each time the honest-looking remedy was to overwrite the real numbers
+    with degraded ones. Printing the environment makes a mismatch attributable instead of actionable.
+    """
+    parts: list[str] = []
+
+    def run_node(*argv: str) -> str:
+        # A missing interpreter is an answer, not a crash: this function runs on the failure path of a gate,
+        # where the last thing it should do is replace a reportable mismatch with a traceback. The first
+        # version of it raised FileNotFoundError for exactly that reason.
+        try:
+            done = subprocess.run(["node", *argv], capture_output=True, text=True, timeout=60, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        return done.stdout.strip()
+
+    parts.append(f"node={run_node('--version') or 'missing'}")
+    probe = ("try { require.resolve('yaml'); process.stdout.write('yes'); } "
+             "catch { process.stdout.write('no'); }")
+    resolved = run_node("-e", probe) or "unknown"
+    parts.append(f"yaml={resolved}(NODE_PATH={'set' if os.environ.get('NODE_PATH') else 'unset'})")
+    try:
+        importlib.import_module("yaml")
+        parts.append("PyYAML=yes")
+    except Exception:
+        parts.append("PyYAML=no")
+    try:
+        importlib.import_module("playwright")
+        parts.append("playwright=yes")
+    except Exception:
+        parts.append("playwright=no")
+    return ", ".join(parts)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -412,25 +527,45 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--from-json", type=Path, help="use recorded counts instead of running the suites")
     args = parser.parse_args(argv)
 
+    if not args.from_json:
+        print(f"measure-env: {measure_env()}")
     counts = json.loads(args.from_json.read_text(encoding="utf-8")) if args.from_json else measure()
 
     if args.write:
-        # Both documents are rendered before either is written: a changelog whose
-        # markers are missing must not leave the checklist already rewritten, or
-        # the two documents would disagree because of a failed write, not a
-        # failed measurement.
-        checklist_text = replace_block(load_text(), render(counts))
-        changelog_text = replace_block(load_changelog_text(), render_changelog(counts),
-                                       CHANGELOG_BEGIN, CHANGELOG_END, CHANGELOG)
-        CHECKLIST.write_text(checklist_text, encoding="utf-8")
-        print(f"wrote {CHECKLIST.relative_to(ROOT)}")
-        CHANGELOG.write_text(changelog_text, encoding="utf-8")
-        print(f"wrote {CHANGELOG.relative_to(ROOT)}")
+        write_blocks(counts)
+        # The suites include a guard that compares the changelog's hand-written suite sizes against the
+        # checklist row this script generates. That makes `--write` self-referential in one direction: when a
+        # suite changes size, the guard fails *during* the run that is measuring it, because the row on disk
+        # is still the old one — twice reported as `FAIL (…, 1 fail of …)` for a suite that passes once the
+        # row is current. Re-measuring after the rewrite reaches the fixed point, and the block then records
+        # a run taken with the generated rows in place, which is what the row claims to describe. It costs a
+        # second measurement only when the numbers actually moved.
+        previous = rendered(counts)
+        for attempt in range(1, 3):
+            counts = measure()
+            current = rendered(counts)
+            if current == previous:
+                break
+            print(f"counts changed after writing the blocks; re-measuring (pass {attempt + 1})")
+            write_blocks(counts)
+            previous = current
+        else:
+            print("FAIL: the generated blocks do not settle after three measurements", file=sys.stderr)
+            return 1
         return 0
 
     problems = check(counts)
     for problem in problems:
         print("FAIL:", problem, file=sys.stderr)
+    if problems:
+        # A mismatch measured in a different environment is not a stale document. Saying so here is what
+        # keeps the next reader from running --write and committing the degraded numbers it produced: the
+        # suites skip honestly when `yaml` or `tests/requirements.txt` is absent, so a plain shell really does
+        # measure fewer passes, and that difference arrives looking like an out-of-date file.
+        print(f"note: this comparison ran with {measure_env()}. If the block was written by a run that could "
+              "reach more, the mismatch is the environment, not the document - re-run --check with the "
+              "CI-parity environment (NODE_PATH containing `yaml`, tests/requirements.txt installed) before "
+              "running --write.", file=sys.stderr)
     if not problems:
         print("ok: readiness counts match the measured suites")
     return 1 if problems else 0

@@ -1,22 +1,22 @@
 {
   "files": {
-    "before": "index.html.baseline-dde95a9",
+    "before": "/home/runner/work/_temp/base-index.html",
     "after": "index.html"
   },
   "samplesPerSide": 31,
   "method": "one measurement per child process (cold V8 each time, --expose-gc), builds alternated sample by sample from a seeded coin; each sample extracts the exam block, JSON.parses it, then runs the build's own exam loader and reports what it retains",
   "stages": {
     "extractMs": {
-      "before": 61.78,
-      "after": 55.47
+      "before": 43.72,
+      "after": 43.69
     },
     "parseMs": {
-      "before": 0.37,
-      "after": 0.37
+      "before": 0.28,
+      "after": 0.29
     },
     "validateMs": {
-      "before": 2.38,
-      "after": 2.33
+      "before": 2.01,
+      "after": 1.95
     }
   },
   "payload": {
@@ -26,38 +26,38 @@
     "recordsAfter": 106,
     "tierBefore": "catalogue",
     "tierAfter": "catalogue",
-    "retainedMbBefore": 37.5,
-    "retainedMbAfter": 36.5
+    "retainedMbBefore": 33.9,
+    "retainedMbAfter": 33.9
   },
   "before": {
     "n": 31,
-    "medianMs": 64.72,
-    "meanMs": 65.43,
-    "sdMs": 3.53,
-    "p95Ms": 74.17,
-    "minMs": 61.07,
-    "maxMs": 77.68,
+    "medianMs": 45.99,
+    "meanMs": 45.98,
+    "sdMs": 0.37,
+    "p95Ms": 46.51,
+    "minMs": 44.9,
+    "maxMs": 46.58,
     "ci95Ms": [
-      63.16,
-      66.28
+      45.82,
+      46.15
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 58.14,
-    "meanMs": 58.28,
-    "sdMs": 1.98,
-    "p95Ms": 60.92,
-    "minMs": 54.52,
-    "maxMs": 64.65,
+    "medianMs": 46.02,
+    "meanMs": 46,
+    "sdMs": 0.4,
+    "p95Ms": 46.62,
+    "minMs": 45.3,
+    "maxMs": 46.68,
     "ci95Ms": [
-      57.26,
-      59.01
+      45.84,
+      46.19
     ]
   },
-  "medianShiftPct": -10.17,
-  "distinguishableFromNoise": true,
-  "reading": "the two 95% intervals do not overlap; the decrease is measurable at this sample size",
+  "medianShiftPct": 0.07,
+  "distinguishableFromNoise": false,
+  "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "opening the exam tab: exam-block extraction, JSON.parse, and the archive load the list awaits; no browser, no network, no layout",
   "note": "retainedMb is heap used after two forced GCs in the sample process; it is the memory the parsed archive holds, not the whole app.",
   "failures": []

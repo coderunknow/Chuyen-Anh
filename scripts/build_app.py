@@ -196,7 +196,12 @@ def exam_catalogue_block() -> str:
     It is derived from the same payload exam_block() writes, so the two cannot disagree, and
     `tests/exam-archive-tiers.test.mjs` pins that relationship against the shipped page.
     """
-    data = json.loads(exam_block())
+    # The payload is interned on the way out (embed_archive.serialize_payload), so the catalogue tier
+    # has to read the records back through the same inverse the app uses -- otherwise the two tiers
+    # would disagree about what a record is.
+    import embed_archive  # type: ignore[import-not-found]
+
+    data = embed_archive.deserialize_payload(exam_block())
     head = [{k: v for k, v in record.items() if k not in EXAM_RECORD_HEAVY_FIELDS} for record in data]
     return json.dumps(head, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 

@@ -356,6 +356,54 @@ Not synced: exam content (read-only, embedded), telemetry (remains opt-in and se
 | Unclassified | Not synced | Prevents silent overwrite |
 - Rollback strategy: sync is opt-in and disable-able at any time; disabling stops new pushes and leaves local data intact; local `localStorage` remains authoritative; export/import provides an independent escape hatch.
 
+### 7.3 F0 result (2026-12-19): the rule table above is CONFIRMED, not revised
+
+SY-01 asked for a two-device offline prototype before the table could be treated as
+anything other than a proposal. It exists and has run.
+
+- **Harness:** `scripts/sync_conflict_prototype.mjs` (test harness only — never imported
+  by application code; a test asserts no file under `src/` and not `index.html` references it).
+- **Verdict artifact:** `docs/v1.1.0/evidence/f0-conflict-prototype.json`, regenerated with
+  `node scripts/sync_conflict_prototype.mjs --write docs/v1.1.0/evidence/f0-conflict-prototype.json`.
+- **Suite:** `tests/sync-conflict-prototype.test.mjs` (14 tests).
+- **Measured:** 6 scenarios, **0 losses under the DP-23 rules**, **6 losses under universal
+  last-write-wins**, **0 classes requiring revision**, **0 convergence-property failures**.
+
+| Data class | Rule as tabled | F0 verdict | Scenario that decided it |
+|---|---|---|---|
+| Review and learning events | Append-only; client event ID; idempotent upload; dedupe by ID | **confirmed** | S1: events recorded offline on both devices survive; the control that hands over the later device's whole log drops the other's |
+| Exam attempts and results | Write-once after submission; a correction is a new record referencing the original | **confirmed** | S2: an identical duplicate collapses; a *differing* payload for a submitted ID is reported and the submitted record survives; a correction lands as `att-2 → att-1` |
+| Favourites and flags | Set with add/remove tombstones | **confirmed** (with the F0 choice below) | S3: a concurrent add survives; a remove that *saw* the add still removes |
+| Scheduler state | Derived: rebuilt by replaying review events | **confirmed** | S4: both devices converge on the replay of the union; picking one device's state loses a review |
+| Preferences and settings | Per-field LWW with a hybrid logical clock | **confirmed** | S5: a theme chosen on one device and a language chosen on the other both survive; whole-object LWW reverts one of them |
+| Anything unclassified | Not synced until classified | **confirmed** | S6: unclassified keys are withheld from the sync projection; a projection that copies every key would emit them |
+
+**The choice DP-23 left to F0:** for favourites and flags, a concurrent add and remove
+resolve to **add-wins**. A later removal that *observed* the add still removes — only a
+race between two devices that never saw each other is decided in the add's favour, since
+silently dropping an explicit add is the failure DP-23 names. This is now the tested rule,
+not an open question.
+
+**A design correction the tests forced:** the per-field preference merge records *which
+device's clock won each field*, not "local"/"remote". A merge log whose meaning changed
+with the argument order could not be compared between two devices; the first version of
+the harness failed its own order-independence test on exactly that.
+
+**Convergence properties, all holding:** merge is commutative and associative for
+append-only events, re-applying a payload is idempotent (the client-generated event ID
+carries that), and the earliest-clock event survives a merge that also carries every later
+one — the precise behaviour whole-state last-write-wins breaks.
+
+**What this does not establish:**
+- It is a **simulation on synthetic histories**. The repository holds no real learner-usage
+  data (DP-24) and no server is contacted; concurrency is modelled by observed-event sets,
+  not by wall clocks, and no network partition, partial upload failure or clock skew beyond
+  the scenarios is exercised.
+- It is **not a sync engine**. F2 still has to build idempotent upload, server-side
+  deduplication, a restart-surviving queue and conflict UI against these rules, and the
+  Phase F entry gate still requires the exam-result schema from C4 and the F0 prototype to pass.
+- It says nothing about accounts, consent, or infrastructure (F1, F5), none of which exist.
+
 ---
 
 ## 8. Modularization considerations (benchmark-gated; DP-12)

@@ -341,7 +341,11 @@ test('createApp renders the shell after applyTheme, applyInterface and studyStat
 test('only shell-view.js assigns the shell markup, and the shell handlers reach createApp through callbacks', () => {
   assert.equal((shellSource.match(/root\.innerHTML = `/g) || []).length, 1);
   assert.equal((mainSource.match(/root\.innerHTML = `\n\s+<header class="topbar">/g) || []).length, 0);
-  assert.match(mainSource, /onNavigate: id => \{ view = id; sessionSummary = null; renderShell\(\); \}/);
+  // Navigating also stops any pronunciation in progress: speech belongs to the screen it was
+  // heard on. The guard keeps the handler reaching createApp's own state directly, which is the
+  // point of the assertion, and pins the cancel so it cannot be dropped by a future rewrite.
+  assert.match(mainSource, /onNavigate: id => \{ speech\.cancel\(\); view = id; sessionSummary = null; renderShell\(\); \}/);
+  assert.match(mainSource, /onHome: \(\) => \{ speech\.cancel\(\); view = 'learn'; sessionSummary = null; renderShell\(\); \}/);
   assert.match(mainSource, /onInterface: mode => setInterface\(mode\)/);
   assert.match(mainSource, /onMeanings: mode => setMeanings\(mode\)/);
 });

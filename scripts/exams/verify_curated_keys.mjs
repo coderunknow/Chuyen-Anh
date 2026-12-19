@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { expandExamPayload } from './exam_block.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const INDEX_PATH = path.join(ROOT, 'index.html');
@@ -99,7 +100,9 @@ function extractJsonScript(html, id) {
   const re = new RegExp(`<script[^>]*id="${id}"[^>]*>([\\s\\S]*?)<\\/script>`);
   const match = html.match(re);
   if (!match) throw new Error(`Missing #${id} in index.html`);
-  return JSON.parse(match[1]);
+  const parsed = JSON.parse(match[1]);
+  // #exam-data is interned (F-05); every other block is a plain value.
+  return id === 'exam-data' ? expandExamPayload(parsed) : parsed;
 }
 
 /**

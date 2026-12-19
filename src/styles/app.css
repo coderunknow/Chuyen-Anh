@@ -97,7 +97,13 @@
 
 
 * { box-sizing: border-box; }
-html { min-width: 320px; font-family: var(--font); background: var(--bg); color: var(--text); }
+html { min-width: 320px; font-family: var(--font); background: var(--bg); color: var(--text);
+  /* The header is `position: sticky`, so when the browser scrolls a focused control to the top of
+     the viewport it lands *under* it - WCAG 2.2 SC 2.4.11 wants at least part of the target left
+     visible, and 2.4.12 wants all of it. Padding the scrollport by the tallest header this sheet
+     uses (72px) plus a margin keeps the control clear of it, and the same at the bottom for the
+     fixed update prompt and toasts. Measured by `tests/a11y-wcag22-gate.cjs`, not asserted. */
+  scroll-padding-top: 88px; scroll-padding-bottom: 96px; }
 body { margin: 0; min-height: 100vh; line-height: 1.58; background: radial-gradient(circle at 4% -8%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 34rem), var(--bg); }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
@@ -185,6 +191,25 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .sprint-banner { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: linear-gradient(135deg, var(--primary-soft), var(--surface-soft)); margin-bottom: 16px; }
 @media (max-width: 480px) { .sprint-banner { padding: 12px; gap: 10px; } .sprint-banner .sprint-longdesc { display: none; } }
 .sprint-badge { display: inline-block; padding: 3px 8px; border-radius: 99px; background: var(--primary); color: #fff; font-size: .68rem; font-weight: 800; letter-spacing: .06em; }
+/* v1.1.0 E3 — the learning-signal panel. Rows wrap instead of truncating so the
+   evidence sentence stays readable at 320 CSS px (WCAG 2.2 reflow), and the dismiss
+   button keeps a 24x24 minimum target (WCAG 2.2 target size). */
+.signal-panel { display: grid; gap: 6px; }
+.signal-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); font-size: .8rem; }
+.signal-copy { display: grid; gap: 2px; min-width: 0; }
+.signal-copy .vocab-word { overflow-wrap: anywhere; }
+.signal-kind { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+.signal-kind--falseMastery { color: var(--danger); }
+.signal-evidence { color: var(--muted); font-size: .74rem; overflow-wrap: anywhere; }
+.signal-row .btn { min-width: 24px; min-height: 24px; }
+/* The pronunciation control sits inline with a headword, so it must not stretch the line or
+ * fall below the 24x24 target the WCAG gate measures. Colour comes from the same tokens as
+ * every other bordered control, because a bespoke colour here would need its own contrast
+ * measurement in both themes. */
+.speak-btn { display: inline-flex; align-items: center; gap: 4px; min-width: 24px; min-height: 24px;
+  padding: 2px 8px; border-radius: 999px; font-size: .72rem; vertical-align: middle; }
+.speak-btn .icon { width: 14px; height: 14px; }
+.vocab-row .speak-btn { align-self: center; }
 .weak-spotlight { display: grid; gap: 6px; }
 .weak-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--surface-soft); font-size: .8rem; }
 .exam-result-summary { padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
@@ -314,6 +339,11 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .feedback #phrase-next { margin-top: 14px; }
 .vocab-word { font-weight: 800; overflow-wrap: anywhere; }
 .vocab-pos { color: var(--primary-strong); font-size: .72rem; font-weight: 800; }
+.channel-versions { display: grid; gap: 4px; margin: 10px 0 6px; font-size: .8rem; color: var(--muted); }
+.channel-versions > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.channel-versions dt { font-weight: 700; color: var(--text); }
+.channel-versions dd { margin: 0; }
+.channel-versions a { color: var(--link, var(--primary-strong)); text-decoration: underline; text-underline-offset: 2px; }
 .vocab-meaning { color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 15px; }
 
@@ -1277,7 +1307,15 @@ mark { padding: 0 2px; border-radius: 4px; background: color-mix(in srgb, var(--
 .state-archived { color: var(--muted); background: var(--surface-soft); border: 1px dashed var(--border-strong); }
 .vocab-row--archived { border-style: dashed; background: transparent; }
 .vocab-row--archived:hover { border-color: var(--border-strong); }
-.vocab-row--archived .vocab-word { color: var(--muted); }
+/* Hosted chromium 140 scored the headword of an archived row at 4.46:1 - under the 4.5:1 floor -
+   because it sampled the muted ink against the search highlight (`rgb(212,203,248)`) whose box
+   overlaps the span, where the local runner sampled the row background. The dashed border and the
+   "Lưu trữ" pill are what mark a row as outside the deck; the headword is still the thing a learner
+   scans a result list for, so it mixes toward the body ink instead: 5.6:1 over the highlight, 7.9:1
+   over the page background. Same treatment for the gloss, which is highlighted the same way when the
+   query matches Vietnamese text. */
+.vocab-row--archived .vocab-word,
+.vocab-row--archived .vocab-meaning { color: color-mix(in srgb, var(--muted) 45%, var(--text)); }
 
 /* ----------------------------------------------------------------- about */
 .about-body { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
@@ -1841,3 +1879,67 @@ html[data-ui="modern"] .ui-switch-option, html[data-ui="modern"] .seg { transiti
     [data-theme="dark"] .pwa-offline-notice button { color: #101a18; }
     html[data-ui="modern"][data-theme="dark"] .pwa-offline-notice button { color: #1b1913; }
     @media (max-width: 520px) { .pwa-offline-notice { align-items: stretch; flex-direction: column; } }
+
+/* ------------------------------------------------------------------ exam clock
+   The countdown strip and the timer setup row (src/app/exam/exam-view.js).
+   Colours are theme-relative: the WCAG gate measures painted text in every state
+   this view is built in, so a literal would be a contrast risk on the other theme. */
+.exam-clock-setup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.exam-clock-field { display: flex; flex-direction: column; gap: 0.3rem; }
+.exam-clock-field label { font-size: 0.85rem; font-weight: 600; color: var(--ink); }
+.exam-clock-field select,
+.exam-clock-field input {
+  min-height: 44px;
+  /* The height comes from the box's own content, not only from `min-height`. A hosted Firefox run
+     failed the 44px bar on `#exam-timer-minutes` while this rule already said `min-height: 44px`, and its
+     message printed `got 44` because it rounded a value in [43.5, 44). In short: that engine's
+     the UA's intrinsic sizing for a single-line `input[type=number]` won on that engine. Padding is not
+     negotiable the same way: at `font: inherit` the line box is ~19 px, so 12.8 px above and below plus
+     the 1 px border lands near 46 px in every engine and clears the 44 px bar with ~2 px of margin
+     instead of sitting exactly on it. */
+  padding: 0.8rem 0.6rem;
+  border-radius: 10px;
+  /* --control-border, not --border: the WCAG 2.2 gate measures the boundary of every form
+     control against its background and 1.4.11 needs 3:1. --border is a decorative hairline
+     (1.28:1 here) and passes only where it is not the sole indicator of a control's edge. */
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.exam-clock-field input { width: 7.5ch; }
+.exam-clock-field input:disabled { opacity: 0.55; }
+.exam-clock-setup-status { margin: 0 0 0.25rem; color: var(--danger); font-weight: 600; }
+.exam-clock-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+.exam-clock-readout { display: inline-flex; align-items: baseline; gap: 0.45rem; }
+.exam-clock-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: color-mix(in srgb, var(--ink) 72%, var(--surface)); }
+.exam-clock-readout b { font-variant-numeric: tabular-nums; font-size: 1.15rem; color: var(--ink); }
+.exam-clock-readout.is-low b { color: var(--danger); }
+.exam-clock-readout.is-paused b { color: color-mix(in srgb, var(--ink) 60%, var(--surface)); }
+.exam-clock-section { display: inline-flex; align-items: baseline; gap: 0.35rem; font-size: 0.9rem; color: color-mix(in srgb, var(--ink) 78%, var(--surface)); }
+.exam-clock-section small { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.exam-clock-status { font-size: 0.9rem; font-weight: 600; color: var(--ink); }
+.exam-clock-bar.is-paused { border-style: dashed; }
+@media (prefers-reduced-motion: no-preference) {
+  .exam-clock-bar { transition: border-color 120ms linear; }
+}

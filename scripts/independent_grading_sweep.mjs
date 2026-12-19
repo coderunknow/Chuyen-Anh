@@ -18,11 +18,12 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { parseExamBlock } from './exams/exam_block.mjs';
 
 export async function gradingSweep(html) {
   const appSource = html.match(/<script type="module" id="app-script">([\s\S]*?)<\/script>/)[1];
   const app = await import(`data:text/javascript;base64,${Buffer.from(appSource).toString('base64')}`);
-  const examData = JSON.parse(html.match(/<script id="exam-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+  const examData = parseExamBlock(html);
   const failures = [];
   let papers = 0, scorableKeys = 0, gradedCandidates = 0, distractorChecks = 0, emptyCandidateKeys = 0;
   let embeddedAligned = 0, markdownExtracted = 0;

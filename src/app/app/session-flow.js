@@ -30,6 +30,21 @@ import { createSessionController } from './session-controller.js';
 export function createSessionFlow({ state, derived, actions }) {
   const { root, deck, storage } = derived;
 
+  // The card on screen changed, so whatever the previous card was still saying has to stop.
+  //
+  // This sits at the transition boundary rather than in the view wrappers because the
+  // wrappers covered only four of the paths that change a card: keyboard Enter/Space calls
+  // `advanceCard` and `startFirstLookQuiz` directly, sprint auto-advance and `repeatCurrent`
+  // call `advanceCard` internally, and `returnToSkipped` had no wrapper at all — so a learner
+  // could press Enter and hear the previous example sentence read over the next question.
+  // With the cancel here, a transition that forgets it is impossible, and a redraw that keeps
+  // the same card (which must NOT stop the sentence) simply never reaches this function.
+  // Optional-chained because the pure-flow unit tests construct `actions` without a speech
+  // controller; there is nothing to cancel in those.
+  function cardChanged() {
+    actions.cancelSpeech?.();
+  }
+
   // The countdown and the matching board of the current turn.
   const sessionCtl = createSessionController({
     state,
@@ -76,6 +91,7 @@ export function createSessionFlow({ state, derived, actions }) {
   }
 
   function clearActiveSession() {
+    cardChanged();
     sessionCtl.stopTimer();
     state.lastAnswer = null;
     state.session = null;
@@ -192,7 +208,7 @@ export function createSessionFlow({ state, derived, actions }) {
     const labels = badges.filter(badge => fresh.includes(badge.id)).map(badge => badge.label);
     for (const id of fresh) if (!state.sessionBadges.includes(id)) state.sessionBadges.push(id);
     actions.toast(`Huy hiệu mới: ${labels.join(' · ')}`, 'success');
-    launchConfetti();
+    launchConfetti({ enabled: state.prefs?.celebrations !== false });
     return fresh;
   }
 
@@ -417,6 +433,7 @@ export function createSessionFlow({ state, derived, actions }) {
 
   function startFirstLookQuiz() {
     if (!state.firstLook || !state.session?.length) return;
+    cardChanged();
     const item = state.session[0];
     if (item.match) {
       for (const pair of matchFirstLookPairs(item)) pair.taught = true;
@@ -547,6 +564,7 @@ export function createSessionFlow({ state, derived, actions }) {
 
   function advanceCard() {
     if (!state.answered || !state.session?.length) return;
+    cardChanged();
     state.session.shift();
     if (!state.session.length) return finishSession();
     nextQuestion();
@@ -556,6 +574,7 @@ export function createSessionFlow({ state, derived, actions }) {
   function skipCard() {
     if (!state.session?.length || state.answered || state.revealed) return;
     if (state.session[0].consolidation || state.session[0].match) return;
+    cardChanged();
     // A skipped card stays unanswered: it is remembered here so the summary can
     // count it as pending rather than as a wrong answer, and it can be reopened.
     state.skippedIds.add(state.session[0].vocab.id);
@@ -571,6 +590,7 @@ export function createSessionFlow({ state, derived, actions }) {
   function returnToSkipped(id) {
     if (!state.session?.length || !id) return;
     if (!bringSessionCardToFront(state.session, id)) return;
+    cardChanged();
     state.skippedIds.delete(id);
     state.lastAnswer = null;
     state.answered = false;
@@ -630,6 +650,9 @@ export function createSessionFlow({ state, derived, actions }) {
 
   function finishSession({ expired = false } = {}) {
     if (!state.sessionStats) { actions.renderShell(); return; }
+    // The summary replaces the card, so the sentence it was showing stops here too. Reached
+    // from the timer as well as from `advanceCard`, and the timer path has no wrapper.
+    cardChanged();
     sessionCtl.stopTimer();
     const total = state.sessionStats.total;
     const accuracy = total ? Math.round(state.sessionStats.correct / total * 100) : 0;
@@ -663,7 +686,8 @@ export function createSessionFlow({ state, derived, actions }) {
     const badges = evaluateBadges({ stats: actions.stats(), streak: state.streak, xp: xpNow, seen: state.seenBadges });
     // A perfect session of at least five graded words is a real milestone; a
     // single answer or a reopened summary is not.
-    if (!expired && total >= 5 && accuracy === 100) launchConfetti();
+    if (!expired && total >= 5 && accuracy === 100
+      && state.prefs?.celebrations !== false) launchConfetti();
     // The exercise breakdown of a re-practice session is counted from the
     // recorded turns, not from the plan. The plan can only name the exercise
     // of the words it asked in the exercise they were missed in; the words

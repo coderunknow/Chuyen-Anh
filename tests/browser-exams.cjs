@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const playwright = require('playwright-core');
+const { declaredVersion } = require(path.join(__dirname, 'helpers/release_version.cjs'));
 
 async function launchSelectedBrowser() {
   const engineName = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
@@ -365,7 +366,9 @@ async function main() {
     await filePage.locator('[data-view="exams"]').click();
     await filePage.locator('#exam-results-count').filter({ hasText: '106 bản chép' }).waitFor();
     await filePage.locator('[data-view="settings"]').click();
-    assert.equal(await filePage.locator('#app-version').innerText(), 'v1.0.0');
+    // Derived, not typed: the screen must report the version the sources declare. A literal here
+    // has to be edited at every release and hides a forgotten bump instead of failing on it.
+    assert.equal(await filePage.locator('#app-version').innerText(), declaredVersion());
     assert.deepEqual(fileExternal, [], 'no external network call under file://');
     assert.deepEqual(fileErrors, [], 'no page error under file://');
 

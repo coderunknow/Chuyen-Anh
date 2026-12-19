@@ -50,6 +50,14 @@
       ]
     },
     {
+      "label": "settings speech on classic/light",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
       "label": "settings classic/light",
       "violations": 0,
       "incomplete": 1,
@@ -91,6 +99,14 @@
     },
     {
       "label": "exam execution classic/dark",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
+      "label": "settings speech on classic/dark",
       "violations": 0,
       "incomplete": 1,
       "incompleteRules": [
@@ -146,6 +162,14 @@
       ]
     },
     {
+      "label": "settings speech on modern/light",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
       "label": "settings modern/light",
       "violations": 0,
       "incomplete": 1,
@@ -194,6 +218,14 @@
       ]
     },
     {
+      "label": "settings speech on modern/dark",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
+    },
+    {
       "label": "settings modern/dark",
       "violations": 0,
       "incomplete": 1,
@@ -224,6 +256,14 @@
       "incompleteRules": [
         "color-contrast"
       ]
+    },
+    {
+      "label": "reflow 320px search with speaker button",
+      "violations": 0,
+      "incomplete": 1,
+      "incompleteRules": [
+        "color-contrast"
+      ]
     }
   ],
   "nonText": [
@@ -236,6 +276,12 @@
     {
       "label": "learn home classic/light",
       "kind": "control-border",
+      "target": "#priority-goal",
+      "ratio": 4.59
+    },
+    {
+      "label": "learn home classic/light",
+      "kind": "control-border",
       "target": "#priority-minutes",
       "ratio": 4.59
     },
@@ -243,6 +289,126 @@
       "label": "learn home classic/light",
       "kind": "toggle-track",
       "target": "#priority-timed",
+      "ratio": 4.59
+    },
+    {
+      "label": "exam setup classic/light",
+      "kind": "control-border",
+      "target": "#exam-timer-mode",
+      "ratio": 4.59
+    },
+    {
+      "label": "exam setup classic/light",
+      "kind": "control-border",
+      "target": "#exam-timer-minutes",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "control-border",
+      "target": "#language-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "control-border",
+      "target": "#theme-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "control-border",
+      "target": "#size-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "control-border",
+      "target": "#channel-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "control-border",
+      "target": "#accent-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "control-border",
+      "target": "#settings-size",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "control-border",
+      "target": "#settings-goal",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "control-border",
+      "target": "#settings-minutes",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "toggle-track",
+      "target": "#keys-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "toggle-track",
+      "target": "#signals-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "toggle-track",
+      "target": "#celebrations-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "toggle-track",
+      "target": "#activity-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "toggle-track",
+      "target": "#weak-spotlight-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "toggle-track",
+      "target": "#xp-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "toggle-track",
+      "target": "#badges-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "toggle-track",
+      "target": "#speech-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "toggle-track",
+      "target": "#settings-timed",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "toggle-track",
+      "target": "#telemetry-setting",
       "ratio": 4.59
     },
     {
@@ -273,6 +439,12 @@
       "label": "settings classic/light",
       "kind": "control-border",
       "target": "#settings-size",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "control-border",
+      "target": "#settings-goal",
       "ratio": 4.59
     },
     {
@@ -290,6 +462,48 @@
     {
       "label": "settings classic/light",
       "kind": "toggle-track",
+      "target": "#signals-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "toggle-track",
+      "target": "#celebrations-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "toggle-track",
+      "target": "#activity-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "toggle-track",
+      "target": "#weak-spotlight-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "toggle-track",
+      "target": "#xp-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "toggle-track",
+      "target": "#badges-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "toggle-track",
+      "target": "#speech-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "toggle-track",
       "target": "#settings-timed",
       "ratio": 4.59
     },
@@ -308,6 +522,12 @@
     {
       "label": "learn home classic/dark",
       "kind": "control-border",
+      "target": "#priority-goal",
+      "ratio": 5.24
+    },
+    {
+      "label": "learn home classic/dark",
+      "kind": "control-border",
       "target": "#priority-minutes",
       "ratio": 5.24
     },
@@ -315,6 +535,126 @@
       "label": "learn home classic/dark",
       "kind": "toggle-track",
       "target": "#priority-timed",
+      "ratio": 5.24
+    },
+    {
+      "label": "exam setup classic/dark",
+      "kind": "control-border",
+      "target": "#exam-timer-mode",
+      "ratio": 5.24
+    },
+    {
+      "label": "exam setup classic/dark",
+      "kind": "control-border",
+      "target": "#exam-timer-minutes",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "control-border",
+      "target": "#language-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "control-border",
+      "target": "#theme-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "control-border",
+      "target": "#size-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "control-border",
+      "target": "#channel-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "control-border",
+      "target": "#accent-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "control-border",
+      "target": "#settings-size",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "control-border",
+      "target": "#settings-goal",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "control-border",
+      "target": "#settings-minutes",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "toggle-track",
+      "target": "#keys-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "toggle-track",
+      "target": "#signals-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "toggle-track",
+      "target": "#celebrations-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "toggle-track",
+      "target": "#activity-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "toggle-track",
+      "target": "#weak-spotlight-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "toggle-track",
+      "target": "#xp-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "toggle-track",
+      "target": "#badges-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "toggle-track",
+      "target": "#speech-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "toggle-track",
+      "target": "#settings-timed",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "toggle-track",
+      "target": "#telemetry-setting",
       "ratio": 5.24
     },
     {
@@ -345,6 +685,12 @@
       "label": "settings classic/dark",
       "kind": "control-border",
       "target": "#settings-size",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "control-border",
+      "target": "#settings-goal",
       "ratio": 5.24
     },
     {
@@ -362,6 +708,48 @@
     {
       "label": "settings classic/dark",
       "kind": "toggle-track",
+      "target": "#signals-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "toggle-track",
+      "target": "#celebrations-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "toggle-track",
+      "target": "#activity-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "toggle-track",
+      "target": "#weak-spotlight-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "toggle-track",
+      "target": "#xp-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "toggle-track",
+      "target": "#badges-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "toggle-track",
+      "target": "#speech-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "toggle-track",
       "target": "#settings-timed",
       "ratio": 5.24
     },
@@ -380,6 +768,12 @@
     {
       "label": "learn home modern/light",
       "kind": "control-border",
+      "target": "#priority-goal",
+      "ratio": 4.98
+    },
+    {
+      "label": "learn home modern/light",
+      "kind": "control-border",
       "target": "#priority-minutes",
       "ratio": 4.98
     },
@@ -387,6 +781,126 @@
       "label": "learn home modern/light",
       "kind": "toggle-track",
       "target": "#priority-timed",
+      "ratio": 4.98
+    },
+    {
+      "label": "exam setup modern/light",
+      "kind": "control-border",
+      "target": "#exam-timer-mode",
+      "ratio": 4.98
+    },
+    {
+      "label": "exam setup modern/light",
+      "kind": "control-border",
+      "target": "#exam-timer-minutes",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "control-border",
+      "target": "#language-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "control-border",
+      "target": "#theme-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "control-border",
+      "target": "#size-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "control-border",
+      "target": "#channel-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "control-border",
+      "target": "#accent-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "control-border",
+      "target": "#settings-size",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "control-border",
+      "target": "#settings-goal",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "control-border",
+      "target": "#settings-minutes",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "toggle-track",
+      "target": "#keys-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "toggle-track",
+      "target": "#signals-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "toggle-track",
+      "target": "#celebrations-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "toggle-track",
+      "target": "#activity-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "toggle-track",
+      "target": "#weak-spotlight-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "toggle-track",
+      "target": "#xp-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "toggle-track",
+      "target": "#badges-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "toggle-track",
+      "target": "#speech-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "toggle-track",
+      "target": "#settings-timed",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "toggle-track",
+      "target": "#telemetry-setting",
       "ratio": 4.98
     },
     {
@@ -422,6 +936,12 @@
     {
       "label": "settings modern/light",
       "kind": "control-border",
+      "target": "#settings-goal",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "control-border",
       "target": "#settings-minutes",
       "ratio": 4.98
     },
@@ -430,6 +950,48 @@
       "kind": "toggle-track",
       "target": "#keys-setting",
       "ratio": 5.45
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "toggle-track",
+      "target": "#signals-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "toggle-track",
+      "target": "#celebrations-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "toggle-track",
+      "target": "#activity-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "toggle-track",
+      "target": "#weak-spotlight-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "toggle-track",
+      "target": "#xp-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "toggle-track",
+      "target": "#badges-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "toggle-track",
+      "target": "#speech-setting",
+      "ratio": 4.98
     },
     {
       "label": "settings modern/light",
@@ -452,6 +1014,12 @@
     {
       "label": "learn home modern/dark",
       "kind": "control-border",
+      "target": "#priority-goal",
+      "ratio": 4.94
+    },
+    {
+      "label": "learn home modern/dark",
+      "kind": "control-border",
       "target": "#priority-minutes",
       "ratio": 4.94
     },
@@ -459,6 +1027,126 @@
       "label": "learn home modern/dark",
       "kind": "toggle-track",
       "target": "#priority-timed",
+      "ratio": 4.94
+    },
+    {
+      "label": "exam setup modern/dark",
+      "kind": "control-border",
+      "target": "#exam-timer-mode",
+      "ratio": 4.94
+    },
+    {
+      "label": "exam setup modern/dark",
+      "kind": "control-border",
+      "target": "#exam-timer-minutes",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "control-border",
+      "target": "#language-setting",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "control-border",
+      "target": "#theme-setting",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "control-border",
+      "target": "#size-setting",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "control-border",
+      "target": "#channel-setting",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "control-border",
+      "target": "#accent-setting",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "control-border",
+      "target": "#settings-size",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "control-border",
+      "target": "#settings-goal",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "control-border",
+      "target": "#settings-minutes",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "toggle-track",
+      "target": "#keys-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "toggle-track",
+      "target": "#signals-setting",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "toggle-track",
+      "target": "#celebrations-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "toggle-track",
+      "target": "#activity-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "toggle-track",
+      "target": "#weak-spotlight-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "toggle-track",
+      "target": "#xp-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "toggle-track",
+      "target": "#badges-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "toggle-track",
+      "target": "#speech-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "toggle-track",
+      "target": "#settings-timed",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "toggle-track",
+      "target": "#telemetry-setting",
       "ratio": 4.94
     },
     {
@@ -494,6 +1182,12 @@
     {
       "label": "settings modern/dark",
       "kind": "control-border",
+      "target": "#settings-goal",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "control-border",
       "target": "#settings-minutes",
       "ratio": 4.94
     },
@@ -502,6 +1196,48 @@
       "kind": "toggle-track",
       "target": "#keys-setting",
       "ratio": 7.84
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "toggle-track",
+      "target": "#signals-setting",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "toggle-track",
+      "target": "#celebrations-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "toggle-track",
+      "target": "#activity-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "toggle-track",
+      "target": "#weak-spotlight-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "toggle-track",
+      "target": "#xp-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "toggle-track",
+      "target": "#badges-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "toggle-track",
+      "target": "#speech-setting",
+      "ratio": 4.94
     },
     {
       "label": "settings modern/dark",
@@ -518,28 +1254,85 @@
   ],
   "keyboard": [
     {
+      "kind": "settings-focus-restoration",
+      "rows": [
+        {
+          "selector": "#language-setting",
+          "state": "kept"
+        },
+        {
+          "selector": "#theme-setting",
+          "state": "kept"
+        },
+        {
+          "selector": "#size-setting",
+          "state": "kept"
+        },
+        {
+          "selector": "#channel-setting",
+          "state": "kept"
+        },
+        {
+          "selector": "#accent-setting",
+          "state": "kept"
+        },
+        {
+          "selector": "#speech-setting",
+          "state": "kept"
+        },
+        {
+          "selector": "#keys-setting",
+          "state": "kept"
+        },
+        {
+          "selector": "#unflag-row-0",
+          "state": "kept"
+        },
+        {
+          "selector": "#telemetry-setting",
+          "state": "kept"
+        }
+      ]
+    },
+    {
       "presses": 150,
       "distinctStops": 27,
       "maxConsecutiveOnSameStop": 0,
-      "stopsWithoutVisibleFocus": 0
+      "stopsWithoutVisibleFocus": 0,
+      "focusObscuredPartiallyByHeader": [],
+      "focusHiddenEntirelyByHeader": []
     }
   ],
   "reflow": [
     {
       "view": "learn",
       "viewport": 320,
+      "viewportHeight": 4344,
       "scroll": 320,
       "client": 320
     },
     {
       "view": "exams",
       "viewport": 320,
+      "viewportHeight": 6581,
       "scroll": 320,
       "client": 320
     },
     {
       "view": "settings",
       "viewport": 320,
+      "viewportHeight": 10545,
+      "scroll": 320,
+      "client": 320
+    },
+    {
+      "view": "search + speaker button",
+      "viewport": 320,
+      "viewportHeight": 10593,
+      "speakerButtons": 6,
+      "rawMinWidth": 34,
+      "rawMinHeight": 34,
+      "marginAboveBar": 10,
       "scroll": 320,
       "client": 320
     }
@@ -548,6 +1341,260 @@
     {
       "view": "learn",
       "offenders": 0
+    }
+  ],
+  "overlays": [
+    {
+      "owner": "vocab-word (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-word",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "ownerRatio": 11.868285241290538,
+      "ownerRatioReported": 11.87
+    },
+    {
+      "owner": "vocab-word",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "ownerRatio": 11.868285241290538,
+      "ownerRatioReported": 11.87
+    },
+    {
+      "owner": "vocab-word (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-word",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "ownerRatio": 11.868285241290538,
+      "ownerRatioReported": 11.87
+    },
+    {
+      "owner": "vocab-word",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "ownerRatio": 11.868285241290538,
+      "ownerRatioReported": 11.87
     }
   ],
   "positiveControl": {
@@ -561,7 +1608,7 @@
     "nonText-transparent-border": true,
     "rendered-contrast": true
   },
-  "incompleteTotal": 27,
+  "incompleteTotal": 32,
   "renderedContrast": [
     {
       "label": "learn home classic/light",
@@ -704,7 +1751,7 @@
         },
         {
           "target": ".eyebrow--brand",
-          "min": 9.48,
+          "min": 9.57,
           "need": 4.5,
           "text": "Chuyên Anh · ôn thi vào 10",
           "fg": [
@@ -714,9 +1761,9 @@
           ],
           "alpha": 1,
           "bg": [
-            244,
-            246,
-            250
+            245,
+            247,
+            251
           ],
           "pass": true,
           "unmeasured": null
@@ -742,7 +1789,7 @@
         },
         {
           "target": ".page-header > div:nth-child(1) > p",
-          "min": 6.38,
+          "min": 6.32,
           "need": 4.5,
           "text": "Chọn nhóm từ, trọng tâm và dạng bài trướ",
           "fg": [
@@ -752,16 +1799,16 @@
           ],
           "alpha": 1,
           "bg": [
-            245,
-            247,
-            251
+            244,
+            246,
+            250
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": ".hero-metric:nth-child(1) > strong",
-          "min": 17.11,
+          "min": 17.01,
           "need": 3,
           "text": "0",
           "fg": [
@@ -772,7 +1819,7 @@
           "alpha": 1,
           "bg": [
             254,
-            255,
+            254,
             255
           ],
           "pass": true,
@@ -780,7 +1827,7 @@
         },
         {
           "target": ".hero-metric:nth-child(1) > span",
-          "min": 6.83,
+          "min": 6.79,
           "need": 4.5,
           "text": "Đến hạn",
           "fg": [
@@ -791,7 +1838,7 @@
           "alpha": 1,
           "bg": [
             254,
-            255,
+            254,
             255
           ],
           "pass": true,
@@ -837,7 +1884,7 @@
         },
         {
           "target": ".hero-metric:nth-child(3) > strong",
-          "min": 17.14,
+          "min": 17.11,
           "need": 3,
           "text": "0",
           "fg": [
@@ -847,7 +1894,7 @@
           ],
           "alpha": 1,
           "bg": [
-            255,
+            254,
             255,
             255
           ],
@@ -856,7 +1903,7 @@
         },
         {
           "target": ".hero-metric:nth-child(3) > span",
-          "min": 6.84,
+          "min": 6.83,
           "need": 4.5,
           "text": "Ngày liên tiếp",
           "fg": [
@@ -866,7 +1913,7 @@
           ],
           "alpha": 1,
           "bg": [
-            255,
+            254,
             255,
             255
           ],
@@ -894,7 +1941,7 @@
         },
         {
           "target": ".hero-metric:nth-child(4) > span",
-          "min": 6.83,
+          "min": 6.79,
           "need": 4.5,
           "text": "XP · cấp 1",
           "fg": [
@@ -905,7 +1952,7 @@
           "alpha": 1,
           "bg": [
             254,
-            255,
+            254,
             255
           ],
           "pass": true,
@@ -1084,7 +2131,7 @@
         },
         {
           "target": ".sprint-badge",
-          "min": 6.02,
+          "min": 6.04,
           "need": 4.5,
           "text": "HỌC CẤP TỐC",
           "fg": [
@@ -1094,7 +2141,7 @@
           ],
           "alpha": 1,
           "bg": [
-            100,
+            99,
             64,
             236
           ],
@@ -1103,9 +2150,9 @@
         },
         {
           "target": "#sprint-title",
-          "min": 16.73,
+          "min": 16.76,
           "need": 3,
-          "text": "Học cấp tốc · 20 từ / phiên",
+          "text": "Học cấp tốc · 10 từ / phiên",
           "fg": [
             15,
             27,
@@ -1113,7 +2160,7 @@
           ],
           "alpha": 1,
           "bg": [
-            252,
+            253,
             252,
             254
           ],
@@ -1124,7 +2171,7 @@
           "target": ".sprint-banner > div:nth-child(1) > p:nth-child(3)",
           "min": 6.53,
           "need": 4.5,
-          "text": "Xếp 20 từ ưu tiên: đến hạn, từ yếu, rồi ",
+          "text": "Xếp 10 từ ưu tiên: đến hạn, từ yếu, rồi ",
           "fg": [
             77,
             91,
@@ -1181,7 +2228,7 @@
           "target": "#sprint-pool",
           "min": 6.14,
           "need": 4.5,
-          "text": "3020 từ đủ điều kiện · xếp 20 · 0 đến hạ",
+          "text": "3020 từ đủ điều kiện · xếp 10 · 0 đến hạ",
           "fg": [
             77,
             91,
@@ -1191,7 +2238,7 @@
           "bg": [
             241,
             242,
-            251
+            252
           ],
           "pass": true,
           "unmeasured": null
@@ -1200,7 +2247,7 @@
           "target": ".sprint-banner > .recommendation-mark[aria-hidden=\"true\"] > strong",
           "min": 10.12,
           "need": 3,
-          "text": "20",
+          "text": "10",
           "fg": [
             26,
             53,
@@ -1531,7 +2578,7 @@
           "target": ".page-header > div > p",
           "min": 6.17,
           "need": 4.5,
-          "text": "Từ mới · 20 từ đã xếp · 20 lượt còn lại",
+          "text": "Từ mới · 10 từ đã xếp · 10 lượt còn lại",
           "fg": [
             77,
             91,
@@ -2438,7 +3485,7 @@
         },
         {
           "target": "h1",
-          "min": 15.85,
+          "min": 15.98,
           "need": 3,
           "text": "Sở GD&ĐT Thái Nguyên",
           "fg": [
@@ -2448,9 +3495,9 @@
           ],
           "alpha": 1,
           "bg": [
-            244,
-            246,
-            250
+            245,
+            247,
+            251
           ],
           "pass": true,
           "unmeasured": null
@@ -2535,8 +3582,8 @@
     },
     {
       "label": "exam execution classic/light",
-      "undecidedByAxe": 10,
-      "measured": 10,
+      "undecidedByAxe": 12,
+      "measured": 12,
       "failing": 0,
       "rows": [
         {
@@ -2597,6 +3644,44 @@
           "unmeasured": null
         },
         {
+          "target": ".top-stat:nth-child(1) > span",
+          "min": 6.79,
+          "need": 4.5,
+          "text": "0 đến hạn",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            254,
+            254,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".top-stat:nth-child(3) > span",
+          "min": 6.79,
+          "need": 4.5,
+          "text": "0 ngày liên tiếp",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            254,
+            254,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
           "target": ".active > span:nth-child(2)",
           "min": 7.02,
           "need": 4.5,
@@ -2636,7 +3721,7 @@
         },
         {
           "target": "h1",
-          "min": 15.85,
+          "min": 15.98,
           "need": 3,
           "text": "Sở GD&ĐT Thái Nguyên",
           "fg": [
@@ -2646,9 +3731,9 @@
           ],
           "alpha": 1,
           "bg": [
-            244,
-            246,
-            250
+            245,
+            247,
+            251
           ],
           "pass": true,
           "unmeasured": null
@@ -2674,7 +3759,7 @@
         },
         {
           "target": "#exam-submit",
-          "min": 7,
+          "min": 7.03,
           "need": 4.5,
           "text": "Nộp bài",
           "fg": [
@@ -2686,7 +3771,7 @@
           "bg": [
             59,
             69,
-            213
+            212
           ],
           "pass": true,
           "unmeasured": null
@@ -2706,6 +3791,223 @@
             245,
             247,
             251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "footer",
+          "min": 5.01,
+          "need": 4.5,
+          "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
+          "fg": [
+            93,
+            107,
+            133
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        }
+      ]
+    },
+    {
+      "label": "settings speech on classic/light",
+      "undecidedByAxe": 11,
+      "measured": 11,
+      "failing": 0,
+      "rows": [
+        {
+          "target": ".brand-mark",
+          "min": 6.36,
+          "need": 4.5,
+          "text": "CA",
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "alpha": 1,
+          "bg": [
+            88,
+            65,
+            229
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".brand-name",
+          "min": 16.16,
+          "need": 4.5,
+          "text": "Chuyên Anh",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            247,
+            248,
+            253
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".brand-detail",
+          "min": 6.45,
+          "need": 4.5,
+          "text": "Flashcard · 3.020 từ trọng tâm · kho đề ",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            247,
+            248,
+            253
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".top-stat:nth-child(1) > span",
+          "min": 6.67,
+          "need": 4.5,
+          "text": "0 đến hạn",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            251,
+            252,
+            254
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".active > span:nth-child(2)",
+          "min": 7.01,
+          "need": 4.5,
+          "text": "Cài đặt",
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "alpha": 1,
+          "bg": [
+            58,
+            70,
+            211
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "h1",
+          "min": 15.98,
+          "need": 3,
+          "text": "Cài đặt & dữ liệu",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".page-header > div > p",
+          "min": 6.17,
+          "need": 4.5,
+          "text": "Tiến độ được lưu trong bộ nhớ của trình ",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            241,
+            243,
+            250
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-session=\"priority\"]",
+          "min": 6.94,
+          "need": 4.5,
+          "text": "Bắt đầu phiên ưu tiên",
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "alpha": 1,
+          "bg": [
+            62,
+            69,
+            214
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "#export-setting",
+          "min": 6.94,
+          "need": 4.5,
+          "text": "Xuất bản sao JSON",
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "alpha": 1,
+          "bg": [
+            62,
+            69,
+            214
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".about-logo",
+          "min": 6.85,
+          "need": 3,
+          "text": "CA",
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "alpha": 1,
+          "bg": [
+            65,
+            69,
+            216
           ],
           "pass": true,
           "unmeasured": null
@@ -2796,7 +4098,7 @@
         },
         {
           "target": ".top-stat:nth-child(1) > span",
-          "min": 6.79,
+          "min": 6.73,
           "need": 4.5,
           "text": "0 đến hạn",
           "fg": [
@@ -2806,9 +4108,9 @@
           ],
           "alpha": 1,
           "bg": [
-            254,
-            254,
-            255
+            253,
+            253,
+            253
           ],
           "pass": true,
           "unmeasured": null
@@ -2853,7 +4155,7 @@
         },
         {
           "target": ".page-header > div > p",
-          "min": 6.18,
+          "min": 6.17,
           "need": 4.5,
           "text": "Tiến độ được lưu trong bộ nhớ của trình ",
           "fg": [
@@ -2863,7 +4165,7 @@
           ],
           "alpha": 1,
           "bg": [
-            242,
+            241,
             243,
             250
           ],
@@ -2891,7 +4193,7 @@
         },
         {
           "target": "#export-setting",
-          "min": 6.91,
+          "min": 6.94,
           "need": 4.5,
           "text": "Xuất bản sao JSON",
           "fg": [
@@ -2903,14 +4205,14 @@
           "bg": [
             62,
             69,
-            215
+            214
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": ".about-logo",
-          "min": 6.87,
+          "min": 6.85,
           "need": 3,
           "text": "CA",
           "fg": [
@@ -2922,7 +4224,7 @@
           "bg": [
             65,
             69,
-            215
+            216
           ],
           "pass": true,
           "unmeasured": null
@@ -3089,7 +4391,7 @@
         },
         {
           "target": ".eyebrow--brand",
-          "min": 10.9,
+          "min": 10.99,
           "need": 4.5,
           "text": "Chuyên Anh · ôn thi vào 10",
           "fg": [
@@ -3099,16 +4401,16 @@
           ],
           "alpha": 1,
           "bg": [
-            12,
-            18,
-            33
+            11,
+            17,
+            32
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "h1",
-          "min": 16.51,
+          "min": 16.61,
           "need": 3,
           "text": "Học từ vựng theo trọng tâm của bạn",
           "fg": [
@@ -3119,7 +4421,7 @@
           "alpha": 1,
           "bg": [
             13,
-            19,
+            18,
             34
           ],
           "pass": true,
@@ -3127,7 +4429,7 @@
         },
         {
           "target": ".page-header > div:nth-child(1) > p",
-          "min": 9.2,
+          "min": 9.13,
           "need": 4.5,
           "text": "Chọn nhóm từ, trọng tâm và dạng bài trướ",
           "fg": [
@@ -3137,9 +4439,9 @@
           ],
           "alpha": 1,
           "bg": [
-            11,
-            17,
-            32
+            12,
+            18,
+            33
           ],
           "pass": true,
           "unmeasured": null
@@ -3222,7 +4524,7 @@
         },
         {
           "target": ".hero-metric:nth-child(3) > strong",
-          "min": 15.36,
+          "min": 15.33,
           "need": 3,
           "text": "0",
           "fg": [
@@ -3232,7 +4534,7 @@
           ],
           "alpha": 1,
           "bg": [
-            18,
+            19,
             27,
             44
           ],
@@ -3260,7 +4562,7 @@
         },
         {
           "target": ".hero-metric:nth-child(4) > strong",
-          "min": 15.33,
+          "min": 15.31,
           "need": 3,
           "text": "0",
           "fg": [
@@ -3272,7 +4574,7 @@
           "bg": [
             19,
             27,
-            44
+            45
           ],
           "pass": true,
           "unmeasured": null
@@ -3393,7 +4695,7 @@
         },
         {
           "target": ".recommendation-copy > p",
-          "min": 7.25,
+          "min": 7.27,
           "need": 4.5,
           "text": "Phiên 10 thẻ ưu tiên mục cần củng cố, rồ",
           "fg": [
@@ -3405,7 +4707,7 @@
           "bg": [
             29,
             39,
-            63
+            62
           ],
           "pass": true,
           "unmeasured": null
@@ -3469,7 +4771,7 @@
         },
         {
           "target": ".sprint-badge",
-          "min": 8.05,
+          "min": 8.06,
           "need": 4.5,
           "text": "HỌC CẤP TỐC",
           "fg": [
@@ -3479,8 +4781,8 @@
           ],
           "alpha": 1,
           "bg": [
-            159,
-            161,
+            163,
+            160,
             255
           ],
           "pass": true,
@@ -3488,9 +4790,9 @@
         },
         {
           "target": "#sprint-title",
-          "min": 14.81,
+          "min": 14.83,
           "need": 3,
-          "text": "Học cấp tốc · 20 từ / phiên",
+          "text": "Học cấp tốc · 10 từ / phiên",
           "fg": [
             238,
             242,
@@ -3498,7 +4800,7 @@
           ],
           "alpha": 1,
           "bg": [
-            22,
+            21,
             30,
             49
           ],
@@ -3509,7 +4811,7 @@
           "target": ".sprint-banner > div:nth-child(1) > p:nth-child(3)",
           "min": 7.9,
           "need": 4.5,
-          "text": "Xếp 20 từ ưu tiên: đến hạn, từ yếu, rồi ",
+          "text": "Xếp 10 từ ưu tiên: đến hạn, từ yếu, rồi ",
           "fg": [
             169,
             182,
@@ -3564,9 +4866,9 @@
         },
         {
           "target": "#sprint-pool",
-          "min": 7.54,
+          "min": 7.53,
           "need": 4.5,
-          "text": "3020 từ đủ điều kiện · xếp 20 · 0 đến hạ",
+          "text": "3020 từ đủ điều kiện · xếp 10 · 0 đến hạ",
           "fg": [
             169,
             182,
@@ -3576,7 +4878,7 @@
           "bg": [
             27,
             36,
-            58
+            59
           ],
           "pass": true,
           "unmeasured": null
@@ -3585,7 +4887,7 @@
           "target": ".sprint-banner > .recommendation-mark[aria-hidden=\"true\"] > strong",
           "min": 9.82,
           "need": 3,
-          "text": "20",
+          "text": "10",
           "fg": [
             179,
             196,
@@ -3916,7 +5218,7 @@
           "target": ".page-header > div > p",
           "min": 8.97,
           "need": 4.5,
-          "text": "Từ mới · 20 từ đã xếp · 20 lượt còn lại",
+          "text": "Từ mới · 10 từ đã xếp · 10 lượt còn lại",
           "fg": [
             169,
             182,
@@ -4823,7 +6125,7 @@
         },
         {
           "target": "h1",
-          "min": 16.65,
+          "min": 16.78,
           "need": 3,
           "text": "Sở GD&ĐT Thái Nguyên",
           "fg": [
@@ -4833,9 +6135,9 @@
           ],
           "alpha": 1,
           "bg": [
-            12,
-            18,
-            33
+            11,
+            17,
+            32
           ],
           "pass": true,
           "unmeasured": null
@@ -4920,8 +6222,8 @@
     },
     {
       "label": "exam execution classic/dark",
-      "undecidedByAxe": 10,
-      "measured": 10,
+      "undecidedByAxe": 12,
+      "measured": 12,
       "failing": 0,
       "rows": [
         {
@@ -4982,6 +6284,44 @@
           "unmeasured": null
         },
         {
+          "target": ".top-stat:nth-child(1) > span",
+          "min": 8.42,
+          "need": 4.5,
+          "text": "0 đến hạn",
+          "fg": [
+            169,
+            182,
+            205
+          ],
+          "alpha": 1,
+          "bg": [
+            18,
+            27,
+            44
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".top-stat:nth-child(3) > span",
+          "min": 8.4,
+          "need": 4.5,
+          "text": "0 ngày liên tiếp",
+          "fg": [
+            169,
+            182,
+            205
+          ],
+          "alpha": 1,
+          "bg": [
+            19,
+            27,
+            44
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
           "target": ".active > span:nth-child(2)",
           "min": 8.07,
           "need": 4.5,
@@ -5021,7 +6361,7 @@
         },
         {
           "target": "h1",
-          "min": 16.65,
+          "min": 16.78,
           "need": 3,
           "text": "Sở GD&ĐT Thái Nguyên",
           "fg": [
@@ -5031,9 +6371,9 @@
           ],
           "alpha": 1,
           "bg": [
-            12,
-            18,
-            33
+            11,
+            17,
+            32
           ],
           "pass": true,
           "unmeasured": null
@@ -5091,6 +6431,223 @@
             11,
             17,
             32
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "footer",
+          "min": 7.29,
+          "need": 4.5,
+          "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
+          "fg": [
+            147,
+            162,
+            188
+          ],
+          "alpha": 1,
+          "bg": [
+            11,
+            17,
+            32
+          ],
+          "pass": true,
+          "unmeasured": null
+        }
+      ]
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "undecidedByAxe": 11,
+      "measured": 11,
+      "failing": 0,
+      "rows": [
+        {
+          "target": ".brand-mark",
+          "min": 8.06,
+          "need": 4.5,
+          "text": "CA",
+          "fg": [
+            10,
+            18,
+            32
+          ],
+          "alpha": 1,
+          "bg": [
+            166,
+            159,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".brand-name",
+          "min": 14.71,
+          "need": 4.5,
+          "text": "Chuyên Anh",
+          "fg": [
+            238,
+            242,
+            250
+          ],
+          "alpha": 1,
+          "bg": [
+            21,
+            31,
+            49
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".brand-detail",
+          "min": 8.06,
+          "need": 4.5,
+          "text": "Flashcard · 3.020 từ trọng tâm · kho đề ",
+          "fg": [
+            169,
+            182,
+            205
+          ],
+          "alpha": 1,
+          "bg": [
+            21,
+            31,
+            49
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".top-stat:nth-child(1) > span",
+          "min": 7.96,
+          "need": 4.5,
+          "text": "0 đến hạn",
+          "fg": [
+            169,
+            182,
+            205
+          ],
+          "alpha": 1,
+          "bg": [
+            23,
+            32,
+            50
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".active > span:nth-child(2)",
+          "min": 8.07,
+          "need": 4.5,
+          "text": "Cài đặt",
+          "fg": [
+            10,
+            18,
+            32
+          ],
+          "alpha": 1,
+          "bg": [
+            153,
+            163,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "h1",
+          "min": 16.78,
+          "need": 3,
+          "text": "Cài đặt & dữ liệu",
+          "fg": [
+            238,
+            242,
+            250
+          ],
+          "alpha": 1,
+          "bg": [
+            11,
+            17,
+            32
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".page-header > div > p",
+          "min": 8.95,
+          "need": 4.5,
+          "text": "Tiến độ được lưu trong bộ nhớ của trình ",
+          "fg": [
+            169,
+            182,
+            205
+          ],
+          "alpha": 1,
+          "bg": [
+            15,
+            20,
+            36
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-session=\"priority\"]",
+          "min": 8.06,
+          "need": 4.5,
+          "text": "Bắt đầu phiên ưu tiên",
+          "fg": [
+            10,
+            18,
+            32
+          ],
+          "alpha": 1,
+          "bg": [
+            156,
+            162,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "#export-setting",
+          "min": 8.07,
+          "need": 4.5,
+          "text": "Xuất bản sao JSON",
+          "fg": [
+            10,
+            18,
+            32
+          ],
+          "alpha": 1,
+          "bg": [
+            153,
+            163,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".about-logo",
+          "min": 7.07,
+          "need": 3,
+          "text": "CA",
+          "fg": [
+            16,
+            35,
+            27
+          ],
+          "alpha": 1,
+          "bg": [
+            153,
+            163,
+            255
           ],
           "pass": true,
           "unmeasured": null
@@ -5181,7 +6738,7 @@
         },
         {
           "target": ".top-stat:nth-child(1) > span",
-          "min": 8.33,
+          "min": 7.98,
           "need": 4.5,
           "text": "0 đến hạn",
           "fg": [
@@ -5191,9 +6748,9 @@
           ],
           "alpha": 1,
           "bg": [
-            19,
-            28,
-            45
+            22,
+            32,
+            49
           ],
           "pass": true,
           "unmeasured": null
@@ -5276,7 +6833,7 @@
         },
         {
           "target": "#export-setting",
-          "min": 8.06,
+          "min": 8.07,
           "need": 4.5,
           "text": "Xuất bản sao JSON",
           "fg": [
@@ -5286,8 +6843,8 @@
           ],
           "alpha": 1,
           "bg": [
-            156,
-            162,
+            153,
+            163,
             255
           ],
           "pass": true,
@@ -5647,7 +7204,7 @@
           "target": "#sprint-title",
           "min": 14.61,
           "need": 3,
-          "text": "Học cấp tốc · 20 từ / phiên",
+          "text": "Học cấp tốc · 10 từ / phiên",
           "fg": [
             27,
             25,
@@ -5666,7 +7223,7 @@
           "target": ".sprint-banner > div:nth-child(1) > p:nth-child(3)",
           "min": 6.36,
           "need": 4.5,
-          "text": "Xếp 20 từ ưu tiên: đến hạn, từ yếu, rồi ",
+          "text": "Xếp 10 từ ưu tiên: đến hạn, từ yếu, rồi ",
           "fg": [
             91,
             83,
@@ -5702,9 +7259,9 @@
         },
         {
           "target": "#sprint-pool",
-          "min": 6.65,
+          "min": 6.61,
           "need": 4.5,
-          "text": "3020 từ đủ điều kiện · xếp 20 · 0 đến hạ",
+          "text": "3020 từ đủ điều kiện · xếp 10 · 0 đến hạ",
           "fg": [
             91,
             83,
@@ -5713,8 +7270,8 @@
           "alpha": 1,
           "bg": [
             252,
-            237,
-            229
+            236,
+            228
           ],
           "pass": true,
           "unmeasured": null
@@ -5723,7 +7280,7 @@
           "target": ".sprint-banner > .recommendation-mark[aria-hidden=\"true\"] > strong",
           "min": 8.43,
           "need": 3,
-          "text": "20",
+          "text": "10",
           "fg": [
             141,
             39,
@@ -6016,7 +7573,7 @@
           "target": ".page-header > div > p",
           "min": 6.75,
           "need": 4.5,
-          "text": "Từ mới · 20 từ đã xếp · 20 lượt còn lại",
+          "text": "Từ mới · 10 từ đã xếp · 10 lượt còn lại",
           "fg": [
             91,
             83,
@@ -6486,7 +8043,7 @@
         },
         {
           "target": ".exam-source-heading",
-          "min": 15.61,
+          "min": 14.4,
           "need": 4.5,
           "text": "Bản chép lưu trữ đầy đủ hiện có (có thể ",
           "fg": [
@@ -6496,9 +8053,9 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
-            231
+            237,
+            232,
+            223
           ],
           "pass": true,
           "unmeasured": null
@@ -6703,7 +8260,7 @@
         },
         {
           "target": ".exam-source-heading",
-          "min": 15.61,
+          "min": 14.4,
           "need": 4.5,
           "text": "Bản chép lưu trữ đầy đủ hiện có (có thể ",
           "fg": [
@@ -6713,9 +8270,9 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
-            231
+            237,
+            232,
+            223
           ],
           "pass": true,
           "unmeasured": null
@@ -6735,6 +8292,204 @@
             246,
             241,
             231
+          ],
+          "pass": true,
+          "unmeasured": null
+        }
+      ]
+    },
+    {
+      "label": "settings speech on modern/light",
+      "undecidedByAxe": 10,
+      "measured": 10,
+      "failing": 0,
+      "rows": [
+        {
+          "target": "button[data-view=\"learn\"] > span:nth-child(2)",
+          "min": 6.81,
+          "need": 4.5,
+          "text": "Học",
+          "fg": [
+            91,
+            83,
+            67
+          ],
+          "alpha": 1,
+          "bg": [
+            247,
+            242,
+            231
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".nav-count",
+          "min": 6.81,
+          "need": 4.5,
+          "text": "0",
+          "fg": [
+            91,
+            83,
+            67
+          ],
+          "alpha": 1,
+          "bg": [
+            247,
+            242,
+            231
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
+          "min": 6.81,
+          "need": 4.5,
+          "text": "Tổng quan",
+          "fg": [
+            91,
+            83,
+            67
+          ],
+          "alpha": 1,
+          "bg": [
+            247,
+            242,
+            231
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-view=\"search\"] > span:nth-child(2)",
+          "min": 6.81,
+          "need": 4.5,
+          "text": "Tra cứu",
+          "fg": [
+            91,
+            83,
+            67
+          ],
+          "alpha": 1,
+          "bg": [
+            247,
+            242,
+            231
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
+          "min": 6.81,
+          "need": 4.5,
+          "text": "Cụm từ",
+          "fg": [
+            91,
+            83,
+            67
+          ],
+          "alpha": 1,
+          "bg": [
+            247,
+            242,
+            231
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-view=\"exams\"] > span:nth-child(2)",
+          "min": 6.81,
+          "need": 4.5,
+          "text": "Kho đề",
+          "fg": [
+            91,
+            83,
+            67
+          ],
+          "alpha": 1,
+          "bg": [
+            247,
+            242,
+            231
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "h1",
+          "min": 14.4,
+          "need": 3,
+          "text": "Cài đặt & dữ liệu",
+          "fg": [
+            27,
+            25,
+            19
+          ],
+          "alpha": 1,
+          "bg": [
+            237,
+            232,
+            223
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".page-header > div > p",
+          "min": 6.23,
+          "need": 4.5,
+          "text": "Tiến độ được lưu trong bộ nhớ của trình ",
+          "fg": [
+            91,
+            83,
+            67
+          ],
+          "alpha": 1,
+          "bg": [
+            237,
+            232,
+            223
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".about-logo",
+          "min": 5.92,
+          "need": 3,
+          "text": "CA",
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "alpha": 1,
+          "bg": [
+            163,
+            73,
+            46
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "footer",
+          "min": 4.93,
+          "need": 4.5,
+          "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
+          "fg": [
+            107,
+            98,
+            80
+          ],
+          "alpha": 1,
+          "bg": [
+            237,
+            232,
+            223
           ],
           "pass": true,
           "unmeasured": null
@@ -6901,7 +8656,7 @@
         },
         {
           "target": ".about-logo",
-          "min": 5.88,
+          "min": 5.92,
           "need": 3,
           "text": "CA",
           "fg": [
@@ -6911,7 +8666,7 @@
           ],
           "alpha": 1,
           "bg": [
-            164,
+            163,
             73,
             46
           ],
@@ -6920,7 +8675,7 @@
         },
         {
           "target": "footer",
-          "min": 5.35,
+          "min": 4.93,
           "need": 4.5,
           "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
           "fg": [
@@ -6930,9 +8685,9 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
-            241,
-            231
+            237,
+            232,
+            223
           ],
           "pass": true,
           "unmeasured": null
@@ -7253,7 +9008,7 @@
           "target": "#sprint-title",
           "min": 12.74,
           "need": 3,
-          "text": "Học cấp tốc · 20 từ / phiên",
+          "text": "Học cấp tốc · 10 từ / phiên",
           "fg": [
             244,
             236,
@@ -7272,7 +9027,7 @@
           "target": ".sprint-banner > div:nth-child(1) > p:nth-child(3)",
           "min": 7.49,
           "need": 4.5,
-          "text": "Xếp 20 từ ưu tiên: đến hạn, từ yếu, rồi ",
+          "text": "Xếp 10 từ ưu tiên: đến hạn, từ yếu, rồi ",
           "fg": [
             193,
             182,
@@ -7289,7 +9044,7 @@
         },
         {
           "target": ".sprint-longdesc",
-          "min": 5.64,
+          "min": 5.69,
           "need": 4.5,
           "text": "Cấp tốc giữ nguyên khối lượng từ bạn đã ",
           "fg": [
@@ -7300,7 +9055,7 @@
           "alpha": 1,
           "bg": [
             55,
-            33,
+            32,
             23
           ],
           "pass": true,
@@ -7308,9 +9063,9 @@
         },
         {
           "target": "#sprint-pool",
-          "min": 7.86,
+          "min": 7.83,
           "need": 4.5,
-          "text": "3020 từ đủ điều kiện · xếp 20 · 0 đến hạ",
+          "text": "3020 từ đủ điều kiện · xếp 10 · 0 đến hạ",
           "fg": [
             193,
             182,
@@ -7318,7 +9073,7 @@
           ],
           "alpha": 1,
           "bg": [
-            48,
+            49,
             31,
             22
           ],
@@ -7329,7 +9084,7 @@
           "target": ".sprint-banner > .recommendation-mark[aria-hidden=\"true\"] > strong",
           "min": 10.17,
           "need": 3,
-          "text": "20",
+          "text": "10",
           "fg": [
             255,
             181,
@@ -7346,7 +9101,7 @@
         },
         {
           "target": ".sprint-banner > .recommendation-mark[aria-hidden=\"true\"] > span",
-          "min": 8.64,
+          "min": 8.66,
           "need": 4.5,
           "text": "TỪ / PHIÊN",
           "fg": [
@@ -7356,7 +9111,7 @@
           ],
           "alpha": 1,
           "bg": [
-            30,
+            29,
             26,
             19
           ],
@@ -7622,7 +9377,7 @@
           "target": ".page-header > div > p",
           "min": 9.42,
           "need": 4.5,
-          "text": "Từ mới · 20 từ đã xếp · 20 lượt còn lại",
+          "text": "Từ mới · 10 từ đã xếp · 10 lượt còn lại",
           "fg": [
             193,
             182,
@@ -8092,7 +9847,7 @@
         },
         {
           "target": ".exam-source-heading",
-          "min": 16.1,
+          "min": 14.99,
           "need": 4.5,
           "text": "Bản chép lưu trữ đầy đủ hiện có (có thể ",
           "fg": [
@@ -8102,9 +9857,9 @@
           ],
           "alpha": 1,
           "bg": [
-            19,
-            17,
-            8
+            27,
+            25,
+            16
           ],
           "pass": true,
           "unmeasured": null
@@ -8309,7 +10064,7 @@
         },
         {
           "target": ".exam-source-heading",
-          "min": 16.1,
+          "min": 14.99,
           "need": 4.5,
           "text": "Bản chép lưu trữ đầy đủ hiện có (có thể ",
           "fg": [
@@ -8319,9 +10074,9 @@
           ],
           "alpha": 1,
           "bg": [
-            19,
-            17,
-            8
+            27,
+            25,
+            16
           ],
           "pass": true,
           "unmeasured": null
@@ -8341,6 +10096,204 @@
             19,
             17,
             8
+          ],
+          "pass": true,
+          "unmeasured": null
+        }
+      ]
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "undecidedByAxe": 10,
+      "measured": 10,
+      "failing": 0,
+      "rows": [
+        {
+          "target": "button[data-view=\"learn\"] > span:nth-child(2)",
+          "min": 9.42,
+          "need": 4.5,
+          "text": "Học",
+          "fg": [
+            193,
+            182,
+            161
+          ],
+          "alpha": 1,
+          "bg": [
+            19,
+            17,
+            8
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".nav-count",
+          "min": 9.42,
+          "need": 4.5,
+          "text": "0",
+          "fg": [
+            193,
+            182,
+            161
+          ],
+          "alpha": 1,
+          "bg": [
+            19,
+            17,
+            8
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-view=\"dashboard\"] > span:nth-child(2)",
+          "min": 9.42,
+          "need": 4.5,
+          "text": "Tổng quan",
+          "fg": [
+            193,
+            182,
+            161
+          ],
+          "alpha": 1,
+          "bg": [
+            19,
+            17,
+            8
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-view=\"search\"] > span:nth-child(2)",
+          "min": 9.42,
+          "need": 4.5,
+          "text": "Tra cứu",
+          "fg": [
+            193,
+            182,
+            161
+          ],
+          "alpha": 1,
+          "bg": [
+            19,
+            17,
+            8
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-view=\"phrases\"] > span:nth-child(2)",
+          "min": 9.42,
+          "need": 4.5,
+          "text": "Cụm từ",
+          "fg": [
+            193,
+            182,
+            161
+          ],
+          "alpha": 1,
+          "bg": [
+            19,
+            17,
+            8
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-view=\"exams\"] > span:nth-child(2)",
+          "min": 9.42,
+          "need": 4.5,
+          "text": "Kho đề",
+          "fg": [
+            193,
+            182,
+            161
+          ],
+          "alpha": 1,
+          "bg": [
+            19,
+            17,
+            8
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "h1",
+          "min": 14.99,
+          "need": 3,
+          "text": "Cài đặt & dữ liệu",
+          "fg": [
+            244,
+            236,
+            221
+          ],
+          "alpha": 1,
+          "bg": [
+            27,
+            25,
+            16
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".page-header > div > p",
+          "min": 8.78,
+          "need": 4.5,
+          "text": "Tiến độ được lưu trong bộ nhớ của trình ",
+          "fg": [
+            193,
+            182,
+            161
+          ],
+          "alpha": 1,
+          "bg": [
+            27,
+            25,
+            16
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".about-logo",
+          "min": 7.5,
+          "need": 3,
+          "text": "CA",
+          "fg": [
+            16,
+            35,
+            27
+          ],
+          "alpha": 1,
+          "bg": [
+            236,
+            156,
+            120
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "footer",
+          "min": 6.58,
+          "need": 4.5,
+          "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
+          "fg": [
+            169,
+            157,
+            134
+          ],
+          "alpha": 1,
+          "bg": [
+            27,
+            25,
+            16
           ],
           "pass": true,
           "unmeasured": null
@@ -8507,7 +10460,7 @@
         },
         {
           "target": ".about-logo",
-          "min": 7.51,
+          "min": 7.5,
           "need": 3,
           "text": "CA",
           "fg": [
@@ -8517,16 +10470,16 @@
           ],
           "alpha": 1,
           "bg": [
-            234,
-            157,
-            121
+            236,
+            156,
+            120
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "footer",
-          "min": 7.07,
+          "min": 6.58,
           "need": 4.5,
           "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
           "fg": [
@@ -8536,9 +10489,9 @@
           ],
           "alpha": 1,
           "bg": [
-            19,
-            17,
-            8
+            27,
+            25,
+            16
           ],
           "pass": true,
           "unmeasured": null
@@ -8572,7 +10525,7 @@
         },
         {
           "target": ".brand-name",
-          "min": 16.14,
+          "min": 16.16,
           "need": 4.5,
           "text": "Chuyên Anh",
           "fg": [
@@ -8582,7 +10535,7 @@
           ],
           "alpha": 1,
           "bg": [
-            246,
+            247,
             248,
             253
           ],
@@ -8629,7 +10582,7 @@
         },
         {
           "target": ".eyebrow--brand",
-          "min": 9.25,
+          "min": 9.27,
           "need": 4.5,
           "text": "Chuyên Anh · ôn thi vào 10",
           "fg": [
@@ -8639,7 +10592,7 @@
           ],
           "alpha": 1,
           "bg": [
-            241,
+            242,
             243,
             250
           ],
@@ -8648,7 +10601,7 @@
         },
         {
           "target": "h1",
-          "min": 15.49,
+          "min": 15.62,
           "need": 3,
           "text": "Học từ vựng theo trọng tâm của bạn",
           "fg": [
@@ -8658,8 +10611,8 @@
           ],
           "alpha": 1,
           "bg": [
-            242,
             243,
+            244,
             250
           ],
           "pass": true,
@@ -8914,7 +10867,7 @@
         },
         {
           "target": "#recommendation-title",
-          "min": 15.19,
+          "min": 15.22,
           "need": 3,
           "text": "Bắt đầu với một phiên ngắn",
           "fg": [
@@ -8924,7 +10877,7 @@
           ],
           "alpha": 1,
           "bg": [
-            238,
+            239,
             241,
             251
           ],
@@ -8933,7 +10886,7 @@
         },
         {
           "target": ".recommendation-copy > p",
-          "min": 6.09,
+          "min": 6.08,
           "need": 4.5,
           "text": "Phiên 10 thẻ ưu tiên mục cần củng cố, rồ",
           "fg": [
@@ -8943,7 +10896,7 @@
           ],
           "alpha": 1,
           "bg": [
-            240,
+            239,
             241,
             251
           ],
@@ -8990,9 +10943,9 @@
         },
         {
           "target": "#sprint-title",
-          "min": 16.4,
+          "min": 16.37,
           "need": 3,
-          "text": "Học cấp tốc · 20 từ / phiên",
+          "text": "Học cấp tốc · 10 từ / phiên",
           "fg": [
             15,
             27,
@@ -9000,7 +10953,7 @@
           ],
           "alpha": 1,
           "bg": [
-            251,
+            250,
             249,
             254
           ],
@@ -9011,7 +10964,7 @@
           "target": ".sprint-banner > div:nth-child(1) > p:nth-child(3)",
           "min": 6.49,
           "need": 4.5,
-          "text": "Xếp 20 từ ưu tiên: đến hạn, từ yếu, rồi ",
+          "text": "Xếp 10 từ ưu tiên: đến hạn, từ yếu, rồi ",
           "fg": [
             77,
             91,
@@ -9049,7 +11002,7 @@
           "target": "#sprint-pool",
           "min": 5.23,
           "need": 4.5,
-          "text": "3020 từ đủ điều kiện · xếp 20 · 0 đến hạ",
+          "text": "3020 từ đủ điều kiện · xếp 10 · 0 đến hạ",
           "fg": [
             77,
             91,
@@ -9201,8 +11154,8 @@
     },
     {
       "label": "reflow 320px exams",
-      "undecidedByAxe": 32,
-      "measured": 32,
+      "undecidedByAxe": 33,
+      "measured": 33,
       "failing": 0,
       "rows": [
         {
@@ -9220,6 +11173,25 @@
             88,
             65,
             229
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".brand-name",
+          "min": 16.16,
+          "need": 4.5,
+          "text": "Chuyên Anh",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            247,
+            248,
+            253
           ],
           "pass": true,
           "unmeasured": null
@@ -9245,32 +11217,13 @@
         },
         {
           "target": ".eyebrow",
-          "min": 9.25,
+          "min": 9.27,
           "need": 4.5,
           "text": "Kho đề offline · 2022–2026",
           "fg": [
             26,
             53,
             158
-          ],
-          "alpha": 1,
-          "bg": [
-            241,
-            243,
-            250
-          ],
-          "pass": true,
-          "unmeasured": null
-        },
-        {
-          "target": "h1",
-          "min": 15.49,
-          "need": 3,
-          "text": "Kho đề Chuyên Anh",
-          "fg": [
-            15,
-            27,
-            51
           ],
           "alpha": 1,
           "bg": [
@@ -9282,8 +11235,27 @@
           "unmeasured": null
         },
         {
+          "target": "h1",
+          "min": 15.62,
+          "need": 3,
+          "text": "Kho đề Chuyên Anh",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            243,
+            244,
+            250
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
           "target": ".page-header > div > p",
-          "min": 6.27,
+          "min": 6.32,
           "need": 4.5,
           "text": "Tra cứu 106 bản chép theo năm, địa phươn",
           "fg": [
@@ -9293,8 +11265,8 @@
           ],
           "alpha": 1,
           "bg": [
-            243,
-            245,
+            244,
+            246,
             250
           ],
           "pass": true,
@@ -9842,7 +11814,7 @@
         },
         {
           "target": ".brand-name",
-          "min": 15.96,
+          "min": 16.16,
           "need": 4.5,
           "text": "Chuyên Anh",
           "fg": [
@@ -9852,9 +11824,9 @@
           ],
           "alpha": 1,
           "bg": [
+            247,
             248,
-            246,
-            250
+            253
           ],
           "pass": true,
           "unmeasured": null
@@ -9880,7 +11852,7 @@
         },
         {
           "target": "h1",
-          "min": 15.37,
+          "min": 15.49,
           "need": 3,
           "text": "Cài đặt & dữ liệu",
           "fg": [
@@ -9890,8 +11862,8 @@
           ],
           "alpha": 1,
           "bg": [
-            241,
             242,
+            243,
             250
           ],
           "pass": true,
@@ -9899,7 +11871,7 @@
         },
         {
           "target": ".page-header > div > p",
-          "min": 6.23,
+          "min": 6.27,
           "need": 4.5,
           "text": "Tiến độ được lưu trong bộ nhớ của trình ",
           "fg": [
@@ -9910,7 +11882,7 @@
           "alpha": 1,
           "bg": [
             243,
-            244,
+            245,
             250
           ],
           "pass": true,
@@ -9993,10 +11965,4201 @@
           "unmeasured": null
         }
       ]
+    },
+    {
+      "label": "reflow 320px search with speaker button",
+      "undecidedByAxe": 117,
+      "measured": 117,
+      "failing": 0,
+      "rows": [
+        {
+          "target": ".brand-mark",
+          "min": 6.36,
+          "need": 4.5,
+          "text": "CA",
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "alpha": 1,
+          "bg": [
+            88,
+            65,
+            229
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".brand-name",
+          "min": 16.16,
+          "need": 4.5,
+          "text": "Chuyên Anh",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            247,
+            248,
+            253
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".active > span:nth-child(2)",
+          "min": 6.79,
+          "need": 4.5,
+          "text": "Tra cứu",
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "alpha": 1,
+          "bg": [
+            69,
+            68,
+            218
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "h1",
+          "min": 15.98,
+          "need": 3,
+          "text": "Tra cứu từ vựng",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".page-header > div > p:nth-child(2)",
+          "min": 6.38,
+          "need": 4.5,
+          "text": "Tìm theo tiếng Anh, tiếng Việt, từ loại,",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "#search-pool-note",
+          "min": 6.38,
+          "need": 4.5,
+          "text": "Tra cứu giữ toàn bộ 6.841 từ để bạn tìm ",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "label > span",
+          "min": 6.38,
+          "need": 4.5,
+          "text": "Chỉ hiện các mức CEFR đang chọn",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".results-meta",
+          "min": 6.38,
+          "need": 4.5,
+          "text": "69 kết quả · trang 1/2",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"4686\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"3233\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"6523\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"5553\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(5) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "bouillon",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(5) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"viên nước dùng\"]",
+          "min": 7.69,
+          "need": 4.5,
+          "text": "viên",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"viên nước dùng\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(6) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "broth",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(6) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước dùng\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "dùng",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước dùng\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(7) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "canteen",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(7) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"căng tin, bình nước\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "căng tin, bình",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"căng tin, bình nước\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"7636\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"7981\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"8425\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(11) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "cologne",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(11) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước hoa nam\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "hoa nam",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước hoa nam\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"6738\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(13) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "cordial",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(13) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"siro pha nước\"]",
+          "min": 7.69,
+          "need": 4.5,
+          "text": "siro pha",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"siro pha nước\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(14) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "country",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(14) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"quốc gia, đất nước\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "quốc gia, đất",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"quốc gia, đất nước\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"8444\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"1978\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"686\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"2923\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(19) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "drainpipe",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(19) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"ống thoát nước\"]",
+          "min": 7.69,
+          "need": 4.5,
+          "text": "ống thoát",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"ống thoát nước\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"4600\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"75\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"691\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"8062\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(24) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "fountain",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(24) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"đài phun nước\"]",
+          "min": 7.69,
+          "need": 4.5,
+          "text": "đài phun",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"đài phun nước\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"7147\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(26) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "gravy",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(26) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước sốt thịt\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "sốt thịt",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước sốt thịt\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(27) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "handwash",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(27) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước rửa tay\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "rửa tay",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước rửa tay\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(28) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "hose",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(28) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"ống nước mềm\"]",
+          "min": 7.69,
+          "need": 4.5,
+          "text": "ống",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"ống nước mềm\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"1977\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"8131\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"764\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(32) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "juice",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(32) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước ép\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "ép",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước ép\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"2381\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(34) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "kettleful",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(34) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"lượng nước một ấm\"]",
+          "min": 7.69,
+          "need": 4.5,
+          "text": "một ấm",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"lượng nước một ấm\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(35) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "lemonade",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(35) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước chanh\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "chanh",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước chanh\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(36) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "marinade",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(36) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước ướp\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "ướp",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước ướp\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"773\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(38) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "mouthwash",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(38) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước súc miệng\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "súc miệng",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước súc miệng\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"8618\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"3083\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"6852\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(42) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "perfume",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(42) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước hoa\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "hoa",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước hoa\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"2384\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"7497\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"5061\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"607\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"790\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(48) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "runny",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(48) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "adj",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"chảy nước\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "chảy",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"chảy nước\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-fav=\"7269\"] > span[aria-hidden=\"true\"]",
+          "min": 6.84,
+          "need": 4.5,
+          "text": "☆",
+          "fg": [
+            77,
+            91,
+            117
+          ],
+          "alpha": 1,
+          "bg": [
+            255,
+            255,
+            255
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(50) > .vocab-word",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "sauce",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": ".vocab-row--archived.vocab-row:nth-child(50) > .vocab-pos",
+          "min": 9.57,
+          "need": 4.5,
+          "text": "n",
+          "fg": [
+            26,
+            53,
+            158
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước sốt\"]",
+          "min": 10.99,
+          "need": 4.5,
+          "text": "sốt",
+          "fg": [
+            42.899924999999996,
+            55.80012,
+            80.700105
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "span[title=\"nước sốt\"] > mark",
+          "min": 11.18,
+          "need": 4.5,
+          "text": "nước",
+          "fg": [
+            15,
+            27,
+            51
+          ],
+          "alpha": 1,
+          "bg": [
+            212,
+            203,
+            248
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "button[data-page=\"1\"]",
+          "min": 7.07,
+          "need": 4.5,
+          "text": "1",
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "alpha": 1,
+          "bg": [
+            55,
+            70,
+            210
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "footer",
+          "min": 5.01,
+          "need": 4.5,
+          "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
+          "fg": [
+            93,
+            107,
+            133
+          ],
+          "alpha": 1,
+          "bg": [
+            245,
+            247,
+            251
+          ],
+          "pass": true,
+          "unmeasured": null
+        }
+      ]
     }
   ],
   "browser": {
     "engine": "chromium",
-    "version": "158.0.8127.0"
+    "version": "140.0.7339.186"
+  },
+  "overlaysGloss": [
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    },
+    {
+      "owner": "vocab-meaning",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        219,
+        209,
+        251
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        255,
+        255,
+        255
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(255, 255, 255)",
+        "rgb(255, 255, 255)"
+      ],
+      "ratio": 11.868285241290538,
+      "ratioReported": 11.87,
+      "ownerInk": [
+        77,
+        91,
+        117,
+        1
+      ],
+      "ownerRatio": 4.737040980214184,
+      "ownerRatioReported": 4.74
+    },
+    {
+      "owner": "vocab-meaning (archived)",
+      "ink": [
+        15,
+        27,
+        51,
+        1
+      ],
+      "background": [
+        212,
+        203,
+        248
+      ],
+      "overWhite": [
+        219,
+        209,
+        251
+      ],
+      "base": [
+        245,
+        247,
+        251
+      ],
+      "stackRaw": [
+        "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
+        "rgb(245, 247, 251)",
+        "rgb(245, 247, 251)"
+      ],
+      "ratio": 11.17085612984494,
+      "ratioReported": 11.17,
+      "ownerInk": [
+        43,
+        56,
+        81,
+        1
+      ],
+      "ownerRatio": 7.678451031801265,
+      "ownerRatioReported": 7.68
+    }
+  ],
+  "overlayControl": {
+    "rows": 52,
+    "whiteBases": 31
   }
 }

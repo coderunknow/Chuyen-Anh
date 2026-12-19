@@ -41,6 +41,15 @@ const files = args.filter((a, i) => !a.startsWith('--') && (i === 0 || !args[i -
 const flag = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
 const ROUNDS = Number(flag('--rounds', 3));
 const RUNS = Number(flag('--runs', 10));
+// A floor on what counts as noise, derived from this harness's own recorded history rather than picked.
+// Across the four artifacts committed before this change (40 series records: e7f4088, 12bfd89, 0216470
+// and the worktree run), the `noisePct` a series reported from three rounds had median 5.95, p75 13.0 and
+// max 26.8, while |medianShiftPct| had median 2.4. Five of those 40 series were called distinguishable,
+// and one of the five was the search-keystroke series at a 3.0% shift against a 2.5% spread estimate -
+// a claim that the SAME two builds measured as noise (8.2%) four commits later. Three samples cannot
+// estimate a spread, so the spread estimate is not allowed to fall below the spread this host actually
+// shows. Override with --noise-floor 0 to recover the old, optimistic semantics.
+const NOISE_FLOOR_PCT = Number(flag('--noise-floor', 6));
 const JSON_OUT = flag('--json', null);
 
 export function stats(values) {
@@ -111,10 +120,18 @@ export function usableSeries(entry, minimum = 2) {
   return count(entry.before) >= minimum && count(entry.after) >= minimum;
 }
 
-// A shift is called measurable only when it is bigger than the noise either side showed on its own.
-export function verdict(shiftPct, spreadBefore, spreadAfter) {
-  const noise = Math.max(spreadBefore, spreadAfter);
-  return { distinguishableFromNoise: Math.abs(shiftPct) > noise, noisePct: noise };
+// A shift is called measurable only when it is bigger than the noise either side showed on its own,
+// and never against a noise estimate of zero: `noiseFloorPct` is what `--rounds 3` cannot supply.
+// `measuredNoisePct` stays in the artifact so a reader can see the floor was applied, not guessed at.
+export function verdict(shiftPct, spreadBefore, spreadAfter, floor = NOISE_FLOOR_PCT) {
+  const measured = Math.max(spreadBefore ?? 0, spreadAfter ?? 0);
+  const noise = Math.max(measured, floor);
+  return {
+    distinguishableFromNoise: Math.abs(shiftPct) > noise,
+    noisePct: Math.round(noise * 10) / 10,
+    measuredNoisePct: Math.round(measured * 10) / 10,
+    noiseFloorPct: floor
+  };
 }
 
 // Arguments must be space-separated. perf_interaction_latency.mjs reads its flags as
@@ -151,7 +168,7 @@ export function compareSides(beforeValues, afterValues) {
   return {
     before: beforeStats, after: afterStats,
     medianShiftPct: shiftPct,
-    ...verdict(shiftPct, beforeStats.spreadPct, afterStats.spreadPct)
+    ...verdict(shiftPct, beforeStats.spreadPct, afterStats.spreadPct, NOISE_FLOOR_PCT)
   };
 }
 
@@ -250,11 +267,14 @@ async function main() {
       distinguishableFromNoise: entry.distinguishableFromNoise ?? false
     }])),
     reading: measurable.length
-      ? `${measurable.length} of ${keys.length} measured series moved further than their own round-to-round spread`
-      : `no series moved further than its own round-to-round spread (${ROUNDS} rounds); the difference is not measurable on this machine`,
+      ? `${measurable.length} of ${keys.length} measured series moved further than the noise floor (${NOISE_FLOOR_PCT}% floor or their own spread, whichever is larger)`
+      : `no series moved further than the noise floor this host shows (${NOISE_FLOOR_PCT}% floor, ${ROUNDS} rounds); the difference is not measurable on this machine`,
     scope: 'rendered end-to-end interaction latency in headless Chromium; not a low-end device (DP-04 unknown)',
+    noiseFloorPct: NOISE_FLOOR_PCT,
     note: 'A shift counts as measurable only when it exceeds the worst single-round deviation either build '
-      + 'showed from its own median. This is a noise-floor comparison on this host, not a p-value.',
+      + 'showed from its own median, and that deviation is never taken below --noise-floor (default 6): '
+      + 'three rounds cannot estimate a spread, and the same two builds have disagreed about which series '
+      + 'are separated across runs of this file. This is a noise-floor comparison on this host, not a p-value.',
     failures
   };
   if (JSON_OUT) await writeFile(resolve(JSON_OUT), JSON.stringify(report, null, 2) + '\n');

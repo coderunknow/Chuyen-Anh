@@ -1,11 +1,18 @@
 # Privacy — Chuyên Anh
 
-_Áp dụng cho `v1.0.0` (bản stable đã publish ngày 2026-12-01) và mọi bản dựng từ mã nguồn này._
+_Áp dụng cho `v1.1.0-beta1` — bản dựng hiện hành của mã nguồn này — và mọi bản dựng khác được sinh
+từ cùng mã nguồn, kể cả bản stable đang phục vụ trên GitHub Pages (v1.0.0, publish ngày 2026-12-01)._
 
 ## Tóm tắt
 
 Ứng dụng là **một tệp HTML duy nhất**. Không có tài khoản, không có mã theo dõi của bên thứ ba và không nhúng khóa bí mật. Dữ liệu học
 (tiến độ, yêu thích, chuỗi ngày, cấu hình phiên) chỉ nằm trong `localStorage` của trình duyệt bạn đang dùng, và không bao giờ được gửi đi.
+Từ `v1.1.0-beta1`, hai khối hiển thị cũng nằm ở đó, và chúng chứa **thứ khác nhau**: `chuyen-anh.prefs.v1` là
+**cài đặt** — các công tắc bật/tắt từng thành phần trên trang Tổng quan và hiệu ứng ăn mừng, cỡ phiên học, kênh
+phiên bản, giọng đọc và tùy chọn "Nghe phát âm" — nên khối này chứa cờ và lựa chọn, không chứa mã từ, và nó đi theo
+tệp sao lưu tiến độ. `chuyen-anh.signals.v1` là **những gợi ý bạn đã ẩn**: mỗi mục gồm khóa nhận diện một gợi ý của
+một từ, dấu vết bằng chứng tại lúc ẩn và mốc thời gian; khối này chỉ nằm trên thiết bị này, không nằm trong tệp sao
+lưu. Cả hai không chứa đáp án, không chứa văn bản bạn gõ.
 
 Bản dựng này thêm **nhật ký chẩn đoán tùy chọn**, mặc định **tắt**. Từ rc5, nhật ký có thể được gửi tới máy chủ của chính dự án bằng
 một nút bấm riêng; mục “Gửi nhật ký chẩn đoán” bên dưới mô tả chính xác đường đi và thời hạn lưu.
@@ -67,6 +74,10 @@ bị giới hạn tần suất) và có thể tải tệp JSON thay thế. Khôn
 Kho đề, từ vựng và cụm từ nằm trong chính tệp HTML; không có yêu cầu mạng. Bản sao lưu JSON do bạn tự tạo và tự giữ. Xóa dữ liệu
 học trong **Cài đặt → Sao lưu tiến độ** không ảnh hưởng nhật ký, và ngược lại.
 
+**Nghe phát âm (tùy chọn, mặc định tắt):** ứng dụng không tải âm thanh từ mạng và không gửi gì đi. Nút Loa đưa đúng chữ đang hiện
+trên màn hình cho giọng nói có sẵn của hệ điều hành đọc; chỉ accent bạn chọn được lưu trong `chuyen-anh.prefs.v1` trên máy bạn —
+ứng dụng không lưu tên của bất kỳ giọng đọc nào, vì giọng đọc trên máy được hệ điều hành chọn từ accent đó.
+
 ## Liên hệ
 
 Câu hỏi hoặc yêu cầu về dữ liệu: [GitHub Issues](https://github.com/coderunknow/Chuyen-Anh/issues) của dự án.
@@ -76,10 +87,19 @@ Câu hỏi hoặc yêu cầu về dữ liệu: [GitHub Issues](https://github.co
 ## English summary
 
 The app is a single HTML file: no account, no third-party analytics, no embedded secret. Learning data stays in this browser's
-`localStorage` and is never transmitted. The **diagnostics log is opt-in and off by default**; when you enable it, it stores at
+`localStorage` and is never transmitted. Since `v1.1.0-beta1` two display blocks live there too, and they hold **different things**:
+`chuyen-anh.prefs.v1` is **settings** — the switches for individual Overview components and celebration effects, the session size, the
+release channel, the pronunciation accent and the opt-in *Hear the word* control — so it carries flags and choices rather than word
+ids, and it travels inside the progress backup. `chuyen-anh.signals.v1` is **the hints you hid**: each entry is a dismissal key
+identifying one signal for one word, the evidence fingerprint that dismissal was bound to, and a timestamp; it stays on this device and
+is excluded from the backup. Neither holds answers, typed text, or the contents of your backups. The **diagnostics log is opt-in and off by default**; when you enable it, it stores at
 most 200 events (timestamp, kind, short name, up to six numeric counters, a scrubbed error message) in `localStorage`. It never
 records answers, typed text, search queries, backup contents, learning progress, user agent, device ids, timezone, IP address, or
 an exact viewport size.
+
+The optional **Hear the word** button hands the text that is already on screen to the operating system's own voices. The app
+downloads no audio, sends nothing, and stores only the accent you picked. A device with no English voice is told so instead of
+being played a silent button.
 
 Since rc5 the log can be **sent**, but only when you press *Send diagnostics*: exactly one `POST` to
 `https://chuyen-anh-telemetry.vercel.app/api/telemetry`, the project's own serverless function, carrying at most 50 recent entries

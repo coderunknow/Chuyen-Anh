@@ -48,10 +48,44 @@ test('rounds alternate which side is measured first', () => {
 });
 
 test('a shift is only measurable when it clears the noise of BOTH sides', () => {
-  assert.equal(verdict(-30, 5, 4).distinguishableFromNoise, true);
-  assert.equal(verdict(-4, 5, 4).distinguishableFromNoise, false, 'a 4% shift with 5% spread is the machine');
-  assert.equal(verdict(9, 2, 10).distinguishableFromNoise, false, 'the noisier side sets the bar');
-  assert.equal(verdict(-30, 5, 4).noisePct, 5);
+  // `--noise-floor 0` restores the pre-floor semantics, so this case keeps testing the rule it was
+  // written for: the noisier side sets the bar, and the sign of the shift does not matter.
+  assert.equal(verdict(-30, 5, 4, 0).distinguishableFromNoise, true);
+  assert.equal(verdict(-4, 5, 4, 0).distinguishableFromNoise, false, 'a 4% shift with 5% spread is the machine');
+  assert.equal(verdict(9, 2, 10, 0).distinguishableFromNoise, false, 'the noisier side sets the bar');
+  assert.equal(verdict(-30, 5, 4, 0).noisePct, 5);
+  assert.equal(verdict(-30, 5, 4, 0).measuredNoisePct, 5);
+});
+
+test('a three-round spread estimate cannot fall below the noise this host actually shows', () => {
+  // The case that motivated the floor, quoted from the recorded history of this artifact: the same two
+  // builds produced a 3.0% keystroke shift against a 2.5% spread estimate (called measurable at e7f4088)
+  // and a 2.7% shift against an 8.2% spread estimate four commits later. Across 40 recorded series the
+  // three-round spread estimate had median 5.95, p75 13.0 and max 26.8, while |shift| had median 2.4.
+  assert.equal(verdict(3.0, 2.5, 0.8).distinguishableFromNoise, false,
+    'a shift of 3% must not be reported as an effect on a 2.5% estimate from three rounds');
+  assert.equal(verdict(3.0, 2.5, 0.8).noisePct, 6, 'the floor raised the bar');
+  assert.equal(verdict(3.0, 2.5, 0.8).measuredNoisePct, 2.5, 'and the measured estimate is still visible');
+  assert.equal(verdict(3.0, 2.5, 0.8).noiseFloorPct, 6);
+  // A larger measured spread still wins: the floor is a floor, not a cap.
+  assert.equal(verdict(9.0, 13.4, 8.0).noisePct, 13.4);
+  assert.equal(verdict(9.0, 13.4, 8.0).distinguishableFromNoise, false);
+});
+
+test('the floor does not blind the harness to a real effect', () => {
+  // Negative control in the other direction: if the floor swallowed everything, the flag would be proof
+  // of nothing and the artifact would read "not measurable" forever.
+  assert.equal(verdict(12.0, 2.0, 1.5).distinguishableFromNoise, true, '12% clears a 6% floor');
+  assert.equal(verdict(-16.4, 3.0, 4.0).distinguishableFromNoise, true, 'an improvement is also a shift');
+  assert.equal(verdict(5.9, 1.0, 1.0).distinguishableFromNoise, false, 'anything at or under the floor is not');
+});
+
+test('the recorded noise fields survive a thin comparison unchanged', () => {
+  // `compareSides` refuses a claim below two rounds per side; the floor must not turn that refusal into
+  // a "not distinguishable" verdict, which a reader would take as a measurement of zero effect.
+  const thin = compareSides([120], [90]);
+  assert.equal(thin.distinguishableFromNoise, undefined);
+  assert.equal(thin.noiseFloorPct, undefined);
 });
 
 test('a side with fewer than two rounds produces no shift claim', () => {

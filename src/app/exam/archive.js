@@ -15,12 +15,70 @@ export function examRecordHeavyFields() {
   return new Set(EXAM_RECORD_HEAVY_FIELDS);
 }
 
+// The build interns repeated answer-key prose (see scripts/exams/embed_archive.py): a repeated string
+// or list of strings is stored once in a table and a negative index takes its place, -1 being table[0]
+// so that 0 can never be confused with an ordinary value. The decoder mirrors the encoder's rules
+// exactly, and it fails closed: an out-of-range, non-integer or wrongly-typed reference rejects the
+// whole block rather than substituting a guessed answer, because an answer key that is quietly wrong
+// is scored as if it were right.
+const EXAM_INTERN_SCHEMA = 'exam-archive-interned/1';
+const EXAM_INTERN_FIELDS = Object.freeze(['verificationStatus', 'sourceStatus', 'confidence', 'normalization',
+  'exemptionCategory', 'stimulusFallback', 'ungradeableReason', 'reasoning', 'limitations']);
+
+function examInternedValue(value) {
+  if (typeof value === 'string') return value.length >= 6;
+  return Array.isArray(value) && value.length > 0 && value.every(item => typeof item === 'string');
+}
+
+// Returns the record list, expanded. A plain array passes through untouched: that is the shape the
+// catalogue tier ships, the shape the hostile-input browser suites write, and the shape a page cached
+// before interning existed still holds -- refusing it would break the archive for anyone offline.
+export function expandExamPayload(parsed) {
+  if (Array.isArray(parsed)) return parsed;
+  if (!parsed || typeof parsed !== 'object' || parsed.schema !== EXAM_INTERN_SCHEMA
+    || !Array.isArray(parsed.strings) || !Array.isArray(parsed.records)) {
+    throw new Error('Dữ liệu kho đề không phải JSON hợp lệ.');
+  }
+  const table = parsed.strings;
+  if (!table.every(examInternedValue)) throw new Error('Dữ liệu kho đề không phải JSON hợp lệ.');
+  const resolve = value => {
+    // The same rule the encoder applies: an interned field holds a string, a list of strings or null,
+    // so any number that is not a negative integer index is damage, not data. Letting it through would
+    // put a number where a prose answer belongs, and the scorer would grade it as an answer.
+    if (value === null || typeof value === 'string' || Array.isArray(value)) return value;
+    const bad = new Error('Dữ liệu kho đề không phải JSON hợp lệ.');
+    if (typeof value !== 'number' || !Number.isInteger(value) || value >= 0) throw bad;
+    const slot = -value - 1;
+    if (slot >= table.length) throw bad;
+    return table[slot];
+  };
+  return parsed.records.map(record => {
+    // A record that is not an object is damage in the envelope, not a short archive: the count message
+    // is reserved for a payload that is well formed but incomplete, so the two stay distinguishable.
+    if (!record || typeof record !== 'object' || Array.isArray(record)) {
+      throw new Error('Dữ liệu kho đề không phải JSON hợp lệ.');
+    }
+    const keys = record.answerKey;
+    if (!Array.isArray(keys)) return { ...record };
+    const entries = keys.map(entry => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        throw new Error('Dữ liệu kho đề không phải JSON hợp lệ.');
+      }
+      const copy = { ...entry };
+      for (const field of EXAM_INTERN_FIELDS) if (field in copy) copy[field] = resolve(copy[field]);
+      return copy;
+    });
+    return { ...record, answerKey: entries };
+  });
+}
+
 function examSourceText(rawText, blockId = 'exam-data') {
   const source = rawText ?? (typeof document !== 'undefined' ? document.getElementById(blockId)?.textContent : null);
   let records;
   try {
-    records = JSON.parse(String(source ?? ''));
-  } catch {
+    records = expandExamPayload(JSON.parse(String(source ?? '')));
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Dữ liệu kho đề không phải JSON hợp lệ.') throw error;
     throw new Error('Dữ liệu kho đề không phải JSON hợp lệ.');
   }
   if (!Array.isArray(records) || records.length !== 106) {

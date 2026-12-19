@@ -21,8 +21,22 @@ class ShippedSprintContractTests(unittest.TestCase):
         self.assertIsNotNone(self.app)
         self.script = self.app.group(1)
 
-    def test_release_version_is_the_stable_candidate(self):
-        self.assertIn("APP_VERSION = 'v1.0.0'", self.script)
+    def test_release_version_matches_the_declared_source(self):
+        # A typed literal here meant every release had to edit this file, and the
+        # edit passed whether or not the page had actually been rebuilt. What can
+        # genuinely break is the page carrying a different version from the source
+        # that declares it (a forgotten `python3 scripts/build_app.py`).
+        declared = re.search(
+            r"^export const APP_VERSION = '([^']+)';$",
+            pathlib.Path("src/app/core/constants.js").read_text(encoding="utf-8"),
+            re.MULTILINE)
+        self.assertIsNotNone(declared, "src/app/core/constants.js must declare APP_VERSION")
+        shipped = re.search(r"APP_VERSION = '([^']+)'", self.script)
+        self.assertIsNotNone(shipped, "the built page must carry the APP_VERSION declaration")
+        self.assertEqual(declared[1], shipped[1],
+                         "index.html ships a different release than the sources declare")
+        self.assertRegex(declared[1], r"^v\d+\.\d+\.\d+(-[a-z]+\d+)?$",
+                         "APP_VERSION must be a version the release gates can classify")
         self.assertIn("export function skipSessionCard(", self.script)
         self.assertIn("export function consolidationTurnNote(", self.script)
         self.assertIn("EXAM_RESULT_SCHEMA_VERSION = '2.0.0'", self.script)

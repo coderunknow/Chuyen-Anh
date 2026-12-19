@@ -52,7 +52,8 @@ const singletons = {
   EXAM_RESULTS_KEY: singletonKey('EXAM_RESULTS_KEY'),
   EXAM_HISTORY_KEY: singletonKey('EXAM_HISTORY_KEY'),
   TELEMETRY_LOG_KEY: singletonKey('TELEMETRY_LOG_KEY'),
-  TELEMETRY_CONSENT_KEY: singletonKey('TELEMETRY_CONSENT_KEY')
+  TELEMETRY_CONSENT_KEY: singletonKey('TELEMETRY_CONSENT_KEY'),
+  SIGNAL_STORAGE_KEY: singletonKey('SIGNAL_STORAGE_KEY')
 };
 
 // Independent discovery: every persistent key literal in the application source.
@@ -180,7 +181,8 @@ test('cross-tab sync columns match the SYNCED_STORAGE_KEYS definition', () => {
   const localOnly = [
     singletons.TELEMETRY_LOG_KEY,
     singletons.TELEMETRY_CONSENT_KEY,
-    singletons.EXAM_HISTORY_KEY
+    singletons.EXAM_HISTORY_KEY,
+    singletons.SIGNAL_STORAGE_KEY
   ];
 
   for (const row of rows) {
@@ -189,8 +191,8 @@ test('cross-tab sync columns match the SYNCED_STORAGE_KEYS definition', () => {
       `${row.key} sync column must match SYNCED_STORAGE_KEYS`);
     if (localOnly.includes(row.key)) {
       assert.equal(row.sync, 'no');
-      assert.equal(row.storeClass.includes('telemetry') || row.key === singletons.EXAM_HISTORY_KEY,
-        true, `${row.key} must be documented as local-only state`);
+      assert.match(row.storeClass, /^(telemetry-local|exam-local|display-local)$/,
+        `${row.key} must be documented as local-only state`);
     }
   }
   for (const key of localOnly) assert.ok(!synced.has(key));
