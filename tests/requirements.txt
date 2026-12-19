@@ -3,4 +3,14 @@
 # and deploy.yml right before `unittest discover`, and imported with an honest
 # skip when missing, so a fresh checkout reproduces the same collection count
 # everywhere.
+#
+# PyYAML: lets the workflow-injection scanner parse the CI YAML it audits.
+# jsonschema: tests/test_exam_provenance.py validates docs/v1.1.0/
+# exam-provenance.schema.json with a real JSON Schema draft 2020-12
+# implementation rather than trusting the hand-rolled checker inside
+# scripts/validate_exam_provenance.py to be right about its own schema. Both are
+# installed here so the check runs identically in CI and locally; without the
+# package the test skips and the readiness counts would record a skip that a
+# local run does not have.
 PyYAML==6.0.4
+jsonschema==4.26.0

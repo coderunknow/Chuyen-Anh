@@ -3853,3 +3853,83 @@ continuation instruction, not a product request, so nothing below is attributed 
    baseline, was not made worse here, and is recorded in `PHASE_A_REPORT.md` §34.5 rather than silently
    fixed, because touching four planning documents inside a documentation-reconciliation pass would blur
    what this commit changed.
+
+## 2026-12-19 (later) — C1: three properties that refuse to imply one another, and the 0 that matters
+
+1. **What was asked for.** Track 2 of `ROADMAP_V1.1.0.md` §9 says C1 comes first and
+   everything else in the content track waits on it. The written standard already
+   existed — `CONTENT_QUALITY_PLAN.md` §3 and §10 — but only as prose. Nothing in the
+   repository could *fail* if a paper's copyright status were silently dropped, if a
+   repost were read as permission, or if `curated_verified` were typed in for a paper
+   whose key file says otherwise. Prose that cannot fail is a preference.
+
+2. **What was built.**
+   - `docs/v1.1.0/exam-provenance.schema.json` — draft 2020-12, `additionalProperties`
+     false at every level, one record per paper with three separate blocks.
+   - `scripts/validate_exam_provenance.py` — `--write` derives the registry from
+     `docs/exam-provenance-audit.json` + `data/exam-curated-keys.json`; `--check`
+     validates shape, enums, cross-field rules, input agreement, derived summary counts
+     and input SHA-256s. Standard library only, so the test suite needs no new install.
+   - `docs/v1.1.0/exam-provenance-registry.json` — 106 records, byte-identical on
+     rebuild.
+   - `tests/test_exam_provenance.py` — 31 tests.
+
+3. **The numbers, and why they are what they are.**
+
+   | | |
+   |---|---|
+   | reliability | official **0** / repost **106** / unknown **0** |
+   | verification | curated_verified **69** / source_transcription_unverified **31** / incomplete_stimulus **6** |
+   | copyright | cleared **0** / unknown **106** → clearable **0** |
+
+   - **0 official** is not pessimism, it is `audit_exam_provenance.py`'s own verdict:
+     `verifiedPrimary` has never been non-zero, all 106 papers come from one
+     republishing host. The registry maps `verified-primary → official`, anything with a
+     recorded URL and host → `repost`, else `unknown`, so an official source becomes
+     expressible the day the audit actually finds one — and is not expressible by
+     accident.
+   - **69 / 31 / 6** is a roll-up, not an opinion: 69 papers have curated keys covering
+     every scorable question; 31 have answer claims in the source transcription that
+     nobody curated (so `source_transcription_unverified`, which is exactly what §3.2
+     means by a key you have not verified); 6 papers have *no* scorable question at all,
+     every one exempt as `structural_transcription_defect`, which §3.2 reads as
+     `incomplete_stimulus`. The audit's own `crossCheckStatus` is deliberately not
+     consulted: a cross-checked secondary source is provenance evidence, not a curated
+     key, and §3.2 keeps those apart. Under-claiming is the safe direction.
+   - **clearable 0** is the deliverable. §10 says redistribution status must be recorded
+     per paper and none assumed cleared. Recording `unknown` 106 times *is* the
+     compliance action; promoting any of them would be the fabrication. The distribution
+     gate reads `cleared` only, so this single number is what stops the web build, the
+     APK and the `.exe` from claiming rights they do not have.
+
+4. **Two real bugs the schema validator found before anything was trusted.**
+   `"type": "const"` is not a JSON Schema type, and a `$ref` sibling to
+   `additionalProperties: false` with no local `properties` rejects everything the `$ref`
+   resolves to — so the summary count objects were all illegal while the file still
+   *looked* like a schema. Both were caught by `Draft202012Validator.check_schema` and
+   the registry pass, not by reading it. That is why `jsonschema==4.26.0` went into
+   `tests/requirements.txt` rather than being left as a local convenience: a schema
+   nobody parses is not a schema.
+
+5. **Design decisions worth remembering.**
+   - The two things JSON Schema structurally *cannot* catch — a duplicate record id and
+     a summary count that was typed instead of derived — are exactly the two a hand-rolled
+     layer adds. A test asserts both: schema passes, script fails. Neither layer is
+     decoration, and the test says why.
+   - `school` is absent everywhere and the test asserts `PROVENANCE_KEYS` does not
+     contain it. DP-26 is a proposal; writing the field "just in case" would manufacture
+     the metadata the decision says does not exist, and would make a school filter look
+     buildable.
+   - `modifications` is `unknown`, not `none`. The pipeline does not track transcription
+     changes, and `none` is a claim.
+   - `--check` binds the registry to its inputs by SHA-256, so editing the provenance
+     audit without rebuilding fails loudly instead of passing against a stale file.
+   - No CI workflow edit: the gate hangs off `unittest discover`, which every workflow
+     already runs. Adding a step would have meant touching `ci.yml`, the gate-coverage
+     test and the readiness counts for no extra safety.
+
+6. **What C1 does not do.** It does not clear a single paper, does not add content, does
+   not touch `index.html` or the shipped archive, does not build a school filter, and
+   does not start C4/C5. Phase A exit is untouched and still unclaimed: A1.4/DEF-04,
+   A2.3 and A2.4 remain BLOCKED on owner-side log, assistive-technology and device
+   access.

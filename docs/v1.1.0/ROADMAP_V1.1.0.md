@@ -306,6 +306,27 @@ Entry: Phase A exit criteria met. Exit criteria:
 Goal: reliable exam practice across the approved exam systems, with honest provenance, without new headwords.
 
 - **C1 Provenance and copyright schema.** Separate properties: provenance (source URL, publisher, year, region, retrieval date, reliability `official` / `repost` / `unknown`), verification status, and copyright/redistribution status (`cleared` / `not-cleared` / `pending` / `unknown`). `reposted` describes provenance only, never permission. `school` is an optional proposal (DP-23), not a required field. Curated answer keys stay SHA-256 bound.
+
+  **C1 status (2026-12-19): schema shipped and gated.** `docs/v1.1.0/exam-provenance.schema.json`
+  (draft 2020-12) + `scripts/validate_exam_provenance.py` (`--write`/`--check`, standard library only)
+  generate and gate `docs/v1.1.0/exam-provenance-registry.json`: **106 records**, one per audited paper,
+  holding `provenance`, `verification` and `copyright` as three separate blocks. Measured today:
+  reliability **official 0 / repost 106 / unknown 0** (the provenance audit has never recorded a
+  `verified-primary` source, so nothing is called official); verification **curated_verified 69 /
+  source_transcription_unverified 31 / incomplete_stimulus 6**, every value re-derived from
+  `data/exam-curated-keys.json`; copyright **unknown 106, `clearableForRedistribution` 0** — status is
+  recorded per paper as §10 requires and **none is assumed cleared**, so the distribution gate still
+  blocks every artifact until rights evidence exists. `school` is absent from all 106 records and is
+  **not** in the required set (DP-26 is a proposal; this row previously cited DP-23, which is the sync
+  conflict-rule decision and is corrected here). `modifications` is `unknown`, never a filler `none`.
+  Curated claims stay SHA-256 bound: a `curated_verified` record is rejected if the key file stops
+  holding a well-formed `promptSha256`/`optionsSha256` for a scorable question. Gate:
+  `tests/test_exam_provenance.py` (31 tests) runs `--check`, pins the validator's enums to the schema
+  file, validates the schema with a real draft 2020-12 implementation, and applies 20 negative controls
+  (fabricated paper, dropped paper, tampered field, forged year, duplicate id, typed summary count,
+  stale input hash, unbacked curated claim, …) each requiring a named failure. **C1 does not make any
+  paper distributable and does not unblock C4/C5 screens**; the next Track 2 items are C2 and C7, which
+  depend only on this schema. Phase A exit is untouched and still unclaimed.
 - **C2 Vocabulary and phrase quality.** CEFR audit of the 1,846 `editorial_estimate` senses (evidence-based changes only, DP-07). Each sense gets a simple English definition and an advanced usage note (answer 65). Vietnamese glosses audited for natural terminology; invented phonetic substitutes removed or flagged (answer 64). No new headwords. Phrase bank: idioms and phrasal verbs first.
 - **C3 Listening and explanations.** Play audio only where redistribution is permitted; transcript fallback labelled as a substitute. Explanations are either source-backed or editorial; the two are labelled, and unverified AI text is never presented as an official answer.
 - **C4 Exam Engine core.** One engine; declarative profiles (sections, question types, timer policy, scoring policy, exemption rules, provenance requirements). The existing `gradeExamQuestion` path for Chuyên Anh is protected and not rewritten; new profiles sit beside it (answer 59; DP-16). Depends on C1.

@@ -1,0 +1,1945 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedBy": "scripts/validate_exam_provenance.py",
+  "generatedFrom": {
+    "provenanceAudit": "docs/exam-provenance-audit.json",
+    "provenanceAuditSha256": "e79791f26c7bc5e71b088ec812d4bddd44e56a60b860aa0ef43342b2a00e00c4",
+    "curatedKeys": "data/exam-curated-keys.json",
+    "curatedKeysSha256": "53b5052c60dcf6c47cd7910a8342625bd58680d616766a47feff26c8ef0ab645"
+  },
+  "summary": {
+    "papers": 106,
+    "sourceReliability": {
+      "official": 0,
+      "repost": 106,
+      "unknown": 0
+    },
+    "verificationStatus": {
+      "source_transcription_unverified": 31,
+      "curated_verified": 69,
+      "curated_domain_verified": 0,
+      "ambiguous_review": 0,
+      "incomplete_stimulus": 6,
+      "invalid_key": 0,
+      "exempt_open_ended": 0
+    },
+    "copyrightStatus": {
+      "cleared": 0,
+      "not-cleared": 0,
+      "pending": 0,
+      "unknown": 106
+    },
+    "clearableForRedistribution": 0,
+    "papersWithSchool": 0
+  },
+  "records": [
+    {
+      "id": "2022-an-giang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-tinh-an-giang-vao-thpt-chuyen-thu-khoa-nghia-thoai-ngoc-hau-nam-2022-2023/",
+        "publisher": "Sở GD&ĐT An Giang",
+        "year": 2022,
+        "region": "An Giang",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-binh-duong-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-hung-vuong-binh-duong-nam-hoc-2022-2023-mon-tieng-anh-ban-pdf/",
+        "publisher": "Sở GD&ĐT Bình Dương",
+        "year": 2022,
+        "region": "Bình Dương",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-binh-phuoc-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-mon-tieng-anh-chuyen-tinh-binh-phuoc-nam-hoc-2022-2023-co-dap-an-ban-pdf/",
+        "publisher": "Sở GD&ĐT Bình Phước",
+        "year": 2022,
+        "region": "Bình Phước",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-binh-thuan-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-cong-lap-tinh-binh-thuan-mon-tieng-anh-chuyen-nam-hoc-2022-2023-ban-pdf/",
+        "publisher": "Sở GD&ĐT Bình Thuận",
+        "year": 2022,
+        "region": "Bình Thuận",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-bac-giang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chinh-thuc-vao-lop-chuyen-tieng-anh-vao-truong-thpt-chuyen-bac-giang-nam-hoc-2022-2023/",
+        "publisher": "Sở GD&ĐT Bắc Giang",
+        "year": 2022,
+        "region": "Bắc Giang",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-bac-kan-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-bac-kan-nam-hoc-2022-2023-mon-thi-tieng-anh-danh-cho-thi-sinh-thi-chuyen-tieng-anh-co-dap-an/",
+        "publisher": "Sở GD&ĐT Bắc Kạn",
+        "year": 2022,
+        "region": "Bắc Kạn",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-bac-ninh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-bac-ninh-mon-tieng-anh-chuyen-nam-hoc-2022-2023-co-dap-an/",
+        "publisher": "Sở GD&ĐT Bắc Ninh",
+        "year": 2022,
+        "region": "Bắc Ninh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-ca-mau-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-tinh-ca-mau-vao-thpt-chuyen-phan-ngoc-hien-nam-hoc-2022-2023-co-dap-an/",
+        "publisher": "Sở GD&ĐT Cà Mau",
+        "year": 2022,
+        "region": "Cà Mau",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-ha-nam-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-lop-10-thpt-chuyen-nam-hoc-2022-2023-mon-tieng-anh-de-chuyen-chuyen-bien-hoa-ha-nam/",
+        "publisher": "Sở GD&ĐT Hà Nam",
+        "year": 2022,
+        "region": "Hà Nam",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-ha-noi-chuyen-su-pham",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-dai-hoc-su-pham-dhqg-ha-noi-nam-hoc-2022-2023-mon-tieng-anh-chuyen-ban-pdf/",
+        "publisher": "THPT Chuyên ĐH Sư phạm Hà Nội",
+        "year": 2022,
+        "region": "Hà Nội",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-ha-noi-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-chu-van-an-ha-noi-amsterdam-mon-tieng-anh-chuyen-nam-hoc-2022-2023/",
+        "publisher": "Sở GD&ĐT Hà Nội",
+        "year": 2022,
+        "region": "Hà Nội",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-hoa-binh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-hoang-van-thu-hoa-binh-mon-tieng-anh-chuyen-nam-hoc-2022-2023/",
+        "publisher": "Sở GD&ĐT Hòa Bình",
+        "year": 2022,
+        "region": "Hòa Bình",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-hai-duong-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-t-hpt-chuyen-nguyen-trai-hai-duong-mon-tieng-anh-chuyen-nam-hoc-2022-2023-co-dap-an-ban-pdf/",
+        "publisher": "Sở GD&ĐT Hải Dương",
+        "year": 2022,
+        "region": "Hải Dương",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-hai-phong-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-mon-tieng-anh-chuyen-thpt-chuyen-tran-phu-hai-phong-nam-hoc-2022-2023-ban-pdf/",
+        "publisher": "Sở GD&ĐT Hải Phòng",
+        "year": 2022,
+        "region": "Hải Phòng",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-long-an-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-tinh-long-an-mon-tieng-anh-chuyen-nam-hoc-2022-2023-ban-pdf/",
+        "publisher": "Sở GD&ĐT Long An",
+        "year": 2022,
+        "region": "Long An",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-ninh-binh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-thpt-chuyen-luong-van-tuy-ninh-binh-nam-hoc-2022-2023-mon-tieng-anh-chuyen-co-dap-an-de-thi-chinh-thuc/",
+        "publisher": "Sở GD&ĐT Ninh Bình",
+        "year": 2022,
+        "region": "Ninh Bình",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-ninh-thuan-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-tinh-ninh-thuan-mon-tieng-anh-chuyen-nam-hoc-2022-2023-ban-pdf/",
+        "publisher": "Sở GD&ĐT Ninh Thuận",
+        "year": 2022,
+        "region": "Ninh Thuận",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-phu-tho-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-hung-vuong-phu-tho-mon-tieng-anh-chuyen-nam-hoc-2022-2023-co-dap-an-ban-pdf/",
+        "publisher": "Sở GD&ĐT Phú Thọ",
+        "year": 2022,
+        "region": "Phú Thọ",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-quang-ngai-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-tinh-quang-ngai-mon-tieng-anh-chuyen-nam-hoc-2022-2023-co-dap-an-ban-pdf/",
+        "publisher": "Sở GD&ĐT Quảng Ngãi",
+        "year": 2022,
+        "region": "Quảng Ngãi",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-quang-ninh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-ha-long-quang-ninh-mon-tieng-anh-chuyen-nam-hoc-2022-2023-co-dap-an/",
+        "publisher": "Sở GD&ĐT Quảng Ninh",
+        "year": 2022,
+        "region": "Quảng Ninh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-soc-trang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-tinh-soc-trang-nam-hoc-2022-2023-ban-pdf/",
+        "publisher": "Sở GD&ĐT Sóc Trăng",
+        "year": 2022,
+        "region": "Sóc Trăng",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-tp-ho-chi-minh-ptnk",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-lop-10-thpt-nang-khieu-dhqg-tp-ho-chi-minh-mon-tieng-anh-chuyen-nam-hoc-2022-2023-ban-pdf/",
+        "publisher": "Phổ thông Năng khiếu — ĐHQG TP.HCM",
+        "year": 2022,
+        "region": "TP. Hồ Chí Minh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-thai-nguyen-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-thai-nguyen-mon-tieng-anh-danh-cho-thi-sinh-thi-chuyen-anh-nam-hoc-2022-2023-ban-pdf/",
+        "publisher": "Sở GD&ĐT Thái Nguyên",
+        "year": 2022,
+        "region": "Thái Nguyên",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-tien-giang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-tinh-tien-giang-mon-tieng-anh-chuyen-nam-hoc-2022-2023-ban-pdf/",
+        "publisher": "Sở GD&ĐT Tiền Giang",
+        "year": 2022,
+        "region": "Tiền Giang",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-tay-ninh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-nam-hoc-2022-2023-mon-thi-tieng-anh-chuyen-tinh-tay-ninh/",
+        "publisher": "Sở GD&ĐT Tây Ninh",
+        "year": 2022,
+        "region": "Tây Ninh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-vinh-phuc-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-vinh-phuc-mon-tieng-anh-chuyen-nam-hoc-2022-2023-co-dap-an/",
+        "publisher": "Sở GD&ĐT Vĩnh Phúc",
+        "year": 2022,
+        "region": "Vĩnh Phúc",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-dak-lak-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-tinh-dak-lak-mon-tieng-anh-chuyen-nam-hoc-2022-2023-co-dap-an-ban-pdf/",
+        "publisher": "Sở GD&ĐT Đắk Lắk",
+        "year": 2022,
+        "region": "Đắk Lắk",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-dong-nai-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-luong-the-vinh-dong-nai-mon-tieng-anh-chuyen-nam-hoc-2022-2023-ban-pdf/",
+        "publisher": "Sở GD&ĐT Đồng Nai",
+        "year": 2022,
+        "region": "Đồng Nai",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2022-dong-thap-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-chuyen-tinh-dong-thap-mon-tieng-anh-chuyen-nam-hoc-2022-2023-co-dap-an-ban-pdf/",
+        "publisher": "Sở GD&ĐT Đồng Tháp",
+        "year": 2022,
+        "region": "Đồng Tháp",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "incomplete_stimulus"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-ba-ria-vung-tau-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-tinh-ba-ria-vung-tau-thpt-chuyen-le-quy-don-nam-hoc-2023-2024-co-dap-an/",
+        "publisher": "Sở GD&ĐT Bà Rịa - Vũng Tàu",
+        "year": 2023,
+        "region": "Bà Rịa - Vũng Tàu",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-binh-duong-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-vao-thpt-chuyen-hung-vuong-binh-duong-nam-hoc-2023-2024/",
+        "publisher": "Sở GD&ĐT Bình Dương",
+        "year": 2023,
+        "region": "Bình Dương",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-binh-thuan-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-vao-thpt-chuyen-tran-hung-dao-binh-thuan-nam-hoc-2023-2024/",
+        "publisher": "Sở GD&ĐT Bình Thuận",
+        "year": 2023,
+        "region": "Bình Thuận",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-bac-ninh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-tinh-bac-ninh-nam-hoc-2023-2024/",
+        "publisher": "Sở GD&ĐT Bắc Ninh",
+        "year": 2023,
+        "region": "Bắc Ninh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-ha-giang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-tinh-ha-giang-nam-hoc-2023-2024-co-dap-an/",
+        "publisher": "Sở GD&ĐT Hà Giang",
+        "year": 2023,
+        "region": "Hà Giang",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-ha-noi-chuyen-su-pham",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-dai-hoc-su-pham-dhsp-ha-noi-nam-hoc-2023-2024-co-dap-an/",
+        "publisher": "THPT Chuyên ĐH Sư phạm Hà Nội",
+        "year": 2023,
+        "region": "Hà Nội",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-ha-noi-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chinh-thuc-chuyen-tieng-anh-ha-noi-nam-hoc-2023-2024-co-dap-an-va-audio-file-nghe/",
+        "publisher": "Sở GD&ĐT Hà Nội",
+        "year": 2023,
+        "region": "Hà Nội",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-hung-yen-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-hung-yen-nam-hoc-2023-2024-bai-thi-mon-tieng-anh-chuyen-danh-cho-thi-sinh-thi-vao-lop-chuyen-tieng-anh/",
+        "publisher": "Sở GD&ĐT Hưng Yên",
+        "year": 2023,
+        "region": "Hưng Yên",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-hai-phong-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-thpt-chuyen-tran-phu-hai-phong-nam-hoc-2023-2024-mon-tieng-anh-chuyen-ma-de-thi-085-ban-pdf/",
+        "publisher": "Sở GD&ĐT Hải Phòng",
+        "year": 2023,
+        "region": "Hải Phòng",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-nam-dinh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-le-hong-phong-nam-dinh-nam-hoc-2023-2024/",
+        "publisher": "Sở GD&ĐT Nam Định",
+        "year": 2023,
+        "region": "Nam Định",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-phu-yen-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-vao-thpt-chuyen-luong-van-chanh-phu-yen-nam-hoc-2023-2024-co-dap-an/",
+        "publisher": "Sở GD&ĐT Phú Yên",
+        "year": 2023,
+        "region": "Phú Yên",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-quang-binh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-tuyen-sinh-vao-lop-10-chuyen-tieng-anh-truong-thpt-chuyen-vo-nguyen-giap-quang-binh-nam-hoc-2023-2024/",
+        "publisher": "Sở GD&ĐT Quảng Bình",
+        "year": 2023,
+        "region": "Quảng Bình",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-soc-trang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-vao-thpt-chuyen-nguyen-thi-minh-khai-soc-trang-nam-hoc-2023-2024/",
+        "publisher": "Sở GD&ĐT Sóc Trăng",
+        "year": 2023,
+        "region": "Sóc Trăng",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-tp-ho-chi-minh-ptnk",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-tuyen-sinh-lop-10-truong-pho-thong-nang-khieu-ptnk-nam-hoc-2023-2024-co-dap-an/",
+        "publisher": "Phổ thông Năng khiếu — ĐHQG TP.HCM",
+        "year": 2023,
+        "region": "TP. Hồ Chí Minh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-tp-ho-chi-minh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-tp-ho-chi-minh-tp-hcm-nam-hoc-2023-2024/",
+        "publisher": "Sở GD&ĐT TP. Hồ Chí Minh",
+        "year": 2023,
+        "region": "TP. Hồ Chí Minh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-thua-thien-hue-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-vao-lop-10-chuyen-anh-thpt-chuyen-quoc-hoc-hue-nam-2023-2024/",
+        "publisher": "Sở GD&ĐT Thừa Thiên Huế",
+        "year": 2023,
+        "region": "Thừa Thiên Huế",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-vinh-phuc-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-tieng-phap-vao-truong-thpt-chuyen-vinh-phuc-nam-hoc-2023-2024/",
+        "publisher": "Sở GD&ĐT Vĩnh Phúc",
+        "year": 2023,
+        "region": "Vĩnh Phúc",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-da-nang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-vao-thpt-chuyen-le-quy-don-da-nang-nam-hoc-2023-2024-co-dap-an/",
+        "publisher": "Sở GD&ĐT Đà Nẵng",
+        "year": 2023,
+        "region": "Đà Nẵng",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-dak-lak-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-vao-truong-thpt-chuyen-nguyen-du-dak-lak-nam-hoc-2023-2024-co-dap-an-va-audio-file-nghe-transcript/",
+        "publisher": "Sở GD&ĐT Đắk Lắk",
+        "year": 2023,
+        "region": "Đắk Lắk",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "incomplete_stimulus"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-dak-nong-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-dak-nong-thpt-chuyen-nguyen-chi-thanh-nam-hoc-2023-2024/",
+        "publisher": "Sở GD&ĐT Đắk Nông",
+        "year": 2023,
+        "region": "Đắk Nông",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-dong-nai-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-vao-truong-thpt-chuyen-luong-the-vinh-dong-nai-nam-hoc-2023-2024-co-dap-an/",
+        "publisher": "Sở GD&ĐT Đồng Nai",
+        "year": 2023,
+        "region": "Đồng Nai",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2023-dong-thap-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-vao-truong-truong-thpt-chuyen-nguyen-quang-dieu-dong-thap-nam-hoc-2023-2024/",
+        "publisher": "Sở GD&ĐT Đồng Tháp",
+        "year": 2023,
+        "region": "Đồng Tháp",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2024-ben-tre-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-ben-tre-2024-2025-va-dap-an/",
+        "publisher": "Sở GD&ĐT Bến Tre",
+        "year": 2024,
+        "region": "Bến Tre",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2024-ha-noi-chuyen-su-pham",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-dhsp-nam-2024-co-dap-an/",
+        "publisher": "THPT Chuyên ĐH Sư phạm Hà Nội",
+        "year": 2024,
+        "region": "Hà Nội",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2024-ha-noi-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-ha-noi-2024-2025/",
+        "publisher": "Sở GD&ĐT Hà Nội",
+        "year": 2024,
+        "region": "Hà Nội",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2024-tp-ho-chi-minh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-tp-hcm-nam-hoc-2024-2025-co-dap-an/",
+        "publisher": "Sở GD&ĐT TP. Hồ Chí Minh",
+        "year": 2024,
+        "region": "TP. Hồ Chí Minh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2024-thanh-hoa-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-nam-hoc-2024-2025-tinh-thanh-hoa-vao-thpt-chuyen-lam-son/",
+        "publisher": "Sở GD&ĐT Thanh Hóa",
+        "year": 2024,
+        "region": "Thanh Hóa",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2024-vinh-phuc-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-tinh-vinh-phuc-nam-hoc-2024-2025-co-dap-an-va-file-nghe-file-word-pdf/",
+        "publisher": "Sở GD&ĐT Vĩnh Phúc",
+        "year": 2024,
+        "region": "Vĩnh Phúc",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2024-da-nang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-tp-da-nang-2024-2025-co-dap-an/",
+        "publisher": "Sở GD&ĐT Đà Nẵng",
+        "year": 2024,
+        "region": "Đà Nẵng",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-ba-ria-vung-tau-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-ba-ria-vung-tau-2025-2026/",
+        "publisher": "Sở GD&ĐT Bà Rịa - Vũng Tàu",
+        "year": 2025,
+        "region": "Bà Rịa - Vũng Tàu",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-binh-duong-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-binh-duong-2025-2026/",
+        "publisher": "Sở GD&ĐT Bình Dương",
+        "year": 2025,
+        "region": "Bình Dương",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "incomplete_stimulus"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-binh-phuoc-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-binh-phuoc-2025-2026/",
+        "publisher": "Sở GD&ĐT Bình Phước",
+        "year": 2025,
+        "region": "Bình Phước",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-bac-giang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-bac-giang-2025-2026-dap-an-file-nghe/",
+        "publisher": "Sở GD&ĐT Bắc Giang",
+        "year": 2025,
+        "region": "Bắc Giang",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-ha-nam-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-ha-nam-2025-2026/",
+        "publisher": "Sở GD&ĐT Hà Nam",
+        "year": 2025,
+        "region": "Hà Nam",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-ha-noi-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-ha-noi-2025-2026/",
+        "publisher": "Sở GD&ĐT Hà Nội",
+        "year": 2025,
+        "region": "Hà Nội",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-hai-phong-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-ts-chuyen-anh-vao-lop-10-tran-phu-hai-phong-2025/",
+        "publisher": "Sở GD&ĐT Hải Phòng",
+        "year": 2025,
+        "region": "Hải Phòng",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-khanh-hoa-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-khanh-hoa-2025-2026/",
+        "publisher": "Sở GD&ĐT Khánh Hòa",
+        "year": 2025,
+        "region": "Khánh Hòa",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "incomplete_stimulus"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-kon-tum-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-kon-tum-2025-2026/",
+        "publisher": "Sở GD&ĐT Kon Tum",
+        "year": 2025,
+        "region": "Kon Tum",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-lai-chau-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-lai-chau-nam-hoc-2025-2026/",
+        "publisher": "Sở GD&ĐT Lai Châu",
+        "year": 2025,
+        "region": "Lai Châu",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-nam-dinh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-nam-dinh-2025-2026/",
+        "publisher": "Sở GD&ĐT Nam Định",
+        "year": 2025,
+        "region": "Nam Định",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-nghe-an-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-thpt-chuyen-phan-boi-chau-nghe-an-2025-2026/",
+        "publisher": "Sở GD&ĐT Nghệ An",
+        "year": 2025,
+        "region": "Nghệ An",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "incomplete_stimulus"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-ninh-thuan-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-le-quy-don-ninh-thuan-2025-2026/",
+        "publisher": "Sở GD&ĐT Ninh Thuận",
+        "year": 2025,
+        "region": "Ninh Thuận",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-phu-tho-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-phu-tho-2025/",
+        "publisher": "Sở GD&ĐT Phú Thọ",
+        "year": 2025,
+        "region": "Phú Thọ",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-quang-ngai-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-quang-ngai-nam-hoc-2025-2026-dap-anfile-nghe/",
+        "publisher": "Sở GD&ĐT Quảng Ngãi",
+        "year": 2025,
+        "region": "Quảng Ngãi",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-quang-ninh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-ha-long-quang-ninh-2025-2026-pdfword/",
+        "publisher": "Sở GD&ĐT Quảng Ninh",
+        "year": 2025,
+        "region": "Quảng Ninh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-tp-ho-chi-minh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-tp-hcm-2025-2026-dap-an/",
+        "publisher": "Sở GD&ĐT TP. Hồ Chí Minh",
+        "year": 2025,
+        "region": "TP. Hồ Chí Minh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-thai-binh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-thai-binh-2025-dap-an-va-file-nghe/",
+        "publisher": "Sở GD&ĐT Thái Bình",
+        "year": 2025,
+        "region": "Thái Bình",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-thai-nguyen-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-thai-nguyen-2025-va-dap-an/",
+        "publisher": "Sở GD&ĐT Thái Nguyên",
+        "year": 2025,
+        "region": "Thái Nguyên",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-tien-giang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-tien-giang-2025-2026/",
+        "publisher": "Sở GD&ĐT Tiền Giang",
+        "year": 2025,
+        "region": "Tiền Giang",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-tuyen-quang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-tuyen-quang-2025-2026/",
+        "publisher": "Sở GD&ĐT Tuyên Quang",
+        "year": 2025,
+        "region": "Tuyên Quang",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-vinh-phuc-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-vinh-phuc-2025-2026-dap-an-va-file-nghe/",
+        "publisher": "Sở GD&ĐT Vĩnh Phúc",
+        "year": 2025,
+        "region": "Vĩnh Phúc",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-yen-bai-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-tieng-anh-yen-bai-2025-2026-thpt-chuyen-nguyen-tat-thanh/",
+        "publisher": "Sở GD&ĐT Yên Bái",
+        "year": 2025,
+        "region": "Yên Bái",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-da-nang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-da-nang-2025-2026/",
+        "publisher": "Sở GD&ĐT Đà Nẵng",
+        "year": 2025,
+        "region": "Đà Nẵng",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-dak-lak-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-dak-lak-2025-2026/",
+        "publisher": "Sở GD&ĐT Đắk Lắk",
+        "year": 2025,
+        "region": "Đắk Lắk",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-dong-nai-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-dong-nai-2025-wordpdf/",
+        "publisher": "Sở GD&ĐT Đồng Nai",
+        "year": 2025,
+        "region": "Đồng Nai",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2025-dong-thap-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-dong-thap-2025-2026-dap-an-file-nghe/",
+        "publisher": "Sở GD&ĐT Đồng Tháp",
+        "year": 2025,
+        "region": "Đồng Tháp",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-an-giang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-an-giang-2026-2027-co-dap-an-chinh-thuc/",
+        "publisher": "Sở GD&ĐT An Giang",
+        "year": 2026,
+        "region": "An Giang",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-bac-ninh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-tieng-anh-bac-ninh-2026-2027/",
+        "publisher": "Sở GD&ĐT Bắc Ninh",
+        "year": 2026,
+        "region": "Bắc Ninh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-gia-lai-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-tinh-gia-lai-2026-2027/",
+        "publisher": "Sở GD&ĐT Gia Lai",
+        "year": 2026,
+        "region": "Gia Lai",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-hue-chuyen-khoa-hoc-hue",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-thi-chuyen-anh-thpt-chuyen-khoa-hoc-hue-2026-2027-dap-an/",
+        "publisher": "THPT Chuyên Khoa học — Đại học Huế",
+        "year": 2026,
+        "region": "Huế",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-ha-tinh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-ha-tinh-2026-2027-dap-an-chinh-thuc/",
+        "publisher": "Sở GD&ĐT Hà Tĩnh",
+        "year": 2026,
+        "region": "Hà Tĩnh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-khanh-hoa-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-khanh-hoa-2026-2027-co-dap-an/",
+        "publisher": "Sở GD&ĐT Khánh Hòa",
+        "year": 2026,
+        "region": "Khánh Hòa",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-lai-chau-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-le-quy-don-lai-chau-2026-2027-dap-an/",
+        "publisher": "Sở GD&ĐT Lai Châu",
+        "year": 2026,
+        "region": "Lai Châu",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-lao-cai-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-lao-cai-2026-2027-co-dap-an/",
+        "publisher": "Sở GD&ĐT Lào Cai",
+        "year": 2026,
+        "region": "Lào Cai",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-nghe-an-chuyen-dai-hoc-vinh",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-dh-vinh-2026-2027/",
+        "publisher": "THPT Chuyên — Đại học Vinh",
+        "year": 2026,
+        "region": "Nghệ An",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-nghe-an-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-phan-boi-chau-nghe-an-2026-2027/",
+        "publisher": "Sở GD&ĐT Nghệ An",
+        "year": 2026,
+        "region": "Nghệ An",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-ninh-binh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-tieng-anh-ninh-binh-2026-2027-co-dap-an-chinh-thuc/",
+        "publisher": "Sở GD&ĐT Ninh Bình",
+        "year": 2026,
+        "region": "Ninh Bình",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-quang-ninh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-ha-long-quang-ninh-2026-2027-dap-an-chinh-thuc/",
+        "publisher": "Sở GD&ĐT Quảng Ninh",
+        "year": 2026,
+        "region": "Quảng Ninh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-quang-tri-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-quang-tri-2026-2027-dap-an-chinh-thuc-word/",
+        "publisher": "Sở GD&ĐT Quảng Trị",
+        "year": 2026,
+        "region": "Quảng Trị",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-tp-ho-chi-minh-ptnk",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-ptnk-2026-2027-dap-an-chinh-thuc-file-word/",
+        "publisher": "Phổ thông Năng khiếu — ĐHQG TP.HCM",
+        "year": 2026,
+        "region": "TP. Hồ Chí Minh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-thanh-hoa-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-thanh-hoa-2026-2027/",
+        "publisher": "Sở GD&ĐT Thanh Hóa",
+        "year": 2026,
+        "region": "Thanh Hóa",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-tay-ninh-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-tay-ninh-2026-2027/",
+        "publisher": "Sở GD&ĐT Tây Ninh",
+        "year": 2026,
+        "region": "Tây Ninh",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-vinh-long-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-vinh-long-2026-2027-va-dap-an-so-gddt/",
+        "publisher": "Sở GD&ĐT Vĩnh Long",
+        "year": 2026,
+        "region": "Vĩnh Long",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-dien-bien-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-dien-bien-2026-2027-thpt-chuyen-le-quy-don/",
+        "publisher": "Sở GD&ĐT Điện Biên",
+        "year": 2026,
+        "region": "Điện Biên",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-da-nang-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-da-nang-2026-2027-dap-an/",
+        "publisher": "Sở GD&ĐT Đà Nẵng",
+        "year": 2026,
+        "region": "Đà Nẵng",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "curated_verified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-dak-lak-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-dak-lak-2026-2027/",
+        "publisher": "Sở GD&ĐT Đắk Lắk",
+        "year": 2026,
+        "region": "Đắk Lắk",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "source_transcription_unverified"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    },
+    {
+      "id": "2026-dong-nai-so",
+      "provenance": {
+        "source": "https://tailieudieuky.com/baiviet/document/de-chuyen-anh-dong-nai-vao-chuyen-luong-the-vinh-2026-2027-dap-an/",
+        "publisher": "Sở GD&ĐT Đồng Nai",
+        "year": 2026,
+        "region": "Đồng Nai",
+        "retrievalDate": "2026-09-19",
+        "sourceReliability": "repost",
+        "modifications": "unknown"
+      },
+      "verification": {
+        "verificationStatus": "incomplete_stimulus"
+      },
+      "copyright": {
+        "copyrightStatus": "unknown"
+      }
+    }
+  ]
+}
