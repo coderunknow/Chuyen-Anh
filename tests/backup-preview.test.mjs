@@ -16,6 +16,7 @@ const url = rel => pathToFileURL(path.join(APP, rel)).href;
 
 const { describeProgressBackup, importNeedsConfirmation, buildConfirmMessage, describeLocalProgress } = await import(url('storage/backup-preview.js'));
 const { DEFAULT_PREFS } = await import(url('core/state-and-storage.js'));
+const { defaultStudyConfig } = await import(url('domain/study-config.js'));
 
 const NOW = Date.parse('2026-12-16T12:00:00.000Z');
 const DAY = 86400000;
@@ -91,6 +92,22 @@ test('a future export date is surfaced as the anomaly it is', () => {
   const summary = describeProgressBackup({ readText: read(payloadWith({ exportedAt: new Date(NOW + 30 * DAY).toISOString() })), now: NOW });
   assert.equal(summary.age.future, true, 'a future timestamp must not read as "today"');
   assert.equal(summary.age.days, 30);
+});
+
+test('a future export date needs confirmation even when it is not yet stale', () => {
+  // The day count alone let this through: two days into the future is far below `staleDays`, so on
+  // an otherwise empty device nothing else would ever ask — and the one thing wrong with the file
+  // (the exporting device's clock) is exactly what the learner needs to be told before it lands.
+  const summary = describeProgressBackup({
+    readText: read(payloadWith({ exportedAt: new Date(NOW + 2 * DAY).toISOString() })), now: NOW,
+  });
+  assert.equal(summary.age.future, true);
+  assert.ok(summary.age.days < 7, 'control: this file is NOT stale by day count');
+  assert.equal(importNeedsConfirmation({ summary, localTouched: 0 }), true,
+    'a wrong clock makes every date in the file suspect, so the import must be asked about');
+  // A current export on an empty device still imports without a prompt: only the future case moved.
+  const current = describeProgressBackup({ readText: read(payloadWith()), now: NOW });
+  assert.equal(importNeedsConfirmation({ summary: current, localTouched: 0 }), false);
 });
 
 test('confirmation is asked about loss, not about file size', () => {
@@ -232,6 +249,36 @@ test('a configured device is a device with something to lose', () => {
   const badges = describeLocalProgress({ ...state, prefs: { ...DEFAULT_PREFS }, seenBadges: new Set(['first-ten', 'streak-7']), studyConfig: { dailyGoal: 30 } });
   assert.equal(badges.badges, 2, 'earned badges are named as a loss');
   assert.equal(badges.studyConfig, 1, 'and so is a study configuration');
+});
+
+test('a study configuration that is only the shipped defaults is not something to lose', () => {
+  // A fresh boot already sanitises missing storage into a complete defaultStudyConfig() and
+  // persists it, so `state.studyConfig` carries every key on a device where the learner has never
+  // opened the study settings. Counting its size reported loss there and forced a confirmation on
+  // every restore from an otherwise empty device — the friction that teaches learners to click
+  // through the warning that matters.
+  const base = {
+    progress: {}, phraseProgress: {}, favorites: new Set(), flagged: new Set(), history: [],
+    prefs: { ...DEFAULT_PREFS }, streak: { current: 0, longest: 0, lastDate: null },
+    seenBadges: new Set(),
+  };
+  const bootstrapped = describeLocalProgress({ ...base, studyConfig: defaultStudyConfig() });
+  assert.equal(bootstrapped.studyConfig, 0, 'the defaults a fresh boot wrote are not a customisation');
+  assert.equal(bootstrapped.affected, 0, 'so an empty device stays prompt-free');
+
+  const untouched = describeLocalProgress({ ...base, studyConfig: {} });
+  assert.equal(untouched.studyConfig, 0, 'an empty config replaces nothing worth naming');
+
+  const changed = describeLocalProgress({
+    ...base, studyConfig: { ...defaultStudyConfig(), dailyGoal: 30 },
+  });
+  assert.equal(changed.studyConfig, 1, 'a setting the learner actually changed is still loss');
+  assert.ok(changed.affected > 0, 'and still asks before it is overwritten');
+
+  const groupChanged = describeLocalProgress({
+    ...base, studyConfig: { ...defaultStudyConfig(), groups: { ...defaultStudyConfig().groups, new: false } },
+  });
+  assert.equal(groupChanged.studyConfig, 1, 'a nested group toggle counts too, not just a scalar');
 });
 
 test('a payload that does not carry a block does not threaten it', () => {

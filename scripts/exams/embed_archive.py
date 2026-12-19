@@ -238,8 +238,14 @@ def deserialize_payload(text):
 
 
 def serialize_payload(payload):
-    # A script element is parsed as raw text even when its type is application/json;
-    # escape a slash-closing sequence so source text cannot terminate the data block.
+    # A script element is parsed as raw text even when its type is application/json, and the
+    # tokenizer recognises its end tag ASCII-case-insensitively: `</ScRiPt>` closes the block
+    # exactly as `</script>` does, whatever the MIME type claims. The escape therefore targets
+    # `</` rather than `</script` -- and `</` itself needs no case handling, because `<` and `/`
+    # are caseless, so one plain replace already covers every variant of the end tag. `\/` is a
+    # legal JSON escape that decodes back to `/`, which is why json.loads cannot tell. Escaping
+    # the whole `<` instead is not an option: `\<` is not a valid JSON escape and the decoder
+    # would refuse the block outright.
     envelope, _table = intern_payload(payload)
     raw = json.dumps(envelope, ensure_ascii=False, separators=(',', ':'))
     raw = raw.replace('</', '<\\/')

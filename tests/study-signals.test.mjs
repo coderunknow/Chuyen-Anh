@@ -737,6 +737,23 @@ test('the recurring-miss sentence claims only what the stored record supports (T
     'a word that became weak is no longer "not currently listed"');
 });
 
+// PR #121: `lastReviewed` is written only when an ANSWER is graded. A learner can open an overdue
+// card and walk away without answering, so the record cannot support "not opened" — the sentence
+// has to claim only the review the field actually holds, and it has to do so in both languages.
+test('the overdue sentence claims only the review the record actually holds', () => {
+  const progress = { a: record('review', { correct: 3, last: NOW - 5 * DAY, next: NOW - 4 * DAY }) };
+  const en = signals(progress, { language: 'en' }).find(signal => signal.kind === 'overdue');
+  assert.ok(en, 'a review date four days past raises the overdue row');
+  assert.match(en.evidence, /not reviewed since/, 'the claim is about review, which is what is stored');
+  assert.doesNotMatch(en.evidence, /not opened/, 'opening a card is not a stored event');
+  assert.doesNotMatch(en.evidence, /\bnever\b/, 'nothing about absence is proven by a date alone');
+
+  const vi = signals(progress, { language: 'vi' }).find(signal => signal.kind === 'overdue');
+  assert.ok(vi, 'the Vietnamese copy raises the same row');
+  assert.match(vi.evidence, /chưa được ôn lại/, 'the Vietnamese claim matches the English one');
+  assert.doesNotMatch(vi.evidence, /mở lại/, 'and does not claim the card was never opened');
+});
+
 // PR #120, T41: a dismissal that fails to persist used to be kept in memory and reported as
 // success, so the row vanished until reload and came back with no explanation. The write has
 // to be the gate: keep the dismissal only when the storage accepted it, and say so when it

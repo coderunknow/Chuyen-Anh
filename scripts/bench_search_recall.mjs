@@ -51,6 +51,9 @@ const JSON_OUT = argValue('json', '');
 
 const { normalize } = await import(pathToFileURL(path.join(ROOT, 'src/app/core/state-and-storage.js')).href);
 const { createSearchIndex, searchVocabulary, queryTerms } = await import(pathToFileURL(path.join(ROOT, 'src/app/domain/search.js')).href);
+// Used only by the payload-parity check in readDeck(): the shipped block and the audit source are
+// compared on the exact text the page's index is built from, not on their bytes.
+const { searchText } = await import(pathToFileURL(path.join(ROOT, 'src/app/domain/search-text.js')).href);
 
 // The rule as it shipped before this change, kept here so the comparison is under identical conditions.
 // `tests/search-recall.test.mjs` asserts this function agrees with the pre-change behaviour on the cases
@@ -62,14 +65,44 @@ function contiguousSearch(index, query) {
 }
 
 function readDeck() {
-  // The embedded payload is the shipped population: measuring against data/vocabulary.json would describe
-  // a file the page does not use.
+  // Returns the measured population AND the payload the page actually ships, so the two can be
+  // compared just before the report is written (see verifyShippedDeck). Keeping the comparison out
+  // of this function is deliberate: it must not change what the timed loop below is measured over.
   const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const start = html.indexOf('<script type="application/json" id="exam-data"');
-  const built = start !== -1;
+  const match = /<script[^>]*id="vocabulary-data"[^>]*>([\s\S]*?)<\/script>/.exec(html);
+  if (!match) {
+    throw new Error('index.html carries no #vocabulary-data block: there is no shipped deck to verify against');
+  }
+  const shipped = JSON.parse(match[1]);
   const raw = JSON.parse(readFileSync(path.join(ROOT, 'data/vocabulary.json'), 'utf8'));
   const entries = Array.isArray(raw) ? raw : raw.entries || raw.vocabulary || [];
-  return { entries, built };
+  return { entries, shipped, built: true };
+}
+
+/**
+ * The report hashes index.html as its build identity, so it may only describe what that hash
+ * names. data/vocabulary.json is the audit source, not the shipped payload: the build compacts it
+ * into #vocabulary-data, and a stale block would otherwise let this report publish "shipped deck"
+ * numbers for content no learner downloads, under the hash of a build that does not contain it.
+ *
+ * The two are NOT byte-equal by design — compaction drops empty and unused fields — so parity is
+ * proven where it matters for a search benchmark: same row count, same order, same ids, and the
+ * identical search text the page's own index is built from. Runs before anything is printed.
+ */
+function verifyShippedDeck(shipped, entries) {
+  if (!Array.isArray(shipped)) {
+    throw new Error('#vocabulary-data is not an array: rebuild index.html before benchmarking');
+  }
+  if (shipped.length !== entries.length) {
+    throw new Error(`#vocabulary-data holds ${shipped.length} rows but the measured source has `
+      + `${entries.length}: rebuild index.html before benchmarking`);
+  }
+  for (let i = 0; i < entries.length; i += 1) {
+    if (shipped[i].id !== entries[i].id || searchText(shipped[i]) !== searchText(entries[i])) {
+      throw new Error(`row ${i} (${entries[i].id}) of index.html does not match data/vocabulary.json: `
+        + 'rebuild index.html before benchmarking');
+    }
+  }
 }
 
 const median = values => {
@@ -89,7 +122,7 @@ function makeRandom(seed) {
   };
 }
 
-const { entries } = readDeck();
+const { entries, shipped } = readDeck();
 const index = createSearchIndex(entries, {}, new Set(), new Set());
 if (index.length === 0) { console.error('no vocabulary entries to measure'); process.exit(1); }
 
@@ -171,6 +204,9 @@ for (const q of queries) {
   const newHits = new Set(searchVocabulary(index, q.query, {}, 0).map(item => item.entry.id));
   for (const id of oldHits) if (!newHits.has(id)) lost += 1;
 }
+
+// Nothing has been printed yet: prove the measured population is the shipped one first.
+verifyShippedDeck(shipped, entries);
 
 const perKind = Object.fromEntries(kindsList.map(kind => {
   const oldMs = +median(timings.old[kind]).toFixed(4);

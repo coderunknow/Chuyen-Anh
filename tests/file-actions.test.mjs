@@ -108,7 +108,7 @@ function makeHarness({ seed = {}, refuse = () => false, confirmAnswer = true, on
     // another tab keeps writing. That is how the conflict path is reached deterministically.
     confirm: message => { log.confirms.push(message); onConfirm?.(storage); return confirmAnswer; },
   });
-  return { storage, state, values, log, controller };
+  return { storage, state, values, log, controller, learnerStores };
 }
 
 const lastToast = log => log.toasts[log.toasts.length - 1];
@@ -490,6 +490,29 @@ test('import backup: a conflict found at commit time never clears the session it
     'the learner is told the data changed elsewhere rather than that the file was bad');
   assert.ok(!h.log.toasts.some(entry => entry.type === 'success'), 'a conflict is never a success');
   assert.equal(h.log.telemetry.some(entry => entry.name === 'import-ok'), false);
+});
+
+test('import backup: the first routine save after a successful import is not read as a conflict', async () => {
+  // The import commits through its own staging map, but the learner-store controller keeps a
+  // SEPARATE baseline registered against the live storage. Advancing only the staging map left
+  // that record at the pre-import values, so the very next save compared imported data against
+  // stale reads, reported 'conflict', reloaded — and threw away the answer that triggered it.
+  const h = makeHarness();
+  await h.controller.importFile(eventWith(fileOf(backupText())));
+  assert.equal(h.log.clearedSessions, 1, 'the import committed, so memory followed it');
+  assert.equal(h.log.reloads, 0, 'a successful import reloads nothing');
+
+  // One graded answer, then the routine persist that has to reach the device.
+  h.state.progress = {
+    ...h.state.progress,
+    '2': { ...createInitialProgress('2', 1700000000000), state: 'learning', correctCount: 1 },
+  };
+  assert.equal(h.learnerStores.persist(), true,
+    'the import is this tab\'s own write, not another tab\'s change');
+  assert.equal(h.log.reloads, 0, 'no conflict means no reload, so the answer is still in memory');
+  assert.ok(loadProgress(h.storage)['2'], 'and the answer is on the device');
+  assert.equal(h.log.toasts.some(entry => entry.type === 'error'), false,
+    'the learner is not told a successful save failed');
 });
 
 test('import device settings: a refused write keeps the old settings, reloads memory and says so', async () => {

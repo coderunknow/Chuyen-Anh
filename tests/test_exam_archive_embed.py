@@ -30,7 +30,7 @@ class ExamArchiveEmbedTests(unittest.TestCase):
         data = deserialize_payload(self.embedded)
         self.assertEqual(len(data), 106)
         self.assertEqual(len({record['id'] for record in data}), 106)
-        self.assertNotRegex(self.embedded, r'</script')
+        self.assertIsNone(re.search(r'</script', self.embedded, flags=re.IGNORECASE))
         self.assertGreater(sum(len(record['markdown'].encode('utf-8')) for record in data), 3_900_000)
 
     def test_interning_is_lossless_and_actually_smaller(self):
@@ -126,6 +126,34 @@ class ExamArchiveEmbedTests(unittest.TestCase):
         self.assertEqual(total_q, 6708)
         self.assertEqual(total_scorable, 5155)
         self.assertEqual(total_exempt, 1553)
+
+    def test_a_mixed_case_terminator_cannot_close_the_data_block(self):
+        # The HTML tokenizer matches the script end tag ASCII-case-insensitively, so a transcript
+        # carrying `</ScRiPt>` breaks out of #exam-data regardless of the block's MIME type: the
+        # rest of the archive becomes live HTML at the application origin and JSON.parse is left
+        # with a truncated document. The control proves the payload really is the attack, and the
+        # round trip proves the fix costs nothing.
+        hostile = '</ScRiPt><img src=x onerror=alert(1)>'
+        control = json.dumps([{'id': 'x', 'markdown': hostile}], ensure_ascii=False,
+                             separators=(',', ':'))
+        self.assertIsNotNone(re.search(r'</script', control, flags=re.IGNORECASE),
+                             'control: the unescaped payload is the breakout this test catches')
+
+        block = serialize_payload([{'id': 'x', 'markdown': hostile}])
+        self.assertIsNone(re.search(r'</script', block, flags=re.IGNORECASE),
+                          'no case variant of </script may survive into the embedded block')
+        # The page reads the block with JSON.parse: every escaping step must be invisible to it.
+        self.assertEqual(deserialize_payload(block), [{'id': 'x', 'markdown': hostile}])
+        # The shipped block is built by this very function, so the real archive is covered too.
+        self.assertIsNone(re.search(r'</script', self.embedded, flags=re.IGNORECASE))
+
+        # A payload without a terminator must serialise to exactly what it did before, so the
+        # shipped bytes are only rewritten where a breakout was possible.
+        plain = [{'id': 'y', 'markdown': 'no closing sequence here'}]
+        envelope, _table = intern_payload(plain)
+        self.assertEqual(serialize_payload(plain),
+                         json.dumps(envelope, ensure_ascii=False, separators=(',', ':')),
+                         'escaping must be a no-op when the payload carries no terminator')
 
 
 if __name__ == '__main__':

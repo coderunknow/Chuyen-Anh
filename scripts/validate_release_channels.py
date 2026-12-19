@@ -86,7 +86,11 @@ def offline_checks() -> list[str]:
     if preview != app:
         findings.append(f'LATEST_PREVIEW_VERSION {preview!r} must equal APP_VERSION {app!r}: '
                         'the page cannot advertise a preview that is not itself')
-    if stable == app:
+    # Equality is only a lie when a PRERELEASE claims it. A promoted stable release is supposed to
+    # have APP_VERSION == LATEST_STABLE_VERSION -- that pair is precisely the state the next stable
+    # cutover must reach -- so gating on the equality alone would fail this blocking check on the
+    # very release it exists to validate.
+    if PRERELEASE_FORM.match(app) and stable == app:
         findings.append('LATEST_STABLE_VERSION equals APP_VERSION: a prerelease build must not claim to be stable')
     if not re.match(r'^[a-z0-9-]+/$', directory):
         findings.append(f'PREVIEW_DIRECTORY {directory!r} must be a bare relative directory with a trailing slash')

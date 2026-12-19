@@ -170,9 +170,12 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
       const lateDays = Math.floor((now - nextReview) / SIGNAL_DAY_MS);
       push(found, { id, kind: 'overdue', word, strength: lateDays,
         evidenceValue: `${lateDays}`,
+        // `lastReviewed` is written only when an ANSWER is graded. A learner who opens the card and
+        // walks away leaves it untouched, so the record cannot support "not opened" — the sentence
+        // claims only what the field actually holds, in both languages.
         evidence: language === 'en'
-          ? `Due ${lateDays} days ago and not opened since.`
-          : `Đến hạn từ ${lateDays} ngày trước và chưa được mở lại.` });
+          ? `Due ${lateDays} days ago and not reviewed since.`
+          : `Đến hạn từ ${lateDays} ngày trước và chưa được ôn lại.` });
     }
   }
   found.sort((a, b) => (KIND_RANK[a.kind] - KIND_RANK[b.kind]) || (b.strength - a.strength)

@@ -2709,6 +2709,16 @@ export function commitStagedWrites(realStorage, writes, base = null) {
     
     
     if (base) for (const entry of entries) base.set(entry.key, entry.value);
+    
+    
+    
+    
+    
+    
+    const registered = storageBaselines.get(realStorage);
+    if (registered && registered !== base) {
+      for (const entry of entries) registered.set(entry.key, entry.value);
+    }
     return true;
   } catch {
     
@@ -3594,7 +3604,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Ẩn gợi ý này': 'Hide this hint',
   'Mỗi dòng là một con số đã ghi lại, không phải dự đoán. Ẩn chỉ ẩn đúng bằng chứng đó; nếu số liệu thay đổi, gợi ý quay lại.': 'Every line is a number the app recorded, not a prediction. Hiding silences exactly that evidence; if the numbers change, the hint comes back.',
   'Tùy chọn hiển thị': 'Display options',
-  'Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Bốn chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.': 'Switch each component on or off. Turning one off only hides it: no progress is deleted, no review schedule or score changes. These four switches sit in the settings block of the progress backup, so they travel with you to another device; the hints you hide stay on this device and are not part of the backup.',
+  'Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Những chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.': 'Switch each component on or off. Turning one off only hides it: no progress is deleted, no review schedule or score changes. These switches sit in the settings block of the progress backup, so they travel with you to another device; the hints you hide stay on this device and are not part of the backup.',
   'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.': 'The app points out words worth returning to, with the recorded numbers behind each one (missed repeatedly, long untouched, marked mastered yet still missed). Off by default; every hint has a Hide button and returns if the numbers change.',
   'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.': 'Confetti when a badge unlocks or a five-word session is perfect. If the device already requests reduced motion, no animation runs even when this is on.',
   
@@ -9246,7 +9256,7 @@ export function describeLocalProgress(state = {}, incoming = null) {
   const settings = replaces.prefs && prefsAreCustomised(state.prefs) ? 1 : 0;
   const streak = replaces.streak && streakHasWork(state.streak) ? 1 : 0;
   const badges = replaces.badges ? sizeOf(state.seenBadges) : 0;
-  const studyConfig = replaces.studyConfig ? sizeOf(state.studyConfig) : 0;
+  const studyConfig = replaces.studyConfig && studyConfigIsCustomised(state.studyConfig) ? 1 : 0;
   const countedPhrases = replaces.phrases ? phrases : 0;
   const countedFlagged = replaces.flagged ? flagged : 0;
   return {
@@ -9272,6 +9282,32 @@ function prefsAreCustomised(prefs) {
   if (!prefs || typeof prefs !== 'object') return false;
   return Object.keys(DEFAULT_PREFS).some(key => Object.prototype.hasOwnProperty.call(prefs, key)
     && !Object.is(prefs[key], DEFAULT_PREFS[key]));
+}
+
+ 
+function sameSetting(a, b) {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const left = Object.keys(a);
+  const right = Object.keys(b);
+  return left.length === right.length
+    && left.every(key => Object.prototype.hasOwnProperty.call(b, key) && sameSetting(a[key], b[key]));
+}
+
+
+
+
+
+
+
+
+
+
+
+function studyConfigIsCustomised(studyConfig) {
+  if (!studyConfig || typeof studyConfig !== 'object') return false;
+  const defaults = defaultStudyConfig();
+  return Object.keys(studyConfig).some(key => !sameSetting(studyConfig[key], defaults[key]));
 }
 
  
@@ -9304,6 +9340,11 @@ export function importNeedsConfirmation({ summary, localTouched = 0, local = nul
   
   if (local ? local.affected > 0 : localTouched > 0) return true;
   if (summary.droppedIds > 0) return true;
+  
+  
+  
+  
+  if (summary.age && summary.age.future) return true;
   return Boolean(summary.age && summary.age.days >= staleDays);
 }
 
@@ -16643,9 +16684,12 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
       const lateDays = Math.floor((now - nextReview) / SIGNAL_DAY_MS);
       push(found, { id, kind: 'overdue', word, strength: lateDays,
         evidenceValue: `${lateDays}`,
+        
+        
+        
         evidence: language === 'en'
-          ? `Due ${lateDays} days ago and not opened since.`
-          : `Đến hạn từ ${lateDays} ngày trước và chưa được mở lại.` });
+          ? `Due ${lateDays} days ago and not reviewed since.`
+          : `Đến hạn từ ${lateDays} ngày trước và chưa được ôn lại.` });
     }
   }
   found.sort((a, b) => (KIND_RANK[a.kind] - KIND_RANK[b.kind]) || (b.strength - a.strength)
@@ -17528,7 +17572,7 @@ export function createSettingsView({ live, data, format, actions }) {
         ${channelRowMarkup(language, channel)}
       </div></section>
       <section class="panel" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">Tùy chọn hiển thị</div><div class="panel-body">
-        <p class="settings-copy">Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Bốn chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.</p>
+        <p class="settings-copy">Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Những chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.</p>
         ${switchRow('signals-setting', 'signals-label', 'signals-help', 'Tín hiệu học tập', 'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.', prefs.panelSignals)}
         ${switchRow('celebrations-setting', 'celebrations-label', 'celebrations-help', 'Hiệu ứng ăn mừng', 'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.', prefs.celebrations !== false)}
         ${switchRow('activity-setting', 'activity-label', 'activity-help', 'Bản đồ nhiệt học tập', 'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.', prefs.panelActivity !== false)}

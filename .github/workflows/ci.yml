@@ -322,7 +322,7 @@ jobs:
           npm install --no-save --prefix "$RUNNER_TEMP/scanner-yaml" yaml@2.9.1
           export NODE_PATH="$RUNNER_TEMP/scanner-yaml/node_modules"
           node scripts/shard_browser_suite.mjs --check
-          node --test tests/shard-browser-suite.test.mjs tests/fresh-world-failure.test.cjs tests/workflow-injection-scan.test.mjs tests/def04-install-log.test.mjs tests/soak-window-guard.test.mjs tests/heap-snapshot-diff.test.mjs tests/perf-ab-node-parse.test.mjs tests/perf-ab-page-boot.test.mjs tests/perf-ab-render-latency.test.mjs tests/perf-ab-stats.test.mjs tests/i18n-translation-cache.test.mjs
+          node --test tests/shard-browser-suite.test.mjs tests/fresh-world-failure.test.cjs tests/workflow-injection-scan.test.mjs tests/def04-install-log.test.mjs tests/ci-install-retry.test.mjs tests/soak-window-guard.test.mjs tests/heap-snapshot-diff.test.mjs tests/perf-ab-node-parse.test.mjs tests/perf-ab-page-boot.test.mjs tests/perf-ab-render-latency.test.mjs tests/perf-ab-stats.test.mjs tests/i18n-translation-cache.test.mjs
 
       # rc5/rc8: the ingestion endpoint is the only server-side code in the project,
       # so its contract (origins, size limits, stored fields, status codes, fail-closed salt)
@@ -400,10 +400,11 @@ jobs:
           # The real cause behind the 2026-12-14 remeasure failures: `--with-deps` shells out to
           # apt-get, and the runner's own background package updates hold
           # /var/lib/apt/lists/lock, so the install dies with exit 100 on a busy lock. Waiting it
-          # out beats retrying into the same holder, and the final attempt skips --with-deps:
-          # GitHub's ubuntu-24.04 image already carries the system libraries chromium and firefox need,
-          # so a locked apt must not be able to block a download that does not need them. Webkit is the
-          # exception (docs/phase-a/DEF04_INSTALL_TIMINGS.md, 2026-12-16: libwayland-server.so.0).
+          # out beats retrying into the same holder, and a locked apt must not be able to block a
+          # download that does not need the system libraries anyway: GitHub's ubuntu-24.04 image
+          # already carries the ones chromium and firefox need, so the no-deps fallback below is the
+          # answer when apt really is held. Webkit is the exception and refuses that fallback
+          # (docs/phase-a/DEF04_INSTALL_TIMINGS.md, 2026-12-16: libwayland-server.so.0).
           wait_for_apt() {
             for _ in $(seq 1 "$INSTALL_WAIT_PROBES"); do
               # `sudo` is load-bearing, not decoration: an unprivileged `fuser` cannot read another
@@ -414,6 +415,27 @@ jobs:
               sleep "$INSTALL_WAIT_SECONDS"
             done
             return 1
+          }
+
+          # Whether a `--with-deps` install can run right now: 0 = yes.
+          #
+          # Two probes, one answer. An earlier attempt WAITS for the lock to clear — the step has
+          # budget for that, and waiting beats retrying into the same holder. The last attempt only
+          # LOOKS: spending what is left of the step on a wait that may never end is the failure this
+          # block exists to avoid. What must not happen is letting the attempt NUMBER decide the
+          # outcome on its own. With `[ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt` the
+          # left side short-circuited, so the webkit refusal below — and the no-deps fallback —
+          # fired while apt was completely free: a transient first-attempt download error was
+          # reported as an apt-lock failure that never happened, and the second attempt, the one
+          # configured to retry, exited instead of running.
+          apt_free() {
+            if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ]; then
+              if sudo fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1; then
+                return 1
+              fi
+              return 0
+            fi
+            wait_for_apt
           }
           installed=0
           for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
@@ -431,7 +453,7 @@ jobs:
             # literal would be rewritten first and the control would pass vacuously). So
             # --with-deps is a word here, not a second command; an empty $DEPS disappears.
             DEPS='--with-deps'
-            if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt; then
+            if ! apt_free; then
               DEPS=''
               echo "apt unavailable or locked; installing chromium without system deps" >> "$INSTALL_LOG"
             fi
@@ -581,10 +603,11 @@ jobs:
           # The real cause behind the 2026-12-14 remeasure failures: `--with-deps` shells out to
           # apt-get, and the runner's own background package updates hold
           # /var/lib/apt/lists/lock, so the install dies with exit 100 on a busy lock. Waiting it
-          # out beats retrying into the same holder, and the final attempt skips --with-deps:
-          # GitHub's ubuntu-24.04 image already carries the system libraries chromium and firefox need,
-          # so a locked apt must not be able to block a download that does not need them. Webkit is the
-          # exception (docs/phase-a/DEF04_INSTALL_TIMINGS.md, 2026-12-16: libwayland-server.so.0).
+          # out beats retrying into the same holder, and a locked apt must not be able to block a
+          # download that does not need the system libraries anyway: GitHub's ubuntu-24.04 image
+          # already carries the ones chromium and firefox need, so the no-deps fallback below is the
+          # answer when apt really is held. Webkit is the exception and refuses that fallback
+          # (docs/phase-a/DEF04_INSTALL_TIMINGS.md, 2026-12-16: libwayland-server.so.0).
           wait_for_apt() {
             for _ in $(seq 1 "$INSTALL_WAIT_PROBES"); do
               # `sudo` is load-bearing, not decoration: an unprivileged `fuser` cannot read another
@@ -595,6 +618,27 @@ jobs:
               sleep "$INSTALL_WAIT_SECONDS"
             done
             return 1
+          }
+
+          # Whether a `--with-deps` install can run right now: 0 = yes.
+          #
+          # Two probes, one answer. An earlier attempt WAITS for the lock to clear — the step has
+          # budget for that, and waiting beats retrying into the same holder. The last attempt only
+          # LOOKS: spending what is left of the step on a wait that may never end is the failure this
+          # block exists to avoid. What must not happen is letting the attempt NUMBER decide the
+          # outcome on its own. With `[ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt` the
+          # left side short-circuited, so the webkit refusal below — and the no-deps fallback —
+          # fired while apt was completely free: a transient first-attempt download error was
+          # reported as an apt-lock failure that never happened, and the second attempt, the one
+          # configured to retry, exited instead of running.
+          apt_free() {
+            if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ]; then
+              if sudo fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1; then
+                return 1
+              fi
+              return 0
+            fi
+            wait_for_apt
           }
           installed=0
           for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
@@ -612,7 +656,7 @@ jobs:
             # literal would be rewritten first and the control would pass vacuously). So
             # --with-deps is a word here, not a second command; an empty $DEPS disappears.
             DEPS='--with-deps'
-            if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt; then
+            if ! apt_free; then
               # The no-deps fallback assumes the runner image already carries the browser's system
               # libraries. That holds for chromium and firefox and it is FALSE for webkit: run
               # 49745914970 installed webkit after apt stayed locked, and MiniBrowser died on

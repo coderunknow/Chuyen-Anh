@@ -446,6 +446,16 @@ export function commitStagedWrites(realStorage, writes, base = null) {
     // This caller now owns these values: record them as what it last read, so its next commit
     // compares against reality instead of flagging its own write as another tab's change.
     if (base) for (const entry of entries) base.set(entry.key, entry.value);
+    // So does every OTHER record registered against this same storage. A staged commit is often
+    // not the only writer: an import commits through its own staging map while the learner-store
+    // controller keeps a separate baseline registered here (see registerStorageBaseline), and
+    // leaving that one at the pre-import values made the first save after a successful import
+    // see the import itself as another tab's change — persist() reported a conflict, reload()
+    // adopted the imported stores, and the answer that triggered the save was discarded.
+    const registered = storageBaselines.get(realStorage);
+    if (registered && registered !== base) {
+      for (const entry of entries) registered.set(entry.key, entry.value);
+    }
     return true;
   } catch {
     // Roll back in reverse commit order: keys that grew give their space back

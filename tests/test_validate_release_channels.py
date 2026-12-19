@@ -68,6 +68,23 @@ class OfflineTests(unittest.TestCase):
                                                    "LATEST_STABLE_VERSION = 'v1.1.0-beta1'"), encoding='utf-8')
         self.assertTrue(any('must not claim to be stable' in f for f in self.findings()))
 
+    def test_a_promoted_stable_pair_is_not_a_finding(self):
+        # APP_VERSION == LATEST_STABLE_VERSION is the state a stable promotion is FOR: the app is
+        # built at the stable tag and the declaration names that same newest published stable. The
+        # equality check exists to stop a PRERELEASE claiming to be stable, so it has to be gated on
+        # the prerelease form — otherwise this blocking check fails the release it validates.
+        promoted = (CONSTANTS
+                    .replace("APP_VERSION = 'v1.1.0-beta1'", "APP_VERSION = 'v1.0.0'")
+                    .replace("LATEST_PREVIEW_VERSION = 'v1.1.0-beta1'",
+                             "LATEST_PREVIEW_VERSION = 'v1.0.0'"))
+        self.constants.write_text(promoted, encoding='utf-8')
+        self.page.write_text(promoted, encoding='utf-8')
+        self.worker.write_text("const APP_VERSION = 'v1.0.0';\n"
+                               "const CHANNELS = { root: 'root-', preview: 'preview-' };\n", encoding='utf-8')
+        findings = self.findings()
+        self.assertFalse(any('must not claim to be stable' in f for f in findings), findings)
+        self.assertEqual(findings, [], findings)
+
     def test_an_absolute_preview_directory_is_a_finding(self):
         self.constants.write_text(CONSTANTS.replace("PREVIEW_DIRECTORY = 'preview/'",
                                                    "PREVIEW_DIRECTORY = '/preview/'"), encoding='utf-8')

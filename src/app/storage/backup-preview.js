@@ -15,6 +15,7 @@
 import { PROGRESS_BACKUP_MAX_BYTES } from '../storage/device-settings.js';
 import { validateImportPayload } from '../storage/learner-data.js';
 import { DEFAULT_PREFS } from '../core/state-and-storage.js';
+import { defaultStudyConfig } from '../domain/study-config.js';
 
 const BACKUP_PREVIEW_DAY_MS = 86400000;
 const BACKUP_PREVIEW_MS_PER_HOUR = 3600000;
@@ -194,7 +195,7 @@ export function describeLocalProgress(state = {}, incoming = null) {
   const settings = replaces.prefs && prefsAreCustomised(state.prefs) ? 1 : 0;
   const streak = replaces.streak && streakHasWork(state.streak) ? 1 : 0;
   const badges = replaces.badges ? sizeOf(state.seenBadges) : 0;
-  const studyConfig = replaces.studyConfig ? sizeOf(state.studyConfig) : 0;
+  const studyConfig = replaces.studyConfig && studyConfigIsCustomised(state.studyConfig) ? 1 : 0;
   const countedPhrases = replaces.phrases ? phrases : 0;
   const countedFlagged = replaces.flagged ? flagged : 0;
   return {
@@ -220,6 +221,32 @@ function prefsAreCustomised(prefs) {
   if (!prefs || typeof prefs !== 'object') return false;
   return Object.keys(DEFAULT_PREFS).some(key => Object.prototype.hasOwnProperty.call(prefs, key)
     && !Object.is(prefs[key], DEFAULT_PREFS[key]));
+}
+
+/** Structural equality for the nested plain objects a study config holds (`groups`, `exercises`). */
+function sameSetting(a, b) {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const left = Object.keys(a);
+  const right = Object.keys(b);
+  return left.length === right.length
+    && left.every(key => Object.prototype.hasOwnProperty.call(b, key) && sameSetting(a[key], b[key]));
+}
+
+/**
+ * Whether the learner actually changed the study configuration.
+ *
+ * A fresh boot already calls `loadStudyConfig()`, which sanitises missing storage into a complete
+ * `defaultStudyConfig()` and persists it — so `state.studyConfig` carries every key on a device
+ * where the learner has never touched a setting. Counting its size therefore reported loss on an
+ * empty device and forced a confirmation on every restore, which is the friction that teaches
+ * learners to click through the warning that matters. An absent or empty config is not
+ * customisation either: it cannot replace anything the payload's own defaults would not.
+ */
+function studyConfigIsCustomised(studyConfig) {
+  if (!studyConfig || typeof studyConfig !== 'object') return false;
+  const defaults = defaultStudyConfig();
+  return Object.keys(studyConfig).some(key => !sameSetting(studyConfig[key], defaults[key]));
 }
 
 /** Whether a streak record represents practice, rather than the empty record a fresh device writes. */
@@ -252,6 +279,11 @@ export function importNeedsConfirmation({ summary, localTouched = 0, local = nul
   // passes only the shorthand it still means "studied work exists", so neither can be ignored.
   if (local ? local.affected > 0 : localTouched > 0) return true;
   if (summary.droppedIds > 0) return true;
+  // A future timestamp is a confirmation condition of its own, whatever the day count says: the
+  // exporting device's clock was wrong, which makes every other date in the file suspect. Two
+  // days into the future is well under `staleDays`, and reading only the day count let it through
+  // on an otherwise empty device — the one case where nothing else would ever ask.
+  if (summary.age && summary.age.future) return true;
   return Boolean(summary.age && summary.age.days >= staleDays);
 }
 
