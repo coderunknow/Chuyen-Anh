@@ -77,18 +77,38 @@ jobs:
           echo "released commit: $tag_sha" >> "$GITHUB_STEP_SUMMARY"
           # `main` legitimately advances past a release tag with commits that do
           # not touch the application, and scripts/app_release_gate.py already
-          # treats "different commit, identical index.html" as the same
+          # treats "different commit, identical application bytes" as the same
           # deployment. Without the same rule here the probe can never pass for
           # v1.0.0: the tag is d9731a2 and Pages deployed d319062. The commit
           # asked about first is the exact one; the fallback only covers the
           # newest deployment of the same application bytes.
-          tag_app="$(gh api "repos/${GITHUB_REPOSITORY}/contents/index.html?ref=${tag}" --jq .sha 2>/dev/null || true)"
+          #
+          # The gate's own rule (`stable_tag_matches_deployment`) is that
+          # index.html alone cannot authorize a different worker, manifest or
+          # icon: a deployment can keep the same HTML/version and still change
+          # the runtime bytes a browser actually executes. So the fallback
+          # fingerprints all four assets, and an asset it cannot read makes the
+          # fingerprint empty rather than equal to something else.
+          runtime_assets=(index.html service-worker.js manifest.webmanifest assets/pwa-icon.svg)
+          app_fingerprint() {
+            local ref="$1" out="" asset sha
+            for asset in "${runtime_assets[@]}"; do
+              sha="$(gh api "repos/${GITHUB_REPOSITORY}/contents/${asset}?ref=${ref}" --jq .sha 2>/dev/null || true)"
+              if [ -z "$sha" ]; then
+                printf '%s' ''
+                return 0
+              fi
+              out="${out}${asset}:${sha};"
+            done
+            printf '%s' "$out"
+          }
+          tag_app="$(app_fingerprint "${tag}")"
           candidates=("${tag_sha}")
           newest="$(gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=github-pages&per_page=1" --jq '.[0].sha // empty' 2>/dev/null || true)"
           if [ -n "$newest" ] && [ "$newest" != "$tag_sha" ] && [ -n "$tag_app" ]; then
-            newest_app="$(gh api "repos/${GITHUB_REPOSITORY}/contents/index.html?ref=${newest}" --jq .sha 2>/dev/null || true)"
-            if [ "$newest_app" = "$tag_app" ]; then
-              echo "newest deployment ${newest} carries the same index.html (${tag_app})" >> "$GITHUB_STEP_SUMMARY"
+            newest_app="$(app_fingerprint "${newest}")"
+            if [ "$newest_app" = "$tag_app" ] && [ -n "$tag_app" ]; then
+              echo "newest deployment ${newest} carries the same runtime assets as ${tag}" >> "$GITHUB_STEP_SUMMARY"
               candidates+=("$newest")
             fi
           fi

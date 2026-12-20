@@ -4728,3 +4728,36 @@ it twice would have been noise, not safety.
 without the fix — one asserts the exact phrase "but the provenance audit derives" (which did not
 exist before), the other asserts the shape message is reached at all, which is impossible while
 `.get()` raises.
+
+
+## 2026-12-20 — P2: the preview wait was comparing one quarter of the application
+
+**Thread:** `pages-smoke.yml:227`. The fallback that lets a newer Pages deployment stand in for a
+release commit compared `index.html`'s blob ID and nothing else. The deploy gate had already been
+fixed to compare four runtime assets and says out loud that the HTML hash alone cannot authorise a
+different worker, manifest or icon — the smoke wait had simply never been given the same rule.
+
+**Why that matters here specifically.** The fallback exists because `main` legitimately advances past
+a release tag with commits that do not touch the application. That is a real and necessary exception.
+But "the application" is four files a browser executes, not one file it parses: a deployment can
+keep the released HTML and `APP_VERSION` while shipping a different service worker, and the wait
+would have called it the release. The probe then passed against a mixed runtime wearing the release
+identity.
+
+**The implementation is a shell function, deliberately.** `app_fingerprint` walks
+`runtime_assets=(index.html service-worker.js manifest.webmanifest assets/pwa-icon.svg)` and emits
+`asset:sha;` for each. A single unreadable asset prints an empty string rather than a partial
+fingerprint — a partial one could still compare equal to another partial one, which is exactly the
+failure being fixed. The comparison line keeps its original literal form so
+`test_smoke_wait_accepts_the_deploy_gate_identity_rule` continues to assert the same thing it did
+before.
+
+**The controls run the workflow's own code, not a Python re-implementation.** `_fingerprint_block()`
+slices the real shell out of the YAML and executes it under `bash` with a mocked `gh`; one control
+swaps only `service-worker.js` and requires the fingerprints to differ, another drops an asset and
+requires an empty result. A re-implementation would have tested my idea of the logic rather than the
+logic. Without the fix both controls fail loudly: `runtime_assets=(index.html` is not in the file,
+so the slice raises before any assertion runs.
+
+**Counts:** `tests/test_stable_release_path.py` 22 -> 24; the hand-ticked dual-gates checklist row
+149 -> 151; Python suite 583 -> **585 OK**.
