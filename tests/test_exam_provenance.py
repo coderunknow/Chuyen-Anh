@@ -232,6 +232,28 @@ class NegativeControlTests(unittest.TestCase):
                 sourceReliability="official", source="http://example.org/paper")
         self.assert_caught(mutate, "requires an https source URL")
 
+    def test_a_source_reliability_the_audit_does_not_support_fails(self) -> None:
+        """The audit is the authority on its own papers, not the record.
+
+        Every paper in this audit is a republisher copy, so `derive_reliability` says `repost`.
+        A registry that downgrades one to `unknown` used to pass: the cross-field rules read the
+        self-asserted value back, so the record was agreeing with itself.
+        """
+        def mutate(document):
+            document["records"][0]["provenance"]["sourceReliability"] = "unknown"
+        self.assert_caught(mutate, "but the provenance audit derives")
+
+    def test_a_malformed_verification_block_is_reported_not_crashed(self) -> None:
+        """A list where an object belongs must not take the whole validator down.
+
+        `check_schema_shape` already reports the shape; the cross-field rules used to call
+        `.get()` on the list afterwards, so one bad record stopped every later check from
+        running -- the validator's job is to list every problem it can see.
+        """
+        def mutate(document):
+            document["records"][0]["verification"] = ["unexpected"]
+        self.assert_caught(mutate, ".verification: expected an object")
+
     def test_a_curated_claim_a_key_file_does_not_back_fails(self) -> None:
         """`curated_verified` is re-derived from the key file, so a record that
         claims it for a paper with no curated entries is rejected."""

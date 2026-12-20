@@ -4697,3 +4697,34 @@ decide each other's tests.
 **Counts.** `tests/test_app_release_gate.py` 28 -> 33 (P1) -> 40 (P2). The hand-ticked
 "dual release/deploy gates" checklist row moved 137 -> 142 -> 149; `readiness_counts.py --write` was
 run only after the row was correct, because it measures before it rewrites.
+
+
+## 2026-12-20 — P3: the registry was the authority on its own papers
+
+**Threads:** `validate_exam_provenance.py:529` and `:545`.
+
+**The first one is a real hole, not a style point.** `derive_reliability()` existed and was used to
+*generate* `sourceReliability`, but nothing ever re-derived it on the way back in. The cross-field
+rules read the field out of the record and then enforced rules *against that same value* — so the
+record was agreeing with itself. `derive_reliability` currently returns `repost` for all 106 papers
+(a source URL and host, never `verified-primary`); a registry that rewrote one to `unknown` passed,
+and R1 ("a known reliability implies a known source") simply stopped applying.
+
+**Why I did not just swap the variable.** My first patch replaced `reliability` with the derived
+value, and `test_official_without_an_https_source_fails` went red — because R1/R2 are phrased as
+"if you *claim* X you must satisfy Y", and deriving first meant a bad claim never got its own
+message. That would have traded one specific failure for a vaguer one. The shipped shape keeps
+`reliability = claimed` for R1–R3 and adds a separate disagreement error. Strictly additive: no
+existing assertion got weaker, and a self-asserted value can no longer be the authority.
+
+**The second is a crash, and crashes hide other failures.** `check_schema_shape` correctly reports
+`verification: expected an object`; the rules that ran afterwards called `.get()` on the list
+anyway. One malformed record therefore did not produce two errors — it produced a traceback, and
+every check after it in the same run was silently never evaluated. The guard is deliberately
+*quiet*: the shape check owns that message, so the guard only has to stop being fatal. Reporting
+it twice would have been noise, not safety.
+
+**Tests:** `tests/test_exam_provenance.py` 31 -> 33, both new controls written so they cannot pass
+without the fix — one asserts the exact phrase "but the provenance audit derives" (which did not
+exist before), the other asserts the shape message is reached at all, which is impossible while
+`.get()` raises.

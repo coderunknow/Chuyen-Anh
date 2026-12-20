@@ -435,7 +435,7 @@ def check_schema_shape(document: dict, errors: list) -> None:
                               copyright_block.get("evidence"))
 
 
-def check_cross_field_rules(document: dict, errors: list) -> None:
+def check_cross_field_rules(document: dict, audit: dict, errors: list) -> None:
     """Rules a shape check cannot express: the ones that keep the three properties apart."""
     records = document.get("records")
     if not isinstance(records, list):
@@ -445,11 +445,28 @@ def check_cross_field_rules(document: dict, errors: list) -> None:
             continue
         where = f"records[{index}]"
         provenance = record.get("provenance") if isinstance(record.get("provenance"), dict) else {}
-        verification = record.get("verification") if isinstance(record.get("verification"), dict) else {}
+        # `check_schema_shape` already reports a non-object `verification`; here it only has to
+        # stop being a crash, so the validator can keep listing every other problem it can see.
+        verification_raw = record.get("verification")
+        verification = verification_raw if isinstance(verification_raw, dict) else {}
         copyright_block = record.get("copyright") if isinstance(record.get("copyright"), dict) else {}
 
         source = provenance.get("source")
-        reliability = provenance.get("sourceReliability")
+        # The audit, not the record, decides what this paper is: `derive_reliability` is the same
+        # function that generated the field, so a hand-edited registry cannot talk its way into
+        # `official` (or hide a `repost`) by asserting a value the evidence does not carry.
+        paper = audit.get("papers_by_id", {}).get(record.get("id"), {})
+        derived = derive_reliability(paper)
+        claimed = provenance.get("sourceReliability")
+        # Strictly additive: R1-R3 below still test whatever the record *claims*, so a bad claim
+        # keeps its own specific message. What is new is that a claim the audit does not support
+        # is itself an error -- the record no longer gets to be the authority on its own paper.
+        if claimed != derived:
+            errors.append(
+                f"{where}.provenance.sourceReliability: {claimed!r} but the provenance audit "
+                f"derives {derived!r}"
+            )
+        reliability = claimed
         status = copyright_block.get("copyrightStatus")
         evidence = copyright_block.get("evidence")
         key_status = verification.get("verificationStatus")
@@ -542,7 +559,10 @@ def check_input_agreement(document: dict, audit: dict, curated: dict, errors: li
 
         entries = by_exam.get(exam_id_for(paper), [])
         want_status = rollup_verification_status(entries)
-        got_status = (record.get("verification") or {}).get("verificationStatus")
+        verification_block = record.get("verification")
+        if not isinstance(verification_block, dict):
+            verification_block = {}
+        got_status = verification_block.get("verificationStatus")
         if got_status != want_status:
             errors.append(
                 f"{where}.verification.verificationStatus: {got_status!r} but the "
@@ -577,7 +597,10 @@ def check_summary_agreement(document: dict, errors: list) -> None:
         if not isinstance(record, dict):
             continue
         provenance = record.get("provenance") if isinstance(record.get("provenance"), dict) else {}
-        verification = record.get("verification") if isinstance(record.get("verification"), dict) else {}
+        # `check_schema_shape` already reports a non-object `verification`; here it only has to
+        # stop being a crash, so the validator can keep listing every other problem it can see.
+        verification_raw = record.get("verification")
+        verification = verification_raw if isinstance(verification_raw, dict) else {}
         copyright_block = record.get("copyright") if isinstance(record.get("copyright"), dict) else {}
         reliability = provenance.get("sourceReliability")
         key_status = verification.get("verificationStatus")
@@ -670,10 +693,17 @@ def check_schema_file(errors: list) -> None:
 
 def validate(document: dict, audit: dict, curated: dict) -> list:
     """Every check, in one list of human-readable failures."""
+    # Index the audit once so the cross-field rules can derive `sourceReliability` per record
+    # without re-scanning 106 papers for each of them.
+    if isinstance(audit, dict) and not audit.get("papers_by_id"):
+        audit = dict(audit)
+        audit["papers_by_id"] = {
+            p.get("id"): p for p in audit.get("papers", []) if isinstance(p, dict)
+        }
     errors: list = []
     check_schema_file(errors)
     check_schema_shape(document, errors)
-    check_cross_field_rules(document, errors)
+    check_cross_field_rules(document, audit, errors)
     check_input_agreement(document, audit, curated, errors)
     check_summary_agreement(document, errors)
     check_input_hashes(document, errors)
