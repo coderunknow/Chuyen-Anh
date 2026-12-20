@@ -1,5 +1,22 @@
 # Changelog
 
+- **D0 / DP-40 round 1: the local toolchain installs inside its bound, and the build it
+  cannot do is now the runner's job.** Bound fixed before starting (180 s, 300 MB per
+  install): `pwabuilder` 1,043 packages in 23 s / 294 MB, `@bubblewrap/cli` 303 packages
+  in 14 s / 291 MB — both within it, so nothing was extended. The attempt then stops on
+  two measured facts rather than a guess: `bubblewrap init` is interactive and asks for a
+  JDK while `java javac adb zipalign apksigner` are all absent with `ANDROID_HOME` unset;
+  and **PWABuilder refuses the shipped manifest** — *"The start URL … need to be a full
+  valid URL"* — because `start_url`/`scope` are `./`, which is deliberate: DP-36 serves
+  stable at the root and beta under `/preview/`, and only relative URLs work on both. With
+  an absolute URL forced as a probe it generated android/mac/web/cordova/ios scaffolds
+  (29 MB) and then failed with `Invalid or unexpected token: Error generating platform` —
+  scaffolds, not a package. It also **exited 0 while reporting the manifest invalid and
+  writing nothing**, so exit status alone must never be how this is scripted. Nothing was
+  added to the repository from `/tmp`, no spend, no signing credentials, no package — so
+  there is no build success to report and, per D2's rule, none that could have been device
+  or install acceptance. The fallback DP-40 names — **native GitHub Actions runners** for
+  rustup, apt, Windows and real package builds — is now the path.
 - **C4: the Exam Engine now runs under an explicit profile, and the profile cannot reach
   the grader.** Per answer 59 / DP-16 — one engine, a separate profile per exam system —
   `src/app/exam/profiles.js` declares profiles as frozen data with a fail-closed lookup:

@@ -457,6 +457,31 @@ Goal: native installable packages that are safe to update.
 
 - **D0 Platform spikes (Track 4).** Non-distributable prototypes: Tauri 2 Windows build (NSIS and MSI on Windows; NSIS cross-build verified); TWA package built locally; macOS, Linux, iOS feasibility notes. No spending, no paid accounts, no signing credentials created.
   **Toolchain order (DP-40, owner decision 2026-12-20):** attempt a **bounded isolated local install first** — npm for Bubblewrap/PWABuilder, pip where it is relevant — and only where that cannot work fall back to **native GitHub Actions runners** for rustup, apt and the Windows toolchain. The local attempt has an explicit bound: exceeding it means abandoned-and-recorded, not extended. No spending, no signing credentials. **Build success is never device or install acceptance** — a green runner proves a package was produced, not that it installs or runs on a real device.
+
+  **D0 toolchain attempt (2026-12-20, DP-40 round 1): local install SUCCEEDED, local build
+  NOT POSSIBLE — the runner fallback is now the path, as the decision anticipated.**
+  Bound set before starting: **180 s and 300 MB per install**, abandoned-and-recorded if
+  exceeded. Neither install exceeded it.
+
+  | Attempt | Result |
+  |---|---|
+  | `npm install pwabuilder` | **within bound** — 1,043 packages in 23 s, 294 MB |
+  | `npm install @bubblewrap/cli` | **within bound** — 303 packages in 14 s, 291 MB |
+  | `bubblewrap --version` | runs (CLI evaluates) |
+  | `bubblewrap init` | **stops at an interactive "install the JDK?" prompt**; `java`, `javac`, `adb`, `zipalign`, `apksigner` are all absent and `ANDROID_HOME` is unset, so no APK can be produced here |
+  | `pwabuilder -m manifest.webmanifest` | **refuses our shipped manifest**: *"The start URL for the target web site need to be a full valid URL"* — our `start_url` and `scope` are `./`, which is deliberate (DP-36 serves stable at the root and beta under `/preview/`, so only relative URLs work on both channels). It printed the error and wrote no output **while exiting 0**. |
+  | `pwabuilder -m` with an absolute `start_url` forced (probe only; the shipped manifest was not changed) | generated android / mac / web / cordova / ios project scaffolds (29 MB) and **then failed**: `Invalid or unexpected token: Error generating platform` — scaffolds, not a package |
+
+  **What this establishes.** The tools install and run locally inside their bound, so the
+  local half of DP-40 is done and its result is a finding rather than a blocker: (a)
+  PWABuilder's manifest validator is **incompatible with a relative-URL, two-channel
+  deployment**, so any future use must either feed it a per-channel absolute manifest or
+  be dropped; (b) a real TWA/APK build needs a JDK and the Android toolchain, which this
+  sandbox does not have and may not install within the bound. Per DP-40 the fallback is
+  **native GitHub Actions runners** for rustup, apt, Windows and any real package build.
+  **No spending, no signing credentials, nothing added to the repository from these
+  installs** (both live under `/tmp`). **Build success is still not device or install
+  acceptance** — nothing here built a package at all, so there is nothing to accept.
 - **D1 Data export/import and schema versioning.** Versioned export format; validated import; backup before import; duplicate detection; user confirmation; migration tests for every store that this release changes; documented rollback. Not an automatic legacy-data migration guarantee (§8.4).
 - **D2 Android TWA (release-blocking).** Bubblewrap or PWABuilder package; install and offline test on the actual device once DP-04 details are supplied. Build success is not publishing eligibility; play-console steps are a separate owner-approved action.
 - **D3 Windows packages (release-blocking).** Tauri 2: NSIS `-setup.exe` (objective). WiX `.msi` only if PL-06 supports it; portable build only if approved. Install, launch, and uninstall tests on the tested Windows version(s). SmartScreen behaviour disclosed if the release is unsigned (DP-02).

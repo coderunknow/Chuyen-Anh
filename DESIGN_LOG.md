@@ -4507,3 +4507,49 @@ C7 gates exactly that. `gradeExamQuestion` was not touched.
 0 failures, 0 unbound; `--check` rc 0 on gloss audit, vocabulary quality, sense
 integrity, `build_senses`, `build_app` and readiness; readiness Node universe **85 files,
 1397 pass, 5 skipped, 0 fail**; `evidence-prose-consistency` 10/0; archive 5/5.
+
+## 2026-12-20 (late) — DP-40 round 1: the tools install, the build does not, and one of them rejects our manifest on purpose
+
+**Bound first, then the attempt.** DP-40 says a bounded isolated local install, then
+native runners where that cannot work. The bound was fixed *before* running anything:
+**180 s and 300 MB per install**, abandoned-and-recorded if exceeded. Neither install
+exceeded it, so nothing was extended and nothing was quietly re-scoped.
+
+| Attempt | Measured result |
+|---|---|
+| `npm install --prefix /tmp/pwabuilder pwabuilder` | 1,043 packages, **23 s**, **294 MB** — within bound |
+| `npm install --prefix /tmp/bubblewrap @bubblewrap/cli` | 303 packages, **14 s**, **291 MB** — within bound |
+| `bubblewrap --version` | runs; the CLI evaluates |
+| `bubblewrap init` | stops at an interactive *"Do you want Bubblewrap to install the JDK?"* |
+| `java javac adb zipalign apksigner` | **all absent**, `ANDROID_HOME` unset |
+| `pwabuilder -m manifest.webmanifest -d …` | refuses: *"The start URL … need to be a full valid URL"* |
+| `pwabuilder -m` with an absolute `start_url` forced (probe only) | android/mac/web/cordova/ios scaffolds, 29 MB, then **`Invalid or unexpected token: Error generating platform`** |
+
+**Finding 1 — PWABuilder is incompatible with this deployment model, and our manifest is
+right, not wrong.** `manifest.webmanifest` carries `"start_url": "./"` and
+`"scope": "./"` on purpose: DP-36 serves one site on two channels (stable at the root,
+beta under `/preview/`), and only relative URLs work on both without publishing a second
+manifest per channel. PWABuilder's validator demands an absolute URL. So the tool rejects
+the exact property that makes the PWA work where it is deployed. Any future use has to be
+given a per-channel absolute manifest, or dropped — and that trade-off belongs to whoever
+next touches D2, not to a silent edit of the shipped manifest.
+
+**Finding 2 — no local package is possible, which is what DP-40's second half is for.**
+`bubblewrap init` is interactive and immediately asks about a JDK; there is no JDK, no
+`adb`, no `zipalign`, no `apksigner`. Installing them is not a bounded npm/pip step, so
+per the decision the attempt stops here and the fallback is **native GitHub Actions
+runners** for rustup, apt, Windows and any real package build. Nothing was installed
+outside `/tmp`, no money was spent, no signing credential was created, and **nothing in
+the repository changed** — this round produced a finding, not an artifact.
+
+**Finding 3 — a tool that exits 0 while failing.** `pwabuilder -m manifest.webmanifest`
+printed `Manifest validation ERROR` and `The manifest is not valid`, wrote **no output**,
+and **exited 0**. Anyone scripting it on exit status alone would record a success. Worth
+remembering before it is wired into a workflow: check the output directory, not `$?`.
+
+**What is deliberately not claimed.** No package was produced, so there is no build
+success to report and — per D2's standing rule — no build success could have been device
+or install acceptance either. The roadmap's D0 line still says "TWA package built
+locally"; this round did not reproduce that and does not assert it is false, because a
+local toolchain that has changed since is not evidence about an earlier run. It is
+recorded as *not reproduced on 2026-12-20*.
