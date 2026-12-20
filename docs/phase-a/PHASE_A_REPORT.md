@@ -1805,3 +1805,76 @@ These were the numbers most likely to have drifted while the review threads were
 - `docs/v1.1.0/REVIEW_FINDINGS_LEDGER.md` §4 still carries a five-row table. It described the PR #120 ledger;
   PR #121 ran **24 threads, 23 resolved, 1 open (`7Ga550`, replied and deliberately left open)** with the
   thread-by-thread record in `AGENTS_LOG.md`. Superseding it is deferred to the ledger's next dated append.
+
+## 35. DEF-04 / A1.4: the owner supplied the log (2026-12-20)
+
+This section supersedes the statement in §34 that "the historical DEF-04 log still cannot be
+downloaded from this sandbox — `A1.4`/DEF-04 stays BLOCKED". The owner supplied the failing
+assertion, which is what `docs/phase-a/RT04_ROOT_CAUSE.md` §6 had been waiting for. The full
+text, the analysis and the resulting change are recorded in `RT04_ROOT_CAUSE.md` §7; this
+section is the register-level summary.
+
+### 35.1 What the log establishes
+
+* **The assertion.** `locator.waitFor: Timeout 30000ms exceeded` on
+  `locator('[data-session="priority"]')`, at `tests/.shards/browser-learning.part4.cjs:628:57`,
+  inside `withFreshWorldScenario` (`tests/helpers/fresh_world.cjs:6:12`), called from
+  `part4.cjs:612:7`. Regenerating the shard at `d564141` reproduces the log's own banner
+  (`suite: 3429 lines`, `scenario lines across shards: 3123`, region check OK) and puts that
+  line inside the RT-04 *match* scenario, "A failed match claim resolved later must not extend
+  the streak either". The mapping is no longer inferred.
+* **No browser crash.** The log's `failure screenshot written` precedes
+  `could not capture a failure screenshot: …`, and the first call can only succeed while the
+  page is open. The page therefore existed and was photographable for the whole 30 s wait.
+* **Two screenshot lines, one failure.** The fresh-world catch photographs before its `finally`
+  closes that scenario's browser; `main()`'s catch then runs the same hook against the closed
+  page and prints the second line; only then is the timeout itself printed. Four log lines, one
+  event, in the order shown — the control flow of the file that produced them.
+* **Engine:** `firefox-1490`.
+
+### 35.2 What it does not establish
+
+The **trigger**. `renderLearn` emits the priority button unconditionally and `main.js` defaults
+`view` to `'learn'`, so a 30 s absence means boot never reached render. §3 of
+`RT04_ROOT_CAUSE.md` reproduced that shape (a boot failure after the vocabulary loads left the
+learner on `Đang tải kho từ vựng…` for ever) and §4 fixed it with
+`tests/boot-recovery.test.mjs`. *Why* that one fresh Firefox tab failed to boot on 2026-12-03 is
+unrecoverable: `gh api repos/coderunknow/Chuyen-Anh/actions/runs/47028583473/artifacts` returns
+`total_count: 0` as of 2026-12-20, so the 96,683 B screenshot is gone. **A1.4 is therefore
+PARTIAL, not DONE**, and no owner action can change that for this run.
+
+### 35.3 The change the log justified, and its evidence
+
+The log's second line was itself a diagnosis hazard — a crash-shaped sentence in the failure
+tail of a shard whose cause was then recorded as inseparable from a crash.
+
+1. `captureFailureScreenshot` moved from `tests/browser-learning.cjs` into
+   `tests/helpers/failure_capture.cjs`, so `tests/fresh-world-failure.test.cjs` exercises the
+   shipped hook rather than a copy of it (the reasoning already recorded at the top of
+   `tests/helpers/bounded_scenario.cjs`).
+2. A closed target — however Playwright words it, and whether or not `page.isClosed()` agrees —
+   is a **named skip**, never `could not capture …`; a capture that already succeeded is
+   reported as already written instead of retried; a genuine failure still surfaces as
+   `could not capture`, so the skip cannot hide one.
+
+| Check | Result |
+|---|---|
+| `tests/fresh-world-failure.test.cjs` | **12 tests, 12 pass, 0 fail** (was 4) |
+| Negative control | with the closed-target branch disabled, **2 fail**; restored, 12 pass |
+| `node scripts/shard_browser_suite.mjs --check` | OK — `every source line is assigned to exactly one region`, `scenario lines across shards: 3253` unchanged |
+| `LAYOUT` anchors | all shifted by the same −20 lines; no scenario boundary moved |
+| `node --test tests/static-app.test.js` | **158/158** |
+| `shard-browser-suite` + `boot-recovery` | 25 tests, 0 fail (5 pre-existing skips) |
+| `tests/test_audit_document_counts.py` | 6 OK |
+| `tests/evidence-prose-consistency.test.mjs` | 10 pass |
+| `tests/test_ci_gate_coverage.py` | 11 OK |
+| `tests/browser-exams.cjs` | **left alone** — it has a single capture site before `finally`, so the double-capture hazard does not apply |
+
+### 35.4 Status
+
+`A1.4` moves from `BLOCKED (diagnosis fixed)` to **PARTIAL (assertion known, mechanism fixed,
+trigger unrecoverable)**. Owner action for run 47028583473: **none** — no action restores an
+expired blob. A recurrence is diagnosable (`DIAG priority-session wait failed (…)` with the
+storage and chip state, `chuyen-anh:boot-failed` with a visible reason, and named capture
+outcomes). **Phase A exit remains unclaimed**: A2.3 and A2.4 stay BLOCKED on a screen-reader
+tester and a Redmi 13C respectively, and nothing in this section substitutes for either.

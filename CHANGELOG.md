@@ -1,5 +1,32 @@
 # Changelog
 
+- **DEF-04 / A1.4: the log arrived, and the line that looked like a crash was the proof there
+  wasn't one.** The owner supplied the assertion run `47028583473` had been missing since
+  2026-12-09: `[data-session="priority"]` never became visible within 30 s, at
+  `part4.cjs:628:57` inside `withFreshWorldScenario` — the RT-04 *match* scenario, confirmed by
+  regenerating the shard at `d564141` so its banner matches the log line for line. The log's two
+  screenshot lines are **one failure, two capture attempts**: the fresh-world catch photographs
+  the page before its `finally` closes that scenario's browser, `main()`'s catch then retries
+  against the closed page, and only afterwards is the timeout printed. The first line therefore
+  proves the page was alive and photographable for the whole wait, which **excludes a browser
+  crash** as the cause — the very ambiguity `docs/phase-a/RT04_ROOT_CAUSE.md` §1 recorded as
+  "inseparable from a crash". What stays unknown is the trigger: `renderLearn` emits the button
+  unconditionally, so its absence means boot never reached render, and *why* that one fresh
+  Firefox tab failed is unrecoverable now that the 96,683 B screenshot has expired
+  (`artifacts` returns `total_count: 0`). **A1.4 is PARTIAL, not DONE**, and the §6 owner action
+  is withdrawn because no action restores an expired blob. The fix targets the hazard the log
+  exposed: `captureFailureScreenshot` moved into `tests/helpers/failure_capture.cjs` so the tests
+  exercise the shipped hook rather than a copy of it, and a closed target — however Playwright
+  words it, whether or not `page.isClosed()` agrees — is now a **named skip** instead of a
+  crash-shaped `could not capture …`, a repeat capture reports the screenshot it already has, and
+  a genuine failure still surfaces so the skip cannot hide one. `fresh-world-failure` goes 4 →
+  **12 tests, 12 pass, 0 fail**, with the two tests pinning that line failing when the
+  closed-target branch is disabled; `shard_browser_suite.mjs --check` stays OK after moving every
+  `LAYOUT` anchor by the same −20 lines (`scenario lines across shards: 3253` unchanged);
+  `static-app` 158/158; `shard-browser-suite` + `boot-recovery` 25 tests, 0 fail.
+  `tests/browser-exams.cjs` was inspected and left alone — a single capture site before
+  `finally`, so the hazard does not apply. Phase A exit stays unclaimed.
+
 - **C2 gloss and phrase audit: the Vietnamese survives the audit, and the half
   that needs an author is reported blocked rather than filled in.** `scripts/audit_gloss_phrase.py`
   reads the shipped vocabulary payload and writes

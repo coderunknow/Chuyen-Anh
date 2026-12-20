@@ -267,8 +267,20 @@ Full pass: `docs/phase-a/PHASE_A_REPORT.md` §34; row-by-row: `docs/phase-a/PHAS
     Owner action: provide AT access.
   - **A2.4 BLOCKED — no device / no `adb` / no device farm.** No touch or on-device result is claimed.
     Owner action: provide a device or a farm.
-  - **A1.4 / DEF-04 BLOCKED —** the historical failing Firefox install log lives on an unreachable host
-    and cannot be downloaded from this sandbox. Owner action: supply the log or the run.
+  - **A1.4 / DEF-04 PARTIAL (2026-12-20, supersedes the BLOCKED line above) —** the owner supplied the
+    failing assertion, so the log is no longer the blocker. Known: `[data-session="priority"]` not visible
+    within 30 s at `part4.cjs:628:57` in `withFreshWorldScenario` (the RT-04 match scenario), engine
+    `firefox-1490`, and **no crash** — the first screenshot capture succeeded, so the page was alive when
+    the scenario failed. The two screenshot lines are one failure plus a doomed retry after the scenario's
+    `finally` closed its browser, verified against the hook at `d564141`; that is the ambiguity
+    `RT04_ROOT_CAUSE.md` §1 called inseparable from a crash. Not known: *why* that one fresh Firefox tab
+    never finished booting — the 96,683 B screenshot has expired (`artifacts` returns `total_count: 0`), so
+    no owner action can recover it. The symptom mechanism is reproduced and fixed
+    (`tests/boot-recovery.test.mjs`), and the hazard the log exposed is fixed: the capture hook moved to
+    `tests/helpers/failure_capture.cjs` and a closed target is now a named skip instead of a crash-shaped
+    `could not capture …` (`tests/fresh-world-failure.test.cjs` 4 → 12, 12 pass, fail-verified). Details:
+    `docs/phase-a/RT04_ROOT_CAUSE.md` §7. Owner action: **none for run 47028583473**; a recurrence is now
+    diagnosable.
   - **A3 partial remainder —** the 30-minute memory trend and the detached search-shell DOM still have no
     established cause. Forced-GC probes show navigation and exam returning to baseline; the learn-session
     workload is untested under forced GC.

@@ -4126,3 +4126,67 @@ continuation instruction, not a product request, so nothing below is attributed 
    asserts no `write_text` in it ever names the payload. The headword count is pinned at
    8,852 so that adding one has to be deliberate. C2 is PARTIAL, not DONE, and the
    roadmap says so in the same breath as the numbers.
+
+## 2026-12-20 — DEF-04: four log lines, one failure, and the sentence that looked like a crash
+
+The owner supplied the assertion that `docs/phase-a/RT04_ROOT_CAUSE.md` §6 had been waiting
+for since 2026-12-09. Reading it, the first thing that changed was not the diagnosis but the
+*shape* of the failure: the log carries four lines around one event, in an order that only the
+source file explains.
+
+```text
+failure screenshot written to /home/runner/work/_temp/browser-shots
+could not capture a failure screenshot: page.screenshot: Target page, context or browser has been closed
+locator.waitFor: Timeout 30000ms exceeded.
+- waiting for locator('[data-session="priority"]') to be visible
+```
+
+The hook at `d564141` is called from two places. `withFreshWorldScenario(..., captureFailureScreenshot)`
+runs in the catch of the scenario, *before* its `finally` closes that scenario's browser — so the
+first line can only print while the page is open. `main()`'s catch runs the same hook afterwards,
+against the same `failedPage`, now closed — so the second line is guaranteed. The timeout is
+printed last by `main().catch`. One failure, two capture attempts, no crash.
+
+That is worth more than it looks. §1 of `RT04_ROOT_CAUSE.md` records that the shard's cause
+"could not be separated from a crash" — and the sentence doing the separating work was
+`could not capture a failure screenshot: … has been closed`, which reads exactly like a browser
+that died. It is the opposite: **the successful capture before it proves the page was alive and
+photographable for the whole 30 s wait.** The crash hypothesis for the timeout is excluded by a
+line that was being read as evidence for it.
+
+What the log still cannot give is the trigger. The priority button is emitted unconditionally by
+`renderLearn`, with `view` defaulting to `'learn'`, so its 30 s absence means boot never reached
+render — the shape §3 already reproduced and §4 already fixed. *Why* that one fresh Firefox tab
+(`firefox-1490`) failed to boot on 2026-12-03 is gone: the 96,683 B screenshot expired, and
+`gh api …/runs/47028583473/artifacts` now returns `total_count: 0`. So A1.4 moves to PARTIAL
+rather than DONE, and the owner action in §6 is withdrawn — no action restores an expired blob.
+
+**The fix is the hazard, not the trigger.** A crash-shaped line in a failure tail is a defect in
+its own right, and it was reachable in three ways: `page.screenshot` can reject with the closed
+message even when `page.isClosed()` answers `false` (Playwright words the condition as "target,
+context **or** browser"), the retry after a successful capture could never succeed, and the hook
+lived inside a 3,646-line suite that requires `playwright-core`, so no test could import it.
+
+So: the hook moved to `tests/helpers/failure_capture.cjs` — the same extraction argument already
+recorded at the top of `bounded_scenario.cjs`, that the shipped wrapper is what the tests must
+exercise — and a closed target became a **named skip**. Three properties are pinned, and one of
+them is a negative control in the other direction: a genuine `EACCES` must still surface as
+`could not capture`, so the new skip cannot become a blanket way to lose real reasons.
+
+Two details worth recording because they were easy to get wrong:
+
+* **`shard_browser_suite.mjs` pins line numbers.** Every `LAYOUT` anchor sits after the edited
+  block, so the correct move was one uniform delta (−20) applied to all of them rather than a
+  hand-counted renumbering — and `--check` is the proof. `scenario lines across shards: 3253`
+  did not move, which is the check that no scenario boundary was disturbed.
+* **`.cjs` test files are outside the readiness universe** (it globs `*.test.js` and
+  `*.test.mjs`), so 4 → 12 tests in `fresh-world-failure.test.cjs` changes no declared count and
+  needs no `ci.yml` edit — the file is already in the second `node --test` block.
+
+Evidence: `fresh-world-failure` **12/12** (mutation: disabling the closed-target branch fails
+2, restoring passes 12); `shard_browser_suite --check` OK; `static-app` 158/158;
+`shard-browser-suite` + `boot-recovery` 25 tests, 0 fail; `test_audit_document_counts` 6;
+`evidence-prose-consistency` 10; `test_ci_gate_coverage` 11.
+
+`tests/browser-exams.cjs` was inspected and deliberately left alone: it has a single capture
+site inside `main()`'s catch before `finally`, so the double-capture hazard does not exist there.

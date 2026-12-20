@@ -39,24 +39,24 @@ const SUITE = path.join(root, 'tests/browser-learning.cjs');
 // Line ranges are 1-based and inclusive, and are asserted below against the
 // source text so a future edit fails loudly instead of silently mis-slicing.
 export const LAYOUT = {
-  moduleHeadEnd: 141,      // everything before the blank line above `async function main() {`
-  mainOpen: 143,           // `async function main() {`
-  prologueStart: 144,
+  moduleHeadEnd: 121,      // everything before the blank line above `async function main() {`
+  mainOpen: 123,           // `async function main() {`
+  prologueStart: 124,
   // Line 113 is the blank line closing `main() {`'s indentation block; it is kept
   // as part of the prologue so nothing between the opener and scenario 1 is lost.
   // The prologue also carries the first navigation and the "all CEFR levels"
   // init script (lines 133-148). Every shard needs both: a page that has loaded
   // the app, and a device profile whose study filter does not hide the legacy
   // ids the suite drives. They are setup, not scenarios, so they run per shard.
-  prologueEnd: 186,
+  prologueEnd: 166,
   // Lines 149-229 are the homepage + timed-practice scenarios, which happen to
   // sit before the helper block; 230 is the blank separator line. The helper
   // declarations themselves are 231-292. Those leading scenarios belong to
   // shard 1, and crucially they still run *first*, because a shard is emitted as
   // prologue -> leading scenarios -> helpers -> its own scenarios. Scenario order
   // inside a shard is therefore the same order as the full suite.
-  helpersStart: 269,
-  helpersEnd: 376,        // key/read/seed/next/gradeCurrentCard/.../startQuizFromIntroduction
+  helpersStart: 249,
+  helpersEnd: 356,        // key/read/seed/next/gradeCurrentCard/.../startQuizFromIntroduction
   // The five scenario ranges include each phase marker with the scenario it
   // names: search/favorite (984-985), blank spelling (1578-1579), RC2
   // remediation (2372-2373), and the WCAG axe block (2950-2951). The leading
@@ -73,18 +73,18 @@ export const LAYOUT = {
   //   2372-2949 9.4 + 44.6 + 35.6   ≈ 101s before the capture-helper refactor
   //   2950-3438 75.8 + 34.7         ≈ 121s before the capture-helper refactor
   shards: [
-    { name: '1', start: 377, end: 1044 },
-    { name: '2', start: 1045, end: 1650 },
-    { name: '3', start: 1651, end: 2506 },
-    { name: '4', start: 2507, end: 3098 },
-    { name: '5', start: 3099, end: 3629 }
+    { name: '1', start: 357, end: 1024 },
+    { name: '2', start: 1025, end: 1630 },
+    { name: '3', start: 1631, end: 2486 },
+    { name: '4', start: 2487, end: 3078 },
+    { name: '5', start: 3079, end: 3609 }
   ],
   // Scenarios that run before the helper declarations and need no helpers.
-  leading: { start: 187, end: 267 },
+  leading: { start: 167, end: 247 },
   // Blank structural separators: counted by the partition, never emitted.
   separators: [
-    { name: 'main/prologue separator', line: 142 },
-    { name: 'helper separator', line: 268 }
+    { name: 'main/prologue separator', line: 122 },
+    { name: 'helper separator', line: 248 }
   ],
   // Fixture wiring established in earlier scenarios is restored by the prelude
   // in later shards, so they do not depend on another shard's execution.
@@ -94,11 +94,11 @@ export const LAYOUT = {
   // when the backup-import confirmation landed: two shards failed on three engines because Playwright
   // defaults to DISMISSING a confirm, so the import was cancelled by an automation default rather than
   // by the learner. Registration now happens at page creation, so it is present in every shard.
-  dialogPolicyLine: 167,   // page-level page.on('dialog', …accept()) in the prologue
-  backupExport: { download: 1107, bytes: 1109 },  // activeBackup = the app's own export
-  phaseReportLine: 3627,  // full-suite diagnostics call; generated shards report their own phase timings
-  errorAssertLine: 3626,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
-  mainCloseStart: 3630    // `} catch (error) {` ... end of file
+  dialogPolicyLine: 147,   // page-level page.on('dialog', …accept()) in the prologue
+  backupExport: { download: 1087, bytes: 1089 },  // activeBackup = the app's own export
+  phaseReportLine: 3607,  // full-suite diagnostics call; generated shards report their own phase timings
+  errorAssertLine: 3606,  // full-suite `assert.deepEqual(errors, [])`; shards not covering it must emit their own
+  mainCloseStart: 3610    // `} catch (error) {` ... end of file
 };
 
 // A `require('./helper.cjs')` inside the suite resolves against the directory of the *file being

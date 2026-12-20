@@ -47,40 +47,20 @@ let failedPage = null;
 // screenshot while every passing shard produced a ~0.7 KB log, and the shard's cause could not be
 // separated from a crash. Each outcome is now named in the log, and the reason is written to the
 // artifact directory as well, so the uploaded artifact always states what happened.
-async function captureFailureScreenshot() {
-  const dir = process.env.BROWSER_SCREENSHOT_DIR;
-  if (!dir) {
-    console.error('failure screenshot skipped: BROWSER_SCREENSHOT_DIR is not set');
-    return;
-  }
-  const engine = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
-  let note = null;
-  if (!failedPage) {
-    // A load-time crash (the page never opened, or never reached the first navigation) is the
-    // case most likely to fail this way, and it is exactly the case where a screenshot matters.
-    note = 'no page was opened before the failure: this is a crash or setup failure, not an '
-      + 'assertion on rendered content, so there is nothing to photograph';
-  } else if (typeof failedPage.isClosed === 'function' && failedPage.isClosed()) {
-    note = 'the page was already closed when the failure was captured';
-  }
-  try {
-    fs.mkdirSync(dir, { recursive: true });
-    if (note) {
-      fs.writeFileSync(path.join(dir, `learning-${engine}-no-screenshot.txt`), `${note}\n`);
-      console.error(`failure screenshot skipped: ${note}`);
-      return;
-    }
-    await failedPage.screenshot({ path: path.join(dir, `learning-${engine}-failure.png`), fullPage: true });
-    console.error(`failure screenshot written to ${dir}`);
-  } catch (shotError) {
-    // A screenshot that cannot be taken must never mask the real failure.
-    console.error(`could not capture a failure screenshot: ${shotError.message}`);
-    try {
-      fs.writeFileSync(path.join(dir, `learning-${engine}-no-screenshot.txt`),
-        `screenshot attempt failed: ${shotError.message}\n`);
-    } catch { /* the log line above already carries the reason */ }
-  }
-}
+//
+// What that run's log still left open is settled in tests/helpers/failure_capture.cjs. The log
+// printed `failure screenshot written` and then `could not capture a failure screenshot: Target
+// page, context or browser has been closed`, because the fresh-world catch photographed the page
+// before its `finally` closed that scenario's browser, and `main()`'s catch then retried after the
+// close. The retry can never succeed, and a crash-shaped line in the failure tail is exactly what
+// made the cause inseparable from a crash, so a closed target is a named skip. The behaviour lives
+// in the helper so tests/fresh-world-failure.test.cjs exercises the shipped hook, not a copy.
+const { createFailureCapture } = require(path.join(__dirname, 'helpers/failure_capture.cjs'));
+const captureFailureScreenshot = createFailureCapture({
+  getDir: () => process.env.BROWSER_SCREENSHOT_DIR,
+  getEngine: () => (process.env.BROWSER_ENGINE || 'chromium').toLowerCase(),
+  getPage: () => failedPage,
+});
 
 // DEF-04 diagnostics. Waits for the priority session exactly as before (same
 // default timeout, same error); only on failure does it record the state that
