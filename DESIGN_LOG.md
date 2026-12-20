@@ -4352,3 +4352,52 @@ Neither is a tooling gap; both are content the repository may not invent. C2 rem
 **PARTIAL**, and nothing here is a claim that a WordNet gloss is the right definition
 for a Vietnamese learner sitting these papers — D1b's coverage figure says nothing
 about suitability, which is why that limitation is written into the report itself.
+
+## 2026-12-20 (later still) — the first C2 push was red, and the gate that caught it was right
+
+**The run.** `3f1641a` pushed with four workflows: `Validate exam archive`,
+`Pages content smoke test` and `Re-measure browser evidence artifacts` **success**,
+`Static checks` **failure**. Inside `Static checks` every one of the 15 browser shards
+(chromium/firefox/webkit × 5) and the WCAG 2.2 AA accessibility gate passed; only the
+`checks` job failed, at step 4, **"Check vocabulary sources and embedded HTML"**.
+
+**Root cause.** `scripts/build_senses.py --check` reported `vocabulary.json senses are
+out of sync`. That script derives the whole `senses` field from the bank row plus the
+pinned snapshots in `audit/v100/refs/` — `classify_entry()` rebuilds every sense from
+scratch, so the three authored definition fields were not part of its derivation and a
+regeneration would have **deleted all 8,572 of them**. My verification had covered the
+gloss audit, the build, the payload tests, mutation, evidence and readiness; it had not
+covered this step, because the step lives in a `run: |` block I had not re-run locally.
+That is the gap, stated plainly.
+
+**Fix.** `build_senses.py` now carries `definition`, `definitionSource` and
+`definitionLocator` onto the rebuilt senses, matched by `senseId` — and **validates
+them while carrying**, refusing a definition that has no source or no locator and
+refusing a `definitionLocator` that is not an 8-digit synset offset. Validation matters
+more than the carry: a blind copy would have turned `--check` into a hole that re-emits
+unsourced definitions, which is exactly the invented-gloss case §11 rule 6 exists to
+prevent. `senseId` matching also means a sense that no longer exists loses its
+definition rather than inheriting a neighbour's — a wrong definition on the wrong sense
+is worse than none.
+
+**Fail-verified controls, now `tests/test_build_senses_authored_fields.py` (7 tests):**
+carry works; a source-less definition is refused; a non-offset locator is refused; a
+sense with a new id does not inherit; an undefined sense is left alone; and of the two
+senses in the fixture only the authored one gains a definition (the 356 WordNet does not
+cover must stay unfilled). Plus an integration control that runs `build_senses.py
+--check` against the committed payload — the gate that actually failed.
+
+**Counts moved, so the generated documents had to move with them:** Python 560 →
+**567**, which changes the checklist row and the CHANGELOG's generated block. Both were
+regenerated with `readiness_counts.py --write` **after** the last failure was fixed —
+writing before that is what recorded a red run into the block the first time.
+
+**Re-verified after the fix:** Python **567 OK**; Node **1418 pass / 0 fail**
+(1283 + 112 + 23), `shard --check` OK, scenario lines 3253; mutation **34/34 killed, 0
+survived**; evidence 13 entries 0 failures 0 unbound; `--check` rc 0 on the gloss audit,
+vocabulary quality, sense integrity, `build_senses`, `build_app` and readiness;
+`evidence-prose-consistency` 10/0; archive 5/5.
+
+**Lesson worth keeping:** the repo has more than one authority over `data/vocabulary.json`.
+Authoring into it means asking every generator that writes it what it will do on the next
+run — `build_senses.py` was the one that answered "delete them", and only CI asked.

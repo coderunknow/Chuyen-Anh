@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 """Apply the sense-level CEFR model (scripts/cefr_senses.py) to data/vocabulary.json.
 
-Deterministic and reversible: the `senses` field is fully derived from the bank
+Deterministic and reversible: the `senses` field is derived from the bank
 row plus the pinned reference snapshots in audit/v100/refs/, so re-running always
 reproduces the same bytes, and deleting the field restores the legacy shape (the
 runtime falls back to the headword-level `level:*` tag). Entry IDs, words,
 meanings, tags, sources and every other field are never touched here.
+
+One thing is carried instead of derived: `definition`, `definitionSource` and
+`definitionLocator` are authored (WordNet 3.0, owner decision 2026-12-20,
+`scripts/author_wordnet_definitions.py`), so they are matched onto the rebuilt
+senses by `senseId`. Re-running this script must not silently delete them, and it
+must not pass while carrying a definition that has no source or no locator — that
+is checked here rather than assumed, so `--check` still fails on a corrupted
+provenance triple.
 
 Usage:
     python scripts/build_senses.py           # rewrite data/vocabulary.json in place
@@ -35,6 +43,48 @@ DEFAULT_JSON = ROOT / "data" / "vocabulary.json"
 AUDIT_JSON = ROOT / "audit" / "v100" / "evidence" / "cefr-sense-audit.json"
 
 
+#: Authored, never derived. Everything else on a sense comes from `classify_entry`.
+AUTHORED_SENSE_FIELDS = ("definition", "definitionSource", "definitionLocator")
+
+
+def carry_authored_fields(new_senses: list[dict], old_senses: object) -> list[dict]:
+    """Re-attach authored definitions to a rebuilt sense list, validating them.
+
+    Matching is by `senseId`, which this script also writes, so a sense that no
+    longer exists simply loses its definition rather than inheriting a neighbour's.
+    """
+    previous = {
+        s.get("senseId"): s
+        for s in (old_senses if isinstance(old_senses, list) else [])
+        if isinstance(s, dict)
+    }
+    for sense in new_senses:
+        old = previous.get(sense.get("senseId"))
+        if old is None:
+            continue
+        present = {f: old.get(f) for f in AUTHORED_SENSE_FIELDS if old.get(f)}
+        if not present:
+            continue
+        # A definition that cannot say where it came from is the invented-gloss
+        # case, so refuse to carry it instead of writing it back out.
+        missing = [f for f in AUTHORED_SENSE_FIELDS if f not in present]
+        if missing:
+            raise ValueError(
+                f"sense {sense.get('senseId')} has a definition without "
+                f"{', '.join(missing)}"
+            )
+        if not isinstance(present["definitionLocator"], str) or not present[
+            "definitionLocator"
+        ].isdigit():
+            raise ValueError(
+                f"sense {sense.get('senseId')} has a definitionLocator that is not "
+                "a synset offset"
+            )
+        for field in AUTHORED_SENSE_FIELDS:
+            sense[field] = present[field]
+    return new_senses
+
+
 def build_senses(data: list[dict], refs: References) -> tuple[list[dict], list[dict]]:
     result: list[dict] = []
     audit: list[dict] = []
@@ -42,6 +92,7 @@ def build_senses(data: list[dict], refs: References) -> tuple[list[dict], list[d
         if not isinstance(entry, dict) or not isinstance(entry.get("id"), str):
             raise ValueError("vocabulary JSON contains an entry without a string id")
         senses = classify_entry(entry, refs)
+        carry_authored_fields(senses, entry.get("senses"))
         errors = validate_senses({**entry, "senses": senses})
         if errors:
             raise ValueError("; ".join(errors))
