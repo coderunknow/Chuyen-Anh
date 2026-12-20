@@ -4190,3 +4190,73 @@ Evidence: `fresh-world-failure` **12/12** (mutation: disabling the closed-target
 
 `tests/browser-exams.cjs` was inspected and deliberately left alone: it has a single capture
 site inside `main()`'s catch before `finally`, so the double-capture hazard does not exist there.
+
+## 2026-12-20 (later) — 7Ga550: what a positional binding resolver has to get right, and why none of it shipped
+
+Thread `7Ga550` asks for the binding layer behind the SEC-01 audit to stop guessing. Today's
+`localBindings()` builds one flat `name -> initialiser` map for a whole module and keeps the
+first declaration it sees, so a `const value = 'safe'` in one function proves `value` inside
+`function render(value)` somewhere else in the same file. The patch that shipped alongside the
+finding marks a name `<ambiguous>` when it is *both* a literal const and a parameter anywhere
+in the file: it closes that hole by giving up on the name globally, and it says nothing about a
+`let` reassigned after its initialiser — which is the half the reviewer deliberately left open.
+
+I built the proper answer and **did not ship it.** It is recorded here rather than in a commit
+because it never passed its own gate, and a binding analysis that makes the audit *less* certain
+is a regression, not a fix.
+
+**What was built.** `scripts/sec01_scopes.mjs`: a `codeMask()` that blanks comments, strings,
+template literals and regular-expression literals while preserving offsets; a `buildScopes()`
+that opens a scope at every `{` (function body when the brace follows a parameter list, block
+otherwise) and collects declarations per scope with their offsets; and `visibleBindings(src,
+offset)` that walks the chain innermost-first so an inner declaration shadows an outer one.
+Fail-closed by construction: two declarations of one name in one scope → `<ambiguous>`; a
+`let`/`var` assigned after its initialiser → `<mutable>`; an expression that cannot be placed
+→ an empty map, so every identifier reads as unbound. Destructuring is expanded by
+`patternNames()`, so `function renderShellView({ streak, stats: currentStats })` declares both
+names. Twelve adversarial controls passed: cross-function shadowing (the original hole),
+mutable reassignment, nested shadowing, destructuring, rest patterns, masking of declarations
+inside strings and comments, and the fail-closed case.
+
+**Three bugs the controls did not catch, found by running it on the real tree.** Each is worth
+remembering because each is invisible on hand-written examples:
+
+1. **`readValue` was reading the masked source.** The mask blanks string bodies, so
+   `const value = 'safe'` came back as `=`. Values must be read from the original source;
+   only *locating* uses the mask.
+2. **A parent scope re-declared every name inside its children.** `collect()` sliced the whole
+   scope range, so a legal shadow read as a redeclaration in one scope — the exact opposite of
+   shadowing. Declarations now skip any offset covered by a child.
+3. **The mask itself was wrong, twice, and it took 16 of 102 files down with it.** The first
+   version fell through from the template branch into the code branches with a stale `c`, so
+   `</section>` inside a template reached the regular-expression test (`<` is a valid regex
+   prefix) and swallowed the rest of the line: 190 real braces vanished from `exam-view.js` and
+   two function scopes never closed. The second version used a single `templateDepth` counter,
+   which reset to 1 when a nested template opened inside a `${…}` hole, so the outer hole's
+   closing `}` was read as template body and blanked. The fix for both was the same: an explicit
+   **stack** of states (`code` / `tpl` / `hole` with a per-hole brace depth) instead of a flag
+   plus fall-through. That took unbalanced files from 16 to 4, and the 4 remaining are not
+   files the audit reads.
+
+**Where it stopped.** With the resolver wired into `audit()` — each interpolation classified
+against `visibleBindings(home.text, positionOf(...))` — the audit went from **0 unexplained
+unproven slots to 22** (and to 41 before the mask fixes). The remaining names are declared
+where a reader can see them and still come back unbound: `xp`, `correct`, `blockedGroups`,
+`currentStats`, `L`, `record`, `question`, `item`. That is a declaration-detection gap in
+`buildScopes`, not a counting difference, and closing it needs the same treatment as the mask —
+run it against every real declaration form in `src/` until the set of unexplained names is
+empty, then compare counts. Positional placement mattered far less than expected: scoring
+`${…}` occurrences by distance to `site.line` moved 23 → 22.
+
+**Not done, in order:** (1) make `buildScopes` find every real declaration form until the
+unexplained count is 0; (2) re-measure the register — the reviewer already measured the
+mutable-reassignment half alone at **277/339**, so a drop from 280 is expected and A11.4's
+preservation instruction has to be reconciled with it explicitly rather than quietly; (3) land
+the adversarial controls in `tests/sec01-invariants.test.mjs`; (4) full node, mutation, evidence
+and readiness re-runs; (5) only then reply-and-resolve `7Ga550`.
+
+**What shipped instead: nothing.** `scripts/sec01_invariants.mjs` is byte-identical to
+`12f1292`, the resolver was removed from the tree, and the audit is back at **339 slots,
+59 unproven, 0 unproven without a written reason**, `sec01-invariants` **39/39**. The thread
+stays open with this status posted to it. Shipping a resolver that weakens the gate in order to
+close a thread would be the exact failure mode the thread is about.
