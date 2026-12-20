@@ -4260,3 +4260,95 @@ and readiness re-runs; (5) only then reply-and-resolve `7Ga550`.
 59 unproven, 0 unproven without a written reason**, `sec01-invariants` **39/39**. The thread
 stays open with this status posted to it. Shipping a resolver that weakens the gate in order to
 close a thread would be the exact failure mode the thread is about.
+
+## 2026-12-20 (later) — C2: definitions from WordNet 3.0, and the three contracts they had to satisfy
+
+**Owner decisions this entry implements.** Round 2 of the pending-decision round
+returned `def_source → wordnet` (WordNet 3.0 as the definition source, notice and
+disclaimer travelling with the artifact) and `usage_note → defs_now_notes_blocked`
+(ship the definitions now, keep the usage-note half BLOCKED with its prerequisite
+named). Both refine round 1's `c2_authoring → editorial_pass`. They are decisions, not
+preferences, and the implementation below follows them literally.
+
+**Why a source was needed at all.** The payload has no English prose to derive a
+definition from. Measured before writing anything: `meaning` is Vietnamese in 8,737 of
+8,852 records; the `data/vocab-seed/*.tsv` seeds gloss in Vietnamese too; and the
+record-level fields that could have supported an editorial note are empty — **0 records
+with collocations, 6 with register, 305 with notes, 1 with an example, 0 synonyms, 0
+antonyms**. That is the whole reason the usage-note half stays BLOCKED rather than
+being filled: there is nothing to fill it from, and CONTENT_QUALITY_PLAN §11 rule 6 and
+DP-32 forbid inventing one.
+
+**What was built.** `scripts/author_wordnet_definitions.py` reads the WordNet 3.0
+database files (`--wordnet <dict>`) and writes three fields onto **existing** senses in
+`data/vocabulary.json`: `definition` (the gloss verbatim), `definitionSource:
+"wordnet"`, `definitionLocator` (the 8-digit synset offset). It has `--write` and
+`--check`; `--check` verifies provenance **without** the database, so CI can prove the
+committed payload is consistent with its own claims while the database itself stays an
+authoring-time input. `scripts/build_app.py` carries the three fields through
+`SENSE_FIELDS` and `OMITTABLE_WHEN_EMPTY`, so an undefined sense emits no empty keys.
+
+**Measured result.** **8,572 of 8,928 senses (96.0%)** carry a definition.
+Additive-only is proven against a pre-change copy of the payload: 8,852 records,
+headwords unchanged, **0 pre-existing field values altered**, 25,716 new values
+(8,572 × 3). Two remainders, both deliberate and both reported rather than hidden:
+
+* **356 senses have no definition** because WordNet has no lemma for the headword —
+  phrases, idioms, phrasal verbs, compounds. Filling them would be invention.
+* **76 senses inside multi-sense records are left undefined** because mapping WordNet's
+  *n*th synset onto a record's *n*th sense is an assumption about two independent
+  orderings that DP-32 does not license. This is the case a positional match would
+  "fix" and should not be fixed.
+
+`index.html` grew 13,748,808 → 14,920,409 bytes.
+
+**The licence obligation is a deliverable, not a footnote.** The WordNet licence
+permits use, copying, modification and distribution **provided the copyright notice and
+disclaimer appear on all copies**. `docs/v1.1.0/WORDNET_NOTICE.md` reproduces that
+notice verbatim, records the npm package the database files came from, tabulates the
+two provenance fields, and states plainly that nothing derived from WordNet is an
+official exam definition and no gloss is presented as a Vietnamese translation.
+
+**Three contracts had to be satisfied, and one of them objected.**
+
+1. *Audit:* the single `D1-definition-and-usage-note` check could not stay honest as one
+   row — 96 % covered and 0 % covered are not the same state. It splits into
+   `D1a-definition-provenance` (**PASS**, and fail-verified: strip the provenance and
+   all 8,572 are flagged), `D1b-definition-coverage` (**BLOCKED**, 356, prerequisite
+   named) and `D1c-usage-note` (**BLOCKED**, 0, prerequisite named). Report went
+   7 pass / 0 fail / 3 review / 1 blocked → **8 pass / 0 fail / 3 review / 2 blocked**.
+2. *`tests/vocabulary_payload.test.mjs`:* two allow-lists — "every source field is kept
+   or explicitly dropped" and "the document carries no field the runtime cannot
+   restore". The second one **correctly refused the change**, because
+   `entrySenses()` in `src/app/domain/cefr.js` rebuilds every sense from an explicit
+   field list and would have silently dropped all three. The fix was not to widen the
+   list and move on: `entrySenses()` now restores them (empty string = "this sense has
+   none"), so the shipped document carries nothing the runtime would drop. Widening
+   `SENSE_KNOWN` without that would have been exactly the dead-weight the test exists
+   to catch. **No view renders a definition yet — that is C3**, and it is recorded as
+   such rather than implied.
+3. *Derived artifacts:* four Python failures after the payload grew, all stale
+   regeneration, none a logic error — `sense-integrity-review-queue.json` (it copies
+   senses), `docs/vocabulary-quality-audit.json` (`embedding.bytes` 2,920,195 →
+   4,091,365), the checklist's Python row (555 → 560 after five new audit tests), and
+   the CHANGELOG's generated block, which had recorded a **red** run because it was
+   written while the three cascade failures still existed. Root cause of that last one:
+   `readiness_counts.py --write` measures the suite as it stands, so it must be run
+   *after* the last failure is fixed, not before. Re-run in that order:
+   `--write` → Python **560 OK**, Node **1386 pass / 5 skipped / 0 fail**, `--check` rc 0.
+
+**Verification at this checkpoint.** Python **560 OK** (was 555; +5 fail-verified
+provenance/coverage tests, including a negative control that strips provenance and
+watches D1a fail, and a control proving a sense with no definition carries no empty
+provenance keys). Node **1418 pass / 0 fail** across the three CI groups (1283 + 112
++ 23), `shard --check` OK with scenario lines **3253** unchanged. Mutation **34/34
+killed, 0 survived**. Evidence `--write`/`--check` 13 entries, 0 failures, 0 unbound.
+Gloss audit `--check` rc 0, vocabulary-quality `--check` rc 0, sense-integrity
+`--check` rc 0, readiness `--check` rc 0. Archive suite 5/5.
+
+**Still BLOCKED, named:** `D1b` — 356 senses needing an editorial authoring pass;
+`D1c` — 8,928 usage notes needing source-backed or explicitly editorial authoring.
+Neither is a tooling gap; both are content the repository may not invent. C2 remains
+**PARTIAL**, and nothing here is a claim that a WordNet gloss is the right definition
+for a Vietnamese learner sitting these papers — D1b's coverage figure says nothing
+about suitability, which is why that limitation is written into the report itself.

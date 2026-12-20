@@ -11,8 +11,11 @@ Two groups:
      have flagged 6,854 valid glosses. The negative control below feeds that exact
      corpus back through it.
 
-  2. Restraint. No gloss is rewritten, no headword is added, and the definition /
-     usage-note half of answer 65 is reported as BLOCKED rather than as done.
+  2. Restraint. No gloss is rewritten and no headword is added. The definition half
+     of answer 65 now ships from WordNet with per-sense provenance, so this group
+     verifies the provenance rather than trusting the label, and keeps the two parts
+     that are genuinely unfinished - the senses WordNet has no lemma for, and every
+     usage note - reported as BLOCKED with their prerequisite rather than as done.
 """
 
 from __future__ import annotations
@@ -163,15 +166,95 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(self.report["verdict"]["auditPassed"])
         self.assertEqual("AUDIT_COMPLETE_AUTHORING_BLOCKED", self.report["verdict"]["state"])
 
-    def test_definition_and_usage_note_coverage_is_blocked_not_done(self) -> None:
-        # Answer 65 asks for two fields per sense. Zero senses carry them, and the
-        # report must say BLOCKED with a prerequisite rather than imply completion.
-        check = self.checks["D1-definition-and-usage-note"]
+    def test_definition_provenance_is_verified_per_sense_not_assumed(self) -> None:
+        # The definitions are in the payload. What makes them publishable is that each
+        # one can say where it came from, so this check fails on a missing source or a
+        # missing synset locator instead of passing on the presence of the text.
+        check = self.checks["D1a-definition-provenance"]
+        self.assertEqual("PASS", check["status"])
+        self.assertEqual(8572, check["count"])
+        self.assertEqual([], check["findings"])
+        self.assertIn("WordNet 3.0", check["note"])
+        self.assertIn("WORDNET_NOTICE.md", check["note"])
+
+    def test_definition_coverage_is_blocked_on_what_wordnet_lacks(self) -> None:
+        # Coverage is not completeness. WordNet has no lemma for the phrases, idioms
+        # and phrasal verbs in the payload, so this stays BLOCKED with the count and
+        # the rule that forbids filling the gap by invention.
+        check = self.checks["D1b-definition-coverage"]
+        self.assertEqual("BLOCKED", check["status"])
+        self.assertEqual(8572, check["count"])
+        # Findings are capped in the artifact, so the gap is asserted against the
+        # report's own sense total rather than against the truncated list.
+        self.assertEqual(356, self.report["counts"]["senses"] - check["count"])
+        missing = audit.check_senses(audit.load_payload())["sensesMissingDefinition"]
+        self.assertEqual(356, len(missing))
+        self.assertTrue(all(item.get("senseId") for item in missing))
+        self.assertTrue(all(item.get("word") for item in missing))
+        self.assertIn("prerequisite", check)
+        self.assertIn("forbid inventing", check["prerequisite"])
+        self.assertIn("356", check["prerequisite"])
+        self.assertFalse(self.report["verdict"]["authoringComplete"])
+
+    def test_usage_note_stays_blocked_and_names_the_missing_material(self) -> None:
+        # The payload genuinely cannot support a usage note: this is the measured
+        # evidence, not a preference, and the report has to carry it.
+        check = self.checks["D1c-usage-note"]
         self.assertEqual("BLOCKED", check["status"])
         self.assertEqual(0, check["count"])
         self.assertIn("prerequisite", check)
-        self.assertIn("DP-32 forbids invention", check["prerequisite"])
-        self.assertFalse(self.report["verdict"]["authoringComplete"])
+        self.assertIn("0 records hold", check["note"])
+        self.assertIn("collocations", check["note"])
+        self.assertIn("DP-08", check["prerequisite"])
+
+    def test_a_definition_without_a_source_is_a_failure(self) -> None:
+        # Negative control: the provenance check must reject a definition that cannot
+        # say where it came from, which is the invented-gloss case rule 6 exists for.
+        records = [{
+            "word": "Adversity",
+            "pos": "n",
+            "senses": [{
+                "senseId": "1-s1", "cefr": "B2", "evidence": "source_supported",
+                "needsIndependentValidation": False,
+                "definition": "a state of misfortune",
+            }],
+        }]
+        result = audit.check_senses(records)
+        self.assertEqual(1, result["sensesWithDefinition"])
+        self.assertEqual(1, len(result["definitionWithoutSource"]))
+        self.assertEqual(1, len(result["definitionWithoutLocator"]))
+
+    def test_a_definition_that_repeats_the_headword_is_a_failure(self) -> None:
+        records = [{
+            "word": "Adversity",
+            "pos": "n",
+            "senses": [{
+                "senseId": "1-s1", "cefr": "B2", "evidence": "source_supported",
+                "needsIndependentValidation": False,
+                "definition": "Adversity",
+                "definitionSource": "wordnet",
+                "definitionLocator": "14499245",
+            }],
+        }]
+        result = audit.check_senses(records)
+        self.assertEqual(1, len(result["definitionRepeatsHeadword"]))
+
+    def test_a_sense_without_a_definition_carries_no_provenance(self) -> None:
+        # Absence is the honest value for a headword WordNet does not know; it must
+        # not arrive dressed as an empty source and an empty locator.
+        records = [{
+            "word": "Agree to disagree",
+            "pos": "phrasal v",
+            "senses": [{
+                "senseId": "9-s1", "cefr": "B2", "evidence": "editorial_estimate",
+                "needsIndependentValidation": True,
+            }],
+        }]
+        result = audit.check_senses(records)
+        self.assertEqual(0, result["sensesWithDefinition"])
+        self.assertEqual([], result["definitionWithoutSource"])
+        self.assertEqual([], result["definitionWithoutLocator"])
+        self.assertEqual(1, len(result["sensesMissingDefinition"]))
 
     def test_every_editorial_estimate_is_flagged(self) -> None:
         check = self.checks["E3-editorial-estimate-flag"]

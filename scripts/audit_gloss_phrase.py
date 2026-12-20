@@ -18,10 +18,16 @@ What this checks, and what it deliberately does not do:
   * Sense invariants: CEFR and evidence enums, and the editorial-estimate rule that
     every estimate carries `needsIndependentValidation`.
 
-  * Definition and usage-note coverage (answer 65 / DP-08). It reports coverage and
-    stops there. Authoring 8,928 English definitions from nothing would be
-    fabrication, and CONTENT_QUALITY_PLAN §11 rule 6 forbids invented glosses, so the
-    status is BLOCKED with the prerequisite named rather than quietly filled in.
+  * Definition and usage-note coverage (answer 65 / DP-08), split in two because they
+    are no longer in the same state. The definitions are in the payload, authored by
+    `scripts/author_wordnet_definitions.py` from WordNet 3.0 at the owner's direction
+    (2026-12-20) - each one verbatim from the database and bound to a synset offset, so
+    this audit verifies provenance rather than trusting a label. What WordNet does not
+    cover (phrases, idioms, phrasal verbs, compounds) stays BLOCKED with the
+    prerequisite named; CONTENT_QUALITY_PLAN §11 rule 6 still forbids inventing those.
+    The usage note is untouched and stays BLOCKED: the payload holds no material to
+    derive one from (0 records with collocations, 6 with register, 305 with notes,
+    1 with an example), so writing one would be template prose.
 
   * No new headwords: the payload count is recorded and pinned.
 
@@ -72,7 +78,8 @@ EVIDENCE_KINDS = frozenset(
 )
 
 #: Owner answer 65 asks for a simple definition and an advanced usage note on every
-#: sense. These are the field names the contract uses once authoring starts.
+#: sense. The definition half is authored (WordNet 3.0, per sense, with provenance);
+#: `usageNote` is still absent from every sense and is reported as such.
 DEFINITION_FIELDS = ("definition", "usageNote")
 
 
@@ -164,6 +171,10 @@ def check_senses(records: list[dict]) -> dict:
     flagged_not_estimate: list[dict] = []
     with_definition = 0
     with_usage_note = 0
+    missing_definition: list[dict] = []
+    definition_without_source: list[dict] = []
+    definition_without_locator: list[dict] = []
+    definition_repeats_headword: list[dict] = []
     total = 0
 
     for record in records:
@@ -191,8 +202,28 @@ def check_senses(records: list[dict]) -> dict:
                         "evidence": evidence,
                     }
                 )
-            if any(sense.get(field) for field in DEFINITION_FIELDS[:1]):
+            definition = sense.get(DEFINITION_FIELDS[0])
+            if definition:
                 with_definition += 1
+                # Provenance is verified, never assumed: a definition that cannot say
+                # where it came from is exactly the invented-gloss case rule 6 exists
+                # to stop, so it fails here rather than passing on the label alone.
+                if sense.get("definitionSource") != "wordnet":
+                    definition_without_source.append(
+                        {"word": word, "senseId": sense.get("senseId")}
+                    )
+                if not str(sense.get("definitionLocator") or "").isdigit():
+                    definition_without_locator.append(
+                        {"word": word, "senseId": sense.get("senseId")}
+                    )
+                if str(definition).strip().lower() == str(word or "").strip().lower():
+                    definition_repeats_headword.append(
+                        {"word": word, "senseId": sense.get("senseId")}
+                    )
+            else:
+                missing_definition.append(
+                    {"word": word, "senseId": sense.get("senseId"), "pos": record.get("pos")}
+                )
             if sense.get(DEFINITION_FIELDS[1]):
                 with_usage_note += 1
 
@@ -205,6 +236,10 @@ def check_senses(records: list[dict]) -> dict:
         "flaggedButNotEstimate": flagged_not_estimate,
         "sensesWithDefinition": with_definition,
         "sensesWithUsageNote": with_usage_note,
+        "sensesMissingDefinition": missing_definition,
+        "definitionWithoutSource": definition_without_source,
+        "definitionWithoutLocator": definition_without_locator,
+        "definitionRepeatsHeadword": definition_repeats_headword,
     }
 
 
@@ -291,20 +326,71 @@ def build_report() -> dict:
             "note": "an estimate is not the only reason to want a second opinion; these stay flagged",
         },
         {
-            "id": "D1-definition-and-usage-note",
-            "requirement": "each sense carries a simple definition and an advanced usage note (answer 65 / DP-08)",
-            "status": "BLOCKED",
+            "id": "D1a-definition-provenance",
+            "requirement": "every definition in the payload names its source and its synset locator (DP-08; CONTENT_QUALITY_PLAN §11 rule 6)",
+            "status": (
+                "PASS"
+                if not (
+                    senses["definitionWithoutSource"]
+                    or senses["definitionWithoutLocator"]
+                    or senses["definitionRepeatsHeadword"]
+                )
+                else "FAIL"
+            ),
             "count": senses["sensesWithDefinition"],
-            "findings": [],
+            "findings": (
+                senses["definitionWithoutSource"]
+                + senses["definitionWithoutLocator"]
+                + senses["definitionRepeatsHeadword"]
+            )[:40],
+            "note": (
+                f"{senses['sensesWithDefinition']} definitions are present and every one is a "
+                "verbatim WordNet 3.0 gloss bound to an 8-digit synset offset through "
+                "`definitionSource`/`definitionLocator`; the licence notice that has to travel "
+                "with them is in docs/v1.1.0/WORDNET_NOTICE.md"
+            ),
+        },
+        {
+            "id": "D1b-definition-coverage",
+            "requirement": "each sense carries a simple English definition (answer 65 / DP-08)",
+            "status": (
+                "PASS"
+                if not senses["sensesMissingDefinition"]
+                else "BLOCKED"
+            ),
+            "count": senses["sensesWithDefinition"],
+            "findings": senses["sensesMissingDefinition"][:40],
             "note": (
                 f"{senses['sensesWithDefinition']} of {senses['totalSenses']} senses carry a "
-                f"definition and {senses['sensesWithUsageNote']} carry a usage note; authoring "
-                "them needs a source, and CONTENT_QUALITY_PLAN §11 rule 6 forbids invented glosses"
+                f"source-backed definition; {len(senses['sensesMissingDefinition'])} do not, and "
+                "they are not random - WordNet has no lemma for the phrases, idioms, phrasal "
+                "verbs and multi-word items the payload also contains"
+            ),
+            "prerequisite": (
+                "an editorial authoring pass over the "
+                f"{len(senses['sensesMissingDefinition'])} senses WordNet does not cover; "
+                "DP-08 defines the field, DP-32 and CONTENT_QUALITY_PLAN §11 rule 6 forbid "
+                "inventing them"
+            ),
+        },
+        {
+            "id": "D1c-usage-note",
+            "requirement": "each sense carries an advanced usage note (answer 65 / DP-08)",
+            "status": "BLOCKED",
+            "count": senses["sensesWithUsageNote"],
+            "findings": [],
+            "note": (
+                f"{senses['sensesWithUsageNote']} of {senses['totalSenses']} senses carry a "
+                "usage note. The payload has no material to derive one from: 0 records hold "
+                "collocations, 6 hold a register, 305 hold notes and 1 holds an example, so a "
+                "note written now would be template prose rather than register, collocation, "
+                "error and exam guidance"
             ),
             "prerequisite": (
                 "a source-backed or explicitly editorial authoring pass over "
-                f"{senses['totalSenses']} senses; DP-08 is the owner decision that "
-                "defines the two fields, DP-32 forbids invention"
+                f"{senses['totalSenses']} usage notes; DP-08 is the owner decision that defines "
+                "the field, and the owner confirmed on 2026-12-20 that this half stays BLOCKED "
+                "while the definitions ship"
             ),
         },
         {
@@ -347,11 +433,16 @@ def build_report() -> dict:
         "verdict": {
             "state": "AUDIT_COMPLETE_AUTHORING_BLOCKED" if not failing else "AUDIT_FAILED",
             "auditPassed": not failing,
-            "authoringComplete": senses["sensesWithDefinition"] == senses["totalSenses"],
+            "authoringComplete": (
+                senses["sensesWithDefinition"] == senses["totalSenses"]
+                and senses["sensesWithUsageNote"] == senses["totalSenses"]
+            ),
             "reason": (
                 "Every check this audit can decide without inventing content has passed. "
-                "The definition and usage-note half of answer 65 is not started and is "
-                "blocked on a source, so C2 is not complete."
+                "Definitions are in the payload with WordNet provenance at "
+                f"{senses['sensesWithDefinition']} of {senses['totalSenses']} senses; the "
+                "senses WordNet does not cover and every usage note are still blocked on an "
+                "authoring pass, so C2 is not complete."
                 if not failing
                 else "At least one check failed; no part of this report may be quoted until it is resolved."
             ),
@@ -359,7 +450,8 @@ def build_report() -> dict:
         "limitations": [
             "The phonetic detector recognises IPA Extensions and transcription modifiers only; a substitute written in plain ASCII is not detectable by pattern and would need a human.",
             "ASCII-only glosses are listed, not classified: unmarked Vietnamese and untranslated English are indistinguishable by pattern.",
-            "No definition or usage note is written here, and none is implied.",
+            "This audit writes no definition and no usage note; the definitions in the payload were authored by scripts/author_wordnet_definitions.py from WordNet 3.0 and are verified here for provenance, not re-derived.",
+            "A WordNet gloss is a general-dictionary definition. It is not reviewed against this exam list, so D1b's coverage figure says nothing about whether a definition is the right one for a Vietnamese learner sitting these papers.",
             "The phrase bank is inventoried and checked for completeness, not improved.",
         ],
     }

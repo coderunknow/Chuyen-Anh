@@ -375,6 +375,36 @@ Goal: reliable exam practice across the approved exam systems, with honest prove
   of being filled in. No gloss was rewritten and no headword added — the payload count
   is pinned at 8,852 so an addition has to be deliberate. Phase A exit remains
   unclaimed.
+
+  **C2 status (2026-12-20): definitions SHIPPED from WordNet 3.0, usage notes still
+  BLOCKED, C2 still PARTIAL.** The owner chose the source (`def_source → wordnet`) and
+  chose `defs_now_notes_blocked` for the other half. `scripts/author_wordnet_definitions.py
+  --wordnet <dict> --write` reads the WordNet 3.0 database files and writes three fields
+  onto **existing** senses — `definition` (the gloss verbatim), `definitionSource:
+  "wordnet"` and `definitionLocator` (the 8-digit synset offset) — into
+  `data/vocabulary.json`; `scripts/build_app.py` then carries them into `index.html`.
+  **8,572 of 8,928 senses (96.0%) carry a source-backed definition; `usageNote` is still
+  0 of 8,928.** Additive-only is proven against a pre-change copy of the payload: 8,852
+  records, headwords unchanged, 0 pre-existing field values altered, 25,716 new values
+  (8,572 × 3). The **356 senses without a definition** are exactly the headwords WordNet
+  has no lemma for — phrases, idioms, phrasal verbs, compounds — and **76 senses inside
+  multi-sense records are left undefined on purpose**, because mapping WordNet's *n*th
+  synset onto a record's *n*th sense is an assumption about two independent orderings
+  that DP-32 does not license. No headword was added and nothing was invented.
+  `index.html` grew 13,748,808 → 14,920,409 bytes. The WordNet licence requires its
+  copyright notice and disclaimer to travel with copies, so
+  `docs/v1.1.0/WORDNET_NOTICE.md` ships the notice verbatim alongside the coverage
+  figure and the provenance fields. The audit's single `D1-definition-and-usage-note`
+  check is replaced by three: **`D1a-definition-provenance` PASS** (every definition
+  names its source and synset — a definition without provenance fails the audit rather
+  than passing on its label), **`D1b-definition-coverage` BLOCKED** (the 356 WordNet does
+  not cover, prerequisite named: an editorial authoring pass, DP-32 and §11 rule 6 forbid
+  inventing them), **`D1c-usage-note` BLOCKED** (the payload holds no material to derive
+  one from: 0 records with collocations, 6 with register, 305 with notes, 1 with an
+  example — a note written now would be template prose). Report: **8 pass, 0 fail, 3
+  review, 2 blocked**. `entrySenses()` restores the three fields, so the shipped document
+  carries no field the runtime would silently drop; **no view renders a definition yet —
+  that is C3**. C2 remains PARTIAL.
 - **C3 Listening and explanations.** Play audio only where redistribution is permitted; transcript fallback labelled as a substitute. Explanations are either source-backed or editorial; the two are labelled, and unverified AI text is never presented as an official answer.
 - **C4 Exam Engine core.** One engine; declarative profiles (sections, question types, timer policy, scoring policy, exemption rules, provenance requirements). The existing `gradeExamQuestion` path for Chuyên Anh is protected and not rewritten; new profiles sit beside it (answer 59; DP-16). Depends on C1.
 - **C5 Mock composition (three modes).** Random across papers; by skill and difficulty; authentic structure and ratios (answer 60; DP-10). Each mock records its source question IDs, composition parameters, and provenance labels; it is labelled as assembled practice material, never as an official paper. Depends on C4.
