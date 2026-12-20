@@ -410,6 +410,33 @@ Goal: reliable exam practice across the approved exam systems, with honest prove
   that is C3**. C2 remains PARTIAL.
 - **C3 Listening and explanations.** Play audio only where redistribution is permitted; transcript fallback labelled as a substitute. Explanations are either source-backed or editorial; the two are labelled, and unverified AI text is never presented as an official answer.
 - **C4 Exam Engine core.** One engine; declarative profiles (sections, question types, timer policy, scoring policy, exemption rules, provenance requirements). The existing `gradeExamQuestion` path for Chuyên Anh is protected and not rewritten; new profiles sit beside it (answer 59; DP-16). Depends on C1.
+
+  **C4 status (2026-12-20): PARTIAL — the profile layer exists, is gated, and has no screen
+  consumer yet.** `src/app/exam/profiles.js` declares the engine's profiles as frozen data
+  with a fail-closed lookup (`getExamProfile` returns `null` for an unknown id — a typo must
+  never become the Chuyên Anh system's scoring and timing rules), `resolveExamProfile` (only
+  an expressed absence earns the default) and `validateExamProfile` (structural checks that
+  refuse a profile which would weaken a guarantee: an app score must keep its provisional
+  label, the denominator must stay the scorable count, `reposted` must keep describing
+  provenance only). One profile ships, `chuyen-anh-grade10`, and it is **a description of
+  what already runs**, not a proposal: `tests/exam-profiles.test.mjs` (11 tests) checks its
+  timer constants against `exam-clock.js`, its section list against what `examMajorSkill`
+  can actually return, its exemption categories against the strings `answer-keys.js` and
+  `rubric-grading.js` emit, and its provenance block against the C1 schema file on disk, so
+  the profile cannot drift away from the behaviour it claims to describe. The module
+  **imports nothing** and `rubric-grading.js` does not import it — asserted from both sides
+  — which is how "separate per profile" stays true without letting a profile change an
+  answer's grade. `gradeExamQuestion` is untouched.
+
+  **Not done, and not started here:** no second profile (C5/C7/C8 own those, and a profile
+  for an exam system this repository has not verified must not be written), and **no screen
+  reads a profile yet** — Track 3 says C4's screens wait for B2, so the module is currently
+  reached only by its own test and by `check_app_modules.mjs`, which proves it links and
+  evaluates inside the app's graph. Prototype A's `profile` and `mock mode` controls cannot
+  be built before C4 and C5 exist, which is why B2's exam-setup screen is sequenced after
+  them rather than stubbed. Module graph 64 → **65 modules, 698 top-level names, 0 cycles**;
+  `index.html` 14,920,409 → 14,926,337 bytes. C4 is PARTIAL until a profile is consumed by
+  the engine's own screens.
 - **C5 Mock composition (three modes).** Random across papers; by skill and difficulty; authentic structure and ratios (answer 60; DP-10). Each mock records its source question IDs, composition parameters, and provenance labels; it is labelled as assembled practice material, never as an official paper. Depends on C4.
 - **C6 Filters and timer.** Filters: year (2020+ first), location (province or region, from the existing `region` field), skill, question type. Missing metadata shows `unknown`, never a guess. Timer: authentic (default for mocks), custom, or disabled; per-section countdown; pause and resume; automatic submission at expiry, which the learner can turn off (answer 61). Depends on C4 and, for screens, on B2.
 - **C7 External-exam feasibility (IELTS Academic and General Training, TOEFL, VSTEP).** Research-only at first; no content is added before the feasibility report. Sources and rights are in `CONTENT_QUALITY_PLAN.md` §12 and DP-09a. Covers content availability, redistribution rights, assessment validity, scoring reliability, feedback quality, cost, and maintenance. IELTS Writing exclusion or inclusion is decided here.

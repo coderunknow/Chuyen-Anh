@@ -11913,6 +11913,241 @@ export function createClockRegistry({ setInterval: start, clearInterval: end, ti
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+export const EXAM_PROFILE_IDS = Object.freeze(['chuyen-anh-grade10']);
+
+ 
+export const DEFAULT_EXAM_PROFILE_ID = 'chuyen-anh-grade10';
+
+const CHUYEN_ANH = Object.freeze({
+  id: 'chuyen-anh-grade10',
+  label: 'Chuyên Anh grade 10',
+  examSystem: 'Vietnamese grade-10 specialised English entrance exam',
+
+  
+  
+  
+  sections: Object.freeze([
+    'listening',
+    'phonetics',
+    'lexico',
+    'reading',
+    'writing',
+    'speaking',
+    '',
+  ]),
+
+  
+  
+  questionTypes: Object.freeze(['choice', 'multiple', 'true-false', 'text', 'essay']),
+
+  timerPolicy: Object.freeze({
+    
+    
+    modes: Object.freeze(['countdown', 'elapsed', 'off']),
+    
+    
+    authenticDuration: Object.freeze({
+      basis: 'scorable-items',
+      secondsPerItem: 60,
+      minMinutes: 1,
+      maxMinutes: 360,
+      publishedByExamAuthority: false,
+      label: 'derived',
+    }),
+    pauseResume: true,
+    autoSubmitOnExpiry: true,
+    autoSubmitCanBeTurnedOff: true,
+    
+    sectionBudgets: 'derived-proportional',
+  }),
+
+  scoringPolicy: Object.freeze({
+    
+    
+    denominator: 'scorable-items',
+    ungradeable: 'exempt-from-objective-denominator',
+    
+    essay: 'advisory-4-criterion-rubric',
+    
+    provisionalLabelRequired: true,
+    
+    inferredKeys: 'flagged-not-certain',
+  }),
+
+  exemptionRules: Object.freeze({
+    
+    categories: Object.freeze([
+      'open_ended_writing_or_speaking',
+      'missing_stimulus',
+      'ocr-structural-defect',
+      'no-source-answer',
+      'essay-open-ended-exempt',
+    ]),
+    
+    
+    authority: 'curated-key-then-learner-correction',
+  }),
+
+  provenanceRequirements: Object.freeze({
+    
+    schema: 'docs/v1.1.0/exam-provenance.schema.json',
+    requiredBlocks: Object.freeze(['provenance', 'verification', 'copyright']),
+    curatedKeys: 'sha256-bound',
+    
+    repostedDescribes: 'provenance-only',
+  }),
+});
+
+ 
+export const EXAM_PROFILES = Object.freeze({
+  'chuyen-anh-grade10': CHUYEN_ANH,
+});
+
+
+
+
+
+
+
+
+export function getExamProfile(id) {
+  if (typeof id !== 'string' || !id) return null;
+  const profile = EXAM_PROFILES[id];
+  return profile ?? null;
+}
+
+
+
+
+
+
+
+
+export function resolveExamProfile(id) {
+  if (id === undefined || id === null || id === '') {
+    return EXAM_PROFILES[DEFAULT_EXAM_PROFILE_ID] ?? null;
+  }
+  return getExamProfile(id);
+}
+
+
+
+
+
+
+
+
+export function validateExamProfile(profile) {
+  const errors = [];
+  
+  
+  
+  
+  const problem = (message) => errors.push(message);
+
+  if (!profile || typeof profile !== 'object') {
+    return ['profile must be an object'];
+  }
+  if (typeof profile.id !== 'string' || !profile.id) problem('id must be a non-empty string');
+  if (typeof profile.label !== 'string' || !profile.label) problem('label must be a non-empty string');
+  if (profile.id && EXAM_PROFILE_IDS.includes(profile.id) === false) {
+    problem(`id ${profile.id} is not a declared profile id`);
+  }
+
+  for (const field of ['sections', 'questionTypes']) {
+    const value = profile[field];
+    if (!Array.isArray(value) || value.length === 0) {
+      problem(`${field} must be a non-empty array`);
+      continue;
+    }
+    if (value.some((entry) => typeof entry !== 'string')) {
+      problem(`${field} entries must be strings`);
+    }
+    if (new Set(value).size !== value.length) problem(`${field} must not repeat an entry`);
+  }
+
+  const timer = profile.timerPolicy;
+  if (!timer || typeof timer !== 'object') {
+    problem('timerPolicy must be an object');
+  } else {
+    if (!Array.isArray(timer.modes) || timer.modes.length === 0) {
+      problem('timerPolicy.modes must be a non-empty array');
+    } else if (new Set(timer.modes).size !== timer.modes.length) {
+      problem('timerPolicy.modes must not repeat a mode');
+    }
+    const derived = timer.authenticDuration;
+    if (!derived || typeof derived !== 'object') {
+      problem('timerPolicy.authenticDuration must be an object');
+    } else {
+      if (!Number.isFinite(derived.secondsPerItem) || derived.secondsPerItem <= 0) {
+        problem('timerPolicy.authenticDuration.secondsPerItem must be a positive number');
+      }
+      if (!Number.isFinite(derived.minMinutes) || !Number.isFinite(derived.maxMinutes)) {
+        problem('timerPolicy.authenticDuration bounds must be finite numbers');
+      } else if (derived.minMinutes > derived.maxMinutes) {
+        problem('timerPolicy.authenticDuration.minMinutes must not exceed maxMinutes');
+      }
+      
+      if (derived.publishedByExamAuthority !== false && derived.publishedByExamAuthority !== true) {
+        problem('timerPolicy.authenticDuration.publishedByExamAuthority must be a boolean');
+      }
+    }
+  }
+
+  const scoring = profile.scoringPolicy;
+  if (!scoring || typeof scoring !== 'object') {
+    problem('scoringPolicy must be an object');
+  } else {
+    if (scoring.provisionalLabelRequired !== true) {
+      problem('scoringPolicy.provisionalLabelRequired must be true: an app score is never official');
+    }
+    if (scoring.denominator !== 'scorable-items') {
+      problem('scoringPolicy.denominator must be scorable-items');
+    }
+  }
+
+  const exemptions = profile.exemptionRules;
+  if (!exemptions || typeof exemptions !== 'object') {
+    problem('exemptionRules must be an object');
+  } else if (!Array.isArray(exemptions.categories) || exemptions.categories.length === 0) {
+    problem('exemptionRules.categories must be a non-empty array');
+  }
+
+  const provenance = profile.provenanceRequirements;
+  if (!provenance || typeof provenance !== 'object') {
+    problem('provenanceRequirements must be an object');
+  } else {
+    if (!Array.isArray(provenance.requiredBlocks) || provenance.requiredBlocks.length === 0) {
+      problem('provenanceRequirements.requiredBlocks must be a non-empty array');
+    }
+    if (provenance.repostedDescribes !== 'provenance-only') {
+      problem('provenanceRequirements.repostedDescribes must be provenance-only');
+    }
+  }
+
+  return errors;
+}
+
+
+
 export function examRuntimeFallbackInference(question) {
   if (question?.responseType !== 'essay') return null;
   const rubric = examEssayRubricSpec(question);

@@ -4437,3 +4437,73 @@ acceptance — a green runner proves a package exists, not that it runs.
 Guards after the edits: `test_audit_document_counts` + `test_readiness_counts_generation`
 + `test_ci_gate_coverage` **33/33**, `evidence-prose-consistency` **10/0**,
 `readiness_counts.py --check` **rc 0**.
+
+## 2026-12-20 (night) — C4: a profile that describes the code, and cannot change it
+
+**Why C4 came before B2's exam-setup screen.** Prototype A — the layout the owner
+released for exam setup — contains an *Exam profile* select and a *Mock mode* radio
+group, benchmarked on tasks T1 ("by skill and difficulty") and T2 ("IELTS Academic,
+authentic structure"). Neither concept exists anywhere in `src/`: `grep` for `profile`,
+`mockMode`, `authentic` across `src/app/exam/` returns the timer's mode names and
+nothing else. Building that screen first would have meant stubbing controls that lie
+about what the app can do, which is the same failure as inventing a definition. Track 3
+also says it plainly: *C4 Exam Engine core … its screens wait for B2*, and Phase C's
+entry says *C4 and C5 need the C1 schema* (C1 frozen 2026-12-19). So C4 first, then C5,
+then the exam-setup screen can carry prototype A's controls truthfully.
+
+**What C4 is, in one sentence.** `src/app/exam/profiles.js` declares what each exam
+system's engine must do — sections, question types, timer policy, scoring policy,
+exemption rules, provenance requirements — as **data**, with a lookup that fails closed,
+and it imports nothing.
+
+**The three properties that were worth testing, and the silent failure each prevents.**
+
+1. *Fails closed.* `getExamProfile('chuyen-anh')` → `null`, not the Chuyên Anh profile.
+   A silent fallback would time and score a paper under a system the caller never chose;
+   `resolveExamProfile` gives the default only for `undefined`/`null`/`''`, i.e. only for
+   an expressed absence.
+2. *Describes, does not prescribe.* Every constant in the profile is checked against the
+   module that enforces it — `EXAM_TIMER_MODES`, `EXAM_SECONDS_PER_ITEM`,
+   `EXAM_DURATION_MIN/MAX_MINUTES` from `exam-clock.js`; the section list against what
+   `examMajorSkill()` can actually return (including `''` for an unclassifiable section,
+   which must be declared rather than omitted); the exemption categories read out of
+   `answer-keys.js` and `rubric-grading.js` by regex and required to match in **both**
+   directions, so neither an invented category nor a forgotten one passes; the provenance
+   block against `docs/v1.1.0/exam-provenance.schema.json` existing on disk.
+3. *Cannot change grading.* The module has **zero import statements** and
+   `rubric-grading.js` does not name it — both asserted. Answer 59's "separate per
+   profile" must not mean "different answers for the same work".
+
+**Two corrections made while writing the tests, both in the test, both recorded because
+the validator was right and I was wrong.**
+
+* I first asserted that `publishedByExamAuthority: true` must fail validation. It must
+  not: another exam system may genuinely publish its durations, so the field is a boolean
+  either way. What must fail is a non-boolean, because "was this published?" is the exact
+  question DP-37 exists to keep answered honestly. Chuyên Anh's own value stays `false`
+  and is asserted as such — its durations are derived from item count, not published.
+* `validateExamProfile` used a local helper named `push`. `scripts/validate_module_graph.py`
+  refuses any identifier another module declares at top level unless this module imports
+  it, and `domain/study-signals.js` declares `push` — 23 findings, build refused. Renamed
+  to `problem`. The validator is doing its job: importing a signal pusher into a pure-data
+  profile module would be exactly the coupling this file exists to avoid.
+
+**Build/graph consequences.** A new module must be listed in `src/app/modules.json`, or
+the build refuses with *"module on disk is not in the manifest, so the build would omit
+it"* — an unlisted file would be silently left out of the single-file output. Added
+after `exam/exam-clock.js`. Graph 64 → **65 modules, 698 top-level names, no implicit
+references, 0 reviewed import cycles**; `index.html` 14,920,409 → 14,926,337 bytes.
+
+**Honest limits, stated rather than papered over.** No screen reads a profile yet, so the
+module is reached only by its test and by `check_app_modules.mjs` (which proves it links
+and evaluates in the app's own graph). That is Track 3's scope — screens wait for B2 — and
+it is why C4 is recorded **PARTIAL**, not DONE. No second profile was written: a profile
+for IELTS/TOEFL/VSTEP would describe exam systems this repository has not verified, and
+C7 gates exactly that. `gradeExamQuestion` was not touched.
+
+**Verified:** `exam-profiles` **11/11**; Node CI groups **1294 + 112 + 23 = 1429 pass,
+0 fail** (G1 1294 tests / 1289 pass / 5 skipped); `shard --check` OK, scenario lines
+3253; Python **567 OK**; mutation **34/34 killed, 0 survived**; evidence 13 entries,
+0 failures, 0 unbound; `--check` rc 0 on gloss audit, vocabulary quality, sense
+integrity, `build_senses`, `build_app` and readiness; readiness Node universe **85 files,
+1397 pass, 5 skipped, 0 fail**; `evidence-prose-consistency` 10/0; archive 5/5.
