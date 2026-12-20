@@ -29,7 +29,7 @@ Entry types, each labelled:
 | DP-05a | Exam-result sync | RESOLVED BY EVIDENCE + AGENT | Resolved (rev 2): see entry | nothing | Scores and history synced under sync opt-in; item answers under a separate toggle, off by default |
 | DP-06 | (consolidated into DP-02) | — | — | — | — |
 | DP-07 | CEFR default learning levels (answer 67, delegated) | AGENT analysis | Open: B2 + C1 is the shipped baseline, not an approved final decision; recommendation after CQ-01 evidence | C2 default change only | Current shipped default (B2 + C1) |
-| DP-08 | Simple definition + advanced usage note | USER (answer 65) | In scope | C2 | — |
+| DP-08 | Simple definition + advanced usage note | USER (answer 65); OWNER source choice (recorded 2026-12-20) | **In scope, split:** definitions authored from **WordNet 3.0** with per-sense provenance (8,572/8,928 = 96.0%); the usage-note half stays **BLOCKED** with its prerequisite named (`defs_now_notes_blocked`) | C2 | Definitions ship from WordNet; usage notes are not written until a source-backed or explicitly editorial pass exists |
 | DP-09 | IELTS, TOEFL, VSTEP in scope | USER scope; AGENT feasibility | In scope; gated by C7 | C7/C8 content | Metadata and links only |
 | DP-09a | External-exam sources and rights | RESOLVED (research) + OWNER confirmation | Candidate sources recommended; owner confirms only rights they hold | C8 content for a given source | Link-only for every source |
 | DP-10 | Mock modes (three) | USER (answer 60) | In scope | C5 | — |
@@ -63,6 +63,8 @@ Entry types, each labelled:
 | DP-36 | Pages serves two channels from one site (stable at root, beta under `/preview/`) | OWNER | ACCEPTED (2026-12-15) | Deploy workflow | Implemented; root keeps retiring pre-DP-36 names |
 | DP-37 | What the exam practice clock may and may not claim | AGENT | DECIDED (2026-12-15) | DEF-02, EX-08 | Derived duration, derived section pacing, silent tick, hidden still expires |
 | DP-38 | Archive payload interning: what is compressed, and what a damaged block must do | AGENT | DECIDED (2026-12-16) | PERF-01 | Intern nine repeated prose fields; refuse a damaged envelope; accept a plain array |
+| DP-39 | Phase A exit scope: A2.3 (manual AT) and A2.4 (touch) | OWNER decision (recorded 2026-12-20) | **DECIDED: accept as deferred to a named v1.1.x update; Phase A engineering exit accepted and Phase B's entry gate opened.** Both rows stay marked **unperformed** | Phase A exit, Phase B entry | Neither is ever simulated or claimed; they are carried as a named deferral, not as a pass |
+| DP-40 | Phase D toolchain: how to attempt Bubblewrap/PWABuilder and the native builds | OWNER decision (recorded 2026-12-20) | **DECIDED: bounded isolated local install first (npm for Bubblewrap/PWABuilder, pip where relevant); rustup/apt/Windows fall back to native GitHub Actions runners** | D0, D1, D2, D3 | No spending, no signing credentials; a local attempt that does not stay inside its bound is abandoned rather than extended |
 
 ---
 
@@ -758,6 +760,59 @@ sheet, or a second caller of the sampler.
   of `expandExamPayload`) **59.62 -> 59.37 ms, -0.42 %**, intervals overlap, so the decode step costs
   nothing that this host can resolve; *node module parse* **44.44 -> 44.44 ms, 0 %**, unchanged, exactly as
   expected, because interning moved data and not code. `PERF-01` records these figures.
+
+---
+
+### DP-39 — Phase A exit scope: the two rows that need hardware (DECIDED BY THE OWNER, 2026-12-20)
+
+**The decision.** A2.3 (manual screen-reader scenarios S1–S8 with named AT) and A2.4
+(touch/mobile T1–T4 on real devices) are **accepted as deferred to a named v1.1.x
+update**. The Phase A engineering exit is accepted on that basis and **Phase B's entry
+gate is opened**.
+
+**What this does not do, and the restriction is the point.** Neither row is claimed,
+simulated or partially passed. A virtual screen reader was considered and rejected as
+evidence (it computes an accessibility-tree walk; it does not record what a screen
+reader announces), and emulated touch is not accepted by the plan. Both rows keep the
+word **unperformed** in every document that carries them, and both keep their original
+owner action — S1–S8 on one screen reader and one browser with the build hash and the
+observed announcement text for each failure; T1–T3 on one phone and T4 on one low-end
+Android. The deferral moves *when* they are done, never *whether the claim is made*.
+
+**Why it was still an owner decision.** The register's own status summary said so
+before this entry: three rows were blocked, each needing hardware the sandbox does not
+have, and "a Phase A exit that requires all three is therefore an owner decision."
+A1.4's diagnosis defect is fixed and its row stands as PARTIAL; the two hardware rows
+are now a named deferral rather than an open blocker.
+
+**Named update.** The deferral target is **v1.1.x**, and it must be named in the
+release notes of whichever update carries it. Until then these two rows are the reason
+Phase A is recorded as accepted-with-deferral and not as complete.
+
+### DP-40 — Phase D toolchain: bounded local install first, native runners second (DECIDED BY THE OWNER, 2026-12-20)
+
+**The decision.** Attempt the Phase D toolchain in two steps. First a **bounded,
+isolated local install** — npm for Bubblewrap/PWABuilder, pip where it is relevant —
+with an explicit bound on how long and how much is spent on it. Only where that cannot
+work (rustup, apt, the Windows toolchain) fall back to **native GitHub Actions
+runners**, which are already provisioned and already run this repository's matrix.
+
+**Hard limits that do not move.** No spending. No signing credentials created or
+stored. A local attempt that exceeds its bound is abandoned and recorded as abandoned,
+not extended; a toolchain that cannot be installed inside the sandbox is reported as
+such rather than worked around with a substitute that would let a later step claim a
+build that never happened.
+
+**Why this shape.** The sandbox already measured the gap: `adb`, `cargo`, `java`,
+`javac`, `dotnet`, `gradle`, `msbuild`, `makensis` and `wine` are all absent, and the
+allowed hosts do not carry a package mirror that answers. Native runners have none of
+those constraints, so the local step exists to catch what is cheap and self-contained
+npm/pip work, and the runner step exists to do the rest without pretending the sandbox
+grew capabilities it does not have.
+
+**What stays separate from this decision.** Build success is never device or install
+acceptance (D2's rule stands): a green runner proves a package was produced, not that
+it installs, launches or passes on a real device.
 
 ---
 

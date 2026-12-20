@@ -4401,3 +4401,39 @@ vocabulary quality, sense integrity, `build_senses`, `build_app` and readiness;
 **Lesson worth keeping:** the repo has more than one authority over `data/vocabulary.json`.
 Authoring into it means asking every generator that writes it what it will do on the next
 run — `build_senses.py` was the one that answered "delete them", and only CI asked.
+
+## 2026-12-20 (evening) — the four owner decisions are now in the documents that enforce them
+
+The 2026-12-20 round produced four decisions. Three were already reflected in code or
+already recorded; two of the four were not yet written anywhere a later reader or a gate
+would see them, so this entry closes that gap.
+
+| Decision | Where it now lives |
+|---|---|
+| `phaseA_exit → accept_defer` | **new DP-39** in `DECISIONS_PENDING.md`; the status summary and rows A2.3/A2.4 in `PHASE_A_TASK_REGISTER.md`; the superseded Phase A exit line and the Phase B entry line in `ROADMAP_V1.1.0.md` |
+| `dp17 → protoA` | already DECIDED 2026-12-18 (DP-17, two rows); reconfirmed and now stated on the **B2** bullet itself, together with the restriction that every other flow needs 2–3 prototypes plus comparative benchmarks first |
+| `c2_authoring → editorial_pass`, refined to `def_source → wordnet` / `usage_note → defs_now_notes_blocked` | DP-08's summary row, the C2 status block in the roadmap, the CHANGELOG bullet and two DESIGN_LOG entries above |
+| `phaseD_toolchain → bounded_local_then_gha` | **new DP-40** in `DECISIONS_PENDING.md` and the D0 bullet in the roadmap |
+
+**DP-39's wording is deliberately narrow.** The register had said for weeks that a
+Phase A exit requiring all three blocked rows "is therefore an owner decision". The
+decision arrived, and what it changes is *when* A2.3 and A2.4 are performed — not what
+may be claimed about them. Both rows now read **DEFERRED (owner-accepted 2026-12-20;
+UNPERFORMED)**, both keep their original owner action verbatim, both still name the
+rejected virtual-screen-reader and emulated-touch substitutes, and both must be named
+in the release notes of the update that carries them. The status summary moved from
+`BLOCKED (3)` to `BLOCKED (1)` + `DEFERRED (2)`, with the original paragraph kept
+struck through and quoted rather than deleted, so a reader comparing the two does not
+think the rows were quietly reclassified as passes. Phase A is **accepted-with-deferral**,
+never "complete".
+
+**DP-40's bound is part of the decision, not an afterthought.** The sandbox measured
+`adb cargo java javac dotnet gradle msbuild makensis wine` all absent and no answering
+package mirror, so the local step exists only for what npm and pip can do inside their
+bound; everything else goes to native runners that already run this matrix. No spend,
+no signing credentials, and build success stays separated from device/install
+acceptance — a green runner proves a package exists, not that it runs.
+
+Guards after the edits: `test_audit_document_counts` + `test_readiness_counts_generation`
++ `test_ci_gate_coverage` **33/33**, `evidence-prose-consistency` **10/0**,
+`readiness_counts.py --check` **rc 0**.
