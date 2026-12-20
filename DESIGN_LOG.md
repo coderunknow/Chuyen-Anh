@@ -4812,3 +4812,64 @@ stays unproven, so both facts are pinned.
 5 skipped**, G2 **112/0**, G3 **23/0**; `shard_browser_suite.mjs --check` OK (scenario lines
 **3253**); Python **585 OK**; mutation **34/34 killed, 0 survived**; evidence **13 entries, 0
 failures, 0 unbound**; `readiness_counts.py --check` ok.
+
+## 2026-12-18 — SEC-01: `concat`, `slice`, `at`, and where element proof stops
+
+**Task item 3 (array-method argument semantics) had two halves, and only one was a bug.**
+All three names already sat in `STRING_METHODS`, which proves every value-producing argument
+since `65400fd` — so `['safe'].concat(userInput)`, `['a'].slice(userInput)` and
+`['a'].at(userInput)` were already `unproven (argument N: …)`. What was wrong is that
+`STRING_METHODS` also *answered first*, so an **array** receiver came back `literal` with a
+"… returns text" reason: the element kind was thrown away, and a `${…}` holding an array was
+approved as text. The dispatch now looks at the receiver for exactly the three names that
+belong to both tables (`OVERLAPPING_ARRAY_METHODS`): `concat`/`slice` yield `array`, `at`
+yields the element's own kind. Every other array method and every other string method is
+untouched, because no other name overlaps.
+
+**The unreviewed hole this uncovered, and the boundary I was told to draw.** `array` was
+accepted while carrying `element.kind === 'unproven'`, and `join` never inspected elements at
+all — so `['a'].map(() => userInput).join(',')` proved as `literal`. A blanket fail-closed rule
+fixed that and immediately turned **four shipped rows red**: `study-config-view.js` `blockedGroups`
+and its derived `blockedNote`, `exam-view.js` `rows`, and `grade.rubricEvaluation.criteriaScores…`.
+All four had been passing *only* through `join`'s blindness.
+
+They are unreachable by the classifier for structural reasons, not by accident of safety: the
+callbacks are arrow **block** bodies (statements before `return` are never evaluated — the parser
+even reports `object member // Each label … is a method or accessor`, mistaking a comment-led
+block for an object literal), and the receivers (`summarizeAvailability(…)`, `questions`,
+`criteriaScores`) are typed only `trusted`/`literal`, so no element proof exists to require. I
+read all four sources: every attacker-influenced fragment is `escapeHtml`-wrapped
+(`formatCount`, `availabilityReasonLabel`, `response`, `prov`, `pillText`, `question.section`,
+`labelEn`/`labelVi`) or numeric (`index`, `question.number`, `cs.earned`/`cs.max` from
+`answer-keys.js`). **No shipped XSS** — but the gate was approving them for the wrong reason.
+
+Freezing the four would have moved **A11.4 from 280 proved / 41 `EXCEPTIONS` to 276 / 45**,
+which the standing constraint pins exactly, so I asked rather than silently pick. The decision
+was the **narrow rule**: fail closed only when the receiver is *already known to be an array*
+(`recv.kind === 'array'` — an array literal or a proved module constant). An array literal
+refuses to classify at all if any part is unproved, so an unproved element there can only come
+from the callback; a receiver typed merely `trusted` or `literal` carries **no element
+information at all**, so there is nothing to check, and failing there would freeze every
+helper-typed `.map()` for a reason unrelated to its elements.
+
+**The residual is bounded and pinned rather than left to memory.** `blocked.map(() => userInput)`
+still returns `array` — deliberately — but the template branch rejects *any* array verdict, so it
+cannot be interpolated; only `join` reads past it. That boundary is now asserted by a control that
+fails if it drifts in either direction.
+
+**Verification (all measured on this tree):** `sec01-invariants` **20/20** (18 + 2 new controls:
+array-receiver `concat`/`slice`/`at` kinds with argument proofs, and the known-array vs
+helper-typed element boundary), `sec01-static-interpolations` 6/6, `sec01-html-escaping` 15/15,
+`sec01-stem-leakage` 20/20, `static-app` 158/158. Invariant CLI **339 roots
+`{number 36, trusted 51, literal 155, unproven 59, escaped 36, fixed 2}`,
+`unproven without a written reason: 0`** — byte-for-byte the A11.4 baseline, `EXCEPTIONS` still
+**41**, `REVIEWED` still 9. Node G1 **1296 pass / 0 fail / 5 skipped**, G2 **112/0**, G3
+**23/0**; `shard --check` OK (scenario lines **3253**); Python **585 OK**; archive **5/5**;
+mutation **34/34 killed, 0 survived**; evidence **13 entries, 0 failures, 0 unbound**;
+readiness **1404 pass / 5 skipped / 0 fail of 1409 declared**, `--check` ok.
+
+**One measurement trap worth keeping.** The first `readiness_counts.py --write` ran without
+`NODE_PATH=/tmp/scanner-yaml/node_modules` and recorded `7 skipped` instead of `5` — the two
+`workflow-injection-scan` cases that skip without PyYAML — which would have shipped a checklist
+row CI disagrees with. Re-ran it with the environment CI uses. Readiness counts must be
+generated in the same environment the gate runs in, or they are a different measurement.

@@ -400,6 +400,10 @@ const PREDICATES = new Set([
   'test', 'match', 'isNaN', 'isFinite', 'isArray', 'hasOwnProperty',
 ]);
 const REDUCERS = new Set(['join', 'reduce', 'reduceRight', 'toString']);
+// Members of BOTH `STRING_METHODS` and `ARRAY_METHODS`. Dispatch has to look at the receiver for
+// these three; every other array method is only an array method, and every other string method is
+// only a string method, so they are unaffected.
+const OVERLAPPING_ARRAY_METHODS = new Set(['concat', 'slice', 'at']);
 
 // A regex literal supplies *structure* to a string method, never text of its own: `/\s+/g` in
 // `.replace(/\s+/g, ' ')` cannot carry attacker markup. Anything else in an argument position
@@ -510,6 +514,57 @@ function classifyInner(src, ctx, depth) {
     }
     if (recv.kind === 'unproven') return { kind: 'unproven', why: `receiver of .${method}(): ${recv.why}` };
     if (method === 'length' || method === 'size') return { kind: 'number', why: 'length/size' };
+    // `slice`, `concat` and `at` are members of BOTH tables, and this dispatch used to key on the
+    // name alone, so the string branch always won: `['a'].concat(['z'])` came back as `literal`
+    // "returns text", `['a'].slice(0, 1)` the same, and `[1, 2].at(0)` lost its element kind and
+    // reported `literal` instead of `number`. The verdict has to follow the receiver. Arguments
+    // are proved here too, because this branch now runs *before* the string branch that used to
+    // be the only thing proving them.
+    if (recv.kind === 'array' && OVERLAPPING_ARRAY_METHODS.has(method)) {
+      for (let i = 0; i < args.length; i += 1) {
+        const argText = (args[i] || '').trim();
+        if (!argText || isRegexLiteral(argText)) continue;
+        const argVal = classify(argText, ctx, depth + 1);
+        if (argVal.kind === 'unproven') {
+          return { kind: 'unproven', why: `.${method}() argument ${i + 1}: ${argVal.why}` };
+        }
+      }
+      const own = recv.element || { kind: 'unproven', why: 'array with no element information' };
+      if (own.kind === 'unproven') return own;
+      if (method === 'at') {
+        // `.at()` returns ONE element, not text and not an array.
+        return { ...own, why: `.at() over a proved array returns one of its proved elements` };
+      }
+      if (method === 'slice') {
+        // Slicing only selects; it never introduces an element the receiver did not hold.
+        return { kind: 'array', element: own, why: '.slice() over a proved array' };
+      }
+      // `concat` appends: the answer's elements are the receiver's plus every argument's.
+      const kinds = new Set([own.kind]);
+      for (const arg of args) {
+        const argText = (arg || '').trim();
+        if (!argText || isRegexLiteral(argText)) continue;
+        const argVal = classify(argText, ctx, depth + 1);
+        if (argVal.kind === 'unproven') return argVal;
+        if (argVal.kind === 'array') {
+          const argElement = argVal.element;
+          if (!argElement || argElement.kind === 'unproven') {
+            return { kind: 'unproven', why: `.concat() argument whose elements are not proved: ${argElement ? argElement.why : 'no element information'}` };
+          }
+          kinds.add(argElement.kind);
+        } else {
+          kinds.add(argVal.kind);
+        }
+      }
+      if (kinds.size > 1 && [...kinds].every(k => k === 'literal' || k === 'number')) {
+        return { kind: 'array', element: { kind: 'literal', why: 'concat of proved scalars' },
+                 why: '.concat() over a proved array with proved arguments' };
+      }
+      if (kinds.size > 1) {
+        return { kind: 'unproven', why: `.concat() mixes element kinds (${[...kinds].join(', ')}); which one an index returns depends on data this gate cannot see` };
+      }
+      return { kind: 'array', element: own, why: '.concat() over a proved array with proved arguments' };
+    }
     if (STRING_METHODS.has(method)) {
       if (PREDICATES.has(method)) return { kind: 'literal', why: `.${method}() returns a boolean` };
       // The receiver being proved says nothing about the arguments. `'<div>'.concat(userInput)`
@@ -527,7 +582,24 @@ function classifyInner(src, ctx, depth) {
       return { kind: 'literal', why: `.${method}() over a proved ${recv.kind} returns text` };
     }
     if (ARRAY_METHODS.has(method)) {
-      const element = method === 'map' || method === 'flatMap' ? arrowResult(args[0], ctx, depth) : recv.element || recv;
+      const ownElement = recv.element || { kind: 'unproven', why: 'array with no element information' };
+      const element = method === 'map' || method === 'flatMap'
+        ? arrowResult(args[0], ctx, depth, ownElement)
+        : ownElement;
+      // `audit()` accepts any verdict that is not `unproven`, so an array carrying an unproved
+      // element used to pass as proved: `['a'].map(() => userInput)` came back `{kind:'array',
+      // element:{kind:'unproven'}}` and a `${…}` holding it was approved. The elements are the
+      // whole point of an array verdict, so they have to be proved too — but only where this
+      // verdict actually *asserts* them. That is exactly when the receiver is already known to
+      // be an array (`['a']`, a proved module constant): an array literal refuses to classify
+      // at all if any part is unproved (see the `[` branch above), so an unproved element here
+      // can only come from the callback. A receiver typed merely `trusted` or `literal`
+      // (`blockedGroups`, `questions`, `criteriaScores`) carries no element information at
+      // all — there is nothing to check, and failing there would freeze every helper-typed
+      // `.map()` for a reason that has nothing to do with its elements.
+      if (recv.kind === 'array' && (!element || element.kind === 'unproven')) {
+        return { kind: 'unproven', why: `.${method}() over a proved array, but its elements are not proved: ${element ? element.why : 'no element information'}` };
+      }
       return { kind: 'array', element, why: `.${method}() over a proved array` };
     }
     if (PREDICATES.has(method)) return { kind: 'literal', why: `.${method}() returns a boolean` };
@@ -732,6 +804,13 @@ function classifyInner(src, ctx, depth) {
       if (ctx.allowlistedIdentifiers.has(src)) return { kind: 'trusted', why: `allow-listed identifier ${src}` };
       return { kind: 'unproven', why: `identifier ${src} is a parameter with no proved source` };
     }
+    if (bound === '<element>') {
+      const proof = ctx.elementProof;
+      if (proof && proof.kind !== 'unproven') {
+        return { ...proof, why: `parameter ${src} iterates a proved array (${proof.why})` };
+      }
+      return { kind: 'unproven', why: `identifier ${src} iterates an array whose elements are not proved` };
+    }
     if (bound === '<for>' || bound === '<caught>') {
       if (ctx.allowlistedIdentifiers.has(src)) return { kind: 'trusted', why: `allow-listed identifier ${src}` };
       return { kind: 'unproven', why: `identifier ${src} is a loop/catch variable` };
@@ -819,10 +898,26 @@ function classifyInner(src, ctx, depth) {
 
   const arrow = /^(?:async\s*)?(?:\(([^)]*)\)|([A-Za-z_$][\w$]*))\s*=>\s*([\s\S]+)$/.exec(src);
   if (arrow) {
-    const bodyCtx = { ...ctx, bindings: new Map(ctx.bindings) };
+    // A fresh cache, because `cache` is keyed by expression text alone while a verdict depends on
+    // `bindings`: sharing the parent's map let an expression proved in the outer scope answer for
+    // the same text inside the arrow, where the name is bound to `<element>` or `<param>` instead.
+    // The call-site proofs below already take a fresh cache for exactly this reason.
+    const bodyCtx = { ...ctx, bindings: new Map(ctx.bindings), cache: new Map() };
+    // Consumed here, never inherited: a nested `y => …` is not iterating the outer array, so it
+    // must fall back to `<param>` rather than borrow the outer element verdict.
+    const pending = bodyCtx.pendingElementProof || null;
+    bodyCtx.pendingElementProof = null;
+    let validParams = 0;
     for (const raw of splitArgs(arrow[1] || arrow[2] || '')) {
       const name = raw.trim().replace(/=.*$/, '').trim();
-      if (/^[A-Za-z_$][\w$]*$/.test(name)) bodyCtx.bindings.set(name, '<param>');
+      if (!/^[A-Za-z_$][\w$]*$/.test(name)) continue;
+      validParams += 1;
+      if (pending && validParams === 1) {
+        bodyCtx.bindings.set(name, '<element>');
+        bodyCtx.elementProof = pending;
+      } else {
+        bodyCtx.bindings.set(name, '<param>');
+      }
     }
     const r = classify(arrow[3], bodyCtx, depth + 1);
     if (r.kind === 'unproven') return { kind: 'unproven', why: `arrow body: ${r.why}` };
@@ -1060,9 +1155,14 @@ function proveParameterFromCallSitesUncached(name, ctx, depth) {
   return null;
 }
 
-function arrowResult(expr, ctx, depth) {
+function arrowResult(expr, ctx, depth, elementProof = null) {
   if (!expr) return { kind: 'unproven', why: 'map callback has no body' };
-  return classify(expr, ctx, depth + 1);
+  if (!elementProof || elementProof.kind === 'unproven') return classify(expr, ctx, depth + 1);
+  // `arr.map(x => …)`: `x` IS an element of `arr`, so the callback's first parameter has the
+  // receiver's element kind as its proved source. Without this the parameter is an ordinary
+  // `<param>` with no source, every body that reads it fails, and the honest-but-useless
+  // alternative -- accepting an array whose elements are unproved -- is the hole this closes.
+  return classify(expr, { ...ctx, pendingElementProof: elementProof, cache: new Map() }, depth + 1);
 }
 
 function matchMethod(src) {

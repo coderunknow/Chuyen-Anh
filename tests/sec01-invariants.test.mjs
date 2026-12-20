@@ -323,3 +323,52 @@ test('SEC-01 control: a computed object key stops the object proving uniform', (
   assert.equal(proved.uniform, false,
     'a computed key makes the member name dynamic, so the object is not uniform');
 });
+
+test('SEC-01 control: concat, slice and at report the kind an array receiver really returns', () => {
+  const ctx = probe('array-receiver-kinds', 'function render(userInput) { return userInput; }\n');
+  // All three names also sit in STRING_METHODS, and that table used to answer first, so an
+  // array receiver came back `literal` with a "returns text" reason: the element kind was
+  // thrown away and a `${…}` holding an array was approved as text.
+  for (const expr of ["['a'].concat(['z'])", "['a'].slice(0, 1)", "['a'].concat(['ok'])"]) {
+    const v = inv.classify(expr, ctx);
+    assert.equal(v.kind, 'array', `${expr} must stay an array, got ${v.kind}: ${v.why}`);
+    assert.ok(!/returns text/.test(v.why),
+      `${expr} must not be answered by the string table: ${v.why}`);
+  }
+  // `.at()` reads one element, so it must answer with that element's kind, not with text.
+  const at = inv.classify("['a', 'b'].at(0)", ctx);
+  assert.equal(at.kind, 'literal', `at() must yield the element kind: ${at.why}`);
+  assert.ok(!/returns text/.test(at.why), `at() must not be answered by the string table: ${at.why}`);
+  // The receiver dispatch proves arguments exactly as the string path does, so moving these
+  // three across must not have opened an argument hole.
+  for (const expr of ["['safe'].concat(userInput)", "['a'].slice(userInput)", "['a'].at(userInput)",
+    "['a'].concat(userInput)"]) {
+    const v = inv.classify(expr, ctx);
+    assert.equal(v.kind, 'unproven', `${expr} must not prove: ${v.kind}: ${v.why}`);
+    assert.match(v.why, /argument/, `${expr} must fail on the argument, not incidentally: ${v.why}`);
+  }
+});
+
+test('SEC-01 control: element proof is required only of a receiver known to be an array', () => {
+  const ctx = probe('array-element-boundary',
+    'function groups() { return []; }\nfunction render(userInput) { return userInput; }\nconst blocked = groups();\n');
+  // The receiver is an array literal, so this verdict asserts its elements — an unproved
+  // callback has to fail closed. This is the shape `join` used to launder into `literal`.
+  const hostile = inv.classify("['a'].map(() => userInput)", ctx);
+  assert.equal(hostile.kind, 'unproven', `known-array receiver must fail closed: ${hostile.why}`);
+  assert.match(hostile.why, /elements are not proved/, hostile.why);
+  const laundered = inv.classify("['a'].map(() => userInput).join(',')", ctx);
+  assert.equal(laundered.kind, 'unproven', `join must not launder it: ${laundered.why}`);
+  // A proved callback on the same receiver still proves: the rule is not a blanket ban.
+  assert.equal(inv.classify("['a'].map(() => 'ok')", ctx).kind, 'array');
+  // Deliberately narrower than a blanket check, pinned so the boundary cannot drift. A
+  // receiver typed only `trusted` carries no element information at all, so there is nothing
+  // to require of it; failing there would freeze every helper-typed `.map()` for a reason
+  // unrelated to its elements and move A11.4 off 280 proved / 41 EXCEPTIONS. The residual is
+  // bounded: the template branch rejects any array verdict, so it still cannot be interpolated.
+  const untyped = inv.classify('blocked.map(() => userInput)', ctx);
+  assert.equal(untyped.kind, 'array',
+    `helper-typed receivers are the accepted residual and must stay unfrozen: ${untyped.why}`);
+  const tpl = inv.classify('`x${blocked.map(() => userInput)}y`', ctx);
+  assert.equal(tpl.kind, 'unproven', `an array verdict must not interpolate: ${tpl.why}`);
+});
