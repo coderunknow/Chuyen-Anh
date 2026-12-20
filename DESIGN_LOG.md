@@ -4620,3 +4620,44 @@ carries the definitions (`PAGES_FILES` copies only `index.html`, `manifest.webma
 `scripts/author_wordnet_definitions.py`, `scripts/audit_gloss_phrase.py` and
 `docs/v1.1.0/WORDNET_NOTICE.md`, none of which previously triggered the checks that read
 them.
+
+
+## 2026-12-20 — P1: the rights sentence became executable
+
+**Thread:** `app_release_gate.py:453`. The reviewer quoted the C1 row — *"blocks every artifact until
+rights evidence exists"* — and observed that the gate could still write `preview=true` for a build
+holding 106 of 106 copyright-**unknown** papers. The row was a true statement about policy and a
+false statement about code.
+
+**What actually decides publication today.** `main()` computed `allowed` and `preview` entirely from
+channel state (is the version published, does it own the root, does the stable deployment match).
+Nothing ever opened `exam-provenance-registry.json`. So the only two ways this could be true were if
+the registry held `cleared` records (it holds none) or if the sentence were aspirational.
+
+**What was added.** `distribution_rights_cleared()` reads `docs/v1.1.0/exam-provenance-registry.json`
+and denies unless *every* record is an object whose `copyright.copyrightStatus` is exactly `cleared`.
+`main()` calls it **after** every branch that would open a channel and rewrites `allowed`, `preview`
+and `stable_tag` — after `STABLE_DEPLOY_AUTHORIZED` and `FORCE_DEPLOY` have already had their say,
+so force cannot be read as a copyright claim.
+
+**Why `stable_tag` is cleared too.** A held publish that still handed over `stable_tag` would let a
+workflow stage content under the stable tag while claiming it had refused to publish. Refusing the
+tag is part of refusing the publish.
+
+**Two bugs found while writing the tests, both mine.** The first: the uncleared-record comprehension
+projected `record.get('id')` for items its own predicate had already accepted — a bare string in the
+registry raised `AttributeError` out of a release gate. It is now an explicit loop that records
+`<malformed record>` instead, because a registry we cannot parse is *untrustworthy evidence*, not a
+reason to crash. The second: `readiness_counts.py --write` recorded `FAILED (573/574)` because a
+hand-ticked checklist row declared 137 tests for a command that now runs 142 — the generator measures
+before it rewrites, so the stale row poisoned its own run. Fixed the row, then re-ran.
+
+**Tests.** 28 -> 33. The channel-mechanics tests now run under an explicit
+`distribution_rights_cleared` fixture, so a channel assertion can never be satisfied (or broken) by
+the rights gate deciding something else. The new `DistributionRightsTests` class does not use that
+fixture: it exercises the real function against the real shipped registry, against a temporary
+all-`cleared` registry, against missing/malformed/empty registries, and against `FORCE_DEPLOY`.
+
+**Consequence worth stating plainly.** With the registry as it stands, **no build of this application
+publishes anywhere.** That is the gate doing its job; the prerequisite for opening it is rights
+evidence, not a code change.

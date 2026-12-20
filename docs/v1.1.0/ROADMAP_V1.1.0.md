@@ -342,6 +342,16 @@ Goal: reliable exam practice across the approved exam systems, with honest prove
   stale input hash, unbacked curated claim, …) each requiring a named failure. **C1 does not make any
   paper distributable and does not unblock C4/C5 screens**; the next Track 2 items are C2 and C7, which
   depend only on this schema. Phase A exit is untouched and still unclaimed.
+  **Enforced 2026-12-20 (the executable part of this sentence):** `scripts/app_release_gate.py` now
+  evaluates `distribution_rights_cleared()` after every branch that would open a channel, so a build
+  whose `exam-provenance-registry.json` holds any record whose `copyright.copyrightStatus` is not
+  `cleared` writes `deploy=false` and `preview=false` and clears `stable_tag`. `FORCE_DEPLOY` and
+  `STABLE_DEPLOY_AUTHORIZED` select *which* build may go out; they are not a copyright claim and do
+  not bypass this. This repository ships 106 of 106 records as `unknown`, so **the current build holds
+  both channels** — that is the intended reading of the sentence above, not a regression. Tests:
+  `tests/test_app_release_gate.py` `DistributionRightsTests` (5) carry the negative control (shipped
+  registry cannot publish), the positive control (an all-`cleared` registry lets the channel rules
+  decide on their own), a missing/malformed/empty registry, and force-does-not-bypass.
 - **C2 Vocabulary and phrase quality.** CEFR audit of the 1,846 `editorial_estimate` senses (evidence-based changes only, DP-07). Each sense gets a simple English definition and an advanced usage note (answer 65). Vietnamese glosses audited for natural terminology; invented phonetic substitutes removed or flagged (answer 64). No new headwords. Phrase bank: idioms and phrasal verbs first.
 
   **C2 status (2026-12-19): PARTIAL — audit complete, answer 65 authoring BLOCKED on a

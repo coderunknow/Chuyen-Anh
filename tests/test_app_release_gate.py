@@ -29,6 +29,18 @@ def outputs(text: str) -> dict[str, str]:
 
 
 class AppReleaseGateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # These tests are about channel mechanics: which build owns the root, which may
+        # stage /preview/, what force does. Rights are a separate gate with their own
+        # tests in DistributionRightsTests, so the two concerns cannot silently decide
+        # each other -- and no channel test can pass by accidentally tripping the other.
+        patcher = patch.object(
+            gate, 'distribution_rights_cleared',
+            return_value=(True, 'cleared (channel-mechanics fixture)'),
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_exact_version_channel_and_publication(self):
         def result(payload, code=0):
             return type('Result', (), {'returncode': code, 'stdout': json.dumps(payload)})()
@@ -596,6 +608,16 @@ class AppReleaseGateTests(unittest.TestCase):
 
 
 class ResolveRepoTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # Same separation as AppReleaseGateTests: this class asserts what the gate prints
+        # about where release state came from, not whether distribution is permitted.
+        patcher = patch.object(
+            gate, 'distribution_rights_cleared',
+            return_value=(True, 'cleared (printing fixture)'),
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     """`resolve_repo()`: which repository the gate reads release state from, and whether it says so.
 
     Reported while testing the DP-36 gate locally: with `GITHUB_REPOSITORY` unset the gate looked up releases
@@ -668,3 +690,115 @@ class UnresolvedRepoTests(unittest.TestCase):
         self.assertEqual(written.get('preview'), 'false', 'a repository this shell cannot name cannot stage a preview')
         self.assertIn('no repository name', printed,
                       'the output has to say the lookup was impossible here, not only that the release is missing')
+
+
+class DistributionRightsTests(unittest.TestCase):
+    """C1's statement that the distribution gate blocks every artifact until rights evidence exists.
+
+    The registry this repository ships records 106 of 106 papers as `unknown`, so the shipped
+    build must not publish on either channel. These tests are the negative control a review
+    asked for, plus the positive control that proves the gate opens when evidence appears
+    rather than being welded shut.
+    """
+
+    SHIPPED = ROOT / 'docs' / 'v1.1.0' / 'exam-provenance-registry.json'
+
+    def _registry(self, directory: str, records) -> pathlib.Path:
+        path = pathlib.Path(directory) / 'registry.json'
+        path.write_text(json.dumps({'schemaVersion': 1, 'records': records}), encoding='utf-8')
+        return path
+
+    def test_the_shipped_registry_cannot_publish(self) -> None:
+        allowed, reason = gate.distribution_rights_cleared()
+        self.assertFalse(allowed,
+                         'every paper is copyright-unknown, so distribution must be held')
+        self.assertIn('not copyright-cleared', reason)
+        self.assertIn('106 of 106', reason)
+
+    def test_a_missing_or_unreadable_registry_holds(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            missing, reason = gate.distribution_rights_cleared(
+                pathlib.Path(directory) / 'absent.json')
+            self.assertFalse(missing, 'no evidence of rights is not evidence of rights')
+            self.assertIn('unreadable', reason)
+
+            broken = pathlib.Path(directory) / 'broken.json'
+            broken.write_text('{not json', encoding='utf-8')
+            malformed, reason = gate.distribution_rights_cleared(broken)
+            self.assertFalse(malformed, 'a registry that cannot be parsed must not open the gate')
+            self.assertIn('unreadable', reason)
+
+            empty, reason = gate.distribution_rights_cleared(
+                self._registry(directory, []))
+            self.assertFalse(empty, 'an empty record list is the absence of evidence')
+            self.assertIn('no records', reason)
+
+    def test_only_a_fully_cleared_registry_opens(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            cleared = [{'id': f'p{i}', 'copyright': {'copyrightStatus': 'cleared'}}
+                       for i in range(3)]
+            allowed, reason = gate.distribution_rights_cleared(self._registry(directory, cleared))
+            self.assertTrue(allowed, reason)
+            self.assertIn('3 of 3', reason)
+
+            # One record short of cleared, and one that is not even an object: both hold.
+            for broken in (cleared[:2] + [{'id': 'p2',
+                                           'copyright': {'copyrightStatus': 'pending'}}],
+                           cleared[:2] + [{'id': 'p2', 'copyright': {}}],
+                           cleared[:2] + ['not-an-object']):
+                allowed, reason = gate.distribution_rights_cleared(
+                    self._registry(directory, broken))
+                self.assertFalse(allowed, f'held, got: {reason}')
+
+    def test_force_does_not_bypass_a_rights_hold(self) -> None:
+        """FORCE_DEPLOY chooses which build goes out; it is not a copyright claim."""
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory) / 'out'
+            out.write_text('', encoding='utf-8')
+            registry = self._registry(directory, [
+                {'id': 'p1', 'copyright': {'copyrightStatus': 'unknown'}}])
+            with patch.object(gate, 'RIGHTS_REGISTRY', registry), \
+                 patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
+                 patch.object(gate, 'release_is_published', return_value=False), \
+                 patch.object(gate, 'deployed_commit', return_value='a' * 40), \
+                 patch.object(gate, 'preview_root_version', return_value='v1.0.0'), \
+                 patch.dict('os.environ', {
+                     'GITHUB_OUTPUT': str(out),
+                     'GITHUB_REPOSITORY': 'owner/repo',
+                     'FORCE_DEPLOY': 'true',
+                 }, clear=True):
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(gate.main(), 0)
+                written = outputs(out.read_text(encoding='utf-8'))
+            self.assertEqual(written.get('deploy'), 'false',
+                             'force must not publish content whose rights are unknown')
+            self.assertEqual(written.get('preview'), 'false')
+            self.assertEqual(written.get('stable_tag', ''), '',
+                             'a held publish must not hand over a tag it was not authorised to stage')
+            self.assertIn('not copyright-cleared', buf.getvalue())
+
+    def test_cleared_rights_let_the_channel_decide_on_its_own(self) -> None:
+        """Positive control: with evidence in place the channel rules apply unchanged."""
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory) / 'out'
+            out.write_text('', encoding='utf-8')
+            registry = self._registry(directory, [
+                {'id': 'p1', 'copyright': {'copyrightStatus': 'cleared'}}])
+            with patch.object(gate, 'RIGHTS_REGISTRY', registry), \
+                 patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
+                 patch.object(gate, 'release_is_published', return_value=False), \
+                 patch.object(gate, 'deployed_commit', return_value='a' * 40), \
+                 patch.object(gate, 'preview_root_version', return_value='v1.0.0'), \
+                 patch.dict('os.environ', {
+                     'GITHUB_OUTPUT': str(out),
+                     'GITHUB_REPOSITORY': 'owner/repo',
+                 }, clear=True):
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(gate.main(), 0)
+                written = outputs(out.read_text(encoding='utf-8'))
+            self.assertEqual(written.get('preview'), 'true',
+                             'cleared rights must not be what holds the preview channel')
+            self.assertEqual(written.get('deploy'), 'false',
+                             'the root still belongs to the stable channel (DP-36)')

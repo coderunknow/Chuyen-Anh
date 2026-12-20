@@ -375,6 +375,46 @@ def resolve_repo() -> tuple[str, str]:
     return '', 'unavailable'
 
 
+#: C1 records redistribution rights per paper. The roadmap states that this gate blocks every
+#: artifact until rights evidence exists; this is where that statement becomes executable.
+RIGHTS_REGISTRY = ROOT / 'docs' / 'v1.1.0' / 'exam-provenance-registry.json'
+
+
+def distribution_rights_cleared(registry: pathlib.Path | None = None) -> tuple[bool, str]:
+    """Fail closed: only a registry that says *every* embedded paper is cleared opens distribution.
+
+    Returns ``(allowed, reason)`. Every non-``cleared`` value counts as not cleared, a missing or
+    unreadable registry counts as not cleared, and an empty record list counts as not cleared --
+    there is no path through here that publishes on the absence of evidence. Rights are not a
+    maintainer override either: ``FORCE_DEPLOY`` is a decision about *which build* goes out, not a
+    statement that somebody holds the copyright to 106 examination papers.
+    """
+    path = pathlib.Path(registry) if registry is not None else RIGHTS_REGISTRY
+    try:
+        payload = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as error:
+        return False, f'redistribution rights unreadable ({error}); held'
+    records = payload.get('records') if isinstance(payload, dict) else None
+    if not isinstance(records, list) or not records:
+        return False, 'redistribution rights registry holds no records; held'
+    # Built with an explicit loop rather than a comprehension: the projection has to run
+    # only on records that are actually objects, and a record that is a bare string is
+    # itself evidence the registry cannot be trusted, not a reason to raise out of a gate.
+    uncleared = []
+    for record in records:
+        if not isinstance(record, dict):
+            uncleared.append('<malformed record>')
+            continue
+        if ((record.get('copyright') or {}).get('copyrightStatus') != 'cleared'):
+            uncleared.append(record.get('id', '<no id>'))
+    if uncleared:
+        return False, (
+            f'{len(uncleared)} of {len(records)} embedded papers are not copyright-cleared '
+            '(redistribution rights unknown); held until rights evidence exists'
+        )
+    return True, f'{len(records)} of {len(records)} embedded papers copyright-cleared'
+
+
 def main() -> int:
     """Evaluate application release publication and stable-deploy authorization for GitHub Actions.
 
@@ -473,6 +513,21 @@ def main() -> int:
                 # Reported, not obeyed: promoting a newer stable to the root is its own authorized deploy.
                 reason += (f'; root stays the declared {stable_tag} although {newest} is published '
                            '(a stable cutover needs its own authorization)')
+    # Distribution rights, applied after every branch so no combination of force,
+    # stable_deploy_authorized or channel identity can route around it. Both outputs are
+    # held together: publishing the beta to /preview/ distributes the same embedded exam
+    # archive that publishing the root does, so a rights hold that only closed one channel
+    # would be a hold on the wrong thing. `stable_tag` is cleared with `preview` for the
+    # same reason a held publish clears it everywhere else -- an output must never carry a
+    # value the gate was not authorised to hand over.
+    rights_ok, rights_reason = distribution_rights_cleared()
+    if not rights_ok:
+        if preview:
+            preview = False
+            stable_tag = ''
+        if allowed:
+            allowed = False
+        reason = f'{reason}; {rights_reason}'
     print(f'app-release gate: deploy={str(allowed).lower()} ({reason})')
     if preview:
         print(f'app-release gate: preview=true (root stays {stable_tag}, this build {version} is published under /preview/)')
