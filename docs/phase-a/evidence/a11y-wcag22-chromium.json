@@ -1321,14 +1321,14 @@
     {
       "view": "settings",
       "viewport": 320,
-      "viewportHeight": 10545,
+      "viewportHeight": 10671,
       "scroll": 320,
       "client": 320
     },
     {
       "view": "search + speaker button",
       "viewport": 320,
-      "viewportHeight": 10593,
+      "viewportHeight": 10719,
       "speakerButtons": 6,
       "rawMinWidth": 34,
       "rawMinHeight": 34,
