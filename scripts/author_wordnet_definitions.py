@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C2: author simple English definitions for vocabulary senses from WordNet 3.0.
+"""C2: author simple English definitions for vocabulary senses from WordNet 3.1.
 
 Owner decisions
 --------------
@@ -16,9 +16,11 @@ Why WordNet and not invention
 -----------------------------
 CONTENT_QUALITY_PLAN section 11 rule 6 forbids invented glosses, and DP-32 forbids
 replacing Vietnamese glosses by invention. A definition written from nothing would be
-fabrication wearing an `editorial_estimate` label. WordNet 3.0 is an actual dictionary
-database with a permissive licence that permits redistribution provided the copyright
-notice and disclaimer travel with the copies; `docs/v11/WORDNET_NOTICE.md` carries them.
+fabrication wearing an `editorial_estimate` label. The WordNet database files (the
+`wordnet-db` package describes them as WordNet 3.1; that package ships the WordNet 3.0
+licence text) are an actual dictionary database with a permissive licence that permits
+redistribution provided the copyright notice and disclaimer travel with the copies;
+`docs/v1.1.0/WORDNET_NOTICE.md` carries them.
 
 Provenance is recorded per sense, never implied:
     definition         the WordNet gloss, verbatim
@@ -46,6 +48,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VOCABULARY = ROOT / "data" / "vocabulary.json"
+PROVENANCE = ROOT / "docs" / "v1.1.0" / "evidence" / "c2-definition-provenance.json"
+
+#: Identity of the database these definitions were read from. `wordnet-db` describes its files as
+#: WordNet 3.1 while shipping the WordNet 3.0 licence text, and both facts are recorded because the
+#: notice has to travel with copies and a reader must not have to guess which is which.
+WORDNET_PACKAGE = "wordnet-db"
+WORDNET_PACKAGE_VERSION = "3.1.14"
+WORDNET_DATABASE = "WordNet 3.1"
+WORDNET_LICENCE_TEXT = "WordNet Release 3.0"
 
 SOURCE = "wordnet"
 LOCATOR_RE = re.compile(r"^\d{8}$")
@@ -148,52 +159,125 @@ def sense_needs_definition(sense: dict) -> bool:
     return not str(sense.get("definition") or "").strip()
 
 
-def author(rows: list, table: dict) -> tuple[int, int, list[str]]:
-    """Return (senses defined this pass, records touched, notes about skipped work)."""
+def sense_identity_is_provable(row: dict, table: dict) -> tuple[tuple[str, str] | None, str]:
+    """The only case where WordNet establishes which sense a record means.
+
+    Returns ``(match, reason)``. ``match`` is the unique ``(offset, gloss)`` when sense
+    identity follows from the database itself, otherwise ``None`` with the reason it
+    could not be established.
+
+    Three conditions, all required:
+
+    1. the record carries **exactly one** sense -- a multi-sense record needs a mapping
+       between two independent orderings, which nothing here can supply;
+    2. the record's part of speech resolves to **exactly one** WordNet file -- a
+       composite like ``v/adj`` could be either, and falling back across all four files
+       is a guess;
+    3. that file holds **exactly one** synset for the lemma.
+
+    When all three hold there is a single candidate, so taking it is not a preference
+    for WordNet's frequency order -- there is nothing to prefer. The moment any condition
+    fails we would be choosing a sense on frequency alone, which is what made ``bank``
+    mean "sloping land" and ``sanction`` mean "formal approval" for a record glossed
+    "biện pháp trừng phạt". POS + lemma + frequency order do not establish sense
+    identity, so those definitions are removed rather than kept.
+    """
+    lemma = str(row.get("word") or "").strip().lower()
+    if not lemma:
+        return None, "empty headword"
+    senses = row.get("senses") or []
+    if len(senses) != 1:
+        return None, f"record has {len(senses)} senses (no safe mapping)"
+    files = pos_candidates(str(row.get("pos") or ""))
+    if len(files) != 1:
+        return None, f"part of speech {row.get('pos')!r} resolves to {len(files)} WordNet files"
+    entries = table.get(files[0], {}).get(lemma)
+    if not entries:
+        return None, "no WordNet lemma"
+    if len(entries) != 1:
+        return None, f"lemma has {len(entries)} synsets in {files[0]} (sense identity not proven)"
+    return entries[0], ""
+
+
+def author(rows: list, table: dict) -> tuple[int, int, int, list[str]]:
+    """Return (senses defined this pass, senses cleared this pass, records touched, notes).
+
+    Clearing is as much part of the job as writing: a definition authored under a weaker
+    rule stays wrong after the rule tightens, so ``--write`` removes every definition that
+    the current rule cannot prove rather than leaving it in place to be trusted later.
+    """
     defined = 0
+    cleared = 0
     touched = 0
     notes: list[str] = []
     for row in rows:
-        lemma = str(row.get("word") or "").strip().lower()
-        if not lemma:
-            continue
+        match, reason = sense_identity_is_provable(row, table)
         senses = row.get("senses") or []
-        if not senses:
-            continue
-        primary = senses[0]
-        if not sense_needs_definition(primary):
-            continue
 
-        match: tuple[str, str] | None = None
-        for filename in pos_candidates(str(row.get("pos") or "")):
-            entries = table.get(filename, {}).get(lemma)
-            if entries:
-                match = entries[0]  # WordNet's first listing is its most frequent sense
-                break
         if match is None:
-            notes.append(f"no WordNet lemma for {row.get('word')!r} ({row.get('pos')})")
+            for sense in senses:
+                if str(sense.get("definition") or "").strip():
+                    for field in ("definition", "definitionSource", "definitionLocator"):
+                        sense.pop(field, None)
+                    cleared += 1
+            if senses:
+                notes.append(
+                    f"{row.get('word')!r} ({row.get('pos')}): {reason}; definition left absent"
+                )
             continue
 
+        primary = senses[0]
         offset, gloss = match
         text = clean_gloss(gloss)
         if not text:
             continue
-        primary["definition"] = text
-        primary["definitionSource"] = SOURCE
-        primary["definitionLocator"] = offset
-        defined += 1
-        touched += 1
+        if sense_needs_definition(primary):
+            primary["definition"] = text
+            primary["definitionSource"] = SOURCE
+            primary["definitionLocator"] = offset
+            defined += 1
+            touched += 1
+        elif (
+            primary.get("definition") != text
+            or primary.get("definitionSource") != SOURCE
+            or str(primary.get("definitionLocator") or "") != offset
+        ):
+            # Present but not what the database says: correct it rather than keep a
+            # definition that no longer matches its own locator.
+            primary["definition"] = text
+            primary["definitionSource"] = SOURCE
+            primary["definitionLocator"] = offset
+            touched += 1
+            notes.append(f"{row.get('word')!r}: definition re-synchronised with {offset}")
+    return defined, cleared, touched, notes
 
-        # Multi-sense records are deliberately NOT guessed at. Mapping WordNet's second
-        # synset onto this record's second sense would be an assumption about two
-        # independent orderings, and an assumption here is exactly what DP-32 forbids.
-        for extra in senses[1:]:
-            if sense_needs_definition(extra):
-                notes.append(
-                    f"multi-sense record {row.get('word')!r}: sense "
-                    f"{extra.get('senseId')!r} left undefined (no safe mapping)"
-                )
-    return defined, touched, notes
+
+def definitions_digest(rows: list) -> tuple[str, int]:
+    """SHA-256 over every defined sense's (senseId, definition, locator).
+
+    One digest over the whole set, so a definition can be replaced with arbitrary text
+    while keeping `definitionSource` and an eight-digit locator and still change the
+    answer. The audit compares this against the value recorded here at authoring time;
+    without it, provenance checking would only ever be checking shape.
+    """
+    import hashlib
+
+    lines = []
+    for row in rows:
+        for sense in row.get("senses") or []:
+            definition = sense.get("definition")
+            if not isinstance(definition, str) or not definition.strip():
+                continue
+            lines.append(
+                "\0".join([
+                    str(sense.get("senseId") or ""),
+                    definition,
+                    str(sense.get("definitionLocator") or ""),
+                ])
+            )
+    lines.sort()
+    digest = hashlib.sha256(("\n".join(lines) + "\n").encode("utf-8")).hexdigest()
+    return digest, len(lines)
 
 
 def check(rows: list) -> list[str]:
@@ -214,13 +298,19 @@ def check(rows: list) -> list[str]:
                 continue
             with_definition += 1
             if not isinstance(definition, str) or not definition.strip():
-                errors.append(f"{word}: empty definition")
+                # A non-string definition is a named failure, not an exception: `{"definition": 42}`
+                # must come back through the error list, and every later comparison is guarded so
+                # it cannot raise before the list is returned.
+                errors.append(
+                    f"{word}: definition is {type(definition).__name__}, not a non-empty string"
+                )
+                continue
             if sense.get("definitionSource") != SOURCE:
                 errors.append(f"{word}: definition without definitionSource={SOURCE!r}")
             locator = str(sense.get("definitionLocator") or "")
             if not LOCATOR_RE.match(locator):
                 errors.append(f"{word}: definitionLocator {locator!r} is not an 8-digit synset offset")
-            if sense.get("definition", "").lower().strip() == str(word).lower().strip():
+            if definition.strip().lower() == str(word).lower().strip():
                 errors.append(f"{word}: definition repeats the headword")
     if with_definition == 0:
         errors.append("no sense carries a definition")
@@ -242,6 +332,24 @@ def main() -> int:
 
     if args.check:
         errors = check(rows)
+        # The digest is what makes provenance more than a shape check: a definition swapped for
+        # arbitrary text keeps its source and its eight-digit locator, so only a comparison against
+        # the value recorded at authoring time can notice.
+        digest, count = definitions_digest(rows)
+        if not PROVENANCE.exists():
+            errors.append(f"missing {PROVENANCE.relative_to(ROOT)} (run --write to record it)")
+        else:
+            recorded = json.loads(PROVENANCE.read_text(encoding="utf-8"))
+            if recorded.get("definitionsDigest") != digest:
+                errors.append(
+                    "definitions digest does not match the recorded one: a definition changed "
+                    "since it was authored (source and locator alone do not prove the text)"
+                )
+            if recorded.get("definitionCount") != count:
+                errors.append(
+                    f"definition count {count} does not match the recorded "
+                    f"{recorded.get('definitionCount')}"
+                )
         for error in errors[:40]:
             print(f"FAIL {error}", file=sys.stderr)
         print(f"author_wordnet_definitions: {'FAIL' if errors else 'ok'} ({len(errors)} problem(s))")
@@ -255,18 +363,50 @@ def main() -> int:
     dict_dir = Path(args.wordnet)
     table = build_lookup(dict_dir)
     before = sum(1 for r in rows for s in r.get("senses") or [] if s.get("definition"))
-    defined, touched, notes = author(rows, table)
+    defined, cleared, touched, notes = author(rows, table)
     VOCABULARY.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     after = sum(1 for r in rows for s in r.get("senses") or [] if s.get("definition"))
+    total = sum(len(r.get("senses") or []) for r in rows)
     print(f"records touched: {touched}; definitions written this pass: {defined}")
-    print(f"definitions total: {before} -> {after} of {sum(len(r.get('senses') or []) for r in rows)} senses")
-    multi = [n for n in notes if n.startswith("multi-sense")]
-    missing = [n for n in notes if n.startswith("no WordNet lemma")]
-    print(f"multi-sense senses deliberately left undefined: {len(multi)}")
-    print(f"headwords with no WordNet lemma: {len(missing)}")
-    for note in missing[:10]:
-        print(f"  {note}")
+    print(f"definitions cleared this pass: {cleared}")
+    print(f"definitions total: {before} -> {after} of {total} senses "
+          f"({100 * after / max(1, total):.1f}%)")
+    reasons: dict[str, int] = {}
+    for note in notes:
+        if "; definition left absent" not in note:
+            continue
+        reason = note.split(": ", 1)[-1].split("; definition left absent", 1)[0]
+        reasons[reason] = reasons.get(reason, 0) + 1
+    print("why a definition was not written or was cleared:")
+    for reason, count in sorted(reasons.items(), key=lambda kv: -kv[1]):
+        print(f"  {count:5d}  {reason}")
+    for note in notes[:10]:
+        print(f"  note: {note}")
+
+    digest, count = definitions_digest(rows)
+    PROVENANCE.parent.mkdir(parents=True, exist_ok=True)
+    PROVENANCE.write_text(json.dumps({
+        "schema": "c2-definition-provenance/1",
+        "generatedBy": "scripts/author_wordnet_definitions.py",
+        "source": SOURCE,
+        "wordnet": {
+            "package": WORDNET_PACKAGE,
+            "packageVersion": WORDNET_PACKAGE_VERSION,
+            "database": WORDNET_DATABASE,
+            "licenceText": WORDNET_LICENCE_TEXT,
+            "notice": "docs/v1.1.0/WORDNET_NOTICE.md",
+        },
+        "definitionCount": count,
+        "digestAlgorithm": "sha256",
+        "definitionsDigest": digest,
+        "senseIdentityRule": (
+            "author only when the record has exactly one sense, its part of speech resolves to "
+            "exactly one WordNet file, and that file holds exactly one synset for the lemma; "
+            "otherwise the definition is absent rather than chosen by frequency order"
+        ),
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"wrote {PROVENANCE.relative_to(ROOT)}: {count} definitions, digest {digest[:16]}...")
 
     errors = check(rows)
     for error in errors[:40]:

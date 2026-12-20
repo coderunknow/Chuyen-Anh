@@ -20,7 +20,7 @@ What this checks, and what it deliberately does not do:
 
   * Definition and usage-note coverage (answer 65 / DP-08), split in two because they
     are no longer in the same state. The definitions are in the payload, authored by
-    `scripts/author_wordnet_definitions.py` from WordNet 3.0 at the owner's direction
+    `scripts/author_wordnet_definitions.py` from the WordNet database at the owner's direction
     (2026-12-20) - each one verbatim from the database and bound to a synset offset, so
     this audit verifies provenance rather than trusting a label. What WordNet does not
     cover (phrases, idioms, phrasal verbs, compounds) stays BLOCKED with the
@@ -78,7 +78,7 @@ EVIDENCE_KINDS = frozenset(
 )
 
 #: Owner answer 65 asks for a simple definition and an advanced usage note on every
-#: sense. The definition half is authored (WordNet 3.0, per sense, with provenance);
+#: sense. The definition half is authored (WordNet database, per sense, with provenance);
 #: `usageNote` is still absent from every sense and is reported as such.
 DEFINITION_FIELDS = ("definition", "usageNote")
 
@@ -345,7 +345,8 @@ def build_report() -> dict:
             )[:40],
             "note": (
                 f"{senses['sensesWithDefinition']} definitions are present and every one is a "
-                "verbatim WordNet 3.0 gloss bound to an 8-digit synset offset through "
+                "verbatim WordNet gloss (database files wordnet-db 3.1.14 / WordNet 3.1) bound to an "
+                "8-digit synset offset through "
                 "`definitionSource`/`definitionLocator`; the licence notice that has to travel "
                 "with them is in docs/v1.1.0/WORDNET_NOTICE.md"
             ),
@@ -450,7 +451,7 @@ def build_report() -> dict:
         "limitations": [
             "The phonetic detector recognises IPA Extensions and transcription modifiers only; a substitute written in plain ASCII is not detectable by pattern and would need a human.",
             "ASCII-only glosses are listed, not classified: unmarked Vietnamese and untranslated English are indistinguishable by pattern.",
-            "This audit writes no definition and no usage note; the definitions in the payload were authored by scripts/author_wordnet_definitions.py from WordNet 3.0 and are verified here for provenance, not re-derived.",
+            "This audit writes no definition and no usage note; the definitions in the payload were authored by scripts/author_wordnet_definitions.py from the WordNet database (wordnet-db 3.1.14, WordNet 3.1 files, WordNet 3.0 licence text) and are verified here for provenance against the recorded digest, not re-derived.",
             "A WordNet gloss is a general-dictionary definition. It is not reviewed against this exam list, so D1b's coverage figure says nothing about whether a definition is the right one for a Vietnamese learner sitting these papers.",
             "The phrase bank is inventoried and checked for completeness, not improved.",
         ],

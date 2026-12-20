@@ -172,9 +172,9 @@ class ReportTests(unittest.TestCase):
         # missing synset locator instead of passing on the presence of the text.
         check = self.checks["D1a-definition-provenance"]
         self.assertEqual("PASS", check["status"])
-        self.assertEqual(8572, check["count"])
+        self.assertEqual(2461, check["count"])
         self.assertEqual([], check["findings"])
-        self.assertIn("WordNet 3.0", check["note"])
+        self.assertIn("WordNet 3.1", check["note"])
         self.assertIn("WORDNET_NOTICE.md", check["note"])
 
     def test_definition_coverage_is_blocked_on_what_wordnet_lacks(self) -> None:
@@ -183,18 +183,84 @@ class ReportTests(unittest.TestCase):
         # the rule that forbids filling the gap by invention.
         check = self.checks["D1b-definition-coverage"]
         self.assertEqual("BLOCKED", check["status"])
-        self.assertEqual(8572, check["count"])
+        self.assertEqual(2461, check["count"])
         # Findings are capped in the artifact, so the gap is asserted against the
         # report's own sense total rather than against the truncated list.
-        self.assertEqual(356, self.report["counts"]["senses"] - check["count"])
+        self.assertEqual(6467, self.report["counts"]["senses"] - check["count"])
         missing = audit.check_senses(audit.load_payload())["sensesMissingDefinition"]
-        self.assertEqual(356, len(missing))
+        self.assertEqual(6467, len(missing))
         self.assertTrue(all(item.get("senseId") for item in missing))
         self.assertTrue(all(item.get("word") for item in missing))
         self.assertIn("prerequisite", check)
         self.assertIn("forbid inventing", check["prerequisite"])
-        self.assertIn("356", check["prerequisite"])
+        self.assertIn("6467", check["prerequisite"])
         self.assertFalse(self.report["verdict"]["authoringComplete"])
+
+    def test_a_polysemous_headword_gets_no_definition_at_all(self) -> None:
+        # Regression controls for the three rows a review caught shipped with the wrong
+        # sense: `bank` glossed as sloping land, `charge` as an impetuous rush, `sanction`
+        # as formal approval for a record glossed "biện pháp trừng phạt". POS + lemma +
+        # WordNet's frequency order do not establish sense identity, so those records must
+        # carry no definition rather than a plausible-looking wrong one.
+        rows = audit.load_payload()
+        by_word = {r.get("word"): r for r in rows}
+        for word in ("bank", "charge", "sanction"):
+            for sense in by_word[word]["senses"]:
+                self.assertNotIn(
+                    "definition", sense,
+                    f"{word} ({sense.get('senseId')}) must not carry a definition: "
+                    "its sense identity is not provable from the database",
+                )
+        # The rule, not just the three examples: what survives is 2,461 definitions, and
+        # every one of them sits on a record with exactly one sense.
+        defined_records = [r for r in rows
+                           if any(s.get("definition") for s in r.get("senses") or [])]
+        self.assertEqual(2461, sum(len(r["senses"]) for r in defined_records))
+        for record in defined_records:
+            self.assertEqual(1, len(record["senses"]),
+                             f"{record.get('word')} has a definition but "
+                             f"{len(record['senses'])} senses; sense identity is not provable")
+
+    def test_a_definition_cannot_be_swapped_while_keeping_its_source_and_locator(self) -> None:
+        # The provenance check used to accept any digit-only locator and never compared the
+        # text, so replacing a definition with invented prose while leaving `definitionSource`
+        # and `definitionLocator` alone passed as verified. The recorded digest is what makes
+        # that fail.
+        import pathlib
+        import sys
+        root = pathlib.Path(__file__).resolve().parent.parent
+        sys.path.insert(0, str(root / "scripts"))
+        import author_wordnet_definitions as authoring
+
+        original = json.loads((root / "data/vocabulary.json").read_text(encoding="utf-8"))
+        mutated = json.loads(json.dumps(original))
+        swapped = None
+        for entry in mutated:
+            for sense in entry.get("senses") or []:
+                if sense.get("definition"):
+                    swapped = (sense["definitionSource"], sense["definitionLocator"])
+                    sense["definition"] = "a definition of my own invention"
+                    break
+            if swapped:
+                break
+        self.assertIsNotNone(swapped, "the payload must contain a definition to mutate")
+
+        clean_digest, clean_count = authoring.definitions_digest(original)
+        mutated_digest, mutated_count = authoring.definitions_digest(mutated)
+        self.assertNotEqual(clean_digest, mutated_digest,
+                            "swapping a definition must change the recorded digest")
+        self.assertEqual(clean_count, mutated_count,
+                         "the count alone cannot detect a swapped definition")
+        # Source and locator are untouched by the mutation, so shape checks still pass --
+        # which is exactly why only the digest can catch it.
+        self.assertEqual(swapped[0], "wordnet")
+        self.assertRegex(swapped[1], r"^\d{8}$")
+
+        recorded = json.loads(
+            (root / "docs/v1.1.0/evidence/c2-definition-provenance.json").read_text("utf-8"))
+        self.assertEqual(clean_digest, recorded["definitionsDigest"],
+                         "the committed digest must match the committed payload")
+        self.assertEqual(clean_count, recorded["definitionCount"])
 
     def test_usage_note_stays_blocked_and_names_the_missing_material(self) -> None:
         # The payload genuinely cannot support a usage note: this is the measured

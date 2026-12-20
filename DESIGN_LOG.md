@@ -4553,3 +4553,70 @@ or install acceptance either. The roadmap's D0 line still says "TWA package buil
 locally"; this round did not reproduce that and does not assert it is false, because a
 local toolchain that has changed since is not evidence about an earlier run. It is
 recorded as *not reproduced on 2026-12-20*.
+
+## 2026-12-20 (correction) — the WordNet version, and 6,111 definitions that were the wrong sense
+
+Two findings from review of this PR, both correct, both about work committed earlier today.
+
+**1. Version.** The package is `wordnet-db@3.1.14`, whose `package.json` description and
+README both say **WordNet 3.1** database files; the licence text that same package ships
+is headed **WordNet Release 3.0**. I had read the licence and written "WordNet 3.0"
+throughout, which is true of the licence and false of the data. Both facts are now
+recorded wherever either matters, and `docs/v1.1.0/evidence/c2-definition-provenance.json`
+pins the machine-readable identity. Corrected in the scripts, the notice, the roadmap, the
+decision log and the changelog; the earlier entries in *this* log stay as written, because
+the log is append-only and this paragraph is the correction.
+
+**2. Sense identity — the substantive one.** `author()` took `entries[0]`, WordNet's most
+frequent synset for the lemma, and wrote it as *the* definition. Review produced three
+counter-examples from the committed payload:
+
+| record | Vietnamese gloss | definition that shipped |
+|---|---|---|
+| `bank` (7900-s1, label `(money)`) | ngân hàng | "sloping land (especially the slope beside a body of water)" |
+| `charge` (2076-s1) | phí, khoản tính tiền | "an impetuous rush toward someone or something" |
+| `sanction` (2101-s1) | biện pháp trừng phạt | "formal and explicit approval" |
+
+The last one reverses the intended polarity. POS + lemma + frequency order do not
+establish which sense a record means, and this is the same class of error I refused to
+make for multi-sense records — I just did not notice that a *single*-sense record still
+faces it whenever the lemma is polysemous.
+
+**The rule now:** author only when (a) the record has exactly one sense, (b) its part of
+speech resolves to exactly one WordNet file (so `v/adj` and the four-file fallback are
+out), and (c) that file holds exactly one synset for the lemma. When all three hold there
+is a single candidate, so taking it is not a preference for frequency order — there is
+nothing to prefer. Anything else has its definition **removed**, not left in place.
+
+**Measured:** 8,572 → **2,461 definitions (27.6% of 8,928)**; **6,111 cleared**. Reasons,
+reported by the tool rather than by hand: 1,125 lemmas with 2 noun synsets, 780 with 3,
+547 with 2 adjective synsets, and so on down; 172 headwords with no WordNet lemma; 74
+two-sense records; 51 `pron` and 43 `number` records whose part of speech resolves to all
+four files. `bank`, `charge` and `sanction` are now undefined, and
+`tests/test_gloss_phrase_audit.py` asserts that for all three **and** asserts that every
+definition that survives sits on a one-sense record.
+
+**The gap this creates is named, not hidden.** Going forward the prerequisite for the
+remaining 6,467 is a **curated per-sense synset mapping**, which nothing in this
+repository provides and which may not be invented. Coverage fell from a number that was
+wrong to a number that is true; D1b stays BLOCKED either way.
+
+**Provenance became checkable rather than shape-only.** The audit used to accept any
+eight-digit locator, so a definition could be replaced with invented text while keeping
+`definitionSource` and `definitionLocator` and still read as verified. There is now a
+SHA-256 over every `(senseId, definition, locator)` triple, recorded at authoring time in
+`docs/v1.1.0/evidence/c2-definition-provenance.json`; `--check` recomputes it. Negative
+control run and asserted in the test suite: swap one definition, keep source and locator,
+`--check` exits 1.
+
+**Also fixed in the same pass:** `docs/v11/WORDNET_NOTICE.md` → `docs/v1.1.0/...` in the
+authoring docstring; `.lower()` called on a definition already found to be non-string (a
+malformed `{"definition": 42}` raised `AttributeError` instead of returning the named
+failure list — now guarded, with the repeat-headword comparison inside the `str` branch);
+the notice embedded in `index.html` itself so it travels with the file that actually
+carries the definitions (`PAGES_FILES` copies only `index.html`, `manifest.webmanifest`,
+`service-worker.js` and the icon, so a separate notice file was never distributed); and
+`ci-paths` extended to `scripts/sec01_invariants.mjs`,
+`scripts/author_wordnet_definitions.py`, `scripts/audit_gloss_phrase.py` and
+`docs/v1.1.0/WORDNET_NOTICE.md`, none of which previously triggered the checks that read
+them.

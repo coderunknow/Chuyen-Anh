@@ -1051,220 +1051,220 @@
       "status": "REVIEW"
     },
     {
-      "count": 8572,
+      "count": 2461,
       "findings": [],
       "id": "D1a-definition-provenance",
-      "note": "8572 definitions are present and every one is a verbatim WordNet 3.0 gloss bound to an 8-digit synset offset through `definitionSource`/`definitionLocator`; the licence notice that has to travel with them is in docs/v1.1.0/WORDNET_NOTICE.md",
+      "note": "2461 definitions are present and every one is a verbatim WordNet gloss (database files wordnet-db 3.1.14 / WordNet 3.1) bound to an 8-digit synset offset through `definitionSource`/`definitionLocator`; the licence notice that has to travel with them is in docs/v1.1.0/WORDNET_NOTICE.md",
       "requirement": "every definition in the payload names its source and its synset locator (DP-08; CONTENT_QUALITY_PLAN §11 rule 6)",
       "status": "PASS"
     },
     {
-      "count": 8572,
+      "count": 2461,
       "findings": [
         {
-          "pos": "v/adj",
-          "senseId": "65-s2",
-          "word": "Precipitate"
-        },
-        {
-          "pos": "v/adj",
-          "senseId": "79-s2",
-          "word": "Malign"
-        },
-        {
-          "pos": "v/n",
-          "senseId": "93-s2",
-          "word": "Advocate"
-        },
-        {
-          "pos": "adj/v",
-          "senseId": "98-s2",
-          "word": "Articulate"
-        },
-        {
-          "pos": "n/v",
-          "senseId": "139-s2",
-          "word": "Disdain"
-        },
-        {
-          "pos": "n/v",
-          "senseId": "141-s2",
-          "word": "Dissent"
-        },
-        {
-          "pos": "v/adj",
-          "senseId": "187-s2",
-          "word": "Manifest"
-        },
-        {
-          "pos": "n/v",
-          "senseId": "196-s2",
-          "word": "Acclaim"
-        },
-        {
-          "pos": "adj/n",
-          "senseId": "199-s2",
-          "word": "Adept"
-        },
-        {
-          "pos": "adj/n",
-          "senseId": "219-s2",
-          "word": "Ascetic"
-        },
-        {
-          "pos": "v/n",
-          "senseId": "223-s2",
-          "word": "Atrophy"
-        },
-        {
-          "pos": "n/v",
-          "senseId": "236-s2",
-          "word": "Breach"
-        },
-        {
-          "pos": "n/v",
-          "senseId": "263-s2",
-          "word": "Conjecture"
-        },
-        {
-          "pos": "v/n",
-          "senseId": "272-s2",
-          "word": "Correlate"
-        },
-        {
-          "pos": "adj/n",
-          "senseId": "274-s2",
-          "word": "Cosmopolitan"
-        },
-        {
-          "pos": "adj/n/v",
-          "senseId": "275-s2",
-          "word": "Counterfeit"
-        },
-        {
-          "pos": "adj/n/v",
-          "senseId": "275-s3",
-          "word": "Counterfeit"
-        },
-        {
-          "pos": "adj/n",
-          "senseId": "276-s2",
-          "word": "Covert"
-        },
-        {
-          "pos": "adj/n",
-          "senseId": "300-s2",
-          "word": "Aesthetic"
-        },
-        {
-          "pos": "n/v",
-          "senseId": "301-s2",
-          "word": "Affront"
-        },
-        {
-          "pos": "v/n",
-          "senseId": "308-s2",
-          "word": "Allure"
+          "pos": "n",
+          "senseId": "1-s1",
+          "word": "Adversity"
         },
         {
           "pos": "adj",
-          "senseId": "314-s1",
-          "word": "Amoral"
+          "senseId": "2-s1",
+          "word": "Meticulous"
         },
         {
-          "pos": "n/adj",
-          "senseId": "323-s2",
-          "word": "Antecedent"
+          "pos": "n",
+          "senseId": "3-s1",
+          "word": "Ambiguity"
         },
         {
-          "pos": "n/v",
-          "senseId": "332-s2",
-          "word": "Array"
+          "pos": "v",
+          "senseId": "4-s1",
+          "word": "Deteriorate"
         },
         {
-          "pos": "v/n",
-          "senseId": "337-s2",
-          "word": "Assay"
+          "pos": "v",
+          "senseId": "5-s1",
+          "word": "Exacerbate"
         },
         {
-          "pos": "adj/n",
-          "senseId": "349-s2",
-          "word": "Salient"
+          "pos": "n",
+          "senseId": "6-s1",
+          "word": "Discrepancy"
         },
         {
-          "pos": "v/n",
-          "senseId": "370-s2",
-          "word": "Wane"
+          "pos": "n",
+          "senseId": "7-s1",
+          "word": "Constraint"
         },
         {
-          "pos": "v/n",
-          "senseId": "375-s2",
-          "word": "Lament"
+          "pos": "v",
+          "senseId": "8-s1",
+          "word": "Scrutinize"
         },
         {
-          "pos": "v/n",
-          "senseId": "384-s2",
-          "word": "Yield"
+          "pos": "adj",
+          "senseId": "11-s1",
+          "word": "Plausible"
         },
         {
-          "pos": "v/n",
-          "senseId": "385-s2",
-          "word": "Nurture"
+          "pos": "adj",
+          "senseId": "12-s1",
+          "word": "Conspicuous"
         },
         {
-          "pos": "v/n",
-          "senseId": "409-s2",
-          "word": "Warp"
+          "pos": "v",
+          "senseId": "13-s1",
+          "word": "Relinquish"
         },
         {
-          "pos": "v/n",
-          "senseId": "413-s2",
-          "word": "Trigger"
+          "pos": "adj",
+          "senseId": "14-s1",
+          "word": "Disparate"
         },
         {
-          "pos": "v/n",
-          "senseId": "427-s2",
-          "word": "Attribute"
+          "pos": "adj",
+          "senseId": "15-s1",
+          "word": "Indispensable"
         },
         {
-          "pos": "v/adj",
-          "senseId": "432-s2",
-          "word": "Elaborate"
+          "pos": "v",
+          "senseId": "18-s1",
+          "word": "Alleviate"
         },
         {
-          "pos": "phrase",
-          "senseId": "448-s1",
-          "word": "Menial task"
+          "pos": "adj",
+          "senseId": "19-s1",
+          "word": "Audacious"
         },
         {
-          "pos": "phrase",
-          "senseId": "449-s1",
-          "word": "Odd job"
+          "pos": "adj",
+          "senseId": "20-s1",
+          "word": "Benevolent"
         },
         {
-          "pos": "adj/n",
-          "senseId": "451-s2",
-          "word": "Derivative"
+          "pos": "n",
+          "senseId": "21-s1",
+          "word": "Coercion"
         },
         {
-          "pos": "idiom",
-          "senseId": "454-s1",
-          "word": "A bit of a stretch"
+          "pos": "adj",
+          "senseId": "22-s1",
+          "word": "Comprehensive"
         },
         {
-          "pos": "idiom",
-          "senseId": "455-s1",
-          "word": "Agree to disagree"
+          "pos": "n",
+          "senseId": "24-s1",
+          "word": "Contingency"
         },
         {
-          "pos": "grammar",
-          "senseId": "456-s1",
-          "word": "Subjunctive structure"
+          "pos": "adj",
+          "senseId": "26-s1",
+          "word": "Diligent"
+        },
+        {
+          "pos": "adj",
+          "senseId": "28-s1",
+          "word": "Elusive"
+        },
+        {
+          "pos": "v",
+          "senseId": "29-s1",
+          "word": "Endorse"
+        },
+        {
+          "pos": "v",
+          "senseId": "31-s1",
+          "word": "Eradicate"
+        },
+        {
+          "pos": "adj",
+          "senseId": "32-s1",
+          "word": "Exemplary"
+        },
+        {
+          "pos": "adj",
+          "senseId": "34-s1",
+          "word": "Formidable"
+        },
+        {
+          "pos": "v",
+          "senseId": "35-s1",
+          "word": "Impede"
+        },
+        {
+          "pos": "adj",
+          "senseId": "36-s1",
+          "word": "Imperative"
+        },
+        {
+          "pos": "adj",
+          "senseId": "38-s1",
+          "word": "Inevitable"
+        },
+        {
+          "pos": "adj",
+          "senseId": "39-s1",
+          "word": "Inherent"
+        },
+        {
+          "pos": "adj",
+          "senseId": "40-s1",
+          "word": "Lucid"
+        },
+        {
+          "pos": "v",
+          "senseId": "41-s1",
+          "word": "Mitigate"
+        },
+        {
+          "pos": "adj",
+          "senseId": "44-s1",
+          "word": "Ostentatious"
+        },
+        {
+          "pos": "adj",
+          "senseId": "46-s1",
+          "word": "Pertinent"
+        },
+        {
+          "pos": "adj",
+          "senseId": "47-s1",
+          "word": "Pragmatic"
+        },
+        {
+          "pos": "adj",
+          "senseId": "49-s1",
+          "word": "Reluctant"
+        },
+        {
+          "pos": "adj",
+          "senseId": "50-s1",
+          "word": "Substantial"
+        },
+        {
+          "pos": "adj",
+          "senseId": "51-s1",
+          "word": "Subtle"
+        },
+        {
+          "pos": "v",
+          "senseId": "52-s1",
+          "word": "Surmount"
+        },
+        {
+          "pos": "adj",
+          "senseId": "55-s1",
+          "word": "Vulnerable"
+        },
+        {
+          "pos": "adj",
+          "senseId": "56-s1",
+          "word": "Apprehensive"
         }
       ],
       "id": "D1b-definition-coverage",
-      "note": "8572 of 8928 senses carry a source-backed definition; 356 do not, and they are not random - WordNet has no lemma for the phrases, idioms, phrasal verbs and multi-word items the payload also contains",
-      "prerequisite": "an editorial authoring pass over the 356 senses WordNet does not cover; DP-08 defines the field, DP-32 and CONTENT_QUALITY_PLAN §11 rule 6 forbid inventing them",
+      "note": "2461 of 8928 senses carry a source-backed definition; 6467 do not, and they are not random - WordNet has no lemma for the phrases, idioms, phrasal verbs and multi-word items the payload also contains",
+      "prerequisite": "an editorial authoring pass over the 6467 senses WordNet does not cover; DP-08 defines the field, DP-32 and CONTENT_QUALITY_PLAN §11 rule 6 forbid inventing them",
       "requirement": "each sense carries a simple English definition (answer 65 / DP-08)",
       "status": "BLOCKED"
     },
@@ -1303,7 +1303,7 @@
   "limitations": [
     "The phonetic detector recognises IPA Extensions and transcription modifiers only; a substitute written in plain ASCII is not detectable by pattern and would need a human.",
     "ASCII-only glosses are listed, not classified: unmarked Vietnamese and untranslated English are indistinguishable by pattern.",
-    "This audit writes no definition and no usage note; the definitions in the payload were authored by scripts/author_wordnet_definitions.py from WordNet 3.0 and are verified here for provenance, not re-derived.",
+    "This audit writes no definition and no usage note; the definitions in the payload were authored by scripts/author_wordnet_definitions.py from the WordNet database (wordnet-db 3.1.14, WordNet 3.1 files, WordNet 3.0 licence text) and are verified here for provenance against the recorded digest, not re-derived.",
     "A WordNet gloss is a general-dictionary definition. It is not reviewed against this exam list, so D1b's coverage figure says nothing about whether a definition is the right one for a Vietnamese learner sitting these papers.",
     "The phrase bank is inventoried and checked for completeness, not improved."
   ],
@@ -1328,7 +1328,7 @@
   "verdict": {
     "auditPassed": true,
     "authoringComplete": false,
-    "reason": "Every check this audit can decide without inventing content has passed. Definitions are in the payload with WordNet provenance at 8572 of 8928 senses; the senses WordNet does not cover and every usage note are still blocked on an authoring pass, so C2 is not complete.",
+    "reason": "Every check this audit can decide without inventing content has passed. Definitions are in the payload with WordNet provenance at 2461 of 8928 senses; the senses WordNet does not cover and every usage note are still blocked on an authoring pass, so C2 is not complete.",
     "state": "AUDIT_COMPLETE_AUTHORING_BLOCKED"
   }
 }

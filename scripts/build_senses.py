@@ -8,7 +8,7 @@ runtime falls back to the headword-level `level:*` tag). Entry IDs, words,
 meanings, tags, sources and every other field are never touched here.
 
 One thing is carried instead of derived: `definition`, `definitionSource` and
-`definitionLocator` are authored (WordNet 3.0, owner decision 2026-12-20,
+`definitionLocator` are authored (WordNet database, owner decision 2026-12-20,
 `scripts/author_wordnet_definitions.py`), so they are matched onto the rebuilt
 senses by `senseId`. Re-running this script must not silently delete them, and it
 must not pass while carrying a definition that has no source or no locator — that

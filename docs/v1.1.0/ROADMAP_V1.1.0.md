@@ -408,6 +408,32 @@ Goal: reliable exam practice across the approved exam systems, with honest prove
   review, 2 blocked**. `entrySenses()` restores the three fields, so the shipped document
   carries no field the runtime would silently drop; **no view renders a definition yet —
   that is C3**. C2 remains PARTIAL.
+
+  **Superseded 2026-12-20 (later), after review: the coverage figure above was wrong in
+  the way that matters, and it is corrected here rather than edited away.** Choosing
+  `entries[0]` — WordNet's most frequent synset for the lemma — is a guess about sense
+  identity, and the committed payload proved the guess wrong: `bank` (label `(money)`,
+  *ngân hàng*) was glossed "sloping land (especially the slope beside a body of water)",
+  `charge` (*phí, khoản tính tiền*) "an impetuous rush toward someone or something", and
+  `sanction` (*biện pháp trừng phạt*) "formal and explicit approval" — the last one
+  reversing the intended polarity. POS + lemma + frequency order do not establish which
+  sense a record means, so **6,111 definitions were removed** and the rule is now:
+  author only when the record has **exactly one sense**, its part of speech resolves to
+  **exactly one WordNet file**, and that file holds **exactly one synset** for the lemma.
+  Under that rule WordNet itself establishes the identity, so taking the single candidate
+  is not a preference. **2,461 of 8,928 senses (27.6%)** carry a definition; **6,467 do
+  not**, and they are reported blocked with the prerequisite named (a curated per-sense
+  synset mapping) rather than filled. `usageNote` is still 0 of 8,928.
+  `docs/v1.1.0/evidence/c2-definition-provenance.json` records the database identity
+  (`wordnet-db` 3.1.14, **WordNet 3.1** files, **WordNet 3.0** licence text — the package
+  says 3.1, its licence file says 3.0, and both are recorded) plus a SHA-256 over every
+  `(senseId, definition, locator)` triple, so a definition swapped for invented text while
+  keeping its source and locator now **fails `--check`** (negative control:
+  `tests/test_gloss_phrase_audit.py`). The notice is embedded as an HTML comment in
+  `index.html` directly above `#vocabulary-data`, because that is the copy that is
+  distributed. `index.html` 14,926,337 → **14,090,081 bytes**. Audit: **8 pass, 0 fail,
+  3 review, 2 blocked** (D1a PASS 2,461 · D1b BLOCKED 2,461 · D1c BLOCKED 0).
+  C2 remains **PARTIAL**.
 - **C3 Listening and explanations.** Play audio only where redistribution is permitted; transcript fallback labelled as a substitute. Explanations are either source-backed or editorial; the two are labelled, and unverified AI text is never presented as an official answer.
 - **C4 Exam Engine core.** One engine; declarative profiles (sections, question types, timer policy, scoring policy, exemption rules, provenance requirements). The existing `gradeExamQuestion` path for Chuyên Anh is protected and not rewritten; new profiles sit beside it (answer 59; DP-16). Depends on C1.
 

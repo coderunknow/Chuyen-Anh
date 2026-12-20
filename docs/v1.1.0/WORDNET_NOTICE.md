@@ -1,7 +1,7 @@
 # WordNet notice
 
 The simple English definitions in the vocabulary payload (`definition` on a sense) are
-**verbatim glosses from WordNet 3.0**, chosen as the source by the owner on 2026-12-20
+**verbatim glosses from the WordNet database**, chosen as the source by the owner on 2026-12-20
 after the payload was measured and found to contain no English prose at all: `meaning` is
 Vietnamese in 8,737 of 8,852 records, the `data/vocab-seed/*.tsv` seeds gloss in
 Vietnamese too, and the record-level fields that could have supported an editorial note
@@ -18,6 +18,30 @@ The database files were read from the npm package
 [`wordnet-db`](https://www.npmjs.com/package/wordnet-db) (`3.1.14`), which packages the
 WordNet 3.1 distribution of the database files; the licence text that package ships, and
 which governs this use, is the WordNet 3.0 licence reproduced verbatim below.
+
+**Which database, precisely.** The files were read from the npm package `wordnet-db`
+(`3.1.14`), whose own description and README say the package contains the **WordNet 3.1**
+database files, while the licence text that package ships — reproduced below — is headed
+*WordNet Release 3.0*. Both facts are recorded because the notice obligation attaches to
+the licence text and a reader must not have to guess which version is meant. The exact
+identity is machine-checked in
+`docs/v1.1.0/evidence/c2-definition-provenance.json`.
+
+**Sense identity is proven, not assumed.** A definition is written only when the record
+carries exactly one sense, its part of speech resolves to exactly one WordNet file, and
+that file holds exactly one synset for the lemma. Under that rule WordNet itself
+establishes which sense is meant, so taking the single candidate is not a preference for
+frequency order. Where any condition fails the definition is **absent**, because POS +
+lemma + frequency order do not establish sense identity: an earlier pass that did rely on
+it glossed `bank` as "sloping land", `charge` as "an impetuous rush" and `sanction` as
+"formal approval" for a record whose Vietnamese gloss is *biện pháp trừng phạt*. Those
+were removed. **2,461 of 8,928 senses (27.6%)** carry a definition; the other 6,467 are
+reported as blocked rather than filled.
+
+**The notice travels inside the file that carries the definitions.** `index.html` embeds
+this notice as an HTML comment immediately above `#vocabulary-data`, because `index.html`
+is the copy that is distributed — to the site root, to `/preview/` and into a learner's
+cache — and a separate notice file is not copied with it.
 
 Every sense that carries a definition also carries:
 

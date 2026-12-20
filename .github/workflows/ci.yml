@@ -18,6 +18,15 @@ on:
       - "scripts/evidence_manifest.py"
       - "docs/evidence/**"
       - "scripts/sec01_interpolations.mjs"
+      # The classifier the interpolations scanner leans on: it decides what counts as a trusted
+      # interpolation, so a change to it must re-run the same gates as the scanner itself.
+      - "scripts/sec01_invariants.mjs"
+      # C2's authoring and audit scripts read WordNet and write data/vocabulary.json, and the
+      # notice they depend on travels with the shipped definitions; a change to any of them must
+      # re-run the payload, provenance and build checks rather than waiting for a data commit.
+      - "scripts/author_wordnet_definitions.py"
+      - "scripts/audit_gloss_phrase.py"
+      - "docs/v1.1.0/WORDNET_NOTICE.md"
       - "tests/evidence_manifest_controls.py"
       - "scripts/validate_module_graph.py"
       - "scripts/check_app_modules.mjs"

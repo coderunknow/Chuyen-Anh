@@ -37,10 +37,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "requiring attention or action",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00715884"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -76,10 +73,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "bring about abruptly",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01647881"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "65-s2",
@@ -138,10 +132,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "speak unfavorably about",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00849849"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "79-s2",
@@ -200,10 +191,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "push for something",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00876672"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "93-s2",
@@ -262,10 +250,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "expressing yourself easily or characterized by clear expressive language",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00151470"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "98-s2",
@@ -334,10 +319,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "lack of respect accompanied by a feeling of intense dislike",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07518219"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "139-s2",
@@ -401,10 +383,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "(law) the difference of one judge's opinion from that of the majority",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07223965"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "141-s2",
@@ -463,10 +442,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "provide evidence for; stand as proof of; show by one's behavior, attitude, or external attributes; \"His high fever attested to his illness\"; \"The buildings in Rome manifest a high level of architectural sophistication\"; \"This decision demonstrates his sense of fairness\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00822637"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "187-s2",
@@ -530,10 +506,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "enthusiastic approval",
-          "definitionSource": "wordnet",
-          "definitionLocator": "06704429"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "196-s2",
@@ -592,10 +565,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "having or showing knowledge and skill and aptitude",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02234002"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "199-s2",
@@ -654,10 +624,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "pertaining to or characteristic of an ascetic or the practice of rigorous self-discipline",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02654828"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "219-s2",
@@ -716,10 +683,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "undergo atrophy",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00093733"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "223-s2",
@@ -778,10 +742,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a failure to perform some promised act or obligation",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00069721"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "236-s2",
@@ -841,10 +802,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a hypothesis that has been formed by speculating or conjecturing (usually with little hard evidence)",
-          "definitionSource": "wordnet",
-          "definitionLocator": "05900390"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "263-s2",
@@ -913,10 +871,7 @@
             }
           ],
           "rationale": "published references disagree (octanove=C2, oxford=C1); resolved to C2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "to bear a reciprocal or mutual relation",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02665057"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "272-s2",
@@ -975,10 +930,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "growing or occurring in many parts of the world",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01110307"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "274-s2",
@@ -1037,10 +989,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "not genuine; imitating something superior; \"counterfeit emotion\"; \"counterfeit money\"; \"counterfeit works of art\"; \"a counterfeit prince\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01120122"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "275-s2",
@@ -1122,10 +1071,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "secret or hidden; not openly practiced or engaged in or shown or avowed; \"covert actions by the CIA\"; \"covert funding for the rebels\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01710108"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "276-s2",
@@ -1189,10 +1135,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "relating to or dealing with the subject of aesthetics",
-          "definitionSource": "wordnet",
-          "definitionLocator": "03002795"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "300-s2",
@@ -1256,10 +1199,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a deliberately offensive act or something producing the effect of deliberate disrespect",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01227516"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "301-s2",
@@ -1318,10 +1258,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "dispose or incline or entice to",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00795447"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "308-s2",
@@ -1380,10 +1317,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "someone from whom you are descended (but usually more remote than a grandparent)",
-          "definitionSource": "wordnet",
-          "definitionLocator": "09811996"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "323-s2",
@@ -1442,10 +1376,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "an orderly arrangement",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07955622"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "332-s2",
@@ -1509,10 +1440,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "analyze (chemical substances)",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00696740"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "337-s2",
@@ -1571,10 +1499,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "having a quality that thrusts itself into attention",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00583156"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "349-s2",
@@ -1633,10 +1558,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "grow smaller",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00432779"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "370-s2",
@@ -1700,10 +1622,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "express grief verbally",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01806201"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "375-s2",
@@ -1777,10 +1696,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B2, oxford=C1); resolved to B2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "be the cause or source of",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02344167"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "384-s2",
@@ -1839,10 +1755,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "help develop, help grow",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00910304"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "385-s2",
@@ -1902,10 +1815,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "make a pillaging or destructive raid on (a place), as in wartimes",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00389754"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -1941,10 +1851,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "make false by mutilation or addition; as of a message or story",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00837582"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "409-s2",
@@ -2003,10 +1910,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "put in motion or move to act",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01647199"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "413-s2",
@@ -2085,10 +1989,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B2, oxford=C1); resolved to B2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "attribute or credit to",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00728262"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "427-s2",
@@ -2157,10 +2058,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "add details, as to an account or idea; clarify the meaning of and discourse in a learned way, usually in writing; \"She elaborated on the main ideas in her dissertation\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00957633"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "432-s2",
@@ -2224,10 +2122,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "resulting from or employing derivation",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00702031"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "451-s2",
@@ -2286,10 +2181,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "serving or tending to repel",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01809556"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "491-s2",
@@ -2348,10 +2240,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "shake with fast, tremulous movements",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01893122"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "541-s2",
@@ -2415,10 +2304,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "move along rapidly and lightly; skim or dart; \"The hummingbird flitted among the branches\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01903884"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "542-s2",
@@ -2492,10 +2378,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B2, octanove=C2, oxford=C1); resolved to B2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a sudden forceful flow",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07454840"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "546-s2",
@@ -2574,10 +2457,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A2, oxford=B1); resolved to A2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a brief statement that presents the main points in a concise form",
-          "definitionSource": "wordnet",
-          "definitionLocator": "06478678"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "548-s2",
@@ -2641,10 +2521,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "be greater in significance than",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02750155"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "550-s2",
@@ -2703,10 +2580,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "opposed to political or social liberalism or reform",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02037940"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "559-s2",
@@ -2770,10 +2644,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "remove, usually with some force or effort; also used in an abstract sense; \"pull weeds\"; \"extract a bad tooth\"; \"take out a splinter\"; \"extract information from the telegram\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01353852"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "595-s2",
@@ -2847,10 +2718,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "keep or maintain in unaltered condition; cause to remain or last; \"preserve the peace in the family\"; \"continue the family tradition\"; \"Carry on the old traditions\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02685709"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "599-s2",
@@ -2919,10 +2787,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "direct the course of; manage or control; \"You cannot conduct business like this\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02450374"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "621-s2",
@@ -3001,10 +2866,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=C1); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "of high or superior quality or performance",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02349336"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "627-s2",
@@ -3078,10 +2940,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "bring to an end; settle conclusively; \"The case was decided\"; \"The judge decided the case in favor of the plaintiff\"; \"The father adjudicated when the sons were quarreling over their inheritance\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00700621"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "656-s2",
@@ -3155,10 +3014,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=A2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "one of a number of things from which only one can be chosen",
-          "definitionSource": "wordnet",
-          "definitionLocator": "05798949"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "666-s2",
@@ -3227,10 +3083,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "complicated in structure; consisting of interconnected parts; \"a complex set of variations based on a simple folk melody\"; \"a complex mass of diverse laws and customs\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02183738"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "677-s2",
@@ -3294,10 +3147,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "capable of being perceived by the senses; not abstract or imaginary; \"concrete objects such as trees\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00013179"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "678-s2",
@@ -3366,10 +3216,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "characteristic of the present",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01540189"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "680-s2",
@@ -3434,10 +3281,7 @@
             }
           ],
           "rationale": "two or more independent published references agree on this level",
-          "needsIndependentValidation": false,
-          "definition": "carefully thought out in advance",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01340892"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -3478,10 +3322,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "occurring at the beginning",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01015570"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "699-s2",
@@ -3545,10 +3386,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "undistorted by emotion or personal bias; based on observable phenomena; \"an objective appraisal\"; \"objective evidence\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01619332"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "704-s2",
@@ -3622,10 +3460,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "existing in possibility",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00044573"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "706-s2",
@@ -3704,10 +3539,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "an urgent or peremptory request",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07205939"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "737-s2",
@@ -3781,10 +3613,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a branch of knowledge",
-          "definitionSource": "wordnet",
-          "definitionLocator": "06005806"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "738-s2",
@@ -3853,10 +3682,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "come together",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02026953"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "744-s2",
@@ -3925,10 +3751,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "temporary loss of strength and energy resulting from hard physical or mental work",
-          "definitionSource": "wordnet",
-          "definitionLocator": "14039832"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "755-s2",
@@ -4001,10 +3824,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A2, oxford=B1); resolved to A2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "the striking of one body against another",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07353152"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -4050,10 +3870,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=C1); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a partiality that prevents objective consideration of an issue or situation",
-          "definitionSource": "wordnet",
-          "definitionLocator": "06211643"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "781-s2",
@@ -4127,10 +3944,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=C1); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a person or thing that takes or can take the place of another",
-          "definitionSource": "wordnet",
-          "definitionLocator": "05704390"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "798-s2",
@@ -4209,10 +4023,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A1, oxford=A2); resolved to A1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a detailed critical inspection",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00645746"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "800-s2",
@@ -4276,10 +4087,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a general direction in which something tends to move",
-          "definitionSource": "wordnet",
-          "definitionLocator": "08699515"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "806-s2",
@@ -4348,10 +4156,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "someone who pursues a study or sport as a pastime",
-          "definitionSource": "wordnet",
-          "definitionLocator": "09806026"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "822-s2",
@@ -4425,10 +4230,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A2, oxford=B2); resolved to A2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "an agreement between parties (usually arrived at after discussion) fixing obligations of each",
-          "definitionSource": "wordnet",
-          "definitionLocator": "06783960"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "828-s2",
@@ -4487,10 +4289,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a partiality that prevents objective consideration of an issue or situation",
-          "definitionSource": "wordnet",
-          "definitionLocator": "06211643"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "829-s2",
@@ -4559,10 +4358,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "increase",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01979926"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "830-s2",
@@ -4631,10 +4427,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "break down, literally or metaphorically",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01993067"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "835-s2",
@@ -4713,10 +4506,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=C1); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a middle way between two extremes",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01208054"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "836-s2",
@@ -4790,10 +4580,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "grow worse",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00204228"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "848-s2",
@@ -4867,10 +4654,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "give surety or assume responsibility",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00891621"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "851-s2",
@@ -4935,10 +4719,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "to enlarge beyond bounds or the truth",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00841513"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -4979,10 +4760,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "put a harness",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01494354"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "869-s2",
@@ -5047,10 +4825,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=C1); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "a source of danger; a possibility of incurring loss or misfortune; \"drinking alcohol is a health hazard\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "14565454"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5086,10 +4861,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "not clearly expressed or understood",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00432720"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "887-s2",
@@ -5153,10 +4925,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference; gloss-to-POS/sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "register formally as a participant or member",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02476750"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "895-s2",
@@ -5216,10 +4985,7 @@
             }
           ],
           "rationale": "two or more independent published references agree on this level",
-          "needsIndependentValidation": false,
-          "definition": "a collection of things sharing a common attribute",
-          "definitionSource": "wordnet",
-          "definitionLocator": "08014145"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5256,10 +5022,7 @@
             }
           ],
           "rationale": "two or more independent published references agree on this level",
-          "needsIndependentValidation": false,
-          "definition": "a state at a particular time",
-          "definitionSource": "wordnet",
-          "definitionLocator": "13943868"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5296,10 +5059,7 @@
             }
           ],
           "rationale": "two or more independent published references agree on this level",
-          "needsIndependentValidation": false,
-          "definition": "a dwelling that serves as living quarters for one or more families",
-          "definitionSource": "wordnet",
-          "definitionLocator": "03549540"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5331,10 +5091,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "the time that has elapsed",
-          "definitionSource": "wordnet",
-          "definitionLocator": "15145765"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5421,10 +5178,7 @@
             }
           ],
           "rationale": "published references disagree (octanove=C1, oxford=B2); resolved to C1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "introduce",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02728538"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5466,10 +5220,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "of short duration or distance",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01445717"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5501,10 +5252,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "coincide partially or wholly",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02666709"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5536,10 +5284,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "(used of opinions and actions) far beyond the norm",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01539365"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5581,10 +5326,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A2, oxford=C1); resolved to A2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "the yield from plants in a single growing season",
-          "definitionSource": "wordnet",
-          "definitionLocator": "13106624"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5616,10 +5358,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "complete or carry out",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02569639"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5651,10 +5390,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "gases ejected from an engine as waste products",
-          "definitionSource": "wordnet",
-          "definitionLocator": "14861534"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5686,10 +5422,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "make a hole, especially with a pointed power or hand tool",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01445640"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5721,10 +5454,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "to extend, wave or float outward, as if in the wind",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02074607"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5801,10 +5531,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B2, oxford=B1); resolved to B2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "a race between candidates for elective office",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07488069"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -5925,10 +5652,7 @@
             }
           ],
           "rationale": "sense-level split from the Oxford wordlists: rest ((sleep/relax)) at level A2; gloss-to-sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "something left after other parts have been taken away",
-          "definitionSource": "wordnet",
-          "definitionLocator": "13833030"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -5960,10 +5684,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "refresh one's memory",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00698618"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6035,10 +5756,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "of or relating to or situated at the ends of a delivery route",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02823245"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6070,10 +5788,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "commodities (goods or services) bought from a foreign country",
-          "definitionSource": "wordnet",
-          "definitionLocator": "03569847"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6110,10 +5825,7 @@
             }
           ],
           "rationale": "two or more independent published references agree on this level",
-          "needsIndependentValidation": false,
-          "definition": "a binding agreement between two or more persons that is enforceable by law",
-          "definitionSource": "wordnet",
-          "definitionLocator": "06532935"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6150,10 +5862,7 @@
             }
           ],
           "rationale": "two or more independent published references agree on this level",
-          "needsIndependentValidation": false,
-          "definition": "the capital raised by a corporation through the issue of shares entitling holders to an ownership interest (equity)",
-          "definitionSource": "wordnet",
-          "definitionLocator": "13354848"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6186,10 +5895,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "transfer power to someone",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02400537"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6256,10 +5962,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "the text of a popular song or musical-comedy number",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07066015"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6291,10 +5994,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "a child who has lost both parents",
-          "definitionSource": "wordnet",
-          "definitionLocator": "10404091"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6406,10 +6106,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "a sheltered port where ships can take on or discharge cargo",
-          "definitionSource": "wordnet",
-          "definitionLocator": "08656633"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6451,10 +6148,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A2, oxford=B2); resolved to A2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "an expanse of scenery that can be seen in a single view",
-          "definitionSource": "wordnet",
-          "definitionLocator": "08664477"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6491,10 +6185,7 @@
             }
           ],
           "rationale": "two or more independent published references agree on this level",
-          "needsIndependentValidation": false,
-          "definition": "arid land with little or no vegetation",
-          "definitionSource": "wordnet",
-          "definitionLocator": "08522594"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6536,10 +6227,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A1, oxford=A2); resolved to A1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "a person who uses scientific knowledge to solve practical problems",
-          "definitionSource": "wordnet",
-          "definitionLocator": "09638837"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6571,10 +6259,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "relating to or based on or involving comparison",
-          "definitionSource": "wordnet",
-          "definitionLocator": "03002422"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6641,10 +6326,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "engaged in or accustomed to close observation",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00092165"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6686,10 +6368,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B2, oxford=C1); resolved to B2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "a mechanical device that prevents a vessel from moving",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02712226"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6721,10 +6400,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "an overwhelming feeling of wonder or admiration",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07525423"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6756,10 +6432,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "an authoritative direction or instruction to do something",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07182782"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6801,10 +6474,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=C1); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "show off",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00884747"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6846,10 +6516,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=C1); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "come open suddenly and violently, as if from internal pressure",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00310092"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6886,10 +6553,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "refuse to acknowledge",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01061436"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -6921,10 +6585,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "include in scope; include as part of something broader; have as one's sphere or territory; \"This group encompasses a wide range of people from different backgrounds\"; \"this should cover everyone in the group\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02635874"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6956,10 +6617,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "remove by passing through a filter",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01461293"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -6991,10 +6649,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "hold firmly",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01218568"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7031,10 +6686,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "a word that is composed of parts from different languages (e.g., `monolingual' has a Greek prefix and a Latin root)",
-          "definitionSource": "wordnet",
-          "definitionLocator": "06304010"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -7076,10 +6728,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "set up or found",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02431950"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7111,10 +6760,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "a legal document giving official permission to do something",
-          "definitionSource": "wordnet",
-          "definitionLocator": "06561652"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7151,10 +6797,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "treat with contempt",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00850760"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -7186,10 +6829,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "leave undone or leave out",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00616690"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7221,10 +6861,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "according to schedule or without delay; on time; \"the train is prompt\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01906742"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7266,10 +6903,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B2, oxford=C1); resolved to B2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "a large gathering of people intended to arouse enthusiasm",
-          "definitionSource": "wordnet",
-          "definitionLocator": "08375259"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7301,10 +6935,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "take part in a rebellion; renounce a former allegiance",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02589224"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7346,10 +6977,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "recall knowledge from memory; have a recollection; \"I can't remember saying any such thing\"; \"I can't think what her last name was\"; \"can you remember her phone number?\"; \"Do you remember that he once loved you?\"; \"call up memories\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00609334"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7381,10 +7009,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "resist doing something",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02731589"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7416,10 +7041,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "make tight; secure against leakage; \"seal the windows\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01356709"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7456,10 +7078,7 @@
             }
           ],
           "rationale": "two or more independent published references agree on this level",
-          "needsIndependentValidation": false,
-          "definition": "get rid of",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01516062"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7491,10 +7110,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "the complete duration of something",
-          "definitionSource": "wordnet",
-          "definitionLocator": "15159292"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7526,10 +7142,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "put in motion or move to act",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01647199"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7561,10 +7174,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "incite or stimulate",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02560355"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7641,10 +7251,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "a step in walking or running",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00286733"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -7676,10 +7283,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "make a vow; promise; \"He vowed never to drink alcohol again\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00888280"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7746,10 +7350,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "not in action or at work",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00295041"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7867,10 +7468,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "travel by means of steam power",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01948835"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -7902,10 +7500,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "any red eruption of the skin",
-          "definitionSource": "wordnet",
-          "definitionLocator": "14345380"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -7985,10 +7580,7 @@
             }
           ],
           "rationale": "sense-level split from the Oxford wordlists: ring (sense 1) at level A2; gloss-to-sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a characteristic sound",
-          "definitionSource": "wordnet",
-          "definitionLocator": "04988907"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -8025,10 +7617,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "an electrical device that can interrupt the flow of electrical current when it is overloaded",
-          "definitionSource": "wordnet",
-          "definitionLocator": "03412279"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -8060,10 +7649,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "plumbing fixture consisting of a water basin fixed to a wall or floor and having a drainpipe",
-          "definitionSource": "wordnet",
-          "definitionLocator": "04230655"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8100,10 +7686,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "make (a surface) shine",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01248201"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -8176,10 +7759,7 @@
             }
           ],
           "rationale": "not listed in the consulted published CEFR references for this POS; curated editorial estimate, requires two independent validations before it may be treated as verified",
-          "needsIndependentValidation": true,
-          "definition": "a small amount of liquid food",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07594841"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -8212,10 +7792,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "precipitation of ice pellets when there are strong rising air currents",
-          "definitionSource": "wordnet",
-          "definitionLocator": "11485929"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8248,10 +7825,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "unstratified soil deposited by a glacier; consists of sand and clay and gravel and boulders mixed together",
-          "definitionSource": "wordnet",
-          "definitionLocator": "15099339"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8283,10 +7857,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "any of several trees producing edible oval fruit having a smooth skin and a single hard stone",
-          "definitionSource": "wordnet",
-          "definitionLocator": "12658979"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8323,10 +7894,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "the underside of footwear or a golf club",
-          "definitionSource": "wordnet",
-          "definitionLocator": "04266092"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -8363,10 +7931,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "a sharp strain on muscles or ligaments",
-          "definitionSource": "wordnet",
-          "definitionLocator": "14322572"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -8398,10 +7963,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "moral weakness",
-          "definitionSource": "wordnet",
-          "definitionLocator": "04861104"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8433,10 +7995,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "a full supply",
-          "definitionSource": "wordnet",
-          "definitionLocator": "05122868"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8468,10 +8027,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "the number that is represented as a one followed by 12 zeros; in the United Kingdom the usage followed in the United States is frequently seen",
-          "definitionSource": "wordnet",
-          "definitionLocator": "13774312"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8548,10 +8104,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "a quantity of liquor equal to one fifth of a United States gallon",
-          "definitionSource": "wordnet",
-          "definitionLocator": "13640756"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8593,10 +8146,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=A2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "marked by strict and particular and complete accordance with fact",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00917535"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8633,10 +8183,7 @@
             }
           ],
           "rationale": "two or more independent published references agree on this level",
-          "needsIndependentValidation": false,
-          "definition": "any nonverbal action or gesture that encodes a message",
-          "definitionSource": "wordnet",
-          "definitionLocator": "06804229"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8678,10 +8225,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "perfect or complete or pure",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00005204"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8723,10 +8267,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "the skilled practice of a practical occupation",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00607485"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8768,10 +8309,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A2, oxford=B2); resolved to A2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "a succession of notes forming a distinctive sequence",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07041860"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8803,10 +8341,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "excessive freedom; lack of due restraint; \"when liberty becomes license dictatorship is near\"- Will Durant; \"the intolerable license with which the newspapers break...the rules of decorum\"- Edmund Burke",
-          "definitionSource": "wordnet",
-          "definitionLocator": "14018863"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8838,10 +8373,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "without qualification; used informally as (often pejorative) intensifiers; \"an arrant fool\"; \"a complete coward\"; \"a consummate fool\"; \"a double-dyed villain\"; \"gross negligence\"; \"a perfect idiot\"; \"pure folly\"; \"what a sodding mess\"; \"stark staring mad\"; \"a thorough nuisance\"; \"a thoroughgoing villain\"; \"utter nonsense\"; \"the unadulterated truth\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01524174"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8883,10 +8415,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "drop steeply",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01971380"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8918,10 +8447,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "emit a steady even light without flames",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02165374"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -8988,10 +8514,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "a substance that is fluid at room temperature and pressure",
-          "definitionSource": "wordnet",
-          "definitionLocator": "14964038"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9033,10 +8556,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "a particularly baffling problem that is said to have a correct solution",
-          "definitionSource": "wordnet",
-          "definitionLocator": "06797496"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9073,10 +8593,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "emerge from the eggs",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00062866"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -9113,10 +8630,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "a rapid active commotion",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00556175"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -9158,10 +8672,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "the space between two lines or planes that intersect; the inclination of one line to another; measured in degrees or radians",
-          "definitionSource": "wordnet",
-          "definitionLocator": "13910202"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9193,10 +8704,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "on a ship, train, plane or other vehicle",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00251347"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9299,10 +8807,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "a bag made of paper or plastic for holding customer's purchases",
-          "definitionSource": "wordnet",
-          "definitionLocator": "04129919"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9334,10 +8839,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "a serious (sometimes fatal) infection of rodents caused by Yersinia pestis and accidentally transmitted to humans by the bite of a flea that has bitten an infected animal",
-          "definitionSource": "wordnet",
-          "definitionLocator": "14162173"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9374,10 +8876,7 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true,
-          "definition": "a function of a topological space that gives, for any two points in the space, a value equal to the distance between them",
-          "definitionSource": "wordnet",
-          "definitionLocator": "13807118"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -9444,10 +8943,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "having a supporting base",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01240306"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9489,10 +8985,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "the rate of moving (especially walking or running)",
-          "definitionSource": "wordnet",
-          "definitionLocator": "15305715"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9524,10 +9017,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "a sudden outburst of anger",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07533707"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9594,10 +9084,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "come down on or keep down by unjust use of one's authority",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02429499"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9629,10 +9116,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "English physicist who studied electromagnetic radiation and was a pioneer of radiotelegraphy (1851-1940)",
-          "definitionSource": "wordnet",
-          "definitionLocator": "11156963"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9696,10 +9180,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "interlace by or as if by weaving",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01521557"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9731,10 +9212,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "a sharp change in direction",
-          "definitionSource": "wordnet",
-          "definitionLocator": "13909904"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9766,10 +9244,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "construct, build, or erect",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01665137"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9836,10 +9311,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "an anticipated outcome that is intended or that guides your planned actions",
-          "definitionSource": "wordnet",
-          "definitionLocator": "05991037"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9876,10 +9348,7 @@
             }
           ],
           "rationale": "two or more independent published references agree on this level",
-          "needsIndependentValidation": false,
-          "definition": "preliminary drawing for later elaboration",
-          "definitionSource": "wordnet",
-          "definitionLocator": "04234206"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9911,10 +9380,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "extreme mental distress",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07511895"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9946,10 +9412,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "that which is pleasing or valuable or useful",
-          "definitionSource": "wordnet",
-          "definitionLocator": "05149427"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -9981,10 +9444,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "pull or pull out sharply",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01595377"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10016,10 +9476,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "ice crystals forming a white deposit (especially on objects outside)",
-          "definitionSource": "wordnet",
-          "definitionLocator": "14939773"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10096,10 +9553,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B2, oxford=C1); resolved to B2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "a friendly nation",
-          "definitionSource": "wordnet",
-          "definitionLocator": "08322872"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10176,10 +9630,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "cut with sweeping strokes; as with an ax or machete",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01325339"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10211,10 +9662,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "a person who is markedly small",
-          "definitionSource": "wordnet",
-          "definitionLocator": "10060141"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10246,10 +9694,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "to move hurriedly",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01890327"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10281,10 +9726,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "put down or press the foot, place the foot",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02095677"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10360,10 +9802,7 @@
             }
           ],
           "rationale": "sense-level split from the Oxford wordlists: bank ((money)) at level A1; gloss-to-sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "sloping land (especially the slope beside a body of water)",
-          "definitionSource": "wordnet",
-          "definitionLocator": "09236472"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "7900-s2",
@@ -10428,10 +9867,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "an automatic advance to the next round in a tournament without playing an opponent",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07191150"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10473,10 +9909,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A1, oxford=B2); resolved to A1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "an occasion on which a winner is selected from among two or more contestants",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07470961"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10508,10 +9941,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "the site of an archeological exploration",
-          "definitionSource": "wordnet",
-          "definitionLocator": "08567651"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10553,10 +9983,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A1, oxford=A2); resolved to A1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "the solid part of the earth's surface",
-          "definitionSource": "wordnet",
-          "definitionLocator": "09357302"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10625,10 +10052,7 @@
             }
           ],
           "rationale": "two or more independent published references agree on this level",
-          "needsIndependentValidation": false,
-          "definition": "an adult person who is male (as opposed to a woman)",
-          "definitionSource": "wordnet",
-          "definitionLocator": "10306910"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10668,10 +10092,7 @@
             }
           ],
           "rationale": "sense-level split from the Oxford wordlists: March ((month)) at level A1; gloss-to-sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "the month following February and preceding April",
-          "definitionSource": "wordnet",
-          "definitionLocator": "15235666"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -10703,10 +10124,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "not in operation or operational",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01655911"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10738,10 +10156,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "not the same one or ones already mentioned or implied",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02076759"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10815,10 +10230,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A2, oxford=B2); resolved to A2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "operating with minimal human intervention; independent of external control; \"automatic transmission\"; \"a budget deficit that caused automatic spending cuts\"",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00182776"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10850,10 +10262,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "the organic process of bearing flowers",
-          "definitionSource": "wordnet",
-          "definitionLocator": "13460563"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10895,10 +10304,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A2, oxford=A1); resolved to A2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "a visual display of information",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07012462"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -10944,10 +10350,7 @@
             }
           ],
           "rationale": "sense-level split from the Oxford wordlists: lie (sense 1) at level A1; gloss-to-sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "be located or situated somewhere; occupy a certain position",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02696550"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "8576-s2",
@@ -11007,10 +10410,7 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false,
-          "definition": "immediately following in time or order",
-          "definitionSource": "wordnet",
-          "definitionLocator": "00128838"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -11052,10 +10452,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A2, oxford=A1); resolved to A2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "being complete of its kind and without defect or blemish",
-          "definitionSource": "wordnet",
-          "definitionLocator": "01753804"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -11096,10 +10493,7 @@
             }
           ],
           "rationale": "sense-level split from the Oxford wordlists: race ((competition)) at level A2; gloss-to-sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "any competition",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07487797"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "8662-s2",
@@ -11173,10 +10567,7 @@
             }
           ],
           "rationale": "sense-level split from the Oxford wordlists: rock ((music)) at level A2; gloss-to-sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a lump or mass of hard consolidated mineral matter",
-          "definitionSource": "wordnet",
-          "definitionLocator": "09438954"
+          "needsIndependentValidation": true
         },
         {
           "senseId": "8677-s2",
@@ -11254,10 +10645,7 @@
             }
           ],
           "rationale": "sense-level split from the Oxford wordlists: tear (sense 2) at level B2; gloss-to-sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "a drop of the clear salty saline solution secreted by the lacrimal glands",
-          "definitionSource": "wordnet",
-          "definitionLocator": "05412667"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -11366,10 +10754,7 @@
             }
           ],
           "rationale": "published references disagree (cefrj=A2, oxford=B2); resolved to A2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false,
-          "definition": "the quality of a person's voice",
-          "definitionSource": "wordnet",
-          "definitionLocator": "07096765"
+          "needsIndependentValidation": false
         }
       ]
     },
@@ -11404,10 +10789,7 @@
             }
           ],
           "rationale": "sense-level split from the Oxford wordlists: used (sense 2) at level B1; gloss-to-sense mapping requires independent validation",
-          "needsIndependentValidation": true,
-          "definition": "employed in accomplishing something",
-          "definitionSource": "wordnet",
-          "definitionLocator": "02504601"
+          "needsIndependentValidation": true
         }
       ]
     },
@@ -11444,10 +10826,7 @@
             }
           ],
           "rationale": "two or more independent published references agree on this level",
-          "needsIndependentValidation": false,
-          "definition": "the distinctive quality or pitch or condition of a person's speech",
-          "definitionSource": "wordnet",
-          "definitionLocator": "04989190"
+          "needsIndependentValidation": false
         }
       ]
     },

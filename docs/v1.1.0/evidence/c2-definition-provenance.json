@@ -1,0 +1,16 @@
+{
+  "schema": "c2-definition-provenance/1",
+  "generatedBy": "scripts/author_wordnet_definitions.py",
+  "source": "wordnet",
+  "wordnet": {
+    "package": "wordnet-db",
+    "packageVersion": "3.1.14",
+    "database": "WordNet 3.1",
+    "licenceText": "WordNet Release 3.0",
+    "notice": "docs/v1.1.0/WORDNET_NOTICE.md"
+  },
+  "definitionCount": 2461,
+  "digestAlgorithm": "sha256",
+  "definitionsDigest": "e552cf5105e0dfe0bb853cc3e18672572b2f582c3c3e7d6a159a0019dab423d9",
+  "senseIdentityRule": "author only when the record has exactly one sense, its part of speech resolves to exactly one WordNet file, and that file holds exactly one synset for the lemma; otherwise the definition is absent rather than chosen by frequency order"
+}
