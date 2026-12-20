@@ -35,29 +35,67 @@ def app_version(path: pathlib.Path) -> str | None:
     return matches[0] if len(matches) == 1 and VERSION.fullmatch(matches[0]) else None
 
 
-def release_is_published(version: str, repo: str) -> bool:
-    """Return True iff `version` is a non-draft published GitHub release in its proper channel."""
+# Three outcomes, not a boolean. `gh api` exits non-zero both for a confirmed 404 and for a
+# network/5xx failure, and collapsing them made a transient lookup failure look like "this release
+# does not exist" -- which is exactly the state the untagged preview path is allowed to publish
+# from. A lookup we could not complete is not evidence that a release is absent.
+RELEASE_PUBLISHED = 'published'
+RELEASE_ABSENT = 'absent'
+RELEASE_LOOKUP_ERROR = 'lookup-error'
+
+
+def release_lookup(version: str, repo: str) -> str:
+    """Where `version` stands: RELEASE_PUBLISHED, RELEASE_ABSENT, or RELEASE_LOOKUP_ERROR.
+
+    RELEASE_ABSENT means GitHub answered and the release is genuinely not there (a confirmed 404,
+    or a 200 whose payload describes something else). RELEASE_LOOKUP_ERROR means we could not find
+    out: `gh` missing, timeout, a non-zero exit that is not a 404, or a response we cannot parse.
+    Only RELEASE_ABSENT may feed the untagged preview path; RELEASE_LOOKUP_ERROR has to hold.
+    """
     if not VERSION.fullmatch(version or '') or not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo or ''):
-        return False
+        # A malformed request never names a real release, but it also never fails: there is nothing
+        # to look up, so this is a confirmed absence rather than an unavailable answer.
+        return RELEASE_ABSENT
     try:
         result = subprocess.run(['gh', 'api', f'repos/{repo}/releases/tags/{version}'],
-                                text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 check=False, timeout=TIMEOUT)
-        if result.returncode != 0:
-            return False
+    except (OSError, subprocess.TimeoutExpired):
+        # `gh` not installed, or the query outran its budget: no answer at all.
+        return RELEASE_LOOKUP_ERROR
+    if result.returncode != 0:
+        # `gh api` reports a missing tag as `Not Found (HTTP 404)` on stderr and exits 1; a 5xx,
+        # a DNS failure and an auth failure all exit non-zero too, and none of them mean "absent".
+        if 'HTTP 404' in (getattr(result, 'stderr', '') or ''):
+            return RELEASE_ABSENT
+        return RELEASE_LOOKUP_ERROR
+    try:
         payload = json.loads(result.stdout)
-        if not isinstance(payload, dict):
-            return False
-        published = payload.get('published_at')
-        if not isinstance(published, str):
-            return False
+    except ValueError:
+        return RELEASE_LOOKUP_ERROR
+    if not isinstance(payload, dict):
+        # A 200 whose body is not the release object is an answer we cannot trust.
+        return RELEASE_LOOKUP_ERROR
+    published = payload.get('published_at')
+    if not isinstance(published, str):
+        # The release exists but carries no publication timestamp (still a draft, or unpublished):
+        # GitHub did answer, so this is a confirmed absence of a *published* release.
+        return RELEASE_ABSENT
+    try:
         timestamp = datetime.datetime.fromisoformat(published.replace('Z', '+00:00'))
-        if timestamp.tzinfo is None:
-            return False
-        return (payload.get('tag_name') == version and payload.get('draft') is False
-                and payload.get('prerelease') is ('-' in version))
-    except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
-        return False
+    except ValueError:
+        return RELEASE_LOOKUP_ERROR
+    if timestamp.tzinfo is None:
+        return RELEASE_ABSENT
+    if (payload.get('tag_name') == version and payload.get('draft') is False
+            and payload.get('prerelease') is ('-' in version)):
+        return RELEASE_PUBLISHED
+    return RELEASE_ABSENT
+
+
+def release_is_published(version: str, repo: str) -> bool:
+    """True only on a confirmed published release; a lookup we could not complete is not True."""
+    return release_lookup(version, repo) == RELEASE_PUBLISHED
 
 
 def stable_tag_matches_main(version: str, repo: str, main_sha: str) -> bool:
@@ -434,7 +472,12 @@ def main() -> int:
     repo, repo_source = resolve_repo()
     reach = 'gh api' if repo else 'no repository name, so every release lookup fails'
     print(f'app-release gate: release state read from {repo or "UNRESOLVED"} ({repo_source}; {reach})')
-    published = bool(version and release_is_published(version, repo))
+    release_state = release_lookup(version, repo) if version else RELEASE_ABSENT
+    published = release_state == RELEASE_PUBLISHED
+    # A lookup that failed is neither "published" nor "absent": the deployment must wait for an
+    # answer rather than guess one, because the untagged preview path publishes precisely when a
+    # release looks absent.
+    lookup_error = release_state == RELEASE_LOOKUP_ERROR
     # Stable publication and authorization are necessary but not sufficient: the
     # release tag must name the exact commit this job deploys. Checked before any
     # decision branch so no override combination (force, stable_deploy_authorized)
@@ -446,7 +489,13 @@ def main() -> int:
     sha_mismatch = False
     if version and ((is_stable and version) or ('-' in version and published)):
         sha_mismatch = not stable_tag_matches_deployment(version, repo, deployed_commit())
-    if sha_mismatch:
+    if lookup_error:
+        # Before every other branch, including force: an override chooses which build goes out, it
+        # does not supply the answer to a question we failed to ask.
+        allowed = False
+        reason = (f'release lookup for {version} could not be completed (not a confirmed 404); '
+                  'the published identity is unknown, so neither channel may publish')
+    elif sha_mismatch:
         allowed = False
         reason = (f'release {version} tag does not carry the exact application being '
                   'deployed (or the SHA could not be verified); held')
@@ -490,7 +539,8 @@ def main() -> int:
     # `not sha_mismatch` belongs here: the same drift that holds a stable deploy holds a preview publish. If
     # `v1.1.0-beta1` is published at commit A and this checkout carries different runtime bytes, writing them
     # to /preview/ under that identity makes the published release lie about what it contains.
-    preview = (not allowed and not force and not sha_mismatch and version is not None and '-' in version
+    preview = (not allowed and not force and not sha_mismatch and not lookup_error
+               and version is not None and '-' in version
                and VERSION.fullmatch(version) is not None)
     stable_tag = ''
     if preview:

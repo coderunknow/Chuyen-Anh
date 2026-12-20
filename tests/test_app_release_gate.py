@@ -28,6 +28,13 @@ def outputs(text: str) -> dict[str, str]:
     return rows
 
 
+def published_only(*versions):
+    """A release_lookup double: the named versions are published, everything else is absent."""
+    def lookup(version, repo):
+        return gate.RELEASE_PUBLISHED if version in versions else gate.RELEASE_ABSENT
+    return lookup
+
+
 class AppReleaseGateTests(unittest.TestCase):
     def setUp(self) -> None:
         # These tests are about channel mechanics: which build owns the root, which may
@@ -296,7 +303,9 @@ class AppReleaseGateTests(unittest.TestCase):
                 env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo', **extra_env}
                 with self.subTest(version=version, published=published, extra_env=extra_env), \
                      patch.object(gate, 'app_version', return_value=version), \
-                     patch.object(gate, 'release_is_published', return_value=published), \
+                     patch.object(gate, 'release_lookup',
+                          side_effect=(lambda v, r, _p=published:
+                                      gate.RELEASE_PUBLISHED if _p else gate.RELEASE_ABSENT)), \
                      patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                      patch.object(gate, 'stable_tag_matches_deployment', return_value=True), \
                      patch.object(gate, 'newest_published_stable', return_value='v1.0.0'), \
@@ -317,7 +326,9 @@ class AppReleaseGateTests(unittest.TestCase):
             env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo'}
             out.write_text('', encoding='utf-8')
             with patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
-                 patch.object(gate, 'release_is_published', side_effect=self.published_stable_only), \
+                 patch.object(gate, 'release_lookup',
+                          side_effect=(lambda v, r: gate.RELEASE_PUBLISHED
+                                      if self.published_stable_only(v, r) else gate.RELEASE_ABSENT)), \
                  patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                  patch.object(gate, 'newest_published_stable', return_value='v1.0.0'), \
                  patch.dict('os.environ', env, clear=True):
@@ -340,22 +351,24 @@ class AppReleaseGateTests(unittest.TestCase):
         ]
         for version, expected in cases:
             with self.subTest(version=version, published=True), \
-                 patch.object(gate, 'release_is_published', return_value=True), \
+                 patch.object(gate, 'release_lookup', return_value=gate.RELEASE_PUBLISHED), \
                  patch.object(gate, 'newest_published_stable', side_effect=AssertionError('not consulted')):
                 self.assertEqual(gate.served_versions(version, 'owner/repo'), expected)
         # An unpublished prerelease: root stays stable, the beta moves to /preview/.
-        with patch.object(gate, 'release_is_published', side_effect=self.published_stable_only), \
+        with patch.object(gate, 'release_lookup',
+                          side_effect=(lambda v, r: gate.RELEASE_PUBLISHED
+                                      if self.published_stable_only(v, r) else gate.RELEASE_ABSENT)), \
              patch.object(gate, 'newest_published_stable', return_value='v1.0.0'):
             self.assertEqual(gate.served_versions('v1.1.0-beta1', 'owner/repo'), ('v1.0.0', 'v1.1.0-beta1'))
         # A prerelease whose declared stable has no published release has no root expectation: the smoke test
         # must report a finding rather than assert a version nobody published.
-        with patch.object(gate, 'release_is_published', return_value=False), \
+        with patch.object(gate, 'release_lookup', return_value=gate.RELEASE_ABSENT), \
              patch.object(gate, 'newest_published_stable', return_value='v1.0.0'):
             self.assertEqual(gate.served_versions('v1.1.0-beta1', 'owner/repo'), (None, 'v1.1.0-beta1'))
         # No identifiable stable release => no root expectation (a finding, never a silent pass).
         for stable in (None, ''):
             with self.subTest(stable=stable), \
-                 patch.object(gate, 'release_is_published', return_value=False), \
+                 patch.object(gate, 'release_lookup', return_value=gate.RELEASE_ABSENT), \
                  patch.object(gate, 'newest_published_stable', return_value=stable):
                 self.assertEqual(gate.served_versions('v1.1.0-beta1', 'owner/repo'), (None, 'v1.1.0-beta1'))
         # An unclassifiable version cannot be probed at all.
@@ -415,7 +428,7 @@ class AppReleaseGateTests(unittest.TestCase):
         leaving its separate stable-deploy authorization pending is exactly the window in which the
         root still serves v1.0.0 (T50). The caller passes the deployed build's declaration.
         """
-        with patch.object(gate, 'release_is_published', return_value=True), \
+        with patch.object(gate, 'release_lookup', return_value=gate.RELEASE_PUBLISHED), \
                 patch.object(gate, 'newest_published_stable', return_value='v1.2.0'), \
                 patch.object(gate, 'declared_stable_version', return_value='v1.9.0'):
             self.assertEqual(gate.served_versions('v1.1.0-beta1', 'owner/repo', declared='v1.0.0'),
@@ -425,11 +438,11 @@ class AppReleaseGateTests(unittest.TestCase):
             self.assertEqual(gate.served_versions('v1.1.0-beta1', 'owner/repo'),
                              ('v1.9.0', 'v1.1.0-beta1'))
         # An unpublished deployed declaration still fails closed: there is nothing to expect at the root.
-        with patch.object(gate, 'release_is_published', return_value=False):
+        with patch.object(gate, 'release_lookup', return_value=gate.RELEASE_ABSENT):
             self.assertEqual(gate.served_versions('v1.1.0-beta1', 'owner/repo', declared='v1.0.0'),
                              (None, 'v1.1.0-beta1'))
         # A stable deployment never consults either: it owns the whole site.
-        with patch.object(gate, 'release_is_published', return_value=True):
+        with patch.object(gate, 'release_lookup', return_value=gate.RELEASE_PUBLISHED):
             self.assertEqual(gate.served_versions('v1.0.0', 'owner/repo', declared='v1.0.0'),
                              ('v1.0.0', None))
 
@@ -440,7 +453,7 @@ class AppReleaseGateTests(unittest.TestCase):
                 out = pathlib.Path(directory) / 'gh-output.txt'
                 out.write_text('', encoding='utf-8')
                 with patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
-                     patch.object(gate, 'release_is_published', return_value=False), \
+                     patch.object(gate, 'release_lookup', return_value=gate.RELEASE_ABSENT), \
                      patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                      patch.object(gate, 'newest_published_stable', return_value=stable), \
                      patch.dict('os.environ', {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo'}, clear=True):
@@ -469,7 +482,9 @@ class AppReleaseGateTests(unittest.TestCase):
                     return 'v1.0.0'
 
                 with patch.object(gate, 'app_version', return_value=version), \
-                     patch.object(gate, 'release_is_published', side_effect=self.published_stable_only), \
+                     patch.object(gate, 'release_lookup',
+                          side_effect=(lambda v, r: gate.RELEASE_PUBLISHED
+                                      if self.published_stable_only(v, r) else gate.RELEASE_ABSENT)), \
                      patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                      patch.object(gate, 'stable_tag_matches_deployment', return_value=True), \
                      patch.object(gate, 'newest_published_stable', side_effect=record), \
@@ -495,7 +510,7 @@ class AppReleaseGateTests(unittest.TestCase):
                                patch.object(gate, 'stable_tag_matches_deployment', return_value=False))
                     with self.subTest(extra_env=extra_env, matches=matches), \
                          patch.object(gate, 'app_version', return_value='v1.0.0'), \
-                         patch.object(gate, 'release_is_published', return_value=True), \
+                         patch.object(gate, 'release_lookup', return_value=gate.RELEASE_PUBLISHED), \
                          patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                          patcher, patch.dict('os.environ', env, clear=True):
                         self.assertEqual(gate.main(), 0)
@@ -519,8 +534,8 @@ class AppReleaseGateTests(unittest.TestCase):
             out.write_text('', encoding='utf-8')
             env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo'}
             with patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
-                 patch.object(gate, 'release_is_published',
-                              side_effect=lambda version, repo: version in ('v1.0.0', 'v1.1.0-beta1')), \
+                 patch.object(gate, 'release_lookup',
+                              side_effect=published_only('v1.0.0', 'v1.1.0-beta1')), \
                  patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                  patch.object(gate, 'stable_tag_matches_deployment', return_value=True), \
                  patch.object(gate, 'newest_published_stable', return_value='v1.0.0'), \
@@ -545,8 +560,8 @@ class AppReleaseGateTests(unittest.TestCase):
                 out.write_text('', encoding='utf-8')
                 env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo'}
                 with patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
-                     patch.object(gate, 'release_is_published',
-                                       side_effect=lambda version, repo: version in ('v1.0.0', 'v1.1.0-beta1')), \
+                     patch.object(gate, 'release_lookup',
+                                       side_effect=published_only('v1.0.0', 'v1.1.0-beta1')), \
                      patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                      patch.object(gate, 'stable_tag_matches_deployment', return_value=tag_matches) as bound, \
                      patch.object(gate, 'newest_published_stable', return_value='v1.0.0'), \
@@ -573,7 +588,9 @@ class AppReleaseGateTests(unittest.TestCase):
             env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo'}
             with patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
                  patch.object(gate, 'declared_stable_version', return_value='v1.0.0'), \
-                 patch.object(gate, 'release_is_published', side_effect=self.published_stable_only), \
+                 patch.object(gate, 'release_lookup',
+                          side_effect=(lambda v, r: gate.RELEASE_PUBLISHED
+                                      if self.published_stable_only(v, r) else gate.RELEASE_ABSENT)), \
                  patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                  patch.object(gate, 'stable_tag_matches_deployment', return_value=True), \
                  patch.object(gate, 'newest_published_stable', return_value='v1.2.0'), \
@@ -592,7 +609,7 @@ class AppReleaseGateTests(unittest.TestCase):
             env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo'}
             with patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
                  patch.object(gate, 'declared_stable_version', return_value='v9.9.9'), \
-                 patch.object(gate, 'release_is_published', return_value=False), \
+                 patch.object(gate, 'release_lookup', return_value=gate.RELEASE_ABSENT), \
                  patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                  patch.object(gate, 'stable_tag_matches_deployment', return_value=True), \
                  patch.object(gate, 'newest_published_stable', return_value='v1.0.0'), \
@@ -657,7 +674,7 @@ class ResolveRepoTests(unittest.TestCase):
             out.write_text('', encoding='utf-8')
             env = {'GITHUB_OUTPUT': str(out), 'GITHUB_REPOSITORY': 'owner/repo'}
             with patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
-                 patch.object(gate, 'release_is_published', return_value=False), \
+                 patch.object(gate, 'release_lookup', return_value=gate.RELEASE_ABSENT), \
                  patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                  patch.object(gate, 'preview_root_version', return_value='v1.0.0'), \
                  patch.dict('os.environ', env, clear=True):
@@ -678,7 +695,7 @@ class UnresolvedRepoTests(unittest.TestCase):
             out.write_text('', encoding='utf-8')
             with patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
                  patch.object(gate, 'resolve_repo', return_value=('', 'unavailable')), \
-                 patch.object(gate, 'release_is_published', return_value=False), \
+                 patch.object(gate, 'release_lookup', return_value=gate.RELEASE_ABSENT), \
                  patch.object(gate, 'preview_root_version', return_value=None), \
                  patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                  patch.dict('os.environ', {'GITHUB_OUTPUT': str(out)}, clear=True):
@@ -759,7 +776,7 @@ class DistributionRightsTests(unittest.TestCase):
                 {'id': 'p1', 'copyright': {'copyrightStatus': 'unknown'}}])
             with patch.object(gate, 'RIGHTS_REGISTRY', registry), \
                  patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
-                 patch.object(gate, 'release_is_published', return_value=False), \
+                 patch.object(gate, 'release_lookup', return_value=gate.RELEASE_ABSENT), \
                  patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                  patch.object(gate, 'preview_root_version', return_value='v1.0.0'), \
                  patch.dict('os.environ', {
@@ -787,7 +804,7 @@ class DistributionRightsTests(unittest.TestCase):
                 {'id': 'p1', 'copyright': {'copyrightStatus': 'cleared'}}])
             with patch.object(gate, 'RIGHTS_REGISTRY', registry), \
                  patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
-                 patch.object(gate, 'release_is_published', return_value=False), \
+                 patch.object(gate, 'release_lookup', return_value=gate.RELEASE_ABSENT), \
                  patch.object(gate, 'deployed_commit', return_value='a' * 40), \
                  patch.object(gate, 'preview_root_version', return_value='v1.0.0'), \
                  patch.dict('os.environ', {
@@ -802,3 +819,106 @@ class DistributionRightsTests(unittest.TestCase):
                              'cleared rights must not be what holds the preview channel')
             self.assertEqual(written.get('deploy'), 'false',
                              'the root still belongs to the stable channel (DP-36)')
+
+
+class ReleaseLookupTests(unittest.TestCase):
+    """A lookup that failed is not a release that is missing (P2).
+
+    `gh api` exits 1 for a confirmed 404 and for a 5xx, a DNS failure and a timeout alike. The
+    untagged preview path publishes when a release looks absent, so collapsing those two outcomes
+    let a transient API failure publish a build whose published tag pointed at different bytes.
+    """
+
+    @staticmethod
+    def gh(returncode=0, stdout='{}', stderr=''):
+        return type('Result', (), {'returncode': returncode,
+                                   'stdout': stdout,
+                                   'stderr': stderr})()
+
+    def test_a_confirmed_404_is_absent(self) -> None:
+        with patch.object(gate.subprocess, 'run',
+                          return_value=self.gh(1, '', 'gh: Not Found (HTTP 404)')):
+            self.assertEqual(gate.release_lookup('v1.1.0-beta1', 'owner/repo'), gate.RELEASE_ABSENT)
+
+    def test_a_5xx_is_not_a_confirmed_absence(self) -> None:
+        for stderr in ('gh: HTTP 502 Bad Gateway',
+                       'gh: HTTP 503 Service Unavailable',
+                       'gh: Network error: dial tcp: lookup api.github.com',
+                       'gh: authentication required'):
+            with self.subTest(stderr=stderr), \
+                 patch.object(gate.subprocess, 'run', return_value=self.gh(1, '', stderr)):
+                self.assertEqual(gate.release_lookup('v1.1.0-beta1', 'owner/repo'),
+                                 gate.RELEASE_LOOKUP_ERROR, stderr)
+
+    def test_a_timeout_or_a_missing_gh_is_not_a_confirmed_absence(self) -> None:
+        with patch.object(gate.subprocess, 'run',
+                          side_effect=gate.subprocess.TimeoutExpired('gh', 15)):
+            self.assertEqual(gate.release_lookup('v1.1.0-beta1', 'owner/repo'),
+                             gate.RELEASE_LOOKUP_ERROR)
+        with patch.object(gate.subprocess, 'run', side_effect=OSError('gh not found')):
+            self.assertEqual(gate.release_lookup('v1.1.0-beta1', 'owner/repo'),
+                             gate.RELEASE_LOOKUP_ERROR)
+
+    def test_an_unparseable_200_is_not_a_confirmed_absence(self) -> None:
+        with patch.object(gate.subprocess, 'run', return_value=self.gh(0, '<html>gateway</html>')):
+            self.assertEqual(gate.release_lookup('v1.1.0-beta1', 'owner/repo'),
+                             gate.RELEASE_LOOKUP_ERROR)
+
+    def _publish(self, lookup_result, tag_matches):
+        """Run main() for a prerelease build under the given lookup outcome."""
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory) / 'out'
+            out.write_text('', encoding='utf-8')
+            # Rights are a separate gate with their own tests; without this fixture the
+            # shipped 0-clearable registry holds preview and the lookup assertion never runs.
+            with patch.object(gate, 'release_lookup', return_value=lookup_result), \
+                 patch.object(gate, 'distribution_rights_cleared',
+                             return_value=(True, 'cleared (lookup fixture)')), \
+                 patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
+                 patch.object(gate, 'deployed_commit', return_value='b' * 40), \
+                 patch.object(gate, 'stable_tag_matches_deployment', return_value=tag_matches), \
+                 patch.object(gate, 'preview_root_version', return_value='v1.0.0'), \
+                 patch.dict('os.environ', {'GITHUB_OUTPUT': str(out),
+                                          'GITHUB_REPOSITORY': 'owner/repo'}, clear=True):
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(gate.main(), 0)
+                return outputs(out.read_text(encoding='utf-8')), buf.getvalue()
+
+    def test_a_lookup_failure_holds_both_channels_even_when_the_tag_would_match(self) -> None:
+        """The concrete case: beta published at A, checkout at B, release lookup returns 5xx.
+
+        Without the tri-state, `published` became False, the tag comparison was skipped entirely,
+        and preview staged B under A's identity.
+        """
+        written, printed = self._publish(gate.RELEASE_LOOKUP_ERROR, tag_matches=False)
+        self.assertEqual(written.get('deploy'), 'false')
+        self.assertEqual(written.get('preview'), 'false',
+                         'a failed lookup must not be read as "no such release"')
+        self.assertEqual(written.get('stable_tag', ''), '')
+        self.assertIn('could not be completed', printed)
+
+    def test_a_confirmed_404_still_untags_the_preview_path(self) -> None:
+        """Control: the legitimate unpublished-prerelease path must keep working."""
+        written, _ = self._publish(gate.RELEASE_ABSENT, tag_matches=False)
+        self.assertEqual(written.get('deploy'), 'false')
+        self.assertEqual(written.get('preview'), 'true')
+
+    def test_force_does_not_publish_on_a_failed_lookup(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory) / 'out'
+            out.write_text('', encoding='utf-8')
+            with patch.object(gate, 'release_lookup', return_value=gate.RELEASE_LOOKUP_ERROR), \
+                 patch.object(gate, 'distribution_rights_cleared',
+                             return_value=(True, 'cleared (lookup fixture)')), \
+                 patch.object(gate, 'app_version', return_value='v1.1.0-beta1'), \
+                 patch.object(gate, 'deployed_commit', return_value='b' * 40), \
+                 patch.object(gate, 'stable_tag_matches_deployment', return_value=False), \
+                 patch.dict('os.environ', {'GITHUB_OUTPUT': str(out),
+                                          'GITHUB_REPOSITORY': 'owner/repo',
+                                          'FORCE_DEPLOY': 'true'}, clear=True):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(gate.main(), 0)
+                written = outputs(out.read_text(encoding='utf-8'))
+            self.assertEqual(written.get('deploy'), 'false')
+            self.assertEqual(written.get('preview'), 'false')

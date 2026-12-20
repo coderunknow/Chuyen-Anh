@@ -21,8 +21,8 @@
     },
     {
       "path": "docs/perf/PERF_BASELINE_PHASE_A.json",
-      "sha256": "416bb804243c71e67fe5a1d0a5c26c1550d65bc0e9889315fd3ac749d1a9e768",
-      "bytes": 6514,
+      "sha256": "2674b0424872ae99a61990cfc3fbb4bd7b4f05c0b09c7921c09d46c9eb2db417",
+      "bytes": 6523,
       "generator": "scripts/perf_protocol.mjs",
       "generatorSha256": "98791fe7c4974121303cdc848cb9f0c15fc5b425a0c08e049c19898352973e4d",
       "inputs": [
@@ -34,8 +34,8 @@
     },
     {
       "path": "docs/perf/PERF_TRACE_STARTUP_PHASE_A.json",
-      "sha256": "bcebd2af83a417dad6f01627789d7fec31bcaa8377b060581f66bd9ebf9bd75b",
-      "bytes": 4280,
+      "sha256": "7c6b5b9104ee6d219dd6c68220f86a8ae77bf91b4ef2c858dc185b9df967858b",
+      "bytes": 4282,
       "generator": "scripts/perf_trace_startup.mjs",
       "generatorSha256": "5e0bd27655e55326eb309b41c9b626112652bcc0e329b29c49dbfa66a0342cf6",
       "inputs": [
@@ -47,7 +47,7 @@
     },
     {
       "path": "docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json",
-      "sha256": "29dade2d2917d53f3408ed68791d19038583bc4e4ab306f1819e7a4a60626c08",
+      "sha256": "62f140d46724aeef1df807daec8fde0a9d639b19d7dbc49616b6792b70cb3e83",
       "bytes": 7581,
       "generator": "scripts/perf_interaction_latency.mjs",
       "generatorSha256": "8b24051b81f5388319e4bf1c608587e766ebe41e9b28ee80cf915076e8a0f5ec",
@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/perf/PERF_EXAM_SOAK_PHASE_A.json",
-      "sha256": "6d2c28b61ca0c53a96e2b1d334e2460dfcc050861f86076078f90cb5a01e1f9a",
-      "bytes": 9927,
+      "sha256": "752c37ae2c25f24f5a4e1b21a51d53d9cdb2cb7029abf6017dc435238e51de7f",
+      "bytes": 9921,
       "generator": "scripts/perf_exam_soak.mjs",
       "generatorSha256": "ef0606b3ff67bc3710b6fbc15cb485cdd2795572372ad64348a8d9027b245f5a",
       "inputs": [
@@ -74,8 +74,8 @@
     },
     {
       "path": "docs/perf/PERF_AB_NODE_PARSE_PHASE_A.json",
-      "sha256": "2737c71b5b249b0c8021f05dad712cced4a2b201827976905dae8618f395f810",
-      "bytes": 1297,
+      "sha256": "9ea89a18247911b747a8190ad0374076e860a666f71e851717caf7631bff7b25",
+      "bytes": 1293,
       "generator": "scripts/perf_ab_node_parse.mjs",
       "generatorSha256": "52eb0e0e9816518edf283684a85199d080b3e6b31981cbde03611013459eef13",
       "inputs": [
@@ -87,7 +87,7 @@
     },
     {
       "path": "docs/perf/PERF_AB_PAGE_BOOT_PHASE_A.json",
-      "sha256": "71e460ad4b674062dedced1ed7718d7ffb6408e20b3105dd95373bfbbc8096bc",
+      "sha256": "f55e91989735b169b4b799ed2b363d773ad9b33374a3ec473b073333e78d8c0c",
       "bytes": 1753,
       "generator": "scripts/perf_ab_page_boot.mjs",
       "generatorSha256": "22ade5b0747a813290dd75fc8adde8b90e5a2043da92abbe3a744f3a6459d4ac",
@@ -100,8 +100,8 @@
     },
     {
       "path": "docs/perf/PERF_AB_EXAM_OPEN_PHASE_A.json",
-      "sha256": "a994a3d08c943191a0e5555602380c29ca069abcaf4e48a39eeb32beccb5f0df",
-      "bytes": 1728,
+      "sha256": "009484c3799d5bd71b10062573f1af4418ee172594c856f8c040e1b242345383",
+      "bytes": 1725,
       "generator": "scripts/perf_ab_exam_open.mjs",
       "generatorSha256": "23dbb33df9c06d294b0791d8cec357e55c3d986a87c658dceddc3b851cc48588",
       "inputs": [
@@ -113,7 +113,7 @@
     },
     {
       "path": "docs/phase-a/evidence/a11y-wcag22-chromium.json",
-      "sha256": "8bbf36698422a5932641df3fe5720b09c9250a82d286e7d455113b5108506dc9",
+      "sha256": "c3ec2485dd89d811a4ec1bf297f56f07717dba3ba82dbe6a6ace160b78a3edd0",
       "bytes": 336489,
       "generator": "tests/a11y-wcag22-gate.cjs",
       "generatorSha256": "4993239c8c717cce95a4add6f553925a43feb6f45c441cfaea47708172587cb4",
@@ -127,7 +127,7 @@
     },
     {
       "path": "docs/perf/SEARCH_RECALL_AB_2026-12-16.json",
-      "sha256": "4aa9b4e7e6d2c773810dcf14740582f76df57788eda6f79a2914009d8d6d87ff",
+      "sha256": "f225ed846496d390fd35c0ae7c7d06b9b12c48bf2aea6b65f984b3f9cfe30377",
       "bytes": 2183,
       "generator": "scripts/bench_search_recall.mjs",
       "generatorSha256": "8bac61d886ece4acdcd927717c7bbdf06c49e2368757bcb436c2fac9850d6ec1",
@@ -143,8 +143,8 @@
     },
     {
       "path": "docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json",
-      "sha256": "064cad43419bd8f6e19f60af2ecbfa7fd901b3a18291d1cf1381d61883b7c37f",
-      "bytes": 9101,
+      "sha256": "2f3ee9c5c3367cd369864332e8a60009ca3d27420bd7d552e5cf5366de384b43",
+      "bytes": 9087,
       "generator": "scripts/perf_ab_render_latency.mjs",
       "generatorSha256": "315ff0ec8f748e5a991c75a0c208fc4f215d11a983c9a631b7ed1618ba292edc",
       "inputs": [
@@ -166,14 +166,14 @@
         "tests",
         "api"
       ],
-      "inputsSha256": "bcbe22e6a1cf2cda58078aa05541b771e3d0e5cbec83e39d2f9116541d61f303",
+      "inputsSha256": "a485436e9b2b4e9c05b722d5f8f7e918745a3a24404ad3006847216b53f88d5d",
       "buildSha256": "6e6b743f053a4ca9e48863629d80222775b5378b9f850b45055251841b343289",
       "buildBytes": 14090081
     },
     {
       "path": "docs/perf/PERF_AB_REDRAW_PATH_2026-12-12.json",
-      "sha256": "8c497342b464776322127bcad4f8d21eacd1c3e87c37a3f6de1f9e62282ca843",
-      "bytes": 1643,
+      "sha256": "269a660450240dadd09f918fe0815ec85b3e141c6e3eb9926e42c6c48ab7e0c8",
+      "bytes": 1648,
       "generator": "scripts/perf_ab_redraw_path.mjs",
       "generatorSha256": "145e88ae152b075147a4630ade4e48a9b0e51f73633f600b29042dfbe03771ab",
       "inputs": [

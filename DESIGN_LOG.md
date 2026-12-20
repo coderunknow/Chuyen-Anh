@@ -4661,3 +4661,39 @@ all-`cleared` registry, against missing/malformed/empty registries, and against 
 **Consequence worth stating plainly.** With the registry as it stands, **no build of this application
 publishes anywhere.** That is the gate doing its job; the prerequisite for opening it is rights
 evidence, not a code change.
+
+## 2026-12-20 — P2: a lookup we could not complete is not a release that is missing
+
+**Thread:** `app_release_gate.py:447`. `release_is_published()` returned `False` for a confirmed 404
+and for every failure mode that prevented the question from being answered at all — non-zero `gh api`
+exit, timeout, malformed body, missing `gh`. `main()` used that boolean to decide whether the build was
+an *unpublished* prerelease, and "unpublished prerelease" is precisely the state in which the untagged
+preview path stages `/preview/`.
+
+**The concrete failure.** `v1.1.0-beta1` published at commit A; the branch now carries commit B; the
+release lookup returns 502. `published` becomes False, the `stable_tag_matches_deployment()` comparison
+is skipped entirely (it is gated on `published`), `sha_mismatch` stays False, and preview stages B
+under A's identity. The URL keeps saying `v1.1.0-beta1` while serving different bytes — which is the
+same class of defect the earlier tag-binding work already fixed for the *successful* path.
+
+**The fix is a tri-state, because the two questions are different.** `release_lookup()` returns
+`published`, `absent` or `lookup-error`. `absent` requires GitHub to have actually answered: a
+non-zero exit counts only when `gh` printed its own `Not Found (HTTP 404)`; a 200 whose body is not a
+dict, or whose `published_at` is not parseable, is an answer we cannot trust and therefore
+`lookup-error`. `release_is_published()` survives as `state == published`, so its other caller — the
+stable-deployment read — keeps failing closed on an error exactly as before.
+
+**Why the hold comes first in the branch chain, before `force`.** `FORCE_DEPLOY` answers "which build
+may go out". It does not answer "what does the release tag point at". An override that also supplied
+the missing fact would be an override of the fact, not of the policy.
+
+**Tests, and why one of them needed the other gate's fixture.** Seven `ReleaseLookupTests`: 404 vs
+502/503/DNS/auth, timeout, missing `gh`, unparseable 200, the two-channel hold with a mismatched tag,
+`FORCE_DEPLOY` not publishing on a failed lookup, and a control asserting a confirmed 404 still opens
+the preview path — so the fix cannot be satisfied by holding everything. The control initially failed
+because P1's rights gate held preview first; it now injects a cleared registry so the two gates cannot
+decide each other's tests.
+
+**Counts.** `tests/test_app_release_gate.py` 28 -> 33 (P1) -> 40 (P2). The hand-ticked
+"dual release/deploy gates" checklist row moved 137 -> 142 -> 149; `readiness_counts.py --write` was
+run only after the row was correct, because it measures before it rewrites.
