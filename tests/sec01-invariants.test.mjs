@@ -245,3 +245,81 @@ test('SEC-01 invariants negative control: a literal const does not answer for a 
   const plain = inv.contextFor('tests/__probe-single__.js', 'const total = 3;\nconst shown = total;\n');
   assert.equal(inv.classify('total', plain).kind, 'number', 'a lone literal const still proves');
 });
+
+// --- Controls for the five P2 findings on argument/key/callee proof (2026-12-20) ---
+
+function probe(name, src) {
+  return inv.contextFor(`tests/__probe-${name}__.js`, src);
+}
+
+test('SEC-01 control: a proved receiver does not prove the arguments spliced into it', () => {
+  const ctx = probe('string-args', 'function render(userInput) { return userInput; }\n');
+  for (const expr of [
+    "'<div>'.concat(userInput)",
+    "'<div>'.replace('x', userInput)",
+    "'a'.padStart(8, userInput)",
+    "'a'.slice(userInput)",
+  ]) {
+    const v = inv.classify(expr, ctx);
+    assert.equal(v.kind, 'unproven', `${expr} must not prove, got ${v.kind}: ${v.why}`);
+    assert.match(v.why, /argument|shadowed|proved/);
+  }
+  // Positive control: proved arguments still prove, so the gate did not simply close.
+  for (const expr of ["'<div>'.concat('ok')", "'a'.padStart(8, '0')", "'a'.slice(1, 2)"]) {
+    const v = inv.classify(expr, ctx);
+    assert.equal(v.kind, 'literal', `${expr} should still prove, got ${v.kind}: ${v.why}`);
+  }
+});
+
+test('SEC-01 control: join proves the separator, not just the array', () => {
+  const ctx = probe('join-sep', 'function render(userInput) { return userInput; }\n');
+  const bad = inv.classify("['safe'].join(userInput)", ctx);
+  assert.equal(bad.kind, 'unproven', `join of an unproved separator must not prove: ${bad.why}`);
+  assert.match(bad.why, /separator/);
+  // Positive controls: the default separator and a literal one are both safe.
+  assert.equal(inv.classify("['a', 'b'].join()", ctx).kind, 'literal');
+  assert.equal(inv.classify("['a', 'b'].join(', ')", ctx).kind, 'literal');
+});
+
+test('SEC-01 control: reduce proves the empty-array answer as well as the callback', () => {
+  const ctx = probe('reduce-init', 'function render(userInput) { return userInput; }\n');
+  const noInit = inv.classify('[1, 2].reduce((acc, n) => acc + n)', ctx);
+  assert.equal(noInit.kind, 'unproven',
+    `reduce without an initial value must fail closed: ${noInit.why}`);
+  const empty = inv.classify('[].reduce(() => 1, userInput)', ctx);
+  assert.equal(empty.kind, 'unproven',
+    `an unproved initial value is the empty-array answer: ${empty.why}`);
+  // Positive control: a proved initial value whose kind matches the callback still proves.
+  // The callback has to be one the classifier can prove on its own -- an accumulator that
+  // threads `acc` through arithmetic was already unproven before this change, and still is.
+  const good = inv.classify('[1, 2].reduce(() => 1, 0)', ctx);
+  assert.equal(good.kind, 'number', `expected a proved number, got ${good.kind}: ${good.why}`);
+  const threaded = inv.classify('[1, 2].reduce((acc, n) => acc + n, 0)', ctx);
+  assert.equal(threaded.kind, 'unproven',
+    `an accumulator with no proved source must stay unproven: ${threaded.why}`);
+});
+
+test('SEC-01 control: an allowlisted callee is resolved, not matched by its final name', () => {
+  const shadowed = probe('callee-shadow',
+    'function render(String, userInput) { return String(userInput); }\n');
+  const v = inv.classify('String(userInput)', shadowed);
+  assert.equal(v.kind, 'unproven', `a local String must not resolve to the global: ${v.why}`);
+  assert.match(v.why, /shadowed/);
+  const plain = probe('callee-plain', 'const shown = 1;\n');
+  assert.equal(inv.classify('String(1)', plain).kind, 'literal',
+    'the real global String still proves');
+});
+
+test('SEC-01 control: a computed object key stops the object proving uniform', () => {
+  const ctx = probe('computed-key', 'function render(payload) { return payload; }\n');
+  const dynamic = inv.classify('{ [payload.name]: "safe" }', ctx);
+  assert.equal(dynamic.kind, 'unproven',
+    `an attacker-chosen key must not yield "every value is a proved scalar": ${dynamic.why}`);
+  assert.match(dynamic.why, /computed object key/);
+  // A proved computed key does not prove the value wrong, but it does stop the object
+  // claiming uniformity, which is what a later values[key] inherits.
+  const proved = inv.classify('{ ["a"]: "safe" }', ctx);
+  assert.equal(proved.kind, 'literal', `static keys still prove: ${proved.why}`);
+  assert.equal(proved.uniform, false,
+    'a computed key makes the member name dynamic, so the object is not uniform');
+});

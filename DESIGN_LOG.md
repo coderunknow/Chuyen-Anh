@@ -4761,3 +4761,54 @@ so the slice raises before any assertion runs.
 
 **Counts:** `tests/test_stable_release_path.py` 22 -> 24; the hand-ticked dual-gates checklist row
 149 -> 151; Python suite 583 -> **585 OK**.
+
+
+## 2026-12-20 — the five SEC-01 argument, key and callee findings
+
+**Threads:** `sec01_invariants.mjs:509` (string-method arguments), `:517` (`join` separator),
+`:518` (`reduce` initial value), `:548` (allowlisted callee identity), `:726` (computed object
+keys). All five are the same mistake in five places: the classifier proved the *thing the
+expression started from* and then trusted everything that was done to it.
+
+**The pattern.** `'<div>'.concat(userInput)` has a string-literal receiver, so the receiver check
+passes and the branch returned `literal` without ever calling `classify` on the argument. `join`
+did the same with its separator, `reduce` with its initial value, and the object-literal loop with
+its key. In every case the returned value can contain caller-controlled text while the receiver
+was impeccable.
+
+**What each fix actually establishes.**
+
+- *String methods:* every argument is classified; an unproved one fails the whole expression.
+  Regex literals are exempt, and deliberately — `/\s+/g` supplies structure to `replace`, never
+  text of its own. Without that exemption `.replace(/\s+/g, " ")` would have broken, and a gate
+  that cannot read ordinary code gets bypassed rather than obeyed.
+- *`join`:* the separator is classified when present. Omitted means `","`, which is safe, so the
+  no-argument form still proves.
+- *`reduce`/`reduceRight`:* both answers are proved — the initial value (the empty-array case) and
+  the callback (the non-empty case) — and they must agree on kind, because which one the runtime
+  returns depends on data this gate cannot see. A kind disagreement fails closed.
+- *Callee identity:* the `Math`/`Object` shadow check is now applied to `translateUiText`,
+  `String`, `Number`, `parseInt` and `parseFloat`, and a member call (`foo.String(x)`) no longer
+  resolves to the global of the same final name.
+- *Object keys:* a computed key is classified, and even a *proved* one stops the object claiming
+  uniformity — because a dynamic member name is exactly what a later `values[key]` inherits.
+
+**The honest headline: nothing in shipped source changed.** The invariant run still reports
+**339 roots, `{number 36, trusted 51, literal 155, unproven 59, escaped 36, fixed 2}`,
+`unproven without a written reason: 0`** — byte-for-byte the baseline. Every site already avoided
+these patterns by construction. So these five are guards against the *next* expression, not a
+re-scoring of this one, and no exception entry had to be added or removed to make the suite green.
+That is the outcome I would want: a stricter rule that the existing code already satisfies.
+
+**One control I wrote wrong, and what it taught me.** My `reduce` positive control used
+`[1, 2].reduce((acc, n) => acc + n, 0)` and expected `number`. It returned `unproven` — because
+`arrowResult` cannot prove an accumulator with no proved source, and *could not before this change
+either*. I had written an assertion about behaviour I had never measured. The control now uses a
+callback the classifier can prove (`() => 1`), and separately asserts that the accumulator form
+stays unproven, so both facts are pinned.
+
+**Verification:** `sec01-invariants` **18/18** (13 + 5 new controls), `sec01-static-interpolations`
+6/6, `sec01-html-escaping` 15/15, `sec01-stem-leakage` 20/20; Node G1 **1294 pass / 0 fail /
+5 skipped**, G2 **112/0**, G3 **23/0**; `shard_browser_suite.mjs --check` OK (scenario lines
+**3253**); Python **585 OK**; mutation **34/34 killed, 0 survived**; evidence **13 entries, 0
+failures, 0 unbound**; `readiness_counts.py --check` ok.

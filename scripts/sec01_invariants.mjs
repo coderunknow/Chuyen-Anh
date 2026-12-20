@@ -401,6 +401,12 @@ const PREDICATES = new Set([
 ]);
 const REDUCERS = new Set(['join', 'reduce', 'reduceRight', 'toString']);
 
+// A regex literal supplies *structure* to a string method, never text of its own: `/\s+/g` in
+// `.replace(/\s+/g, ' ')` cannot carry attacker markup. Anything else in an argument position
+// can, so it has to be proved like any other value.
+const REGEX_LITERAL = /^\/(?:[^/\\\n]|\\.)+\/[a-z]*$/;
+const isRegexLiteral = text => REGEX_LITERAL.test(String(text).trim());
+
 /**
  * Classify one interpolation expression.
  * @returns {{kind: string, why: string, element?: object}}
@@ -506,6 +512,18 @@ function classifyInner(src, ctx, depth) {
     if (method === 'length' || method === 'size') return { kind: 'number', why: 'length/size' };
     if (STRING_METHODS.has(method)) {
       if (PREDICATES.has(method)) return { kind: 'literal', why: `.${method}() returns a boolean` };
+      // The receiver being proved says nothing about the arguments. `'<div>'.concat(userInput)`
+      // has a perfectly safe receiver and still returns the attacker's markup, and `replace` /
+      // `replaceAll` take the text they splice in as an argument. Every value-producing argument
+      // is therefore proved before the result is called text.
+      for (let i = 0; i < args.length; i += 1) {
+        const argText = (args[i] || '').trim();
+        if (!argText || isRegexLiteral(argText)) continue;
+        const argVal = classify(argText, ctx, depth + 1);
+        if (argVal.kind === 'unproven') {
+          return { kind: 'unproven', why: `.${method}() argument ${i + 1}: ${argVal.why}` };
+        }
+      }
       return { kind: 'literal', why: `.${method}() over a proved ${recv.kind} returns text` };
     }
     if (ARRAY_METHODS.has(method)) {
@@ -514,7 +532,39 @@ function classifyInner(src, ctx, depth) {
     }
     if (PREDICATES.has(method)) return { kind: 'literal', why: `.${method}() returns a boolean` };
     if (REDUCERS.has(method)) {
-      if (method === 'join') return { kind: 'literal', why: '.join() over a proved array' };
+      if (method === 'join') {
+        // A proved array does not make its separator safe: `['safe'].join(userInput)` returns a
+        // string containing `userInput`, and interpolating that injects whatever it held.
+        const separator = (args[0] || '').trim();
+        if (separator) {
+          const sepVal = classify(separator, ctx, depth + 1);
+          if (sepVal.kind === 'unproven') {
+            return { kind: 'unproven', why: `.join() separator: ${sepVal.why}` };
+          }
+        }
+        return { kind: 'literal', why: '.join() over a proved array with a proved separator' };
+      }
+      if (method === 'reduce' || method === 'reduceRight') {
+        // `[].reduce(() => 1, userInput)` returns the initial value unchanged, so the callback
+        // result alone proves nothing about an empty receiver. Both answers have to be proved
+        // and they have to agree, because which one the runtime returns depends on the data.
+        if (args.length < 2) {
+          return { kind: 'unproven', why: `.reduce() with no initial value: an empty array would return its first element, which was never proved` };
+        }
+        const initial = classify((args[1] || '').trim(), ctx, depth + 1);
+        if (initial.kind === 'unproven' || initial.kind === 'array') {
+          return { kind: 'unproven', why: `.reduce() initial value: ${initial.why || 'an array is not a scalar answer'}` };
+        }
+        const r = arrowResult(args[0], ctx, depth);
+        if (r.kind === 'unproven') return r;
+        if (r.kind !== initial.kind) {
+          return {
+            kind: 'unproven',
+            why: `.reduce() answers ${initial.kind} for an empty array but ${r.kind} otherwise; which one applies depends on data this gate cannot see`,
+          };
+        }
+        return { kind: r.kind, why: '.reduce() with a proved initial value and a proved callback that agrees with it' };
+      }
       const r = arrowResult(args[0], ctx, depth);
       return r.kind === 'unproven' ? r : { kind: r.kind, why: `.reduce() accumulator` };
     }
@@ -538,6 +588,16 @@ function classifyInner(src, ctx, depth) {
         return { kind: 'unproven', why: `${callee}() does not resolve to the canonical escaper` };
       }
       return { kind: 'escaped', why: `${leaf}() — ${ESCAPERS.get(leaf)}` };
+    }
+    // These tables are keyed by the final name, so `shadowed.String(x)` and `local.translateUiText(x)`
+    // would otherwise resolve to the global the table names. The Math/Object branches above already
+    // reject a local binding for exactly this reason; these three did not.
+    if ((FIXED_TEXT.has(leaf) || BUILTIN_TEXT.has(leaf) || BUILTIN_NUMBER.has(leaf))
+        && ctx.bindings.has(callRoot)) {
+      return { kind: 'unproven', why: `${callRoot} is shadowed here by a local binding` };
+    }
+    if ((BUILTIN_TEXT.has(leaf) || BUILTIN_NUMBER.has(leaf)) && callRoot !== leaf) {
+      return { kind: 'unproven', why: `${callee}() does not resolve to the global ${leaf}()` };
     }
     if (FIXED_TEXT.has(leaf)) {
       const first = classify(args[0] || '', ctx, depth + 1);
@@ -722,6 +782,18 @@ function classifyInner(src, ctx, depth) {
         if (shorthandValue.kind === 'unproven') return { kind: 'unproven', why: `shorthand value: ${shorthandValue.why}` };
         if (shorthandValue.kind !== 'literal' && shorthandValue.kind !== 'number') uniform = false;
         continue;
+      }
+      // The key decides *which* member the value lands in. `{ [payload.name]: 'safe' }` has a
+      // proved value and an attacker-chosen name, so a later `values[key]` can select a member
+      // this loop never evaluated. A proved computed key still makes the name dynamic, so the
+      // object stops being uniform rather than being promoted to "every value is a scalar".
+      const keyText = pair.slice(0, colon).trim();
+      if (keyText.startsWith('[') && keyText.endsWith(']')) {
+        const keyVal = classify(keyText.slice(1, -1), ctx, depth + 1);
+        if (keyVal.kind === 'unproven') {
+          return { kind: 'unproven', why: `computed object key: ${keyVal.why}` };
+        }
+        uniform = false;
       }
       const r = classify(pair.slice(colon + 1), ctx, depth + 1);
       if (r.kind === 'unproven') return { kind: 'unproven', why: `object value: ${r.why}` };
