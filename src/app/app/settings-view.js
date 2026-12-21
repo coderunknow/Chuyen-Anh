@@ -44,7 +44,9 @@ const COMPONENT_SWITCH_ROWS = Object.freeze([
   ['panelActivity', '#activity-setting'],
   ['panelWeakSpotlight', '#weak-spotlight-setting'],
   ['panelXp', '#xp-setting'],
+  ['panelLevels', '#levels-setting'],
   ['panelBadges', '#badges-setting'],
+  ['panelStreaks', '#streaks-setting'],
   ['speech', '#speech-setting']
 ]);
 
@@ -145,8 +147,10 @@ export function createSettingsView({ live, data, format, actions }) {
         ${switchRow('celebrations-setting', 'celebrations-label', 'celebrations-help', 'Hiệu ứng ăn mừng', 'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.', prefs.celebrations !== false)}
         ${switchRow('activity-setting', 'activity-label', 'activity-help', 'Bản đồ nhiệt học tập', 'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.', prefs.panelActivity !== false)}
         ${switchRow('weak-spotlight-setting', 'weak-spotlight-label', 'weak-spotlight-help', 'Danh sách từ yếu cần cải thiện', 'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.', prefs.panelWeakSpotlight !== false)}
-        ${switchRow('xp-setting', 'xp-label', 'xp-help', 'Điểm kinh nghiệm và cấp độ', 'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.', prefs.panelXp !== false)}
+        ${switchRow('xp-setting', 'xp-label', 'xp-help', 'Điểm kinh nghiệm', 'Tiền XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng.', prefs.panelXp !== false)}
+        ${switchRow('levels-setting', 'levels-label', 'levels-help', 'Cấp độ', 'Cấp hiện tại và thanh tiến độ tới cấp tiếp theo trên trang Tổng quan. Tắt chỉ ẩn hiển thị; cấp vẫn tăng khi bạn tích lũy XP.', prefs.panelLevels !== false)}
         ${switchRow('badges-setting', 'badges-label', 'badges-help', 'Danh hiệu', 'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.', prefs.panelBadges !== false)}
+        ${switchRow('streaks-setting', 'streaks-label', 'streaks-help', 'Chuỗi ngày học', 'Số ngày học liên tiếp trong các chỉ số trên trang Tổng quan. Tắt chỉ ẩn số; chuỗi vẫn được tính và không gây áp lực phải học mỗi ngày.', prefs.panelStreaks !== false)}
         ${switchRow('speech-setting', 'speech-label', 'speech-help', 'Nghe phát âm', 'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.', prefs.speech === true)}
         ${live.prefs.speech === true ? `<div class="setting-row"><div><b id="accent-label">${translateUiText('Giọng đọc', live.language)}</b><small id="accent-help">${translateUiText(speechHint(), live.language)}</small></div><select class="setting-select" id="accent-setting" aria-labelledby="accent-label" aria-describedby="accent-help" style="width:180px;max-width:45%">${SPEECH_ACCENT_CHOICES.map(([value, label]) => `<option value="${value}" ${String(prefs.speechAccent || 'en-GB') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>` : ''}
       </div></section>

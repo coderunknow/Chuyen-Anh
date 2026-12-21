@@ -2296,7 +2296,7 @@ export const PREVIOUS_APP_DEFINITION_PREFIX = 'Previous app definition (data/voc
 
 
 export const COMPONENT_PREF_KEYS = Object.freeze(['panelSignals', 'panelActivity', 'panelWeakSpotlight',
-  'panelXp', 'panelBadges', 'celebrations', 'speech']);
+  'panelXp', 'panelLevels', 'panelBadges', 'panelStreaks', 'celebrations', 'speech']);
 
 export const STORAGE_KEYS = Object.freeze({
   progress: 'chuyen-anh.progress.v1',
@@ -2329,10 +2329,19 @@ export const DEFAULT_PREFS = Object.freeze({
   
   
   
+  
+  
+  
+  
+  
+  
+  
   panelSignals: false,
   panelActivity: true,
   panelXp: true,
+  panelLevels: true,
   panelBadges: true,
+  panelStreaks: true,
   speech: false,
   
   
@@ -3636,9 +3645,13 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Hiệu ứng ăn mừng': 'Celebration effects',
   'Bản đồ nhiệt học tập': 'Study activity heatmap',
   'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.': 'The per-day colour grid on the Overview page for recent weeks.',
-  'Điểm kinh nghiệm và cấp độ': 'Experience points and level',
-  'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.':
-    'The XP bar on the Overview page. Turning it off hides the number; points are still awarded and levels still rise.',
+  'Tiền XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng.':
+    'The XP figure on the Overview page. Turning it off only hides the number; points are still awarded.',
+  'Cấp độ': 'Level',
+  'Cấp hiện tại và thanh tiến độ tới cấp tiếp theo trên trang Tổng quan. Tắt chỉ ẩn hiển thị; cấp vẫn tăng khi bạn tích lũy XP.':
+    'Your current level and the progress bar to the next level on the Overview page. Turning it off only hides the display; the level still rises as you earn XP.',
+  'Số ngày học liên tiếp trong các chỉ số trên trang Tổng quan. Tắt chỉ ẩn số; chuỗi vẫn được tính và không gây áp lực phải học mỗi ngày.':
+    'Consecutive study days among the metrics on the Overview page. Turning it off only hides the number; the streak is still counted and puts no pressure to study every day.',
   'Nghe phát âm': 'Pronunciation',
   'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.':
     'The Speaker button reads the word or sentence shown on the card and in search results. Off by default; the app never downloads audio — it uses the voices already on your device.',
@@ -8808,7 +8821,9 @@ export const PREF_TYPES = Object.freeze({
   panelActivity: booleanPref('panelActivity'),
   panelWeakSpotlight: booleanPref('panelWeakSpotlight'),
   panelXp: booleanPref('panelXp'),
+  panelLevels: booleanPref('panelLevels'),
   panelBadges: booleanPref('panelBadges'),
+  panelStreaks: booleanPref('panelStreaks'),
   celebrations: booleanPref('celebrations'),
   speech: booleanPref('speech'),
   speechAccent: value => (SPEECH_ACCENTS.includes(value) ? value : DEFAULT_SPEECH_ACCENT)
@@ -8961,7 +8976,7 @@ export function validateImportPayload(payload, validIds = null) {
   if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
     throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   }
-  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelBadges', 'celebrations', 'lookupCefrNarrow', 'speech']) {
+  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelLevels', 'panelBadges', 'panelStreaks', 'celebrations', 'lookupCefrNarrow', 'speech']) {
     if (payload.prefs && Object.hasOwn(payload.prefs, key) && typeof payload.prefs[key] !== 'boolean') {
       throw new Error('Cài đặt chứa giá trị không hợp lệ.');
     }
@@ -17731,7 +17746,7 @@ export function createDashboardView({ state, data, format, actions }) {
         ${metric(`${lifetime.accuracy}%`, 'Độ chính xác', `Trên ${lifetime.correct + lifetime.wrong} lượt chấm lần đầu, toàn bộ lịch sử`)}
         ${metric(`${mastery}%`, 'Mức độ thành thạo', `${currentStats.mastered}/${currentStats.total} từ đạt thành thạo`)}
         ${metric(currentStats.weak, 'Từ yếu cần cải thiện', 'Trong phạm vi mức CEFR đang chọn')}
-        ${metric(state.streak.current, 'Chuỗi ngày học', `Dài nhất ${state.streak.longest} ngày`)}
+        ${prefs.panelStreaks !== false ? metric(state.streak.current, 'Chuỗi ngày học', `Dài nhất ${state.streak.longest} ngày`) : ''}
       </section>
       ${(() => {
         
@@ -17763,11 +17778,11 @@ export function createDashboardView({ state, data, format, actions }) {
       })()}
       ${prefs.panelActivity !== false ? renderActivityPanel(activity, state, format, esc) : ''}
       ${prefs.panelSignals ? renderSignalsPanel(signals) : ''}
-      ${(prefs.panelXp !== false || prefs.panelBadges !== false) ? `<div class="two-col">
-        ${prefs.panelXp !== false ? `<section class="panel"><div class="panel-heading">Điểm kinh nghiệm</div><div class="panel-body xp-panel">
-          <div class="xp-amount"><strong>${esc(xp)}</strong><span>XP · cấp ${esc(level.level)}</span></div>
-          <div class="xp-track" role="progressbar" aria-valuenow="${esc(level.into)}" aria-valuemin="0" aria-valuemax="${esc(level.span)}" aria-label="Tiến độ tới cấp tiếp theo"><span style="width:${Math.round(level.into / level.span * 100)}%"></span></div>
-          <p class="metric-hint">+${XP_RULES.correctFirstPass} XP mỗi câu đúng lần đầu · +${XP_RULES.wrongFirstPass} XP mỗi câu sai lần đầu · +${XP_RULES.completedSession} XP mỗi phiên hoàn tất. Lượt luyện lại và củng cố không tạo XP.</p>
+      ${(prefs.panelXp !== false || prefs.panelLevels !== false || prefs.panelBadges !== false) ? `<div class="two-col">
+        ${(prefs.panelXp !== false || prefs.panelLevels !== false) ? `<section class="panel"><div class="panel-heading">${prefs.panelXp !== false ? 'Điểm kinh nghiệm' : 'Cấp độ'}</div><div class="panel-body ${prefs.panelXp !== false ? 'xp-panel' : 'level-panel'}">
+          ${prefs.panelXp !== false ? `<div class="xp-amount"><strong>${esc(xp)}</strong>${prefs.panelLevels !== false ? `<span>XP · cấp ${esc(level.level)}</span>` : '<span>XP</span>'}</div>` : `<div class="xp-amount"><span>Cấp ${esc(level.level)}</span></div>`}
+          ${prefs.panelLevels !== false ? `<div class="xp-track" role="progressbar" aria-valuenow="${esc(level.into)}" aria-valuemin="0" aria-valuemax="${esc(level.span)}" aria-label="Tiến độ tới cấp tiếp theo"><span style="width:${Math.round(level.into / level.span * 100)}%"></span></div>` : ''}
+          ${prefs.panelXp !== false ? `<p class="metric-hint">+${XP_RULES.correctFirstPass} XP mỗi câu đúng lần đầu · +${XP_RULES.wrongFirstPass} XP mỗi câu sai lần đầu · +${XP_RULES.completedSession} XP mỗi phiên hoàn tất. Lượt luyện lại và củng cố không tạo XP.</p>` : ''}
         </div></section>` : ''}
         ${prefs.panelBadges !== false ? `<section class="panel"><div class="panel-heading">Huy hiệu</div><div class="panel-body badge-grid">
           ${badges.map(badge => `<div class="badge ${badge.earned ? 'badge--earned' : 'badge--locked'}" title="${esc(badge.description)}"><strong>${esc(badge.label)}</strong><span>${esc(badge.description)}</span></div>`).join('')}
@@ -18258,7 +18273,9 @@ const COMPONENT_SWITCH_ROWS = Object.freeze([
   ['panelActivity', '#activity-setting'],
   ['panelWeakSpotlight', '#weak-spotlight-setting'],
   ['panelXp', '#xp-setting'],
+  ['panelLevels', '#levels-setting'],
   ['panelBadges', '#badges-setting'],
+  ['panelStreaks', '#streaks-setting'],
   ['speech', '#speech-setting']
 ]);
 
@@ -18359,8 +18376,10 @@ export function createSettingsView({ live, data, format, actions }) {
         ${switchRow('celebrations-setting', 'celebrations-label', 'celebrations-help', 'Hiệu ứng ăn mừng', 'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.', prefs.celebrations !== false)}
         ${switchRow('activity-setting', 'activity-label', 'activity-help', 'Bản đồ nhiệt học tập', 'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.', prefs.panelActivity !== false)}
         ${switchRow('weak-spotlight-setting', 'weak-spotlight-label', 'weak-spotlight-help', 'Danh sách từ yếu cần cải thiện', 'Năm từ sai nhiều nhất hiện ngay trên trang Tổng quan.', prefs.panelWeakSpotlight !== false)}
-        ${switchRow('xp-setting', 'xp-label', 'xp-help', 'Điểm kinh nghiệm và cấp độ', 'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.', prefs.panelXp !== false)}
+        ${switchRow('xp-setting', 'xp-label', 'xp-help', 'Điểm kinh nghiệm', 'Tiền XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng.', prefs.panelXp !== false)}
+        ${switchRow('levels-setting', 'levels-label', 'levels-help', 'Cấp độ', 'Cấp hiện tại và thanh tiến độ tới cấp tiếp theo trên trang Tổng quan. Tắt chỉ ẩn hiển thị; cấp vẫn tăng khi bạn tích lũy XP.', prefs.panelLevels !== false)}
         ${switchRow('badges-setting', 'badges-label', 'badges-help', 'Danh hiệu', 'Ô danh hiệu đã mở và chưa mở trên trang Tổng quan. Tắt không xoá danh hiệu đã có.', prefs.panelBadges !== false)}
+        ${switchRow('streaks-setting', 'streaks-label', 'streaks-help', 'Chuỗi ngày học', 'Số ngày học liên tiếp trong các chỉ số trên trang Tổng quan. Tắt chỉ ẩn số; chuỗi vẫn được tính và không gây áp lực phải học mỗi ngày.', prefs.panelStreaks !== false)}
         ${switchRow('speech-setting', 'speech-label', 'speech-help', 'Nghe phát âm', 'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.', prefs.speech === true)}
         ${live.prefs.speech === true ? `<div class="setting-row"><div><b id="accent-label">${translateUiText('Giọng đọc', live.language)}</b><small id="accent-help">${translateUiText(speechHint(), live.language)}</small></div><select class="setting-select" id="accent-setting" aria-labelledby="accent-label" aria-describedby="accent-help" style="width:180px;max-width:45%">${SPEECH_ACCENT_CHOICES.map(([value, label]) => `<option value="${value}" ${String(prefs.speechAccent || 'en-GB') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>` : ''}
       </div></section>

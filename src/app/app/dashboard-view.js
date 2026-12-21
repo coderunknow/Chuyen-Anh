@@ -174,7 +174,7 @@ export function createDashboardView({ state, data, format, actions }) {
         ${metric(`${lifetime.accuracy}%`, 'Độ chính xác', `Trên ${lifetime.correct + lifetime.wrong} lượt chấm lần đầu, toàn bộ lịch sử`)}
         ${metric(`${mastery}%`, 'Mức độ thành thạo', `${currentStats.mastered}/${currentStats.total} từ đạt thành thạo`)}
         ${metric(currentStats.weak, 'Từ yếu cần cải thiện', 'Trong phạm vi mức CEFR đang chọn')}
-        ${metric(state.streak.current, 'Chuỗi ngày học', `Dài nhất ${state.streak.longest} ngày`)}
+        ${prefs.panelStreaks !== false ? metric(state.streak.current, 'Chuỗi ngày học', `Dài nhất ${state.streak.longest} ngày`) : ''}
       </section>
       ${(() => {
         // The daily-goal ring. A learner with no goal (the default) sees an
@@ -206,11 +206,11 @@ export function createDashboardView({ state, data, format, actions }) {
       })()}
       ${prefs.panelActivity !== false ? renderActivityPanel(activity, state, format, esc) : ''}
       ${prefs.panelSignals ? renderSignalsPanel(signals) : ''}
-      ${(prefs.panelXp !== false || prefs.panelBadges !== false) ? `<div class="two-col">
-        ${prefs.panelXp !== false ? `<section class="panel"><div class="panel-heading">Điểm kinh nghiệm</div><div class="panel-body xp-panel">
-          <div class="xp-amount"><strong>${esc(xp)}</strong><span>XP · cấp ${esc(level.level)}</span></div>
-          <div class="xp-track" role="progressbar" aria-valuenow="${esc(level.into)}" aria-valuemin="0" aria-valuemax="${esc(level.span)}" aria-label="Tiến độ tới cấp tiếp theo"><span style="width:${Math.round(level.into / level.span * 100)}%"></span></div>
-          <p class="metric-hint">+${XP_RULES.correctFirstPass} XP mỗi câu đúng lần đầu · +${XP_RULES.wrongFirstPass} XP mỗi câu sai lần đầu · +${XP_RULES.completedSession} XP mỗi phiên hoàn tất. Lượt luyện lại và củng cố không tạo XP.</p>
+      ${(prefs.panelXp !== false || prefs.panelLevels !== false || prefs.panelBadges !== false) ? `<div class="two-col">
+        ${(prefs.panelXp !== false || prefs.panelLevels !== false) ? `<section class="panel"><div class="panel-heading">${prefs.panelXp !== false ? 'Điểm kinh nghiệm' : 'Cấp độ'}</div><div class="panel-body ${prefs.panelXp !== false ? 'xp-panel' : 'level-panel'}">
+          ${prefs.panelXp !== false ? `<div class="xp-amount"><strong>${esc(xp)}</strong>${prefs.panelLevels !== false ? `<span>XP · cấp ${esc(level.level)}</span>` : '<span>XP</span>'}</div>` : `<div class="xp-amount"><span>Cấp ${esc(level.level)}</span></div>`}
+          ${prefs.panelLevels !== false ? `<div class="xp-track" role="progressbar" aria-valuenow="${esc(level.into)}" aria-valuemin="0" aria-valuemax="${esc(level.span)}" aria-label="Tiến độ tới cấp tiếp theo"><span style="width:${Math.round(level.into / level.span * 100)}%"></span></div>` : ''}
+          ${prefs.panelXp !== false ? `<p class="metric-hint">+${XP_RULES.correctFirstPass} XP mỗi câu đúng lần đầu · +${XP_RULES.wrongFirstPass} XP mỗi câu sai lần đầu · +${XP_RULES.completedSession} XP mỗi phiên hoàn tất. Lượt luyện lại và củng cố không tạo XP.</p>` : ''}
         </div></section>` : ''}
         ${prefs.panelBadges !== false ? `<section class="panel"><div class="panel-heading">Huy hiệu</div><div class="panel-body badge-grid">
           ${badges.map(badge => `<div class="badge ${badge.earned ? 'badge--earned' : 'badge--locked'}" title="${esc(badge.description)}"><strong>${esc(badge.label)}</strong><span>${esc(badge.description)}</span></div>`).join('')}

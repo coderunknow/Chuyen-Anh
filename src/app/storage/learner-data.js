@@ -30,7 +30,9 @@ export const PREF_TYPES = Object.freeze({
   panelActivity: booleanPref('panelActivity'),
   panelWeakSpotlight: booleanPref('panelWeakSpotlight'),
   panelXp: booleanPref('panelXp'),
+  panelLevels: booleanPref('panelLevels'),
   panelBadges: booleanPref('panelBadges'),
+  panelStreaks: booleanPref('panelStreaks'),
   celebrations: booleanPref('celebrations'),
   speech: booleanPref('speech'),
   speechAccent: value => (SPEECH_ACCENTS.includes(value) ? value : DEFAULT_SPEECH_ACCENT)
@@ -183,7 +185,7 @@ export function validateImportPayload(payload, validIds = null) {
   if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
     throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   }
-  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelBadges', 'celebrations', 'lookupCefrNarrow', 'speech']) {
+  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelLevels', 'panelBadges', 'panelStreaks', 'celebrations', 'lookupCefrNarrow', 'speech']) {
     if (payload.prefs && Object.hasOwn(payload.prefs, key) && typeof payload.prefs[key] !== 'boolean') {
       throw new Error('Cài đặt chứa giá trị không hợp lệ.');
     }

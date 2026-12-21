@@ -610,6 +610,40 @@ Goal: deeper learning support that the learner controls.
   real learner-usage data. The shipped scheduler is unchanged and E4 remains
   post-release.
 - **E1 Component toggles.** Each gamification and personalisation component individually toggleable. Defaults off unless evidence supports on.
+
+  **E1 status (2026-12-21): PARTIAL — every component except leagues now has a switch of its
+  own.** `COMPONENT_PREF_KEYS` holds nine keys: `panelSignals`, `panelActivity`,
+  `panelWeakSpotlight`, `panelXp`, `panelLevels`, `panelBadges`, `panelStreaks`,
+  `celebrations`, `speech`. The two added today close a real gap found by reading the source
+  rather than the register: the **level** figure was printed inside the XP panel, so
+  `panelXp: false` took the level with it, and the **study streak** metric card was rendered
+  unconditionally with no switch that could reach it. They are now gated independently — with
+  XP off the section re-titles itself `Cấp độ`, renders only the level and its progress bar,
+  and never leaks the XP number into a different element. Both default to **`true`**, which
+  follows the rule written beside `DEFAULT_PREFS` when E1 landed: *defaults off for anything
+  NEW, unchanged for anything already shipped*. Both gate components that already ship
+  visible, so switching them off by default would hide numbers learners see today — the
+  evidence-free behaviour change that rule refuses. `panelSignals` remains the only
+  default-off entry because its panel did not exist before this release.
+
+  The wiring is pinned rather than trusted: `tests/study-signals.test.mjs` extracts
+  `COMPONENT_PREF_KEYS` and requires an exact match, requires every key to have a default,
+  requires `Object.keys(PREF_TYPES)` to equal `Object.keys(DEFAULT_PREFS)`, requires every key
+  to appear exactly once in `COMPONENT_SWITCH_ROWS` and to render through the shared
+  `switchRow` helper, and requires the dashboard to contain `prefs.<key> !== false` for each
+  gate. Measured: `settings-view` 50, `dashboard-view` 19, `study-signals` 36, `static-app`
+  158, `learner-stores` 25, `backup-preview` 14, `learner-import` 7, `app-initial-state` 24;
+  Node CI list **1330 / 1325 pass / 0 fail / 5 skipped**; Python **585 OK**; module graph
+  **66 modules / 724 names / 0 cycles**; `index.html` **14,107,398 bytes**, byte-identical
+  across two consecutive builds.
+
+  **Not done, and not stubbed: leagues.** FR-6.2 and GM-01 both list them. A league compares
+  the learner against *other* learners; v1.1.0 is offline-first with optional accounts and no
+  server (DP-29, DP-05), so the only league this repository could ship is invented opponents,
+  which the standing rules forbid. No toggle was added for a component that does not exist —
+  a switch that controls nothing is worse than an honest gap. **Owner action:** decide whether
+  leagues belong in v1.1.0 at all given DP-29's offline-first baseline. E1 stays PARTIAL with
+  `leagues` named as the missing component.
 - **E2 Gamification.** XP, levels, badges, streaks, leagues, and animations, each optional. Rewards follow genuine recall, not answer volume (answer 71). No reward for spamming practice; no daily-streak pressure; XP never shown as a skill level (answer 72). Animation is purposeful and respects reduced motion.
 - **E3 Personalisation signals.** Forgotten words, recurring mistakes, false mastery. Each signal shows its evidence, can be dismissed, and can be disabled (answer 73).
 - **E4 Scheduler change (post-release).** Only with offline evidence and a labelled prototype study that show the new scheduler beats the current one. Not a v1.1.0 deliverable unless that evidence exists (DP-24).
@@ -845,7 +879,7 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
 
 | ID | Problem and evidence | Why | Approach | Pri | Class | Phase / depends | Deliverables and measurable acceptance | Verification | Risk and rollback | Answers |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **GM-01** | Independent toggles for each component. | Answer 72: toggle per component. | One toggle per component (XP, levels, badges, streaks, leagues, animations); no global-only switch. | P1 | Optional (DP-19) | E (E1) / B2 | Each toggle tested alone. | Tests. | Default off for new components. | Q72 |
+| **GM-01** | ~~Independent toggles for each component.~~ **All except `leagues` shipped 2026-12-21; leagues recorded not built.** | Answer 72: toggle per component. | One toggle per component (XP, levels, badges, streaks, leagues, animations); no global-only switch. `panelLevels` and `panelStreaks` were added on 2026-12-21: the level was printed inside the XP panel (so hiding XP took the level with it) and the streak metric had no switch at all. Both default `true` under the rule beside `DEFAULT_PREFS` — unchanged for anything already shipped, off only for anything new — because both gate figures that already ship visible. **`leagues` is NOT BUILT:** a league compares learners against each other and v1.1.0 is offline-first with optional accounts (DP-29, DP-05), so shipping one would mean inventing opponents. | P1 | Optional (DP-19) | E (E1) / B2 | Each toggle tested alone. **Delivered 2026-12-21 for XP, levels, badges, streaks, animations, signals, activity, weak-spotlight and speech** — `tests/study-signals.test.mjs` extracts `COMPONENT_PREF_KEYS` and requires an exact match, every key to have a default, `PREF_TYPES` to equal `DEFAULT_PREFS`, every key to have exactly one `switchRow` row, and the dashboard to gate each key. | `node --test tests/study-signals.test.mjs tests/settings-view.test.mjs tests/dashboard-view.test.mjs` (36 + 50 + 19 pass, 0 fail); Node CI list **1330 / 1325 pass / 0 fail / 5 skipped**. **Not satisfied:** the `leagues` toggle. | Default off for new components. | Q72 |
 | **GM-02** | Rewards must reflect genuine recall. | Answer 71F. | Reward rules tied to recall, not answer count; spam input produces no reward. | P1 | Optional (DP-19) | E (E2) / E1 | Reward tests with spam input producing no reward. | Tests. | Disable rewards. | Q71 |
 | **GM-04** | Purposeful animation, not clutter. | Answer 71: animation should be attractive, not crowded. | Limit animation to one purposeful motion per event; reduced-motion respected; each animation toggleable (GM-01). | P2 | Optional (DP-19) | E (E2) / GM-01 | Motion budget per screen recorded; reduced-motion test. | Visual review; tests. | Disable animation. | Q71 |
 | **PERS-01** | Personalisation signals: forgotten words, recurring mistakes, false mastery. | Answer 73E: all three, with user control and evidence that the new scheduler is better. | Signals shown to the learner, who can accept, change or hide them. | P1 | Optional (DP-19) | E (E3) / E0 | Each signal has an on/off control and an explanation. | Tests; user-control test. | Hide signals. | Q73 |

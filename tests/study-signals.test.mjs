@@ -504,18 +504,36 @@ test('render: the dashboard obeys each switch and binds the dismiss button', asy
   // XP and badges are separate switches: hiding the level bar must not hide the badge grid.
   const noXp = render({ ...DEFAULT_PREFS, panelSignals: true, panelXp: false });
   assert.ok(!noXp.html.includes('xp-panel'), 'the XP panel is hidden');
+  assert.ok(noXp.html.includes('level-panel'),
+    'the level keeps a panel of its own, because GM-01 gives it a switch of its own');
   assert.match(noXp.html, /badge-grid/, 'the badges remain, because their switch was not touched');
+  const noLevels = render({ ...DEFAULT_PREFS, panelSignals: true, panelLevels: false });
+  assert.ok(!noLevels.html.includes('xp-track'), 'the level progress bar is hidden');
+  assert.ok(!noLevels.html.includes('XP · cấp'),
+    'the level figure inside the XP panel goes with its own switch');
+  assert.ok(!noLevels.html.includes('Tiến độ tới cấp tiếp theo'),
+    'so does the accessible name of the level progress bar');
+  assert.match(noLevels.html, /xp-panel/, 'the XP figure remains, because its switch was not touched');
+  assert.match(noLevels.html, /<strong>\d+<\/strong><span>XP<\/span>/,
+    'the XP number renders on its own once the level part is switched off');
+  const noStreaks = render({ ...DEFAULT_PREFS, panelSignals: true, panelStreaks: false });
+  assert.ok(!noStreaks.html.includes('Chuỗi ngày học'), 'the study-streak metric is hidden');
+  assert.match(noStreaks.html, /metric-grid/, 'the other metric cards remain');
+  assert.match(noStreaks.html, /Độ chính xác/, 'including the accuracy card next to it');
   const noBadges = render({ ...DEFAULT_PREFS, panelSignals: true, panelBadges: false });
   assert.ok(!noBadges.html.includes('badge-grid'), 'the badge grid is hidden');
   assert.match(noBadges.html, /xp-panel/, 'and the XP bar remains');
-  const rewardsOff = render({ ...DEFAULT_PREFS, panelXp: false, panelBadges: false });
-  assert.ok(!rewardsOff.html.includes('xp-panel') && !rewardsOff.html.includes('badge-grid'));
+  const rewardsOff = render({ ...DEFAULT_PREFS, panelXp: false, panelLevels: false, panelBadges: false });
+  assert.ok(!rewardsOff.html.includes('xp-panel') && !rewardsOff.html.includes('badge-grid')
+    && !rewardsOff.html.includes('level-panel'));
   assert.ok(!rewardsOff.html.includes('<div class="two-col">\n        \n        '),
     'an emptied reward row must not leave an empty two-column wrapper behind');
 
   const everythingOff = render({ ...DEFAULT_PREFS, panelSignals: false, panelActivity: false,
-    panelWeakSpotlight: false, panelXp: false, panelBadges: false });
-  for (const marker of ['heat-grid', 'weak-spotlight', 'Tín hiệu học tập', 'xp-panel', 'badge-grid']) {
+    panelWeakSpotlight: false, panelXp: false, panelLevels: false, panelBadges: false,
+    panelStreaks: false });
+  for (const marker of ['heat-grid', 'weak-spotlight', 'Tín hiệu học tập', 'xp-panel', 'level-panel',
+    'badge-grid', 'Chuỗi ngày học']) {
     assert.ok(!everythingOff.html.includes(marker), `${marker} is off`);
   }
   // What the switches do NOT cover: the five metric cards, the state distribution and the
@@ -680,7 +698,8 @@ test('wiring: the switch key list, the Settings rows and the view gates cannot d
   assert.ok(list, 'the component switch keys must be declared once, next to the defaults');
   const declared = list[1].match(/'[a-zA-Z]+'/g).map(value => value.replace(/'/g, ''));
   assert.deepEqual(declared.slice().sort(),
-    ['celebrations', 'panelActivity', 'panelBadges', 'panelSignals', 'panelWeakSpotlight', 'panelXp', 'speech'],
+    ['celebrations', 'panelActivity', 'panelBadges', 'panelLevels', 'panelSignals', 'panelStreaks',
+      'panelWeakSpotlight', 'panelXp', 'speech'],
     'the switch set is a deliberate list; adding to it must show up here');
   for (const key of declared) assert.ok(Object.hasOwn(DEFAULT_PREFS, key), `${key} needs a default`);
   assert.deepEqual(Object.keys(PREF_TYPES).sort(), Object.keys(DEFAULT_PREFS).sort(),
@@ -701,7 +720,8 @@ test('wiring: the switch key list, the Settings rows and the view gates cannot d
   }
 
   // And the view has to read the switch it claims to honour.
-  for (const key of ['panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelBadges']) {
+  for (const key of ['panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelLevels', 'panelBadges',
+    'panelStreaks']) {
     assert.ok(dashboard.includes(`prefs.${key} !== false`), `dashboard-view must gate ${key}`);
   }
   assert.ok(dashboard.includes('prefs.panelSignals'), 'dashboard-view must gate panelSignals');

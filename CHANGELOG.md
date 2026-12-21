@@ -1,5 +1,26 @@
 # Changelog
 
+- **Levels and the study streak now have switches of their own, so no gamification component
+  is hidden behind someone else's.** GM-01 and FR-6.2 require one toggle per component and
+  forbid a global-only switch; XP and badges already had one, but the level figure inside the
+  XP panel and the study-streak metric in the metric grid did not — turning XP off took the
+  level with it, and the streak had no switch at all. `panelLevels` and `panelStreaks` join
+  `COMPONENT_PREF_KEYS`, `DEFAULT_PREFS`, `PREF_TYPES`, the import validator's boolean list
+  and `COMPONENT_SWITCH_ROWS`, so the write action, the Settings rows, the defaults and the
+  whitelist cannot drift into four different lists of keys (the wiring test asserts all four).
+  The dashboard gates them independently: with XP off the panel re-titles itself "Cấp độ"
+  and renders only the level and its progress bar, so hiding the XP *number* no longer hides
+  the level, and the level's accessible name goes with it. Both default to `true` — they
+  gate components that already ship visible, and the rule written next to `DEFAULT_PREFS`
+  is "defaults off for anything new, unchanged for anything already shipped"; turning them
+  off by default would hide numbers learners can already see, which is exactly the
+  evidence-free behaviour change that rule refuses. Like every other component switch they
+  only hide: the level and the streak keep being computed, and neither is a reward for
+  volume — the streak carries no daily pressure and the XP help still says points are earned
+  on first passes only. **Leagues are not built**, and are recorded as such: they need other
+  learners to compare against, and v1.1.0 is offline-first with optional accounts (DP-29),
+  so a league here could only be invented data. GM-01 stays PARTIAL with that named.
+
 - **The three mock-exam modes now exist as a composition engine, not as a promise.**
   `src/app/exam/mock-composition.js` implements owner answer 60's three modes — random across
   papers, by skill and difficulty, and authentic structure and ratios — as a pure function over

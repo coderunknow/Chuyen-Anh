@@ -5122,3 +5122,93 @@ Readiness `--check` `ok: readiness counts match the measured suites`, checklist 
 sequences C4/C5 screens behind B2, and DP-17 released only exam setup on prototype A. C6's
 skill and question-type filters need a per-record index the catalogue tier does not carry, so
 they are a build-time change rather than a filter function. Neither is claimed here.
+
+## 2026-12-21 — E1/GM-01: a switch of its own for levels and for the study streak
+
+**The gap, derived from the source rather than from the roadmap.** GM-01 and `PRODUCT_SPEC`
+FR-6.2 both say one toggle per gamification component — XP, levels, badges, streaks, leagues,
+animations — and no global-only switch. Reading the tree instead of the register: the Settings
+page had `panelSignals`, `panelActivity`, `panelWeakSpotlight`, `panelXp`, `panelBadges`,
+`celebrations` and `speech`, and the dashboard had exactly four gates
+(`prefs.panelActivity !== false`, `prefs.panelWeakSpotlight !== false`, `prefs.panelXp !==
+false`, `prefs.panelBadges !== false`) plus `prefs.panelSignals`. Two components from the
+requirement had no switch of their own:
+
+- **levels** were printed *inside* the XP panel (`XP · cấp ${level.level}` and the
+  `xp-track` progress bar), so `panelXp: false` took the level with it. XP and level are
+  different numbers with different rules — XP is awarded on first passes, a level is derived
+  from it — and hiding one must not hide the other.
+- **streaks** were the metric card `metric(state.streak.current, 'Chuỗi ngày học', …)` in the
+  metric grid, rendered unconditionally. It is a gamification figure (FR-6.2 lists it) sitting
+  where no switch could reach it.
+
+**Why the new switches default to `true`, which looks like it contradicts "defaults off".**
+`DEFAULT_PREFS` carries a written rule, written when E1 landed: *"defaults off unless evidence
+supports on" for anything NEW, and "unchanged" for anything already shipped* — switching the
+heatmap or the celebrations off by default would take features away from existing learners
+without evidence they are unwanted. `panelLevels` and `panelStreaks` gate components that
+already ship visible, so they are "already shipped", not "new", and defaulting them to `false`
+would hide numbers learners can see today. That is the evidence-free behaviour change the rule
+refuses. The comment in `state-and-storage.js` now names both keys explicitly so the next
+reader does not have to reconstruct the reasoning. `panelSignals` remains the only default-off
+entry, because its panel did not exist before this release.
+
+**Four lists, one wiring test.** The keys had to land in `COMPONENT_PREF_KEYS` (which
+`main.js`'s write action validates against), `DEFAULT_PREFS`, `PREF_TYPES` (whose key set is
+asserted equal to `DEFAULT_PREFS`), the import validator's boolean list in `learner-data.js`,
+and `COMPONENT_SWITCH_ROWS` + the `switchRow` calls in `settings-view.js`.
+`tests/study-signals.test.mjs` pins all of them: it regex-extracts `COMPONENT_PREF_KEYS` and
+requires an exact sorted match, requires every declared key to have a default, requires
+`Object.keys(PREF_TYPES)` to equal `Object.keys(DEFAULT_PREFS)`, requires every row key to
+appear exactly once in `COMPONENT_SWITCH_ROWS`, requires each row to render through the
+shared `switchRow` helper, and requires the dashboard to contain `prefs.<key> !== false` for
+each gate. The exact-match list grew from seven to nine names — that is the test doing its
+job, not the test being loosened: the assertion is unchanged in kind, and the two new names
+had to be added deliberately.
+
+**The dashboard gate, and the edge case it had to get right.** The reward row is
+`(panelXp || panelBadges)` wrapped in a `two-col` div, and an earlier review already required
+that an emptied wrapper be removed rather than left as blank space (a test asserts the exact
+empty-wrapper string). With three switches feeding that row the condition became
+`(panelXp || panelLevels || panelBadges)`, and the inner section renders when
+`(panelXp || panelLevels)`. When XP is off but levels are on the section re-titles itself
+`Cấp độ`, uses the class `level-panel` instead of `xp-panel`, and prints only the level —
+never the XP number, because a switch that hides XP must not leave the number behind in a
+different element. The `xp-track` bar and its `aria-label="Tiến độ tới cấp tiếp theo"` belong
+to the level, so they disappear with `panelLevels`, and the XP-earnings hint belongs to XP, so
+it disappears with `panelXp`.
+
+**i18n was a real constraint, not an afterthought.** `browser-english-ui.cjs` fails the build
+if the English page carries Vietnamese, and `english-ui.js` translates whole labels and whole
+sentences — a half-sentence entry would rewrite dataset text. Four new whole strings were
+added (`Cấp độ`, the XP help, the levels help, the streaks help) with their English
+counterparts, and the old `Điểm kinh nghiệm và cấp độ` entry became unused because the XP row
+no longer claims to control the level. A duplicate key my own edit introduced
+(`Điểm kinh nghiệm` twice) was caught by a duplicate-key scan and removed; the one
+pre-existing duplicate in the file, `Không có kết quả chính xác — đây là những từ gần giống.`,
+is untouched.
+
+**What the tests caught while I was writing them.** My first `noLevels` assertion asked for
+`/XP · cấp/` in the output of a render with `panelLevels: false` — the exact opposite of what
+the switch does. The assertion failed and the fix was to the assertion, not the switch: the
+test now requires `XP · cấp` to be **absent**, requires the progress bar's accessible name to
+be absent too, and requires `<strong>N</strong><span>XP</span>` to remain, which is the
+behaviour the switch is for. The Settings test's `rerenderKeepingFocus` sequence also had to
+grow two entries in display order (`#levels-setting` after `#xp-setting`, `#streaks-setting`
+after `#badges-setting`), because each accepted write must name the control that keeps focus.
+
+**Leagues are not built, and the reason is recorded rather than glossed.** FR-6.2 and GM-01
+both list leagues. A league is a comparison against other learners; v1.1.0 is offline-first
+with optional accounts and no server (DP-29, DP-05), so the only league this repository could
+ship is invented opponents, which the standing rules forbid. GM-01 is therefore recorded
+PARTIAL with `leagues` named as the missing component and the owner action stated: decide
+whether leagues belong in v1.1.0 at all, given DP-29's offline-first baseline. Nothing was
+stubbed, and no toggle was added for a component that does not exist — a switch that controls
+nothing is worse than an honest gap.
+
+**Measured at this head.** `settings-view` 50, `dashboard-view` 19, `study-signals` 36,
+`static-app` 158, `learner-stores` 25, `backup-preview` 14, `learner-import` 7,
+`app-initial-state` 24 — all pass. Node CI list **1330 tests / 1325 pass / 0 fail / 5
+skipped**; Python **585 OK**. Module graph **66 modules / 724 names / 0 cycles**;
+`index.html` 14,105,509 → **14,107,398 bytes**, and a second build reproduced that byte count
+exactly.

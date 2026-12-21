@@ -394,11 +394,12 @@ test('markup: sections render in the documented order with their headings', () =
 test('display options: each switch reflects the stored preference and writes only its own key', () => {
   const { container, calls } = render({
     state: { prefs: { panelSignals: true, panelActivity: false, panelWeakSpotlight: true, celebrations: false,
-      panelXp: true, panelBadges: false } }
+      panelXp: true, panelLevels: false, panelBadges: false, panelStreaks: true } }
   });
   const expected = { '#signals-setting': ['panelSignals', true], '#activity-setting': ['panelActivity', false],
     '#weak-spotlight-setting': ['panelWeakSpotlight', true], '#celebrations-setting': ['celebrations', false],
-    '#xp-setting': ['panelXp', true], '#badges-setting': ['panelBadges', false] };
+    '#xp-setting': ['panelXp', true], '#levels-setting': ['panelLevels', false],
+    '#badges-setting': ['panelBadges', false], '#streaks-setting': ['panelStreaks', true] };
   for (const [selector, [key, checked]] of Object.entries(expected)) {
     const box = container.querySelector(selector);
     assert.ok(box, `${selector} renders`);
@@ -412,7 +413,8 @@ test('display options: each switch reflects the stored preference and writes onl
   assert.deepEqual(callsNamed(calls, 'rerenderKeepingFocus'),
     [['rerenderKeepingFocus', '#signals-setting'], ['rerenderKeepingFocus', '#activity-setting'],
      ['rerenderKeepingFocus', '#weak-spotlight-setting'], ['rerenderKeepingFocus', '#celebrations-setting'],
-     ['rerenderKeepingFocus', '#xp-setting'], ['rerenderKeepingFocus', '#badges-setting']],
+     ['rerenderKeepingFocus', '#xp-setting'], ['rerenderKeepingFocus', '#levels-setting'],
+     ['rerenderKeepingFocus', '#badges-setting'], ['rerenderKeepingFocus', '#streaks-setting']],
     'each accepted write redraws and names the control that must keep focus');
 });
 

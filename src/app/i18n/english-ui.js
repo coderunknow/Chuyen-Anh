@@ -781,9 +781,13 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Hiệu ứng ăn mừng': 'Celebration effects',
   'Bản đồ nhiệt học tập': 'Study activity heatmap',
   'Ô màu theo ngày trong những tuần gần đây ở trang Tổng quan.': 'The per-day colour grid on the Overview page for recent weeks.',
-  'Điểm kinh nghiệm và cấp độ': 'Experience points and level',
-  'Thanh XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng và cấp vẫn tăng.':
-    'The XP bar on the Overview page. Turning it off hides the number; points are still awarded and levels still rise.',
+  'Tiền XP trên trang Tổng quan. Tắt chỉ ẩn số; điểm vẫn được cộng.':
+    'The XP figure on the Overview page. Turning it off only hides the number; points are still awarded.',
+  'Cấp độ': 'Level',
+  'Cấp hiện tại và thanh tiến độ tới cấp tiếp theo trên trang Tổng quan. Tắt chỉ ẩn hiển thị; cấp vẫn tăng khi bạn tích lũy XP.':
+    'Your current level and the progress bar to the next level on the Overview page. Turning it off only hides the display; the level still rises as you earn XP.',
+  'Số ngày học liên tiếp trong các chỉ số trên trang Tổng quan. Tắt chỉ ẩn số; chuỗi vẫn được tính và không gây áp lực phải học mỗi ngày.':
+    'Consecutive study days among the metrics on the Overview page. Turning it off only hides the number; the streak is still counted and puts no pressure to study every day.',
   'Nghe phát âm': 'Pronunciation',
   'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.':
     'The Speaker button reads the word or sentence shown on the card and in search results. Off by default; the app never downloads audio — it uses the voices already on your device.',

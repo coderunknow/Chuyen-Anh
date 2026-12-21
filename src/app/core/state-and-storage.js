@@ -12,7 +12,7 @@ export const PREVIOUS_APP_DEFINITION_PREFIX = 'Previous app definition (data/voc
 // whitelist in `sanitizePrefs`, the Settings markup and the view's gates from drifting
 // into three different lists of keys.
 export const COMPONENT_PREF_KEYS = Object.freeze(['panelSignals', 'panelActivity', 'panelWeakSpotlight',
-  'panelXp', 'panelBadges', 'celebrations', 'speech']);
+  'panelXp', 'panelLevels', 'panelBadges', 'panelStreaks', 'celebrations', 'speech']);
 
 export const STORAGE_KEYS = Object.freeze({
   progress: 'chuyen-anh.progress.v1',
@@ -45,10 +45,19 @@ export const DEFAULT_PREFS = Object.freeze({
   // away from existing learners without any evidence that they are unwanted, which
   // the roadmap lists as a change that needs proof. `panelSignals` is the only
   // default-off entry because the panel it gates does not exist before this release.
+  //
+  // `panelLevels` and `panelStreaks` (GM-01, owner answer 72) gate components that already
+  // ship visible — the level figure inside the XP panel and the study-streak metric — so
+  // they follow the same "unchanged for anything already shipped" rule and default to
+  // `true`. Turning them off by default would hide numbers learners can already see, which
+  // is exactly the evidence-free behaviour change the rule above refuses. Both switches
+  // only hide: like XP, the level and the streak keep being computed either way.
   panelSignals: false,
   panelActivity: true,
   panelXp: true,
+  panelLevels: true,
   panelBadges: true,
+  panelStreaks: true,
   speech: false,
   // Not a switch: an accent choice, validated against SPEECH_ACCENTS rather than coerced
   // to a boolean, so it must never enter COMPONENT_PREF_KEYS.
