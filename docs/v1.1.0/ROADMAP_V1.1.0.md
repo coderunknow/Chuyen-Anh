@@ -587,6 +587,28 @@ Goal: native installable packages that are safe to update.
   acceptance** — nothing here built a package at all, so there is nothing to accept.
 - **D1 Data export/import and schema versioning.** Versioned export format; validated import; backup before import; duplicate detection; user confirmation; migration tests for every store that this release changes; documented rollback. Not an automatic legacy-data migration guarantee (§8.4).
 - **D2 Android TWA (release-blocking).** Bubblewrap or PWABuilder package; install and offline test on the actual device once DP-04 details are supplied. Build success is not publishing eligibility; play-console steps are a separate owner-approved action.
+
+  **D2 status (2026-12-21): BLOCKED — DP-40's bounded local attempt was made and reached its
+  bound.** DP-40 decided "bounded isolated local install first (npm for Bubblewrap/PWABuilder,
+  pip where relevant); rustup/apt/Windows fall back to native GitHub Actions runners … a local
+  attempt that does not stay inside its bound is abandoned rather than extended". The npm half
+  stayed inside its bound: `npm install --no-save --package-lock=false @bubblewrap/cli` completed
+  in 26 s (303 packages) and `node_modules/.bin/bubblewrap` runs. The next step does not, on three
+  independent counts, all outside the sandbox's outbound allowlist (github.com, codeload,
+  api.github.com, registry.npmjs.org, pypi.org, files.pythonhosted.org only): Bubblewrap's own
+  JDK bootstrap prompt, the Android SDK packages that `sdkmanager` pulls from `dl.google.com`, and
+  the fetch of the web-app manifest it needs to generate `twa-manifest.json`, which is served from
+  the GitHub Pages host. There is no `java`, no `sdkmanager` and no `adb` in this environment, so
+  `bubblewrap build` cannot run here and no amount of extra installing changes that. **Abandoned
+  within bound rather than extended, exactly as DP-40 requires.** **Missing evidence, in order:**
+  (1) a `twa-manifest.json` and an APK/AAB produced by Bubblewrap on a runner with JDK 17 and the
+  Android SDK — DP-40's named fallback is a native GitHub Actions runner; (2) install and offline
+  test on the actual device, which additionally needs **DP-04** (device model, Android version and
+  RAM were never supplied — the owner confirmed only that a device exists, answer 74);
+  (3) `assetlinks.json` served from the production origin, which is a deployment and therefore
+  out of scope for this branch. **Owner action:** supply DP-04, and authorise the runner-based
+  build. **Affected gate: none in CI today** — no workflow claims a TWA; build success would not
+  be install/device acceptance in any case.
 - **D3 Windows packages (release-blocking).** Tauri 2: NSIS `-setup.exe` (objective). WiX `.msi` only if PL-06 supports it; portable build only if approved. Install, launch, and uninstall tests on the tested Windows version(s). SmartScreen behaviour disclosed if the release is unsigned (DP-02).
 - **D4 Update mechanism (release-blocking).** Web: service-worker lifecycle. Android: wrapper update vs website update. Windows: signed update artifacts when signing is in place; until then, notify-only with a download link. In every case: notify, user downloads, install only after permission, SHA-256 verification, rollback path (answer 44; DP-15).
 - **D5 Other native platforms (optional).** macOS `.dmg` (notarised), Linux AppImage/`.deb`/`.rpm`, iOS. Each needs a prototype, an install test, an update path, and a signing decision before it is listed as shipped. macOS and iOS enrolment needs owner approval (DP-14a).

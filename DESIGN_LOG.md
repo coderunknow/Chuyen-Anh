@@ -5398,3 +5398,50 @@ here, so the budget says what is true rather than what would be convenient.
 **Measured at this head.** `tests/motion-budget.test.mjs` **8/8** including all four controls.
 Node CI list and Python were re-run with the new suite wired in; readiness regenerated so the
 checklist row names it.
+
+## 2026-12-21 — D2: the bounded DP-40 attempt, and where it stopped
+
+**Why an attempt was made at all.** DP-40 (owner, recorded 2026-12-20) decided the Phase D
+toolchain: *"bounded isolated local install first (npm for Bubblewrap/PWABuilder, pip where
+relevant); rustup/apt/Windows fall back to native GitHub Actions runners … a local attempt that
+does not stay inside its bound is abandoned rather than extended."* D2 had been recorded as
+"not started" on the grounds that this sandbox has no Android toolchain — but DP-40 does not say
+"do not try", it says "try inside a bound, then stop". Not trying would have been reading the
+decision as a refusal.
+
+**What the bound allowed, and what it produced.** The npm half completed cleanly:
+`npm install --no-save --package-lock=false --no-audit --no-fund @bubblewrap/cli` → *added 303
+packages in 26 s*, `node_modules/.bin/bubblewrap` present and executable, `node_modules` already
+covered by `.gitignore:11` so nothing entered the diff. That is a real, if modest, result: the
+CLI is installed and runs.
+
+**Where it stopped — three independent walls, none of them a matter of persistence.**
+
+1. `bubblewrap --version` does not print a version; it opens the interactive JDK bootstrap
+   (`? Do you want Bubblewrap to install the JDK (recommended)?`). There is no `java` and no
+   `javac` on this machine, and the bootstrap downloads a JDK from a host outside the outbound
+   allowlist (github.com, codeload, api.github.com, registry.npmjs.org, pypi.org,
+   files.pythonhosted.org — that is the whole list).
+2. `bubblewrap build` needs the Android SDK. `sdkmanager` and `adb` are both absent, and the SDK
+   packages come from `dl.google.com`, which is not on that list either.
+3. `bubblewrap init` generates `twa-manifest.json` by fetching the app's web manifest from a URL.
+   Ours is served from the GitHub Pages origin, also outside the list.
+
+Any one of those ends the attempt. All three are present, and none is a configuration mistake that
+another flag would fix — so per DP-40 the attempt is **abandoned rather than extended**, and the
+roadmap's D2 row now says so with the three walls named.
+
+**What this does and does not establish.** It does not establish that D2 is impossible; it
+establishes that it is impossible *here*, and it records the exact commands so the next person
+does not repeat the 26-second install to learn the same thing. It also does not weaken any gate:
+no workflow in `.github/workflows/` claims a TWA, so nothing turned green. The three pieces of
+evidence D2 still owes are listed in order on the roadmap row — a `twa-manifest.json` plus an
+APK/AAB from a runner with JDK 17 and the Android SDK (DP-40's own fallback), install and offline
+test on the actual device (which needs **DP-04**, still unanswered: the owner confirmed a device
+exists under answer 74 but never supplied model, Android version or RAM), and `assetlinks.json`
+on the production origin, which is a deployment and therefore outside this branch entirely.
+
+**Build success would not have been acceptance anyway.** The D2 exit criterion is install and
+offline test on the device; DP-40 and the roadmap both say build success is not publishing
+eligibility. The record is written so that a future green `bubblewrap build` is not mistaken for
+a shipped Android app.
