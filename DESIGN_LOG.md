@@ -5337,3 +5337,64 @@ v1.1.0, and a league table needs opponents, which would have to be invented — 
 roadmap, not faked. "No daily-streak pressure" and "XP never shown as a skill level" are checked
 against the shipped strings rather than asserted as conformance. E2 is therefore PARTIAL with the
 owner action unchanged (FR-6.2 leagues).
+
+## 2026-12-21 — GM-04: counting the motion that was already there
+
+**What GM-04 actually asks for.** Its acceptance line is "motion budget per screen recorded;
+reduced-motion test". The second half existed — `tests/a11y-wcag22-gate.cjs` runs every core state
+with `reducedMotion: 'reduce'` and reports offenders — but the first half did not exist in any
+form: the only mentions of a motion budget were the requirement traceability row and GM-04's own
+row, each pointing at nothing.
+
+**The inventory, before any opinion about it.** The built page has one `<style>` block of about
+128 KB. Parsed properly — comments stripped first, because a `/* ... */ .flashcard` selector would
+otherwise carry the comment into the recorded selector and make two builds of identical CSS with
+different comment text disagree about a budget that has not changed — it holds **9 `@keyframes`**
+(`card-in`, `shake`, `pulse`, `pop`, `toast-in`, `view-in`, `studio-rise`, `studio-pop`,
+`studio-slide`) and **17 animated rules**. Those rules are what "per screen" means in practice:
+
+| surface | rules |
+| --- | --- |
+| learn / session card | `.flashcard` |
+| learn / answer feedback | `.option.wrong`, `.feedback`, `.reveal` |
+| learn / handoff | `.handoff-strip` |
+| learn / session timer | `.timer-chip.is-low` (the only infinite one: `pulse 1.6s ease-in-out infinite`) |
+| learn / match exercise | `.match-tile.is-wrong` |
+| learn / session summary | `.summary-mark`, `.badge--new` |
+| global / toast | `.toast` |
+| global / view entry | `.content > *` |
+| navigation | `.nav-button.active` (Modern only) |
+
+The Modern interface re-declares six of these (`studio-rise`, `studio-pop`, `studio-slide`, and a
+second `shake`), which is why the count is 17 rules over 9 keyframes.
+
+**Why the check is a re-derivation and not a list.** `tests/motion-budget.test.mjs` parses
+`index.html` and compares the result to `docs/v1.1.0/evidence/motion-budget.json` on three axes:
+the keyframe set, the per-keyframe rule counts, and the full `(selector, keyframe)` pairs. A budget
+that only listed keyframe names would let anyone add an eighteenth `animation: card-in` on a new
+selector without touching it; counting rules and pairing them with selectors closes that. Four
+controls feed deliberately broken CSS through the same function the real page goes through — an
+unknown `@keyframes`, an extra use of a known one, the reduced-motion neutralisation rewritten to
+`no-preference`, and a budget entry the build does not have — and each must be reported. The check
+is therefore capable of failing, which is the only thing that makes a budget worth recording.
+
+**Reduced motion: two mechanisms, recorded separately because they are not equivalent.** The
+global guarantee is `* { animation-duration: 0s !important }` inside a
+`@media (prefers-reduced-motion: reduce)` block — it reaches every animation, including the Modern
+`shake` on `.match-tile.is-wrong`, which the Modern-specific block does not list. The Modern
+interface additionally sets `animation: none !important` on its own six selectors, which is
+*stronger*: a zero-duration animation with `fill: both` still applies its final frame, while `none`
+does not run at all. Both are asserted, and neither is described as WCAG conformance — the manual
+keyboard and screen-reader layers are B4's, and no screen reader has been run (DP-24).
+
+**The exception, written down instead of counted as compliant.** Answer 71 says "one purposeful
+motion per event". Two events currently carry two motions each: a wrong answer shakes the option
+*and* slides the feedback panel in, and the session summary pops its mark *and* any newly earned
+badge. Both are recorded in the JSON's `exceptions` array with the reasoning and the words
+**RECORDED EXCEPTION — GM-04's "one purposeful motion per event" is PARTIAL, not claimed**, and
+the CHANGELOG bullet repeats it. Removing either motion is a visual change nobody can verify from
+here, so the budget says what is true rather than what would be convenient.
+
+**Measured at this head.** `tests/motion-budget.test.mjs` **8/8** including all four controls.
+Node CI list and Python were re-run with the new suite wired in; readiness regenerated so the
+checklist row names it.
