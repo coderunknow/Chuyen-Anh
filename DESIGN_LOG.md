@@ -4924,3 +4924,100 @@ check), `sec01-static-interpolations` 6/6, `sec01-html-escaping` 15/15,
 G2 **112/0**, G3 **23/0**; `shard --check` OK (scenario lines **3253**); Python **585 OK**;
 archive **5/5**; mutation **34/34 killed, 0 survived**; evidence **13 entries, 0 failures, 0
 unbound**; readiness **1406 pass / 5 skipped / 0 fail of 1411 declared**, `--check` ok.
+
+## 2026-12-18 — 7Ga550 AC4: scope-aware, positional binding resolution
+
+**The defect.** `buildContext()` set `bindings: localBindings(src)`, a module-global,
+first-declaration-wins map of everything the file declares, and `audit()` cached one context
+*per file*. `classify(expr, ctx)` receives expression text and no position, so a `const xp`
+inside `function a` answered for `${xp}` inside a sibling `function b`, where `xp` is not in
+scope at all and the reference throws at runtime. Reproduced at `2c1b638`: `sibling` →
+`literal`, `sibling var` → `literal`, `mutation`/`var_mut`/`arrow_param`/`method_param` →
+`literal`.
+
+**What was built.** Resolution is now a statement about an offset, not about a file.
+
+- `buildScopeTree(src)` — byte ranges for the module, every function/method/arrow body, every
+  block, and every scope opened inside a template `${…}` hole. Strings, templates, comments and
+  regex literals are skipped; parameter lists are scanned too, because a default value may hold
+  real code (`translate = text => text`). A block-bodied arrow records its parameter region
+  before entering the body.
+- `declIndex(src)` — every declaration SEC-01 can read, with `at`, `declAt`, the `start`/`end`
+  range where it is visible, its `kind`, and whether it is a parameter or a literal initialiser.
+  It reuses the exact expressions `localBindings()` has always used, in the same order, because
+  first-declaration-wins and the literal/parameter check depend on that order.
+- `bindingsAt(src, at)` — declarations whose range encloses the reference; the **narrowest**
+  range wins (an inner block shadows the enclosing scope); a read before `declAt` is a temporal
+  dead zone (`<uninitialised>`, and `var` is still `undefined`); a literal **and** a parameter
+  both in scope is `<ambiguous>`; a reassigned `let`/`var` takes its compound value while a
+  `const` of the same name in another scope keeps its own initialiser. Nothing enclosing the
+  reference returns `undefined`, which routes an out-of-scope name to the call-site proof and
+  then to `unproven`.
+- `contextFor(file, src, at?)` — the two-argument form is unchanged (the position-less union,
+  which is what an isolated probe sees); the three-argument form returns the bindings at `at`
+  with a fresh cache, keyed `file#at`. **Every gate passes `at`.**
+- `anchorOffset(home, expr, site)` — the offset of the code that carries the expression. It
+  tries an exact `${…}` match, then a verbatim search, then a whitespace-loose search (the
+  register stores an interpolation with its newlines collapsed), keeps only positions that
+  actually open a `${`, and treats `site.eq` as a *preference*, never a lower bound: a site may
+  sink a string built somewhere else (`summaryHost.innerHTML = summary.html`), and the
+  expression that produced it lives in the helper.
+
+**Bugs this work found in itself, each measured before it was fixed.** A plain template
+literal ate the backslashes of `new RegExp(\`\$\{…\}\`)` and compiled `${s*xps*}`, so the
+anchor silently fell through to `indexOf`; without the `g` flag the search loop never advanced.
+`site.eq` was used as a lower bound and pushed a helper-built expression onto an unrelated
+statement. A bare search matched `minutes` inside `#${prefix}-minutes`. Block-bodied arrows
+never recorded their parameters, `arrowScopeOf` required kind `arrow` when a block arrow opens
+a `function` scope, `bodyScopeAfter` was off by one, and the `[^)]*` parameter regex stops at
+the first `)` of `now = Date.now()`. Each was fixed and re-measured.
+
+**Equivalence with the old union.** `localBindings()` output was snapshotted for all 65 files
+under `src/app` before the refactor and compared afterwards: **64 identical**. The single
+difference is `exam/history.js`, where the old regex matched `here` and `snapshot` inside `//`
+comments; the scope tree skips comments, so those two names no longer become `<param>`. Both
+outcomes are `unproven`, so no verdict changes.
+
+**Proof delta — 0 rows lost, 0 rows gained, 14 verdicts changed, every one traced.**
+Baseline `{number 36, trusted 51, literal 154, unproven 60, escaped 36, fixed 2}` = **279
+proved**; now `{number 36, trusted 50, literal 143, unproven 72, escaped 36, fixed 2}` =
+**267 proved / 72 unproven**; `EXCEPTIONS` **42** (unchanged, cap 45); `unproven without a
+written reason: **0**`.
+
+- **Gain (1):** `learn-view.js#8 label` `unproven → literal`. The union answered from the
+  first `const label`, a template in another function; at the `${label}` that is actually
+  interpolated the innermost declaration is a plain string.
+- **Regressions (13), all at `exam-view.js#39` (line 505), all previously approved from a
+  same-named declaration in a different scope:**
+  - 9 × `L(…)` — `L` is the parameter of `function examTimerSetupMarkup(L, itemCount)`
+    (exam-view.js:306). The old proof read `const L = (vi, en) => …` at :348, in the function
+    that *calls* it. A parameter has no proved source, so it fails closed.
+  - `state.label` — `state` is the parameter of `updateClockDom(state, section)` (:601); the
+    old proof read `const state = examClockState(…)` declared in a sibling function.
+  - `s.percentage`, `s.scale10` — at those offsets `s` is `attempt.summary` inside the attempt
+    callback, where `attempt` is archive data; the old proof read `scored.summary` from another
+    function.
+  - `rows` — `[...examResults.attempts].reverse().map(…)`, a rendering the classifier cannot
+    prove element by element; the old proof read a `rows` declared in another function.
+
+  Each carries a written reason naming the declaration and the offset that displaced it. They
+  were recorded in `REVIEWED` rather than `EXCEPTIONS` because all 13 occur at exactly one site
+  today while `EXCEPTIONS` has only 3 slots left under the 45 cap, which was not raised. The
+  residual — `REVIEWED` is not site-scoped — is recorded in the thread and is the reason the
+  thread stays open.
+
+**Tests.** `sec01-invariants` **22 → 30**: sibling `const`/`let`/`var` must not answer for a
+sibling function (with the same declarations proving inside their own function); module scope,
+closures and a nested const that must not escape; inner-scope shadowing where the outer literal
+must not be offered as the reason; named, method and arrow parameters staying in their function;
+declaration order and the temporal dead zone for `let`, `const` and hoisted `var`; a reassigned
+`let` failing closed without tainting a sibling `const`; catch, braced-loop and brace-less-loop
+variables not escaping; and unsupported, ambiguous and overlapping declarations failing closed.
+
+**Verification:** `sec01-invariants` **30/30**, `sec01-static-interpolations` 6/6,
+`sec01-html-escaping` 15/15, `sec01-stem-leakage` 20/20, `static-app` 158/158. Node G1
+**1311 tests / 1306 pass / 0 fail / 5 skipped**, G2 **112/0**, G3 **23/0**; `shard --check` OK
+(scenario lines **3253**); Python **585 OK**; archive **5/5**; mutation **34/34 killed, 0
+survived, 0 inconclusive**; evidence **13 entries, 0 failures, 0 unbound**; readiness **1414
+pass / 5 skipped / 0 fail of 1419 declared**, `--check` ok; `evidence-prose-consistency`
+10/10.

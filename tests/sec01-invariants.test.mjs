@@ -419,3 +419,170 @@ test('SEC-01 negative control: a reassigned let does not answer with its initial
   assert.equal(bad.kind, 'unproven', `disagreeing assignments must fail closed: ${bad.why}`);
   assert.match(bad.why, /assignments disagree/, bad.why);
 });
+
+// --- AC4: lexical-scope and positional binding resolution (2026-12-18) ---------------
+//
+// A verdict about a reference is a statement about where the reference sits. These controls
+// build a source, locate the `${…}` that carries the expression, and classify it at that
+// offset -- which is what `audit()` now does. The union form (`contextFor(file, src)`) is
+// still what an isolated probe sees, so every control asserts against the positional form.
+
+function scoped(name, src, expr) {
+  const file = `tests/__probe-scope-${name}__.js`;
+  const at = src.indexOf('${' + expr + '}');
+  assert.ok(at >= 0, `probe source must interpolate \${${expr}} verbatim`);
+  return inv.contextFor(file, src, at);
+}
+
+test('SEC-01 AC4: a declaration in one function does not answer for a sibling function', () => {
+  // The reported defect: `const xp` inside `a` proved `${xp}` inside `b`, where `xp` is not
+  // in scope at all and the reference throws at runtime.
+  for (const keyword of ['const', 'let', 'var']) {
+    const src = `function a(){ ${keyword} xp = 'safe'; }\nfunction b(){ return \`<i>\${xp}</i>\`; }`;
+    const verdict = inv.classify('xp', scoped(`sibling-${keyword}`, src, 'xp'));
+    assert.equal(verdict.kind, 'unproven',
+      `${keyword} xp declared in a sibling function must not prove, got ${verdict.kind}: ${verdict.why}`);
+    assert.match(verdict.why, /no local binding/);
+  }
+  // Positive control: the very same declaration proves where it is in scope, so the gate
+  // closed on visibility rather than on the declaration itself.
+  for (const keyword of ['const', 'let', 'var']) {
+    const src = `function a(){ ${keyword} xp = 'safe'; return \`<i>\${xp}</i>\`; }`;
+    const verdict = inv.classify('xp', scoped(`inscope-${keyword}`, src, 'xp'));
+    assert.equal(verdict.kind, 'literal',
+      `${keyword} xp must still prove inside its own function, got ${verdict.kind}: ${verdict.why}`);
+  }
+});
+
+test('SEC-01 AC4: module scope, closures and nesting are resolved positionally', () => {
+  const moduleScope = `const xp = 'safe';\nfunction b(){ return \`<i>\${xp}</i>\`; }`;
+  assert.equal(inv.classify('xp', scoped('module', moduleScope, 'xp')).kind, 'literal',
+    'a module-level const is visible to every function in the file');
+
+  const closure = `function o(){ const xp = 'safe'; function i(){ return \`<i>\${xp}</i>\`; } return i; }`;
+  assert.equal(inv.classify('xp', scoped('closure', closure, 'xp')).kind, 'literal',
+    'a nested function sees the const of the function that encloses it');
+
+  // The reverse direction: a const declared inside the nested function is not visible to
+  // code that runs before it, and not to its siblings.
+  const escaped = `function o(){ function i(){ const xp = 'safe'; } return \`<i>\${xp}</i>\`; }`;
+  const verdict = inv.classify('xp', scoped('escaped', escaped, 'xp'));
+  assert.equal(verdict.kind, 'unproven',
+    `a const declared in a nested function must not escape it, got ${verdict.kind}: ${verdict.why}`);
+});
+
+test('SEC-01 AC4: an inner scope shadows the outer one instead of inheriting it', () => {
+  // Outer is a proved literal; the inner binding reads an unproved name. Union resolution
+  // reported the outer literal for the inner reference, which is the shadowing defect.
+  const src = `const xp = 'outer';\nfunction o(){ const xp = untrusted; return \`<i>\${xp}</i>\`; }`;
+  const verdict = inv.classify('xp', scoped('shadow', src, 'xp'));
+  assert.equal(verdict.kind, 'unproven',
+    `the inner binding must win and fail closed, got ${verdict.kind}: ${verdict.why}`);
+  assert.doesNotMatch(verdict.why, /outer/,
+    'the outer literal must not be offered as the reason for the inner reference');
+
+  // Positive control: the outer binding is still proved where it is the innermost one.
+  const outer = `const xp = 'outer';\nfunction o(){ return \`<i>\${xp}</i>\`; }`;
+  assert.equal(inv.classify('xp', scoped('shadow-outer', outer, 'xp')).kind, 'literal');
+});
+
+test('SEC-01 AC4: parameters, method parameters and arrow parameters stay in their function', () => {
+  const named = `function a(xp){ return \`<i>\${xp}</i>\`; }\nfunction b(){ const xp = 'safe'; return \`<i>\${xp}</i>\`; }`;
+  const inA = inv.classify('xp', scoped('param-a', named, 'xp'));
+  assert.equal(inA.kind, 'unproven',
+    `a parameter with no proved source must fail closed, got ${inA.kind}: ${inA.why}`);
+  // The `${xp}` that belongs to `b` is the second one, so resolve it by its own offset.
+  const atB = named.lastIndexOf('${xp}');
+  const inB = inv.classify('xp', inv.contextFor('tests/__probe-scope-param-b__.js', named, atB));
+  assert.equal(inB.kind, 'literal',
+    `a const in a sibling function must not be shadowed by an unrelated parameter, got ${inB.kind}: ${inB.why}`);
+
+  const method = `const o = { m(xp){ return \`<i>\${xp}</i>\`; } };\nfunction b(){ const xp = 'safe'; return \`<i>\${xp}</i>\`; }`;
+  assert.equal(inv.classify('xp', scoped('method', method, 'xp')).kind, 'unproven',
+    'a method parameter must not borrow a same-named const from another function');
+
+  const arrow = `const f = (xp) => \`<i>\${xp}</i>\`;\nfunction b(){ const xp = 'safe'; return \`<i>\${xp}</i>\`; }`;
+  assert.equal(inv.classify('xp', scoped('arrow', arrow, 'xp')).kind, 'unproven',
+    'an arrow parameter must not borrow a same-named const from another function');
+});
+
+test('SEC-01 AC4: declaration order and the temporal dead zone fail closed', () => {
+  const after = `function f(){ const r = \`<i>\${total}</i>\`; const total = 3; return r; }`;
+  const verdict = inv.classify('total', scoped('tdz', after, 'total'));
+  assert.equal(verdict.kind, 'unproven',
+    `a read before the declaration must not adopt the later initialiser, got ${verdict.kind}: ${verdict.why}`);
+
+  const before = `function f(){ const total = 3; return \`<i>\${total}</i>\`; }`;
+  assert.equal(inv.classify('total', scoped('order', before, 'total')).kind, 'number',
+    'the same declaration proves once the read follows it');
+
+  // `var` hoists to the function but is still `undefined` before its initialiser runs.
+  const hoisted = `function f(){ const r = \`<i>\${total}</i>\`; var total = 3; return r; }`;
+  assert.equal(inv.classify('total', scoped('hoisted', hoisted, 'total')).kind, 'unproven',
+    'a var read before its initialiser must fail closed too');
+});
+
+test('SEC-01 AC4: a reassigned binding never proves from its initialiser', () => {
+  const src = `function f(){ let value = 'safe'; value = untrusted; return \`<i>\${value}</i>\`; }`;
+  const verdict = inv.classify('value', scoped('reassign', src, 'value'));
+  assert.equal(verdict.kind, 'unproven',
+    `a reassigned let must fail closed, got ${verdict.kind}: ${verdict.why}`);
+  // And the mutation must not travel: the sibling that never reassigns still proves.
+  const sibling = `function a(){ let value = 'safe'; value = untrusted; }\nfunction b(){ const value = 'safe'; return \`<i>\${value}</i>\`; }`;
+  const atB = sibling.lastIndexOf('${value}');
+  const clean = inv.classify('value', inv.contextFor('tests/__probe-scope-reassign-b__.js', sibling, atB));
+  assert.equal(clean.kind, 'literal',
+    `a mutable binding in one function must not taint a const in another, got ${clean.kind}: ${clean.why}`);
+});
+
+test('SEC-01 AC4: loop and catch variables do not escape the statement that declares them', () => {
+  const caught = `function a(){ try { run(); } catch (xp) { return \`<i>\${xp}</i>\`; } }\nfunction b(){ const xp = 'safe'; return \`<i>\${xp}</i>\`; }`;
+  assert.equal(inv.classify('xp', scoped('catch', caught, 'xp')).kind, 'unproven',
+    'a catch binding has no proved source');
+
+  const braced = `function a(){ for (const xp of items) { sink(\`\${xp}\`); } }\nfunction b(){ const xp = 'safe'; return \`<i>\${xp}</i>\`; }`;
+  const atLoop = braced.indexOf('${xp}');
+  const loopCtx = inv.contextFor('tests/__probe-scope-for-braced__.js', braced, atLoop);
+  assert.equal(inv.classify('xp', loopCtx).kind, 'unproven',
+    'a loop variable has no proved source');
+
+  const atB = braced.lastIndexOf('${xp}');
+  const inB = inv.classify('xp', inv.contextFor('tests/__probe-scope-for-b__.js', braced, atB));
+  assert.equal(inB.kind, 'literal',
+    'the const in the sibling function is unaffected by the loop variable');
+
+  const braceless = `function a(){ for (const xp of items) sink(\`\${xp}\`); }\nfunction b(){ const xp = 'safe'; return \`<i>\${xp}</i>\`; }`;
+  const atBraceless = braceless.indexOf('${xp}');
+  assert.equal(
+    inv.classify('xp', inv.contextFor('tests/__probe-scope-for-braceless__.js', braceless, atBraceless)).kind,
+    'unproven',
+    'a brace-less loop body bounds the variable to that single statement');
+});
+
+test('SEC-01 AC4: an unsupported or ambiguous resolution fails closed', () => {
+  // Nothing declares `mystery`: no constant, no call site, no allow-list entry.
+  const bare = `function a(){ return \`<i>\${mystery}</i>\`; }`;
+  assert.equal(inv.classify('mystery', scoped('bare', bare, 'mystery')).kind, 'unproven',
+    'an undeclared identifier must fail closed');
+
+  // Where a literal declaration and a parameter are *both* in scope the name is genuinely
+  // undecidable and must fail closed. (The position-less union still answers file-wide; that
+  // is the AC1 control above.)
+  const overlap = `function a(value) { const r = \`<i>\${value}</i>\`; const value = 'safe'; return r; }`;
+  const verdict = inv.classify('value', scoped('ambiguous', overlap, 'value'));
+  assert.equal(verdict.kind, 'unproven',
+    `a literal-plus-parameter name must fail closed, got ${verdict.kind}: ${verdict.why}`);
+  assert.match(verdict.why, /declared both as a literal and as a parameter/);
+
+  // The same two declarations in *unrelated* functions are not ambiguous: each reference
+  // resolves to the declaration that encloses it, and neither borrows the other's.
+  const apart = `function a(){ const value = 'safe'; return \`<i>\${value}</i>\`; }\nfunction b(value){ return \`<i>\${value}</i>\`; }`;
+  assert.equal(inv.classify('value', scoped('apart-a', apart, 'value')).kind, 'literal',
+    "the const proves where it is the only declaration in scope");
+  const atB = apart.lastIndexOf('${value}');
+  const inB = inv.classify('value', inv.contextFor('tests/__probe-scope-apart-b__.js', apart, atB));
+  assert.equal(inB.kind, 'unproven',
+    `the parameter fails closed where it is the only declaration in scope, got ${inB.kind}: ${inB.why}`);
+  assert.doesNotMatch(inB.why, /declared both/,
+    'a sibling const must not make an unrelated parameter ambiguous');
+});

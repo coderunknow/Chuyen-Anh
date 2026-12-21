@@ -28,7 +28,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { functionBody, scanTemplate, inventory, REGISTER } from './sec01_interpolations.mjs';
+import { functionBody, scanTemplate, scanBraced, inventory, opensRegex, skipRegexLiteral, REGISTER } from './sec01_interpolations.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -103,6 +103,19 @@ export const REVIEWED = new Map([
   ['cefrChipMarkup({ prefix })', 'returns a fixed chip shell built from fixed copy'],
   ['sessionCard', 'builds a session tile from copy the application authored; its text arguments are literals or proved numbers'],
   ['unansweredLabel(summary)', 'returns fixed copy chosen from a boolean'],
+  ["s.percentage", "AC4 positional resolution: at this site `s` is `attempt.summary` inside examHistoryMarkup's attempt callback, where `attempt` is data the archive supplies; the earlier proof read `scored.summary` declared in a different function"],
+  ["s.scale10", "AC4 positional resolution: at this site `s` is `attempt.summary` inside examHistoryMarkup's attempt callback, where `attempt` is data the archive supplies; the earlier proof read `scored.summary` declared in a different function"],
+  ["rows", "AC4 positional resolution: `rows` here is `[...examResults.attempts].reverse().map(...)`, a rendering of archive records the classifier cannot prove element-by-element; the earlier proof read a `rows` declared in another function"],
+  ["L('Chế độ bấm giờ', 'Timer mode')", "AC4 positional resolution: `L` is the parameter of `function examTimerSetupMarkup(L, itemCount)` (exam-view.js:306); the earlier proof read `const L = (vi, en) => ...` declared at line 348 in the calling function, which is a different scope and cannot answer for the parameter"],
+  ["L('Đếm ngược đến hạn nộp', 'Count down to the deadline')", "AC4 positional resolution: `L` is the parameter of `function examTimerSetupMarkup(L, itemCount)` (exam-view.js:306); the earlier proof read `const L = (vi, en) => ...` declared at line 348 in the calling function, which is a different scope and cannot answer for the parameter"],
+  ["L('Đếm thời gian đã dùng', 'Count up (elapsed time)')", "AC4 positional resolution: `L` is the parameter of `function examTimerSetupMarkup(L, itemCount)` (exam-view.js:306); the earlier proof read `const L = (vi, en) => ...` declared at line 348 in the calling function, which is a different scope and cannot answer for the parameter"],
+  ["L('Ẩn đồng hồ (vẫn tự nộp khi hết giờ)', 'Hide the clock (still auto-submits at the deadline)')", "AC4 positional resolution: `L` is the parameter of `function examTimerSetupMarkup(L, itemCount)` (exam-view.js:306); the earlier proof read `const L = (vi, en) => ...` declared at line 348 in the calling function, which is a different scope and cannot answer for the parameter"],
+  ["L('Thời lượng (phút)', 'Duration (minutes)')", "AC4 positional resolution: `L` is the parameter of `function examTimerSetupMarkup(L, itemCount)` (exam-view.js:306); the earlier proof read `const L = (vi, en) => ...` declared at line 348 in the calling function, which is a different scope and cannot answer for the parameter"],
+  ["state.label", "AC4 positional resolution: `state` is the parameter of `updateClockDom(state, section)`; the earlier proof read `const state = examClockState(...)` declared in a sibling function that is not in scope here"],
+  ["hidden ? L('Đồng hồ ẩn', 'Clock hidden') : countdown ? L('Còn lại', 'Remaining') : L('Đã dùng', 'Elapsed')", "AC4 positional resolution: `L` is the parameter of `function examTimerSetupMarkup(L, itemCount)` (exam-view.js:306); the earlier proof read `const L = (vi, en) => ...` declared at line 348 in the calling function, which is a different scope and cannot answer for the parameter"],
+  ["L(ariaVi, ariaEn)", "AC4 positional resolution: `L` is the parameter of `function examTimerSetupMarkup(L, itemCount)` (exam-view.js:306); the earlier proof read `const L = (vi, en) => ...` declared at line 348 in the calling function, which is a different scope and cannot answer for the parameter"],
+  ["section && !hidden ? `<span class=\"exam-clock-section\" id=\"exam-clock-section\" aria-live=\"off\"><small>${L('Mức thời gian phần', 'Section pacing')}</small> ${escapeHtml(section.section)} · <b id=\"exam-clock-section-value\">${section.over ? L('Quá mức', 'Over budget') : section.label}</b></span>` : ''", "AC4 positional resolution: conditional “yes” branch: template: call to L() is not proved"],
+  ["state.paused ? L('Tiếp tục', 'Resume') : L('Tạm dừng', 'Pause')", "AC4 positional resolution: `L` is the parameter of `function examTimerSetupMarkup(L, itemCount)` (exam-view.js:306); the earlier proof read `const L = (vi, en) => ...` declared at line 348 in the calling function, which is a different scope and cannot answer for the parameter"],
 ]);
 
 // Built-ins whose result kind is known without reading their source.
@@ -250,39 +263,353 @@ function readInitialiser(src, from) {
   return src.slice(from);
 }
 
-// ------------------------------------------------------------- local bindings
+// ---------------------------------------------------------- lexical scopes
+//
+// `localBindings()` answers "what does this file declare?", which is the wrong question: a
+// `const` inside one function must not answer for a same-named reference in a sibling
+// function where it is not in scope at all. That was a false approval -- the reference
+// throws at runtime, yet the classifier reported safe text. Resolution is therefore
+// positional: a declaration is visible only where its scope encloses the reference, an
+// inner scope shadows an outer one, and a binding read before its declaration is in the
+// temporal dead zone (or, for `var`, still `undefined`) and fails closed rather than
+// falling through to an outer binding of the same name.
 
-// A `let`/`var` binding is stored as every value it can hold, not just its initialiser, so the
-// identifier branch can require the assignments to agree instead of trusting the first one.
-const MUTABLE_TAG = '<mutable>';
-const VALUE_SEP = '\u0000';
-const isSentinel = v => /^<(param|for|caught|ambiguous|mutable)>$/.test(v)
-  || v.startsWith(MUTABLE_TAG + VALUE_SEP);
+const SCOPE_TREES = new Map();
 
-/** `const|let|var NAME = <expr>` initialisers, arrow/function params, for/catch vars. */
-export function localBindings(src) {
-  const map = new Map();
+// Keywords whose `(...)` is a control-flow header, not a parameter list: `if (a.b(c)) {`
+// would otherwise look like a method definition called `b`.
+const SCOPE_HEADERS = new Set(['if', 'else', 'while', 'for', 'switch', 'catch', 'do', 'with',
+  'function', 'return', 'typeof', 'new', 'await', 'yield', 'class', 'super', 'void', 'delete',
+  'throw', 'case', 'default', 'in', 'of', 'instanceof', 'var', 'let', 'const']);
+
+function skipParenGroup(src, j0) {
+  let depth = 0;
+  let j = j0;
+  const n = src.length;
+  while (j < n) {
+    const c = src[j];
+    if (c === "'" || c === '"') { j = skipString(src, j); continue; }
+    if (c === '`') { j = scanTemplate(src, j).end + 1; continue; }
+    if (c === '/' && src[j + 1] === '/') { while (j < n && src[j] !== '\n') j += 1; continue; }
+    if (c === '/' && src[j + 1] === '*') { const e = src.indexOf('*/', j + 2); j = e < 0 ? n : e + 2; continue; }
+    if (c === '/' && opensRegex(src, j)) { const e = skipRegexLiteral(src, j); if (e > j) { j = e; continue; } }
+    if (c === '(') depth += 1;
+    else if (c === ')') { depth -= 1; if (depth === 0) return j + 1; }
+    j += 1;
+  }
+  return n;
+}
+
+// End of an expression-bodied arrow's body: the first top-level `;` `,` `)` `]` `}` after it.
+// An unterminated scan falls back to the end of the file, which only ever *widens* the range
+// and is therefore the safe direction for a declaration that must not escape its scope.
+function arrowExpressionEnd(src, j0) {
+  let depth = 0;
+  let j = j0;
+  const n = src.length;
+  while (j < n) {
+    const c = src[j];
+    if (c === "'" || c === '"') { j = skipString(src, j); continue; }
+    if (c === '`') { try { j = scanTemplate(src, j).end + 1; } catch { return n; } continue; }
+    if (c === '/' && src[j + 1] === '/') { while (j < n && src[j] !== '\n') j += 1; continue; }
+    if (c === '/' && src[j + 1] === '*') { const e = src.indexOf('*/', j + 2); j = e < 0 ? n : e + 2; continue; }
+    if (c === '/' && opensRegex(src, j)) { const e = skipRegexLiteral(src, j); if (e > j) { j = e; continue; } }
+    if (c === '(' || c === '[' || c === '{') depth += 1;
+    else if (c === ')' || c === ']' || c === '}') { if (depth === 0) return j; depth -= 1; }
+    else if (depth === 0 && (c === ';' || c === ',')) return j;
+    j += 1;
+  }
+  return n;
+}
+
+/**
+ * Offsets of a template literal's `${...}` holes. `scanTemplate()` reports hole *text*, but
+ * the scope tree needs the byte ranges: a `.map(item => ...)` inside `${}` is real code with
+ * real parameters, and skipping it wholesale is how a template-embedded parameter escaped
+ * scope resolution entirely.
+ */
+function templateHoles(src, i) {
+  let j = i + 1;
+  const n = src.length;
+  const holes = [];
+  while (j < n) {
+    const c = src[j];
+    if (c === '\\') { j += 2; continue; }
+    if (c === '`') return { end: j, holes };
+    if (c === '$' && src[j + 1] === '{') {
+      const end = scanBraced(src, j + 2);
+      holes.push([j + 2, end]);
+      j = end + 1;
+      continue;
+    }
+    j += 1;
+  }
+  throw new Error(`unterminated template at offset ${i}`);
+}
+
+/**
+ * Byte ranges of every scope in `src`: the module, each function/method/arrow body, each
+ * block, and every scope opened inside a template interpolation hole. Brace matching skips
+ * strings, templates, comments and regex literals so markup and code stay separated.
+ */
+function buildScopeTree(src) {
+  if (SCOPE_TREES.has(src)) return SCOPE_TREES.get(src);
+  const n = src.length;
+  const root = { id: 0, kind: 'module', start: 0, end: n, parent: null, children: [],
+    paramsStart: -1, paramsEnd: -1 };
+  const stack = [root];
+  let nextId = 1;
+  const push = (kind, start) => {
+    const s = { id: nextId++, kind, start, end: n, parent: stack[stack.length - 1], children: [],
+      paramsStart: -1, paramsEnd: -1 };
+    s.parent.children.push(s);
+    stack.push(s);
+    return s;
+  };
+  const close = end => { const s = stack.pop(); if (s !== root && s.end > end) s.end = end; };
+
+  let pendingFunction = false;
+  let pendingParams = [-1, -1];
+  const isWord = c => c !== undefined && /[A-Za-z_$]/.test(c);
+  const wordAt = j => /^[A-Za-z_$][\w$]*/.exec(src.slice(j));
+
+  const scanParams = (from, to) => {
+    if (from < 0 || to <= from) return;
+    const savedFn = pendingFunction;
+    const savedParams = pendingParams;
+    pendingFunction = false;
+    pendingParams = [-1, -1];
+    scanRange(from, to, false);
+    pendingFunction = savedFn;
+    pendingParams = savedParams;
+  };
+  const scanRange = (from, to, inHole) => {
+    // Any scope opened inside an interpolation hole must be closed before the hole ends:
+    // an unmatched `}` there belongs to the hole, not to an enclosing block.
+    const floor = stack.length;
+    let i = from;
+    while (i < to) {
+      while (stack.length > floor && stack[stack.length - 1].arrowEnd !== undefined
+          && i >= stack[stack.length - 1].arrowEnd) {
+        close(stack[stack.length - 1].arrowEnd);
+      }
+      const c = src[i];
+      if (c === "'" || c === '"') { i = skipString(src, i); continue; }
+      if (c === '`') {
+        let t;
+        try { t = templateHoles(src, i); } catch { i = to; break; }
+        for (const [hs, he] of t.holes) scanRange(hs, he, true);
+        i = t.end + 1;
+        continue;
+      }
+      if (c === '/' && src[i + 1] === '/') { while (i < n && src[i] !== '\n') i += 1; continue; }
+      if (c === '/' && src[i + 1] === '*') { const e = src.indexOf('*/', i + 2); i = e < 0 ? n : e + 2; continue; }
+      if (c === '/' && opensRegex(src, i)) { const e = skipRegexLiteral(src, i); if (e > i) { i = e; continue; } }
+
+      if (c === '{') {
+        const opened = push(pendingFunction ? 'function' : 'block', i + 1);
+        if (pendingFunction) { opened.paramsStart = pendingParams[0]; opened.paramsEnd = pendingParams[1]; }
+        pendingFunction = false;
+        pendingParams = [-1, -1];
+        i += 1;
+        continue;
+      }
+      if (c === '}') {
+        if (inHole && stack.length <= floor) { i += 1; continue; }
+        close(i);
+        i += 1;
+        continue;
+      }
+
+      if (c === '=' && src[i + 1] === '>') {
+        // Parameter list of `a, b =>` or `(a, b) =>` sits immediately before the `=>`, for both
+        // expression-bodied and block-bodied arrows -- without it a block arrow's parameters are
+        // invisible to the resolver and a parameter name falls through to an unrelated const.
+        let ps = -1;
+        let pe = -1;
+        let k = i - 1;
+        while (k >= 0 && /[ \t]/.test(src[k])) k -= 1;
+        if (src[k] === ')') {
+          let d = 0;
+          let m = k;
+          while (m >= 0) {
+            if (src[m] === ')') d += 1;
+            else if (src[m] === '(') { d -= 1; if (d === 0) break; }
+            m -= 1;
+          }
+          if (m >= 0) { ps = m; pe = k + 1; }
+        } else if (isWord(src[k])) {
+          let b = k;
+          while (b >= 0 && /[\w$]/.test(src[b])) b -= 1;
+          ps = b + 1; pe = k + 1;
+        }
+        let j = i + 2;
+        while (j < to && /[ \t]/.test(src[j])) j += 1;
+        if (src[j] === '{') { scanParams(ps, pe); pendingFunction = true; pendingParams = [ps, pe]; i = j; continue; }
+        const start = j;
+        const end = arrowExpressionEnd(src, j);
+        const s = push('arrow', start);
+        s.arrowEnd = Math.min(end, n);
+        s.paramsStart = ps;
+        s.paramsEnd = pe;
+        i = start;
+        continue;
+      }
+
+      if (isWord(c)) {
+        const w = wordAt(i);
+        const word = w[0];
+        if (word === 'function') {
+          let j = i + word.length;
+          while (j < to && /\s/.test(src[j])) j += 1;
+          if (isWord(src[j])) { j += wordAt(j)[0].length; while (j < to && /\s/.test(src[j])) j += 1; }
+          if (src[j] === '*') { j += 1; while (j < to && /\s/.test(src[j])) j += 1; if (isWord(src[j])) { j += wordAt(j)[0].length; while (j < to && /\s/.test(src[j])) j += 1; } }
+          const open = src[j] === '(' ? j : -1;
+          const after = open >= 0 ? skipParenGroup(src, open) : j;
+          if (open >= 0) {
+            let b = after;
+            while (b < to && /[ \t]/.test(src[b])) b += 1;
+            if (src[b] === '{') {
+              // A default value may itself hold code: `translate = text => text`.
+              scanParams(open, after);
+              const s = push('function', b + 1);
+              s.paramsStart = open; s.paramsEnd = after;
+              i = b + 1;
+              continue;
+            }
+          }
+          i = Math.max(after, i + word.length);
+          continue;
+        }
+        if (word === 'class') {
+          let j = i + 5;
+          while (j < to && /[ \t\n]/.test(src[j])) j += 1;
+          if (isWord(src[j])) { j += wordAt(j)[0].length; while (j < to && /\s/.test(src[j])) j += 1; }
+          if (src[j] === '{') { push('class', j + 1); i = j + 1; continue; }
+          i = j;
+          continue;
+        }
+        // Object/class method: `name ( params ) {`. Control headers share the shape and are
+        // named explicitly rather than guessed at.
+        if (!SCOPE_HEADERS.has(word)) {
+          let j = i + word.length;
+          while (j < to && /[ \t]/.test(src[j])) j += 1;
+          if (src[j] === '(') {
+            const after = skipParenGroup(src, j);
+            let b = after;
+            while (b < to && /[ \t\n]/.test(src[b])) b += 1;
+            if (src[b] === '{' && !/[\w$]/.test(src[i - 1] || '')) {
+              scanParams(j, after);
+              const s = push('function', b + 1);
+              s.paramsStart = j; s.paramsEnd = after;
+              i = b + 1;
+              continue;
+            }
+          }
+        }
+        i += word.length;
+        continue;
+      }
+      i += 1;
+    }
+    while (stack.length > floor) close(to);
+  };
+
+  scanRange(0, n, false);
+  while (stack.length > 1) close(n);
+  SCOPE_TREES.set(src, root);
+  return root;
+}
+
+/** Innermost scope whose range contains `at`, or null. */
+function scopeAt(root, at) {
+  let node = root;
+  for (;;) {
+    const hit = node.children.find(ch => ch.start <= at && at < ch.end);
+    if (!hit) return node;
+    node = hit;
+  }
+}
+
+/**
+ * Every declaration SEC-01 can read, with the offset it is declared at and the byte range
+ * where it is visible. `localBindings()` is the position-less union of this index, so the
+ * positional resolver and the union can never drift apart.
+ *
+ * The loops below are the same expressions `localBindings()` has always used, in the same
+ * order, because first-declaration-wins and the literal/parameter ambiguity check depend on
+ * that order. What is new is `start`/`end` (visibility) and `declAt` (initialisation point).
+ */
+function declIndex(src) {
+  const root = buildScopeTree(src);
+  const list = [];
   const paramNames = new Set();
   const literalConsts = new Set();
-  const LITERAL = /^(['"`][\s\S]*['"`]|-?\d+(?:\.\d+)?|true|false|null|undefined)$/;
+  const LITERAL = /^(['"`][\s\S]*[`'"]|-?\d+(?:\.\d+)?|true|false|null|undefined)$/;
   const mutableNames = new Set();
   const declEnd = new Map();
   const mutableValues = new Map();
+  const mutable = new Map();
+  const seen = new Set();
+
+  // Nearest function/module scope: `var` hoists there, so it is visible for the whole of it.
+  const functionScopeOf = (sc) => {
+    let n = sc;
+    while (n && n.kind !== 'function' && n.kind !== 'arrow' && n.kind !== 'module') n = n.parent;
+    return n || sc;
+  };
+  // The body block of a construct whose header ends at `after` (`function f(..)`, `catch (e)`).
+  const bodyScopeAfter = (after) => {
+    let b = after;
+    while (b < src.length && /[ \t\n]/.test(src[b])) b += 1;
+    // Callers pass either the `{` itself or the `)` that closes the parameter list.
+    if (src[b] === ')') { b += 1; while (b < src.length && /[ \t\n]/.test(src[b])) b += 1; }
+    if (src[b] !== '{') return null;
+    const sc = scopeAt(root, b + 1);
+    return sc && sc.start === b + 1 ? sc : null;
+  };
+  const push = (name, value, at, kind, scope, literal = false) => {
+    const sc = scope || scopeAt(root, at);
+    list.push({ name, value, at, declAt: at, start: sc.start, end: sc.end, kind,
+      scopeKind: sc.kind, literal, isParam: kind === 'param' });
+  };
+  const pushRange = (name, value, at, start, end, kind, literal = false) => {
+    list.push({ name, value, at, declAt: at, start, end, kind, scopeKind: 'bounded',
+      literal, isParam: kind === 'param' });
+  };
+  // The body of the function whose declaration starts at `from`. Matching the parameter list
+  // with `[^)]*` stops at the first `)` of a default value such as `now = Date.now()`, so the
+  // body is located by bracket matching instead of by trusting where the regex ended.
+  const functionScopeFrom = (from) => {
+    const open = src.indexOf('(', from);
+    if (open < 0 || open - from > 4096) return null;
+    const after = skipParenGroup(src, open);
+    let b = after;
+    while (b < src.length && /[ \t\n]/.test(src[b])) b += 1;
+    if (src[b] !== '{') return null;
+    const sc = scopeAt(root, b + 1);
+    return sc && sc.start === b + 1 ? sc : null;
+  };
+
   for (const m of src.matchAll(/\b(const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*/g)) {
     const name = m[2];
-    const at = m.index + m[0].length;
-    const init = readInitialiser(src, at).trim();
+    const at = m.index;
+    const eqAt = m.index + m[0].length;
+    const init = readInitialiser(src, eqAt).trim();
     // `const` cannot be reassigned, so its initialiser still describes the value at every read.
     // `let`/`var` can, and a read sees whichever assignment last ran.
     if (m[1] !== 'const') {
       mutableNames.add(name);
-      declEnd.set(name, at);
+      declEnd.set(name, eqAt);
       if (!mutableValues.has(name)) mutableValues.set(name, []);
       mutableValues.get(name).push(init);
     }
-    if (map.has(name)) continue;
-    map.set(name, init);
-    if (LITERAL.test(init)) literalConsts.add(name);
+    if (!seen.has(name)) {
+      seen.add(name);
+      if (LITERAL.test(init)) literalConsts.add(name);
+    }
+    push(name, init, at, m[1], m[1] === 'var' ? functionScopeOf(scopeAt(root, at)) : undefined,
+      LITERAL.test(init));
   }
   // Destructured parameters are bindings as well: `function renderShellView({ streak, stats: currentStats })`
   // declares both names inside that function. Without them the classifier sees an application-supplied
@@ -300,34 +627,46 @@ export function localBindings(src) {
     }
     return names;
   };
+  const pushParams = (names, scope, at) => {
+    for (const name of names) {
+      paramNames.add(name);
+      if (scope) push(name, '<param>', at, 'param', scope);
+    }
+  };
   for (const m of src.matchAll(/function\s*\*?\s*[A-Za-z_$][\w$]*\s*\(([^)]*)\)\s*\{/g)) {
-    for (const name of destructuredNames(m[1])) { paramNames.add(name); if (!map.has(name)) map.set(name, '<param>'); }
+    const scope = functionScopeFrom(m.index) || root;
+    pushParams(destructuredNames(m[1]), scope, m.index);
   }
   for (const m of src.matchAll(/(?:async\s*)?\(\s*\{([^}]*)\}\s*\)\s*=>/g)) {
-    for (const name of destructuredNames(m[1])) if (!map.has(name)) map.set(name, '<param>');
+    // Arrow destructuring never registered `paramNames` historically; keep that exactly.
+    const scope = arrowScopeOf(root, m.index, m.index + m[0].length);
+    for (const name of destructuredNames(m[1])) if (scope) push(name, '<param>', m.index, 'param', scope);
   }
   for (const m of src.matchAll(/\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(([^)]*)\)/g)) {
+    const scope = functionScopeFrom(m.index) || root;
+    const names = [];
     for (const raw of splitArgs(m[2] || '')) {
       const name = raw.trim().replace(/=.*$/, '').replace(/^\.\.\./, '').trim();
-      if (!/^[A-Za-z_$][\w$]*$/.test(name)) continue;
-      paramNames.add(name);
-      if (!map.has(name)) map.set(name, '<param>');
+      if (/^[A-Za-z_$][\w$]*$/.test(name)) names.push(name);
     }
+    pushParams(names, scope, m.index);
   }
   for (const m of src.matchAll(/([A-Za-z_$][\w$]*)\s*=>/g)) {
     // Register for the ambiguity check even when a same-named const already owns the map entry:
     // skipping here is exactly how `const value = 'safe'` in one function kept answering for
     // `value => ...` in another, because the parameter never reached `paramNames`.
     paramNames.add(m[1]);
-    if (!map.has(m[1])) map.set(m[1], '<param>');
+    const scope = arrowScopeOf(root, m.index, m.index + m[0].length);
+    if (scope) push(m[1], '<param>', m.index, 'param', scope);
   }
   for (const m of src.matchAll(/\(\s*([^()]*?)\s*\)\s*(?:async\s*)?=>/g)) {
+    const scope = arrowScopeOf(root, m.index, m.index + m[0].length);
+    const names = [];
     for (const raw of splitArgs(m[1] || '')) {
       const name = raw.trim().replace(/=.*$/, '').replace(/^\.\.\./, '').trim();
-      if (!/^[A-Za-z_$][\w$]*$/.test(name)) continue;
-      paramNames.add(name);
-      if (!map.has(name)) map.set(name, '<param>');
+      if (/^[A-Za-z_$][\w$]*$/.test(name)) names.push(name);
     }
+    pushParams(names, scope, m.index);
   }
   // Object and class methods declare parameters too: `m(value) {` is matched by none of the
   // `function name(...)` patterns above, so `value` stayed owned by an unrelated const.
@@ -336,16 +675,49 @@ export function localBindings(src) {
     'return', 'function', 'typeof', 'new', 'await', 'yield', 'class', 'super']);
   for (const m of src.matchAll(/(?:^|[^\w$.])(?:async\s+)?(?:\*\s*)?([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*\{/g)) {
     if (CONTROL.has(m[1])) continue;
+    const names = [];
     for (const raw of splitArgs(m[2] || '')) {
       const name = raw.trim().replace(/=.*$/, '').replace(/^\.\.\./, '').trim();
-      if (/^[A-Za-z_$][\w$]*$/.test(name)) paramNames.add(name);
+      if (/^[A-Za-z_$][\w$]*$/.test(name)) names.push(name);
     }
+    // Method parameters were historically registered for the ambiguity check only; a bare
+    // `<param>` binding would be *more* binding, so keep them to `paramNames`.
+    for (const name of names) paramNames.add(name);
   }
+  // `for (let i = ..)` lives in the loop's own body, not in the enclosing function.
   for (const m of src.matchAll(/for\s*\(\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) {
-    if (!map.has(m[1])) map.set(m[1], '<for>');
+    const at = m.index;
+    const paren = src.indexOf('(', at);
+    if (paren < 0) continue;
+    let b = skipParenGroup(src, paren);
+    while (b < src.length && /[ \t\n]/.test(src[b])) b += 1;
+    if (src[b] === '{') {
+      const scope = scopeAt(root, b + 1);
+      if (scope && scope.start === b + 1) { push(m[1], '<for>', at, 'for', scope); continue; }
+    }
+    // A brace-less loop body is a single statement: `for (const row of rows) deck.set(row);`
+    // must not answer for `row` anywhere else in the file, so the range stops at the
+    // terminating `;` rather than opening up to the enclosing scope.
+    let j = b;
+    let depth = 0;
+    let end = -1;
+    while (j < src.length) {
+      const ch = src[j];
+      if (ch === "'" || ch === '"') { j = skipString(src, j); continue; }
+      if (ch === '`') { try { j = scanTemplate(src, j).end + 1; } catch { break; } continue; }
+      if (ch === '(' || ch === '[' || ch === '{') depth += 1;
+      else if (ch === ')' || ch === ']' || ch === '}') { if (depth === 0) break; depth -= 1; }
+      else if (ch === ';' && depth === 0) { end = j + 1; break; }
+      j += 1;
+    }
+    if (end < 0) end = Math.max(j, b);
+    pushRange(m[1], '<for>', at, at, end, 'for');
   }
   for (const m of src.matchAll(/catch\s*\(\s*([A-Za-z_$][\w$]*)/g)) {
-    if (!map.has(m[1])) map.set(m[1], '<caught>');
+    const at = m.index;
+    const close = src.indexOf(')', at);
+    const scope = close >= 0 ? bodyScopeAfter(close) : null;
+    if (scope) push(m[1], '<caught>', at, 'catch', scope);
   }
   // The initialiser of a `let`/`var` is not the value the interpolation receives: in
   // `let value = 'safe'; value = userInput;` the second statement runs on every pass, so the
@@ -366,17 +738,96 @@ export function localBindings(src) {
       values.push(readInitialiser(tail, hit.index + eq + 1).trim());
     }
     if (reassigned) {
-      map.set(name, `${MUTABLE_TAG}${VALUE_SEP}${values.join(VALUE_SEP)}`);
+      mutable.set(name, `${MUTABLE_TAG}${VALUE_SEP}${values.join(VALUE_SEP)}`);
       literalConsts.delete(name);
     }
   }
   // Without positions the two declarations cannot be told apart, and guessing is what the finding
   // is about: `const value = 'safe'` in one function was answering for `function render(value)` in
   // another. A literal initialiser plus a same-named parameter is exactly that shape, so it fails
-  // closed instead of picking a winner.
-  for (const name of paramNames) {
-    if (literalConsts.has(name)) map.set(name, '<ambiguous>');
+  // closed rather than proving the wrong value.
+  // The literal-plus-parameter conflict is NOT applied here: which of the two is in scope is
+  // a question about an offset, and `bindingsAt()` answers it per reference. `localBindings()`
+  // has no offset, so it keeps the file-wide answer it has always given.
+  return { list, paramNames, literalConsts, mutable };
+}
+
+/** Parameter list immediately before `m.index` belongs to which arrow scope. */
+function arrowScopeOf(root, from, to) {
+  let hit = null;
+  const walk = (s) => {
+    // A block-bodied arrow opens a `function` scope, an expression-bodied one an `arrow`
+    // scope; both carry the parameter region recorded at the `=>`, so match on containment
+    // rather than on the scope's kind.
+    if (s.paramsStart >= from && s.paramsEnd <= to && s.paramsEnd > s.paramsStart) {
+      if (!hit || (s.end - s.start) < (hit.end - hit.start)) hit = s;
+    }
+    for (const c of s.children) walk(c);
+  };
+  walk(root);
+  return hit;
+}
+
+/**
+ * Bindings that are in scope at byte offset `at`: declarations whose range encloses the
+ * reference, with an inner scope shadowing an outer one and a binding declared later in the
+ * same scope failing closed (temporal dead zone) instead of leaking an initialiser that has
+ * not run yet. Returns `undefined` for a name nothing encloses, which is what routes an
+ * out-of-scope reference to the call-site proof and then to `unproven`.
+ */
+export function bindingsAt(src, at) {
+  const { list, mutable } = declIndex(src);
+  const visible = list.filter(d => d.start <= at && at < d.end);
+  const out = new Map();
+  for (const name of new Set(visible.map(d => d.name))) {
+    const own = visible.filter(d => d.name === name);
+    // Both a literal declaration and a parameter are in scope here: which one was meant is
+    // genuinely undecidable, so it fails closed. Outside the overlap each name resolves to
+    // whichever declaration actually encloses the reference -- a parameter in an unrelated
+    // function must not make a sibling function's const ambiguous.
+    if (own.some(d => d.isParam) && own.some(d => d.literal)) {
+      out.set(name, '<ambiguous>');
+      continue;
+    }
+    // Narrowest range wins: an inner block shadows the enclosing scope. Equal widths keep the
+    // later declaration, which is the one whose initialiser has run.
+    let best = null;
+    for (const d of own) {
+      if (!best
+          || (d.end - d.start) < (best.end - best.start)
+          || ((d.end - d.start) === (best.end - best.start) && d.at > best.at)) best = d;
+    }
+    // Declared after this point: `let`/`const` are in their temporal dead zone and `var` is
+    // still `undefined`. Both must fail closed rather than adopt an outer binding.
+    if (at < best.declAt) { out.set(name, '<uninitialised>'); continue; }
+    // A reassigned `let`/`var` is whichever assignment last ran. A `const` cannot be
+    // reassigned, so a sibling `let` of the same name must not taint it.
+    const compound = mutable.get(name);
+    out.set(name, compound && (best.kind === 'let' || best.kind === 'var') ? compound : best.value);
   }
+  return out;
+}
+
+// ------------------------------------------------------------- local bindings
+
+// A `let`/`var` binding is stored as every value it can hold, not just its initialiser, so the
+// identifier branch can require the assignments to agree instead of trusting the first one.
+const MUTABLE_TAG = '<mutable>';
+const VALUE_SEP = '\u0000';
+const isSentinel = v => /^<(param|for|caught|ambiguous|mutable)>$/.test(v)
+  || v.startsWith(MUTABLE_TAG + VALUE_SEP);
+
+/** `const|let|var NAME = <expr>` initialisers, arrow/function params, for/catch vars. */
+export function localBindings(src) {
+  // Position-less union of `declIndex()`: first declaration wins, then a reassigned `let`/`var`
+  // takes its compound value, then a name that is both a literal and a parameter anywhere in
+  // the file fails closed. That is the answer with no offset to reason about, and it is what an
+  // isolated probe still sees; `bindingsAt()` is the same index read at one offset.
+  const { list, paramNames, literalConsts, mutable } = declIndex(src);
+  const map = new Map();
+  for (const d of list) if (!map.has(d.name)) map.set(d.name, d.value);
+  for (const [name, value] of mutable) map.set(name, value);
+  for (const name of paramNames) if (literalConsts.has(name)) map.set(name, '<ambiguous>');
   return map;
 }
 
@@ -1445,10 +1896,30 @@ export function importedConstants(file, src) {
 }
 
 const FILE_CONTEXTS = new Map();
-export function contextFor(file, src) {
-  if (FILE_CONTEXTS.has(file)) return FILE_CONTEXTS.get(file);
-  const built = buildContext(file, src);
-  FILE_CONTEXTS.set(file, built);
+const POSITION_CONTEXTS = new Map();
+
+/**
+ * A context for one file. Called without `at` it is the position-less union of every
+ * declaration the file makes -- useful for a whole-expression probe, and kept exactly as it
+ * was so an isolated probe still answers "what does this file declare?".
+ *
+ * Called with `at` it carries only the bindings that are in scope at that byte offset. Every
+ * gate must pass `at`: a verdict about a reference is a statement about where the reference
+ * sits, not about what the file happens to declare somewhere. Two references to the same
+ * name in sibling functions therefore get different contexts, which is the whole finding.
+ */
+export function contextFor(file, src, at) {
+  if (at === undefined) {
+    if (FILE_CONTEXTS.has(file)) return FILE_CONTEXTS.get(file);
+    const built = buildContext(file, src);
+    FILE_CONTEXTS.set(file, built);
+    return built;
+  }
+  const key = `${file}#${at}`;
+  if (POSITION_CONTEXTS.has(key)) return POSITION_CONTEXTS.get(key);
+  const base = contextFor(file, src);
+  const built = { ...base, bindings: bindingsAt(src, at), cache: new Map() };
+  POSITION_CONTEXTS.set(key, built);
   return built;
 }
 
@@ -1531,13 +2002,108 @@ function contextContaining(primary, expr) {
   return found;
 }
 
+function escapeForRegex(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Every offset at which `needle` occurs in `text`, ignoring differences in whitespace runs.
+ * The register stores an interpolation with its newlines collapsed, so a verbatim search
+ * misses `blockedGroups.map(group => {\n  // comment` when the file has the comment on the
+ * next line -- and a missed search would anchor the reference at `site.eq`, which for a
+ * helper-built string is a completely different statement.
+ */
+function looseOccurrences(text, needle) {
+  const map = [];
+  let norm = '';
+  let inWs = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (/\s/.test(c)) {
+      if (!inWs) { norm += ' '; map.push(i); inWs = true; }
+    } else {
+      norm += c;
+      map.push(i);
+      inWs = false;
+    }
+  }
+  const target = String(needle).replace(/\s+/g, ' ');
+  if (!target.trim()) return [];
+  const out = [];
+  let at = norm.indexOf(target);
+  while (at >= 0 && out.length < 64) {
+    out.push(map[at]);
+    at = norm.indexOf(target, at + 1);
+  }
+  return out;
+}
+
+/**
+ * Byte offset of the code that actually carries `expr`. `site.eq` is the `innerHTML =` token
+ * of the *sink*, and a site may sink a string built somewhere else entirely
+ * (`summaryHost.innerHTML = summary.html` while `blockedGroups.map(...)` lives in the helper
+ * that produced `summary.html`), so `eq` is a preference, never a lower bound: occurrences at
+ * or after it are the site's own template, but an expression that only exists earlier in the
+ * file is resolved where it is written, which is the only place its scope can be judged.
+ */
+export function anchorOffset(home, expr, site) {
+  const text = home.text || '';
+  const limit = site && site.file === home.file && typeof site.eq === 'number' ? site.eq : -1;
+  const hits = new Set();
+  const holes = new Set();
+  try {
+    // String.raw: a plain template literal eats the backslashes and compiles a pattern that
+    // matches nothing, which silently degrades the whole search to `indexOf`.
+    // `g` is required: without it `exec` returns the same match forever.
+    const re = new RegExp(String.raw`\$\{\s*${escapeForRegex(expr)}\s*\}`, 'g');
+    for (let m = re.exec(text); m; m = re.exec(text)) { hits.add(m.index); holes.add(m.index); }
+  } catch {
+    // An expression that is not a valid pattern is handled by the literal searches below.
+  }
+  // A bare search also matches the identifier inside markup text: `#${prefix}-minutes`
+  // contains `minutes` twice without either being an interpolation, and anchoring there
+  // puts the reference in a scope that has nothing to do with it. Only positions that
+  // actually open a `${` count as the expression's own location.
+  for (const at of [...literalOccurrences(text, expr), ...looseOccurrences(text, expr)]) {
+    hits.add(at);
+    if (opensInterpolation(text, at)) holes.add(at);
+  }
+  const pool = holes.size ? holes : hits;
+  if (pool.size === 0) return limit >= 0 ? limit : 0;
+  const sorted = [...pool].sort((a, b) => a - b);
+  if (limit >= 0) {
+    const atSite = sorted.find(h => h >= limit);
+    if (atSite !== undefined) return atSite;
+  }
+  return sorted[0];
+}
+
+/** Every offset at which `needle` occurs verbatim. */
+function literalOccurrences(text, needle) {
+  const out = [];
+  if (!needle) return out;
+  for (let i = text.indexOf(needle); i >= 0 && out.length < 64; i = text.indexOf(needle, i + 1)) out.push(i);
+  return out;
+}
+
+/** Does the text at `p` begin with `${` (allowing whitespace between the two tokens)? */
+function opensInterpolation(text, p) {
+  let i = p - 1;
+  while (i >= 0 && /\s/.test(text[i])) i -= 1;
+  if (text[i] !== '{') return false;
+  i -= 1;
+  while (i >= 0 && /\s/.test(text[i])) i -= 1;
+  return text[i] === '$';
+}
+
 export function audit(register = JSON.parse(readFileSync(REGISTER, 'utf8')), sites = null) {
   const sites2 = sites || inventory();
   const rows = [];
   const ctxFor = new Map();
-  const contextOf = (file, text) => {
-    if (!ctxFor.has(file)) ctxFor.set(file, contextFor(file, text));
-    return ctxFor.get(file);
+  const contextOf = (file, text, at) => {
+    const key = at === undefined ? file : `${file}#${at}`;
+    if (!ctxFor.has(key)) ctxFor.set(key, contextFor(file, text, at));
+    return ctxFor.get(key);
   };
   sites2.forEach((site, index) => {
     const entry = register.sites[index];
@@ -1546,7 +2112,7 @@ export function audit(register = JSON.parse(readFileSync(REGISTER, 'utf8')), sit
     const exprs = roots(entry.interpolations || []);
     for (const expr of exprs) {
       const home = contextContaining(primary, expr);
-      const ctx = contextOf(home.file, home.text);
+      const ctx = contextOf(home.file, home.text, anchorOffset(home, expr, site));
       const verdict = classify(expr, ctx);
       rows.push({
         id: entry.id,

@@ -52,7 +52,7 @@ export function scanTemplate(src, i, out = []) {
 // `replace(/[&<>"']/g, …)` contains quote characters that a naive string scanner would
 // treat as an unterminated string (and, before this existed, spin forever).
 const REGEX_PRECEDERS = new Set(['(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '+', '-', '*', '%', '~', '^', '<', '>', '\n', undefined]);
-function skipRegexLiteral(src, j) {
+export function skipRegexLiteral(src, j) {
   let k = j + 1;
   let inClass = false;
   while (k < src.length) {
@@ -66,7 +66,7 @@ function skipRegexLiteral(src, j) {
   }
   return -1;
 }
-function opensRegex(src, j) {
+export function opensRegex(src, j) {
   let k = j - 1;
   while (k >= 0 && /\s/.test(src[k])) k -= 1;
   return REGEX_PRECEDERS.has(k < 0 ? undefined : src[k]);
