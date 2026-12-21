@@ -523,6 +523,25 @@ Goal: reliable exam practice across the approved exam systems, with honest prove
   Track 3 sequences C4/C5 screens behind B2 and DP-17 released only exam setup on prototype A —
   so C5 stays PARTIAL until a screen consumes the engine.
 - **C6 Filters and timer.** Filters: year (2020+ first), location (province or region, from the existing `region` field), skill, question type. Missing metadata shows `unknown`, never a guess. Timer: authentic (default for mocks), custom, or disabled; per-section countdown; pause and resume; automatic submission at expiry, which the learner can turn off (answer 61). Depends on C4 and, for screens, on B2.
+
+  **C6 status after this phase — PARTIAL (timer DONE, filters built, screens not built), owner action stated.**
+  **Timer: DONE.** `src/app/exam/exam-clock.js` ships authentic / custom / `off`, per-section
+  budgets (`examSectionBudgets`), pause and resume, and automatic submission on expiry with
+  `autoSubmitCanBeTurnedOff: true` in the profile; `off` still carries a deadline because answer 61
+  wants auto-submit to be switchable. 22 tests in `tests/exam-clock.test.mjs`, plus
+  `exam-profiles.test.mjs` and `exam-view-controller.test.mjs`, cover it; changelogged.
+  **Filters: domain layer DONE, screens NOT BUILT.** Year, location, format and unit shipped with
+  the exam list. Skill and question type are built and tested in this phase — `deriveExamContentIndex()`
+  derives them where `examMajorSkill` and `responseType` are decided, the vocabulary is pinned to
+  `chuyen-anh-grade10`'s `sections` and `questionTypes`, and an unindexed record answers `unknown`
+  on both axes and therefore does not match a named value (`tests/exam-filters.test.mjs`, 7,
+  including every paper actually embedded in `index.html`). **Not built:** the screens. The exam
+  list renders only year and format; its dropdowns belong to **B2**, which the dependency line
+  already names. Also not built: writing `skills`/`questionTypes` into the catalogue block in
+  `scripts/exams/embed_archive.py`, without which a list screen would have to load the full
+  10.8 MB archive to filter. **Owner action:** B2 must offer the four filter axes and consume
+  `filterExamArchive({ …, skill, questionType })`; the build change is a separate, named piece
+  of work. **Affected gate: none** — no acceptance criterion claims a filter screen today.
 - **C7 External-exam feasibility (IELTS Academic and General Training, TOEFL, VSTEP).** Research-only at first; no content is added before the feasibility report. Sources and rights are in `CONTENT_QUALITY_PLAN.md` §12 and DP-09a. Covers content availability, redistribution rights, assessment validity, scoring reliability, feedback quality, cost, and maintenance. IELTS Writing exclusion or inclusion is decided here.
 - **C8 External-exam profiles.** Built only for sources that pass C7; links and metadata otherwise. IELTS covers four skills and a simulation mode (answer 56). Each profile is separate (answer 59).
 

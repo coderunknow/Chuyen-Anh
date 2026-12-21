@@ -200,6 +200,37 @@ export function examMajorSkill(text) {
   if (/\b(?:speaking|nói)\b/i.test(s)) return 'speaking';
   return '';
 }
+
+// C6 — the content index the skill and question-type filters read (register row C6). The archive
+// records no per-paper skill or question-type list, so one has to be derived from the questions the
+// parser already produces; deriving it anywhere else would be a second opinion about what
+// `examMajorSkill` and `examQuestionFromDraft` decided.
+//
+// `EXAM_RESPONSE_TYPES` is the set `examQuestionFromDraft` can assign. `profiles.js` declares the
+// same five for the Chuyên Anh profile, and `tests/exam-filters.test.mjs` asserts the two agree,
+// so a sixth response type cannot appear here without the profile being asked about it.
+//
+// An item whose section cannot be classified contributes `unknown`, and a paper with no usable
+// questions at all indexes to `unknown` for both lists: C6 says missing metadata shows `unknown`
+// and never a guess, so a filter for `listening` must not silently include a paper nobody
+// classified.
+export const EXAM_RESPONSE_TYPES = Object.freeze(['choice', 'multiple', 'true-false', 'text', 'essay']);
+export const EXAM_CONTENT_SKILLS = Object.freeze(['listening', 'phonetics', 'lexico', 'reading',
+  'writing', 'speaking', 'unknown']);
+
+export function deriveExamContentIndex(questions) {
+  const skills = new Set();
+  const questionTypes = new Set();
+  for (const question of (Array.isArray(questions) ? questions : [])) {
+    if (!question || typeof question !== 'object') continue;
+    skills.add(examMajorSkill(question.section) || 'unknown');
+    const responseType = typeof question.responseType === 'string' ? question.responseType : '';
+    questionTypes.add(EXAM_RESPONSE_TYPES.includes(responseType) ? responseType : 'unknown');
+  }
+  if (skills.size === 0) skills.add('unknown');
+  if (questionTypes.size === 0) questionTypes.add('unknown');
+  return { skills: [...skills].sort(), questionTypes: [...questionTypes].sort() };
+}
 export function examSectionLabel(line) {
   const text = examPlain(line);
   if (/_{2,}/.test(text)) return '';

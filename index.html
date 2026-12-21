@@ -10275,11 +10275,32 @@ export function sortExamArchive(records) {
   return [...(Array.isArray(records) ? records : [])].sort(compareExamRecords);
 }
 
-export function filterExamArchive(records, { query = '', year = 'all', province = 'all', format = 'all', unit = 'all' } = {}) {
+
+
+
+
+
+
+
+
+
+const EXAM_FILTER_MISSING = Object.freeze(['unknown']);
+
+function examFilterValues(record, field) {
+  const list = record && Array.isArray(record[field]) ? record[field] : null;
+  return list && list.length ? list : EXAM_FILTER_MISSING;
+}
+
+export function filterExamArchive(records, {
+  query = '', year = 'all', province = 'all', format = 'all', unit = 'all',
+  skill = 'all', questionType = 'all',
+} = {}) {
   const needle = normalize(query);
   return (Array.isArray(records) ? records : []).filter(record => {
     if (year !== 'all' && String(record.year) !== String(year)) return false;
     if (province !== 'all' && record.province !== province) return false;
+    if (skill !== 'all' && !examFilterValues(record, 'skills').includes(skill)) return false;
+    if (questionType !== 'all' && !examFilterValues(record, 'questionTypes').includes(questionType)) return false;
     if (unit === 'department' && record.unit !== 'so') return false;
     if (unit === 'school' && record.unit === 'so') return false;
     if (format === 'needs-review' && !/HTML|OCR|cần-soát/i.test(record.quality)) return false;
@@ -10677,6 +10698,37 @@ export function examMajorSkill(text) {
   if (/\b(?:writing|viết)\b/i.test(s)) return 'writing';
   if (/\b(?:speaking|nói)\b/i.test(s)) return 'speaking';
   return '';
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export const EXAM_RESPONSE_TYPES = Object.freeze(['choice', 'multiple', 'true-false', 'text', 'essay']);
+export const EXAM_CONTENT_SKILLS = Object.freeze(['listening', 'phonetics', 'lexico', 'reading',
+  'writing', 'speaking', 'unknown']);
+
+export function deriveExamContentIndex(questions) {
+  const skills = new Set();
+  const questionTypes = new Set();
+  for (const question of (Array.isArray(questions) ? questions : [])) {
+    if (!question || typeof question !== 'object') continue;
+    skills.add(examMajorSkill(question.section) || 'unknown');
+    const responseType = typeof question.responseType === 'string' ? question.responseType : '';
+    questionTypes.add(EXAM_RESPONSE_TYPES.includes(responseType) ? responseType : 'unknown');
+  }
+  if (skills.size === 0) skills.add('unknown');
+  if (questionTypes.size === 0) questionTypes.add('unknown');
+  return { skills: [...skills].sort(), questionTypes: [...questionTypes].sort() };
 }
 export function examSectionLabel(line) {
   const text = examPlain(line);

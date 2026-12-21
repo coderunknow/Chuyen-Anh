@@ -5212,3 +5212,64 @@ nothing is worse than an honest gap.
 skipped**; Python **585 OK**. Module graph **66 modules / 724 names / 0 cycles**;
 `index.html` 14,105,509 → **14,107,398 bytes**, and a second build reproduced that byte count
 exactly.
+
+## 2026-12-21 — C6: skill and question-type filters, and why they read an index
+
+**What was missing, and the trap in the obvious fix.** C6 lists four filters: year, location,
+skill, question type. `filterExamArchive()` had year, province, format and unit, and the exam
+list renders exactly those. Skill and question type had no data to read. The obvious fix is to
+parse each paper inside the filter — and that is wrong here for a reason that is easy to miss:
+the list runs on the **catalogue tier**, a 113 KB block that deliberately strips `markdown`
+so opening the list parses in ~0.3 ms instead of ~45 ms. A filter that parsed would either
+load the 10.8 MB archive to draw a dropdown, or (what would actually happen) silently match
+nothing while appearing to work.
+
+**The index is derived where the decisions are made.** `deriveExamContentIndex(questions)` lives
+in `answer-keys.js`, next to `examMajorSkill()` and `examQuestionFromDraft()`, because those two
+functions are what decide a paper's skills and response types. Deriving the index anywhere else
+would be a second opinion about the parser — a place where the filter and the engine could
+disagree about the same paper with neither being obviously wrong. It returns sorted, deduplicated
+lists, and every value it emits comes from `EXAM_CONTENT_SKILLS` / `EXAM_RESPONSE_TYPES`.
+
+**Two vocabularies, one substitution, and a test that pins it.** The profile declares its
+`sections` with `''` for the unclassified section — that is literally what `examMajorSkill`
+returns — while the filter must offer a learner the word `unknown`. So `EXAM_CONTENT_SKILLS` is
+the profile's list with exactly that one substitution, and the test asserts it as
+`PROFILE.sections.map(section => section === '' ? 'unknown' : section)`. Any other difference
+fails: a skill the profile does not declare cannot be offered, and a declared one cannot be
+missing. `EXAM_RESPONSE_TYPES` is asserted equal to the profile's `questionTypes` outright. The
+first version of this test compared the two lists directly and failed on the `''`/`unknown`
+difference — which is how the substitution got documented rather than papered over.
+
+**`unknown` is fail-closed in both directions.** A record with no index answers `unknown` for
+both axes, so `skill: 'listening'` excludes it (no claim, no inclusion) and `skill: 'unknown'`
+selects it, which is the only way to reach the papers nobody has classified. A filter value
+outside the vocabulary matches nothing rather than everything. C6's own rule — "missing metadata
+shows `unknown`, never a guess" — is the whole design, and the test drives all four cases.
+
+**What the real-paper test checks that a fixture cannot.** It builds the index for the 106 papers
+in `index.html`, then requires: every derived value to be in the vocabulary (a parser change that
+invented a sixth response type would fail here); every selection to contain only papers carrying
+the requested skill or type; every paper to be reachable under at least one skill (the archive
+has no unclassifiable paper today, and if it gained one the reachable-set assertion would say so);
+and — the positive control — attaching the index to change nothing about the existing `year` and
+`format` filters. A paper carrying two skills legitimately appears under both selections; that is
+what a filter means, so the check is per selection rather than on the union's cardinality. The
+first draft asserted the union had no duplicates and would have failed on any two-skill paper;
+it was replaced with the per-selection check rather than the archive being narrowed to fit.
+
+**Measured at this head.** `tests/exam-filters.test.mjs` **7/7**. Node CI list **1337 tests /
+1332 pass / 0 fail / 5 skipped**; Python **585 OK** (the count gate caught the new file before
+I did: *"these Node suites exist but the checklist row does not name them:
+exam-filters.test.mjs"*, fixed by regenerating the checklist, not by relaxing the gate).
+Mutation **34/34 killed, 0 survived, 0 inconclusive**; evidence **13 entries, 0 failures, 0
+unbound**; readiness `--check` `ok` with the Node row at **1440 pass / 5 skipped / 0 fail of
+1445 declared**; `shard --check` OK (3253 scenario lines); archive **5/5**. Module graph
+**66 modules / 729 top-level names / 0 cycles**; `index.html` 14,107,398 → **14,108,854 bytes**.
+
+**What C6 still owes.** The filters are domain-level and tested on real papers, but no screen
+offers them: the exam list's dropdowns belong to B2, and the roadmap sequences C6's *screens*
+behind B2. Precomputing `skills`/`questionTypes` into the catalogue block so the list can use
+them without loading the full archive is a build change (`scripts/exams/embed_archive.py`) and
+has not been made — the field would arrive through `loadExamCatalogue` untouched, but until the
+build writes it the list cannot filter. Neither is claimed.

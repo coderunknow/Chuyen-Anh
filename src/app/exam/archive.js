@@ -160,11 +160,32 @@ export function sortExamArchive(records) {
   return [...(Array.isArray(records) ? records : [])].sort(compareExamRecords);
 }
 
-export function filterExamArchive(records, { query = '', year = 'all', province = 'all', format = 'all', unit = 'all' } = {}) {
+// C6 — skill and question-type filters (answer 61's filter half). Both read a precomputed
+// `record.skills` / `record.questionTypes` list rather than parsing the paper here: the list view
+// runs on the catalogue tier, which carries no markdown, so a filter that parsed would either load
+// 10.8 MB to draw a dropdown or silently answer nothing.
+//
+// A record that carries no index answers `unknown` for both, which is C6's own rule — missing
+// metadata shows `unknown`, never a guess. The consequence is deliberate and fail-closed: filtering
+// for `listening` excludes an unindexed paper rather than assuming it is not listening, and filtering
+// for `unknown` is how a learner reaches exactly the papers nobody has classified.
+const EXAM_FILTER_MISSING = Object.freeze(['unknown']);
+
+function examFilterValues(record, field) {
+  const list = record && Array.isArray(record[field]) ? record[field] : null;
+  return list && list.length ? list : EXAM_FILTER_MISSING;
+}
+
+export function filterExamArchive(records, {
+  query = '', year = 'all', province = 'all', format = 'all', unit = 'all',
+  skill = 'all', questionType = 'all',
+} = {}) {
   const needle = normalize(query);
   return (Array.isArray(records) ? records : []).filter(record => {
     if (year !== 'all' && String(record.year) !== String(year)) return false;
     if (province !== 'all' && record.province !== province) return false;
+    if (skill !== 'all' && !examFilterValues(record, 'skills').includes(skill)) return false;
+    if (questionType !== 'all' && !examFilterValues(record, 'questionTypes').includes(questionType)) return false;
     if (unit === 'department' && record.unit !== 'so') return false;
     if (unit === 'school' && record.unit === 'so') return false;
     if (format === 'needs-review' && !/HTML|OCR|cần-soát/i.test(record.quality)) return false;
