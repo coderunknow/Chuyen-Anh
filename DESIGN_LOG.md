@@ -5273,3 +5273,67 @@ behind B2. Precomputing `skills`/`questionTypes` into the catalogue block so the
 them without loading the full archive is a build change (`scripts/exams/embed_archive.py`) and
 has not been made — the field would arrive through `loadExamCatalogue` untouched, but until the
 build writes it the list cannot filter. Neither is claimed.
+
+## 2026-12-21 — E2/GM-02: the two XP numbers that paid for volume
+
+**The finding, read against the source rather than the register.** GM-02 says reward rules must be
+tied to recall and not to answer count, and that spam input must produce no reward. The shipped
+`XP_RULES` had four numbers and two of them were volume:
+
+```js
+correctFirstPass: 10, wrongFirstPass: 2, completedSession: 25, levelStep: 500
+// total += correct * 10 + wrong * 2;  total += history.length * 25;
+```
+
+A wrong answer paid 2 XP, and *every* history entry paid 25 — `history.length`, with no condition
+on what the session contained. `session-flow.js` does refuse to write a history entry when
+`gradedAnswers === 0`, so an empty session earned nothing, but a session graded entirely wrong
+wrote an entry and earned the bonus. Mashing through a session was profitable twice: once per
+wrong answer, once for finishing.
+
+**What was removed, and what was deliberately kept.** `wrongFirstPass` is gone and the session
+bonus is now conditioned on `entry.correct > 0`. Kept: `correctFirstPass`, because a correct
+*first-pass* answer is a recall event in this app and not a count of presses — `updateProgress()`
+is called only from first-pass turns (`session-flow.js` gates it on `!practice && !consolidation`),
+so a practice retry or a consolidation turn earns nothing, as the dashboard hint has always
+claimed. Kept too: XP being **derived** rather than stored. That property is why this is a rule
+change and not a data migration: `calculateXp` reads `progressMap` and `history`, so the number on
+the dashboard recomputes, nothing is written, and a re-render, a reload or a restored backup cannot
+award anything twice.
+
+**Honest limit, recorded rather than glossed.** FR-6.5 asks for rewards tied to "genuine recall **and
+retention**, not answer volume". The volume *components* are now gone, but the remaining reward still
+scales with `correctCount`, which grows with every correct first-pass answer across sessions. Making
+XP a function of retention state instead — pay for words in `review`/`mastered` — is the stricter
+reading, and it is not done here for a concrete reason: retention is not monotonic inside a session.
+A word can lapse `review → weak` when it is answered wrongly, so the session's XP delta can go
+**negative**, and the summary renders that delta as `+N`. `tests/browser-learning.cjs` asserts
+`xpTotalShown - xpBeforeQuick === xpGainedShown` with `xpGainedShown > 0`; a rule that can pay out
+less than the session started with breaks the figure rather than the reward. That is a design
+decision (what the summary shows when a session loses retention) and is named here instead of being
+smuggled in behind a green test.
+
+**The tests are the argument.** `tests/static-app.test.js` now carries the GM-02 pair directly:
+forty records each graded incorrect — the shape of a mashing session — must produce exactly `0`,
+and a history entry with `correct: 0` must add no bonus, followed by a positive control asserting a
+correct first-pass still earns and that only the recalling session gets the bonus, so the rule
+cannot be satisfied by paying out nothing at all. `tests/dashboard-view.test.mjs` pins the arithmetic
+the panel now shows (17 × 10 = **170**, not 210 — the fixture's twenty wrong answers are worth
+nothing), the bonus case (**195**), and the all-wrong case (**170**). The dashboard hint lost its
+`+2 XP mỗi câu sai lần đầu` clause and its `english-ui.js` pattern was rewritten to match;
+`translateUiText` was run against the rendered string to confirm the new pattern actually fires
+rather than silently falling through to Vietnamese.
+
+**Measured at this head.** `tests/static-app.test.js` **158/158**; `dashboard-view` + `study-signals`
++ `learn-view` + `settings-view` + `static-app` **316/316**; full Node CI list **1337 tests / 1332
+pass / 0 fail / 5 skipped**; Python **585 OK**; module graph **66 modules / 729 names / 0 cycles**;
+`index.html` 14,108,854 → **14,108,914 bytes** (rebuilt before the suite that reads the bundle —
+the first run of the new GM-02 assertions failed `80 !== 0` against the *stale* bundle, which is
+the expected failure and the reason `app` in these tests is the built page and not the source);
+mutation **34/34 killed, 0 survived, 0 inconclusive**.
+
+**Still open in E2, and why.** Leagues are not built: this is an offline-first, no-account app in
+v1.1.0, and a league table needs opponents, which would have to be invented — recorded in the
+roadmap, not faked. "No daily-streak pressure" and "XP never shown as a skill level" are checked
+against the shipped strings rather than asserted as conformance. E2 is therefore PARTIAL with the
+owner action unchanged (FR-6.2 leagues).

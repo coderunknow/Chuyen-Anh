@@ -2867,6 +2867,31 @@ test('XP and badges are derived from real first-pass records and are announced o
   assert.equal(earnedXp, app.XP_RULES.correctFirstPass);
   // Re-reading the same records never doubles XP: no counter, no extra award.
   assert.equal(app.calculateXp({ progressMap, history: [] }), earnedXp);
+
+  // GM-02 / FR-6.5 (answer 71): rewards follow genuine recall, not answer volume.
+  // A wrong answer is not a recall, so it earns nothing — this is the whole of
+  // "spam input produces no reward" at the record level. The forty records below are
+  // what mashing through a session produces: every one graded incorrect.
+  const spamMap = {};
+  for (let index = 0; index < 40; index += 1) {
+    const spamId = `spam-${index}`;
+    spamMap[spamId] = updateProgress(createInitialProgress(spamId, 0), false, 40, 0);
+    assert.equal(spamMap[spamId].wrongCount, 1, 'the spam record really was graded wrong');
+  }
+  assert.equal(app.calculateXp({ progressMap: spamMap, history: [] }), 0,
+    'a burst of wrong answers earns no XP');
+  // And the session earns nothing either: no correct retrieval in it, no bonus. This
+  // is the half that used to pay out regardless — `completedSession` used to be added
+  // for every history entry, so finishing a spam session was profitable.
+  const spamHistory = [{ date: '2026-10-01T00:00:00.000Z', total: 40, correct: 0, wrong: 40, accuracy: 0, mode: 'due', durationSec: 60 }];
+  assert.equal(app.calculateXp({ progressMap: spamMap, history: spamHistory }), 0,
+    'a session with no correct answer earns no session bonus');
+  // Positive control, so the rule above cannot be satisfied by paying out nothing at
+  // all: one correct first-pass retrieval is still worth one first-pass reward, and a
+  // session that did recall something still earns its bonus.
+  assert.ok(earnedXp > 0, 'a correct first-pass retrieval still earns XP');
+  assert.equal(app.calculateXp({ progressMap, history: spamHistory.concat([{ date: '2026-10-02T00:00:00.000Z', total: 5, correct: 5, wrong: 0, accuracy: 100, mode: 'due', durationSec: 60 }]) }),
+    earnedXp + app.XP_RULES.completedSession, 'only the session that recalled something earns the bonus');
   // A retry/consolidation turn never calls updateProgress, so simulating one leaves XP intact.
   const session = [{ vocab: embeddedVocabulary[0], progress: afterCorrect }];
   app.queuePractice(session, session[0]);

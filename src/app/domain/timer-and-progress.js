@@ -25,9 +25,21 @@ export function formatClock(seconds) {
 
 /* --------------------------- progress feedback ---------------------------- */
 
+// FR-6.5 (answer 71) / GM-02: rewards follow genuine recall, not answer volume.
+//
+// The first version paid out for volume twice. A wrong answer earned
+// `wrongFirstPass`, and finishing a session earned `completedSession` whatever the
+// session contained — so mashing through a session without recalling anything was
+// profitable, which is exactly what GM-02 forbids. Both are gone.
+//
+// What is left is a correct *first-pass* retrieval, and that is a recall event and
+// not a count of presses: `updateProgress()` is called only from first-pass turns
+// (`session-flow.js` gates it on `!practice && !consolidation`), so a practice retry
+// or a consolidation turn cannot earn anything, and a wrong answer cannot either.
+// The session bonus now needs the session to have contained at least one correct
+// retrieval, so an all-wrong session — what spam produces — pays nothing.
 export const XP_RULES = Object.freeze({
   correctFirstPass: 10,
-  wrongFirstPass: 2,
   completedSession: 25,
   levelStep: 500
 });
@@ -41,10 +53,14 @@ export function calculateXp({ progressMap, history } = {}) {
   for (const record of Object.values(progressMap || {})) {
     if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
     const correct = Number.isFinite(record.correctCount) ? Math.max(0, Math.floor(record.correctCount)) : 0;
-    const wrong = Number.isFinite(record.wrongCount) ? Math.max(0, Math.floor(record.wrongCount)) : 0;
-    total += correct * XP_RULES.correctFirstPass + wrong * XP_RULES.wrongFirstPass;
+    total += correct * XP_RULES.correctFirstPass;
   }
-  const sessions = Array.isArray(history) ? history.length : 0;
+  // `sanitizeHistoryEntry` guarantees every persisted entry carries a finite
+  // non-negative `correct`, so a missing or zero value here means the session
+  // recalled nothing and earns no bonus.
+  const sessions = Array.isArray(history)
+    ? history.filter(entry => entry && Number(entry.correct) > 0).length
+    : 0;
   return total + sessions * XP_RULES.completedSession;
 }
 

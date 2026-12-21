@@ -969,7 +969,7 @@ export const EN_UI_PATTERNS = [
   [/^Dài nhất (\d+) ngày$/, (_m, days) => `Longest ${pluralCount(days, 'day', 'days')}`],
   [/^Trên (\d+) lượt chấm lần đầu$/, (_m, n) => `Over ${n} first-pass ${Number(n) === 1 ? 'answer' : 'answers'}`],
   [/^(\d+)\/(\d+) từ đạt thành thạo$/, (_m, done, total) => `${done}/${pluralCount(total, 'word', 'words')} mastered`],
-  [/^\+(\d+) XP mỗi câu đúng lần đầu · \+(\d+) XP mỗi câu sai lần đầu · \+(\d+) XP mỗi phiên hoàn tất\.$/, (_m, c, w, s) => `+${c} XP per correct first pass · +${w} XP per incorrect first pass · +${s} XP per completed session.`],
+  [/^\+(\d+) XP mỗi câu đúng lần đầu · \+(\d+) XP mỗi phiên hoàn tất khi có câu đúng\. Phiên không có câu đúng nào, lượt luyện lại và củng cố không tạo XP\.$/, (_m, c, s) => `+${c} XP per correct first pass · +${s} XP per session that contained a correct answer. A session with no correct answer, a practice retry and a consolidation turn earn nothing.`],
   [/^Học từ khó \((\d+)\)$/, (_m, n) => `Hard words (${n})`],
   [/^Huy hiệu mới: (.+)$/, (_m, labels) => `New ${labels.includes(' · ') ? 'badges' : 'badge'}: ${labels.split(' · ').map(label => EN_UI_TRANSLATIONS[label] || label).join(' · ')}`]
 ];

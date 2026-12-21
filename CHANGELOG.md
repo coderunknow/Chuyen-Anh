@@ -1,5 +1,26 @@
 # Changelog
 
+- **Paying a learner for mashing keys is no longer possible.** FR-6.5 and GM-02 ask for rewards
+  that follow genuine recall rather than answer volume, and the shipped rule did the opposite in
+  two of its four numbers: a **wrong** answer earned `wrongFirstPass` XP, and finishing a session
+  earned `completedSession` XP *whatever the session contained* — so a session answered entirely
+  incorrectly was profitable twice over, which is precisely the "spam input produces no reward"
+  the finding demands. Both volume components are gone from `XP_RULES` in
+  `src/app/domain/timer-and-progress.js`. What remains is a correct **first-pass** retrieval,
+  which is a recall event rather than a count of presses — `updateProgress()` is only ever called
+  from first-pass turns (`session-flow.js` gates it on `!practice && !consolidation`), so a
+  practice retry and a consolidation turn still cannot earn anything — plus a session bonus that
+  now requires the session to have contained at least one correct retrieval. XP stays fully
+  **derived** from the records that already exist, so nothing is stored, nothing can be awarded
+  twice by a re-render or a restored backup, and no migration is involved; the dashboard's XP
+  figure simply recomputes. The dashboard hint that advertised `+2 XP mỗi câu sai lần đầu` is
+  rewritten with it, and its English pattern in `english-ui.js` with it. Tests:
+  `tests/static-app.test.js` gains the GM-02 pair — forty records graded incorrect produce **0**
+  XP, and a session whose `correct` is 0 earns **no** session bonus — with a positive control so
+  the rule cannot be satisfied by paying out nothing at all; `tests/dashboard-view.test.mjs` now
+  pins 170 (17 × 10, the fixture's twenty wrong answers worth nothing) and 195 with a recalling
+  session, and adds the all-wrong session case.
+
 - **Skill and question-type filters exist, and they answer `unknown` instead of guessing.**
   C6 asked for filters over year, location, skill and question type; the first two shipped with
   the exam list, and the last two had nothing to read — the catalogue tier carries no markdown,
