@@ -252,17 +252,37 @@ function readInitialiser(src, from) {
 
 // ------------------------------------------------------------- local bindings
 
+// A `let`/`var` binding is stored as every value it can hold, not just its initialiser, so the
+// identifier branch can require the assignments to agree instead of trusting the first one.
+const MUTABLE_TAG = '<mutable>';
+const VALUE_SEP = '\u0000';
+const isSentinel = v => /^<(param|for|caught|ambiguous|mutable)>$/.test(v)
+  || v.startsWith(MUTABLE_TAG + VALUE_SEP);
+
 /** `const|let|var NAME = <expr>` initialisers, arrow/function params, for/catch vars. */
 export function localBindings(src) {
   const map = new Map();
   const paramNames = new Set();
   const literalConsts = new Set();
   const LITERAL = /^(['"`][\s\S]*['"`]|-?\d+(?:\.\d+)?|true|false|null|undefined)$/;
-  for (const m of src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*/g)) {
-    if (map.has(m[1])) continue;
-    const init = readInitialiser(src, m.index + m[0].length).trim();
-    map.set(m[1], init);
-    if (LITERAL.test(init)) literalConsts.add(m[1]);
+  const mutableNames = new Set();
+  const declEnd = new Map();
+  const mutableValues = new Map();
+  for (const m of src.matchAll(/\b(const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*/g)) {
+    const name = m[2];
+    const at = m.index + m[0].length;
+    const init = readInitialiser(src, at).trim();
+    // `const` cannot be reassigned, so its initialiser still describes the value at every read.
+    // `let`/`var` can, and a read sees whichever assignment last ran.
+    if (m[1] !== 'const') {
+      mutableNames.add(name);
+      declEnd.set(name, at);
+      if (!mutableValues.has(name)) mutableValues.set(name, []);
+      mutableValues.get(name).push(init);
+    }
+    if (map.has(name)) continue;
+    map.set(name, init);
+    if (LITERAL.test(init)) literalConsts.add(name);
   }
   // Destructured parameters are bindings as well: `function renderShellView({ streak, stats: currentStats })`
   // declares both names inside that function. Without them the classifier sees an application-supplied
@@ -295,12 +315,30 @@ export function localBindings(src) {
     }
   }
   for (const m of src.matchAll(/([A-Za-z_$][\w$]*)\s*=>/g)) {
+    // Register for the ambiguity check even when a same-named const already owns the map entry:
+    // skipping here is exactly how `const value = 'safe'` in one function kept answering for
+    // `value => ...` in another, because the parameter never reached `paramNames`.
+    paramNames.add(m[1]);
     if (!map.has(m[1])) map.set(m[1], '<param>');
   }
   for (const m of src.matchAll(/\(\s*([^()]*?)\s*\)\s*(?:async\s*)?=>/g)) {
     for (const raw of splitArgs(m[1] || '')) {
       const name = raw.trim().replace(/=.*$/, '').replace(/^\.\.\./, '').trim();
-      if (/^[A-Za-z_$][\w$]*$/.test(name) && !map.has(name)) map.set(name, '<param>');
+      if (!/^[A-Za-z_$][\w$]*$/.test(name)) continue;
+      paramNames.add(name);
+      if (!map.has(name)) map.set(name, '<param>');
+    }
+  }
+  // Object and class methods declare parameters too: `m(value) {` is matched by none of the
+  // `function name(...)` patterns above, so `value` stayed owned by an unrelated const.
+  // Control-flow headers share the shape, so they are named and skipped rather than guessed at.
+  const CONTROL = new Set(['if', 'else', 'while', 'for', 'switch', 'catch', 'do', 'with',
+    'return', 'function', 'typeof', 'new', 'await', 'yield', 'class', 'super']);
+  for (const m of src.matchAll(/(?:^|[^\w$.])(?:async\s+)?(?:\*\s*)?([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*\{/g)) {
+    if (CONTROL.has(m[1])) continue;
+    for (const raw of splitArgs(m[2] || '')) {
+      const name = raw.trim().replace(/=.*$/, '').replace(/^\.\.\./, '').trim();
+      if (/^[A-Za-z_$][\w$]*$/.test(name)) paramNames.add(name);
     }
   }
   for (const m of src.matchAll(/for\s*\(\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g)) {
@@ -308,6 +346,29 @@ export function localBindings(src) {
   }
   for (const m of src.matchAll(/catch\s*\(\s*([A-Za-z_$][\w$]*)/g)) {
     if (!map.has(m[1])) map.set(m[1], '<caught>');
+  }
+  // The initialiser of a `let`/`var` is not the value the interpolation receives: in
+  // `let value = 'safe'; value = userInput;` the second statement runs on every pass, so the
+  // literal proves nothing about what reaches the sink. Only a reassignment *after* the
+  // declaration counts -- the declaration's own `=` must not mark the binding mutable, or every
+  // `let` in the file would fail closed at once.
+  for (const name of mutableNames) {
+    const tail = src.slice(declEnd.get(name) || 0);
+    // The lookbehind also rejects `"`, `'`, `:` and `-` so a markup attribute name does not
+    // read as an assignment: `data-exam-page="${page - 1}"` contains `page=` and would
+    // otherwise collect the attribute value as a second, nonsense value for `page`.
+    const scan = new RegExp(`(?<![\\w$."':-])${name}\\s*=(?![=>])`, 'g');
+    const values = mutableValues.get(name) || [];
+    let reassigned = false;
+    for (let hit = scan.exec(tail); hit; hit = scan.exec(tail)) {
+      reassigned = true;
+      const eq = hit[0].lastIndexOf('=');
+      values.push(readInitialiser(tail, hit.index + eq + 1).trim());
+    }
+    if (reassigned) {
+      map.set(name, `${MUTABLE_TAG}${VALUE_SEP}${values.join(VALUE_SEP)}`);
+      literalConsts.delete(name);
+    }
   }
   // Without positions the two declarations cannot be told apart, and guessing is what the finding
   // is about: `const value = 'safe'` in one function was answering for `function render(value)` in
@@ -684,9 +745,10 @@ function classifyInner(src, ctx, depth) {
       return { kind: 'literal', why: 'String() over a proved value' };
     }
     if (BUILTIN_NUMBER.has(leaf)) {
-      const first = classify(args[0] || '', ctx, depth + 1);
-      if (first.kind === 'unproven') return { kind: 'unproven', why: `${leaf}(): ${first.why}` };
-      return { kind: 'number', why: `${leaf}() over a proved value` };
+      // ToNumber / parseInt / parseFloat answer a number (or NaN) for *any* argument:
+      // `Number('abc')` is NaN, not the argument's text, so the argument's kind cannot change
+      // the result's kind. The shadowing checks above still decide which function this is.
+      return { kind: 'number', why: `${leaf}() returns a number for any argument` };
     }
     if (callee.startsWith('Object.')) {
       const first = classify(args[0] || '', ctx, depth + 1);
@@ -766,7 +828,7 @@ function classifyInner(src, ctx, depth) {
     }
     const base = parts[0];
     const bound = ctx.bindings.get(base);
-    if (bound !== undefined && !/^<(param|for|caught|ambiguous)>$/.test(bound)) {
+    if (bound !== undefined && !isSentinel(bound)) {
       const r = classify(bound, ctx, depth + 1);
       if (r.kind === 'unproven') return { kind: 'unproven', why: `member of ${base}: ${r.why}` };
       return { kind: r.kind, uniform: r.uniform, element: r.element, why: `member of a proved ${base} (${r.kind})` };
@@ -817,6 +879,34 @@ function classifyInner(src, ctx, depth) {
     }
     if (bound === '<ambiguous>') {
       return { kind: 'unproven', why: `identifier ${src} is declared both as a literal and as a parameter in this file` };
+    }
+    if (bound === MUTABLE_TAG || bound.startsWith(MUTABLE_TAG + VALUE_SEP)) {
+      if (bound === MUTABLE_TAG) {
+        return { kind: 'unproven', why: `identifier ${src} is reassigned after its declaration and no assignment could be read` };
+      }
+      // The runtime value is whichever assignment ran, so the binding is known only when every
+      // one of them is known and they all say the same thing. `let value = 'safe'; value = u;`
+      // therefore fails closed instead of answering with the initialiser.
+      const values = bound.slice(MUTABLE_TAG.length + 1).split(VALUE_SEP);
+      let agreed = null;
+      for (const value of values) {
+        const r = classify(value, ctx, depth + 1);
+        if (r.kind === 'unproven') {
+          return { kind: 'unproven', why: `identifier ${src} is reassigned after its declaration, and one assignment is not proved: ${r.why}` };
+        }
+        if (r.kind === 'array') {
+          return { kind: 'unproven', why: `identifier ${src} is reassigned and one assignment is an array` };
+        }
+        if (agreed === null) agreed = r;
+        else if (agreed.kind !== r.kind) {
+          return { kind: 'unproven', why: `identifier ${src} is reassigned and its assignments disagree (${agreed.kind} vs ${r.kind})` };
+        }
+      }
+      if (agreed === null) {
+        return { kind: 'unproven', why: `identifier ${src} is reassigned and no assignment could be read` };
+      }
+      return { kind: agreed.kind, uniform: agreed.uniform, element: agreed.element,
+        why: `binding ${src} proves as ${agreed.kind}: every assignment agrees` };
     }
     const r = classify(bound, ctx, depth + 1);
     if (r.kind === 'unproven') return { kind: 'unproven', why: `binding ${src}: ${r.why}` };
@@ -1230,6 +1320,7 @@ function matchCall(src) {
  * has to be reviewed. Every entry must still occur in shipped source.
  */
 export const EXCEPTIONS = new Map(Object.entries({
+  "body": "not provable by the classifier: `body` is a `let` reassigned to several template literals inside renderExamPractice, so no single initialiser describes its value; one assignment interpolates `scorableCount`, whose value comes from `rawKeys.filter(...).length` -- a member read off a call the classifier does not model -- so the binding fails closed instead of answering with the empty-string initialiser it was approved from before.",
   "groups.map(group => escapeHtml(STUDY_GROUP_LABELS[group])).join(' · ')": "not provable by the classifier: receiver of .join(): receiver of .map(): binding groups: receiver of .join(): receiver of .map(): identifier STUDY_GROUP_ORDER has no local binding",
   "counts[group]": "not provable by the classifier: computed member counts[group]: only a proved array of proved elements, or an object literal of scalars, may be indexed without knowing the key",
   "value === 0 ? 'Tự động' : `${value} phút`": "not provable by the classifier: conditional “no” branch: template: identifier value is a parameter with no proved source",
@@ -1281,6 +1372,7 @@ export const EXCEPTIONS = new Map(Object.entries({
  * This table is hand-maintained on purpose — nothing regenerates it, so changing it is a review event.
  */
 export const EXCEPTION_SITES = new Map(Object.entries({
+  "body": new Set(["src/app/exam/exam-view.js#39"]),
   "(key?.limitations || []).map(x => `<p class=\"config-hint\">${escapeHtml(x)}</p>`).join('')": new Set(["src/app/exam/exam-view.js#39"]),
   "[['words-phrases', 'Từ + cụm từ', `${wordCount} từ · ${phraseCount} cụm`, 'Phiên học gồm từ vựng và kho cụm từ (mặc định).'], ['words', 'Chỉ từ vựng', `${wordCount} từ`, 'Phiên học chỉ dùng từ vựng; kho cụm từ được giữ nguyên nhưng không vào phiên.']] .map(([value, text, count, hint]) => `<button type=\"button\" class=\"chip ${state.studyConfig.scope === value ? 'is-on' : ''}\" data-scope=\"${value}\" aria-pressed=\"${state.studyConfig.scope === value}\" title=\"${escapeHtml(hint)}\"> <span class=\"chip-label\">${escapeHtml(text)}</span> <span class=\"chip-count\">${escapeHtml(count)}</span> </button>`).join('')": new Set(["src/app/app/learn-view.js#31"]),
   "[[s.denominator, L('Mẫu số (câu chấm được)', 'Denominator (scorable)'), 'exam-practice-denominator-count'], [s.total, L('Tổng mục', 'Total items'), 'exam-practice-total-count'], [s.ungradeable, L('Không chấm được', 'Not scorable'), 'exam-practice-ungradeable-count'], [s.answered, L('Đã trả lời', 'Answered'), 'exam-practice-answered-count'], [s.answeredScorable, L('Trả lời câu chấm được', 'Answered scorable'), 'exam-practice-answered-scorable-count'], [s.answeredUngradeable, L('Trả lời câu không chấm được', 'Answered ungradeable'), 'exam-practice-answered-ungradeable-count'], [s.graded, L('Đã chấm phản hồi', 'Graded responses'), 'exam-practice-graded-count'], [s.correct, L('Đúng', 'Correct'), 'exam-practice-correct-count'], [s.partial, L('Đạt một phần', 'Partial'), 'exam-practice-partial-count'], [s.incorrect, L('Sai', 'Incorrect'), 'exam-practice-incorrect-count'], [s.incorrectInferred, L('Sai so với đáp án suy luận', 'Incorrect vs inferred key'), 'exam-practice-incorrect-inferred-count'], [s.provisional, L('Tạm tính', 'Provisional'), 'exam-practice-provisional-count'], [s.unanswered, L('Chưa trả lời (câu chấm được)', 'Unanswered (scorable)'), 'exam-practice-unanswered-count'], [s.unanswerable, L('Không thể trả lời (thiếu ngữ liệu/khóa)', 'Not answerable (no stimulus/key)'), 'exam-practice-unanswerable-count']].map(([v, label, id]) => `<div class=\"exam-practice-summary-card\"><strong id=\"${id}\">${v}</strong><span>${label}</span></div>`).join('')": new Set(["src/app/exam/exam-view.js#39"]),

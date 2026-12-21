@@ -4873,3 +4873,54 @@ readiness **1404 pass / 5 skipped / 0 fail of 1409 declared**, `--check` ok.
 `workflow-injection-scan` cases that skip without PyYAML — which would have shipped a checklist
 row CI disagrees with. Re-ran it with the environment CI uses. Readiness counts must be
 generated in the same environment the gate runs in, or they are a different measurement.
+
+## 2026-12-18 — 7Ga550: a binding proved the wrong scope, and the wrong moment
+
+**Three defects, all demonstrated before any of them was fixed.**
+
+1. **Cross-function shadowing.** `localBindings()` scans the whole module and keeps the *first*
+   declaration per name; the parameter passes then register a name only `if (!map.has(name))`.
+   A `const value = 'safe'` in one function therefore owned `value` for every `value => …`
+   and every object method elsewhere, and the arrow/method parameter loops never added to
+   `paramNames` at all — so the existing `<ambiguous>` escape hatch could not fire. Measured:
+   `const render = value => \`<b>${value}</b>\`` next to an unrelated `const value = 'safe'`
+   returned **`literal`** for a caller-controlled parameter. Named `function render(value)`
+   was already caught, which is why the hole looked closed.
+2. **Mutation.** Only the first declaration's initialiser was recorded, so
+   `let value = 'safe'; value = userInput;` returned **`literal`** — the assignment, not the
+   initialiser, is what runs.
+3. **Assignment detection read markup as code.** The reassignment pattern
+   `(?<![\w$.])name\s*=(?![=>])` matched the *attribute* in
+   `data-exam-page="${page - 1}"`, collecting the attribute value as a second value for `page`.
+
+**The fix is "prove only when every value agrees", not "reject every `let`".** A mutable binding
+now stores **every** value it can hold (initialiser plus each assignment), and the identifier
+branch requires all of them to prove and to agree on kind; otherwise it fails closed. That keeps
+the rule honest in both directions: `let value = 'safe'; value = 'also safe'` still proves, and
+`let value = 1; value = 'text'` does not. Parameters now enter `paramNames` for the arrow and
+object-method forms as well, which is what lets the pre-existing ambiguity check do its job.
+
+**Where I stopped, and what I deliberately reverted.** Tightening the binding necessarily
+required proving the *real* assignments, which exposed three latent classifier gaps in sequence
+(`Number(...)` refusing to answer, `arr.filter(...).length` being an unrecognised shape, and `+`
+refusing `number + literal`). I fixed `Number()` — ToNumber answers a number for any argument, so
+the argument's kind cannot change the result — because `page`'s assignments include
+`Number(button.dataset.examPage)` and without it two baseline proofs would have been lost. I
+reverted the other two: they were pursued only to save one row, they cascaded without resolving
+it, and keeping them would have been scope expansion with count drift for no acceptance criterion.
+That single row, `body`, is now **frozen with a written reason** instead.
+
+**A11.4 moves by exactly one row, and only in the safe direction.** `339 roots
+{number 36, trusted 51, literal 154, unproven 60, escaped 36, fixed 2}` — **279 proved**, was 280;
+`EXCEPTIONS` **42**, was 41; `unproven without a written reason: 0`. The whole delta is `body`,
+which used to be approved from `let body = ''` while its real value is one of several reassigned
+HTML fragments. Nothing was removed from the exception list and no control was weakened.
+
+**Verification:** `sec01-invariants` **22/22** (20 + the two controls the finding asked for:
+cross-function shadowing across named/arrow/method parameters, and reassigned `let`/`var`, each
+with positive controls proving an uncontested const, agreeing assignments and the ambiguity
+check), `sec01-static-interpolations` 6/6, `sec01-html-escaping` 15/15,
+`sec01-stem-leakage` 20/20, `static-app` 158/158. Node G1 **1298 pass / 0 fail / 5 skipped**,
+G2 **112/0**, G3 **23/0**; `shard --check` OK (scenario lines **3253**); Python **585 OK**;
+archive **5/5**; mutation **34/34 killed, 0 survived**; evidence **13 entries, 0 failures, 0
+unbound**; readiness **1406 pass / 5 skipped / 0 fail of 1411 declared**, `--check` ok.

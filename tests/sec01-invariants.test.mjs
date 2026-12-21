@@ -372,3 +372,50 @@ test('SEC-01 control: element proof is required only of a receiver known to be a
   const tpl = inv.classify('`x${blocked.map(() => userInput)}y`', ctx);
   assert.equal(tpl.kind, 'unproven', `an array verdict must not interpolate: ${tpl.why}`);
 });
+
+test('SEC-01 negative control: a const in one function does not answer for a parameter in another', () => {
+  // The finding: `localBindings()` scanned the module and kept the first declaration per name,
+  // and the parameter pass only registered a name it did not already have -- so
+  // `const value = 'safe'` in one function owned `value` for every `value => ...` and every
+  // object method elsewhere, and the caller-controlled parameter was approved as safe text.
+  const ctx = probe('scope-cross-function',
+    "function helper() { const value = 'safe'; return value; }\n"
+    + "function render(value) { return `<b>${value}</b>`; }\n"
+    + "const arrow = value => `<i>${value}</i>`;\n"
+    + "const obj = { method(value) { return `<u>${value}</u>`; } };\n");
+  const v = inv.classify('value', ctx);
+  assert.equal(v.kind, 'unproven', `cross-function shadowing must fail closed: ${v.why}`);
+  assert.match(v.why, /declared both as a literal and as a parameter/, v.why);
+  // Positive control: the same const with no parameter of the same name still proves, so the
+  // ambiguity check did not simply start rejecting the const.
+  const solo = probe('scope-cross-function-solo',
+    "function helper() { const value = 'safe'; return value; }\n");
+  assert.equal(inv.classify('value', solo).kind, 'literal',
+    `an uncontested const must still prove: ${inv.classify('value', solo).why}`);
+});
+
+test('SEC-01 negative control: a reassigned let does not answer with its initialiser', () => {
+  // The finding: only the first declaration's initialiser was recorded, so
+  // `let value = 'safe'; value = userInput;` still proved `value` as safe text even though the
+  // assignment is what runs on every pass.
+  for (const keyword of ['let', 'var']) {
+    const ctx = probe(`scope-mutation-${keyword}`,
+      `function render(userInput) { ${keyword} value = 'safe'; value = userInput; return \`<b>\${value}</b>\`; }\n`);
+    const v = inv.classify('value', ctx);
+    assert.equal(v.kind, 'unproven', `${keyword} reassigned must fail closed: ${v.why}`);
+    assert.match(v.why, /reassigned after its declaration/, v.why);
+  }
+  // Positive control: a binding whose assignments all say the same thing is still provable, so
+  // this is not a blanket ban on `let` -- the rule is "the assignments must agree".
+  const agrees = probe('scope-mutation-agrees',
+    "function render() { let value = 'safe'; value = 'also safe'; return value; }\n");
+  const ok = inv.classify('value', agrees);
+  assert.equal(ok.kind, 'literal', `agreeing assignments must still prove: ${ok.why}`);
+  assert.match(ok.why, /every assignment agrees/, ok.why);
+  // And a mutable binding whose assignments disagree on kind still fails closed.
+  const disagrees = probe('scope-mutation-disagrees',
+    "function render() { let value = 1; value = 'text'; return value; }\n");
+  const bad = inv.classify('value', disagrees);
+  assert.equal(bad.kind, 'unproven', `disagreeing assignments must fail closed: ${bad.why}`);
+  assert.match(bad.why, /assignments disagree/, bad.why);
+});
