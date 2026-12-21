@@ -41,6 +41,7 @@
   "exam/answer-keys.js",
   "exam/exam-clock.js",
   "exam/profiles.js",
+  "exam/mock-composition.js",
   "exam/rubric-grading.js",
   "exam/corrections.js",
   "exam/history.js",

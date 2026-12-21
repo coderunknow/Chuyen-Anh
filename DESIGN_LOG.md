@@ -5021,3 +5021,104 @@ variables not escaping; and unsupported, ambiguous and overlapping declarations 
 survived, 0 inconclusive**; evidence **13 entries, 0 failures, 0 unbound**; readiness **1414
 pass / 5 skipped / 0 fail of 1419 declared**, `--check` ok; `evidence-prose-consistency`
 10/10.
+
+## 2026-12-21 — C5: the three mock modes as a composition engine (EX-01)
+
+**What the register asked for, and what was missing.** `EX-01` has been `Mock modes not built`
+since the register was written: owner answer 60 named three modes — random across papers, by
+skill and difficulty, and real structure and ratios — and the tree held no module that could
+produce one (`grep -ril mock src` returned nothing). `grep` is a weak instrument, so the claim
+was re-derived from the source before it was acted on: `src/app/exam/` contained the profile
+layer C4 shipped (`profiles.js`), the clock (`exam-clock.js`), the parser and the graders, and
+nothing that *selects* questions.
+
+**Why the engine is a pure function with no screen.** Track 3 sequences C4's screens behind B2,
+and DP-17 released only the exam-setup screen on prototype A. Building a mock screen now would
+put an unbenchmarked layout into B2, which DP-17 forbids. So C5 lands where it can be verified:
+`composeMock({ mode, seed, profile, params, pools })` reads storage, the DOM and the clock not at
+all, and the same arguments always produce the same object. A mock whose composition cannot be
+replayed from `compositionParameters` could not be audited after the fact, which is the whole
+reason the seed is recorded.
+
+**The three rules EX-01 names, and how each is enforced.**
+
+- *Duplicate prevention.* `buildCandidates()` is the single place ids are admitted, for all three
+  modes, so a question repeated across papers enters once; the first pool to claim an id keeps
+  it and `compositionParameters.duplicatesSkipped` records how many were dropped. A second
+  guard, `assertUniqueItems()`, re-checks the finished list and throws `MOCK_DUPLICATE_ITEM` —
+  two independent checks, because silent deduplication would hide a pool bug.
+- *Source question ids.* Every item carries `sourceQuestionId`, `sourceRecordId`,
+  `sourceNumber` and `sourceSection`, plus `provenance` copied field-for-field from the record
+  (`source`, `quality`, `answers`, `year`, `province`). The test asserts the exact key set, so a
+  future field cannot slip in and be read as provenance.
+- *Scoring denominators.* `scoreBlock()` refuses any profile whose `scoringPolicy.denominator`
+  is not `scorable-items` (`MOCK_UNSUPPORTED_DENOMINATOR`), and counts scorable with
+  `key.scorable !== false` — the same expression `exam-view.js` uses at its own denominator.
+  A composer that counted differently would publish a number the grading engine cannot match.
+
+**Difficulty, and the honest way to have a mode the data does not support.** Answer 60 asks for
+a mode "by skill and difficulty". None of the 106 records carries a difficulty field, and
+inventing one would be exactly the fabricated metadata the content rules forbid. The resolution
+is the pattern DP-37 already established for the exam duration: publish the derivation, label
+it derived, and never let it claim an authority. `mockDifficultyOf` bands on what the transcript
+does record — `essay`/`text`/`multiple` are `demanding` (constructed response, or every option
+needed), a 4-option `choice` and a `true-false` are `basic`, and anything else is `unknown` —
+and returns `unknown` for every item carrying an ungradable flag, because an item we refuse to
+score is not an "easy" item. The result travels with
+`MOCK_DIFFICULTY_BASIS = { basis: 'derived-item-features', label: 'derived',
+publishedByExamAuthority: false }`, recorded on the mock under `provenance.difficulty`. A
+caller can ask for the `unknown` band specifically, so "the ones we would not guess about"
+remain selectable rather than disappearing into a bucket nobody can query.
+
+**`authentic-structure` reads a paper, not the profile, and the register's wording is
+reconciled here.** `EX-01` says real-structure mode "uses the profile's ratios"; the shipped
+profile declares a `sections` vocabulary and no ratios, because a ratio the profile invented
+would be a claim about an exam system. The composition therefore takes section *order and
+counts* from a named template paper (`params.templateRecordId`, required — a structure has to
+come from somewhere) and uses the profile for what the profile actually owns: the section
+vocabulary, which is checked (`MOCK_SECTION_NOT_IN_PROFILE`), and the scoring denominator. The
+template is looked up among the **papers**, not among the deduplicated candidates, so a paper
+whose questions were all duplicates still works as a template and a paper with no questions
+reports `MOCK_TEMPLATE_EMPTY` rather than `MOCK_TEMPLATE_UNKNOWN`. Scaling to a different count
+uses largest-remainder rounding so the biggest fractional section keeps its items rather than
+list order deciding, and any section rounding to zero is recorded in `droppedSections` instead
+of vanishing. Each section is filled only from items carrying that same section label, and a
+shortfall throws `MOCK_SECTION_SHORTFALL` naming the section — the alternative, quietly
+topping up from a different section, would produce a mock whose structure no longer matched the
+one it claims to reproduce. Because the template's own items carry its labels, count = template
+total can always be satisfied; only scaling up can shortfall, and it says so.
+
+**A collision the graph validator caught, which is why that validator exists.** The first
+version declared a top-level `shuffle`. `scripts/validate_module_graph.py` rejected it:
+`exam/mock-composition.js: top-level name 'shuffle' is also declared in domain/scheduler.js
+(the build shares one scope)`. The single-file build concatenates 66 modules into one scope, so
+two identical top-level names would silently bind whichever ran second. Renamed to
+`mockShuffle`; the validator then reports `66 modules, 724 top-level names, no implicit
+references, 0 reviewed import cycles`. `check_app_modules.mjs` links and evaluates all 66.
+
+**Bugs found by the tests, each fixed rather than asserted away.**
+`sectionPlan(template)` iterated `template.questions` on a value that was already an array, so
+every authentic-structure call died with `TypeError: template.questions is not iterable` — the
+control that caught it was the real-paper test, not the fixture. An empty-template control
+initially expected `MOCK_TEMPLATE_EMPTY` and got `MOCK_EMPTY_POOL`, because the template was
+being found among candidates and an empty pool fails before any template is read; the fix split
+the two failures rather than relaxing the assertion, and the test now pins both: an empty pool
+fails first, an empty template is a different error visible only once something else is in the
+pool. A profile-section control originally used a section `examMajorSkill` can never produce,
+so it could not fail; it now narrows `sections` (dropping `''`) and requires the refusal, with a
+positive control that the shipped profile accepts the same section because it declares `''`.
+
+**Measured at this head.** `tests/mock-composition.test.mjs` **19/19**, of which the last
+composes all three modes from the 106 papers embedded in `index.html` and checks uniqueness,
+cross-paper provenance URLs, the denominator identity `scorable + exempt = total`, and that
+every item's provenance key set is exactly the record's. `static-app` + `exam-profiles` +
+`exam-anomalies` + `exam-scoring` + `exam-clock` + the new suite: **280/280**. Node CI list
+**1330 tests / 1325 pass / 0 fail / 5 skipped** (was 1311/1306). Python **585 OK**. Module
+graph **66 modules / 724 names / 0 cycles**; `index.html` 14,090,081 → **14,105,509 bytes**.
+Readiness `--check` `ok: readiness counts match the measured suites`, checklist Node row
+**1433 pass / 5 skipped / 0 fail of 1438 declared**.
+
+**What C5 still owes, and it is not this module.** No screen reads `composeMock` yet — Track 3
+sequences C4/C5 screens behind B2, and DP-17 released only exam setup on prototype A. C6's
+skill and question-type filters need a per-record index the catalogue tier does not carry, so
+they are a build-time change rather than a filter function. Neither is claimed here.

@@ -474,6 +474,54 @@ Goal: reliable exam practice across the approved exam systems, with honest prove
   `index.html` 14,920,409 → 14,926,337 bytes. C4 is PARTIAL until a profile is consumed by
   the engine's own screens.
 - **C5 Mock composition (three modes).** Random across papers; by skill and difficulty; authentic structure and ratios (answer 60; DP-10). Each mock records its source question IDs, composition parameters, and provenance labels; it is labelled as assembled practice material, never as an official paper. Depends on C4.
+
+  **C5 status (2026-12-21): the composition engine is SHIPPED and gated; no screen consumes it
+  yet, so C5 is PARTIAL.** `src/app/exam/mock-composition.js` implements all three modes as a
+  pure function — `composeMock({ mode, seed, profile, params, pools })` reads no storage, DOM or
+  clock, and the same arguments always replay the same object from its recorded seed. The three
+  rules `EX-01` names are enforced and tested: a question id enters a mock **once** across every
+  pool (with `duplicatesSkipped` recorded, plus an independent `MOCK_DUPLICATE_ITEM` guard on the
+  finished list); every item carries `sourceQuestionId`, `sourceRecordId`, `sourceNumber`,
+  `sourceSection` and the record's own `source`/`quality`/`answers` copied through untouched; and
+  the scoring denominator is the profile's `scorable-items`, counted with the same
+  `key.scorable !== false` rule `exam-view.js` uses, with any other profile denominator refused
+  (`MOCK_UNSUPPORTED_DENOMINATOR`) rather than reinterpreted. Every mock states
+  `assembledPracticeMaterial: true`, `officialPaper: false`.
+
+  **Difficulty is derived and labelled, because the archive does not record it.** None of the 106
+  papers carries a difficulty field, so `mockDifficultyOf` bands on features the transcript does
+  record (constructed-response and multi-select items are `demanding`; a 4-option choice and a
+  true/false are `basic`; anything else is `unknown`) and returns `unknown` for every item with an
+  ungradable flag — an item we refuse to score is not an "easy" item. The band travels with
+  `MOCK_DIFFICULTY_BASIS = { basis: 'derived-item-features', label: 'derived',
+  publishedByExamAuthority: false }`, the shape DP-37 already uses for the derived exam duration,
+  and the `unknown` band is selectable so the items we would not guess about stay queryable.
+
+  **`authentic-structure` reads the ratios from a named template paper and the vocabulary from
+  the profile.** `EX-01` says this mode "uses the profile's ratios"; the shipped profile declares
+  a `sections` vocabulary and no ratios, because a ratio the profile invented would be a claim
+  about an exam system we have not verified. Section order and counts therefore come from
+  `params.templateRecordId` (required — a structure has to come from somewhere), while the
+  profile supplies the section vocabulary, which is checked (`MOCK_SECTION_NOT_IN_PROFILE`), and
+  the denominator. Scaling uses largest-remainder rounding, records every section it drops, and
+  fills each section only from items carrying that same section label — a shortfall throws
+  `MOCK_SECTION_SHORTFALL` naming the section instead of quietly topping up from a different one,
+  which would produce a mock whose structure no longer matches the one it claims to reproduce.
+
+  **Verified:** `tests/mock-composition.test.mjs` **19/19**, the last of which composes all three
+  modes from the **106 papers actually embedded in `index.html`** and checks uniqueness,
+  cross-paper provenance URLs, `scorable + exempt = total`, and that item provenance holds only
+  the record's own fields. Fail-closed controls pin `MOCK_UNKNOWN_MODE`, `MOCK_BAD_SEED`,
+  `MOCK_NO_PROFILE`, `MOCK_EMPTY_POOL`, `MOCK_BAD_COUNT`, `MOCK_BAD_SKILLS`, `MOCK_BAD_BANDS`,
+  `MOCK_POOL_TOO_SMALL`, `MOCK_BAD_POOL`, `MOCK_BAD_QUESTION`, `MOCK_TEMPLATE_REQUIRED`,
+  `MOCK_TEMPLATE_UNKNOWN`, `MOCK_TEMPLATE_EMPTY`, `MOCK_SECTION_SHORTFALL`,
+  `MOCK_SECTION_NOT_IN_PROFILE` and `MOCK_DUPLICATE_ITEM`. Module graph **66 modules, 724
+  top-level names, 0 cycles** (the graph validator caught and forced a rename of a `shuffle` that
+  collided with `domain/scheduler.js` in the shared single-file scope); `index.html` 14,090,081 →
+  **14,105,509 bytes**; Node CI list **1330 tests / 1325 pass / 0 fail / 5 skipped**; Python
+  **585 OK**; readiness `--check` `ok`. **Not claimed:** no screen reads `composeMock` yet —
+  Track 3 sequences C4/C5 screens behind B2 and DP-17 released only exam setup on prototype A —
+  so C5 stays PARTIAL until a screen consumes the engine.
 - **C6 Filters and timer.** Filters: year (2020+ first), location (province or region, from the existing `region` field), skill, question type. Missing metadata shows `unknown`, never a guess. Timer: authentic (default for mocks), custom, or disabled; per-section countdown; pause and resume; automatic submission at expiry, which the learner can turn off (answer 61). Depends on C4 and, for screens, on B2.
 - **C7 External-exam feasibility (IELTS Academic and General Training, TOEFL, VSTEP).** Research-only at first; no content is added before the feasibility report. Sources and rights are in `CONTENT_QUALITY_PLAN.md` §12 and DP-09a. Covers content availability, redistribution rights, assessment validity, scoring reliability, feedback quality, cost, and maintenance. IELTS Writing exclusion or inclusion is decided here.
 - **C8 External-exam profiles.** Built only for sources that pass C7; links and metadata otherwise. IELTS covers four skills and a simulation mode (answer 56). Each profile is separate (answer 59).
@@ -745,7 +793,7 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
 | **EX-05** | IELTS not supported. | Owner answers 55 (Academic and General), 56 (four skills and simulation; Writing may be excluded with a stated reason). | Profiles for Listening, Reading, Writing, Speaking; simulation mode. Writing excluded only with a documented reason and an alternative. | P0 for gated release | Mandatory-gated | C (C8) / EX-04, EX-06, EX-07 | Each skill has a profile and a test; any excluded skill has a recorded reason and alternative. | Profile tests; sample review. | Gate by rights (EX-07); never ship unlicensed material. | Q55, Q56 |
 | **EX-06** | TOEFL and VSTEP not supported. | Owner answer 55D: research TOEFL, VSTEP and similar exams. Scope is in v1.1.0 (gated). | Research official formats from primary sources; build profiles only where format is verified; record sources and dates. | P1 | Mandatory-gated | C (C7) / EX-04 | Each profile cites its official format source with access date. | Source audit. | Link-only where rights unclear. | Q55D, Q59 |
 | **EX-07** | Rights status of external-exam material unresolved. | Answer 57B: metadata and external links are allowed when redistribution is not permitted. | Three tiers per source: redistributable; metadata and link only; user-supplied with confirmed rights. Default link-only. Owner confirms rights (DP-09a). | P0 | Mandatory-gated | C (C7) / DP-09a | Each external source has a tier and evidence; no material redistributed without a rights record. | Rights audit script. | Remove material on rights challenge. | Q57 |
-| **EX-01** | Mock modes not built. | Owner answer 60D: three modes (random across papers; by skill and difficulty; real structure and ratios). | Composition rules with duplicate prevention, source question IDs and scoring denominators. Real-structure mode uses the profile's ratios. | P0 | Mandatory | C (C5) / EX-04 | Each mode: duplicate prevention test; denominator test; provenance shown; mock label shown. | Node tests. | Hide mode behind flag. | Q60 |
+| **EX-01** | ~~Mock modes not built.~~ **Engine built 2026-12-21; no screen consumes it yet.** | Owner answer 60D: three modes (random across papers; by skill and difficulty; real structure and ratios). | `src/app/exam/mock-composition.js` implements all three modes as a pure, seeded function. Duplicate prevention is global and counted; every item records `sourceQuestionId`/`sourceRecordId` plus the record's own `source`/`quality`/`answers`; the denominator is the profile's `scorable-items` counted with `exam-view.js`'s own `key.scorable !== false` rule, and any other profile denominator is refused. Difficulty is **derived and labelled** (`MOCK_DIFFICULTY_BASIS`, `publishedByExamAuthority: false`) because no record carries one, and returns `unknown` for ungradable items. Real-structure mode takes section order/counts from a named template paper and the section vocabulary + denominator from the profile (`EX-01`'s "profile's ratios" is reconciled in the C5 status entry: a ratio the profile invented would be an unverified claim about an exam system). | P0 | Mandatory | C (C5) / EX-04 | Each mode: duplicate prevention test; denominator test; provenance shown; mock label shown. **Delivered 2026-12-21** — `tests/mock-composition.test.mjs` **19/19**, the last composing all three modes from the **106 papers embedded in `index.html`**. | `node --test tests/mock-composition.test.mjs` (19 pass, 0 fail); module graph 66 modules / 724 names / 0 cycles; Node CI list **1330 / 1325 pass / 0 fail / 5 skipped**. **Not yet satisfied:** "provenance shown; mock label shown" — no screen reads `composeMock`, so C5 stays PARTIAL until B2 consumes it. | Hide mode behind flag. | Q60 |
 | **EX-08** | Timer options not built beyond the model. | Answer 61: B, C, F, D, E, A (and adjustable). | Custom duration; timer off; per-section remaining time; pause and resume; automatic submission on expiry; authentic duration default. DEF-02 is the wiring. | P0 | Mandatory | C (C5) / DEF-02 | Each option has a test; the default is the authentic duration; auto-submit works with timer off too (answer 61). | Node and browser tests. | Option-level flags. | Q61 |
 | **EX-09** | Scoring change rules not enforced. | Answer 62: B (change allowed when accuracy improves, with migration tests) and A (change only when an error is proven). | Gate: a scoring change needs a demonstrated error or measured accuracy gain, a regression suite, and a migration test. The current v1.0.0 policy is kept unless the gate passes. | P1 | Mandatory (rule) | C (C4) / EX-04 | Written gate in the repository; any scoring change PR lists the evidence; migration test present. | Review checklist; tests. | No change without evidence. | Q62 |
 | **EX-02** | Explanation status not shown. | Answer 63C: pre-verified content combined with compiled explanations, each labelled with status. | Attach a status label to every explanation (verified source; compiled and reviewed; editorial). | P1 | Mandatory | C (C3) / C1 schema | Every explanation carries a status; a test checks the label. | Node tests. | Label-only change. | Q63 |

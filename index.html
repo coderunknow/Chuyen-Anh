@@ -12169,6 +12169,521 @@ export function validateExamProfile(profile) {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export const MOCK_SCHEMA_VERSION = 'mock-compose/1';
+
+ 
+export const MOCK_MODES = Object.freeze([
+  'random-across-papers',
+  'skill-and-difficulty',
+  'authentic-structure',
+]);
+
+ 
+export const MOCK_LABEL = 'assembled-practice-material';
+
+export const MOCK_DIFFICULTY_BANDS = Object.freeze(['basic', 'demanding', 'unknown']);
+
+ 
+export const MOCK_DIFFICULTY_BASIS = Object.freeze({
+  basis: 'derived-item-features',
+  label: 'derived',
+  publishedByExamAuthority: false,
+});
+
+
+
+const MOCK_UNGRADABLE_FLAGS = Object.freeze([
+  'incomplete-options',
+  'option-overflow',
+  'ocr-structural-defect',
+  'incomplete_stimulus',
+  'missing-answer',
+  'invalid-key',
+  'ambiguous-review',
+]);
+
+function mockError(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  return error;
+}
+
+
+
+
+
+
+export function mockSkillOf(question) {
+  return examMajorSkill(question?.section) || '';
+}
+
+
+
+
+
+
+
+
+
+
+export function mockDifficultyOf(question) {
+  const flags = Array.isArray(question?.flags) ? question.flags : [];
+  if (flags.some(flag => MOCK_UNGRADABLE_FLAGS.includes(flag))) return 'unknown';
+  const responseType = question?.responseType;
+  if (responseType === 'essay' || responseType === 'text' || responseType === 'multiple') {
+    return 'demanding';
+  }
+  if (responseType === 'true-false') return 'basic';
+  if (responseType === 'choice') {
+    const options = Array.isArray(question?.options) ? question.options.length : 0;
+    return options >= 4 ? 'basic' : 'unknown';
+  }
+  return 'unknown';
+}
+
+
+
+
+
+
+
+export function mockItemScorable(key) {
+  return Boolean(key) && key.scorable !== false;
+}
+
+
+
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next() {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function mockShuffle(list, random) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function requirePositiveCount(value, where) {
+  if (!Number.isInteger(value) || value < 1) {
+    throw mockError('MOCK_BAD_COUNT', `${where} must be a positive integer, received ${String(value)}.`);
+  }
+  return value;
+}
+
+function normaliseSkills(value) {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw mockError('MOCK_BAD_SKILLS', 'skill-and-difficulty needs a non-empty skills list.');
+  }
+  const skills = [];
+  for (const skill of value) {
+    if (typeof skill !== 'string' || !skill.trim()) {
+      throw mockError('MOCK_BAD_SKILLS', 'every requested skill must be a non-empty string.');
+    }
+    if (!skills.includes(skill)) skills.push(skill);
+  }
+  return skills;
+}
+
+function normaliseBands(value) {
+  if (value === undefined || value === null) return [...MOCK_DIFFICULTY_BANDS];
+  if (!Array.isArray(value) || value.length === 0) {
+    throw mockError('MOCK_BAD_BANDS', 'difficultyBands must be a non-empty array when given.');
+  }
+  for (const band of value) {
+    if (!MOCK_DIFFICULTY_BANDS.includes(band)) {
+      throw mockError('MOCK_BAD_BANDS', `unknown difficulty band ${JSON.stringify(band)}.`);
+    }
+  }
+  return [...new Set(value)];
+}
+
+
+
+
+
+function buildCandidates(pools) {
+  if (!Array.isArray(pools) || pools.length === 0) {
+    throw mockError('MOCK_EMPTY_POOL', 'composition needs at least one paper in the pool.');
+  }
+  const seen = new Set();
+  const candidates = [];
+  let duplicatesSkipped = 0;
+  for (const pool of pools) {
+    if (!pool || typeof pool !== 'object' || typeof pool.recordId !== 'string' || !pool.recordId) {
+      throw mockError('MOCK_BAD_POOL', 'every pool needs a string recordId.');
+    }
+    if (!Array.isArray(pool.questions)) {
+      throw mockError('MOCK_BAD_POOL', `pool ${pool.recordId} has no questions array.`);
+    }
+    const keys = pool.keys && typeof pool.keys === 'object' ? pool.keys : {};
+    for (const question of pool.questions) {
+      if (!question || typeof question !== 'object' || typeof question.id !== 'string' || !question.id) {
+        throw mockError('MOCK_BAD_QUESTION', `pool ${pool.recordId} holds a question without an id.`);
+      }
+      if (seen.has(question.id)) {
+        duplicatesSkipped += 1;
+        continue;
+      }
+      seen.add(question.id);
+      candidates.push({
+        question,
+        record: pool,
+        skill: mockSkillOf(question),
+        difficulty: mockDifficultyOf(question),
+        key: Object.prototype.hasOwnProperty.call(keys, question.id) ? keys[question.id] : null,
+      });
+    }
+  }
+  if (candidates.length === 0) {
+    throw mockError('MOCK_EMPTY_POOL', 'the pool holds no usable questions.');
+  }
+  return { candidates, duplicatesSkipped };
+}
+
+function itemFrom(candidate, extra = {}) {
+  const { question, record, skill, difficulty, key } = candidate;
+  return {
+    sourceQuestionId: question.id,
+    sourceRecordId: record.recordId,
+    sourceNumber: Number.isInteger(question.number) ? question.number : null,
+    sourceSection: typeof question.section === 'string' ? question.section : '',
+    skill,
+    difficulty,
+    responseType: question.responseType,
+    scorable: mockItemScorable(key),
+    provenance: {
+      source: typeof record.source === 'string' ? record.source : '',
+      quality: typeof record.quality === 'string' ? record.quality : '',
+      answers: typeof record.answers === 'string' ? record.answers : '',
+      year: Number.isInteger(record.year) ? record.year : null,
+      province: typeof record.province === 'string' ? record.province : '',
+    },
+    ...extra,
+  };
+}
+
+function assertUniqueItems(items) {
+  const seen = new Set();
+  for (const item of items) {
+    if (seen.has(item.sourceQuestionId)) {
+      throw mockError('MOCK_DUPLICATE_ITEM', `question ${item.sourceQuestionId} would enter the mock twice.`);
+    }
+    seen.add(item.sourceQuestionId);
+  }
+}
+
+function scoreBlock(items, profile) {
+  const denominator = profile?.scoringPolicy?.denominator;
+  if (denominator !== 'scorable-items') {
+    
+    
+    throw mockError('MOCK_UNSUPPORTED_DENOMINATOR',
+      `profile ${String(profile?.id)} declares denominator ${JSON.stringify(denominator)}, which this composer does not implement.`);
+  }
+  const scorableCount = items.filter(item => item.scorable).length;
+  return {
+    denominator,
+    total: items.length,
+    scorableCount,
+    exemptCount: items.length - scorableCount,
+  };
+}
+
+function provenanceBlock(candidates) {
+  const sources = [];
+  const seen = new Set();
+  for (const candidate of candidates) {
+    const { record } = candidate;
+    if (seen.has(record.recordId)) continue;
+    seen.add(record.recordId);
+    sources.push({
+      recordId: record.recordId,
+      source: typeof record.source === 'string' ? record.source : '',
+      quality: typeof record.quality === 'string' ? record.quality : '',
+      answers: typeof record.answers === 'string' ? record.answers : '',
+    });
+  }
+  return {
+    label: MOCK_LABEL,
+    assembledPracticeMaterial: true,
+    officialPaper: false,
+    officialPaperClaim: false,
+    difficulty: MOCK_DIFFICULTY_BASIS,
+    sources,
+  };
+}
+
+function composeRandom(candidates, params, random) {
+  const count = requirePositiveCount(params.count, 'params.count');
+  const skills = params.skills === undefined ? null : normaliseSkills(params.skills);
+  const bands = normaliseBands(params.difficultyBands);
+  const eligible = candidates.filter(candidate =>
+    (skills === null || skills.includes(candidate.skill)) && bands.includes(candidate.difficulty));
+  if (eligible.length < count) {
+    throw mockError('MOCK_POOL_TOO_SMALL',
+      `random-across-papers needs ${count} items but only ${eligible.length} match the request.`);
+  }
+  return {
+    items: mockShuffle(eligible, random).slice(0, count),
+    parameters: {
+      count,
+      skills: skills === null ? 'all' : skills,
+      difficultyBands: bands,
+    },
+  };
+}
+
+function composeSkillAndDifficulty(candidates, params, random) {
+  const count = requirePositiveCount(params.count, 'params.count');
+  const skills = normaliseSkills(params.skills);
+  const bands = normaliseBands(params.difficultyBands);
+
+  
+  
+  const base = Math.floor(count / skills.length);
+  const remainder = count - base * skills.length;
+  const shares = skills.map((skill, index) => ({ skill, share: base + (index < remainder ? 1 : 0) }));
+
+  const chosen = [];
+  const perSkill = [];
+  for (const { skill, share } of shares) {
+    const eligible = candidates.filter(candidate =>
+      candidate.skill === skill && bands.includes(candidate.difficulty));
+    if (eligible.length < share) {
+      throw mockError('MOCK_POOL_TOO_SMALL',
+        `skill-and-difficulty needs ${share} ${skill} items but only ${eligible.length} match the request.`);
+    }
+    const picked = mockShuffle(eligible, random).slice(0, share);
+    chosen.push(...picked);
+    perSkill.push({ skill, requested: share, available: eligible.length });
+  }
+  if (chosen.length !== count) {
+    throw mockError('MOCK_BAD_COUNT', `composition produced ${chosen.length} items for a request of ${count}.`);
+  }
+  return {
+    items: chosen,
+    parameters: { count, skills, difficultyBands: bands, perSkill },
+  };
+}
+
+function sectionPlan(questions) {
+  
+  
+  
+  const plan = [];
+  for (const question of questions) {
+    const label = typeof question.section === 'string' ? question.section : '';
+    const last = plan[plan.length - 1];
+    if (last && last.section === label) last.sourceCount += 1;
+    else plan.push({ section: label, sourceCount: 1 });
+  }
+  return plan;
+}
+
+function scalePlan(plan, count) {
+  const total = plan.reduce((sum, entry) => sum + entry.sourceCount, 0);
+  if (count === total) return { plan: plan.map(entry => ({ ...entry })), droppedSections: [], scaledFrom: total };
+  const exact = plan.map(entry => ({ ...entry, exact: (entry.sourceCount / total) * count }));
+  const floored = exact.map(entry => ({ ...entry, target: Math.floor(entry.exact) }));
+  let assigned = floored.reduce((sum, entry) => sum + entry.target, 0);
+  
+  
+  const byRemainder = [...floored].sort((a, b) => (b.exact - b.target) - (a.exact - a.target));
+  for (const entry of byRemainder) {
+    if (assigned >= count) break;
+    entry.target += 1;
+    assigned += 1;
+  }
+  const kept = floored.filter(entry => entry.target > 0);
+  const droppedSections = floored.filter(entry => entry.target === 0).map(entry => entry.section);
+  if (kept.length === 0) {
+    throw mockError('MOCK_BAD_COUNT', `a count of ${count} leaves no section of the template paper.`);
+  }
+  return { plan: kept.map(({ section, target }) => ({ section, sourceCount: target })), droppedSections, scaledFrom: total };
+}
+
+function composeAuthentic(candidates, params, profile, random, pools) {
+  if (typeof params.templateRecordId !== 'string' || !params.templateRecordId) {
+    throw mockError('MOCK_TEMPLATE_REQUIRED',
+      'authentic-structure needs params.templateRecordId — a structure has to come from somewhere.');
+  }
+  
+  
+  
+  const template = pools.find(entry => entry && entry.recordId === params.templateRecordId);
+  if (!template) {
+    throw mockError('MOCK_TEMPLATE_UNKNOWN', `no paper with id ${JSON.stringify(params.templateRecordId)} is in the pool.`);
+  }
+  const templateQuestions = template.questions;
+  if (!Array.isArray(templateQuestions) || templateQuestions.length === 0) {
+    throw mockError('MOCK_TEMPLATE_EMPTY', `paper ${params.templateRecordId} holds no questions to take a structure from.`);
+  }
+
+  const profileSections = Array.isArray(profile?.sections) ? profile.sections : null;
+  if (!profileSections) {
+    throw mockError('MOCK_NO_PROFILE', 'authentic-structure needs a profile that declares its sections.');
+  }
+
+  const rawPlan = sectionPlan(templateQuestions);
+  
+  
+  for (const entry of rawPlan) {
+    const skill = examMajorSkill(entry.section) || '';
+    if (!profileSections.includes(skill)) {
+      throw mockError('MOCK_SECTION_NOT_IN_PROFILE',
+        `template section ${JSON.stringify(entry.section)} maps to ${JSON.stringify(skill)}, which the profile does not declare.`);
+    }
+  }
+
+  let plan = rawPlan;
+  let droppedSections = [];
+  let scaledFrom = rawPlan.reduce((sum, entry) => sum + entry.sourceCount, 0);
+  if (params.count !== undefined) {
+    const count = requirePositiveCount(params.count, 'params.count');
+    const scaled = scalePlan(rawPlan, count);
+    plan = scaled.plan;
+    droppedSections = scaled.droppedSections;
+    scaledFrom = scaled.scaledFrom;
+  }
+
+  const used = new Set();
+  const items = [];
+  const sections = [];
+  for (const entry of plan) {
+    const eligible = candidates.filter(candidate =>
+      !used.has(candidate.question.id)
+      && (typeof candidate.question.section === 'string' ? candidate.question.section : '') === entry.section);
+    if (eligible.length < entry.sourceCount) {
+      throw mockError('MOCK_SECTION_SHORTFALL',
+        `section ${JSON.stringify(entry.section)} needs ${entry.sourceCount} items but only ${eligible.length} are available without repeating one.`);
+    }
+    const picked = mockShuffle(eligible, random).slice(0, entry.sourceCount);
+    for (const candidate of picked) used.add(candidate.question.id);
+    items.push(...picked);
+    sections.push({
+      section: entry.section,
+      requested: entry.sourceCount,
+      available: eligible.length,
+      fillBasis: 'same-section-label',
+    });
+  }
+
+  return {
+    items,
+    parameters: {
+      templateRecordId: params.templateRecordId,
+      templateQuestionCount: templateQuestions.length,
+      structureSource: 'template-paper',
+      scaledFrom,
+      droppedSections,
+      sections,
+      count: items.length,
+    },
+  };
+}
+
+
+
+
+
+
+
+
+export function composeMock({ mode, seed = 0, profile, params = {}, pools } = {}) {
+  if (!MOCK_MODES.includes(mode)) {
+    throw mockError('MOCK_UNKNOWN_MODE', `unknown mock mode ${JSON.stringify(mode)}.`);
+  }
+  if (!Number.isInteger(seed)) {
+    throw mockError('MOCK_BAD_SEED', `seed must be an integer, received ${String(seed)}.`);
+  }
+  if (!profile || typeof profile !== 'object' || typeof profile.id !== 'string' || !profile.id) {
+    throw mockError('MOCK_NO_PROFILE', 'composition needs the exam profile it is composing for.');
+  }
+
+  const { candidates, duplicatesSkipped } = buildCandidates(pools);
+  const random = mulberry32(seed);
+
+  let composed;
+  if (mode === 'random-across-papers') composed = composeRandom(candidates, params, random);
+  else if (mode === 'skill-and-difficulty') composed = composeSkillAndDifficulty(candidates, params, random);
+  else composed = composeAuthentic(candidates, params, profile, random, pools);
+
+  const items = composed.items.map(candidate => itemFrom(candidate));
+  assertUniqueItems(items);
+  if (items.length === 0) {
+    throw mockError('MOCK_EMPTY_RESULT', 'composition produced no items.');
+  }
+
+  const chosenCandidates = composed.items;
+  const scoring = scoreBlock(items, profile);
+
+  return {
+    schemaVersion: MOCK_SCHEMA_VERSION,
+    mode,
+    label: MOCK_LABEL,
+    profileId: profile.id,
+    seed,
+    officialPaper: false,
+    compositionParameters: {
+      mode,
+      seed,
+      ...composed.parameters,
+      duplicatesSkipped,
+      poolSize: candidates.length,
+      poolPapers: pools.length,
+    },
+    provenance: provenanceBlock(chosenCandidates),
+    scoring,
+    items,
+  };
+}
+
+
+
 export function examRuntimeFallbackInference(question) {
   if (question?.responseType !== 'essay') return null;
   const rubric = examEssayRubricSpec(question);
