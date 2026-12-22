@@ -5818,3 +5818,40 @@ that one is closed on the annotation evidence in point 1.
 **Not claimed.** No test failure was attributed to my changes (none of the 15 shards that
 ran reported a test error). No CI bound, threshold or assertion was altered — the working
 tree is identical to `4abe51f`. DP-04, DP-39 and the device gates are untouched.
+
+---
+
+## 2026-12-18 — Type: READINESS COUNTS (the parity rule that is easy to get wrong)
+
+`bba91d0` added a fifth test to `tests/ci-install-retry.test.mjs` without regenerating the
+counts it declares, and the hosted `checks` job failed at *Run Python unit tests* with
+`4 != 5 : the checklist says ci-install-retry.test.mjs has 4 tests; the file declares 5`.
+The gate behaved correctly — `test_ci_gate_coverage` exists so a suite cannot gain a test
+while the checklist row and its total stay stale — so the fix was
+`scripts/readiness_counts.py --write`, not the assertion.
+
+**The rule that is easy to get wrong, and that I got wrong first.** The generator writes
+whatever the machine in front of it measured. With `node_modules/playwright-core` present,
+the five playwright-dependent cases do not skip and it records **`1454 pass, 0 skipped`**.
+CI installs neither `playwright-core` nor `axe-core`, measures **`1449 pass, 5 skipped`**,
+and `--check` then fails in CI for a commit that was never broken. So:
+
+1. move `node_modules/playwright-core` and `node_modules/axe-core` out;
+2. `--write` with `NODE_PATH` pointing at the pinned `yaml` and the venv that has PyYAML
+   (the script prints its own environment line — `yaml=yes, PyYAML=yes, playwright=no` —
+   and tells you to fix the environment before writing if it is wrong);
+3. `--check` in that same state;
+4. move them back.
+
+Running `scripts/exams/test_archive.py` also needs the venv: the system interpreter has no
+`fitz`, so two archive tests error and the generator reports `python archive tests failed
+(exit 1)` for an environment reason rather than a document one.
+
+Written correctly, the row reads `[x] PASS (1449 pass, 5 skipped, 0 fail of 1454 declared)`
+— 1448 + the one test `bba91d0` added, 1453 + 1. A concurrent commit (`3d3a2a9`) produced
+byte-identical output for the same two files, which is the check that the rule was followed
+rather than guessed: two machines, one number.
+
+**Not claimed.** No count was typed by hand; every figure came from a run. The v1.0.0
+checklist's *content* is unchanged apart from the generated block — this is the generator
+doing its job on a v1.1.0 test-count change, not a rewrite of a historical record.
