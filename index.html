@@ -14544,6 +14544,254 @@ export function updateExamAttempt(attempts, id, changes, now = Date.now()) {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+export const MOCK_MODE_COPY = Object.freeze({
+  'random-across-papers': Object.freeze({
+    vi: 'Ngẫu nhiên toàn kho',
+    en: 'Random across papers',
+    hintVi: 'Chọn câu ngẫu nhiên từ mọi bản chép trong kho, không trùng câu.',
+    hintEn: 'Picks items at random from every paper in the archive, never repeating one.',
+  }),
+  'skill-and-difficulty': Object.freeze({
+    vi: 'Theo kỹ năng và độ khó',
+    en: 'By skill and difficulty',
+    hintVi: 'Chia đều theo kỹ năng bạn chọn; độ khó là phân loại suy ra, không phải công bố.',
+    hintEn: 'Splits the total across the skills you pick; difficulty is a derived band, not a published one.',
+  }),
+  'authentic-structure': Object.freeze({
+    vi: 'Theo cấu trúc một đề mẫu',
+    en: 'Authentic structure',
+    hintVi: 'Giữ thứ tự và số câu theo một bản chép mẫu bạn chỉ định; tỷ lệ do mẫu quyết định.',
+    hintEn: 'Keeps the section order and counts of a template paper you name; the template sets the ratios.',
+  }),
+});
+
+ 
+export const MOCK_BAND_OPTIONS = Object.freeze(['basic', 'demanding', 'unknown']);
+
+
+
+
+
+
+
+
+
+
+
+export function buildMockPools({ records, questionsFor, keysFor }) {
+  if (!Array.isArray(records)) return [];
+  const pools = [];
+  for (const record of records) {
+    if (!record || typeof record.id !== 'string' || !record.id) continue;
+    const questions = questionsFor(record);
+    if (!Array.isArray(questions) || questions.length === 0) continue;
+    const keys = keysFor(record, questions);
+    const keyMap = Object.create(null);
+    for (const key of keys) {
+      if (key && typeof key.questionId === 'string') keyMap[key.questionId] = key;
+    }
+    pools.push({
+      recordId: record.id,
+      source: typeof record.source === 'string' ? record.source : '',
+      quality: typeof record.quality === 'string' ? record.quality : '',
+      answers: typeof record.answers === 'string' ? record.answers : '',
+      year: Number.isInteger(record.year) ? record.year : null,
+      province: typeof record.province === 'string' ? record.province : '',
+      unitLabel: typeof record.unitLabel === 'string' ? record.unitLabel : '',
+      questions,
+      keys: keyMap,
+    });
+  }
+  return pools;
+}
+
+
+
+
+
+export function mockIdOf(composed) {
+  if (!composed || typeof composed !== 'object') return '';
+  const p = composed.compositionParameters || {};
+  return `mock:${composed.mode}:${composed.seed}:${p.count ?? 0}:${p.templateRecordId || '-'}`;
+}
+
+function modeCopy(mode, isEnglish) {
+  const copy = MOCK_MODE_COPY[mode];
+  if (!copy) return { vi: mode, en: mode, hintVi: '', hintEn: '' };
+  return isEnglish ? { vi: copy.vi, en: copy.en, hintVi: copy.hintVi, hintEn: copy.hintEn } : copy;
+}
+
+
+
+
+
+
+
+
+
+export function mockScreenMarkup(state, { isEnglish }) {
+  const L = (vi, en) => (isEnglish() ? en : vi);
+  const esc = value => escapeHtml(String(value ?? ''));
+  const { draft, composed, error, poolError, recordsReady, templates } = state;
+  const mode = draft.mode;
+  const needsTemplate = mode === 'authentic-structure';
+
+  const header = `
+    <div class="page-header"><div><span class="eyebrow">${L('C5 · Lắp đề luyện tập', 'C5 · Assemble a practice mock')}</span><h1>${L('Đề luyện tập lắp từ kho', 'Practice mock assembled from the archive')}</h1><p>${L(
+      'Lắp một đề luyện tập từ những câu hỏi đã có trong kho. Đây là một lựa chọn lại câu hỏi, không phải một đề thi mới: mọi câu đều giữ mã câu và mã bản chép gốc.',
+      'Assemble a practice mock from items the archive already holds. This is a re-selection of existing questions, not a new paper: every item keeps its source question id and source record id.'
+    )}</p></div><button class="btn" id="mock-back">${L('← Về kho đề', '← Back to archive')}</button></div>`;
+
+  const labelBanner = `
+    <section class="exam-warning" role="note" id="mock-label"><span class="exam-warning-icon" aria-hidden="true">!</span><div>
+      <h2>${L('Nhãn đề: assembled-practice-material', 'Mock label: assembled-practice-material')}</h2>
+      <p>${L(
+        'Đề này được lắp từ câu hỏi có sẵn trong kho và KHÔNG phải đề thi chính thức. Ứng dụng không tuyên bố đây là đề của Sở, của kỳ thi nào, hay một đề được công bố. Điểm do ứng dụng tính, không phải điểm chính thức.',
+        'This mock is assembled from items already in the archive and is NOT an official paper. The app does not claim it belongs to a board, an exam, or any published paper. Scores are application-calculated, never official.'
+      )}</p>
+      <p><code id="mock-label-value">${esc(MOCK_LABEL)}</code> · <code>officialPaper: false</code></p>
+    </div></section>`;
+
+  const modeOptions = MOCK_MODES.map(value => {
+    const copy = modeCopy(value, isEnglish());
+    const hint = L(copy.hintVi, copy.hintEn);
+    return `<option value="${esc(value)}"${value === mode ? ' selected' : ''}>${esc(L(copy.vi, copy.en))} — ${esc(hint)}</option>`;
+  }).join('');
+
+  const templateOptions = [`<option value="">${L('Chọn bản chép mẫu…', 'Choose a template paper…')}</option>`]
+    .concat((templates || []).map(record =>
+      `<option value="${esc(record.id)}"${record.id === draft.templateRecordId ? ' selected' : ''}>${esc(`${record.province} · ${record.year} · ${record.unitLabel}`)}</option>`))
+    .join('');
+
+  const form = `
+    <section class="panel" aria-labelledby="mock-form-title"><h2 class="panel-heading" id="mock-form-title">${L('Thiết lập đề lắp', 'Mock setup')}</h2>
+      <div class="panel-body">
+        <div class="exam-filter-grid">
+          <label class="exam-filter"><span>${L('Chế độ', 'Mode')}</span><select class="select" id="mock-mode">${modeOptions}</select></label>
+          <label class="exam-filter"><span>${L('Số câu', 'Item count')}</span><input class="search-input" id="mock-count" type="number" min="1" max="200" step="1" value="${esc(draft.count)}"></label>
+          <label class="exam-filter"><span>${L('Hạt giống (lặp lại cùng đề)', 'Seed (replay the same mock)')}</span><input class="search-input" id="mock-seed" type="number" min="0" step="1" value="${esc(draft.seed)}"></label>
+          ${needsTemplate ? `<label class="exam-filter"><span>${L('Bản chép mẫu (cấu trúc)', 'Template paper (structure)')}</span><select class="select" id="mock-template">${templateOptions}</select></label>` : ''}
+        </div>
+        <div class="exam-practice-actions">
+          <span class="exam-practice-status" id="mock-status" role="status" aria-live="polite">${recordsReady ? '' : L('Đang mở kho đề…', 'Loading the archive…')}</span>
+          <button class="btn primary" id="mock-compose"${recordsReady ? '' : ' disabled'}>${L('Lắp đề', 'Assemble mock')}</button>
+        </div>
+        ${poolError ? `<div class="exam-ocr-warning" role="alert"><strong>${L('Không mở được kho để lắp đề:', 'Could not open the archive to compose:')}</strong> <code>${esc(poolError.code || 'ERROR')}</code> ${esc(poolError.message || '')}</div>` : ''}
+        ${error ? `<div class="exam-ocr-warning" role="alert"><strong>${L('Lắp đề thất bại:', 'Composition refused:')}</strong> <code>${esc(error.code || 'ERROR')}</code> ${esc(error.message || '')}</div>` : ''}
+      </div>
+    </section>`;
+
+  if (!composed) {
+    return `<div>${header}${labelBanner}${form}</div>`;
+  }
+
+  const p = composed.compositionParameters || {};
+  const scoring = composed.scoring || {};
+  const prov = composed.provenance || {};
+  const difficulty = prov.difficulty || MOCK_DIFFICULTY_BASIS;
+
+  const parameterRows = [
+    ['mode', composed.mode],
+    ['seed', composed.seed],
+    ['poolSize', p.poolSize],
+    ['poolPapers', p.poolPapers],
+    ['duplicatesSkipped', p.duplicatesSkipped],
+    ['count', p.count],
+    ['structureSource', p.structureSource],
+    ['templateRecordId', p.templateRecordId],
+    ['droppedSections', Array.isArray(p.droppedSections) ? p.droppedSections.join(', ') : ''],
+  ].filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(([key, value]) => `<tr><th scope="row"><code>${esc(key)}</code></th><td>${esc(value)}</td></tr>`).join('');
+
+  const sources = (prov.sources || []).map(source => `
+    <tr><td><code>${esc(source.recordId)}</code></td><td>${esc(source.quality)}</td><td>${esc(source.answers)}</td>
+      <td>${source.source ? `<a href="${esc(source.source)}" target="_blank" rel="noopener noreferrer">${L('Mở nguồn', 'Open source')}</a>` : '—'}</td></tr>`).join('');
+
+  const items = (composed.items || []).map((item, index) => `
+    <tr><td>${index + 1}</td><td><code>${esc(item.sourceQuestionId)}</code></td><td><code>${esc(item.sourceRecordId)}</code></td>
+      <td>${esc(item.sourceNumber ?? '—')}</td><td>${esc(item.skill || '—')}</td><td>${esc(item.difficulty || '—')}</td>
+      <td>${item.scorable ? L('Có chấm', 'Scored') : L('Miễn chấm', 'Exempt')}</td>
+      <td>${esc(item.provenance?.quality || '—')}</td></tr>`).join('');
+
+  const result = `
+    <section class="panel" aria-labelledby="mock-result-title" id="mock-result">
+      <h2 class="panel-heading" id="mock-result-title">${L('Đề vừa lắp', 'The assembled mock')}</h2>
+      <div class="panel-body data-info">
+        <p><span class="state-pill">${esc(composed.label)}</span>
+          <span class="state-pill exam-pill-neutral">${esc(composed.schemaVersion)}</span>
+          <span class="state-pill exam-pill-neutral">${L('officialPaper: false', 'officialPaper: false')}</span></p>
+        <h3>${L('Thông số lắp', 'Composition parameters')}</h3>
+        <table class="data-table"><tbody>${parameterRows}</tbody></table>
+        <h3>${L('Điểm và mẫu số', 'Scoring and denominator')}</h3>
+        <table class="data-table"><tbody>
+          <tr><th scope="row"><code>denominator</code></th><td>${esc(scoring.denominator)}</td></tr>
+          <tr><th scope="row"><code>scorableCount</code></th><td>${esc(scoring.scorableCount)} / ${esc(scoring.total)}</td></tr>
+          <tr><th scope="row"><code>exemptCount</code></th><td>${esc(scoring.exemptCount)}</td></tr>
+        </tbody></table>
+        <h3>${L('Cơ sở độ khó', 'Difficulty basis')}</h3>
+        <table class="data-table"><tbody>
+          <tr><th scope="row"><code>basis</code></th><td>${esc(difficulty.basis)}</td></tr>
+          <tr><th scope="row"><code>label</code></th><td>${esc(difficulty.label)}</td></tr>
+          <tr><th scope="row"><code>publishedByExamAuthority</code></th><td>${esc(String(difficulty.publishedByExamAuthority))}</td></tr>
+        </tbody></table>
+        <p>${L(
+          'Độ khó là phân loại suy ra từ đặc điểm của câu, không phải thông tin do cơ quan thi cử công bố.',
+          'Difficulty is derived from the features of each item; no exam authority published it.'
+        )}</p>
+        <h3>${L(`Nguồn cắt câu (${(prov.sources || []).length} bản chép)`, `Source papers (${(prov.sources || []).length})`)}</h3>
+        <table class="data-table"><thead><tr><th>${L('Mã bản chép', 'Record')}</th><th>${L('Chất lượng nguồn', 'Source quality')}</th><th>${L('Khóa đáp án', 'Answer material')}</th><th>${L('Liên kết', 'Link')}</th></tr></thead><tbody>${sources}</tbody></table>
+        <h3>${L(`Từng câu trong đề (${(composed.items || []).length} câu)`, `Every item in the mock (${(composed.items || []).length})`)}</h3>
+        <table class="data-table"><thead><tr><th>#</th><th>${L('Mã câu gốc', 'Source question')}</th><th>${L('Mã bản chép', 'Source record')}</th><th>${L('Số câu', 'No.')}</th><th>${L('Kỹ năng', 'Skill')}</th><th>${L('Độ khó', 'Difficulty')}</th><th>${L('Chấm', 'Score')}</th><th>${L('Chất lượng nguồn', 'Source quality')}</th></tr></thead><tbody>${items}</tbody></table>
+      </div>
+    </section>`;
+
+  return `<div>${header}${labelBanner}${form}${result}</div>`;
+}
+
+
+
+
+
+
+
+export function mockPracticeRecord(composed) {
+  return {
+    id: mockIdOf(composed),
+    markdown: '',
+    province: '',
+    year: null,
+    unitLabel: 'assembled-practice-material',
+    quality: composed?.provenance?.sources?.[0]?.quality || '',
+    answers: '',
+    source: '',
+    assets: [],
+    note: '',
+  };
+}
+
+
+
+
+
+
+
 export function downloadExamJson(filename, value) {
   const blob = new Blob([typeof value === 'string' ? value : JSON.stringify(value, null, 2)], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -14589,6 +14837,18 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     tickMs: EXAM_TICK_MS,
   });
   const examQuestionCache = new Map();
+
+  
+  
+  
+  
+  
+  const mockDraft = { mode: 'random-across-papers', seed: 1, count: 20, templateRecordId: '' };
+  let mockComposed = null;
+  let mockPools = null;
+  let mockComposeError = null;
+  let mockPoolError = null;
+  let mockRecordsReady = false;
 
   function pruneExamAttempts(records) {
     const ids = new Set(records.map(record => record.id));
@@ -14667,6 +14927,13 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       <section class="exam-warning" aria-labelledby="exam-warning-title"><span class="exam-warning-icon" aria-hidden="true">!</span><div><h2 id="exam-warning-title">${isEnglish() ? 'Reference transcription; the completeness of the source is not verified' : 'Bản chép tham khảo; tính đầy đủ của nguồn chưa được xác minh'}</h2><p>${isEnglish()
         ? `The app embeds all available Markdown; the reader does not cut text, which still does not prove the original has every page or question. All 106 records (including the 22 HTML/OCR records with low-confidence warnings) open interactive practice, but only the items whose stored key can actually answer them are graded — ${scorableTotal}/${questionTotal} items across the archive (${Math.round(scorableTotal / Math.max(1, questionTotal) * 1000) / 10}%). Listening items use the source transcript fallback where one exists, writing items use the 4-criterion rubric, all with HIGH / MEDIUM / LOW / VERY_LOW confidence labels. Items with no usable key, no picture or no audio/transcript are reported as "not scored" with a reason and are never graded on a guess. Scores are application-calculated, not official; listening audio is not embedded.`
         : `Ứng dụng nhúng toàn bộ Markdown hiện có; trang đọc không cắt nội dung. Điều đó không chứng minh bản gốc đủ mọi trang/câu. Tất cả 106 đề (gồm cả 22 bản HTML/OCR kèm cảnh báo độ tin cậy thấp) đều mở chế độ luyện tập, nhưng chỉ chấm những câu có khóa đáp án dùng được trong bản chép — toàn kho hiện có ${scorableTotal}/${questionTotal} câu chấm được (${Math.round(scorableTotal / Math.max(1, questionTotal) * 1000) / 10}%); câu nghe dùng transcript fallback khi bản chép có, câu viết/nói chấm theo rubric 4 tiêu chí kèm nhãn độ tin cậy HIGH / MEDIUM / LOW / VERY_LOW. Câu không có đáp án dùng được, thiếu hình hoặc thiếu audio/transcript được báo "không chấm" kèm lý do và không bao giờ bị chấm bằng khóa đoán. Điểm do ứng dụng tính, không phải điểm chính thức; audio nghe không được nhúng.`}</p><p>Có thể bắt đầu luyện có chấm điểm minh bạch từ mục trích xuất; xem trạng thái từng câu sau khi nộp và hiệu chỉnh đáp án nếu cần. Không có đồng hồ; thời lượng in trong nguồn chỉ là văn bản chép lại.</p></div></section>
+      <section class="panel" aria-labelledby="mock-entry-title"><div class="panel-body data-info">
+        <h2 id="mock-entry-title">${isEnglish() ? 'Assemble a practice mock (C5)' : 'Lắp đề luyện tập (C5)'}</h2>
+        <p>${isEnglish()
+          ? 'Pick items across papers into one practice set. Every item keeps its source question id and source record id, the mock is labelled assembled-practice-material, and it is never presented as an official paper.'
+          : 'Chọn câu từ nhiều bản chép thành một bộ luyện tập. Mọi câu giữ mã câu gốc và mã bản chép gốc, đề được gắn nhãn assembled-practice-material và không bao giờ bị trình bày như đề thi chính thức.'}</p>
+        <button class="btn primary" id="exam-mock-open">${isEnglish() ? 'Open the mock assembler' : 'Mở trang lắp đề'}</button>
+      </div></section>
       <section class="exam-filter-panel panel" aria-label="Lọc kho đề"><div class="exam-filter-grid">
         <label class="exam-filter exam-search-filter"><span>Tìm địa phương, trường hoặc năm</span><input class="search-input" id="exam-search" type="search" autocomplete="off" placeholder="Ví dụ: Hà Nội, 2026…"></label>
         <label class="exam-filter"><span>Năm thi</span><select class="select" id="exam-year"><option value="all">Tất cả năm</option>${years.map(year => `<option value="${year}">${year}–${year + 1}</option>`).join('')}</select></label>
@@ -14704,10 +14971,15 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     };
     search.addEventListener('input', () => { page = 1; draw(); });
     [year, province, format, unit].forEach(select => select.addEventListener('change', () => { page = 1; draw(); }));
+    container.querySelector('#exam-mock-open')?.addEventListener('click', () => navigate('exam-mock'));
     draw();
   }
 
   function openExamDetail(id) {
+    
+    
+    
+    if (typeof id === 'string' && id.startsWith('mock:')) { navigate('exam-mock'); return; }
     if (!findExam(id)) return;
     selectedExamId = id;
     navigate('exam-detail');
@@ -14876,9 +15148,12 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     </div>`;
   }
 
-  function renderExamPractice(record, questions, session, requiresManualReview) {
+  
+  
+  
+  function renderExamPractice(record, questions, session, requiresManualReview, keysOverride = null) {
     const L = (vi, en) => isEnglish() ? en : vi;
-    const rawKeys = questions.length ? examAnswerKeysFor(record, questions) : [];
+    const rawKeys = keysOverride ?? (questions.length ? examAnswerKeysFor(record, questions) : []);
     const effectiveKeys = examApplyCorrections(rawKeys, examResults.corrections, record.id);
     const keyMap = new Map(effectiveKeys.map(k => [k.questionId, k]));
     
@@ -15046,23 +15321,23 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     container.querySelectorAll('.exam-paper-nav [data-paper-id]').forEach(button => { if (button.dataset.paperId) button.addEventListener('click', () => openExamDetail(button.dataset.paperId)); });
     bindExamPractice(container, record, questions, review);
   }
-  function refreshExamPracticeRegion(container, record, questions, requiresManualReview) {
+  function refreshExamPracticeRegion(container, record, questions, requiresManualReview, keysOverride = null) {
     const current = container.querySelector('.exam-practice');
     if (!current) return;
-    current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview);
-    bindExamPractice(container, record, questions, requiresManualReview);
+    current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview, keysOverride);
+    bindExamPractice(container, record, questions, requiresManualReview, keysOverride);
   }
-  function bindExamPractice(container, record, questions, requiresManualReview) {
+  function bindExamPractice(container, record, questions, requiresManualReview, keysOverride = null) {
     const region = container.querySelector('.exam-practice');
     const session = examPracticeSessions.get(record.id) || null;
     if (!region) return;
     const L = (vi, en) => (isEnglish() ? en : vi);
-    const keys = questions.length ? examAnswerKeysFor(record, questions) : [];
+    const keys = keysOverride ?? (questions.length ? examAnswerKeysFor(record, questions) : []);
     
     const scorableIds = new Set(
       examApplyCorrections(keys, examResults.corrections, record.id)
         .filter(key => key.scorable !== false).map(key => key.questionId));
-    const rerender = (selector = '#exam-practice-title') => { refreshExamPracticeRegion(container, record, questions, requiresManualReview); container.querySelector(selector)?.focus({ preventScroll: true }); };
+    const rerender = (selector = '#exam-practice-title') => { refreshExamPracticeRegion(container, record, questions, requiresManualReview, keysOverride); container.querySelector(selector)?.focus({ preventScroll: true }); };
      
 
     const clockMinutes = () => {
@@ -15372,6 +15647,126 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     });
   }
 
+  
+
+
+
+
+
+
+
+
+
+
+  async function ensureMockPools() {
+    if (mockPools) return mockPools;
+    const records = await ensureExamRecords();
+    mockRecordsReady = true;
+    mockPools = buildMockPools({ records, questionsFor: examQuestionsFor, keysFor: examAnswerKeysFor });
+    if (!mockDraft.templateRecordId && records.length) {
+      mockDraft.templateRecordId = sortExamArchive(records)[0]?.id || '';
+    }
+    return mockPools;
+  }
+
+  
+
+
+
+
+
+
+
+  function resolveMockItems() {
+    if (!mockComposed) return null;
+    const lookup = new Map();
+    for (const pool of mockPools || []) {
+      for (const question of pool.questions) lookup.set(question.id, { question, key: pool.keys[question.id] ?? null });
+    }
+    const questions = [];
+    const keys = [];
+    for (const item of mockComposed.items) {
+      const hit = lookup.get(item.sourceQuestionId);
+      if (!hit) return null;
+      questions.push(hit.question);
+      if (hit.key) keys.push(hit.key);
+    }
+    return questions.length ? { questions, keys } : null;
+  }
+
+  function composeMockDraft() {
+    mockComposeError = null;
+    const profile = getExamProfile(DEFAULT_EXAM_PROFILE_ID);
+    const params = { count: mockDraft.count };
+    if (mockDraft.mode === 'skill-and-difficulty') {
+      params.skills = (profile?.sections || []).filter(Boolean);
+    }
+    if (mockDraft.mode === 'authentic-structure') {
+      params.templateRecordId = mockDraft.templateRecordId;
+    }
+    try {
+      const previousId = mockComposed ? mockIdOf(mockComposed) : '';
+      mockComposed = composeMock({ mode: mockDraft.mode, seed: mockDraft.seed, profile, params, pools: mockPools || [] });
+      const nextId = mockIdOf(mockComposed);
+      
+      
+      if (previousId && previousId !== nextId) {
+        const stale = examPracticeSessions.get(previousId);
+        if (stale) { examClocks.stop(stale); examPracticeSessions.delete(previousId); }
+      }
+    } catch (error) {
+      mockComposed = null;
+      mockComposeError = { code: error?.code || 'MOCK_COMPOSE_FAILED', message: error?.message || String(error) };
+    }
+  }
+
+  async function renderExamMock(container) {
+    container.innerHTML = '<div class="loading" role="status" aria-live="polite"><p>Đang mở kho để lắp đề…</p></div>';
+    try {
+      await ensureMockPools();
+    } catch (error) {
+      mockPoolError = { code: error?.code || 'MOCK_ARCHIVE_UNAVAILABLE', message: error?.message || String(error) };
+    }
+    if (!container.isConnected || !isView('exam-mock')) return;
+    const resolution = resolveMockItems();
+    const mockRecord = mockComposed ? mockPracticeRecord(mockComposed) : null;
+    const session = mockRecord ? (examPracticeSessions.get(mockRecord.id) || null) : null;
+    const practice = resolution && mockRecord
+      ? renderExamPractice(mockRecord, resolution.questions, session, false, resolution.keys)
+      : '';
+    container.innerHTML = mockScreenMarkup({
+      draft: mockDraft,
+      composed: mockComposed,
+      error: mockComposeError,
+      poolError: mockPoolError,
+      recordsReady: mockRecordsReady,
+      templates: mockPools ? sortExamArchive(examRecords || []) : [],
+    }, { isEnglish, escapeHtml }) + practice;
+    bindExamMock(container);
+    if (resolution && mockRecord) bindExamPractice(container, mockRecord, resolution.questions, false, resolution.keys);
+  }
+
+  function bindExamMock(container) {
+    container.querySelector('#mock-back')?.addEventListener('click', () => navigate('exams'));
+    const compose = container.querySelector('#mock-compose');
+    compose?.addEventListener('click', () => {
+      const count = Number(container.querySelector('#mock-count')?.value);
+      const seed = Number(container.querySelector('#mock-seed')?.value);
+      const mode = container.querySelector('#mock-mode')?.value;
+      const template = container.querySelector('#mock-template')?.value;
+      if (Number.isInteger(count) && count >= 1) mockDraft.count = count;
+      if (Number.isInteger(seed) && seed >= 0) mockDraft.seed = seed;
+      if (MOCK_MODES.includes(mode)) mockDraft.mode = mode;
+      if (typeof template === 'string') mockDraft.templateRecordId = template;
+      composeMockDraft();
+      redraw();
+    });
+    container.querySelector('#mock-mode')?.addEventListener('change', event => {
+      mockDraft.mode = event.target.value;
+      redraw();
+    });
+  }
+
   function examHistoryMarkup() {
     const L = (vi, en) => isEnglish() ? en : vi;
     const rows = [...examResults.attempts].reverse().map(attempt => {
@@ -15425,6 +15820,15 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     results: () => examResults,
     renderList: renderExams,
     renderDetail: renderExamDetail,
+    renderMock: renderExamMock,
+    
+    mockDraft: () => ({ ...mockDraft }),
+    mockComposed: () => mockComposed,
+    mockPools: () => mockPools,
+    mockComposeError: () => mockComposeError,
+    composeMockDraft,
+    ensureMockPools,
+    resolveMockItems,
     historyMarkup: examHistoryMarkup,
     bindHistory: bindExamHistory,
   };
@@ -20629,6 +21033,7 @@ export async function createApp(root) {
     else if (view === 'phrase-practice') renderPhrasePractice(content);
     else if (view === 'exams') exams.renderList(content);
     else if (view === 'exam-detail') exams.renderDetail(content);
+    else if (view === 'exam-mock') exams.renderMock(content);
     else renderSettings(content);
     content.focus({ preventScroll: true });
   }

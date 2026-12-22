@@ -868,6 +868,7 @@ export async function createApp(root) {
     else if (view === 'phrase-practice') renderPhrasePractice(content);
     else if (view === 'exams') exams.renderList(content);
     else if (view === 'exam-detail') exams.renderDetail(content);
+    else if (view === 'exam-mock') exams.renderMock(content);
     else renderSettings(content);
     content.focus({ preventScroll: true });
   }

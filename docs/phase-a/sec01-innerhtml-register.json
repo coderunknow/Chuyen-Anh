@@ -1,6 +1,6 @@
 {
   "schema": "sec01-innerhtml-register/2",
-  "count": 33,
+  "count": 35,
   "sites": [
     {
       "id": 15,
@@ -860,12 +860,32 @@
         "examTimerSetupMarkup",
         "examClockBarMarkup"
       ]
+    },
+    {
+      "id": 40,
+      "file": "src/app/exam/exam-view.js",
+      "classification": "constant",
+      "sources": "mock screen loading placeholder: a fixed literal with no interpolation",
+      "trust": "constant",
+      "verification": "static: fixed literal with no ${} expression, so no learner, stored or archive text can reach the markup; the C5 mock screen replaces it in the same tick with mockScreenMarkup() plus the practice region",
+      "interpolations": [],
+      "anchor": "container.innerHTML = '<div class=\"loading\" role=\"status\" aria-live=\"polite\"><p>Đang mở kh"
+    },
+    {
+      "id": 41,
+      "file": "src/app/exam/exam-view.js",
+      "classification": "constant",
+      "sources": "mock screen page: the right-hand side is a call to mockScreenMarkup() concatenated with the practice region, not a template literal, so this site interpolates nothing itself; every value inside mock-screen.js is escaped with escapeHtml before it is written",
+      "trust": "constant",
+      "verification": "static: the assignment carries no ${} of its own — the markup is built by mockScreenMarkup() in src/app/exam/mock-screen.js, whose template interpolations are all escapeHtml(...) results or fixed copy (the negative controls in tests/sec01-invariants.test.mjs cover the classifier), and the appended practice region is the already-registered renderExamPractice markup",
+      "interpolations": [],
+      "anchor": "container.innerHTML = mockScreenMarkup({"
     }
   ],
   "otherSinks": [
     {
       "file": "src/app/exam/exam-view.js",
-      "anchor": "current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview);",
+      "anchor": "current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview, keysOverride);",
       "classification": "escaped",
       "sources": "renderExamPractice: learner responses via escapeHtml; question.number is Number() or null; question.section, options, prompt escaped; labels and notes are constant strings or escaped",
       "trust": "learner-typed",
@@ -873,11 +893,11 @@
     }
   ],
   "verificationSummary": {
-    "innerHtmlSites": 33,
+    "innerHtmlSites": 35,
     "otherSinks": 1,
     "runtimeVerified": 16,
     "staticNotRuntime": 0,
-    "staticReasoned": 18,
-    "note": "runtimeVerified counts 15 innerHTML sites plus the 1 other sink (outerHTML): a browser test drives each with a hostile payload and checks inertness and text. staticReasoned (18): constant, numeric, or fixed-copy markup with no learner or stored text in it; these are NOT claimed as runtime-covered. The two newest static sites are the exam-detail loading placeholder (a literal with no interpolation) and the exam-detail load failure (whose only interpolation is escapeHtml(error.message)). staticNotRuntime (0): no data-derived sink is left unverified. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
+    "staticReasoned": 20,
+    "note": "runtimeVerified counts 15 innerHTML sites plus the 1 other sink (outerHTML): a browser test drives each with a hostile payload and checks inertness and text. staticReasoned (20): constant, numeric, or fixed-copy markup with no learner or stored text in it; these are NOT claimed as runtime-covered. The newest static sites are the two C5 mock-screen assignments (a fixed loading literal, and an assignment whose right-hand side is a call to mockScreenMarkup() rather than a template). staticNotRuntime (0): no data-derived sink is left unverified. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
   }
 }

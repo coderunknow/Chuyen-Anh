@@ -10,6 +10,9 @@ import { loadExamHistory, saveExamHistory } from './attempts.js';
 import { EXAM_DURATION_MAX_MINUTES, EXAM_DURATION_MIN_MINUTES, EXAM_TIMER_MODES, createClockRegistry, examAuthenticMinutes, examClockSeconds, examClockState, examSectionBudgets, examSectionState, pauseExamClock, resumeExamClock } from './exam-clock.js';
 import { applyExamKeyCorrection, clearExamResultHistory, deleteExamResult, examCorrectionValidation, exportExamResultHistory, loadExamResultHistory } from './corrections.js';
 import { importExamResultHistory, persistExamResultHistory } from './history.js';
+import { MOCK_MODES, composeMock } from './mock-composition.js';
+import { DEFAULT_EXAM_PROFILE_ID, getExamProfile } from './profiles.js';
+import { buildMockPools, mockIdOf, mockPracticeRecord, mockScreenMarkup } from './mock-screen.js';
 import { EXAM_CORRECTION_CANDIDATE_LIMIT, addExamResult, buildExamResultJson, createExamPracticeSession, createExamResultRecord, examApplyCorrections, examCorrectionAcceptedInput, examCorrectionAnswerParts, examCorrectionLength, examCorrectionOverLimitPart, examCorrectionRestoreValue, examPracticeQuestionAnswered, examPracticeResponseLabel, examResultFilename, extractExamAnswerKeys, getQuestionVerification, recordExamPracticeResponse, scoreExamSession, submitExamPractice, summarizeExamPractice } from './rubric-grading.js';
 
 export function downloadExamJson(filename, value) {
@@ -57,6 +60,18 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     tickMs: EXAM_TICK_MS,
   });
   const examQuestionCache = new Map();
+
+  // C5 — the screen that consumes `composeMock`. The draft survives a redraw so a learner who
+  // composes, reads the provenance and goes back does not lose their settings; the composed mock
+  // is kept too, because the practice region under it is bound to that exact object and its keys.
+  // Pools are built once from the loaded archive and reused: composing is cheap, parsing 106
+  // transcripts is not.
+  const mockDraft = { mode: 'random-across-papers', seed: 1, count: 20, templateRecordId: '' };
+  let mockComposed = null;
+  let mockPools = null;
+  let mockComposeError = null;
+  let mockPoolError = null;
+  let mockRecordsReady = false;
 
   function pruneExamAttempts(records) {
     const ids = new Set(records.map(record => record.id));
@@ -135,6 +150,13 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       <section class="exam-warning" aria-labelledby="exam-warning-title"><span class="exam-warning-icon" aria-hidden="true">!</span><div><h2 id="exam-warning-title">${isEnglish() ? 'Reference transcription; the completeness of the source is not verified' : 'Bản chép tham khảo; tính đầy đủ của nguồn chưa được xác minh'}</h2><p>${isEnglish()
         ? `The app embeds all available Markdown; the reader does not cut text, which still does not prove the original has every page or question. All 106 records (including the 22 HTML/OCR records with low-confidence warnings) open interactive practice, but only the items whose stored key can actually answer them are graded — ${scorableTotal}/${questionTotal} items across the archive (${Math.round(scorableTotal / Math.max(1, questionTotal) * 1000) / 10}%). Listening items use the source transcript fallback where one exists, writing items use the 4-criterion rubric, all with HIGH / MEDIUM / LOW / VERY_LOW confidence labels. Items with no usable key, no picture or no audio/transcript are reported as "not scored" with a reason and are never graded on a guess. Scores are application-calculated, not official; listening audio is not embedded.`
         : `Ứng dụng nhúng toàn bộ Markdown hiện có; trang đọc không cắt nội dung. Điều đó không chứng minh bản gốc đủ mọi trang/câu. Tất cả 106 đề (gồm cả 22 bản HTML/OCR kèm cảnh báo độ tin cậy thấp) đều mở chế độ luyện tập, nhưng chỉ chấm những câu có khóa đáp án dùng được trong bản chép — toàn kho hiện có ${scorableTotal}/${questionTotal} câu chấm được (${Math.round(scorableTotal / Math.max(1, questionTotal) * 1000) / 10}%); câu nghe dùng transcript fallback khi bản chép có, câu viết/nói chấm theo rubric 4 tiêu chí kèm nhãn độ tin cậy HIGH / MEDIUM / LOW / VERY_LOW. Câu không có đáp án dùng được, thiếu hình hoặc thiếu audio/transcript được báo "không chấm" kèm lý do và không bao giờ bị chấm bằng khóa đoán. Điểm do ứng dụng tính, không phải điểm chính thức; audio nghe không được nhúng.`}</p><p>Có thể bắt đầu luyện có chấm điểm minh bạch từ mục trích xuất; xem trạng thái từng câu sau khi nộp và hiệu chỉnh đáp án nếu cần. Không có đồng hồ; thời lượng in trong nguồn chỉ là văn bản chép lại.</p></div></section>
+      <section class="panel" aria-labelledby="mock-entry-title"><div class="panel-body data-info">
+        <h2 id="mock-entry-title">${isEnglish() ? 'Assemble a practice mock (C5)' : 'Lắp đề luyện tập (C5)'}</h2>
+        <p>${isEnglish()
+          ? 'Pick items across papers into one practice set. Every item keeps its source question id and source record id, the mock is labelled assembled-practice-material, and it is never presented as an official paper.'
+          : 'Chọn câu từ nhiều bản chép thành một bộ luyện tập. Mọi câu giữ mã câu gốc và mã bản chép gốc, đề được gắn nhãn assembled-practice-material và không bao giờ bị trình bày như đề thi chính thức.'}</p>
+        <button class="btn primary" id="exam-mock-open">${isEnglish() ? 'Open the mock assembler' : 'Mở trang lắp đề'}</button>
+      </div></section>
       <section class="exam-filter-panel panel" aria-label="Lọc kho đề"><div class="exam-filter-grid">
         <label class="exam-filter exam-search-filter"><span>Tìm địa phương, trường hoặc năm</span><input class="search-input" id="exam-search" type="search" autocomplete="off" placeholder="Ví dụ: Hà Nội, 2026…"></label>
         <label class="exam-filter"><span>Năm thi</span><select class="select" id="exam-year"><option value="all">Tất cả năm</option>${years.map(year => `<option value="${year}">${year}–${year + 1}</option>`).join('')}</select></label>
@@ -172,10 +194,15 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     };
     search.addEventListener('input', () => { page = 1; draw(); });
     [year, province, format, unit].forEach(select => select.addEventListener('change', () => { page = 1; draw(); }));
+    container.querySelector('#exam-mock-open')?.addEventListener('click', () => navigate('exam-mock'));
     draw();
   }
 
   function openExamDetail(id) {
+    // The practice region's "Restart" reopens the paper it belongs to. A mock's id names no
+    // archive record, so restarting a mock returns to the mock screen instead of silently
+    // doing nothing on an id `findExam` will never resolve.
+    if (typeof id === 'string' && id.startsWith('mock:')) { navigate('exam-mock'); return; }
     if (!findExam(id)) return;
     selectedExamId = id;
     navigate('exam-detail');
@@ -344,9 +371,12 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     </div>`;
   }
 
-  function renderExamPractice(record, questions, session, requiresManualReview) {
+  // `keysOverride` exists for C5: a mock's items come from several papers, so there is no single
+  // transcript to re-extract keys from and the composed keys are passed in instead. The paper path
+  // never passes it and keeps deriving keys exactly as before.
+  function renderExamPractice(record, questions, session, requiresManualReview, keysOverride = null) {
     const L = (vi, en) => isEnglish() ? en : vi;
-    const rawKeys = questions.length ? examAnswerKeysFor(record, questions) : [];
+    const rawKeys = keysOverride ?? (questions.length ? examAnswerKeysFor(record, questions) : []);
     const effectiveKeys = examApplyCorrections(rawKeys, examResults.corrections, record.id);
     const keyMap = new Map(effectiveKeys.map(k => [k.questionId, k]));
     // The population the clock's default duration was sized from (the scorable items, after learner
@@ -514,23 +544,23 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     container.querySelectorAll('.exam-paper-nav [data-paper-id]').forEach(button => { if (button.dataset.paperId) button.addEventListener('click', () => openExamDetail(button.dataset.paperId)); });
     bindExamPractice(container, record, questions, review);
   }
-  function refreshExamPracticeRegion(container, record, questions, requiresManualReview) {
+  function refreshExamPracticeRegion(container, record, questions, requiresManualReview, keysOverride = null) {
     const current = container.querySelector('.exam-practice');
     if (!current) return;
-    current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview);
-    bindExamPractice(container, record, questions, requiresManualReview);
+    current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview, keysOverride);
+    bindExamPractice(container, record, questions, requiresManualReview, keysOverride);
   }
-  function bindExamPractice(container, record, questions, requiresManualReview) {
+  function bindExamPractice(container, record, questions, requiresManualReview, keysOverride = null) {
     const region = container.querySelector('.exam-practice');
     const session = examPracticeSessions.get(record.id) || null;
     if (!region) return;
     const L = (vi, en) => (isEnglish() ? en : vi);
-    const keys = questions.length ? examAnswerKeysFor(record, questions) : [];
+    const keys = keysOverride ?? (questions.length ? examAnswerKeysFor(record, questions) : []);
     // Same population as the render side, so the ticking update and the painted bar agree.
     const scorableIds = new Set(
       examApplyCorrections(keys, examResults.corrections, record.id)
         .filter(key => key.scorable !== false).map(key => key.questionId));
-    const rerender = (selector = '#exam-practice-title') => { refreshExamPracticeRegion(container, record, questions, requiresManualReview); container.querySelector(selector)?.focus({ preventScroll: true }); };
+    const rerender = (selector = '#exam-practice-title') => { refreshExamPracticeRegion(container, record, questions, requiresManualReview, keysOverride); container.querySelector(selector)?.focus({ preventScroll: true }); };
     /* ---- clock: setup, tick, pause, expiry ------------------------------------ */
 
     const clockMinutes = () => {
@@ -840,6 +870,126 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     });
   }
 
+  /* ------------------------------------------------------------------ *
+   * C5 — the screen that consumes `composeMock` (owner answer 60; EX-01).
+   *
+   * The composer is a pure function with no screen attached; this is the consumer the register
+   * row was waiting for. It builds the pools once from the loaded archive, composes on demand,
+   * renders the label and the provenance through `mock-screen.js`, and then hands the composed
+   * items to the *existing* practice path — same timer, same scoring, same review — with the
+   * composed keys passed in, because a mock's items come from several papers and there is no
+   * single transcript to re-derive them from.
+   * ------------------------------------------------------------------ */
+
+  async function ensureMockPools() {
+    if (mockPools) return mockPools;
+    const records = await ensureExamRecords();
+    mockRecordsReady = true;
+    mockPools = buildMockPools({ records, questionsFor: examQuestionsFor, keysFor: examAnswerKeysFor });
+    if (!mockDraft.templateRecordId && records.length) {
+      mockDraft.templateRecordId = sortExamArchive(records)[0]?.id || '';
+    }
+    return mockPools;
+  }
+
+  /**
+   * Resolve the composed items back to the archive questions and keys they were cut from.
+   * The composer records *which* item it selected; the archive still owns the prompt, the
+   * options and the key, so the screen looks them up rather than copying them into the mock.
+   * Returns null when a recorded source question is no longer in the pool — which would mean
+   * the mock and the archive disagree, and practising on a guess is exactly what this app
+   * refuses to do.
+   */
+  function resolveMockItems() {
+    if (!mockComposed) return null;
+    const lookup = new Map();
+    for (const pool of mockPools || []) {
+      for (const question of pool.questions) lookup.set(question.id, { question, key: pool.keys[question.id] ?? null });
+    }
+    const questions = [];
+    const keys = [];
+    for (const item of mockComposed.items) {
+      const hit = lookup.get(item.sourceQuestionId);
+      if (!hit) return null;
+      questions.push(hit.question);
+      if (hit.key) keys.push(hit.key);
+    }
+    return questions.length ? { questions, keys } : null;
+  }
+
+  function composeMockDraft() {
+    mockComposeError = null;
+    const profile = getExamProfile(DEFAULT_EXAM_PROFILE_ID);
+    const params = { count: mockDraft.count };
+    if (mockDraft.mode === 'skill-and-difficulty') {
+      params.skills = (profile?.sections || []).filter(Boolean);
+    }
+    if (mockDraft.mode === 'authentic-structure') {
+      params.templateRecordId = mockDraft.templateRecordId;
+    }
+    try {
+      const previousId = mockComposed ? mockIdOf(mockComposed) : '';
+      mockComposed = composeMock({ mode: mockDraft.mode, seed: mockDraft.seed, profile, params, pools: mockPools || [] });
+      const nextId = mockIdOf(mockComposed);
+      // A different draft is a different paper: the old attempt belongs to the old mock and must
+      // not be resumed against new items.
+      if (previousId && previousId !== nextId) {
+        const stale = examPracticeSessions.get(previousId);
+        if (stale) { examClocks.stop(stale); examPracticeSessions.delete(previousId); }
+      }
+    } catch (error) {
+      mockComposed = null;
+      mockComposeError = { code: error?.code || 'MOCK_COMPOSE_FAILED', message: error?.message || String(error) };
+    }
+  }
+
+  async function renderExamMock(container) {
+    container.innerHTML = '<div class="loading" role="status" aria-live="polite"><p>Đang mở kho để lắp đề…</p></div>';
+    try {
+      await ensureMockPools();
+    } catch (error) {
+      mockPoolError = { code: error?.code || 'MOCK_ARCHIVE_UNAVAILABLE', message: error?.message || String(error) };
+    }
+    if (!container.isConnected || !isView('exam-mock')) return;
+    const resolution = resolveMockItems();
+    const mockRecord = mockComposed ? mockPracticeRecord(mockComposed) : null;
+    const session = mockRecord ? (examPracticeSessions.get(mockRecord.id) || null) : null;
+    const practice = resolution && mockRecord
+      ? renderExamPractice(mockRecord, resolution.questions, session, false, resolution.keys)
+      : '';
+    container.innerHTML = mockScreenMarkup({
+      draft: mockDraft,
+      composed: mockComposed,
+      error: mockComposeError,
+      poolError: mockPoolError,
+      recordsReady: mockRecordsReady,
+      templates: mockPools ? sortExamArchive(examRecords || []) : [],
+    }, { isEnglish, escapeHtml }) + practice;
+    bindExamMock(container);
+    if (resolution && mockRecord) bindExamPractice(container, mockRecord, resolution.questions, false, resolution.keys);
+  }
+
+  function bindExamMock(container) {
+    container.querySelector('#mock-back')?.addEventListener('click', () => navigate('exams'));
+    const compose = container.querySelector('#mock-compose');
+    compose?.addEventListener('click', () => {
+      const count = Number(container.querySelector('#mock-count')?.value);
+      const seed = Number(container.querySelector('#mock-seed')?.value);
+      const mode = container.querySelector('#mock-mode')?.value;
+      const template = container.querySelector('#mock-template')?.value;
+      if (Number.isInteger(count) && count >= 1) mockDraft.count = count;
+      if (Number.isInteger(seed) && seed >= 0) mockDraft.seed = seed;
+      if (MOCK_MODES.includes(mode)) mockDraft.mode = mode;
+      if (typeof template === 'string') mockDraft.templateRecordId = template;
+      composeMockDraft();
+      redraw();
+    });
+    container.querySelector('#mock-mode')?.addEventListener('change', event => {
+      mockDraft.mode = event.target.value;
+      redraw();
+    });
+  }
+
   function examHistoryMarkup() {
     const L = (vi, en) => isEnglish() ? en : vi;
     const rows = [...examResults.attempts].reverse().map(attempt => {
@@ -893,6 +1043,15 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     results: () => examResults,
     renderList: renderExams,
     renderDetail: renderExamDetail,
+    renderMock: renderExamMock,
+    // Read-only views of the C5 state (tests and diagnostics).
+    mockDraft: () => ({ ...mockDraft }),
+    mockComposed: () => mockComposed,
+    mockPools: () => mockPools,
+    mockComposeError: () => mockComposeError,
+    composeMockDraft,
+    ensureMockPools,
+    resolveMockItems,
     historyMarkup: examHistoryMarkup,
     bindHistory: bindExamHistory,
   };
