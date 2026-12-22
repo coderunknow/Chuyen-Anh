@@ -643,7 +643,10 @@ Goal: reliable exam practice across the approved exam systems, with honest prove
   the EX-05/EX-07 rights tiers. This closes C5's consumer clause, not Phase C.
 - **C6 Filters and timer.** Filters: year (2020+ first), location (province or region, from the existing `region` field), skill, question type. Missing metadata shows `unknown`, never a guess. Timer: authentic (default for mocks), custom, or disabled; per-section countdown; pause and resume; automatic submission at expiry, which the learner can turn off (answer 61). Depends on C4 and, for screens, on B2.
 
-  **C6 status after this phase — PARTIAL (timer DONE, filters built, screens not built), owner action stated.**
+  **C6 status (2026-12-22): timer DONE, filters DONE, screens BUILT — the owner action is
+  discharged.** The timer shipped with this phase; the two dropdowns and the catalogue axes
+  landed `e96f36d`. The "screens NOT BUILT" record below is kept as it was written, because
+  it is why the row read PARTIAL until 2026-12-22.
   **Timer: DONE.** `src/app/exam/exam-clock.js` ships authentic / custom / `off`, per-section
   budgets (`examSectionBudgets`), pause and resume, and automatic submission on expiry with
   `autoSubmitCanBeTurnedOff: true` in the profile; `off` still carries a deadline because answer 61
@@ -653,14 +656,8 @@ Goal: reliable exam practice across the approved exam systems, with honest prove
   the exam list. Skill and question type are built and tested in this phase — `deriveExamContentIndex()`
   derives them where `examMajorSkill` and `responseType` are decided, the vocabulary is pinned to
   `chuyen-anh-grade10`'s `sections` and `questionTypes`, and an unindexed record answers `unknown`
-  on both axes and therefore does not match a named value (`tests/exam-filters.test.mjs`, 7,
-  including every paper actually embedded in `index.html`). **Not built:** the screens. The exam
-  list renders only year and format; its dropdowns belong to **B2**, which the dependency line
-  already names. Also not built: writing `skills`/`questionTypes` into the catalogue block in
-  `scripts/exams/embed_archive.py`, without which a list screen would have to load the full
-  10.8 MB archive to filter. **Owner action:** B2 must offer the four filter axes and consume
-  `filterExamArchive({ …, skill, questionType })`; the build change is a separate, named piece
-  of work. **Affected gate: none** — no acceptance criterion claims a filter screen today.
+  on both axes and therefore does not match a named value (`tests/exam-filters.test.mjs`, 10 after `e96f36d`,
+  including every paper actually embedded in `index.html`). **Built 2026-12-22 (`e96f36d`): the two dropdowns and the catalogue axes.** The exam list now offers **Kỹ năng** and **Dạng câu hỏi** alongside year, province, format and unit, both fed from the frozen vocabularies with bilingual labels, `unknown` offered as a first-class answer (C6's own rule: missing metadata is `unknown`, never a guess), both wired into `filterExamArchive` and the existing page-reset handler. The build change the record above asked for is `scripts/exams/build_content_index.mjs`, which computes both axes per record from the reviewed transcriptions and writes `data/exam-content-index.json` bound to each record's `contentSha256`; `embed_archive.py` copies them onto the payload, validated against the vocabulary, and `build_app.py` derives the catalogue tier from that same payload so the two tiers cannot disagree. The list therefore never loads the 10.8 MB archive to draw a menu. Fail-closed: a stale index fails `embed_archive --check`, an index computed from different text fails the hash comparison inside the generator, and CI runs `build_content_index.mjs --check` next to the answer-key check it mirrors. **Tests:** `tests/exam-filters.test.mjs` 7 → 10 — the shipped catalogue carries both axes on the light tier, every offered axis selects only papers that carry it, the embedded index and the catalogue cannot disagree, and the screen narrows to exactly what the filter returns then restores all 106 when both are cleared.
 - **C7 External-exam feasibility (IELTS Academic and General Training, TOEFL, VSTEP).** Research-only at first; no content is added before the feasibility report. Sources and rights are in `CONTENT_QUALITY_PLAN.md` §12 and DP-09a. Covers content availability, redistribution rights, assessment validity, scoring reliability, feedback quality, cost, and maintenance. IELTS Writing exclusion or inclusion is decided here.
 - **C8 External-exam profiles.** Built only for sources that pass C7; links and metadata otherwise. IELTS covers four skills and a simulation mode (answer 56). Each profile is separate (answer 59).
 

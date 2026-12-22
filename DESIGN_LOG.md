@@ -5995,3 +5995,58 @@ under the parity rule, with `exam-mock-screen.test.mjs (11)` now in the ci.yml s
 needs EX-09 and the EX-05/EX-07 rights tiers; no browser suite ran in this session, so the
 browser evidence still comes from CI. Nothing here claims a Phase C exit, a rights clearance or
 a device acceptance.
+
+
+---
+
+## 2026-12-22 — Type: C6 (the two filter axes the catalogue was missing)
+
+**What C6 actually owed.** The timer half was already DONE and shipped with this phase. The
+filter half was split in two by the roadmap's own status: the domain layer (`deriveExamContentIndex`,
+`EXAM_CONTENT_SKILLS`, `EXAM_RESPONSE_TYPES`, `filterExamArchive({ skill, questionType })`) was done
+and tested, and the *screens* were not — the exam list rendered year, province, format and unit
+only. The status named the second half precisely: "writing `skills`/`questionTypes` into the
+catalogue block … without which a list screen would have to load the full 10.8 MB archive to
+filter", and called it "a separate, named piece of work". `e96f36d` is that piece plus the screen.
+
+**Why the index is a build artefact.** The catalogue tier is 113 KB and carries no markdown — that
+is its whole reason to exist, because parsing 10.8 MB to draw a list costs ~45 ms and 16.1 MB of
+heap on every open of the exam tab. So the axes have to arrive with the record. `deriveExamContentIndex`
+takes parsed questions and only `parseExamQuestions` produces them, and the parser is JavaScript.
+The repository already has a pattern for exactly this: `build_answer_keys.mjs` computes something
+from the runtime parser, writes a reviewed manifest, and `embed_archive.py` copies it down under a
+hash check. `build_content_index.mjs` does the same, and the hash check is the point — the index is
+bound to the transcription body's `contentSha256`, so it can never be computed from different text
+than the one being shipped, and `embed_archive.py` refuses a stale one rather than filing every
+paper under the wrong axis.
+
+**The vocabulary check is the other half of the fail-closed pair.** Every derived skill and type
+must already be in `EXAM_CONTENT_SKILLS` / `EXAM_RESPONSE_TYPES`. If the parser ever learned to emit
+a seventh skill, the generator would throw instead of writing it, because a value the generator
+refuses can never reach a dropdown that claims to filter by the profile's own vocabulary.
+
+**`unknown` is offered, not hidden.** Ten of the 106 papers index to `unknown` alone — the parser
+could not extract questions from them, and those are largely the HTML/OCR records. C6's rule is
+that missing metadata answers `unknown` and never a guess, so `unknown` is a selectable option on
+both axes. A named filter therefore does not silently include an unclassified paper, and does not
+silently drop one either; the test asserts both halves by filtering the shipped catalogue itself.
+
+**One test-harness trap worth recording.** The new screen test installs a `globalThis.document`
+shim so the loaders can read the embedded blocks. It first restored that shim in a `finally` right
+after the import — which broke, because the loaders read the document at *call* time, not at import
+time. `ensureExamCatalogue()` then threw, the screen rendered its failure panel, and the assertion
+"the skill axis is on the screen" failed for a reason that had nothing to do with the feature. The
+shim now stays installed for the whole test, with the reason written down.
+
+**Evidence.** `tests/exam-filters.test.mjs` **10/10** (7 → 10); full node list **1466 pass, 5
+skipped, 0 fail of 1471 declared**; Python **585 OK**; archive **5/5**; mutation **34/34**;
+SEC-01 **74/74** with `sec01_invariants` exit 0 and `sec01_interpolations --check` ok (the new
+dropdowns sit inside a *runtime*-verified site, `browser-exam-hostile.cjs`, and their values come
+from frozen source vocabularies rather than from stored text); `build_answer_keys --check`,
+`embed_archive --check`, `build_content_index --check` all ok; module graph **67 modules / 736
+names / 0 cycles**; `readiness_counts --check` ok; `evidence_manifest --check` **0/0**; shard OK
+(3253); `index.html` rebuilt with the axes in both tiers.
+
+**Not claimed.** No acceptance criterion claimed a filter screen before this entry, so nothing here
+converts a gate: C6 moves from PARTIAL to DONE on its own stated terms, and nothing about Phase C's
+exit, the rights tiers or device acceptance changes.
