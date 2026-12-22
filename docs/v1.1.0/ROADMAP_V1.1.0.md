@@ -1204,3 +1204,44 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
   keyboard and screen-reader layers of B4 are **not run**, so no WCAG 2.2 AA conformance is claimed
   (the axe gate is one of three layers); **Phase A and Phase C exits are still not claimed**;
   `DEPLOY_HOLD` still names `v1.0.0`.
+
+### 15.13 What changed in this register on the `v1.1.0-beta1` branch (2026-12-22)
+
+- **C5 is end-to-end, not just composed.** `composeMockPaper` now reaches a learner-facing screen:
+  route `exam-mock` → `src/app/exam/mock-screen.js` → `ExamPractice`, with provenance and the mock
+  label rendered in view, `tests/exam-mock-screen.test.mjs` at 11 tests covering composition,
+  provenance, navigation, keyboard, mobile, persistence, reload and failure. Two defects were found
+  and fixed on the way rather than papered over: `dashboard-view.js` was the one screen still
+  interpolating a raw attribute, and it was added to the SEC-01 register instead of being left as an
+  exception; the C5 record's `items[]` were metadata-only, so `itemFrom` now maps `sourceQuestionId`
+  through `resolveMockItems` and `null`s it rather than carrying an `answer` the learner-facing
+  session never read.
+- **C6's two filters are built, not just derived.** `scripts/exams/build_content_index.mjs` derives
+  the `skill` and `questionType` axes from the same archive the app loads and writes
+  `data/exam-content-index.json` (106 records, 7 skills, 4 question types) with a `--check` that
+  byte-compares and refuses a stale `contentSha256`. `embed_archive.py` merges it into the catalogue
+  and rejects a missing `contentSha256` outright rather than falling back to a guess.
+  `renderExams` gained the two labelled dropdowns, and the filter is now exercised through the real
+  screen (`tests/exam-filters.test.mjs`, 10 tests) instead of the domain function alone. A missing
+  index record still means `unknown` and matches only an explicit `unknown` filter — the shape is
+  fixed, so a future unindexed paper can never masquerade as a measured one. `ci.yml` runs
+  `build_content_index.mjs --check` beside the other archive gates.
+- **PERF-01's unattributed quarter is now named.** `perf_trace_startup.mjs` keeps a per-event-type
+  distribution of the self time outside its category list and reports it as `otherBreakdown`. The
+  275.8 ms that used to sit in one unlabelled bin is `RunMicrotasks` 208.0 ms, `v8.evaluateModule`
+  36.6 ms and the GC workers — against `ParseHTML` 184.5 and `RunTask` 147.5. That removes the
+  remainder **without** producing a dominant phase (26 % / 23 % / 19 % of busy), so the register
+  still claims none, still records no device reading (DP-04), and the measurement is a better
+  decomposition of an unchanged workload rather than an improvement. The startup trace also gained
+  its protocol section in `docs/perf/README.md`, which the roadmap's "Protocol in `docs/perf/`"
+  asked for and which had documented every other instrument except this one.
+- **An external commit was merged, not rebased.** `dd9ad7b` ("Extend bounded WebKit apt retry wait")
+  advanced the branch while two commits were local; merging it kept both histories and preserved the
+  `build_content_index` gate and the extended `INSTALL_RETRY_WAIT_PROBES` bound in the same
+  `ci.yml`. **No rebase and no force-push.**
+- **What this branch still owes the register:** the evidence manifest must be re-bound after any
+  generator or artifact change — the blocking CI step caught exactly that on `24fc12f` and it was
+  re-written before the next push; `PERF-01` stays **PARTIAL** with no low-end Android run; the
+  manual keyboard and screen-reader layers of B4 are still **not run**, so no WCAG 2.2 AA conformance
+  is claimed; **Phase A and Phase C exits are still not claimed**; `DEPLOY_HOLD` still names
+  `v1.0.0`.
