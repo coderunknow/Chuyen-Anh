@@ -34,14 +34,14 @@
     },
     {
       "path": "docs/perf/PERF_TRACE_STARTUP_PHASE_A.json",
-      "sha256": "3e6dfb6adc7b43b359e436bf0cd6aa8d0e685488278d76de770a1028586b0bb3",
-      "bytes": 4265,
+      "sha256": "4fc3ff2eb8c19a05c83cbc02212e473b23b76f2207e8800789a31ff40a86e47d",
+      "bytes": 9990,
       "generator": "scripts/perf_trace_startup.mjs",
-      "generatorSha256": "5e0bd27655e55326eb309b41c9b626112652bcc0e329b29c49dbfa66a0342cf6",
+      "generatorSha256": "d655bfe5f6f112443ebff381f14efe89b626a5d7feacc5001a05d05001ed8f5d",
       "inputs": [
         "scripts/perf_trace_startup.mjs"
       ],
-      "inputsSha256": "ac1826633c1bdbe8e4a25cd999ef3fb406a33bcf9da0ec797e3ae2ab1f761a19",
+      "inputsSha256": "8dbd0ae218af9dff744547a2061342a7f6d8d3f24bb4ccb158d9b3e25d79dbb4",
       "buildSha256": "4ab224e047f9d86d3c90592f423ca92bdf156830f508a5780c6f5fa322cc18c7",
       "buildBytes": 14147059
     },
@@ -166,7 +166,7 @@
         "tests",
         "api"
       ],
-      "inputsSha256": "7f8c0cab8ef8ea0addb5edaf7ea88c7e3eb42669e4c4c40680661e154693ca03",
+      "inputsSha256": "39aa58ff5b557eea58df841f708a1ddbd5fc1985e5af143c918657449a09273d",
       "buildSha256": "4ab224e047f9d86d3c90592f423ca92bdf156830f508a5780c6f5fa322cc18c7",
       "buildBytes": 14147059
     },

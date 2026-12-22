@@ -12,7 +12,9 @@
 //     types nest (for example, FunctionCall contains EvaluateScript), so the
 //     inclusive values overlap and must not be summed to 100%. The exclusive
 //     (self-time) split is reported too, computed from the nesting of the trace;
-//   - the idle remainder (window minus the busy union of the main thread).
+//   - the idle remainder (window minus the busy union of the main thread);
+//   - `otherBreakdown`: what the `other` bucket is made of, named per event type, so the
+//     unattributed remainder can be read instead of guessed at (PERF-01).
 //
 // Nothing here is a device measurement. The environment block states the host.
 //
@@ -108,11 +110,18 @@ function analyse(traceEvents, readyMarkTs) {
   const selfMap = selfTimes(inWindow);
   const exclusive = {};
   for (const name of [...CATEGORIES, 'other']) exclusive[name] = 0;
+  // PERF-01: `other` used to be reported as one number, which left the largest question about
+  // startup — what is actually in it — unanswered, and made "largest phase identified"
+  // unsupportable no matter how many runs were taken. Every event type that falls outside
+  // CATEGORIES is now named, so the bucket can be read rather than guessed at.
+  const otherByName = new Map();
   let busy = 0;
   for (const [ev, self] of selfMap) {
+    const value = Math.max(0, self);
     const key = CATEGORIES.includes(ev.name) ? ev.name : 'other';
-    exclusive[key] += Math.max(0, self);
-    busy += Math.max(0, self);
+    exclusive[key] += value;
+    busy += value;
+    if (key === 'other' && value > 0) otherByName.set(ev.name, (otherByName.get(ev.name) ?? 0) + value);
   }
   const windowMs = (windowEnd - navStart) / 1000;
   const toMs = obj => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, round(v / 1000)]).filter(([, v]) => v > 0));
@@ -122,6 +131,7 @@ function analyse(traceEvents, readyMarkTs) {
     idleMs: round(windowMs - busy / 1000),
     inclusiveMs: toMs(inclusive),
     exclusiveMs: toMs(exclusive),
+    otherMs: toMs(Object.fromEntries(otherByName)),
   };
 }
 
@@ -182,6 +192,16 @@ async function main() {
       exclusive: summarize(runs.map(r => r.exclusiveMs[name] ?? 0)),
     };
   }
+  // PERF-01: name what is inside `other`. A run where a name does not appear contributes 0, so
+  // every distribution below is over the same n runs as the bucket itself. These are per-name
+  // medians, which are deliberately NOT added up — medians are not additive, and a "sum of
+  // medians" would be a number no run ever produced.
+  const otherNames = new Set();
+  runs.forEach(r => Object.keys(r.otherMs ?? {}).forEach(name => otherNames.add(name)));
+  const otherBreakdown = [...otherNames]
+    .map(name => ({ name, ...summarize(runs.map(r => r.otherMs?.[name] ?? 0)) }))
+    .filter(entry => (entry.median ?? 0) >= 0.1)
+    .sort((a, b) => (b.median ?? 0) - (a.median ?? 0));
   const report = {
     schema: 'perf-trace-startup/1',
     html: {
@@ -202,10 +222,18 @@ async function main() {
     busy: stat('busyMs'),
     idle: stat('idleMs'),
     perEvent,
+    // What `other` is made of, named. `perEvent.other` is the bucket; `events` is every event
+    // type outside CATEGORIES with its own distribution over the same runs.
+    otherBreakdown: {
+      note: 'exclusive self time of each event type outside CATEGORIES, over the same runs as the bucket (a run without the name counts 0). Per-name medians are not additive and are not summed.',
+      bucket: perEvent.other ?? { inclusive: { n: 0, median: null, p95: null }, exclusive: { n: 0, median: null, p95: null } },
+      events: otherBreakdown,
+    },
     samples: {
       windowMs: runs.map(r => r.windowMs),
       busyMs: runs.map(r => r.busyMs),
       parseHtmlSelfMs: runs.map(r => r.exclusiveMs.ParseHTML ?? 0),
+      otherSelfMs: runs.map(r => r.exclusiveMs.other ?? 0),
     },
     caveats: [
       'Inclusive values overlap (a FunctionCall contains EvaluateScript); do not add them up.',

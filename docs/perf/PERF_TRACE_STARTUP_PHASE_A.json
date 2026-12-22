@@ -2,8 +2,8 @@
   "schema": "perf-trace-startup/1",
   "html": {
     "path": "/home/user/Chuyen-Anh/index.html",
-    "bytes": 14108914,
-    "sha256": "5227363e00444fabd3645a1e1abce13549cdc2d3a6484fada2303f5521e8bc5f"
+    "bytes": 14147059,
+    "sha256": "4ab224e047f9d86d3c90592f423ca92bdf156830f508a5780c6f5fa322cc18c7"
   },
   "runsRequested": 10,
   "runsAnalysed": 10,
@@ -22,55 +22,55 @@
     "note": "navigationStart to harness mark perf-trace-ready (search view visible), trace clock",
     "ms": {
       "n": 10,
-      "median": 813.4,
-      "p95": 916.4
+      "median": 842.9,
+      "p95": 922.1
     }
   },
   "busy": {
     "n": 10,
-    "median": 757,
-    "p95": 858
+    "median": 791.9,
+    "p95": 874.2
   },
   "idle": {
     "n": 10,
-    "median": 56,
-    "p95": 66.4
+    "median": 54.1,
+    "p95": 75.9
   },
   "perEvent": {
     "ParseHTML": {
       "inclusive": {
         "n": 10,
-        "median": 200.7,
-        "p95": 219.2
+        "median": 201.9,
+        "p95": 226.2
       },
       "exclusive": {
         "n": 10,
-        "median": 184.6,
-        "p95": 201.7
+        "median": 184.5,
+        "p95": 209.2
       }
     },
     "EvaluateScript": {
       "inclusive": {
         "n": 10,
-        "median": 12,
-        "p95": 14.1
+        "median": 12.3,
+        "p95": 18.1
       },
       "exclusive": {
         "n": 10,
-        "median": 11.6,
-        "p95": 13.8
+        "median": 12,
+        "p95": 17.7
       }
     },
     "FunctionCall": {
       "inclusive": {
         "n": 10,
-        "median": 1.6,
-        "p95": 112.9
+        "median": 96,
+        "p95": 127.7
       },
       "exclusive": {
         "n": 10,
-        "median": 1.6,
-        "p95": 88.1
+        "median": 70.8,
+        "p95": 100.2
       }
     },
     "v8.compile": {
@@ -88,85 +88,85 @@
     "v8.compileModule": {
       "inclusive": {
         "n": 10,
-        "median": 13.7,
-        "p95": 15.5
+        "median": 14.6,
+        "p95": 18.1
       },
       "exclusive": {
         "n": 10,
-        "median": 13.7,
-        "p95": 15.5
+        "median": 14.6,
+        "p95": 18.1
       }
     },
     "UpdateLayoutTree": {
       "inclusive": {
         "n": 10,
-        "median": 6.6,
-        "p95": 7.3
+        "median": 6.2,
+        "p95": 7
       },
       "exclusive": {
         "n": 10,
-        "median": 6.6,
-        "p95": 7.3
+        "median": 6.2,
+        "p95": 7
       }
     },
     "Layout": {
       "inclusive": {
         "n": 10,
-        "median": 31.9,
-        "p95": 41.8
+        "median": 30.1,
+        "p95": 35.7
       },
       "exclusive": {
         "n": 10,
-        "median": 31.9,
-        "p95": 41.8
+        "median": 30.1,
+        "p95": 35.7
       }
     },
     "Paint": {
       "inclusive": {
         "n": 10,
-        "median": 2.8,
+        "median": 3.4,
         "p95": 4.1
       },
       "exclusive": {
         "n": 10,
-        "median": 1.7,
-        "p95": 2.4
+        "median": 1.9,
+        "p95": 2.3
       }
     },
     "MajorGC": {
       "inclusive": {
         "n": 10,
-        "median": 0,
-        "p95": 17.1
+        "median": 7.3,
+        "p95": 15.5
       },
       "exclusive": {
         "n": 10,
-        "median": 0,
+        "median": 0.1,
         "p95": 0.1
       }
     },
     "MinorGC": {
       "inclusive": {
         "n": 10,
-        "median": 38.8,
-        "p95": 61.9
+        "median": 51,
+        "p95": 61.7
       },
       "exclusive": {
         "n": 10,
-        "median": 0.8,
-        "p95": 1.2
+        "median": 0.7,
+        "p95": 3.3
       }
     },
     "RunTask": {
       "inclusive": {
         "n": 10,
-        "median": 757,
-        "p95": 858
+        "median": 791.9,
+        "p95": 874.2
       },
       "exclusive": {
         "n": 10,
-        "median": 148.4,
-        "p95": 164.3
+        "median": 147.5,
+        "p95": 172.4
       }
     },
     "EventDispatch": {
@@ -189,47 +189,328 @@
       },
       "exclusive": {
         "n": 10,
-        "median": 337.4,
-        "p95": 387.1
+        "median": 330.8,
+        "p95": 362.6
       }
     }
   },
+  "otherBreakdown": {
+    "note": "exclusive self time of each event type outside CATEGORIES, over the same runs as the bucket (a run without the name counts 0). Per-name medians are not additive and are not summed.",
+    "bucket": {
+      "inclusive": {
+        "n": 10,
+        "median": 0,
+        "p95": 0
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 330.8,
+        "p95": 362.6
+      }
+    },
+    "events": [
+      {
+        "name": "RunMicrotasks",
+        "n": 10,
+        "median": 208,
+        "p95": 244.7
+      },
+      {
+        "name": "v8.evaluateModule",
+        "n": 10,
+        "median": 36.6,
+        "p95": 42.9
+      },
+      {
+        "name": "V8.GC_SCAVENGER_SCAVENGE_PARALLEL",
+        "n": 10,
+        "median": 25.1,
+        "p95": 38.5
+      },
+      {
+        "name": "V8.GC_SCAVENGER_SCAVENGE_PARALLEL_PHASE",
+        "n": 10,
+        "median": 10.4,
+        "p95": 24.4
+      },
+      {
+        "name": "V8.GC_MC_INCREMENTAL",
+        "n": 10,
+        "median": 7,
+        "p95": 18.4
+      },
+      {
+        "name": "V8.HandleInterrupts",
+        "n": 10,
+        "median": 5.2,
+        "p95": 12.6
+      },
+      {
+        "name": "V8.GC_SCAVENGER_SCAVENGE",
+        "n": 10,
+        "median": 4.1,
+        "p95": 6.3
+      },
+      {
+        "name": "V8.BytecodeBudgetInterrupt",
+        "n": 10,
+        "median": 1.3,
+        "p95": 2
+      },
+      {
+        "name": "V8.GC_MC_EVACUATE_COPY_PARALLEL",
+        "n": 10,
+        "median": 1.2,
+        "p95": 6.8
+      },
+      {
+        "name": "PrePaint",
+        "n": 10,
+        "median": 1.1,
+        "p95": 1.5
+      },
+      {
+        "name": "V8.GC_SCAVENGER_SCAVENGE_ROOTS",
+        "n": 10,
+        "median": 1.1,
+        "p95": 1.5
+      },
+      {
+        "name": "HTMLDocumentParser::MaybeFetchQueuedPreloads",
+        "n": 10,
+        "median": 1,
+        "p95": 1.3
+      },
+      {
+        "name": "Commit",
+        "n": 10,
+        "median": 0.9,
+        "p95": 1.5
+      },
+      {
+        "name": "V8.GC_MC_INCREMENTAL_START",
+        "n": 10,
+        "median": 0.9,
+        "p95": 6.3
+      },
+      {
+        "name": "V8.BytecodeBudgetInterruptWithStackCheck",
+        "n": 10,
+        "median": 0.8,
+        "p95": 2.6
+      },
+      {
+        "name": "Layerize",
+        "n": 10,
+        "median": 0.5,
+        "p95": 0.8
+      },
+      {
+        "name": "V8.GC_SCAVENGER_SCAVENGE_FINALIZE",
+        "n": 10,
+        "median": 0.5,
+        "p95": 0.7
+      },
+      {
+        "name": "V8.StackGuard",
+        "n": 10,
+        "median": 0.5,
+        "p95": 1.5
+      },
+      {
+        "name": "V8.GC_MC_INCREMENTAL_EMBEDDER_TRACING",
+        "n": 10,
+        "median": 0.4,
+        "p95": 5.6
+      },
+      {
+        "name": "V8.GC_MC_CLEAR_WEAK_COLLECTIONS",
+        "n": 10,
+        "median": 0.3,
+        "p95": 0.4
+      },
+      {
+        "name": "PaintImage",
+        "n": 10,
+        "median": 0.2,
+        "p95": 0.2
+      },
+      {
+        "name": "V8.GC_TIME_TO_SAFEPOINT",
+        "n": 10,
+        "median": 0.2,
+        "p95": 0.5
+      },
+      {
+        "name": "V8.GC_SCAVENGER",
+        "n": 10,
+        "median": 0.2,
+        "p95": 0.2
+      },
+      {
+        "name": "V8.GC_MARK_COMPACTOR",
+        "n": 10,
+        "median": 0.2,
+        "p95": 0.9
+      },
+      {
+        "name": "V8.GC_MC_EVACUATE_PROLOGUE",
+        "n": 10,
+        "median": 0.2,
+        "p95": 0.3
+      },
+      {
+        "name": "V8.GC_MC_EVACUATE_UPDATE_POINTERS_TO_NEW_ROOTS",
+        "n": 10,
+        "median": 0.2,
+        "p95": 0.3
+      },
+      {
+        "name": "HitTest",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.1
+      },
+      {
+        "name": "V8.GC_HEAP_EXTERNAL_PROLOGUE",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.1
+      },
+      {
+        "name": "V8.GC_SCAVENGER_SCAVENGE_WEAK_GLOBAL_HANDLES_PROCESS",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.1
+      },
+      {
+        "name": "V8.GC_SCAVENGER_FREE_REMEMBERED_SET",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.2
+      },
+      {
+        "name": "V8.GC_HEAP_EPILOGUE_SAFEPOINT",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.2
+      },
+      {
+        "name": "V8.GC_HEAP_EPILOGUE",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.3
+      },
+      {
+        "name": "V8.GC_HEAP_EXTERNAL_EPILOGUE",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.2
+      },
+      {
+        "name": "FireIdleCallback",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.2
+      },
+      {
+        "name": "V8.GC_MC_MARK_EMBEDDER_PROLOGUE",
+        "n": 10,
+        "median": 0.1,
+        "p95": 7.4
+      },
+      {
+        "name": "V8.GC_MC_MARK",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.1
+      },
+      {
+        "name": "V8.GC_MC_MARK_FULL_CLOSURE_PARALLEL_JOIN",
+        "n": 10,
+        "median": 0.1,
+        "p95": 6.8
+      },
+      {
+        "name": "V8.GC_MC_SWEEP_EXTERNAL_POINTER_TABLE",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.1
+      },
+      {
+        "name": "V8.GC_MC_EVACUATE_COPY",
+        "n": 10,
+        "median": 0.1,
+        "p95": 3.7
+      },
+      {
+        "name": "V8.GC_MC_EVACUATE_UPDATE_POINTERS_POINTER_TABLES",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.2
+      },
+      {
+        "name": "V8.GC_MC_EVACUATE_REBALANCE",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.2
+      },
+      {
+        "name": "V8.GC_MC_FINISH",
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.3
+      }
+    ]
+  },
   "samples": {
     "windowMs": [
-      916.4,
-      871.4,
-      912.2,
-      733.3,
-      734.6,
-      769,
-      898.7,
-      747.1,
-      756.6,
-      857.7
+      915.3,
+      890.8,
+      758.2,
+      840,
+      845.7,
+      897,
+      784.7,
+      922.1,
+      738.3,
+      717.1
     ],
     "busyMs": [
-      850,
-      824.2,
-      858,
-      668.1,
-      684.5,
-      719.1,
-      849.7,
-      689.3,
-      694.5,
-      794.9
+      839.4,
+      840.3,
+      697,
+      795.4,
+      788.4,
+      845.3,
+      732.6,
+      874.2,
+      673.3,
+      661
     ],
     "parseHtmlSelfMs": [
       174.5,
-      191.1,
-      181.1,
-      179.9,
-      201.7,
-      180.4,
-      192.1,
-      182.3,
-      186.8,
-      200.5
+      184.9,
+      209.2,
+      177,
+      178.6,
+      193.7,
+      189.1,
+      198.6,
+      184,
+      171.9
+    ],
+    "otherSelfMs": [
+      360.8,
+      332.8,
+      273.6,
+      316.7,
+      338.8,
+      362.6,
+      328.8,
+      345.9,
+      288.3,
+      280.4
     ]
   },
   "caveats": [

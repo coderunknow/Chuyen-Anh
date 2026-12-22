@@ -6050,3 +6050,61 @@ names / 0 cycles**; `readiness_counts --check` ok; `evidence_manifest --check` *
 **Not claimed.** No acceptance criterion claimed a filter screen before this entry, so nothing here
 converts a gate: C6 moves from PARTIAL to DONE on its own stated terms, and nothing about Phase C's
 exit, the rights tiers or device acceptance changes.
+
+
+---
+
+## 2026-12-22 — Type: PERF-01 (naming what was in `other`)
+
+**The blocker, in one line.** `perf_trace_startup.mjs` reported the main thread of the startup
+window by event type, but any event type not on its curated `CATEGORIES` list fell into a single
+`other` bucket. At the last measurement that bucket was **275.8 ms** of the window, which is why
+the acceptance matrix said "largest phase identified is not supported": a decomposition with a
+quarter of the time in one unlabelled bin cannot tell you what dominates it.
+
+**What changed.** `analyse()` now keeps a per-event-type map of the `other` self time alongside the
+bucket, and the report carries `otherBreakdown` — one distribution per event name, over the same
+runs as the bucket (a run in which a name does not appear contributes 0, so the distributions are
+comparable), sorted by median, with a note that per-name medians are deliberately **not** summed
+because medians are not additive and a "sum of medians" would be a number no run ever produced.
+`samples.otherSelfMs` records the bucket per run so a reader can check the aggregate against the
+raw values.
+
+**The measurement.** Re-run 2026-12-22 against `index.html` 14,147,059 bytes, sha256
+`4ab224e047f9d86d…`, n = 10, 0 failures, same protocol (navigationStart → harness mark with the
+search view visible, trace clock, single headless Chromium on this host):
+
+| | median | p95 |
+|---|---|---|
+| window | **842.9 ms** | 922.1 ms |
+| busy | 791.9 ms | 874.2 ms |
+| idle | 54.1 ms | 75.9 ms |
+| `other` (exclusive) | **330.8 ms** | 362.6 ms |
+| ↳ `RunMicrotasks` | **208.0 ms** | 244.7 ms |
+| ↳ `v8.evaluateModule` | 36.6 ms | 42.9 ms |
+| ↳ `V8.GC_SCAVENGER_SCAVENGE_PARALLEL` | 25.1 ms | 38.5 ms |
+| ↳ `V8.GC_MC_INCREMENTAL` | 7.0 ms | 18.4 ms |
+| ↳ `V8.HandleInterrupts` | 5.2 ms | 12.6 ms |
+
+For comparison, the named categories by exclusive median: `ParseHTML` 184.5 / 209.2, `RunTask`
+147.5 / 172.4, `FunctionCall` 70.8 / 100.2, `Layout` 30.1 / 35.7, `v8.compileModule` 14.6 / 18.1,
+`EvaluateScript` 12.0 / 17.7.
+
+**What this establishes, and what it does not.** The window now has **no unattributed remainder**:
+every millisecond of busy time is named. It does **not** establish a dominant phase, and the
+matrix says so — the top three exclusive components are `RunMicrotasks` 26 %, `ParseHTML` 23 % and
+`RunTask` 19 % of busy time, and `RunMicrotasks`' self time is by construction the V8 work no
+other traced event claims rather than a pipeline stage you could point at. Claiming "largest phase"
+on a 26 % plurality would be the same over-claim the old 275.8 ms bucket was blocking, reached by a
+different route. The device reading (DP-04) is still absent, so nothing here is a device
+measurement.
+
+**Evidence hygiene that this run caught.** Regenerating `PERF_TRACE_STARTUP_PHASE_A.json` and
+editing its generator invalidated `docs/evidence/MANIFEST.json`, and the CI step *Check evidence
+manifest freshness (blocking)* failed on `24fc12f` for exactly that reason while everything else
+was green. The manifest was re-written with `--write` and re-checked (`0 failures, 0 unbound`)
+before this entry was committed. **The rule stands: any run that touches a generator or one of its
+artifacts owes a fresh `--write` before the push, not after CI complains.**
+
+**Not claimed.** No device measurement, no `PERF_TRACE.md`, no dominant-phase claim, no performance
+improvement — this is a better decomposition of an unchanged workload, not a faster one.
