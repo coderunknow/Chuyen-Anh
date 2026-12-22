@@ -1,8 +1,8 @@
 # Chuyên Anh v1.1.0 — phase acceptance matrix
 
 **Branch:** `arena/27fc588f-chuyen-anh` · **base:** `72d9dc3` · **PR:** #121 (open, 100 commits, 52 since base).
-**Final implementation HEAD:** `e9bfc4251f66e394340c889beac3a5d17fade18c` (this record is the commit immediately after it) · **diff at that head:** 134 files, +33 441 / −3 758.
-**Verified:** 2026-12-21 (UTC), on `e9bfc42` — the head every number below was measured on.
+**Final implementation HEAD:** `08a68fde3379cd7e8945ca65248571ccf06c192d` (this record is the commit immediately after it).
+**Verified:** 2026-12-18 (UTC), on `08a68fd` — the head every number below was measured on.
 **Verdict: PHASE INCOMPLETE.** The matrix below says exactly what is done, what is partial and
 what is blocked, and what each one needs. Nothing in this document claims accessibility
 conformance, device acceptance, rights clearance or a benchmark improvement that was not
@@ -22,8 +22,13 @@ measured.
 | `526c68a` | D2 / DP-40 | The DP-40 bounded local attempt was **made** (JDK 17 installed, Bubblewrap 0.21.0) and stopped at its bound; the walls and the reason are recorded |
 | `16430d6` | B2 flow 2 | Three study-session prototypes, a discriminating benchmark, direction **D** selected |
 | `e9bfc42` | B2 flow 3 | Three exam-attempt prototypes, a benchmark that **did** separate the layouts, direction **G** selected, and a prototype that failed axe |
+| `8526645`, `c0b17c7` | matrix | The acceptance matrix itself, plus head wording corrected |
+| `ac75063` | reconciliation | Roadmap, decision log and design log reconciled against what was actually built |
+| `7736359` | B2 flow 4 | Three exam-review prototypes, `review_tasks.mjs`, direction **K** selected; all six axe scans clean |
+| `8755b5d` | evidence provenance | Every build-bound artifact re-measured against the current `index.html`; the six that had drifted are re-bound, two duplicate dated files dropped |
+| `08a68fd` | B2 flows 5–11 | The seven remaining flows: 21 prototypes, seven benchmarks, a shared runner, direction selected for each; a second real axe failure caught and discarded |
 
-## 2. Gates, on `e9bfc42`
+## 2. Gates, on `08a68fd`
 
 | Gate | Result |
 |---|---|
@@ -49,7 +54,7 @@ measured.
 | A2.2 browser harness | DONE | — | — | browser shards |
 | A2.3 manual keyboard layers | **DEFERRED** | Not attempted: no Android, no keyboard OS, no screen reader | Re-run in a browser **only when a keyboard is available** (DP-39) | none until then |
 | A2.4 device + low-end | **BLOCKED** | `DEVICE_MANIFEST.md` `NOT PERFORMED — no Android or TWA build in this tree`; no `adb` in the sandbox (verified `command -v adb` → empty) | Provide Android + `adb` + the test device, **or** DP-39's "when no device exists" waiver | D2 / B5 |
-| PERF-01 performance | PARTIAL | No `adb`, no `PERF_TRACE.md`; a Chrome trace **was** taken on a local 1040 ms reference run but it cannot reproduce against the app's own budget | Provide Android + `adb`, or accept the desktop-trace reading as a different measurement | `RECORDED_NOT_MEASURED` |
+| PERF-01 performance | PARTIAL | **Desktop layer re-measured 2026-12-18 against `5227363e`.** `PERF_TRACE_STARTUP_PHASE_A.json` (n = 10, 0 failures) gives a startup window of 813.4 ms median / 916.4 ms p95; `PERF_BASELINE_PHASE_A.json` reports every provisional budget `within` (cold ready 779.5, warm 712.5, search cold 69.7 / warm 54.3 ms, learn open 25.3 ms, step 8.8 ms, heap 55.8 MB); `PERF_INTERACTION_LATENCY_PHASE_A.json` is `within` with `noPaintingChange: []`; `PERF_EXAM_SOAK_PHASE_A.json` shows **0 MB/minute** over 30 minutes. **Still missing:** no `adb`, no `PERF_TRACE.md`, **no Android or low-end device (DP-04)**, and `perf_trace_startup.mjs` does not subdivide its `other` bucket — 275.8 ms of the window is unattributed, so **"largest phase identified" is not supported** and is not claimed | Provide Android + `adb`, or accept the desktop reading as a different measurement; subdivide `other` before any claim about the dominant phase | `RECORDED_NOT_MEASURED` |
 | DEF-04 CI job investigation | **UNRESOLVED** | Two historical failures have **no established root cause**: the WebKit cancel (run `47049796648`) and Firefox shard 4 (run `47028583473`). The roadmap also records the cache/install bound as **unverified beyond one run**. Neither was reproduced in this run — every job on `e9bfc42` passed | Re-run those two historical jobs, or close DEF-04 with a root cause on the current evidence | DEF-04 |
 | Release readiness for v1.1.0 | **NOT RECORDED** | `audit/v100/FINAL_READINESS_CHECKLIST.md` is the **v1.0.0** checklist; no v1.1.0 readiness conclusion exists in the repo | Write the v1.1.0 readiness conclusion | release gate |
 | Roadmap / decision-log reconciliation | DONE | — | — | — |
@@ -60,10 +65,17 @@ measured.
 | Item | Status | Missing evidence | Owner action | Gate affected |
 |---|---|---|---|---|
 | **B1** exam setup | **DONE** | — | — | DP-17 gate: `prototype_tasks.json` = axe 0 violations, T1 and T2 complete; prototype A chosen (one question at a time, never a multi-column question bank on mobile, answer grid reachable with no horizontal scroll) |
-| **B2** other screens | **PARTIAL — 4 of 11 flows** | Navigation, dashboard, vocabulary and phrase learning, listening, statistics, progress, settings have **no prototypes and no benchmarks** | Agent to build each flow's 2–3 prototypes and its benchmark before entering B2 for it (DP-17) | DP-17 for those flows |
+| **B2** other screens | **PARTIAL — 11 of 11 flows prototyped, 4 integrated** | All seven remaining flows now have 2–3 prototypes and a comparative benchmark, so DP-17 is satisfied for every flow. **What is still missing is integration:** flows 5–11 are prototype-stage, nothing from them is in `src/app`, and no criterion that needs a shipped screen is met by their records | Agent: integrate each selected direction behind its own gate; owner may still override any selection | DP-17 (satisfied for all 11), integration gates for flows 5–11 |
 | — flow 2, study session | DONE | n = 1, structural only; **no screen reader, no manual keyboard, no timing** | same | same |
 | — flow 3, exam execution | DONE | same limits; **H's `definition-list` failure is in a prototype, not the app** | same | same |
 | — flow 4, exam review | DONE | same limits; **all six axe scans clean**, so this flow's decision rests on task and layout numbers alone; the paged layout's per-question extrapolation is structural, not measured | same | same |
+| — flow 5, navigation | **PROTOTYPE** | `nav_tasks.json`: axe 0/0 on all three; **N and O byte-identical — recorded as non-discriminating**; M selected (fewest interactions on 2 of 3 tasks) | Agent: integrate M, or the owner overrides | integration gate |
+| — flow 6, dashboard | **PROTOTYPE** | `dash_tasks.json`: axe 0/0; W1 and W3 identical everywhere, **Q and R identical on every number**; Q selected (W2 2 keys vs P's 5; tie broken on native `<button>` vs hand-rolled `<tr tabindex="0">`, a source observation, **not** an axe finding) | same | same |
+| — flow 7, vocabulary | **PROTOTYPE** | `word_tasks.json`: axe 0/0; S `evidenceScrollPx` 0 vs U 138 vs T 401, T's page 58 % taller; S selected. Two harness defects found and fixed first (non-focusable `<ul>` keyboard pass; an `observe(null)` that aborted a loop and read as a clean zero) | same | same |
+| — flow 8, listening | **PROTOTYPE** | `listen_tasks.json`: axe 0/0; W is the only layout with no scroll on any task (V 13 px to reach the answer, X 130 px to the transcript); W selected. **No audio is attached to any prototype** — nothing here is evidence about playback | same | same |
+| — flow 9, statistics | **PROTOTYPE** | `stats_tasks.json`: axe 0/0; only page height separates AA (906 px) from AB and AC (844 px), and **AB and AC are identical**; AC selected on the same native-semantics tie-break as flow 6 | same | same |
+| — flow 10, progress | **PROTOTYPE** | `prog_tasks.json`: **AE fails axe `color-contrast`** (serious, 15 nodes, both states: 3.31:1 and 4.26:1 against 4.5:1) and needs 32/44 key presses against 3/7; **AD and AF identical on tasks**; AF selected on information carried | same | same |
+| — flow 11, settings | **PROTOTYPE** | `settings_tasks.json`: axe 0/0; AI is the only layout where neither retrieval task scrolls (`evidenceScrollPx` 0 vs AG 448 vs AH 719), at a typing cost of 14/17 key presses; AI selected on the scroll criterion flows 3, 4 and 7 also used | same | same |
 | **B3** PWA/offline | DONE | — | — | — |
 | — evidence | — | `manifest.webmanifest`, `service-worker.js` (versioned cache from `APP_VERSION`), `data/learner-stores.js` quota preflight, `boot-recovery.js`, `update-prompt.js` (ACCEPT/DEFER), 16 unit tests (`service-worker` 7, `pwa-offline-notice` 4, `boot-recovery` 5) and `browser-pwa.cjs` (offline navigation after warm-up, full offline HTML cached, update notice) | — | browser shards |
 | **B4** accessibility | **PARTIAL** | Automated layer green (WCAG 2.2 AA gate passes; axe 0 on every prototype measured). The **manual layers are not performed**: keyboard-only on a real keyboard, touch target size, reflow at 200 %/400 % zoom, 200 % text spacing, native zoom, contrast sampling — all held by DP-39 and DP-24 | Provide a keyboard device; then re-run | `a11y_manual_layers` |
@@ -128,14 +140,19 @@ measured.
 | `learn_tasks.json` (B2 flow 2) | — | axe 0 × 6 runs; task metrics **did not discriminate** (recorded as such); layout metrics did | direction D selected |
 | `exam_exec_tasks.json` (B2 flow 3) | — | axe 0/0, 0/**1**, 0/0; X2 key presses 11 / 13 / 22; mobile scroll 0 / 95 / 0 px | direction G selected |
 | `payload_breakdown.json`, `boot_ab_51d49eb_vs_branch.json` | `51d49eb` | re-measured, recorded | no improvement claimed |
+| `nav_tasks.json`, `dash_tasks.json`, `word_tasks.json` (B2 flows 5–7) | — | axe 0 across all 18 scans; one non-discriminating pair each in flows 5 and 6 | directions M, Q, S selected |
+| `listen_tasks.json`, `stats_tasks.json` (B2 flows 8–9) | — | axe 0 across all 12 scans; AB ≡ AC recorded as non-discriminating | directions W, AC selected |
+| `prog_tasks.json`, `settings_tasks.json` (B2 flows 10–11) | — | **AE fails axe `color-contrast`** (3.31:1 / 4.26:1, 15 nodes); AD ≡ AF non-discriminating | directions AF, AI selected |
+| `PERF_EXAM_SOAK_PHASE_A.json` | `5227363e` (re-measured) | 30.01 min, 1,925 actions, **0 failures**, heap 33.93 → 30.68 MB, **slope 0 MB/min**, no page errors | no improvement claimed; sandbox Xeon, **not a device** (DP-04) |
 
 **No low-end-device, no Android and no `adb` benchmark exists.** That gap is the reason B5 and
 PERF-01 stay PARTIAL.
 
 ## 5. Risks still open
 
-1. **B2 is 4/11.** Seven screens have no prototypes and no benchmarks, and DP-17 forbids
-   entering B2 for them until they do.
+1. **B2 is prototyped 11/11 but integrated 4/11.** DP-17 is satisfied for every flow; the
+   seven selected directions (M, Q, S, W, AC, AF, AI) are **not in `src/app`**, so every
+   criterion that needs a shipped screen is still open for them.
 2. **No manual accessibility layer has been performed** — keyboard-only, touch target size,
    reflow, zoom, text spacing, native zoom and contrast are all unperformed (DP-39, DP-24).
    The green WCAG gate is the **automated** layer only and is not a conformance claim.
@@ -143,9 +160,11 @@ PERF-01 stay PARTIAL.
    (DP-40), and the two network walls are still open.
 4. **Content authoring is blocked** on rights and editorial capacity (C2/C3, DP-07/DP-08):
    8,928 usage notes, definitions for 6,467 senses, every explanation, every audio file.
-5. **One prototype axe defect was found and is recorded rather than fixed** — H's
-   `definition-list` failure (prototype only; production keeps the timer outside a `<dl>`). It
-   is the clearest demonstration that these benchmarks measure something.
+5. **Two prototype axe defects were found and are recorded rather than fixed** — H's
+   `definition-list` failure (flow 3; production keeps the timer outside a `<dl>`) and AE's
+   `color-contrast` failure at 3.31:1 and 4.26:1 against 4.5:1 (flow 10; AE was discarded).
+   Both are prototype-only. They are the clearest demonstration that these benchmarks measure
+   something, and neither was patched to make a gate green.
 6. **C7/C8 host and rights gates** remain closed; nothing may be added for those screens.
 7. **There is no v1.1.0 release-readiness conclusion**, and DEF-04's two historical CI
    failures still have no established root cause. (Reconciliation of the roadmap, decision log
@@ -170,8 +189,9 @@ PERF-01 stay PARTIAL.
 **PHASE INCOMPLETE.**
 
 Every criterion that could be satisfied inside this sandbox has been satisfied and is green on
-`e9bfc42`: C5, E1, C6 filters, E2, GM-04, D2's bounded record, B2 flows 2 and 3, plus the
-pre-existing B1, B3, B6, C1, C4, E0, E3 and F0. The blockers are **not** test failures — they
+`08a68fd`: C5, E1, C6 filters, E2, GM-04, D2's bounded record, **all eleven B2 flows
+prototyped and benchmarked**, the evidence-provenance drift repaired, plus the pre-existing
+B1, B3, B6, C1, C4, E0, E3 and F0. The blockers are **not** test failures — they
 are missing real-world evidence (devices, toolchains, network hosts, licensed content, manual
 accessibility layers) and they are listed above with the exact gate each one holds. No blocked
 mandatory scope has been dropped, and no simulation has been substituted for acceptance.
