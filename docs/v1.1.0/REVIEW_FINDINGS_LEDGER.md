@@ -184,3 +184,51 @@ the measured suites`):
 
 **Not claimed:** no browser suite ran in this session (no local Playwright), so the browser matrix
 result still comes from CI. Phase A exit remains unclaimed; this section closes review threads only.
+
+
+## 5. PR #121 (41 threads, re-fetched 2026-12-22)
+
+`gh api .../pulls/121/comments?per_page=100` returned **41** conversations (§4 above covers PR #120's
+5 and is historical). All 41 were read in full; `state: RESOLVED` was **not** treated as evidence and
+every thread was re-checked against current source and its regression test.
+
+**Dispositions.** 35 threads were already `FIXED-VERIFIED` from earlier work on this branch (the
+PR #120 T1–T4 fixes plus the B2, GM-04, D1, C5, DEF-04 and matrix work); **1 was a false positive**
+(T6, below); **4 were substantiated P2 and were not fixed**, and they are the reason this section
+exists. Nothing in the 41 was P1.
+
+| # | Site | What was wrong | Disposition |
+|---|---|---|---|
+| T6 | `scripts/sec01_invariants.mjs` | "Cross-function shadowing proves a raw helper as its own argument" | **NOT A DEFECT.** The helper's formal is a fresh binding in `contextFor()`'s declaration order, so at the call site the argument is classified with the argument's position and is unproven when it should be. Reproduced, then re-run with `at` pointing at the helper's own formal — which no shipped call site does. |
+| T7 | `scripts/sec01_invariants.mjs` `proveHelper` | A return that *builds* markup from a raw parameter (`return '<div>' + raw + '</div>'`) was `trusted`; only a bare `return raw` was refused | **FIXED-VERIFIED** — `buildsText()` now gates the return check on a concatenation that actually contains a string literal, so a return is checked only when it is a bare identifier or a literal-bearing concatenation. Arithmetic, table lookups, call results and `||`-default returns are left to their own verdict rather than being refused with a proof the classifier does not have (that over-broad version refused 10 further slots and broke `sec01-invariants`). |
+| T8 | same, `escaperIsCanonical` | A wrapper was an "escaper" if its body *mentioned* `escapeHtml(` — `const wrapped = format.escapeHtml(value); return 'pre ' + value;` proved | **FIXED-VERIFIED** — `forwardsEscaped()` requires **every** `return` of the function to *be* the escaped result, and only functions with a `return` qualify. |
+| T10 | same, `pushParams` | `const { state, count } = dependencies; render({ count })` gave `render`'s bare `state`/`count` parameters an owned shape | **FIXED-VERIFIED** — an object-destructured dependency now passes a `<param-object>` sentinel: its bindings are unowned, and a bare formal parameter never owns a shape for its fields. `rootOwned` still refuses `<param>`, so `navButton(…, count)` keeps its proof. |
+| T18 | `scripts/sec01_interpolations.mjs` | `||=`/`&&=`/`??=` assigning an interpolating call were not sinks | **FIXED-VERIFIED** — `SINK_ASSIGN` matches `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&&=`, `\|\|=`, `??=`, `**=` and `??` with the call on the right (`==`/`===` are not assignments), and `SINK_LINE` reports those assignments alongside `+=`/`=` writes. The inventory test now pins **nine** forms and asserts `==`/`===` are not sinks. |
+
+**Regression tests added (each with a positive control, each proven by mutation):**
+
+- `sec01-invariants` T7: *"a helper that builds text from raw input is not trusted"* — `${'<div>' + raw + '</div>'}` is `unproven`; `total + sessions * RULE` is still `trusted`.
+- `sec01-invariants` T8: *"a wrapper that discards the escaped result is not the escaper"* — the T8 body is `unproven`; a forwarding wrapper is still `trusted`.
+- `sec01-invariants` T10: *"a bare parameter owns no shape for its fields"* — `${state.count}` from an object-destructured dependency is `unproven`; the existing nav-button control keeps `trusted`.
+- `sec01-static-interpolations`: sink inventory now expects **nine** forms and asserts `==`/`===` are not sinks.
+
+Mutation evidence (fix removed → named suite red → restore → green): T7 `37 pass / 2 fail`,
+T8 `38 / 1`, T10 `38 / 1`, T18 `38 / 1`, restored `39 / 0`.
+
+**Frozen slots (44 `EXCEPTIONS` ≤ the `<= 45` bound).** Two, both arrow-callback plain parameters
+whose fields must not be typed from a bare parameter's name — the rule T10's finding demanded:
+`question.number` and `item.number` in `src/app/exam/exam-view.js` (`questions.map((item, i) => …)`).
+No other slot was frozen to land this; a blanket freeze of every view parameter was designed,
+measured against the bound, and rejected as unshippable.
+
+**Verification at this HEAD** (2026-12-22):
+
+- Four SEC-01 suites: **74/74** (`invariants` 33, `static-interpolations` 6, `html-escaping` 15,
+  `stem-leakage` 20).
+- `node scripts/sec01_invariants.mjs`: exit 0, **339 slots, 265 proved (34 number / 143 literal /
+  36 escaped / 50 trusted / 2 fixed), 74 unproven, 0 unproven without a written reason**,
+  `EXCEPTIONS` 44 / `EXCEPTION_SITES` 59 / `REVIEWED` 22.
+- `node scripts/sec01_interpolations.mjs --check`: exit 0, register unchanged (no shipped code moved).
+- Full node list: **1452 pass, 5 skipped, 0 fail of 1457 declared**; Python `unittest discover`
+  **585 OK**; archive tests **5/5 OK**; mutation **34/34**; `shard_browser_suite --check` OK (3253);
+  `evidence_manifest --check` 0 failures / 0 unbound; readiness `--check` `ok`.

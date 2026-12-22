@@ -5855,3 +5855,79 @@ rather than guessed: two machines, one number.
 **Not claimed.** No count was typed by hand; every figure came from a run. The v1.0.0
 checklist's *content* is unchanged apart from the generated block — this is the generator
 doing its job on a v1.1.0 test-count change, not a rewrite of a historical record.
+
+
+---
+
+## 2026-12-22 — Type: SEC-01 (the four substantiated P2 threads of PR #121)
+
+**What the review actually said.** PR #121 carries **41** review conversations. Re-fetching them
+rather than trusting `state: RESOLVED` separated them cleanly: 35 were already fixed by earlier
+work on this branch, 1 was a false positive, and **4 were substantiated P2 that nobody had fixed**.
+They are recorded in `docs/v1.1.0/REVIEW_FINDINGS_LEDGER.md` §5. All four were in the SEC-01
+static-analysis harness, and all four were real: each was reproduced against the current source
+before a line was written.
+
+**T7 — a return that builds markup from raw input was `trusted`.** `proveHelper` only refused a
+return when the expression *was* the unproved name, so `return '<div>' + raw + '</div>'` proved.
+The first fix refused every return the caller could not prove, and it took 10 further slots with
+it — `new Intl.NumberFormat(lang).format(n)`, `TABLE[k] || '—'`, `total + sessions * RULE` —
+which broke `sec01-invariants` and is not a classifier, it is a refusal machine. The shipped fix
+gates the check on `buildsText(e)`: a return is inspected only when it is a bare identifier or a
+concatenation that actually contains a string literal. Arithmetic, table lookups, call results and
+`||`-defaults keep the verdict they already had, and the negative control (`'<div>' + raw +
+'</div>'` → `unproven`) pins the behaviour the thread demanded.
+
+**T8 — a wrapper was an escaper for mentioning its name.** `escaperIsCanonical` tested for
+`escapeHtml(` *anywhere* in the body, so `const wrapped = format.escapeHtml(value); return 'pre ' +
+value;` proved. `forwardsEscaped()` now requires that **every** `return` of the function *be* the
+escaped result, and that the function has a return at all. The dashboard's `const esc = value =>
+format.escapeHtml(value);` still forwards, still proves, and the shipped `esc()` wrappers stay
+trusted — the shipped file has none that discard.
+
+**T10 — an object-destructured dependency typed its fields.** `pushParams` turned each binding name
+of a destructured dependency into a `<param>` with its declared name as the shape, so
+`const { state, count } = dependencies; render({ count })` made `render`'s bare `state` parameter
+own a shape for `.count`. That is not what a formal parameter is. An object-destructured dependency
+now passes a `<param-object>` sentinel instead: its bindings are unowned, and `rootOwned` still
+refuses `<param>` so `navButton(…, count)` keeps the proof it legitimately has. A guard on the first
+`function NAME(...){` loop was needed at the same time — `destructuredNames('payload')` returns
+`['payload']` for a plain parameter, and without the `m[1].includes('{')` guard a plain `function
+render(payload)` regained a shape it never had.
+
+**T18 — `||=`/`&&=`/`??=` were not sinks.** The real gap is narrower than it looked: `+=` **was**
+already inventoried. `SINK_ASSIGN` now matches `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&&=`, `||=`,
+`??=`, `**=` and `??` with the interpolating call on the right — `==`/`===` and reads are not
+assignments — and `SINK_LINE` reports those assignments alongside the `+=`/`=` writes the register
+already captured. The inventory test pins **nine** forms and asserts the equality operators are
+not among them.
+
+**Two freezes, not forty-four.** The obvious fix for T10 was to freeze every view parameter. Measured
+against `EXCEPTIONS.size <= 45` with a baseline of 42, that design had three slots of headroom and
+would have needed a blanket reason — which is freezing a gate to land a phase, and it is the one
+thing this project does not do. Narrowing the classifier instead left **two** frozen slots:
+`question.number` and `item.number` in `src/app/exam/exam-view.js`, arrow-callback plain parameters
+whose fields must not be typed from a bare parameter's name. 44 ≤ 45, and each of the 44 carries its
+own written reason.
+
+**Also found while doing it: `stripComments` ate a flattened comment to EOF.** The register stores
+interpolations with newlines collapsed, so `// Each label …` had no `\n`, `indexOf('\n', i) < 0`
+became `src.length`, and 645 characters of a file were stripped down to 30 — surfacing as
+`unrecognised expression shape` in the middle of a fix that was unrelated to it. The guard now
+requires a terminator before stripping a line comment or a block comment, and leaves `//` alone
+otherwise (which also protects `https://…`).
+
+**Evidence.** Four SEC-01 suites **74/74**; `sec01_invariants.mjs` exit 0 with **339 slots, 265
+proved (34 number / 143 literal / 36 escaped / 50 trusted / 2 fixed), 74 unproven, 0 unproven
+without a written reason**, `EXCEPTIONS` 44 / `EXCEPTION_SITES` 59 / `REVIEWED` 22; the register
+`--check` is unchanged because no shipped code moved; the full node list **1452 pass, 5 skipped, 0
+fail of 1457 declared**; Python **585 OK** plus archive **5/5**; mutation **34/34**; shard check OK
+(3253); `evidence_manifest --check` 0/0. Each of the four new tests was then **mutated out** and
+put back: T7 `37/2`, T8 `38/1`, T10 `38/1`, T18 `38/1`, restored `39/0` — a control that does not
+fail when the fix is removed is not a control.
+
+**Not claimed.** No gate was weakened, no exception was added to make a test pass, and no expected
+count was edited to hide a failure. The proved figure falling from 280 to 265 is the classifier
+becoming honest about what it can prove, not a relaxation. T6 remains a false positive with the
+reproduction that shows it. No `src/` file changed in this entry, so `index.html` and its sha are
+untouched.

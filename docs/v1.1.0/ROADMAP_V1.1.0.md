@@ -251,10 +251,15 @@ Full pass: `docs/phase-a/PHASE_A_REPORT.md` §34; row-by-row: `docs/phase-a/PHAS
   - *A11 code-level invariant for the static-reasoned sites* — **DONE, A11.3 and A11.4 both.** Register is
     **33 `innerHTML` sites + 1 `otherSink`** (was 32), `verificationSummary` = 15 runtime `innerHTML` +
     **18 static-reasoned** (was 16) + 0 static-not-runtime, `runtimeVerified` 16. `node scripts/sec01_invariants.mjs`
-    exits 0: **339 slots, 280 proved (36 number / 155 literal / 36 escaped / 51 trusted helper / 2 fixed), 59
-    unproven, 41 `EXCEPTIONS` entries with a written reason each, 9 `REVIEWED`, 0 unproven without a reason.**
-    Suites: `tests/sec01-invariants.test.mjs` **13/13** (the original six plus seven),
-    `tests/sec01-static-interpolations.test.mjs` **6/6**, `tests/sec01-html-escaping.test.js` **15/15**.
+    exits 0: **339 slots, 265 proved (34 number / 143 literal / 36 escaped / 50 trusted helper / 2 fixed), 74
+    unproven, 44 `EXCEPTIONS` entries with a written reason each, 22 `REVIEWED`, 0 unproven without a reason.**
+    The classifier itself was tightened for PR #121 threads T7/T8/T10/T18 on 2026-12-22 (raw-concatenating return
+    helpers, discarding wrapper escapers, and bare object parameters no longer prove, and `||=`/`&&=`/`??=`
+    interpolating sinks are inventoried), so the proved figure fell from 280 while no gate was weakened; the only
+    frozen slots are the two arrow-callback fields `question.number` and `item.number`.
+    Suites: `tests/sec01-invariants.test.mjs` **33/33** (13 across the pair with
+    `tests/sec01-static-interpolations.test.mjs` **6/6** before 2026-12-22, plus three negative controls added
+    for T7/T8/T10), `tests/sec01-html-escaping.test.js` **15/15**; all four SEC-01 suites **74/74**.
   - *A5 storage/rollback/multi-tab* — **DONE.** `tests/storage-fault-matrix.test.mjs` (22),
     `tests/learner-stores.test.mjs` (25), `tests/browser-a5-two-tab-save.cjs`, `tests/storage-multitab-conflict.test.mjs`.
   - *A3 exam latency* — measured: dispatch **1.1 ms** next question, first frame **~21–23 ms**
