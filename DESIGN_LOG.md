@@ -5557,3 +5557,56 @@ is the point at which extracting them stops being speculative.
 **Not claimed.** Structural measurements, n = 1, not a user study and not a timing benchmark;
 Chromium 133 headless only; no low-end device (DP-04); no manual keyboard or screen-reader
 layer (DP-39, DP-24); the prototypes carry no timer, scoring or stored state.
+
+## 2026-12-21 — B2 flow 4: the review screen, and the cost that grows with the index
+
+**The flow.** Third exam screen, after setup and the attempt: what the learner reads when it is
+over. Three layouts of the same review — **J** every question as an inline `<details>` row that
+grows the page as rows open, **K** a bounded question list with a detail pane beside it,
+**L** one question at a time with Previous / Next.
+
+**This time axe did not separate them.** All six scans (three prototypes × review closed and
+review open) came back **0 violations**. The accessibility layer passed everything, so the
+decision rests entirely on the task and layout numbers — and recording that is as important as
+recording a failure: a benchmark that only ever reports defects looks like it is working, but a
+benchmark that reports nothing and is then ignored is worse.
+
+**Three tasks, the third of which is the point.** R1 open the review; R2 reach the explanation
+for question 3; **R3 the same, five questions later.** Mobile, 390 × 844:
+
+| | J list | K split | L paged |
+| --- | --- | --- | --- |
+| R2 (interactions / keys / scroll) | 2 / 6 / 0 px | 2 / 6 / 0 px | 3 / 5 / 0 px |
+| **R3** (interactions / keys / scroll) | 2 / 8 / **39 px** | **2** / 8 / **0 px** | **5** / 7 / 0 px |
+| page height / first content's top | **925** / 407 | 844 / 352 | 844 / **176** |
+| explanation fully on screen | **no — 12 px below** | yes | yes |
+
+Desktop hid all of it: identical counts, zero scroll everywhere. The mobile column decided the
+flow, which is the point of measuring both.
+
+**What R3 bought.** L looked fine at Q3 — one extra press, and it had the *fewest* key presses
+of the three. Repeating the task five questions later turned that into five interactions
+against K's two, because a paged review charges one press per question stepped over. The
+mechanism is the layout, so reaching the last of 25 would cost 24 — but the prototypes carry
+five questions, so **that extrapolation is structural, not measured**, and the decision record
+says so instead of presenting it as a result. J's cost is different in kind: on a 390 × 844
+screen the fifth explanation sits **39 px below the fold**, so the reader must scroll to read
+why they were wrong, and with rows open the page is 925 px tall.
+
+**Selection: K — list with a detail pane.** The only layout with a constant interaction count as
+the index moves and no scroll at any measured point on either viewport, bought with starting
+the review content 176 px lower than L — still well inside the fold, and it does not cost the
+reader a scroll to act on. J is out on the below-fold explanation; L is out on the per-question
+price, which matters because a review screen is used mostly for the questions you got wrong and
+those are not at the front.
+
+**Harness note.** `review_tasks.mjs` is `exam_exec_tasks.mjs` with a new task table, new plans
+and one selector change: `measureLayout` had to stop looking for `[data-correct]`, which a review
+screen has no business having, and start matching `#review summary, #qlist .qbtn, #prompt`. The
+three per-flow harnesses are now copies of one another with different tables. That is the point
+at which the duplication stops being free — a fourth copy would want the shared helpers
+extracted — and it is recorded here so the next flow either extracts them or says why not.
+
+**Not claimed.** Structural measurements, n = 1, five questions per prototype, Chromium 133
+headless, no device (DP-04), no manual keyboard or screen-reader layer (DP-39, DP-24), no
+scoring and no stored state in the prototypes.

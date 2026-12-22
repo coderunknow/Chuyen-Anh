@@ -60,9 +60,10 @@ measured.
 | Item | Status | Missing evidence | Owner action | Gate affected |
 |---|---|---|---|---|
 | **B1** exam setup | **DONE** | — | — | DP-17 gate: `prototype_tasks.json` = axe 0 violations, T1 and T2 complete; prototype A chosen (one question at a time, never a multi-column question bank on mobile, answer grid reachable with no horizontal scroll) |
-| **B2** other screens | **PARTIAL — 3 of 11 flows** | Navigation, dashboard, exam review, vocabulary and phrase learning, listening, statistics, progress, settings have **no prototypes and no benchmarks** | Agent to build each flow's 2–3 prototypes and its benchmark before entering B2 for it (DP-17) | DP-17 for those flows |
+| **B2** other screens | **PARTIAL — 4 of 11 flows** | Navigation, dashboard, vocabulary and phrase learning, listening, statistics, progress, settings have **no prototypes and no benchmarks** | Agent to build each flow's 2–3 prototypes and its benchmark before entering B2 for it (DP-17) | DP-17 for those flows |
 | — flow 2, study session | DONE | n = 1, structural only; **no screen reader, no manual keyboard, no timing** | same | same |
 | — flow 3, exam execution | DONE | same limits; **H's `definition-list` failure is in a prototype, not the app** | same | same |
+| — flow 4, exam review | DONE | same limits; **all six axe scans clean**, so this flow's decision rests on task and layout numbers alone; the paged layout's per-question extrapolation is structural, not measured | same | same |
 | **B3** PWA/offline | DONE | — | — | — |
 | — evidence | — | `manifest.webmanifest`, `service-worker.js` (versioned cache from `APP_VERSION`), `data/learner-stores.js` quota preflight, `boot-recovery.js`, `update-prompt.js` (ACCEPT/DEFER), 16 unit tests (`service-worker` 7, `pwa-offline-notice` 4, `boot-recovery` 5) and `browser-pwa.cjs` (offline navigation after warm-up, full offline HTML cached, update notice) | — | browser shards |
 | **B4** accessibility | **PARTIAL** | Automated layer green (WCAG 2.2 AA gate passes; axe 0 on every prototype measured). The **manual layers are not performed**: keyboard-only on a real keyboard, touch target size, reflow at 200 %/400 % zoom, 200 % text spacing, native zoom, contrast sampling — all held by DP-39 and DP-24 | Provide a keyboard device; then re-run | `a11y_manual_layers` |
@@ -133,7 +134,7 @@ PERF-01 stay PARTIAL.
 
 ## 5. Risks still open
 
-1. **B2 is 3/11.** Eight screens have no prototypes and no benchmarks, and DP-17 forbids
+1. **B2 is 4/11.** Seven screens have no prototypes and no benchmarks, and DP-17 forbids
    entering B2 for them until they do.
 2. **No manual accessibility layer has been performed** — keyboard-only, touch target size,
    reflow, zoom, text spacing, native zoom and contrast are all unperformed (DP-39, DP-24).
