@@ -148,8 +148,21 @@ immediately, observed the apt lock, and refused WebKit rather than risk installi
 `libwayland-server.so.0`. This is a new, directly observed case where the retry needs its own bounded
 opportunity for apt to clear, not a reason to weaken WebKit's system-package requirement.
 
-The install step now applies the existing 18 × 5-second apt wait to both attempts, while preserving the
-WebKit refusal if the lock does not clear. Its step bound is 8 minutes (the calculated maximum is
-470 seconds), still below the browser job's 9-minute limit. `tests/ci-install-retry.test.mjs` exercises
-a first failed attempt that leaves apt locked and verifies the retry waits and keeps `--with-deps`.
-Hosted validation of this change is pending.
+The initial repair applied an 18 × 5-second apt wait to both attempts, while preserving the WebKit
+refusal if the lock did not clear. Its 8-minute step bound had a calculated maximum of 470 seconds.
+The retry regression test exercised a first failed attempt that left apt locked and verified the retry
+kept `--with-deps`; subsequent hosted runs below showed that the wait still needed a larger retry window.
+
+### 2026-12-22 — the WebKit retry wait also needed more time
+
+Run `51077248664`, WebKit shards 1 and 2, repeated the same package-install path. Both first attempts
+reached the 135-second bound while apt was still fetching WebKit dependencies; both retries then
+observed the lock for the full 90-second wait and refused to continue. The logs show the apt process
+was still fetching packages at the end of that wait. This directly demonstrates that the previous
+retry window was too short for the apt operation left by the timed-out installer.
+
+The browser installer now allows 30 seconds for an initial apt lock and 160 seconds on the retry,
+while keeping the 135-second install bounds, the WebKit system-package refusal, and the 8-minute
+step / 9-minute job limits. The maximum step budget is 475 seconds. The retry regression test holds
+apt locked for 20 probes (past the old 18-probe window) before releasing it. Local retry and workflow
+integrity tests pass; hosted validation on the updated head is pending.

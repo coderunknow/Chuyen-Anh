@@ -58,6 +58,7 @@ CALLS=${JSON.stringify(calls)}
 INSTALL_ATTEMPTS=2
 INSTALL_ATTEMPT_SECONDS=135
 INSTALL_WAIT_PROBES=3
+INSTALL_RETRY_WAIT_PROBES=25
 INSTALL_WAIT_SECONDS=0
 sudo() { "$@"; }
 fuser() { [ "$APT_LOCKED" = 1 ]; }
@@ -111,7 +112,7 @@ test('ci install: retry waits for the first timed-out apt operation before insta
     aptLocked: false,
     failFirstAttempt: true,
     lockAfterFirstAttempt: true,
-    releaseAfterWaits: 2,
+    releaseAfterWaits: 20,
   });
   assert.equal(run.status, 0, `the retry should wait for apt to clear:\n${run.stdout}${run.stderr}`);
   assert.equal(run.calls.length, 2, 'the retry ran after apt became available');
@@ -140,12 +141,14 @@ test('ci install: a locked apt on chromium still falls back to a no-deps install
   assert.match(run.log, /apt unavailable or locked/);
 });
 
-test('ci install: every attempt uses the bounded apt wait', () => {
+test('ci install: the retry allows a longer bounded apt wait', () => {
   const script = runScript(workflow, INSTALL, 'webkit');
   const code = script.split('\n').filter(line => !line.trim().startsWith('#')).join('\n');
   assert.match(code, /if ! apt_free; then/, 'the branch is gated on the probe function');
-  assert.match(code, /apt_free\(\) \{\n\s+wait_for_apt\n\s*\}/,
-    'no attempt skips waiting for a bounded opportunity to acquire apt');
+  assert.match(code, /INSTALL_RETRY_WAIT_PROBES/,
+    'the retry has a separately bounded wait for the prior apt operation');
+  assert.match(code, /apt lock held, waiting for retry/,
+    'the extended wait remains observable');
   assert.equal(code.includes('exit 1') && code.includes('webkit needs its system packages'), true,
-    'the webkit refusal survives the restructure');
+    'the webkit refusal survives if apt does not clear');
 });
