@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype H: exam attempt, navigator rail</title><link rel="stylesheet" href="common.css">
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.q{font-size:1.2rem;font-weight:700;margin:10px 0}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:10px;border:1px solid #d6dbe6;border-radius:6px;background:#fff;cursor:pointer;font:inherit;text-align:left}
+.opt:hover{border-color:#1f3b63}
+.palette{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pal{min-width:44px;min-height:44px;border:1px solid #1f3b63;background:#fff;color:#1f3b63;border-radius:6px;cursor:pointer;font:inherit}
+.pal[aria-current="true"]{background:#1f3b63;color:#fff}
+.nav{display:flex;gap:8px;margin-top:12px}
+.fb{border-left:4px solid #1f3b63;background:#eef3fa;padding:10px;margin-top:10px}
+.rail dt{font-size:.8rem;color:#4a5468;text-transform:uppercase;letter-spacing:.03em}
+.rail dd{margin:0 0 10px;font-size:1.15rem;font-weight:700}
+@media (min-width:800px){.split{display:grid;grid-template-columns:1fr 260px;gap:16px;align-items:start}}
+</style></head>
+<body><header><h1>Chuyên Anh — Exam attempt (prototype H, navigator rail)</h1></header>
+<main>
+<section class="card" id="setup" aria-labelledby="s-h">
+<h2 id="s-h" style="font-size:1.05rem">Chuyên Anh grade 10 · mock by skill</h2>
+<p>25 questions · authentic duration · pause and resume available. Scores are application-calculated and are not official.</p>
+<button type="button" class="primary" id="start">Start mock</button>
+<p class="status" id="status" role="status"></p>
+</section>
+
+<div class="split" id="attempt" hidden>
+<section class="card" aria-labelledby="q-h">
+<div class="bar"><h2 id="q-h" style="font-size:1.05rem;margin:0">Question 1 of 25 · Reading</h2></div>
+<p class="q">Which sentence best paraphrases the underlined clause?</p>
+<div class="opts" role="group" aria-label="Answer choices">
+<button type="button" class="opt" data-correct="true"><span>A</span><span>The policy was revised after the evidence was reviewed.</span></button>
+<button type="button" class="opt"><span>B</span><span>The evidence was reviewed after the policy was revised.</span></button>
+<button type="button" class="opt"><span>C</span><span>The policy reviewed the evidence itself.</span></button>
+<button type="button" class="opt"><span>D</span><span>No evidence was ever reviewed.</span></button>
+</div>
+<div class="fb" id="feedback" hidden><p id="fb-text" role="status"></p></div>
+<div class="nav"><button type="button" class="nav" id="prev">Previous</button><button type="button" class="primary" id="next">Next</button></div>
+</section>
+<aside class="card rail" aria-labelledby="rail-h">
+<h2 id="rail-h" style="font-size:1.05rem">Attempt</h2>
+<dl><dt>Time left</dt><dd id="timer" role="timer" aria-label="Time left">38:12</dd>
+<dt>Answered</dt><dd>0 / 25</dd>
+<dt>Section</dt><dd>Reading</dd></dl>
+<h3 style="font-size:1rem">Navigator</h3>
+<nav class="palette" aria-label="Question navigator" id="palette"></nav>
+</aside>
+</div>
+</main>
+<script>
+const pal=document.getElementById('palette');
+for(let i=1;i<=25;i++){const b=document.createElement('button');b.type='button';b.className='pal';b.textContent=String(i);b.setAttribute('aria-label','Question '+i);if(i===1)b.setAttribute('aria-current','true');b.addEventListener('click',()=>{pal.querySelectorAll('.pal').forEach(x=>x.removeAttribute('aria-current'));b.setAttribute('aria-current','true');document.body.dataset.navigated=String(i);document.getElementById('status').textContent='Question '+i+' selected';});pal.appendChild(b);}
+document.getElementById('start').addEventListener('click',()=>{document.getElementById('setup').hidden=true;document.getElementById('attempt').hidden=false;document.body.dataset.started='true';document.querySelector('.opt').focus();});
+document.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{const ok=b.hasAttribute('data-correct');document.body.dataset.answered=ok?'correct':'wrong';document.getElementById('feedback').hidden=false;document.getElementById('fb-text').textContent=ok?'Đúng. Ghi nhận câu trả lời đúng.':'Chưa đúng. Đáp án sẽ được giải thích ở phần review.';}));
+</script></body></html>

@@ -302,7 +302,7 @@ Goal: redesign the whole application, prioritising examination workflows and red
 - **B1 UX prototypes and direction (DP-17).** Scope limit: the three prototypes cover the exam-setup screen only. Dashboard, navigation, vocabulary/phrase learning, exam execution/review and mobile navigation are NOT yet prototyped (task UX-01). Three interactive prototypes of the exam setup screen were built and measured with the same tasks (`evidence/prototypes/`, `evidence/benchmarks/results/prototype_tasks.json`). Results: all three pass the axe WCAG 2.2 AA scan with 0 violations; all tasks can be completed by keyboard alone; the control-first layouts need no scrolling at 390×844 or 1280×800 when explanatory content sits below the controls. Interaction count differs: stacked and two-column 3 interactions per task; stepper 6. Placement of explanatory content drives scroll (an exploratory run, not saved as a results file, with content above the controls required 396–1,060 px across the three layouts). The owner chooses the direction (DP-17); the agent recommends the control-first stacked layout (prototype A) for the exam setup, with the stepper retained as a mobile option if the owner wants step-by-step guidance.
 - **B2 Redesign implementation.** Navigation, dashboard, learn session, exam setup/execution/review screens, vocabulary and phrase learning, listening, statistics, progress, settings. Exam setup, execution, and review are separate screens. Depends on B1 (DP-17) and on A2. **Direction (DP-17, reconfirmed by the owner 2026-12-20): exam setup is built as prototype A, the stacked control-first layout.** Every *other* major flow must first get 2–3 prototypes plus comparative task and accessibility benchmarks; only once those benchmarks exist does the agent select a direction autonomously on that evidence. No other screen may enter B2 on a single unbenchmarked prototype.
 
-  **B2 status (2026-12-21): PARTIAL — 2 of 11 flows have prototypes and benchmarks; 9 have
+  **B2 status (2026-12-21): PARTIAL — 3 of 11 flows have prototypes and benchmarks; 8 have
   neither.**
   **Flow 1, exam setup — DONE.** Three prototypes (`proto-a-stacked`, `proto-b-two-column`,
   `proto-c-wizard`), benchmarked in `evidence/benchmarks/results/prototype_tasks.json`, direction
@@ -318,9 +318,20 @@ Goal: redesign the whole application, prioritising examination workflows and red
   (D 844 px, F 913, E 1126) and where the first answer starts (D/E 270 px, F 367).
   **Selected: D, single column**, on those numbers. It is not a greenfield rewrite — the shipped
   learn view already sits near D, so the B2 work for this flow is refining it against what ships.
-  **Not started: navigation, dashboard, exam execution, exam review, vocabulary and phrase
-  learning, listening, statistics, progress, settings — 9 flows with no prototypes and no
-  benchmarks.** DP-17 forbids entering B2 for any of them until each has 2–3 prototypes plus
+  **Flow 3, exam execution — prototypes built, benchmarked, direction selected by the agent on
+  the evidence, production unchanged.** `proto-g-exam-inline`, `proto-h-exam-rail`,
+  `proto-i-exam-focus` plus `evidence/benchmarks/exam_exec_tasks.mjs` →
+  `results/exam_exec_tasks.json`; record in `evidence/EXAM_EXEC_PROTOTYPE_DECISION.md`. Unlike
+  flow 2, these metrics **did** separate the layouts: the rail layout needed the navigator
+  scrolled 95 px into view on a 390 px screen and was 298 px (34 %) taller, the drawer layout
+  doubled the keyboard cost of jumping to a question (22 key presses against 11) and pushed the
+  first answer 108 px lower, and the inline layout needed no scroll at either viewport.
+  The benchmark also caught a **real accessibility defect in a prototype**: H's timer is
+  `<dd role="timer">` inside a `<dl>`, which fails axe's `definition-list` rule (serious) —
+  recorded, not shipped (production keeps the timer in a `<span class="timer-chip">` and the
+  dashboard metrics in `<div class="metric-card">`). **Selected: G, inline navigator.**
+  **Not started: navigation, dashboard, exam review, vocabulary and phrase learning, listening,
+  statistics, progress, settings — 8 flows with no prototypes and no benchmarks.** DP-17 forbids entering B2 for any of them until each has 2–3 prototypes plus
   comparative task and accessibility benchmarks. **Owner action:** none required to continue —
   DP-17 delegates the selection to the agent once benchmarks exist; the owner may still override
   any selection. **Affected gate: none** — prototypes are static planning files under

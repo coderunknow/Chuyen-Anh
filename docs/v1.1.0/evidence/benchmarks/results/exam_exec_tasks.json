@@ -1,0 +1,211 @@
+{
+  "protocolVersion": 1,
+  "generatedAt": "2026-12-22T00:24:03.880Z",
+  "browser": "133.0.6943.0",
+  "axeCore": "4.14.0",
+  "note": "Structural measurements only; n=1 per prototype, viewport and task. Not a user study. Not a timing benchmark. Manual keyboard and screen-reader checks are NOT covered here.",
+  "taskDefinitions": {
+    "X1": {
+      "desc": "Start the mock and answer question 1 correctly",
+      "goal": {
+        "key": "answered",
+        "value": "correct"
+      }
+    },
+    "X2": {
+      "desc": "Start the mock, then jump to question 5 from the navigator",
+      "goal": {
+        "key": "navigated",
+        "value": "5"
+      }
+    }
+  },
+  "results": {
+    "proto-g-exam-inline.html": {
+      "axe": [
+        {
+          "state": "picker",
+          "violations": []
+        },
+        {
+          "state": "session",
+          "violations": []
+        }
+      ],
+      "viewports": {
+        "mobile-390x844": {
+          "layout": {
+            "pageHeightPx": 882,
+            "firstOptionTopPx": 237,
+            "evidenceScrollPx": null
+          },
+          "X1": {
+            "interactions": 2,
+            "startedAfterMouse": true,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 3,
+            "keyboardOnlyCompletes": true
+          },
+          "X2": {
+            "interactions": 2,
+            "startedAfterMouse": true,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 11,
+            "keyboardOnlyCompletes": true
+          }
+        },
+        "desktop-1280x800": {
+          "layout": {
+            "pageHeightPx": 800,
+            "firstOptionTopPx": 153,
+            "evidenceScrollPx": null
+          },
+          "X1": {
+            "interactions": 2,
+            "startedAfterMouse": true,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 3,
+            "keyboardOnlyCompletes": true
+          },
+          "X2": {
+            "interactions": 2,
+            "startedAfterMouse": true,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 11,
+            "keyboardOnlyCompletes": true
+          }
+        }
+      }
+    },
+    "proto-h-exam-rail.html": {
+      "axe": [
+        {
+          "state": "picker",
+          "violations": []
+        },
+        {
+          "state": "session",
+          "violations": [
+            {
+              "id": "definition-list",
+              "impact": "serious",
+              "nodes": 1
+            }
+          ]
+        }
+      ],
+      "viewports": {
+        "mobile-390x844": {
+          "layout": {
+            "pageHeightPx": 1180,
+            "firstOptionTopPx": 237,
+            "evidenceScrollPx": null
+          },
+          "X1": {
+            "interactions": 2,
+            "startedAfterMouse": true,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 3,
+            "keyboardOnlyCompletes": true
+          },
+          "X2": {
+            "interactions": 2,
+            "startedAfterMouse": true,
+            "taskCompleted": true,
+            "scrollNeededPx": 95,
+            "keyboardKeyPresses": 13,
+            "keyboardOnlyCompletes": true
+          }
+        },
+        "desktop-1280x800": {
+          "layout": {
+            "pageHeightPx": 800,
+            "firstOptionTopPx": 153,
+            "evidenceScrollPx": null
+          },
+          "X1": {
+            "interactions": 2,
+            "startedAfterMouse": true,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 3,
+            "keyboardOnlyCompletes": true
+          },
+          "X2": {
+            "interactions": 2,
+            "startedAfterMouse": true,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 13,
+            "keyboardOnlyCompletes": true
+          }
+        }
+      }
+    },
+    "proto-i-exam-focus.html": {
+      "axe": [
+        {
+          "state": "picker",
+          "violations": []
+        },
+        {
+          "state": "session",
+          "violations": []
+        }
+      ],
+      "viewports": {
+        "mobile-390x844": {
+          "layout": {
+            "pageHeightPx": 844,
+            "firstOptionTopPx": 345,
+            "evidenceScrollPx": null
+          },
+          "X1": {
+            "interactions": 2,
+            "startedAfterMouse": true,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 3,
+            "keyboardOnlyCompletes": true
+          },
+          "X2": {
+            "interactions": 3,
+            "startedAfterMouse": true,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 22,
+            "keyboardOnlyCompletes": true
+          }
+        },
+        "desktop-1280x800": {
+          "layout": {
+            "pageHeightPx": 800,
+            "firstOptionTopPx": 221,
+            "evidenceScrollPx": null
+          },
+          "X1": {
+            "interactions": 2,
+            "startedAfterMouse": true,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 3,
+            "keyboardOnlyCompletes": true
+          },
+          "X2": {
+            "interactions": 3,
+            "startedAfterMouse": true,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 22,
+            "keyboardOnlyCompletes": true
+          }
+        }
+      }
+    }
+  }
+}

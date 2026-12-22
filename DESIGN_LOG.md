@@ -5503,3 +5503,57 @@ by the corrected run; the note in the JSON still records n = 1 and "not a user s
 conformance), no screen-reader result (DP-24), no manual keyboard verification (DP-39), no
 low-end-device number (DP-04 still missing API level and RAM), and no timing — the harness
 deliberately measures interactions, key presses and pixels, not milliseconds.
+
+## 2026-12-21 — B2 flow 3: the exam attempt, and a prototype that failed axe
+
+**Why this flow next.** Exam setup (flow 1) and the study session (flow 2) were already decided;
+the screen a learner sits in for forty minutes is the attempt itself, and it follows directly
+from setup. Three layouts of the same attempt — same controls, ids and copy, so layout is the
+only variable: **G** inline (timer in the header, the 25-question navigator under the options),
+**H** rail (navigator and timer in a right rail that stacks below 800 px), **I** focused (one
+760 px column, navigator behind a disclosure).
+
+**This benchmark separated the layouts; the last one did not.** X1 start and answer question 1;
+X2 start and jump to question 5 from the navigator, at 390 × 844 and 1280 × 800:
+
+| | G inline | H rail | I focus |
+| --- | --- | --- | --- |
+| axe (setup / attempt) | 0 / **0** | 0 / **1** | 0 / **0** |
+| X2 key presses | **11** | 13 | **22** |
+| X2 scroll, mobile | **0 px** | **95 px** | 0 px |
+| page height, mobile | 882 | **1180** | 844 |
+| first answer's top, mobile | 237 | 237 | **345** |
+
+H has to be scrolled 95 px to reach the navigator because the rail stacks under the question,
+and it is 298 px (34 %) taller than G. I hides the navigator behind a disclosure, so jumping to
+a question costs an extra interaction and **22 key presses against G's 11** — more than double
+the keyboard cost of the most common navigation action in an exam — and it pushes the first
+answer 108 px lower. G needs no scroll at either viewport and puts the answers as high as any
+layout that is not the failing one.
+
+**The finding that matters: H fails axe.** Its timer is `<dd role="timer">` inside a `<dl>`.
+Overriding the role of a `dd` means the list no longer contains definition groups, and axe's
+`definition-list` rule fails it at **serious** impact, naming the node. It is a planning
+prototype, not the shipped app — production puts the session timer in
+`<span class="timer-chip" role="timer">` (`learn-view.js`) and its dashboard metrics in
+`<div class="metric-card">`, so nothing has shipped broken. It is recorded because it is
+precisely what a benchmark exists to find: a layout that read fine and failed the automated
+layer the moment anyone measured it, and a reminder that "the prototype looks right" and "the
+prototype passes" are different statements.
+
+**Selection: G, inline navigator** — zero axe violations in both states, no scroll at either
+viewport for either task, fewest key presses to the navigator, answers as high as the non-failing
+layouts. The record is `evidence/EXAM_EXEC_PROTOTYPE_DECISION.md` and it says what the selection
+does not authorise: `src/app/exam/exam-view.js` is untouched, and the eight remaining flows still
+have no prototypes and no benchmarks, which DP-17 forbids entering B2 without.
+
+**Harness note.** `exam_exec_tasks.mjs` is `learn_tasks.mjs` with a different task table and
+different plans — deliberate duplication rather than a shared abstraction, because each flow's
+benchmark record should be readable and rerunnable on its own, and the two flows' goals
+(`answered` / `continued` versus `answered` / `navigated`) do not share a shape. The
+`measureLayout` and axe-scan helpers are the same code; if a fourth flow needs them again, that
+is the point at which extracting them stops being speculative.
+
+**Not claimed.** Structural measurements, n = 1, not a user study and not a timing benchmark;
+Chromium 133 headless only; no low-end device (DP-04); no manual keyboard or screen-reader
+layer (DP-39, DP-24); the prototypes carry no timer, scoring or stored state.
