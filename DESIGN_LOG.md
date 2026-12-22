@@ -5931,3 +5931,67 @@ count was edited to hide a failure. The proved figure falling from 280 to 265 is
 becoming honest about what it can prove, not a relaxation. T6 remains a false positive with the
 reproduction that shows it. No `src/` file changed in this entry, so `index.html` and its sha are
 untouched.
+
+
+---
+
+## 2026-12-22 — Type: C5 (the screen the register was waiting for)
+
+**The discrepancy, stated exactly.** The matrix said `C5 ... DONE`. The roadmap's own C5 status
+said "no screen consumes it yet, so C5 is PARTIAL", and register row EX-01 ended with "**Not yet
+satisfied:** provenance shown; mock label shown — no screen reads `composeMock`". Both were
+written by this project on different days and both were in the tree at the same time. The matrix
+was wrong: EX-01's acceptance is about what a learner sees, and nothing a learner could reach
+rendered the object. `11dfca3` is the correction, and the matrix row now carries the screen's
+evidence rather than the engine's alone.
+
+**What was built.** `src/app/exam/mock-screen.js` holds the markup and the pool building as pure
+functions, so the two clauses the register names can be asserted against the exact string the
+screen writes rather than against a DOM. `exam-view.js` gained `renderExamMock`/`bindExamMock`,
+a new `exam-mock` view dispatched from `main.js`, and a panel on the archive list that leads to
+it. The screen composes through `composeMock` and then renders, in order: the label banner
+(`assembled-practice-material`, `officialPaper: false`, and the "not an official paper" sentence
+in both languages — present before *and* after a composition), the composition parameters, the
+scoring block with the `scorable-items` denominator, the difficulty basis with
+`publishedByExamAuthority: false`, every distinct source record with the record's own
+`source`/`quality`/`answers`, and one row per item with `sourceQuestionId` and `sourceRecordId`.
+
+**The part that made it end-to-end rather than a preview.** Under the provenance the screen
+appends the *existing* practice region — same timer, same scoring, same review, same JSON export
+— driven by `createExamPracticeSession` on the composed items. That needed one narrow change:
+`renderExamPractice`, `bindExamPractice` and `refreshExamPracticeRegion` take an optional
+`keysOverride`. A mock's items come from several papers, so there is no single transcript to
+re-derive keys from, and the mock record deliberately carries `markdown: ''` rather than a
+frankenstein of five papers' text. The composed keys are passed in instead. The paper path never
+passes the override and derives keys exactly as it did before; a test pins the observable
+difference (the setup panel shows the composed denominator, not `0/n`, which is what re-deriving
+from empty markdown would paint).
+
+**Two smaller defects the wiring exposed.** The practice region's "Restart" reopens the paper it
+belongs to through `openExamDetail(record.id)`; for a mock that id names no archive record, so
+`findExam` returned null and the button silently did nothing. It now routes `mock:`-prefixed ids
+back to `exam-mock`. And the controller's error state was named `mockError`, which the module
+graph validator resolved to `mock-composition.js`'s export of the same name (the local is
+function-scoped, so the validator saw no local declaration) — it is `mockComposeError` now.
+
+**The register grew by two, honestly.** The screen adds two `innerHTML` sites (a fixed loading
+literal, and an assignment whose right-hand side is a call rather than a template). The register
+is index-matched, so both were appended at the end of the inventory with their own anchors and
+`static:` reasons; `verificationSummary` was recomputed from the rows (35 sites, 15 runtime,
+20 static-reasoned, 0 static-not-runtime) rather than typed, `otherSinks[0].anchor` follows the
+changed `refreshExamPracticeRegion` line, and `sec01_interpolations.mjs --check` is green. The
+slot counts did not move — 339 slots, 265 proved, 74 unproven, 0 unexplained, `EXCEPTIONS` 44 —
+because neither new site interpolates anything itself.
+
+**Evidence.** `tests/exam-mock-screen.test.mjs` **11/11**; full node list **1463 pass, 5 skipped,
+0 fail of 1468 declared**; Python **585 OK**; archive **5/5**; mutation **34/34**; SEC-01
+suites **74/74**; `sec01_invariants` exit 0; `sec01_interpolations --check` ok; module graph
+**67 modules / 736 top-level names / 0 cycles**; `readiness_counts --check` ok (regenerated
+under the parity rule, with `exam-mock-screen.test.mjs (11)` now in the ci.yml static list);
+`evidence_manifest --check` **0 failures / 0 unbound**; `shard_browser_suite --check` OK (3253);
+`index.html` **14,127,562 bytes**, sha256 `434c677181599486a475868854a462ed27cdb1aa51077d6aedf64b713bfe7877`.
+
+**Not claimed.** C4 still ships one profile; C6's *screen* row is separate; Phase C exit still
+needs EX-09 and the EX-05/EX-07 rights tiers; no browser suite ran in this session, so the
+browser evidence still comes from CI. Nothing here claims a Phase C exit, a rights clearance or
+a device acceptance.
