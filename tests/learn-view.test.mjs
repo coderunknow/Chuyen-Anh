@@ -474,6 +474,25 @@ test('a finished session shows its totals, accuracy and experience', () => {
   assert.match(text, /Bỏ trống/);
 });
 
+// A session that earned nothing reports `+0` against the unchanged total, and
+// that is a correct report: `calculateXp` pays only for first-pass correct
+// records and for history entries with `correct > 0`, so an all-wrong session
+// earns nothing by design (pinned in tests/static-app.test.js). The browser
+// suite's beta6 block parses exactly these two strings, and it failed in CI --
+// chromium shard 3 at 24fc12f, firefox shard 3 at 6cba07c -- when quick10 was
+// answered wrongly throughout, because the assertion demanded a positive gain.
+// This pins the rendered shape those assertions read, so a change that stopped
+// showing a zero gain honestly would fail here rather than in a browser shard.
+test('a session that earned nothing reports +0 against the unchanged total', () => {
+  const h = harness();
+  h.state.sessionSummary = summary({ correct: 0, wrong: 10, accuracy: 0, xpGained: 0, xpTotal: 10800 });
+  h.view.renderSummary(h.container);
+  const text = h.container.text();
+  assert.match(text, /\+0(?!\d)/, 'the gain a session did not earn is shown as zero, not hidden');
+  assert.match(text, /Tổng 10800 XP/, 'the total is the unchanged profile total');
+  assert.doesNotMatch(text, /\+10800/, 'the lifetime total is never presented as this session\u2019s gain');
+});
+
 test('an expired session says so and counts the unanswered cards as empty, not wrong', () => {
   const h = harness();
   h.state.sessionSummary = summary({ expired: true, unanswered: 2, wrong: 0 });

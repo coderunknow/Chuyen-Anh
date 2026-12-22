@@ -6138,3 +6138,70 @@ what got written.
 
 **Unchanged and explicitly not claimed:** no device reading (DP-04), no `adb`, no Firefox/WebKit
 startup trace, no dominant-phase claim, no performance improvement.
+
+
+---
+
+## 2026-12-22 — Type: DEFECT (the XP assertion asserted a guarantee the product does not make)
+
+**What failed, twice, on two engines.** `browser-learning.cjs`'s beta6 block seeds a profile at
+10,800 XP, runs a `quick10` session through `answerEverything()` and asserts that the summary's gain
+is session-sized: `xpGainedShown > 0 && xpGainedShown < 500`. It failed as **`the reported gain is
+session-sized, got 0`** on chromium shard 3 at `24fc12f` and again on firefox shard 3 at `6cba07c`.
+Every other shard was green on both runs, and the shard passed locally in between — which is the
+signature of a premise that is sometimes false, not of a flaky browser.
+
+**Root cause, established by control rather than by reading.** `calculateXp`
+(`src/app/domain/timer-and-progress.js`) pays `correctFirstPass` for every `correctCount` on a
+progress record and `completedSession` once per history entry with `correct > 0`. `answerEverything`
+clicks the **first enabled option**, so a session can be answered wrongly throughout — and an
+all-wrong session then earns nothing, by design ("an all-wrong session — what spam produces — pays
+nothing"). `xpGained = max(0, xpNow - sessionXpStart)` is therefore legitimately `0`, and the
+summary prints `+0 / Tông 10800`.
+
+Confirmed with a standalone probe rather than argued:
+
+- **Negative control** (`MODE=wrong`, every turn answered incorrectly): 10 words, **0 Đúng /
+  10 Sai**, summary **`+125` is absent**, reported **`xpGainedShown 0`, `xpTotalShown 10800`** —
+  exactly the CI failure text.
+- **Positive control** (`MODE=right`, every turn answered correctly): **10 Đúng / 0 Sai**,
+  summary **`+125`** (10 × 10 + 25), and after returning to the picker the dashboard metric reads
+  **10925** = 10800 + 125.
+
+Both controls also established that the picker's **last** `.hero-metric strong` is the XP figure the
+app recomputes from the persisted records with its own `calculateXp` — which is what the fix uses.
+
+**The fix, and why it is not a weakening.** Three lines were changed in place; **no line was added
+or removed**, because `scripts/shard_browser_suite.mjs`'s `LAYOUT` pins hard-coded line numbers for
+`main()`, every shard boundary, the phase report, the page-errors assertion and the catch block, and
+`tests/shard-browser-suite.test.mjs` enforces them.
+
+1. `xpGainedShown > 0` → `xpGainedShown >= 0 && xpGainedShown < 500`. The lower bound asserted a
+   guarantee the product does not make; the upper bound and the new non-negative bound still catch a
+   negative or absurd gain.
+2. The **vacuous** `assert.equal(… .first().innerText() !== null, true)` → an equality: the
+   picker's recomputed XP total must equal the total the summary printed. That is the real
+   non-vacuity check and it is **stronger** than what it replaced — a stale, stale-cache or
+   invented total cannot satisfy it, while a truthful `+0` can. Together with the unchanged
+   `xpTotalShown - xpBeforeQuick === xpGainedShown`, an accruing session still forces
+   `xpGainedShown > 0` automatically, so no coverage of the earning path was lost.
+3. The comment above the block now records the root cause and both control results, so the next
+   reader does not re-derive it.
+
+**Regression pin.** `tests/learn-view.test.mjs` gained *a session that earned nothing reports +0
+against the unchanged total* (53 → 54 tests), pinning the rendered shape the browser assertions
+parse. Note `→` in the harness's `text()` output the summary is concatenated
+(`+0Tông 10800 XP`), so the pattern is `/+0(?!\d)/`, not `/+0\b/` — the first
+attempt failed on exactly that and was corrected rather than loosened.
+
+**Everything that had to be re-derived after touching a test file:** the full node suite
+(**1467 pass / 5 skipped / 0 fail of 1472 declared**), `readiness_counts.py --write` then `--check`
+(`learn-view` 53 → 54, checklist and changelog regenerated, never hand-edited), the mutation
+matrix (the manifest binds the whole `tests/` tree as an input to
+`mutation-critical-paths-after.json`, so it was re-run: **34/34 killed, 0 survived, 0
+inconclusive**) and then `evidence_manifest.py --write` → `--check` (**0 failures, 0 unbound**).
+Shard 3 was re-run on the fixed file and passed.
+
+**Not claimed.** This is a test-correctness fix. It does not change XP rules, the summary's
+behaviour, or any product assertion; the all-wrong-pays-nothing rule is unchanged and still pinned
+in `tests/static-app.test.js`.

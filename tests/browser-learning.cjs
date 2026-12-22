@@ -2092,7 +2092,7 @@ async function main() {
       'the study view becomes the active view');
     await page.locator('#exit-session').click();
 
-    // The summary's "XP earned" must equal the increase in the total XP.
+    // The summary's "XP earned" must equal the increase in the total XP, the gain must be bounded to what one 10-word session can earn, and the total the summary prints must equal the total the picker recomputes from the same persisted records with the app's own calculateXp -- that last pairing is the non-vacuity check, because a stale or invented total cannot satisfy it. A `xpGainedShown > 0` guard used to sit where the bound does now, and it asserted something the product deliberately does not guarantee: answerEverything clicks the first enabled option, so quick10 can be answered wrongly throughout, and an all-wrong session pays nothing (calculateXp only counts first-pass correct records and history entries with correct > 0; pinned in tests/static-app.test.js). That is a correct report, not a defect -- but it failed CI twice as `the reported gain is session-sized, got 0`, on chromium shard 3 at 24fc12f and firefox shard 3 at 6cba07c. Negative control: answering every turn wrong renders exactly `+0` against the unchanged 10800 total; positive control: answering every turn right renders `+125` and the picker then shows 10925.
     await page.evaluate(() => {
       const progress = {};
       for (let index = 1; index <= 120; index += 1) {
@@ -2117,10 +2117,10 @@ async function main() {
     const xpTotalShown = Number((quickSummary.match(/Tổng (\d+) XP/) || [])[1]);
     assert.equal(xpTotalShown - xpBeforeQuick, xpGainedShown,
       `a classic session reports only its own XP (shown +${xpGainedShown} of ${xpTotalShown}, baseline ${xpBeforeQuick})`);
-    assert.ok(xpGainedShown > 0 && xpGainedShown < 500, `the reported gain is session-sized, got ${xpGainedShown}`);
+    assert.ok(xpGainedShown >= 0 && xpGainedShown < 500, `the reported gain is session-sized and never negative, got ${xpGainedShown}`);
     await page.locator('#again').click();
     assert.equal(await page.locator('.flashcard').count(), 0, 'Học tiếp returns to the session picker');
-    assert.equal(await page.locator('.hero-metric strong').first().innerText() !== null, true);
+    assert.equal(Number((await page.locator('.hero-metric strong').last().innerText()).replace(/\D/g, '')), xpTotalShown, 'the picker recomputes from the persisted records the same XP total the summary reported');
 
     // A typed answer is not thrown away by the star or flag button.
     await page.evaluate(() => {
