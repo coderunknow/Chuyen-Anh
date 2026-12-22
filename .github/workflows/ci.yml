@@ -206,6 +206,11 @@ jobs:
           python scripts/validate_phrases.py
           python scripts/embed_phrases.py --check
           node scripts/exams/build_answer_keys.mjs --check
+          # C6: the catalogue's skill / question-type axes are computed here and bound to the
+          # transcriptions by contentSha256; embed_archive --check then fails if index.html was
+          # built without them. Without this line a stale index would ship silently mis-filing
+          # every paper under the wrong filter axis.
+          node scripts/exams/build_content_index.mjs --check
           node scripts/exams/verify_curated_keys.mjs
           node scripts/exams/audit_rendering.mjs --check
           node scripts/exams/classify_anomalies.mjs --check

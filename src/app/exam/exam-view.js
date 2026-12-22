@@ -4,7 +4,7 @@
 // arguments of createExamController: storage, the language, toast, navigate and
 // redraw. Extracted from the createApp closure without behaviour change.
 import { escapeHtml } from '../core/state-and-storage.js';
-import { examEssayRubricSpec, examIsEssayItem, extractExamTranscript, parseExamQuestions, renderExamMarkdown } from './answer-keys.js';
+import { EXAM_CONTENT_SKILLS, EXAM_RESPONSE_TYPES, examEssayRubricSpec, examIsEssayItem, extractExamTranscript, parseExamQuestions, renderExamMarkdown } from './answer-keys.js';
 import { filterExamArchive, loadExamArchive, loadExamCatalogue, sortExamArchive } from './archive.js';
 import { loadExamHistory, saveExamHistory } from './attempts.js';
 import { EXAM_DURATION_MAX_MINUTES, EXAM_DURATION_MIN_MINUTES, EXAM_TIMER_MODES, createClockRegistry, examAuthenticMinutes, examClockSeconds, examClockState, examSectionBudgets, examSectionState, pauseExamClock, resumeExamClock } from './exam-clock.js';
@@ -128,6 +128,36 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       : 'Có nội dung đáp án trong nguồn/bản chép · chưa xác minh';
   }
 
+  // C6 — the two filter axes the catalogue now carries. Every value is one the profile
+  // vocabulary declares (`EXAM_CONTENT_SKILLS` / `EXAM_RESPONSE_TYPES` plus `unknown`), and a
+  // paper the parser could not index answers `unknown`, so a named filter never silently
+  // includes a paper nobody classified — and never excludes one by guessing either.
+  const EXAM_SKILL_LABELS = {
+    listening: ['Nghe', 'Listening'],
+    phonetics: ['Âm & phiên âm', 'Phonetics'],
+    lexico: ['Từ vựng – ngữ pháp', 'Lexis & grammar'],
+    reading: ['Đọc hiểu', 'Reading'],
+    writing: ['Viết', 'Writing'],
+    speaking: ['Nói', 'Speaking'],
+    unknown: ['Chưa phân loại', 'Unknown'],
+  };
+  const EXAM_TYPE_LABELS = {
+    choice: ['Một đáp án', 'Single choice'],
+    multiple: ['Nhiều đáp án', 'Multiple choice'],
+    'true-false': ['Đúng – sai', 'True–false'],
+    text: ['Trả lời ngắn', 'Short answer'],
+    essay: ['Tự luận', 'Essay'],
+    unknown: ['Chưa phân loại', 'Unknown'],
+  };
+  function examSkillLabel(value, english) {
+    const pair = EXAM_SKILL_LABELS[value];
+    return pair ? (english ? pair[1] : pair[0]) : value;
+  }
+  function examTypeLabel(value, english) {
+    const pair = EXAM_TYPE_LABELS[value];
+    return pair ? (english ? pair[1] : pair[0]) : value;
+  }
+
   async function renderExams(container) {
     container.innerHTML = '<div class="loading" role="status" aria-live="polite"><p>Đang mở kho đề offline…</p></div>';
     let records;
@@ -163,6 +193,8 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
         <label class="exam-filter"><span>Tỉnh/thành</span><select class="select" id="exam-province"><option value="all">Tất cả địa phương</option>${provinces.map(province => `<option value="${escapeHtml(province)}">${escapeHtml(province)}</option>`).join('')}</select></label>
         <label class="exam-filter"><span>Dạng nguồn</span><select class="select" id="exam-format"><option value="all">Tất cả dạng nguồn</option><option value="needs-review">HTML/OCR cần soát</option><option value="pdf">Có PDF-text</option><option value="docx">Có DOCX</option></select></label>
         <label class="exam-filter"><span>Đơn vị</span><select class="select" id="exam-unit"><option value="all">Tất cả đơn vị</option><option value="department">Sở GD&amp;ĐT</option><option value="school">Trường/kỳ thi riêng</option></select></label>
+        <label class="exam-filter"><span>${isEnglish() ? 'Skill' : 'Kỹ năng'}</span><select class="select" id="exam-skill"><option value="all">${isEnglish() ? 'All skills' : 'Tất cả kỹ năng'}</option>${EXAM_CONTENT_SKILLS.map(skill => `<option value="${escapeHtml(skill)}">${escapeHtml(examSkillLabel(skill, isEnglish()))}</option>`).join('')}</select></label>
+        <label class="exam-filter"><span>${isEnglish() ? 'Question type' : 'Dạng câu hỏi'}</span><select class="select" id="exam-question-type"><option value="all">${isEnglish() ? 'All question types' : 'Tất cả dạng câu hỏi'}</option>${EXAM_RESPONSE_TYPES.concat(['unknown']).map(kind => `<option value="${escapeHtml(kind)}">${escapeHtml(examTypeLabel(kind, isEnglish()))}</option>`).join('')}</select></label>
       </div></section>
       <p class="exam-results-count" id="exam-results-count" role="status" aria-live="polite"></p>
       <div class="exam-list" id="exam-list"></div>
@@ -173,13 +205,19 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     const province = container.querySelector('#exam-province');
     const format = container.querySelector('#exam-format');
     const unit = container.querySelector('#exam-unit');
+    const skill = container.querySelector('#exam-skill');
+    const questionType = container.querySelector('#exam-question-type');
     const count = container.querySelector('#exam-results-count');
     const list = container.querySelector('#exam-list');
     const pagination = container.querySelector('#exam-pagination');
     let page = 1;
     const pageSize = 24;
     const draw = () => {
-      const matches = filterExamArchive(records, { query: search.value, year: year.value, province: province.value, format: format.value, unit: unit.value });
+      const matches = filterExamArchive(records, {
+        query: search.value, year: year.value, province: province.value,
+        format: format.value, unit: unit.value,
+        skill: skill.value, questionType: questionType.value,
+      });
       const pages = Math.max(1, Math.ceil(matches.length / pageSize));
       page = Math.min(page, pages);
       const visible = matches.slice((page - 1) * pageSize, page * pageSize);
@@ -193,7 +231,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       pagination.querySelectorAll('[data-exam-page]').forEach(button => button.addEventListener('click', () => { page = Number(button.dataset.examPage); draw(); container.querySelector('.exam-filter-panel').scrollIntoView({ block: 'start' }); }));
     };
     search.addEventListener('input', () => { page = 1; draw(); });
-    [year, province, format, unit].forEach(select => select.addEventListener('change', () => { page = 1; draw(); }));
+    [year, province, format, unit, skill, questionType].forEach(select => select.addEventListener('change', () => { page = 1; draw(); }));
     container.querySelector('#exam-mock-open')?.addEventListener('click', () => navigate('exam-mock'));
     draw();
   }

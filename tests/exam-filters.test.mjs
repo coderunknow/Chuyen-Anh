@@ -178,3 +178,145 @@ test('the derived skill of a section is the parser skill, so the two cannot disa
   assert.deepEqual(deriveExamContentIndex([{ section: 'LISTENING PART 1', responseType: 'choice' }]).skills,
     [examMajorSkill('LISTENING PART 1')]);
 });
+
+
+// ---------------------------------------------------------------- C6 screen
+//
+// The domain layer above is only half of C6: the roadmap's own status said "filters: domain layer
+// DONE, screens NOT BUILT", because the exam list rendered year and format only and the catalogue
+// carried no skill or question-type axis to render them from. These three tests close that gap:
+// the shipped catalogue must carry both axes (or the screen would have to load the 10.8 MB archive
+// to draw a menu), the embedded index must agree with it, and the screen must actually offer and
+// apply them.
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const catalogueRaw = html.match(/<script id="exam-catalogue" type="application\/json">([\s\S]*?)<\/script>/)[1];
+const catalogue = JSON.parse(catalogueRaw);
+const indexFile = JSON.parse(readFileSync(new URL('../data/exam-content-index.json', import.meta.url), 'utf8'));
+
+test('the shipped catalogue carries both filter axes, so the list never loads the full archive', () => {
+  assert.equal(catalogue.length, 106, 'the catalogue is the whole archive');
+  for (const entry of catalogue) {
+    assert.ok(Array.isArray(entry.skills) && entry.skills.length > 0, `${entry.id} has skills`);
+    assert.ok(Array.isArray(entry.questionTypes) && entry.questionTypes.length > 0, `${entry.id} has questionTypes`);
+    for (const skill of entry.skills) assert.ok(EXAM_CONTENT_SKILLS.includes(skill),
+      `${entry.id} carries undeclared skill ${skill}`);
+    for (const type of entry.questionTypes) assert.ok(EXAM_RESPONSE_TYPES.concat(['unknown']).includes(type),
+      `${entry.id} carries undeclared question type ${type}`);
+    assert.ok(!('markdown' in entry) && !('answerKey' in entry),
+      'the catalogue stays on the light tier; the axes must not have dragged the transcript along');
+  }
+  // A filter offered by the screen must actually select something, on the tier the screen uses.
+  for (const skill of EXAM_CONTENT_SKILLS) {
+    const list = filterExamArchive(catalogue, { skill });
+    if (skill === 'speaking') continue; // no paper in this archive carries it
+    assert.ok(list.length > 0, `the catalogue answers ${skill} with nothing`);
+    for (const entry of list) assert.ok(entry.skills.includes(skill), `${entry.id} returned by ${skill} without carrying it`);
+  }
+});
+
+test('the embedded index file and the shipped catalogue cannot disagree', () => {
+  assert.equal(indexFile.schemaVersion, 1);
+  assert.equal(indexFile.records.length, catalogue.length);
+  const byId = new Map(catalogue.map(entry => [entry.id, entry]));
+  for (const entry of indexFile.records) {
+    const shipped = byId.get(entry.id);
+    assert.ok(shipped, `${entry.id} is in the index but not the catalogue`);
+    assert.deepEqual(shipped.skills, entry.skills, `${entry.id} skills differ between index and catalogue`);
+    assert.deepEqual(shipped.questionTypes, entry.questionTypes, `${entry.id} question types differ`);
+  }
+  // The index is bound to the transcription it was computed from, so a stale index is a build
+  // failure rather than a paper filed under the wrong axis.
+  const full = JSON.parse(html.match(/<script id="exam-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(typeof full, 'object');
+  for (const entry of indexFile.records) assert.match(entry.contentSha256, /^[a-f0-9]{64}$/);
+});
+
+test('the exam list screen offers both axes and filters with them', async () => {
+  const appSource = html.match(/<script type="module" id="app-script">([\s\S]*?)<\/script>/)[1];
+  const blockText = id => html.match(new RegExp(`<script id="${id}" type="application\/json">([\\s\\S]*?)</script>`))?.[1];
+  // The loaders read the document when nothing is passed, and they read it at call time rather
+  // than at import time — so the shim has to stay installed for the whole test, not just for the
+  // import. Restoring it after the import made `ensureExamCatalogue()` throw and the screen render
+  // its failure panel, which is why the first version of this test could not find the skill axis.
+  globalThis.document = {
+    getElementById: id => {
+      const text = blockText(id);
+      return text == null ? null : { textContent: text };
+    },
+  };
+  const app = await import(`data:text/javascript;base64,${Buffer.from(appSource, 'utf8').toString('base64')}`);
+
+  const makeContainer = () => {
+    const writes = [];
+    const events = [];
+    const children = new Map();
+    const child = selector => {
+      if (!children.has(selector)) children.set(selector, makeContainer());
+      return children.get(selector);
+    };
+    return {
+      writes, events, children, dataset: {},
+      value: 'all',
+      scrollIntoView() {},
+      get innerHTML() { return writes[writes.length - 1] ?? ''; },
+      set innerHTML(value) { writes.push(String(value)); },
+      get textContent() { return this._text ?? ''; },
+      set textContent(value) { this._text = String(value); },
+      isConnected: true,
+      addEventListener: (type, fn) => events.push({ type, fn }),
+      querySelector: selector => {
+        const node = child(selector);
+        if (selector === '#exam-search') node.value = '';
+        return node;
+      },
+      querySelectorAll: selector => [child(selector), child(`${selector}:2`)],
+    };
+  };
+
+  const controller = app.createExamController({
+    storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    isEnglish: () => false,
+    isView: () => true,
+    toast: () => {},
+    navigate: () => {},
+    redraw: () => {},
+  });
+  const container = makeContainer();
+  await controller.renderList(container);
+
+  const markup = container.innerHTML;
+  assert.ok(markup.includes('id="exam-skill"'), 'the skill axis is on the screen');
+  assert.ok(markup.includes('id="exam-question-type"'), 'the question-type axis is on the screen');
+  for (const skill of EXAM_CONTENT_SKILLS) {
+    assert.ok(markup.includes(`value="${skill}"`), `the screen offers ${skill}`);
+  }
+
+  const shownCount = () => Number((container.querySelector('#exam-results-count').textContent.match(/^\d+/) || ['0'])[0]);
+  const all = shownCount();
+  assert.equal(all, 106, 'with every axis at "all" the whole archive is listed');
+
+  const fire = (selector, value) => {
+    const node = container.querySelector(selector);
+    node.value = value;
+    const change = node.events.find(event => event.type === 'change');
+    assert.ok(change, `${selector} bound a change handler`);
+    change.fn();
+  };
+
+  fire('#exam-skill', 'listening');
+  const listening = shownCount();
+  assert.equal(listening, filterExamArchive(catalogue, { skill: 'listening' }).length,
+    'the screen reports exactly what the filter returns');
+  assert.ok(listening > 0 && listening < all, `the skill axis narrows the list (${listening} of ${all})`);
+
+  fire('#exam-question-type', 'essay');
+  const essayListening = shownCount();
+  assert.equal(essayListening, filterExamArchive(catalogue, { skill: 'listening', questionType: 'essay' }).length);
+  assert.ok(essayListening <= listening, 'the two axes combine, they do not override each other');
+
+  // Positive control: both axes back at "all" restores the original list, so nothing was mutated.
+  fire('#exam-skill', 'all');
+  fire('#exam-question-type', 'all');
+  assert.equal(shownCount(), all, 'clearing both axes restores the full list');
+});

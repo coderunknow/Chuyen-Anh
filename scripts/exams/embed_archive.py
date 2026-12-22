@@ -119,6 +119,37 @@ def build_payload():
             raise ValueError(f'Answer-key manifest has unusable scored counts for {record["id"]}')
         record['questionCount'] = question_count
         record['scoredCount'] = scored_count
+
+    # C6: the catalogue tier carries no markdown, so the skill and question-type axes the exam
+    # list filters on have to arrive with the record rather than be derived when the dropdown is
+    # opened (which would mean loading the whole 10.8 MB archive to draw a menu). The index is
+    # produced by `node scripts/exams/build_content_index.mjs` from the same transcription bodies,
+    # and it is bound to them by `contentSha256` exactly like the answer-key manifest: a stale
+    # index would silently file every paper under the wrong axis, so it fails here instead.
+    index_path = ROOT / 'data/exam-content-index.json'
+    if not index_path.exists():
+        raise ValueError('Missing data/exam-content-index.json; run node scripts/exams/build_content_index.mjs')
+    content_index = json.loads(index_path.read_text(encoding='utf-8'))
+    if content_index.get('schemaVersion') != 1:
+        raise ValueError('Unsupported exam content-index schema')
+    index_records = {record['id']: record for record in content_index.get('records', [])}
+    if len(index_records) != len(content_index.get('records', [])) \
+            or set(index_records) != {record['id'] for record in payload}:
+        raise ValueError('Content index must contain exactly the selected exam records once')
+    known_skills = {'listening', 'phonetics', 'lexico', 'reading', 'writing', 'speaking', 'unknown'}
+    known_types = {'choice', 'multiple', 'true-false', 'text', 'essay', 'unknown'}
+    for record in payload:
+        entry = index_records[record['id']]
+        if entry.get('contentSha256') != record['contentSha256']:
+            raise ValueError(f'Content index is stale for {record["id"]}')
+        skills = entry.get('skills')
+        question_types = entry.get('questionTypes')
+        if not isinstance(skills, list) or not skills or not set(skills) <= known_skills \
+                or not isinstance(question_types, list) or not question_types \
+                or not set(question_types) <= known_types:
+            raise ValueError(f'Content index has unusable axes for {record["id"]}')
+        record['skills'] = list(skills)
+        record['questionTypes'] = list(question_types)
     return payload
 
 
