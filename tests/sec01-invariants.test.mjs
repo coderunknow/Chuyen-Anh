@@ -586,3 +586,66 @@ test('SEC-01 AC4: an unsupported or ambiguous resolution fails closed', () => {
   assert.doesNotMatch(inB.why, /declared both/,
     'a sibling const must not make an unrelated parameter ambiguous');
 });
+
+
+test('SEC-01 invariants negative control: a helper that builds text from raw input is not trusted', () => {
+  // The first fix only refused a bare `return raw`. A computed return was skipped on the theory
+  // that the template evidence had judged it — but a body with no backtick has no template
+  // evidence at all, so `return '<div>' + raw + '</div>'` reached `trusted` with `raw` never
+  // examined. Every value the return hands back has to prove before the helper may be trusted.
+  const ctx = probe('helper-concat', "function render(raw) { return '<div>' + raw + '</div>'; }\n");
+  const verdict = inv.classify('render(payload)', ctx);
+  assert.equal(verdict.kind, 'unproven',
+    `a helper that splices its input into text must not be trusted, got ${verdict.kind}: ${verdict.why}`);
+  assert.match(verdict.why, /unproved name raw|unproved value/, verdict.why);
+
+  // A helper that assembles a number from arithmetic it cannot evaluate is NOT the same claim:
+  // `return total + sessions * RULE` hands back a number, not text, and refusing it would report a
+  // proof the classifier does not have about arithmetic it does not model. The rule is scoped to
+  // text-building returns so the register does not have to freeze arithmetic it cannot read.
+  const numeric = probe('helper-arithmetic',
+    'function score(total, sessions) { return total + sessions * 25; }\n');
+  assert.notEqual(inv.classify('score(a, b)', numeric).kind, 'unproven',
+    'an arithmetic return is not a text-building return and must not be refused by this rule');
+});
+
+test('SEC-01 invariants negative control: a wrapper that discards the escaped result is not the escaper', () => {
+  // `escaperIsCanonical` accepted a local wrapper on the strength of `escapeHtml(` appearing in
+  // its body. The wrapper below contains the call, throws the result away and returns the raw
+  // input, so presence is not forwarding: every value the wrapper returns has to BE the escaped
+  // result.
+  const ctx = probe('escaper-wrapper',
+    'function esc(raw) { escapeHtml(raw); return raw; }\n');
+  const verdict = inv.classify('esc(userInput)', ctx);
+  assert.equal(verdict.kind, 'unproven',
+    `a wrapper that returns raw input must not be the escaper, got ${verdict.kind}: ${verdict.why}`);
+  assert.match(verdict.why, /does not resolve to the canonical escaper/, verdict.why);
+
+  // Positive control: a wrapper that returns what the escaper returned still counts.
+  const forwarding = probe('escaper-wrapper-ok',
+    'function esc(raw) { return escapeHtml(raw); }\n');
+  assert.equal(inv.classify('esc(userInput)', forwarding).kind, 'escaped',
+    'a wrapper whose return IS the escaped result must still be accepted');
+});
+
+test('SEC-01 invariants negative control: a bare parameter owns no shape for its fields', () => {
+  // `localBindings()` records function parameters, so `rootOwned` used to be true for
+  // `function render(payload)` purely because `payload` appeared in the signature — and
+  // `payload.count` was typed a number even though the object may legally hold
+  // `count: '<img src=x onerror=alert(1)>'`.
+  const bare = probe('param-shape',
+    'function render(payload) { return `<div>${payload.count}</div>`; }\n');
+  const verdict = inv.classify('payload.count', bare);
+  assert.equal(verdict.kind, 'unproven',
+    `a count on a bare parameter must fail closed, got ${verdict.kind}: ${verdict.why}`);
+  assert.match(verdict.why, /parameter with no proved shape/, verdict.why);
+
+  // Positive control: an object-destructured dependency (`createLearnView({ state, data })`) is a
+  // different claim — the caller has named the properties it supplies — so the app's own injected
+  // state keeps the numeric verdict it has always had, and the register does not have to freeze
+  // every field of every view.
+  const structured = probe('param-shape-object',
+    'function createView({ state }) { return `<div>${state.streak.current}</div>`; }\n');
+  assert.equal(inv.classify('state.streak.current', structured).kind, 'number',
+    'a field of an object-destructured dependency must keep its numeric verdict');
+});

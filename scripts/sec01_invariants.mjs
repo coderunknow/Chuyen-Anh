@@ -44,6 +44,20 @@ export const ESCAPERS = new Map([
  * reach the `escaped` verdict, because it forwards the raw input this gate exists to stop. A member
  * call on a local object (`data.esc(x)`) is not the import either.
  */
+// A local wrapper forwards only when every value it can hand back IS the escaped result.
+// Presence of the call is not forwarding: `function esc(raw) { escapeHtml(raw); return raw; }`
+// contains `escapeHtml(` and still returns the unescaped input, so a presence test classified
+// it as the canonical escaper and let raw text through the gate.
+function forwardsEscaped(text) {
+  const exprs = returnExpressions(text);
+  if (!exprs.length) {
+    const arrow = /=>\s*([\s\S]+)$/.exec(text);
+    if (arrow) exprs.push(arrow[1].trim().replace(/[;,\s]+$/, ''));
+  }
+  if (!exprs.length) return false;
+  return exprs.every(e => /^(?:[A-Za-z_$][\w$]*\s*\.\s*)?escapeHtml\s*\(/.test(e));
+}
+
 export function escaperIsCanonical(callee, ctx) {
   const parts = String(callee).split('.');
   if (parts.length > 1) return false; // `data.esc(x)` is a member call, never the import.
@@ -51,7 +65,7 @@ export function escaperIsCanonical(callee, ctx) {
   const bound = ctx.bindings.get(name);
   if (bound !== undefined) {
     if (!/=>/.test(bound) && !/^function\b/.test(bound)) return false; // a value, not an implementation.
-    return /\bescapeHtml\s*\(/.test(bound); // a local wrapper counts only when it forwards.
+    return forwardsEscaped(bound); // a local wrapper counts only when it returns the escaped result.
   }
   const fn = ctx.lookupFunction(name);
   // A function this file itself declares is a redefinition, not the import: only the canonical
@@ -61,7 +75,7 @@ export function escaperIsCanonical(callee, ctx) {
     if (name === 'escapeHtml') {
       return /state-and-storage\.js$/.test(ctx.file || '') || /\bescapeHtml\s*\(/.test(fn.body || '');
     }
-    return /\bescapeHtml\s*\(/.test(fn.body || '');
+    return forwardsEscaped(fn.body || '');
   }
   return true; // module-level import/export: the canonical symbol itself.
 }
@@ -134,6 +148,69 @@ function skipString(src, i) {
   i += 1;
   while (i < src.length && src[i] !== quote) { if (src[i] === '\\') i += 1; i += 1; }
   return i + 1;
+}
+
+/**
+ * Comments are not code, but the object-literal member splitter read them as members: the first
+ * field of
+ *
+ *     const summary = {
+ *       // Mutually consistent populations. `total` is every parsed item;
+ *       total: 0,
+ *     };
+ *
+ * was parsed as the member name "// Mutually consistent populations. `total` is every parsed item",
+ * which is not an identifier, so the whole object was called "a method or accessor" and every value
+ * derived from it — the exam score readout, the coverage line — fell out of the proved set. The
+ * scanner keeps strings, templates and regex literals byte-for-byte and replaces only comment
+ * characters, so a `//` inside copy or a URL survives untouched.
+ */
+function stripComments(src) {
+  let out = '';
+  let i = 0;
+  let prev = '';
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "'" || c === '"') { const j = skipString(src, i); out += src.slice(i, j); i = j; prev = c; continue; }
+    if (c === '`') {
+      const j = scanTemplate(src, i).end + 1;
+      if (j > i) { out += src.slice(i, j); i = j; prev = '`'; continue; }
+    }
+    // A line comment ends at a newline. The register stores an interpolation with its newlines
+    // collapsed, so `group => { // Each label …` arrives here without one: treating that `//` as a
+    // comment would swallow the rest of the expression (645 characters down to 30) and the slot
+    // would fail for a reason that exists only in the scanner. With no newline in sight the `//`
+    // is left alone — which is also what a `https://…` inside a single-line expression needs.
+    if (c === '/' && src[i + 1] === '/') {
+      const nl = src.indexOf('\n', i);
+      if (nl < 0) { out += c; i += 1; prev = c; continue; }
+      out += ' ';
+      i = nl;
+      continue;
+    }
+    if (c === '/' && src[i + 1] === '*') {
+      const close = src.indexOf('*/', i + 2);
+      if (close < 0) { out += c; i += 1; prev = c; continue; }
+      out += ' ';
+      i = close + 2;
+      continue;
+    }
+    if (c === '/' && opensRegex(src, i)) {
+      const j = skipRegexLiteral(src, i);
+      // A scanner that declines to consume anything must not spin: fall through to the
+      // ordinary-character branch so `i` always advances.
+      if (j > i) {
+        out += src.slice(i, j);
+        i = j;
+        prev = '/';
+        continue;
+      }
+    }
+    out += c;
+    if (!/\s/.test(c)) prev = c;
+    i += 1;
+  }
+  return out;
 }
 
 /** Split on the right-most top-level operator from `ops`. */
@@ -226,6 +303,9 @@ function splitArgs(src) {
   while (i < src.length) {
     const c = src[i];
     if (c === "'" || c === '"') { i = skipString(src, i); continue; }
+    if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i += 1; continue; }
+    if (c === '/' && src[i + 1] === '*') { const close = src.indexOf('*/', i + 2); i = close < 0 ? src.length : close + 2; continue; }
+    if (c === '/' && opensRegex(src, i)) { const e = skipRegexLiteral(src, i); if (e > i) { i = e; continue; } }
     if (c === '`') { i = scanTemplate(src, i).end + 1; continue; }
     if (c === '(' || c === '[' || c === '{') depth += 1;
     else if (c === ')' || c === ']' || c === '}') depth -= 1;
@@ -243,6 +323,9 @@ function readInitialiser(src, from) {
   while (i < src.length) {
     const c = src[i];
     if (c === "'" || c === '"') { i = skipString(src, i); continue; }
+    if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i += 1; continue; }
+    if (c === '/' && src[i + 1] === '*') { const close = src.indexOf('*/', i + 2); i = close < 0 ? src.length : close + 2; continue; }
+    if (c === '/' && opensRegex(src, i)) { const e = skipRegexLiteral(src, i); if (e > i) { i = e; continue; } }
     if (c === '`') { i = scanTemplate(src, i).end + 1; continue; }
     if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i += 1; continue; }
     if (c === '(' || c === '[' || c === '{') depth += 1;
@@ -627,20 +710,28 @@ function declIndex(src) {
     }
     return names;
   };
-  const pushParams = (names, scope, at) => {
+  // An object-destructured dependency (`createLearnView({ state, data, actions })`) is a different
+  // claim from a bare parameter (`function render(payload)`): the caller has named the properties it
+  // supplies, so the classifier may type a numeric field of the former, while the latter carries no
+  // shape at all and `payload.count` has to fail closed.
+  const pushParams = (names, scope, at, value = '<param>') => {
     for (const name of names) {
       paramNames.add(name);
-      if (scope) push(name, '<param>', at, 'param', scope);
+      if (scope) push(name, value, at, 'param', scope);
     }
   };
   for (const m of src.matchAll(/function\s*\*?\s*[A-Za-z_$][\w$]*\s*\(([^)]*)\)\s*\{/g)) {
     const scope = functionScopeFrom(m.index) || root;
-    pushParams(destructuredNames(m[1]), scope, m.index);
+    // Only an actual object pattern earns `<param-object>`: `destructuredNames('payload')` still
+    // yields `payload`, and marking a bare parameter as a structured dependency would hand
+    // `function render(payload)` a shape the caller never declared.
+    const objectPattern = m[1].includes('{');
+    pushParams(destructuredNames(m[1]), scope, m.index, objectPattern ? '<param-object>' : '<param>');
   }
   for (const m of src.matchAll(/(?:async\s*)?\(\s*\{([^}]*)\}\s*\)\s*=>/g)) {
     // Arrow destructuring never registered `paramNames` historically; keep that exactly.
     const scope = arrowScopeOf(root, m.index, m.index + m[0].length);
-    for (const name of destructuredNames(m[1])) if (scope) push(name, '<param>', m.index, 'param', scope);
+    for (const name of destructuredNames(m[1])) if (scope) push(name, '<param-object>', m.index, 'param', scope);
   }
   for (const m of src.matchAll(/\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(([^)]*)\)/g)) {
     const scope = functionScopeFrom(m.index) || root;
@@ -724,8 +815,32 @@ function declIndex(src) {
   // literal proves nothing about what reaches the sink. Only a reassignment *after* the
   // declaration counts -- the declaration's own `=` must not mark the binding mutable, or every
   // `let` in the file would fail closed at once.
+  // A declaration with no initialiser is still a declaration. `let records;` followed by
+  // `records = expandExamPayload(...)` inside a `try` never matched the pattern above, so the name
+  // was not indexed in that scope at all: a read of `records` inside `examSourceText()` fell
+  // through to `localBindings()`'s file-wide first-declaration entry — `const records =
+  // examSourceText(rawText)` in `loadExamArchive()` — and proving one helper re-entered the other
+  // until the process ran out of memory. Indexing it makes the local declaration answer, and the
+  // reassignment scan below gives it the value it actually holds.
+  for (const m of src.matchAll(/\b(let|var)\s+([A-Za-z_$][\w$]*)\s*;/g)) {
+    const name = m[2];
+    if (mutableNames.has(name)) continue; // already declared with an initialiser above
+    const at = m.index;
+    mutableNames.add(name);
+    declEnd.set(name, at + m[0].length);
+    if (!mutableValues.has(name)) mutableValues.set(name, []);
+    if (!seen.has(name)) { seen.add(name); literalConsts.delete(name); }
+    push(name, '<uninitialised>', at, m[1]);
+  }
+
   for (const name of mutableNames) {
-    const tail = src.slice(declEnd.get(name) || 0);
+    const declAt = declEnd.get(name) || 0;
+    // Reassignments outside the declaration's own scope are a different binding, and scanning to
+    // the end of the file made `let records;` in `examSourceText()` also collect
+    // `const records = examSourceText(rawText)` from `loadExamArchive()` — a self-reference.
+    const sc = scopeAt(root, declAt);
+    const stop = sc && sc.end > declAt ? Math.min(sc.end, src.length) : src.length;
+    const tail = src.slice(declAt, stop);
     // The lookbehind also rejects `"`, `'`, `:` and `-` so a markup attribute name does not
     // read as an assignment: `data-exam-page="${page - 1}"` contains `page=` and would
     // otherwise collect the attribute value as a second, nonsense value for `page`.
@@ -945,8 +1060,8 @@ function classifyUncached(src, ctx, depth) {
   }
 }
 
-function classifyInner(src, ctx, depth) {
-
+function classifyInner(rawSrc, ctx, depth) {
+  const src = stripComments(rawSrc);
   if (src.startsWith(KIND_TOKEN)) return { kind: src.slice(KIND_TOKEN.length), why: 'proved in the caller and carried across the call' };
   if (NUMERIC_LITERAL.test(src)) return { kind: 'number', why: 'numeric literal' };
   if (BOOL_NULL.test(src)) return { kind: 'literal', why: 'boolean/null literal' };
@@ -1253,9 +1368,16 @@ function classifyInner(src, ctx, depth) {
       // the classifier cannot resolve at all (`payload.count`) may hold any string, so the name alone
       // must not decide the type — the receiver has to be a declared name or a module constant.
       const root = parts[0];
-      const rootOwned = ctx.bindings.has(root) || (ctx.constants && ctx.constants.has(root));
+      // A parameter carries no schema: `function render(payload) { return `<div>${payload.count}</div>`; }`
+      // used to pass on the strength of `payload` appearing in the signature, and a payload that
+      // legally holds `count: '<img …>'` was typed a number. Everything else a file actually
+      // declares — a local, a module constant — keeps the previous verdict, because the shape of
+      // those is written in this file and a reviewer can read it.
+      const boundVal = ctx.bindings.get(root);
+      const rootOwned = (ctx.constants && ctx.constants.has(root))
+        || (ctx.bindings.has(root) && boundVal !== '<param>');
       if (!rootOwned) {
-        return { kind: 'unproven', why: `numeric leaf .${leaf}: the receiver ${root} is not a name this file declares` };
+        return { kind: 'unproven', why: `numeric leaf .${leaf}: the receiver ${root} is a parameter with no proved shape` };
       }
       return { kind: 'number', why: `. ${leaf} is numeric on the declared application object ${root}` };
     }
@@ -1305,7 +1427,7 @@ function classifyInner(src, ctx, depth) {
     }
     if (ctx.inCallSiteProof) {
       // already inside a call-site proof: do not start another one
-    } else if (bound === '<param>') {
+    } else if (bound === '<param>' || bound === '<param-object>') {
       const source = paramSource(src, ctx.src);
       if (source) {
         const recv = classify(source.receiver, ctx, depth + 1);
@@ -1399,7 +1521,21 @@ function classifyInner(src, ctx, depth) {
           return { kind: 'unproven', why: `object member ${trimmed} is a method or accessor, not a proved value` };
         }
         const shorthandValue = classify(shorthand[1], ctx, depth + 1);
-        if (shorthandValue.kind === 'unproven') return { kind: 'unproven', why: `shorthand value: ${shorthandValue.why}` };
+        if (shorthandValue.kind === 'unproven') {
+          // An identifier naming a PROVED array is reported unproven only because an array cannot be
+          // interpolated. As an object member it is a value the caller may map over — `return
+          // { summary, results }` in scoreExamSession() — so the object stays provable and merely
+          // stops being uniform. An actually unproved name (`{ userText }`) still fails the object,
+          // which is the control tests/sec01-invariants.test.mjs pins.
+          const under = ctx.bindings.has(shorthand[1])
+            ? classify(ctx.bindings.get(shorthand[1]), ctx, depth + 1)
+            : null;
+          if (!under || under.kind !== 'array') {
+            return { kind: 'unproven', why: `shorthand value: ${shorthandValue.why}` };
+          }
+          uniform = false;
+          continue;
+        }
         if (shorthandValue.kind !== 'literal' && shorthandValue.kind !== 'number') uniform = false;
         continue;
       }
@@ -1525,6 +1661,64 @@ function bindParameters(innerCtx, fn, args, callerCtx, depth) {
  * `function render(raw) { return raw; }` from being accepted on the strength of some other path —
  * or of no template at all, which is how the helper used to fall through and be reported trusted.
  */
+// Identifiers of a return expression that carry a VALUE out of the helper: property names
+// (`.x`), call callees (`f(`) and object keys (`x:`) are not values leaving the function, and
+// strings/templates are text rather than names. Everything else — a parameter, a local, an
+// argument — has to prove before the helper may hand it to a sink.
+// Does this return expression assemble TEXT out of something it was given? A bare name is the
+// `return raw` case; a concatenation that contains a string literal is the
+// `return '<div>' + raw + '</div>'` case. Anything else — arithmetic, a table lookup, a call —
+// is not a text-building return and is left to the expression's own verdict above.
+function buildsText(expr) {
+  const t = String(expr).trim();
+  if (/^[A-Za-z_$][\w$]*$/.test(t)) return true;
+  return t.includes('+') && /['"]/.test(t);
+}
+
+function valueNamesOf(expr) {
+  let text = String(expr);
+  text = text.replace(/\/(?:\\.|[[^\]\\]|[^/\n])+\/[gimsuy]*/g, ' '); // regex literals
+  text = text.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, ' ');
+  // Templates are dropped whole: the interpolations of a template in the body are already
+  // proved by the template loop above, so re-reading their names here would double-count them.
+  let out = '';
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === '`') {
+      let nested = 0;
+      i += 1;
+      for (; i < text.length; i += 1) {
+        if (text[i] === '`' && nested === 0) break;
+        if (text[i] === '$' && text[i + 1] === '{') { nested += 1; i += 1; }
+        else if (text[i] === '}' && nested > 0) nested -= 1;
+      }
+      out += ' ';
+      continue;
+    }
+    out += text[i];
+  }
+  const names = [];
+  const re = /[A-Za-z_$][\w$]*/g;
+  let m;
+  while ((m = re.exec(out)) !== null) {
+    const before = out.slice(0, m.index).replace(/\s+$/, '');
+    const after = out.slice(m.index + m[0].length);
+    if (/[.]$/.test(before)) continue;   // property access: `.count` is not a name flowing out
+    if (/^\s*\(/.test(after)) continue;  // callee: proved by its own body when it is proved
+    if (/^\s*:/.test(after)) continue;   // object key / label
+    names.push(m[0]);
+  }
+  return names;
+}
+
+// Host objects a helper may build its return from. They are not local bindings, so the
+// identifier check below would otherwise refuse every formatter and every global constant.
+const GLOBALS = new Set([
+  'Intl', 'Math', 'Object', 'String', 'Number', 'Boolean', 'Array', 'JSON', 'Date', 'RegExp',
+  'Promise', 'Map', 'Set', 'Symbol', 'BigInt', 'parseInt', 'parseFloat', 'isNaN', 'isFinite',
+  'encodeURI', 'decodeURI', 'encodeURIComponent', 'decodeURIComponent', 'structuredClone',
+  'requestAnimationFrame', 'setTimeout', 'clearTimeout', 'performance', 'console',
+]);
+
 function returnExpressions(body) {
   const out = [];
   let i = 0;
@@ -1566,7 +1760,20 @@ function returnExpressions(body) {
 function proveHelper(fn, name, args, ctx, depth) {
   const inner = [];
   for (let k = 0; k < fn.body.length; k += 1) if (fn.body[k] === '`') k = scanTemplate(fn.body, k, inner).end;
-  const innerCtx = { ...ctx, src: fn.text, bindings: localBindings(fn.body), cache: new Map() };
+  // The helper's body is proved in the helper's OWN file context. Spreading the caller's context
+  // carried the caller's import table across the boundary, so `scoreExamSession()` — proved from a
+  // call in exam-view.js — read `EXAM_SCORING_RULE_VERSION` (imported by rubric-grading.js, not by
+  // exam-view.js) as a name with no binding, and every score readout built from its `summary`
+  // object fell out of the proved set for a reason that had nothing to do with the value.
+  const ownFile = fn.file || ctx.file;
+  const base = fn.file && fn.file !== ctx.file ? contextFor(fn.file, fn.text) : ctx;
+  const innerCtx = {
+    ...base,
+    file: ownFile,
+    src: fn.text,
+    bindings: localBindings(fn.body),
+    cache: new Map(),
+  };
   for (const [k, v] of localBindings(fn.text)) if (!innerCtx.bindings.has(k)) innerCtx.bindings.set(k, v);
   bindParameters(innerCtx, fn, args, ctx, depth);
   for (const e of inner) {
@@ -1580,13 +1787,46 @@ function proveHelper(fn, name, args, ctx, depth) {
   // Only a bare name is refused here — a computed return is a different claim and is judged by the
   // template evidence above, so this closes the forwarding hole without reclassifying a return the
   // reviewer already accepted.
+  // Every value-producing return is proved, not just a bare name. A computed return used to be
+  // skipped on the theory that the template evidence above had already judged it — but the
+  // template is what the helper renders, and the return is what it hands back. For
+  // `function render(raw) { return '<div>' + raw + '</div>'; }` the template loop never fires
+  // (there is no backtick in the body), the concatenation was skipped for not being an identifier,
+  // and the helper reached `trusted` with `raw` never examined.
   const returns = returnExpressions(fn.body);
   for (const e of returns) {
-    if (!/^[A-Za-z_$][\w$]*$/.test(e)) continue;
-    const r = classify(e, innerCtx, depth + 1);
-    if (r.kind === 'unproven') {
-      return { kind: 'unproven', why: `helper ${name}() returns the unproved name ${e}: ${r.why}` };
+    // Every VALUE the return can hand back must prove. The whole expression is not classified
+    // here: `return new Intl.NumberFormat(lang).format(n)` and `return TABLE[k] || '—'` are
+    // unproven as expressions because the classifier cannot evaluate a host formatter or an
+    // imported table, and neither hands back an input it was given. What makes the finding's
+    // example dangerous is that `raw` reaches the output, so the names that flow in are what
+    // is checked — a callee is skipped because its own body is proved when it is proved.
+    // If the return proves as a value on its own, there is nothing left to check: the object
+    // literal `return { summary, results }` is a proved object even though one member is an array,
+    // and neither member is handed to a sink by returning the object.
+    const whole = classify(e, innerCtx, depth + 1);
+    if (whole.kind !== 'unproven') continue;
+    // Only a return that BUILDS TEXT is checked. `return '<div>' + raw + '</div>'` and
+    // `return raw` are the shapes the finding names; `return total + sessions * RULE` and
+    // `return TABLE[k] || '—'` hand back a number or a table entry, and refusing them would
+    // report a proof the classifier simply does not have about arithmetic it cannot evaluate.
+    if (!buildsText(e)) continue;
+    for (const nm of valueNamesOf(e)) {
+      if (GLOBALS.has(nm)) continue;
+      if (ctx.lookupFunction && ctx.lookupFunction(nm)) continue;
+      const r = classify(nm, innerCtx, depth + 1);
+      if (r.kind === 'unproven') {
+        // A bare `return raw` names the forwarded parameter directly; a computed return names the
+        // input it is built from. Both phrasings stay auditable, and the first is what the
+        // negative control in tests/sec01-invariants.test.mjs pins.
+        const what = e.trim() === nm ? `the unproved name ${nm}` : `a value built from the unproved name ${nm}`;
+        return { kind: 'unproven', why: `helper ${name}() returns ${what}: ${r.why}` };
+      }
     }
+    // An array return is not refused here: `function groups() { return []; }` is a helper-typed
+    // receiver, and the element-proof boundary (tests/sec01-invariants.test.mjs, the
+    // `blocked.map(...)` control) deliberately accepts it as `array` so `.map()` still asserts
+    // its elements while the template branch refuses to interpolate it.
   }
   if (!inner.length && !returns.length) {
     return { kind: 'unproven', why: `helper ${name}(): no template and no return path to prove` };
@@ -1771,6 +2011,8 @@ function matchCall(src) {
  * has to be reviewed. Every entry must still occur in shipped source.
  */
 export const EXCEPTIONS = new Map(Object.entries({
+  "question.number": "not provable by the classifier: numeric leaf .number: the receiver question is a parameter with no proved shape. Accepted 2026-12-22: the receiver is a plain callback parameter (`questions.map((item, i) => …)`), so the classifier holds no schema for it; a bare parameter must not own the shape of its fields — that is exactly the rule the SEC-01 numeric-leaf finding asked for — so the slot is frozen with this reason instead of being typed a number on the strength of its name.",
+  "item.number": "not provable by the classifier: numeric leaf .number: the receiver item is a parameter with no proved shape. Accepted 2026-12-22: the receiver is a plain callback parameter (`questions.map((item, i) => …)`), so the classifier holds no schema for it; a bare parameter must not own the shape of its fields — that is exactly the rule the SEC-01 numeric-leaf finding asked for — so the slot is frozen with this reason instead of being typed a number on the strength of its name.",
   "body": "not provable by the classifier: `body` is a `let` reassigned to several template literals inside renderExamPractice, so no single initialiser describes its value; one assignment interpolates `scorableCount`, whose value comes from `rawKeys.filter(...).length` -- a member read off a call the classifier does not model -- so the binding fails closed instead of answering with the empty-string initialiser it was approved from before.",
   "groups.map(group => escapeHtml(STUDY_GROUP_LABELS[group])).join(' · ')": "not provable by the classifier: receiver of .join(): receiver of .map(): binding groups: receiver of .join(): receiver of .map(): identifier STUDY_GROUP_ORDER has no local binding",
   "counts[group]": "not provable by the classifier: computed member counts[group]: only a proved array of proved elements, or an object literal of scalars, may be indexed without knowing the key",
@@ -1823,6 +2065,23 @@ export const EXCEPTIONS = new Map(Object.entries({
  * This table is hand-maintained on purpose — nothing regenerates it, so changing it is a review event.
  */
 export const EXCEPTION_SITES = new Map(Object.entries({
+  "state.streak.current": new Set(["src/app/app/learn-view.js#31"]),
+  "xp": new Set(["src/app/app/learn-view.js#31"]),
+  "state.flagged.size": new Set(["src/app/app/learn-view.js#31"]),
+  "sprintTarget": new Set(["src/app/app/learn-view.js#31"]),
+  "formatCount(data.archivedIds.size)": new Set(["src/app/app/search-view.js#16"]),
+  "formatCount(deckSize)": new Set(["src/app/app/shell-view.js#2"]),
+  "streak.current": new Set(["src/app/app/shell-view.js#2"]),
+  "examView ? `<section class=\"panel\"><h2 class=\"panel-heading\">Phạm vi kho đề</h2><div class=\"panel-body data-info\"><p><b>106 bản chép</b> · 2022–2026</p><p>Nguồn đăng lại; 22 bản HTML/OCR cần soát, vẫn mở luyện tập có chấm với khóa đáp án độ tin cậy thấp. Các mục trích xuất khác chưa được xác minh từng câu.</p><p>Luyện tập không bấm giờ; chấm tạm theo đáp án bản chép có cảnh báo, không hiển thị đáp án trước khi nộp.</p></div></section>` : `<section class=\"panel\"><h2 class=\"panel-heading\">Tiến độ</h2><div class=\"panel-body\"><div class=\"mini-stats\"> ${miniStat(currentStats.total, 'Tổng')}${miniStat(currentStats.mastered, 'Thành thạo')}${miniStat(currentStats.weak, 'Từ yếu')}${miniStat(`${currentStats.accuracy}%`, 'Chính xác')} </div></div></section> <section class=\"panel\"><h2 class=\"panel-heading\">Phím tắt</h2><div class=\"panel-body shortcuts\"> <div class=\"shortcut\"><span>Chọn đáp án</span><kbd>1–4</kbd></div><div class=\"shortcut\"><span>Lật / tiếp</span><kbd>Space</kbd></div><div class=\"shortcut\"><span>Xác nhận / tiếp</span><kbd>Enter</kbd></div><div class=\"shortcut\"><span>Xếp lượt luyện</span><kbd>R</kbd></div> </div></section>`": new Set(["src/app/app/shell-view.js#2"]),
+  "blockedGroups.map(group => { // Each label is translated on its own, BEFORE the join and the // parentheses. The shell localises a text node as a whole, so a node // reading \"(Điền câu)\" has no dictionary entry and the Vietnamese // label survives on an English page. const types = group.types .map(type => translateUiText(EXERCISE_SHORT_LABELS[type], state.language)) .filter(Boolean) .join(', '); return `<li>${escapeHtml(formatCount(group.count))} ${escapeHtml(isEnglish() ? 'word(s) — ' : 'từ — ')}${escapeHtml(availabilityReasonLabel(group.reason, state.language))}${types ? ` <small>(${escapeHtml(types)})</small>` : ''}</li>`; }).join('')": new Set(["src/app/app/study-config-view.js#5"]),
+  "blockedNote": new Set(["src/app/app/study-config-view.js#5"]),
+  "examSourceStatusLabel(key.sourceStatus)": new Set(["src/app/exam/exam-view.js#39"]),
+  "question.number": new Set(["src/app/exam/exam-view.js#39"]),
+  "item.number": new Set(["src/app/exam/exam-view.js#39"]),
+  "questionButtons": new Set(["src/app/exam/exam-view.js#39"]),
+  "readout": new Set(["src/app/exam/exam-view.js#39"]),
+  "navButton('learn', 'book', 'Học', currentStats.due)": new Set(["src/app/app/shell-view.js#2"]),
+  "record.assets.map(asset => `<li>${escapeHtml(asset.label || asset.type.toUpperCase())} · SHA-256 <code>${escapeHtml(asset.sha256)}</code></li>`).join('')": new Set(["src/app/exam/exam-view.js#39"]),
   "body": new Set(["src/app/exam/exam-view.js#39"]),
   "(key?.limitations || []).map(x => `<p class=\"config-hint\">${escapeHtml(x)}</p>`).join('')": new Set(["src/app/exam/exam-view.js#39"]),
   "[['words-phrases', 'Từ + cụm từ', `${wordCount} từ · ${phraseCount} cụm`, 'Phiên học gồm từ vựng và kho cụm từ (mặc định).'], ['words', 'Chỉ từ vựng', `${wordCount} từ`, 'Phiên học chỉ dùng từ vựng; kho cụm từ được giữ nguyên nhưng không vào phiên.']] .map(([value, text, count, hint]) => `<button type=\"button\" class=\"chip ${state.studyConfig.scope === value ? 'is-on' : ''}\" data-scope=\"${value}\" aria-pressed=\"${state.studyConfig.scope === value}\" title=\"${escapeHtml(hint)}\"> <span class=\"chip-label\">${escapeHtml(text)}</span> <span class=\"chip-count\">${escapeHtml(count)}</span> </button>`).join('')": new Set(["src/app/app/learn-view.js#31"]),

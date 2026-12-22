@@ -167,7 +167,15 @@ export function interpolationsOf(src, rhs, templateFunctions = []) {
 // `el.innerHTML = …`, the compound `el.innerHTML += …`, and the computed `el['innerHTML'] = …`.
 // A scanner that only knows the first form would let an injection ship without ever entering the
 // register, so this is exported on its own for the negative controls that prove each form is seen.
-const SINK_LINE = /\.innerHTML\s*\+?=(?!=)|\[\s*['"]innerHTML['"]\s*\]\s*\+?=(?!=)/;
+// Every form that WRITES innerHTML is a sink: `=`, `+=`, and the three logical assignment
+// operators `||=`, `&&=`, `??=`. A new element's `innerHTML` is `''`, so `node.innerHTML ||= x`
+// really does write `x` into the HTML. Comparisons (`==`, `===`) are excluded by the `(?!=)`
+// guard on the bare `=`, and reads (`const before = node.innerHTML`) never match because the
+// operator must come straight after the property.
+const SINK_ASSIGN = '(?:\\+=|\\|\\|=|&&=|\\?\\?=|=(?!=))';
+const SINK_LINE = new RegExp(
+  '\\.innerHTML\\s*' + SINK_ASSIGN + '|\\[\\s*[\'\"]innerHTML[\'\"]\\s*\\]\\s*' + SINK_ASSIGN
+);
 
 export function sinkLines(lines) {
   const hits = [];

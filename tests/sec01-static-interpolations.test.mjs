@@ -102,8 +102,15 @@ test('SEC-01 static: the sink inventory sees every innerHTML assignment form', (
     "node['innerHTML'] = `<b>${raw}</b>`;",
     'node["innerHTML"] += `<b>${raw}</b>`;',
     '  el.innerHTML = `<p>${value}</p>`;',
+    // A brand-new element's innerHTML is '', so each logical assignment really does write the
+    // right-hand side into the HTML. Missing them let `node.innerHTML ||= userInput` ship without
+    // ever entering the register.
+    'node.innerHTML ||= userInput;',
+    'node.innerHTML &&= userInput;',
+    'node.innerHTML ??= userInput;',
+    "node['innerHTML'] ||= userInput;",
   ];
-  assert.deepEqual(mod.sinkLines(sinks), [0, 1, 2, 3, 4], 'all five sink forms are inventoried');
+  assert.deepEqual(mod.sinkLines(sinks), [0, 1, 2, 3, 4, 5, 6, 7, 8], 'all nine sink forms are inventoried');
   const notSinks = [
     'if (node.innerHTML == other) {',
     'if (node.innerHTML === other) {',
