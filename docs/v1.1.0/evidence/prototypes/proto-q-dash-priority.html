@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype Q: dashboard with one pinned next action</title><link rel="stylesheet" href="common.css">
+<style>
+.next{border:1px solid #1f3b63;border-radius:10px;background:#eef3fa;padding:14px;margin-top:12px}
+.next h3{margin:0 0 4px;font-size:1rem}
+.next p{margin:0 0 10px;color:#4a5468;font-size:.9rem}
+.rows{display:grid;gap:8px;margin-top:12px}
+.row{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:10px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff;font:inherit;text-align:left;cursor:pointer}
+.row strong{font-size:1.15rem}
+</style></head>
+<body><header><h1>Chuyên Anh — Dashboard (prototype Q, pinned next action)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="h">
+<h2 id="h" style="font-size:1.1rem">Dashboard</h2>
+<div class="next">
+<h3>Do this next</h3>
+<p>Recommended session · 10 cards · built from your last three study days.</p>
+<button type="button" class="primary" id="start">Start session</button>
+</div>
+<div class="rows" id="rows">
+<button type="button" class="row" id="tile-words"><span>Words in deck</span><strong>8,852</strong></button>
+<button type="button" class="row" id="tile-streak"><span>Day streak</span><strong>6</strong></button>
+<button type="button" class="row" id="tile-xp"><span>Experience</span><strong>1,080</strong></button>
+<button type="button" class="row" id="tile-accuracy"><span>First-pass accuracy</span><strong>84%</strong></button>
+<button type="button" class="row" id="drill"><span>Weakest skill</span><strong>Listening</strong></button>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+document.getElementById('start').addEventListener('click', () => {
+  document.body.dataset.started = 'true';
+  document.getElementById('status').textContent = 'Recommended session started';
+});
+document.getElementById('drill').addEventListener('click', () => {
+  document.body.dataset.drilled = 'weak';
+  document.getElementById('status').textContent = 'Weakest skill opened';
+});
+document.getElementById('rows').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.id === 'drill') return;
+  document.getElementById('status').textContent = b.textContent.replace(/\s+/g, ' ').trim() + ' selected';
+});
+document.body.dataset.opened = 'true';
+</script></body></html>

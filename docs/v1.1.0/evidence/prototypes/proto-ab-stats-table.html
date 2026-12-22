@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype AB: statistics as one table</title><link rel="stylesheet" href="common.css">
+<style>
+table{width:100%;border-collapse:collapse;margin-top:12px}
+caption{text-align:left;font-size:.8rem;color:#4a5468;padding-bottom:6px}
+th,td{padding:9px 8px;border-bottom:1px solid #eef1f6;text-align:left}
+th{font-size:.74rem;text-transform:uppercase;letter-spacing:.03em;color:#4a5468}
+td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+tr.metric{cursor:pointer}
+tr.metric[aria-selected="true"]{background:#eef3fa;box-shadow:inset 3px 0 0 #1f3b63}
+.chart{border:1px solid #d6dbe6;border-radius:10px;background:#fff;padding:12px;margin-top:12px}
+</style></head>
+<body><header><h1>Chuyên Anh — Statistics (prototype AB, table)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="h">
+<h2 id="h" style="font-size:1.1rem">Statistics</h2>
+<p>One table. Every figure is on the screen at once; the detail control sits under it.</p>
+<table>
+<caption>Select a row to load it into the chart below.</caption>
+<thead><tr><th scope="col">Metric</th><th scope="col" style="text-align:right">Value</th><th scope="col" style="text-align:right">6-week change</th></tr></thead>
+<tbody id="metrics">
+<tr class="metric" data-metric="accuracy" tabindex="0" aria-selected="false"><th scope="row">First-pass accuracy</th><td class="num">84%</td><td class="num">+9</td></tr>
+<tr class="metric" data-metric="streak" tabindex="0" aria-selected="false"><th scope="row">Day streak</th><td class="num">6</td><td class="num">+2</td></tr>
+<tr class="metric" data-metric="xp" tabindex="0" aria-selected="false"><th scope="row">Experience</th><td class="num">1,080</td><td class="num">+420</td></tr>
+<tr class="metric" data-metric="words" tabindex="0" aria-selected="false"><th scope="row">Words reviewed</th><td class="num">318</td><td class="num">+64</td></tr>
+<tr class="metric" data-metric="listening" tabindex="0" aria-selected="false"><th scope="row">Listening accuracy</th><td class="num">61%</td><td class="num">+4</td></tr>
+<tr class="metric" data-metric="reading" tabindex="0" aria-selected="false"><th scope="row">Reading accuracy</th><td class="num">88%</td><td class="num">+3</td></tr>
+</tbody>
+</table>
+<div class="chart">
+<p style="margin:0 0 8px"><b id="chart-title">Select a metric</b></p>
+<button type="button" class="btn" id="breakdown" disabled>Weekly breakdown</button>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+let current = null;
+const labels = {};
+document.querySelectorAll('tr.metric').forEach(r => { labels[r.dataset.metric] = r.querySelector('th').textContent; });
+const select = r => {
+  document.querySelectorAll('tr.metric').forEach(m => m.setAttribute('aria-selected', String(m === r)));
+  current = r.dataset.metric;
+  document.getElementById('chart-title').textContent = labels[current] + ' · last 6 weeks';
+  document.getElementById('breakdown').disabled = false;
+  if (current === 'accuracy') document.body.dataset.selected = 'accuracy';
+  document.getElementById('status').textContent = labels[current] + ' selected';
+};
+document.querySelectorAll('tr.metric').forEach(r => {
+  r.addEventListener('click', () => select(r));
+  r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(r); } });
+});
+document.getElementById('breakdown').addEventListener('click', () => {
+  if (!current) return;
+  document.body.dataset.detail = 'true';
+  document.getElementById('status').textContent = 'Weekly breakdown opened';
+});
+document.body.dataset.opened = 'true';
+</script></body></html>

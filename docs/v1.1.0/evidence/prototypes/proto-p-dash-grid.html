@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype P: dashboard as an even grid of metric cards</title><link rel="stylesheet" href="common.css">
+<style>
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (min-width:800px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.card-tile{border:1px solid #d6dbe6;border-radius:10px;background:#fff;padding:12px;display:grid;gap:4px;align-content:start;font:inherit;text-align:left;cursor:pointer;min-height:96px}
+.card-tile strong{font-size:1.5rem}
+.card-tile span{font-size:.8rem;color:#4a5468}
+.primary{min-height:44px}
+</style></head>
+<body><header><h1>Chuyên Anh — Dashboard (prototype P, even grid)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="h">
+<h2 id="h" style="font-size:1.1rem">Dashboard</h2>
+<p>Six equal tiles. Nothing is larger than anything else, so the recommended action has to be found by reading.</p>
+<div class="grid" id="tiles">
+<button type="button" class="card-tile" id="tile-words"><strong>8,852</strong><span>words in deck</span></button>
+<button type="button" class="card-tile" id="tile-streak"><strong>6</strong><span>day streak</span></button>
+<button type="button" class="card-tile" id="tile-xp"><strong>1,080</strong><span>experience</span></button>
+<button type="button" class="card-tile" id="start"><strong>Start</strong><span>recommended session · 10 cards</span></button>
+<button type="button" class="card-tile" id="tile-accuracy"><strong>84%</strong><span>first-pass accuracy</span></button>
+<button type="button" class="card-tile" id="drill"><strong>Listening</strong><span>weakest skill · drill down</span></button>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+document.getElementById('tiles').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'start') { document.body.dataset.started = 'true'; document.getElementById('status').textContent = 'Recommended session started'; }
+  else if (b.id === 'drill') { document.body.dataset.drilled = 'weak'; document.getElementById('status').textContent = 'Weakest skill opened'; }
+  else document.getElementById('status').textContent = b.textContent.replace(/\s+/g, ' ').trim() + ' selected';
+});
+document.body.dataset.opened = 'true';
+</script></body></html>

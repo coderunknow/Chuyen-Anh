@@ -302,8 +302,11 @@ Goal: redesign the whole application, prioritising examination workflows and red
 - **B1 UX prototypes and direction (DP-17).** Scope limit: the three prototypes cover the exam-setup screen only. Dashboard, navigation, vocabulary/phrase learning, exam execution/review and mobile navigation are NOT yet prototyped (task UX-01). Three interactive prototypes of the exam setup screen were built and measured with the same tasks (`evidence/prototypes/`, `evidence/benchmarks/results/prototype_tasks.json`). Results: all three pass the axe WCAG 2.2 AA scan with 0 violations; all tasks can be completed by keyboard alone; the control-first layouts need no scrolling at 390×844 or 1280×800 when explanatory content sits below the controls. Interaction count differs: stacked and two-column 3 interactions per task; stepper 6. Placement of explanatory content drives scroll (an exploratory run, not saved as a results file, with content above the controls required 396–1,060 px across the three layouts). The owner chooses the direction (DP-17); the agent recommends the control-first stacked layout (prototype A) for the exam setup, with the stepper retained as a mobile option if the owner wants step-by-step guidance.
 - **B2 Redesign implementation.** Navigation, dashboard, learn session, exam setup/execution/review screens, vocabulary and phrase learning, listening, statistics, progress, settings. Exam setup, execution, and review are separate screens. Depends on B1 (DP-17) and on A2. **Direction (DP-17, reconfirmed by the owner 2026-12-20): exam setup is built as prototype A, the stacked control-first layout.** Every *other* major flow must first get 2–3 prototypes plus comparative task and accessibility benchmarks; only once those benchmarks exist does the agent select a direction autonomously on that evidence. No other screen may enter B2 on a single unbenchmarked prototype.
 
-  **B2 status (2026-12-21): PARTIAL — 4 of 11 flows have prototypes and benchmarks; 7 have
-  neither.**
+  **B2 status (2026-12-21, updated): 11 of 11 flows now have 2–3 prototypes each and a
+  comparative task + accessibility benchmark.** Integration into `src/app` has happened for
+  flows 1–4 only, so **B2 itself remains PARTIAL**: flows 5–11 are prototype-stage, their
+  matrix rows read `PROTOTYPE`, and no acceptance criterion that needs a shipped screen is
+  met by their records.
   **Flow 1, exam setup — DONE.** Three prototypes (`proto-a-stacked`, `proto-b-two-column`,
   `proto-c-wizard`), benchmarked in `evidence/benchmarks/results/prototype_tasks.json`, direction
   chosen by the owner under DP-17: **prototype A**, and the shipped exam-setup screen follows it.
@@ -340,9 +343,32 @@ Goal: redesign the whole application, prioritising examination workflows and red
   interaction per question stepped (3 → 5 between Q3 and Q5 — the extrapolation to Q24 is
   structural, not measured, and is labelled as such); **J** needs **39 px of scroll** to read the
   fifth explanation on a 390 × 844 screen and grows to a 925 px page. **Selected: K, list with a
-  detail pane.** **Not started: navigation, dashboard, vocabulary and phrase learning, listening,
-  statistics, progress, settings — 7 flows with no prototypes and no benchmarks.** DP-17 forbids entering B2 for any of them until each has 2–3 prototypes plus
-  comparative task and accessibility benchmarks. **Owner action:** none required to continue —
+  detail pane.** **Flows 5 to 11 — prototypes built, benchmarked, direction selected by the agent on the
+  evidence, production unchanged.** Shared runner `evidence/benchmarks/flow_tasks.mjs` with one
+  config per flow; raw output in `results/{nav,dash,word,listen,stats,prog,settings}_tasks.json`;
+  the full record, including every non-discriminating pair and every tie-break, is
+  `evidence/FLOWS_5_TO_11_PROTOTYPE_DECISION.md`. Two viewports (390x844, 1280x800), mouse and
+  keyboard-only passes, axe 4.14.0 run twice per prototype.
+  **5 navigation → M tab-grid** (fewest interactions on 2 of 3 tasks; N drawer and O jump-list
+  were byte-identical and are recorded as non-discriminating). **6 dashboard → Q priority**
+  (W2 2 key presses against P's 5; Q and R identical — tie broken on native `<button>` vs a
+  hand-rolled `<tr tabindex="0">`, a source observation, not an axe finding). **7 vocabulary →
+  S tabs** (the only layout whose last block sits inside the first screenful: `evidenceScrollPx`
+  0 against U's 138 and T's 401; T's page is 58 % taller). **8 listening → W toggle** (no scroll
+  on any task; V needs 13 px to reach the answer, X puts the transcript 130 px below the fold).
+  **9 statistics → AC focus** (844 px against AA's 906; AB and AC identical — same
+  native-semantics tie-break as flow 6). **10 progress → AF summary** (AE fails axe on
+  `color-contrast`, 3.31:1 and 4.26:1 against a 4.5:1 requirement, 15 nodes, serious — and needs
+  32/44 key presses against 3/7; AD and AF identical on tasks, tie broken on information
+  carried). **11 settings → AI search** (the only layout where neither retrieval task scrolls:
+  AG buries privacy 448 px below the fold, AH 719 px, AI 0).
+  Four of the seven flows produced at least one pair the benchmark could not separate; those are
+  listed as non-discriminating in the record and were resolved only by a separately labelled
+  tie-break, never by inventing a number. Three measurement defects were found and fixed before
+  the numbers were accepted (a keyboard pass that counted presses against non-focusable `<ul>`
+  elements; an `observe(null)` that aborted an IntersectionObserver loop; and `measureLayout`
+  silently dropping `type` steps). **Not integrated: all seven.** DP-17 still governs entry into
+  B2 for each of them, and integration needs its own gate. **Owner action:** none required to continue —
   DP-17 delegates the selection to the agent once benchmarks exist; the owner may still override
   any selection. **Affected gate: none** — prototypes are static planning files under
   `evidence/prototypes/` and are not part of the shipped build.

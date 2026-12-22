@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype N: navigation as a drawer</title><link rel="stylesheet" href="common.css">
+<style>
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.menu-btn{min-height:44px;min-width:44px;padding:8px 14px;border:1px solid #1f3b63;border-radius:8px;background:#fff;color:#1f3b63;font:inherit;font-weight:650;cursor:pointer}
+.drawer{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;z-index:5}
+.drawer[hidden]{display:none}
+.panel{background:#fff;width:min(84%,320px);padding:14px;border-radius:0 12px 12px 0;display:grid;gap:6px;align-content:start}
+.panel h2{font-size:1rem;margin:0 0 6px}
+.item{min-height:44px;padding:10px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff;font:inherit;font-weight:650;text-align:left;cursor:pointer}
+.item[aria-current="page"]{background:#1f3b63;color:#fff;border-color:#1f3b63}
+.rows{display:grid;gap:8px;margin-top:12px}
+.row{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:10px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff;font:inherit;text-align:left;cursor:pointer}
+.crumb{font-size:.8rem;color:#4a5468;margin-top:10px}
+</style></head>
+<body><header><h1>Chuyên Anh — Navigation (prototype N, drawer)</h1></header>
+<main>
+<div class="bar">
+<p class="crumb" id="crumb" style="margin:0">Search</p>
+<button type="button" class="menu-btn" id="menu" aria-expanded="false" aria-controls="drawer">Menu</button>
+</div>
+<div class="drawer" id="drawer" hidden>
+<div class="panel" role="dialog" aria-modal="true" aria-label="Primary">
+<h2>Go to</h2>
+<button type="button" class="item" data-view="search">Search</button>
+<button type="button" class="item" data-view="learn">Learn</button>
+<button type="button" class="item" data-view="exams">Exam</button>
+<button type="button" class="item" data-view="stats">Statistics</button>
+<button type="button" class="item" data-view="settings">Settings</button>
+<button type="button" class="item" data-view="privacy">Privacy and data</button>
+</div>
+</div>
+<section class="card" id="main" aria-labelledby="h">
+<h2 id="h" style="font-size:1.1rem">Search</h2>
+<p id="body-copy">Everything sits behind one Menu button, so the current place has to be read from the heading rather than from a marked destination.</p>
+<div class="rows" id="settings-rows" hidden>
+<button type="button" class="row"><span>Interface</span><span>Classic</span></button>
+<button type="button" class="row"><span>Theme</span><span>Light</span></button>
+<button type="button" class="row" id="privacy"><span>Privacy and data</span><span aria-hidden="true">›</span></button>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+const views = {
+  search: ['Search', 'Everything sits behind one Menu button, so the current place has to be read from the heading rather than from a marked destination.'],
+  learn: ['Learn', 'The study session lives here.'],
+  exams: ['Exam', 'Papers and mock modes live here.'],
+  stats: ['Statistics', 'Counts and trends live here.'],
+  settings: ['Settings', 'Preferences live here.'],
+  privacy: ['Privacy and data', 'Consent, export and delete live here.']
+};
+const drawer = document.getElementById('drawer');
+function closeDrawer(){ drawer.hidden = true; document.getElementById('menu').setAttribute('aria-expanded','false'); }
+function show(id){
+  const [title, copy] = views[id];
+  document.getElementById('h').textContent = title;
+  document.getElementById('body-copy').textContent = copy;
+  document.getElementById('crumb').textContent = id === 'privacy' ? 'Settings › Privacy and data' : title;
+  document.getElementById('settings-rows').hidden = !(id === 'settings' || id === 'privacy');
+  document.querySelectorAll('.item').forEach(t => t.removeAttribute('aria-current'));
+  const active = document.querySelector('.item[data-view="' + id + '"]');
+  if (active) active.setAttribute('aria-current', 'page');
+  document.body.dataset.reached = id;
+  document.getElementById('status').textContent = title + ' shown';
+  closeDrawer();
+}
+document.getElementById('menu').addEventListener('click', () => {
+  drawer.hidden = !drawer.hidden;
+  document.getElementById('menu').setAttribute('aria-expanded', String(!drawer.hidden));
+  if (!drawer.hidden) drawer.querySelector('.item').focus();
+});
+drawer.addEventListener('click', e => { if (e.target === drawer) closeDrawer(); });
+document.querySelectorAll('.item').forEach(t => t.addEventListener('click', () => show(t.dataset.view)));
+show('search');
+</script></body></html>

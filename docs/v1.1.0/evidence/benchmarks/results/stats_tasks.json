@@ -1,0 +1,261 @@
+{
+  "protocolVersion": 1,
+  "flow": "statistics",
+  "generatedAt": "2026-12-22T05:51:03.629Z",
+  "browser": "133.0.6943.0",
+  "axeCore": "4.14.0",
+  "note": "Structural measurements only; n=1 per prototype, viewport and task. Not a user study. Not a timing benchmark. The keyboard pass is real Tab/Enter over this prototype's own step plan, not a WCAG manual conformance pass. The screen-reader layer is NOT covered here and must not be inferred from anything in this file.",
+  "taskDefinitions": {
+    "S1": {
+      "desc": "Land on statistics",
+      "goal": {
+        "key": "opened",
+        "value": "true"
+      }
+    },
+    "S2": {
+      "desc": "Select first-pass accuracy",
+      "goal": {
+        "key": "selected",
+        "value": "accuracy"
+      }
+    },
+    "S3": {
+      "desc": "Open the weekly breakdown for the selected metric",
+      "goal": {
+        "key": "detail",
+        "value": "true"
+      }
+    }
+  },
+  "results": {
+    "proto-aa-stats-grid.html": {
+      "axe": [
+        {
+          "state": "initial",
+          "violations": []
+        },
+        {
+          "state": "open",
+          "violations": []
+        }
+      ],
+      "viewports": {
+        "mobile-390x844": {
+          "layout": {
+            "pageHeightPx": 906,
+            "contentTopPx": 120,
+            "evidenceScrollPx": 0
+          },
+          "S1": {
+            "interactions": 0,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 0,
+            "keyboardOnlyCompletes": true
+          },
+          "S2": {
+            "interactions": 1,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 2,
+            "keyboardOnlyCompletes": true
+          },
+          "S3": {
+            "interactions": 2,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 9,
+            "keyboardOnlyCompletes": true
+          }
+        },
+        "desktop-1280x800": {
+          "layout": {
+            "pageHeightPx": 800,
+            "contentTopPx": 94,
+            "evidenceScrollPx": 0
+          },
+          "S1": {
+            "interactions": 0,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 0,
+            "keyboardOnlyCompletes": true
+          },
+          "S2": {
+            "interactions": 1,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 2,
+            "keyboardOnlyCompletes": true
+          },
+          "S3": {
+            "interactions": 2,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 9,
+            "keyboardOnlyCompletes": true
+          }
+        }
+      }
+    },
+    "proto-ab-stats-table.html": {
+      "axe": [
+        {
+          "state": "initial",
+          "violations": []
+        },
+        {
+          "state": "open",
+          "violations": []
+        }
+      ],
+      "viewports": {
+        "mobile-390x844": {
+          "layout": {
+            "pageHeightPx": 844,
+            "contentTopPx": 120,
+            "evidenceScrollPx": 0
+          },
+          "S1": {
+            "interactions": 0,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 0,
+            "keyboardOnlyCompletes": true
+          },
+          "S2": {
+            "interactions": 1,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 2,
+            "keyboardOnlyCompletes": true
+          },
+          "S3": {
+            "interactions": 2,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 9,
+            "keyboardOnlyCompletes": true
+          }
+        },
+        "desktop-1280x800": {
+          "layout": {
+            "pageHeightPx": 800,
+            "contentTopPx": 94,
+            "evidenceScrollPx": 0
+          },
+          "S1": {
+            "interactions": 0,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 0,
+            "keyboardOnlyCompletes": true
+          },
+          "S2": {
+            "interactions": 1,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 2,
+            "keyboardOnlyCompletes": true
+          },
+          "S3": {
+            "interactions": 2,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 9,
+            "keyboardOnlyCompletes": true
+          }
+        }
+      }
+    },
+    "proto-ac-stats-focus.html": {
+      "axe": [
+        {
+          "state": "initial",
+          "violations": []
+        },
+        {
+          "state": "open",
+          "violations": []
+        }
+      ],
+      "viewports": {
+        "mobile-390x844": {
+          "layout": {
+            "pageHeightPx": 844,
+            "contentTopPx": 120,
+            "evidenceScrollPx": 0
+          },
+          "S1": {
+            "interactions": 0,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 0,
+            "keyboardOnlyCompletes": true
+          },
+          "S2": {
+            "interactions": 1,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 2,
+            "keyboardOnlyCompletes": true
+          },
+          "S3": {
+            "interactions": 2,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 9,
+            "keyboardOnlyCompletes": true
+          }
+        },
+        "desktop-1280x800": {
+          "layout": {
+            "pageHeightPx": 800,
+            "contentTopPx": 94,
+            "evidenceScrollPx": 0
+          },
+          "S1": {
+            "interactions": 0,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 0,
+            "keyboardOnlyCompletes": true
+          },
+          "S2": {
+            "interactions": 1,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 2,
+            "keyboardOnlyCompletes": true
+          },
+          "S3": {
+            "interactions": 2,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "scrollDistancePx": 0,
+            "keyboardKeyPresses": 9,
+            "keyboardOnlyCompletes": true
+          }
+        }
+      }
+    }
+  }
+}

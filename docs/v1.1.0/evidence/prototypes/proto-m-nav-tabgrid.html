@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype M: navigation as a persistent tab grid</title><link rel="stylesheet" href="common.css">
+<style>
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:5px;background:#fff;border:1px solid #d6dbe6;border-radius:12px}
+.tab{min-height:48px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:4px 2px;border:0;border-radius:10px;background:transparent;color:#4a5468;font:inherit;font-size:.68rem;font-weight:650;cursor:pointer}
+.tab[aria-current="page"]{background:#1f3b63;color:#fff}
+.rows{display:grid;gap:8px;margin-top:12px}
+.row{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:10px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff;font:inherit;text-align:left;cursor:pointer}
+.crumb{font-size:.8rem;color:#4a5468;margin-top:10px}
+</style></head>
+<body><header><h1>Chuyên Anh — Navigation (prototype M, persistent tab grid)</h1></header>
+<main>
+<nav class="tabs" aria-label="Primary">
+<button type="button" class="tab" data-view="search"><span aria-hidden="true">⌕</span><span>Search</span></button>
+<button type="button" class="tab" data-view="learn"><span aria-hidden="true">▤</span><span>Learn</span></button>
+<button type="button" class="tab" data-view="exams"><span aria-hidden="true">✓</span><span>Exam</span></button>
+<button type="button" class="tab" data-view="stats"><span aria-hidden="true">▩</span><span>Stats</span></button>
+<button type="button" class="tab" data-view="settings"><span aria-hidden="true">⚙</span><span>Settings</span></button>
+</nav>
+<section class="card" id="main" aria-labelledby="h">
+<p class="crumb" id="crumb">Search</p>
+<h2 id="h" style="font-size:1.1rem">Search</h2>
+<p id="body-copy">Pick a destination from the tab bar. It stays visible on every view, so the current place is always marked.</p>
+<div class="rows" id="settings-rows" hidden>
+<button type="button" class="row"><span>Interface</span><span>Classic</span></button>
+<button type="button" class="row"><span>Theme</span><span>Light</span></button>
+<button type="button" class="row" id="privacy"><span>Privacy and data</span><span aria-hidden="true">›</span></button>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+const views = {
+  search: ['Search', 'Pick a destination from the tab bar. It stays visible on every view, so the current place is always marked.'],
+  learn: ['Learn', 'The study session lives here.'],
+  exams: ['Exam', 'Papers and mock modes live here.'],
+  stats: ['Statistics', 'Counts and trends live here.'],
+  settings: ['Settings', 'Preferences live here.'],
+  privacy: ['Privacy and data', 'Consent, export and delete live here.']
+};
+function show(id){
+  const [title, copy] = views[id];
+  document.getElementById('h').textContent = title;
+  document.getElementById('body-copy').textContent = copy;
+  document.getElementById('crumb').textContent = id === 'privacy' ? 'Settings › Privacy and data' : title;
+  document.getElementById('settings-rows').hidden = !(id === 'settings' || id === 'privacy');
+  document.querySelectorAll('.tab').forEach(t => t.removeAttribute('aria-current'));
+  const active = document.querySelector('.tab[data-view="' + (id === 'privacy' ? 'settings' : id) + '"]');
+  if (active) active.setAttribute('aria-current', 'page');
+  document.body.dataset.reached = id;
+  document.getElementById('status').textContent = title + ' shown';
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => show(t.dataset.view)));
+document.getElementById('privacy').addEventListener('click', () => show('privacy'));
+show('search');
+</script></body></html>

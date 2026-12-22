@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype V: listening with the transcript always visible</title><link rel="stylesheet" href="common.css">
+<style>
+.player{border:1px solid #d6dbe6;border-radius:10px;background:#fff;padding:12px;margin-top:12px}
+.player .bar{display:flex;gap:10px;align-items:center}
+.track{flex:1;height:8px;border-radius:99px;background:#e3e8f0;position:relative}
+.track i{position:absolute;inset:0 62% 0 0;border-radius:99px;background:#1f3b63}
+.transcript{border-left:4px solid #1f3b63;background:#eef3fa;padding:12px;margin-top:12px}
+.transcript p{margin:0}
+.q{font-weight:700;margin:14px 0 8px}
+.opts{display:grid;gap:8px}
+.opt{min-height:44px;padding:10px;border:1px solid #d6dbe6;border-radius:6px;background:#fff;font:inherit;text-align:left;cursor:pointer}
+.opt[aria-pressed="true"]{border-color:#1f3b63;background:#eef3fa}
+</style></head>
+<body><header><h1>Chuyên Anh — Listening (prototype V, transcript always visible)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="h">
+<h2 id="h" style="font-size:1.1rem">Listening · Unit 3</h2>
+<p class="config-hint">The controls below are a model of the player. No audio file is attached to this prototype, so nothing is played.</p>
+<div class="player">
+<div class="bar">
+<button type="button" class="primary" id="play" aria-pressed="false">Play</button>
+<span class="track" role="progressbar" aria-label="Playback position" aria-valuenow="38" aria-valuemin="0" aria-valuemax="100"><i></i></span>
+<span>01:14 / 03:16</span>
+<button type="button" class="btn" id="speed">1.0×</button>
+</div>
+</div>
+<div class="transcript" id="transcript">
+<p><b>Transcript</b></p>
+<p>W: So how did the repair go?</p>
+<p>M: It took longer than we expected, but the part arrived on Thursday morning and we fitted it the same afternoon.</p>
+<p>W: And the cost?</p>
+<p>M: Just under forty pounds, which is less than the first quote.</p>
+<p>W: Did they keep the old part?</p>
+<p>M: Yes, it is in the back of the van if you want to look at it.</p>
+<p>W: When can we test it properly?</p>
+<p>M: Give it until tomorrow; the seal needs a night to set.</p>
+<p class="config-hint" style="margin-bottom:0">Labelled as a substitute: the source audio has no verified transcript.</p>
+</div>
+<p class="q" id="q">When did the part arrive?</p>
+<div class="opts" role="group" aria-label="Answer choices" id="opts">
+<button type="button" class="opt" data-correct="true">Thursday</button>
+<button type="button" class="opt">Tuesday</button>
+<button type="button" class="opt">Saturday</button>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+document.getElementById('play').addEventListener('click', e => {
+  e.currentTarget.setAttribute('aria-pressed', 'true');
+  e.currentTarget.textContent = 'Pause';
+  document.body.dataset.playing = 'true';
+  document.getElementById('status').textContent = 'Playback started';
+});
+document.getElementById('opts').addEventListener('click', e => {
+  const b = e.target.closest('.opt'); if (!b) return;
+  document.querySelectorAll('.opt').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+  document.body.dataset.answered = b.hasAttribute('data-correct') ? 'correct' : 'wrong';
+  document.getElementById('status').textContent = b.hasAttribute('data-correct') ? 'Correct' : 'Not correct';
+});
+document.body.dataset.transcript = 'true';
+</script></body></html>

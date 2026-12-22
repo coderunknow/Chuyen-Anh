@@ -5610,3 +5610,107 @@ extracted — and it is recorded here so the next flow either extracts them or s
 **Not claimed.** Structural measurements, n = 1, five questions per prototype, Chromium 133
 headless, no device (DP-04), no manual keyboard or screen-reader layer (DP-39, DP-24), no
 scoring and no stored state in the prototypes.
+
+---
+
+## 2026-12-18 — Type: PROVENANCE DEFECT (root-caused, fixed) + B2 flows 5–11
+
+**Part 1 — six evidence artifacts were bound to a build they were not measured against.**
+
+`scripts/evidence_manifest.py --check` reported **13 entries, 0 failures** while six of the
+thirteen JSON artifacts inside `docs/perf/` self-reported `build.sha256 = 6e6b743f…` and the
+manifest claimed `5227363e…`. Root cause: `--write` re-binds every entry to whatever
+`index.html` currently hashes to, and it was re-run after each `index.html` change
+(`94f5401`, `c254386`, `0429635`, `4537da9`, `88720e6`) without the generators being
+re-run. `--check` compares only the manifest's own `buildSha256` against `index.html`; it
+**never reads the artifact's own build key**, so a stale artifact passes.
+
+That is a gap in the checker, not just a process slip: a gate that validates the envelope
+and not the contents will keep passing while the contents drift. The audit that found it
+is a `MANIFEST.json` walk that diffs each artifact's first 64-hex key against the
+manifest's — the check script does not do this yet, and that remains open.
+
+Five generators were re-run against `5227363e…` (`perf_trace_startup`,
+`perf_protocol`, `perf_interaction_latency`, `bench_search_recall`,
+`perf_ab_render_latency`), the thirty-minute `perf_exam_soak` was re-run in the
+background, and `--write` + `--check` now give **13 entries, 0 failures, 0 unbound**, with
+the audit reporting **match=6, stale=0, no-build-key=7**. The seven without a build key are
+`index.html` itself plus six artifacts that never carried one (three `PERF_AB_*`, the
+a11y gate result, the mutation result, `PERF_AB_REDRAW_PATH_2026-12-12`) — they are bound
+by the manifest, not self-reporting, and are listed here so their absence is a known
+property rather than an oversight.
+
+Two dated artifacts (`PERF_TRACE_STARTUP_2026-12-22.json`, `PERF_BASELINE_2026-12-22.json`)
+were deleted: they duplicated the canonical `*_PHASE_A.json` files and one of them was the
+source of an exclusive-breakdown figure that no longer exists anywhere in the tree.
+
+**Rule adopted:** after any `index.html` change, re-run the generator, then `--write`;
+never `--write` alone.
+
+**Part 2 — the soak, re-measured against the current build.**
+
+30.01 minutes, 1,925 cycles, 1,925 actions, **0 action failures**, `pageErrors: []`.
+Heap **33.93 MB first → 30.68 MB last**, min 30.02, max 33.93, **slope 0 MB/minute**;
+DOM nodes oscillate between 6,586 and 8,041 with no upward trend. Exam turn latency over
+three papers (real `page.mouse.click` input): next-question dispatch median 7.4–8.2 ms,
+p95 10.7–11.8 ms; answer dispatch median 1.5–8.0 ms. Recorded as measured on a sandbox
+Xeon at 2.60 GHz with 3,940 MB — **not** a device (DP-04).
+
+**Part 3 — B2 flows 5 to 11 prototyped, benchmarked and selected.**
+
+Seven flows, three prototypes each, one shared runner
+(`evidence/benchmarks/flow_tasks.mjs`) and one config per flow. All eleven B2 flows now
+have prototypes and comparative benchmarks. Record:
+`evidence/FLOWS_5_TO_11_PROTOTYPE_DECISION.md`.
+
+Selections: **5 → M** (N and O byte-identical — recorded as non-discriminating),
+**6 → Q** (Q and R identical; tie broken on native `<button>` vs hand-rolled
+`<tr tabindex="0">`, a source observation, not an axe finding), **7 → S**
+(`evidenceScrollPx` 0 vs 138 vs 401), **8 → W** (no scroll on any task), **9 → AC**
+(844 px vs AA's 906; AB and AC identical — same native-semantics tie-break), **10 → AF**
+(AE fails axe), **11 → AI** (`evidenceScrollPx` 0 vs 448 vs 719).
+
+**A second real accessibility failure, found by the benchmark and not patched away:**
+proto-AE's calendar grid fails axe `color-contrast` (serious, 15 nodes, both states) —
+`#ffffff` on `#5f8fd0` measures **3.31:1** and `#4a5468` on `#a9c4ea` **4.26:1**, both
+under the 4.5:1 requirement at that text size. AE also needs **32 and 44 key presses** for
+two tasks where AD and AF need 3 and 7. AE was discarded, not repaired — the round was
+choosing a direction, not shipping AE. This is the second prototype this branch has caught
+with a genuine axe failure (after flow 3's proto-H `definition-list`), which is the DP-17
+round earning its keep.
+
+**Three measurement defects were fixed before any of the numbers above were accepted, and
+they are written down because each one had already produced a plausible-looking wrong
+result:**
+
+1. *Flow 7, first run:* `proto-t keyboardOnlyCompletes: false, keys: 150`. The stacked
+   layout's blocks were non-focusable `<ul>` elements, so Tab could never reach them. That
+   was a harness defect, not a layout defect — a scroll has no widget to press. The runner
+   gained a `scrollTo` step that performs the scroll and counts it as the keyboard user's
+   own scroll command.
+2. *Flow 7, second run:* `pageHeightPx: 1302` with every goal unset. `#register` did not
+   exist when the `IntersectionObserver` was wired, so `observe(null)` threw and **aborted
+   the whole loop**, leaving every block past that point unobserved — a silent abort that
+   reads as a clean zero. The loop now skips missing nodes, and a one-second settle wait
+   was added because an observer fires a frame later than the click that caused it.
+3. *Flow 11, first run:* `measureLayout` and the second axe scan only handled `click` and
+   `check`, so AI's `type` steps were dropped and AI was measured in its un-filtered state
+   (page 1502 px, `evidenceScrollPx` 484 instead of 844 and 0). Both loops now run `type`.
+
+Also corrected before measurement: flow 8's first run gave prototype V a speed control that
+W and X did not have, so V's key counts were lower for a reason unrelated to the
+comparison. The control was added to W and X and the flow re-measured.
+
+**Non-discriminating results, stated rather than resolved silently.** Four of the seven
+flows produced at least one pair the benchmark could not separate: N ≡ O (flow 5),
+Q ≡ R (flow 6), AB ≡ AC (flow 9), AD ≡ AF (flow 10). Each was resolved by a tie-break
+labelled as what it is — native semantics, or information carried — or left as a genuine
+tie. **No non-discriminating pair was resolved by inventing a number.**
+
+**Not claimed.** Flows 5–11 are prototype-stage and **nothing from them is integrated into
+`src/app`**; only flows 1–4 have shipped anything. No screen reader (no AT binary in the
+sandbox: `orca`, `speech-dispatcher`, `spd-say`, `espeak`, `espeak-ng`, `festival`, `nvda`
+all absent), no keyboard device, no Android (DP-04), no audio in the listening prototypes —
+so nothing here is evidence about playback, audio quality or transcript accuracy. DP-39 is
+unchanged and still needs the owner. Structural measurements, n = 1 per prototype per
+task, Chromium 133.0.6943.0 headless, axe-core 4.14.0.
