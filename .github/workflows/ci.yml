@@ -574,9 +574,8 @@ jobs:
       # no test ever started. Successful installs on the current code take 15-46 s
       # for Chromium and Firefox and 28-92 s for WebKit (runs 47362778306 and
       # 47342462759). The browser is therefore cached per engine (the 15 shards no
-      # longer each download it), and the install step has its own 5-minute bound,
-      # so a stall fails this step with its log uploaded instead of an unexplained
-      # cancellation. No retry, no continue-on-error, and the job limit is unchanged.
+      # longer each download it). The install step bounds and retries the network-dependent install;
+      # no continue-on-error, and the job limit is unchanged.
       - name: Restore Playwright browser cache (${{ matrix.browser }})
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -592,14 +591,13 @@ jobs:
       # (below the 600-second runtime target), and a step bound at or above it is unreachable: the
       # first version of this retry said 12 and the matrix was killed by the job limit instead, which
       # is exactly the unexplained cancellation this is meant to remove. The installs measured in
-      # docs/phase-a/DEF04_INSTALL_TIMINGS.md take 15-92 s, so two attempts of 135 s leave room for
-      # the shard itself, and a second attempt only happens when the first failed.
+      # docs/phase-a/DEF04_INSTALL_TIMINGS.md take 15-92 s; two bounded attempts plus their bounded
+      # apt waits must still leave the shard itself time to run.
       - name: Install ${{ matrix.browser }} for Playwright
-        # 7, not 6: the worst case is 2 attempts x 135 s + the 5 s kill grace + ONE apt wait of
-        # 18 x 5 s = 365 s, which does not fit a 6-minute bound. The bound is a ceiling — a normal
-        # install still takes the measured 15-92 s — and a step bound that the retry cannot meet is
-        # how the retry gets killed mid-flight instead of failing with its own message.
-        timeout-minutes: 7
+        # 8, not 7: two attempts can each wait 18 x 5 s for apt, in addition to the 135 s install
+        # bound and 5 s kill grace. Including each 5 s retry pause, that is at most 470 s, below
+        # this step's 8-minute bound and the browser job's 9-minute bound.
+        timeout-minutes: 8
         env:
           INSTALL_LOG: ${{ runner.temp }}/install-${{ matrix.browser }}.log
           INSTALL_ATTEMPTS: 2
@@ -629,24 +627,8 @@ jobs:
             return 1
           }
 
-          # Whether a `--with-deps` install can run right now: 0 = yes.
-          #
-          # Two probes, one answer. An earlier attempt WAITS for the lock to clear — the step has
-          # budget for that, and waiting beats retrying into the same holder. The last attempt only
-          # LOOKS: spending what is left of the step on a wait that may never end is the failure this
-          # block exists to avoid. What must not happen is letting the attempt NUMBER decide the
-          # outcome on its own. With `[ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt` the
-          # left side short-circuited, so the webkit refusal below — and the no-deps fallback —
-          # fired while apt was completely free: a transient first-attempt download error was
-          # reported as an apt-lock failure that never happened, and the second attempt, the one
-          # configured to retry, exited instead of running.
+          # Whether a `--with-deps` install can run within the bounded apt wait.
           apt_free() {
-            if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ]; then
-              if sudo fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1; then
-                return 1
-              fi
-              return 0
-            fi
             wait_for_apt
           }
           installed=0

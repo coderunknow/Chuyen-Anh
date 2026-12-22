@@ -1,13 +1,7 @@
-// The browser-install retry in .github/workflows/ci.yml decides between `--with-deps` and the
-// no-deps fallback, and for webkit between retrying and refusing outright. That decision used to
-// be gated on the ATTEMPT NUMBER as well as on the apt probe:
-//
-//     if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt; then
-//
-// The left side short-circuits, so on the last attempt the branch ran without ever probing apt.
-// For webkit that meant the refusal fired unconditionally: a transient first-attempt download
-// error while apt was completely free was reported as an apt-lock failure that never happened,
-// and the second attempt — the one configured to retry — exited instead of running.
+// The browser-install retry in .github/workflows/ci.yml waits for apt before each --with-deps
+// attempt. A timed-out first attempt can leave apt locked while its package operation finishes;
+// the bounded wait must let the retry continue with system dependencies rather than refusing
+// WebKit immediately or installing it without the libraries it needs.
 //
 // These tests take the workflow's own `run:` text out of ci.yml, substitute the GitHub expressions,
 // and execute it against stubbed `sudo`/`fuser`/`npx`/`timeout`/`sleep`, so what is tested is the
@@ -43,13 +37,22 @@ function runScript(text, name, browser) {
 
 // Runs the workflow's script with every external command it needs stubbed out. The stubs are
 // prepended, so the extracted text is executed verbatim underneath them.
-function runInstall({ browser, aptLocked, failFirstAttempt = true }) {
+function runInstall({
+  browser,
+  aptLocked,
+  failFirstAttempt = true,
+  lockAfterFirstAttempt = false,
+  releaseAfterWaits = 0,
+}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'ci-install-retry-'));
   const log = path.join(dir, 'install.log');
   const calls = path.join(dir, 'calls.log');
   const stubs = `
 APT_LOCKED=${aptLocked ? 1 : 0}
 FAIL_FIRST=${failFirstAttempt ? 1 : 0}
+LOCK_AFTER_FIRST=${lockAfterFirstAttempt ? 1 : 0}
+RELEASE_AFTER_WAITS=${releaseAfterWaits}
+WAIT_SLEEPS=0
 INSTALL_LOG=${JSON.stringify(log)}
 CALLS=${JSON.stringify(calls)}
 INSTALL_ATTEMPTS=2
@@ -58,14 +61,24 @@ INSTALL_WAIT_PROBES=3
 INSTALL_WAIT_SECONDS=0
 sudo() { "$@"; }
 fuser() { [ "$APT_LOCKED" = 1 ]; }
-sleep() { :; }
+sleep() {
+  if [ "$APT_LOCKED" = 1 ] && [ "$1" = "$INSTALL_WAIT_SECONDS" ]; then
+    WAIT_SLEEPS=$((WAIT_SLEEPS + 1))
+    if [ "$RELEASE_AFTER_WAITS" -gt 0 ] && [ "$WAIT_SLEEPS" -ge "$RELEASE_AFTER_WAITS" ]; then
+      APT_LOCKED=0
+    fi
+  fi
+}
 date() { echo 2026-12-19T00:00:00Z; }
 timeout() { shift 3; "$@"; }
 NPX_COUNT=0
 npx() {
   NPX_COUNT=$((NPX_COUNT + 1))
   echo "$*" >> "$CALLS"
-  if [ "$FAIL_FIRST" = 1 ] && [ "$NPX_COUNT" -eq 1 ]; then return 1; fi
+  if [ "$FAIL_FIRST" = 1 ] && [ "$NPX_COUNT" -eq 1 ]; then
+    if [ "$LOCK_AFTER_FIRST" = 1 ]; then APT_LOCKED=1; fi
+    return 1
+  fi
   return 0
 }
 `;
@@ -82,9 +95,6 @@ npx() {
 }
 
 test('ci install: a first attempt that fails while apt is free retries with --with-deps', () => {
-  // The regression itself: attempt 2 IS the final attempt, so the old `attempt -eq ATTEMPTS ||`
-  // short-circuit skipped the probe, took the webkit branch and exited 1 before npx ever ran —
-  // with a message claiming apt was locked when it was not.
   const run = runInstall({ browser: 'webkit', aptLocked: false, failFirstAttempt: true });
   assert.equal(run.status, 0, `the second attempt must be allowed to run:\n${run.stdout}${run.stderr}`);
   assert.equal(run.calls.length, 2, 'both installer invocations happened');
@@ -93,6 +103,23 @@ test('ci install: a first attempt that fails while apt is free retries with --wi
     `the retry kept its system packages: ${run.calls[1]}`);
   assert.equal(run.log.includes('webkit needs its system packages'), false,
     'no apt-lock refusal for an apt that was never locked');
+});
+
+test('ci install: retry waits for the first timed-out apt operation before installing WebKit', () => {
+  const run = runInstall({
+    browser: 'webkit',
+    aptLocked: false,
+    failFirstAttempt: true,
+    lockAfterFirstAttempt: true,
+    releaseAfterWaits: 2,
+  });
+  assert.equal(run.status, 0, `the retry should wait for apt to clear:\n${run.stdout}${run.stderr}`);
+  assert.equal(run.calls.length, 2, 'the retry ran after apt became available');
+  assert.ok(run.calls[1].includes('--with-deps'),
+    `WebKit must keep its system packages on retry: ${run.calls[1]}`);
+  assert.match(run.log, /apt lock held, waiting/,
+    'the retry waited for the lock rather than refusing immediately');
+  assert.equal(run.log.includes('webkit needs its system packages'), false);
 });
 
 test('ci install: a genuinely locked apt still refuses webkit before the no-deps fallback', () => {
@@ -113,17 +140,12 @@ test('ci install: a locked apt on chromium still falls back to a no-deps install
   assert.match(run.log, /apt unavailable or locked/);
 });
 
-test('ci install: the retry decision is gated on the probe, not on the attempt number', () => {
-  // Structural twin of the first test, so a future edit cannot quietly reintroduce the
-  // short-circuit while the shell above still passes by luck of a different arrangement.
+test('ci install: every attempt uses the bounded apt wait', () => {
   const script = runScript(workflow, INSTALL, 'webkit');
-  // Comments are excluded: the fix's own explanation quotes the retired condition on purpose.
   const code = script.split('\n').filter(line => !line.trim().startsWith('#')).join('\n');
   assert.match(code, /if ! apt_free; then/, 'the branch is gated on the probe function');
-  assert.equal(code.includes('|| ! wait_for_apt'), false,
-    'the attempt number must not short-circuit the probe any more');
-  assert.match(code, /if \[ "\$attempt" -eq "\$INSTALL_ATTEMPTS" \]; then\n\s+if sudo fuser/,
-    'the last attempt probes instead of waiting, and only the probe decides');
+  assert.match(code, /apt_free\(\) \{\n\s+wait_for_apt\n\s*\}/,
+    'no attempt skips waiting for a bounded opportunity to acquire apt');
   assert.equal(code.includes('exit 1') && code.includes('webkit needs its system packages'), true,
     'the webkit refusal survives the restructure');
 });

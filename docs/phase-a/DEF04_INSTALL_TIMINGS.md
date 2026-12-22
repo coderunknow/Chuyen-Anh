@@ -139,3 +139,17 @@ The phase now waits for computed opacity 1 on the audited subtree and for every 
 `finished`, and asserts both; `.timer-chip.is-low`'s infinite `pulse` is excluded explicitly rather than by
 accident, so the wait cannot hang on a page showing a low timer. Nothing was demoted, no selector was
 excluded, and `src/styles` is untouched — so no bound artifact was invalidated by a colour edit.
+
+### 2026-12-22 — WebKit retry encountered the apt lock
+
+Run `50990062295`, WebKit shard 4: the first `--with-deps` attempt reached its 135-second bound while
+apt was processing dependencies (`181` packages to install and `221 MB` of archives). The retry started
+immediately, observed the apt lock, and refused WebKit rather than risk installing it without
+`libwayland-server.so.0`. This is a new, directly observed case where the retry needs its own bounded
+opportunity for apt to clear, not a reason to weaken WebKit's system-package requirement.
+
+The install step now applies the existing 18 × 5-second apt wait to both attempts, while preserving the
+WebKit refusal if the lock does not clear. Its step bound is 8 minutes (the calculated maximum is
+470 seconds), still below the browser job's 9-minute limit. `tests/ci-install-retry.test.mjs` exercises
+a first failed attempt that leaves apt locked and verifies the retry waits and keeps `--with-deps`.
+Hosted validation of this change is pending.
