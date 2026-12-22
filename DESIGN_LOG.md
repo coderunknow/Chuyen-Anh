@@ -6108,3 +6108,33 @@ artifacts owes a fresh `--write` before the push, not after CI complains.**
 
 **Not claimed.** No device measurement, no `PERF_TRACE.md`, no dominant-phase claim, no performance
 improvement — this is a better decomposition of an unchanged workload, not a faster one.
+
+
+---
+
+## 2026-12-22 — Type: DOCS (the startup trace finally has a protocol section)
+
+`docs/perf/README.md` calls itself the reproducible measurement protocol for the app, and the
+roadmap's PERF-01 row asks for "Protocol in `docs/perf/`". It documented `perf_protocol.mjs`,
+`perf_interaction_latency.mjs` and `perf_exam_soak.mjs` — and not `perf_trace_startup.mjs`, the one
+instrument that answers the question PERF-01 actually asks. The startup trace was therefore a number
+in a JSON file with no written method beside it.
+
+**Added:** a *Startup trace* section covering what it measures (exclusive self time between
+`navigationStart` and the harness mark, children subtracted so categories never double-count), the
+exact command and `--runs` requirement, the shape of the artifact (`n`/`median`/`p95`/`min`/`max` for
+duration and exclusive self time, plus `samples`), the `index.html` sha binding, and — the part that
+matters for honesty — how `other` and `otherBreakdown` work and why per-name medians are never
+summed. It records the current run's numbers and states plainly that no component dominates, that
+`RunMicrotasks` is a residual rather than a pipeline stage, and that this is a decomposition of an
+unchanged workload rather than an improvement.
+
+**A claim removed rather than met.** The acceptance matrix listed "no `PERF_TRACE.md`" among the
+missing items. Nothing in the roadmap, product specification, decisions or evidence protocol names
+`PERF_TRACE.md`; it was a self-imposed label. Creating a second file holding the same method would
+have been a doc that drifts from the first, so the matrix now records that the protocol lives in
+`docs/perf/README.md` and why. The genuinely missing part — the protocol for this instrument — is
+what got written.
+
+**Unchanged and explicitly not claimed:** no device reading (DP-04), no `adb`, no Firefox/WebKit
+startup trace, no dominant-phase claim, no performance improvement.

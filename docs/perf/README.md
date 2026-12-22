@@ -74,6 +74,58 @@ measurement, and DP-04 remains unknown.
 - **Firefox and WebKit.** The baseline was run on Chromium only; the sandbox
   cannot download the other engines.
 
+## Startup trace (`scripts/perf_trace_startup.mjs`, A3 / PERF-01)
+
+The series above answer "how long until the app looks ready". This one answers
+"what was the main thread doing while that happened". It drives headless
+Chromium through the CDP `Tracing` domain, starts the trace clock at
+`navigationStart`, stops it on the harness mark once the search view is visible,
+and reports the **exclusive self time** of every traced event type in that
+window. Exclusive means children are subtracted, so `ParseHTML` and
+`FunctionCall` never double-count the work inside them.
+
+```bash
+# Same Chromium requirement as the other browser series:
+BROWSER_EXECUTABLE=/path/to/chromium node scripts/perf_trace_startup.mjs \
+  --runs 10 --json docs/perf/PERF_TRACE_STARTUP_PHASE_A.json
+```
+
+`--runs` is 10 for a recorded run. Each run's window, busy time and idle time
+are reported separately, per event type the artifact carries `n`, `median`,
+`p95`, `min`, `max` for both duration and exclusive self time, and a `samples`
+array with the raw per-run values. The artifact records the `index.html`
+sha256 and byte size it measured, so a number can never be quoted against a
+build it was not taken on.
+
+**The `other` bucket.** Only the event types the script's `CATEGORIES` list
+names are summed into named categories. Everything else is collected into an
+`other` bucket, and `otherBreakdown` names it: one distribution per event type
+(`RunMicrotasks`, `v8.evaluateModule`, the GC workers, …) over the same runs,
+sorted by median. Per-name medians are deliberately **not** summed — medians
+are not additive, and a "sum of medians" would be a number no run ever
+produced. The `samples.otherSelfMs` array holds the bucket per run so a reader
+can check the aggregate against the raw values. A bucket that stays unlabelled
+is an unfinished measurement: it is what stopped the roadmap from claiming a
+dominant phase, and the breakdown exists so that claim can be made honestly
+some day rather than assumed.
+
+**Current recorded run** (`docs/perf/PERF_TRACE_STARTUP_PHASE_A.json`,
+2026-12-22, `index.html` 14,147,059 bytes, sha256 `4ab224e0…`, n = 10, 0
+failures): window 842.9 ms median / 922.1 p95, busy 791.9 / 874.2, idle
+54.1 / 75.9. `other` is 330.8 ms exclusive, of which `RunMicrotasks` is 208.0
+/ 244.7, `v8.evaluateModule` 36.6 / 42.9, `V8.GC_SCAVENGER_SCAVENGE_PARALLEL`
+25.1 / 38.5. Against it: `ParseHTML` 184.5 / 209.2, `RunTask` 147.5 / 172.4,
+`FunctionCall` 70.8 / 100.2, `Layout` 30.1 / 35.7. **No single component
+dominates** — the top three are 26 %, 23 % and 19 % of busy time — and
+`RunMicrotasks`' self time is by construction the V8 work no other traced
+event claims, not a pipeline stage. This run therefore removes the
+unattributed remainder without establishing a dominant phase, and it claims no
+improvement: it is a better decomposition of an unchanged workload.
+
+**Not measured here.** No Android or low-end device (DP-04), no `adb`, no
+Firefox or WebKit, and this is not a rendered-frame measurement — see
+`perf_interaction_latency.mjs` for that. Nothing in this section is a CI gate.
+
 ## Budgets (provisional, reported not enforced)
 
 | Budget | Limit |
