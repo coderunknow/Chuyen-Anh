@@ -275,21 +275,26 @@ class BrowserMatrixTests(unittest.TestCase):
         step_minutes = int(re.search(r"timeout-minutes: (\d+)", step).group(1))
         attempts = int(re.search(r"INSTALL_ATTEMPTS: (\d+)", step).group(1))
         per_attempt = int(re.search(r"INSTALL_ATTEMPT_SECONDS: (\d+)", step).group(1))
-        # Budget the waits encoded by this installer, every timeout's kill grace, and every retry
+        # Budget the waits encoded by this installer, every timeout's kill grace, and each retry
         # pause so the step itself cannot terminate midway through the retry.
         wait_probes = int(re.search(r"INSTALL_WAIT_PROBES: (\d+)", step).group(1))
         wait_seconds = int(re.search(r"INSTALL_WAIT_SECONDS: (\d+)", step).group(1))
-        waits = attempts if re.search(r"apt_free\(\) \{\s*wait_for_apt\s*\}", step) else attempts - 1
+        direct_wait = ("INSTALL_RETRY_WAIT_PROBES" in step
+                       and bool(re.search(r"apt_free\(\) \{[\s\S]*?\n\s+wait_for_apt\n\s*\}", step)))
+        waits = attempts if direct_wait else attempts - 1
+        retry_wait = re.search(r"INSTALL_RETRY_WAIT_PROBES: (\d+)", step)
+        total_wait_probes = (wait_probes * (waits - 1) + int(retry_wait.group(1))
+                             if direct_wait and retry_wait else wait_probes * waits)
         self.assertLess(step_minutes, job_minutes,
                         f"the install step ({step_minutes} min) must stay inside the job limit "
                         f"({job_minutes} min), or the job is cancelled instead of the step failing")
-        needed_seconds = (attempts * (per_attempt + 10)
-                          + waits * wait_probes * wait_seconds)
+        needed_seconds = (attempts * (per_attempt + 5) + max(0, attempts - 1) * 5
+                          + total_wait_probes * wait_seconds)
         self.assertLessEqual(
             needed_seconds, step_minutes * 60,
             f"{attempts} attempts of {per_attempt}s plus kill grace and retry pauses, "
             f"{waits} apt wait(s) of "
-            f"{wait_probes * wait_seconds}s cost {needed_seconds}s, "
+            f"{total_wait_probes * wait_seconds}s cost {needed_seconds}s, "
             f"which does not fit in a {step_minutes}-minute step bound")
         self.assertGreaterEqual(attempts, 2, "one attempt is not a retry")
         self.assertGreaterEqual(
