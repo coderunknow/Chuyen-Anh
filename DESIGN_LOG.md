@@ -5445,3 +5445,61 @@ on the production origin, which is a deployment and therefore outside this branc
 offline test on the device; DP-40 and the roadmap both say build success is not publishing
 eligibility. The record is written so that a future green `bubblewrap build` is not mistaken for
 a shipped Android app.
+
+## 2026-12-21 — B2 flow 2: the study session got three prototypes, a benchmark, and a direction
+
+**A capability this session did not have at the start, and then did.** Everything browser-shaped
+was assumed to be CI-only here, because `playwright-core` was not installed and the sandbox's
+outbound allowlist does not include the Playwright CDN. It turns out the repository had already
+solved this once: `evidence/benchmarks/results/architecture_benchmark.json` records
+`executable: "/tmp/chromium"` from `@sparticuz/chromium@133.0.0`, an npm package, and npm *is*
+reachable. Installing `playwright-core@1.55.1 axe-core@4.14.0 @sparticuz/chromium@133.0.0`
+worked; the binary then failed on `libnss3.so`, which `@sparticuz/chromium` ships but does not
+extract on a non-Lambda host — brotli-decompressing `bin/al2023.tar.br` and pointing
+`LD_LIBRARY_PATH` at it produced `Chromium 133.0.6943.0`. `node tests/browser-english-ui.cjs`
+passed on the first try. That is what made the rest of this entry possible, and it is worth
+writing down because the alternative reading — "no browser here" — was wrong for most of this
+session.
+
+**DP-17's gate, applied to the flow the learner actually lives in.** Exam setup was decided
+under DP-17 and benchmarked in `prototype_tasks.json`. The study session is flow 2. Three
+layouts of the *same* flow with the *same* controls, ids and copy, so layout is the only
+variable: **D** one column (session card, evidence card beneath), **E** card plus a right rail
+that stacks under 800 px, **F** question in a stage with the answers in a sticky dock.
+`learn_tasks.mjs` is `prototype_tasks.mjs` with different tasks: S1 start and answer correctly,
+S2 continue to the next card, read from `body.dataset.answered` / `continued`.
+
+**What the benchmark said, including the part that is not interesting.** Six axe scans (picker
+and session, three prototypes): **zero** WCAG 2.2 AA violations. Both tasks completed in all six
+runs — 2 pointer interactions for S1, 3 for S2, 4 and 5 key presses, `scrollNeededPx: 0`,
+`keyboardOnlyCompletes: true` throughout. **The task metrics do not separate the layouts**, and
+the decision record says that in bold rather than quietly omitting it. A benchmark that happens
+to differ is the easier one to write up; this one did not.
+
+**Two dimensions did separate them**, measured with the session open, at the top of the page:
+mobile page height (D **844**, F 913, E **1126**) and where the first answer starts (D/E **270**,
+F **367**). E is a third of a viewport taller on a 390 × 844 screen because the rail's counters
+stack under the question; F pushes the most frequent action in the app 97 px further down. A
+third metric — how far the word's evidence sits below the fold — came back **0 for all six
+runs** and therefore discriminated nothing; it stays in the harness because a layout that had
+pushed evidence off screen would fail it, and answer 73 requires evidence to be readable.
+
+**Selection: D, single column**, on those numbers plus the tie on everything else. The record is
+`evidence/LEARN_PROTOTYPE_DECISION.md`, and it states what the selection does *not* mean: the
+shipped learn view already sits close to D, so the B2 work for this flow is refining D against
+what ships rather than a greenfield rewrite, and this authorises nothing for the nine flows that
+still have no prototypes — navigation, dashboard, exam execution, exam review, vocabulary and
+phrase learning, listening, statistics, progress, settings.
+
+**A bug in the harness, caught because the first run failed uniformly.** The keyboard pass
+checked `isVisible()` on each target *after* operating it. Every step that correctly hides its
+own control once used — the picker hides when the session opens — therefore failed, and all
+three prototypes reported `keyboardOnlyCompletes: false` for a reason that had nothing to do
+with layout. The check moved to *before* the control is operated, which is what it is meant to
+measure: whether the keyboard can reach a control at all. The first results file was overwritten
+by the corrected run; the note in the JSON still records n = 1 and "not a user study".
+
+**Not claimed.** No conformance claim (six axe scans on static markup are not WCAG 2.2 AA
+conformance), no screen-reader result (DP-24), no manual keyboard verification (DP-39), no
+low-end-device number (DP-04 still missing API level and RAM), and no timing — the harness
+deliberately measures interactions, key presses and pixels, not milliseconds.

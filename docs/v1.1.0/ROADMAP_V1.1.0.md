@@ -301,6 +301,30 @@ Goal: redesign the whole application, prioritising examination workflows and red
 
 - **B1 UX prototypes and direction (DP-17).** Scope limit: the three prototypes cover the exam-setup screen only. Dashboard, navigation, vocabulary/phrase learning, exam execution/review and mobile navigation are NOT yet prototyped (task UX-01). Three interactive prototypes of the exam setup screen were built and measured with the same tasks (`evidence/prototypes/`, `evidence/benchmarks/results/prototype_tasks.json`). Results: all three pass the axe WCAG 2.2 AA scan with 0 violations; all tasks can be completed by keyboard alone; the control-first layouts need no scrolling at 390×844 or 1280×800 when explanatory content sits below the controls. Interaction count differs: stacked and two-column 3 interactions per task; stepper 6. Placement of explanatory content drives scroll (an exploratory run, not saved as a results file, with content above the controls required 396–1,060 px across the three layouts). The owner chooses the direction (DP-17); the agent recommends the control-first stacked layout (prototype A) for the exam setup, with the stepper retained as a mobile option if the owner wants step-by-step guidance.
 - **B2 Redesign implementation.** Navigation, dashboard, learn session, exam setup/execution/review screens, vocabulary and phrase learning, listening, statistics, progress, settings. Exam setup, execution, and review are separate screens. Depends on B1 (DP-17) and on A2. **Direction (DP-17, reconfirmed by the owner 2026-12-20): exam setup is built as prototype A, the stacked control-first layout.** Every *other* major flow must first get 2–3 prototypes plus comparative task and accessibility benchmarks; only once those benchmarks exist does the agent select a direction autonomously on that evidence. No other screen may enter B2 on a single unbenchmarked prototype.
+
+  **B2 status (2026-12-21): PARTIAL — 2 of 11 flows have prototypes and benchmarks; 9 have
+  neither.**
+  **Flow 1, exam setup — DONE.** Three prototypes (`proto-a-stacked`, `proto-b-two-column`,
+  `proto-c-wizard`), benchmarked in `evidence/benchmarks/results/prototype_tasks.json`, direction
+  chosen by the owner under DP-17: **prototype A**, and the shipped exam-setup screen follows it.
+  **Flow 2, study session — prototypes built, benchmarked, direction selected by the agent on the
+  evidence, production unchanged.** `proto-d-learn-single`, `proto-e-learn-split`,
+  `proto-f-learn-dock` plus `evidence/benchmarks/learn_tasks.mjs` →
+  `results/learn_tasks.json`, and the selection record is
+  `evidence/LEARN_PROTOTYPE_DECISION.md`. Headline: **six axe scans (picker and session, three
+  prototypes), zero WCAG 2.2 AA violations**; both tasks complete in all six runs with identical
+  interaction and key-press counts and no scrolling inside the task — so the task metrics did
+  *not* separate the layouts and the record says so. What did separate them: mobile page height
+  (D 844 px, F 913, E 1126) and where the first answer starts (D/E 270 px, F 367).
+  **Selected: D, single column**, on those numbers. It is not a greenfield rewrite — the shipped
+  learn view already sits near D, so the B2 work for this flow is refining it against what ships.
+  **Not started: navigation, dashboard, exam execution, exam review, vocabulary and phrase
+  learning, listening, statistics, progress, settings — 9 flows with no prototypes and no
+  benchmarks.** DP-17 forbids entering B2 for any of them until each has 2–3 prototypes plus
+  comparative task and accessibility benchmarks. **Owner action:** none required to continue —
+  DP-17 delegates the selection to the agent once benchmarks exist; the owner may still override
+  any selection. **Affected gate: none** — prototypes are static planning files under
+  `evidence/prototypes/` and are not part of the shipped build.
 - **B3 PWA and offline.** Web manifest, service worker, caching, versioned cache, quota handling, and recovery. The service worker must not leave a user with an unusable app after a failed update. Offline launch verified after warm-up. Depends on the static-app rule update.
 - **B4 Accessibility verification (three layers).** Automated layer: extend the A2 gate to the redesigned screens. Manual keyboard and accessibility layer: full keyboard path, focus visibility, focus order, reflow at 320 CSS px, text scaling, target size (24×24 CSS px minimum). Manual screen-reader layer: at least one desktop and one mobile screen reader on core flows, recording announcements of state, errors, and session progress. No conformance claim until all three layers are recorded.
 - **B5 Performance budgets from measurement.** Trace-level startup decomposition (from A3); budgets set from desktop and low-end device measurements. Node and browser measurements reported separately.
