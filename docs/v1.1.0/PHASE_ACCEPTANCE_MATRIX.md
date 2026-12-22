@@ -1,7 +1,7 @@
 # Chuyên Anh v1.1.0 — phase acceptance matrix
 
 **Branch:** `arena/27fc588f-chuyen-anh` · **base:** `72d9dc3` · **PR:** #121 (open, 100 commits, 52 since base).
-**Final implementation HEAD:** `08a68fde3379cd7e8945ca65248571ccf06c192d` (this record is the commit immediately after it).
+**Final implementation HEAD:** `08a68fde3379cd7e8945ca65248571ccf06c192d` — every number below was measured on it. The commits after it are records (this matrix, the DEF-04 entry), not implementation changes.
 **Verified:** 2026-12-18 (UTC), on `08a68fd` — the head every number below was measured on.
 **Verdict: PHASE INCOMPLETE.** The matrix below says exactly what is done, what is partial and
 what is blocked, and what each one needs. Nothing in this document claims accessibility
@@ -55,7 +55,7 @@ measured.
 | A2.3 manual keyboard layers | **DEFERRED** | Not attempted: no Android, no keyboard OS, no screen reader | Re-run in a browser **only when a keyboard is available** (DP-39) | none until then |
 | A2.4 device + low-end | **BLOCKED** | `DEVICE_MANIFEST.md` `NOT PERFORMED — no Android or TWA build in this tree`; no `adb` in the sandbox (verified `command -v adb` → empty) | Provide Android + `adb` + the test device, **or** DP-39's "when no device exists" waiver | D2 / B5 |
 | PERF-01 performance | PARTIAL | **Desktop layer re-measured 2026-12-18 against `5227363e`.** `PERF_TRACE_STARTUP_PHASE_A.json` (n = 10, 0 failures) gives a startup window of 813.4 ms median / 916.4 ms p95; `PERF_BASELINE_PHASE_A.json` reports every provisional budget `within` (cold ready 779.5, warm 712.5, search cold 69.7 / warm 54.3 ms, learn open 25.3 ms, step 8.8 ms, heap 55.8 MB); `PERF_INTERACTION_LATENCY_PHASE_A.json` is `within` with `noPaintingChange: []`; `PERF_EXAM_SOAK_PHASE_A.json` shows **0 MB/minute** over 30 minutes. **Still missing:** no `adb`, no `PERF_TRACE.md`, **no Android or low-end device (DP-04)**, and `perf_trace_startup.mjs` does not subdivide its `other` bucket — 275.8 ms of the window is unattributed, so **"largest phase identified" is not supported** and is not claimed | Provide Android + `adb`, or accept the desktop reading as a different measurement; subdivide `other` before any claim about the dominant phase | `RECORDED_NOT_MEASURED` |
-| DEF-04 CI job investigation | **UNRESOLVED** | Two historical failures have **no established root cause**: the WebKit cancel (run `47049796648`) and Firefox shard 4 (run `47028583473`). The roadmap also records the cache/install bound as **unverified beyond one run**. Neither was reproduced in this run — every job on `e9bfc42` passed | Re-run those two historical jobs, or close DEF-04 with a root cause on the current evidence | DEF-04 |
+| DEF-04 CI job investigation | **PARTIAL — one of two root-caused** | **WebKit (run `47049796648`, job `144058549489`) IS root-caused** from GitHub's own check-run annotation, which `api.github.com` serves even though the log host does not: `The job has exceeded the maximum execution time of 9m0s`, with `Install webkit for Playwright` → cancelled and `Run browser shard (webkit part 3)` → **skipped**. The shard never executed; the job's `timeout-minutes: 9` was reached during install. **Firefox shard 4 (run `47028583473`, job `143987549496`) is still open**: install steps all `success`, test step `failure`, artifacts now `total_count: 0`, and the job log is served from `productionresultssa3.blob.core.windows.net`, which is outside this sandbox's allowlist (all Actions artifacts are unreachable from here, including a fresh install log on `4abe51f`) | **Firefox:** fetch job `143987549496`'s log from the GitHub Actions UI and attach it — that is the only half still open. **Install step: fixed on the branch.** The `4abe51f` failure's cause was traced to `apt_free` gating its wait on the attempt number, and `bba91d0` (concurrent, `copilot-swe-agent[bot]`) landed the fix: every attempt runs the bounded wait and the step bound goes 7 → 8 minutes, with `tests/ci-install-retry.test.mjs` rewritten around the new rule. Confirm on a hosted run | DEF-04 |
 | Release readiness for v1.1.0 | **NOT RECORDED** | `audit/v100/FINAL_READINESS_CHECKLIST.md` is the **v1.0.0** checklist; no v1.1.0 readiness conclusion exists in the repo | Write the v1.1.0 readiness conclusion | release gate |
 | Roadmap / decision-log reconciliation | DONE | — | — | — |
 | `SEC-01_INVENTORY` | DONE | — | — | mutation, SEC-01 gates |
@@ -166,8 +166,9 @@ PERF-01 stay PARTIAL.
    Both are prototype-only. They are the clearest demonstration that these benchmarks measure
    something, and neither was patched to make a gate green.
 6. **C7/C8 host and rights gates** remain closed; nothing may be added for those screens.
-7. **There is no v1.1.0 release-readiness conclusion**, and DEF-04's two historical CI
-   failures still have no established root cause. (Reconciliation of the roadmap, decision log
+7. **There is no v1.1.0 release-readiness conclusion**, and DEF-04's Firefox half
+   (run `47028583473`) still has no established root cause — its logs and artifacts are
+   unreachable from this sandbox. The WebKit half **is** root-caused from the job annotation. (Reconciliation of the roadmap, decision log
    and design log with what was actually built **is** done: B3, B6 and D1 now carry status
    blocks, and DP-12/DP-13 read *Resolved* with the B6 citation.)
 
@@ -181,7 +182,7 @@ PERF-01 stay PARTIAL.
 | 4 | Decide DP-07 / DP-08 (content rights + editorial capacity) | C2, C3 |
 | 5 | Provide NSIS / Windows, macOS and Linux toolchains, **or** record waivers | D3, D5, D6 |
 | 6 | Publish the hosts C7/C8 need **and** supply redistribution-rights evidence, **or** drop those hosts | C7, C8 |
-| 7 | Write the v1.1.0 release-readiness conclusion, and root-cause or close DEF-04 | DEF-04, release gate |
+| 7 | Write the v1.1.0 release-readiness conclusion; fetch job `143987549496`'s log to root-cause DEF-04's Firefox half (the WebKit half is closed and its install-step fix is on the branch as `bba91d0`) | DEF-04, release gate |
 | 8 | Provide a keyboard device so the manual accessibility layers can run | B4, DP-39 |
 
 ## 7. Verdict

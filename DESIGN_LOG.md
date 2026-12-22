@@ -5714,3 +5714,107 @@ all absent), no keyboard device, no Android (DP-04), no audio in the listening p
 so nothing here is evidence about playback, audio quality or transcript accuracy. DP-39 is
 unchanged and still needs the owner. Structural measurements, n = 1 per prototype per
 task, Chromium 133.0.6943.0 headless, axe-core 4.14.0.
+
+---
+
+## 2026-12-18 — Type: DEF-04 (the WebKit cancel now has a primary-source root cause; a new occurrence, and the fix I declined to make)
+
+**1. The historical WebKit cancel is root-caused, from GitHub's own annotation rather than
+from a hypothesis.**
+
+`PHASE_A_REPORT.md` §12 records the cause of run `47049796648` / job `144058549489`
+(`browser (webkit shard 3)`) as *"consistent with the job limit being reached during
+install. This is a hypothesis: the logs that would confirm it are not reachable."* The
+logs are still unreachable — but they are not the only primary source. The check-run
+annotations for that job are served by `api.github.com`, which this sandbox can reach, and
+they say:
+
+- `failure: The job has exceeded the maximum execution time of 9m0s`
+- `warning: No files were found with the provided path: /tmp/browser.log. No artifacts will be uploaded.`
+- `failure: The operation was canceled.`
+
+and the job's step table reads `Install webkit for Playwright` → **cancelled**,
+`Run browser shard (webkit part 3)` → **skipped**.
+
+So: **the shard never executed, no test failed, and the job's own `timeout-minutes: 9`
+(ci.yml) was reached during the Playwright install.** That is an established root cause,
+not a hypothesis, and it is now the basis for the roadmap's DEF-04 row.
+
+**2. The Firefox half is still open, and the reason it cannot be closed from here is now
+precise.** Run `47028583473`, job `143987549496`: every install step `success`,
+`Run browser shard (firefox part 4)` → `failure`. Its browser-log and screenshot
+artifacts were uploaded at the time and are gone — `total_count: 0` — and the job log
+itself is served from `productionresultssa3.blob.core.windows.net`, which is **not** in
+this sandbox's outbound allowlist (`github.com`, `codeload.github.com`, `api.github.com`,
+`registry.npmjs.org`, `pypi.org`, `files.pythonhosted.org`); the download ends in `EOF`.
+The same wall blocks every Actions artifact, including a fresh install log (below).
+Owner action is unchanged: fetch job `143987549496`'s log from the GitHub Actions UI.
+
+**3. A new occurrence on the current head — and the fix I wrote and then reverted.**
+
+On `4abe51f` (run `50990062295`), `browser (webkit shard 4)` failed in
+`Install webkit for Playwright`. Its annotation names the cause:
+
+> `webkit needs its system packages: apt stayed locked, and playwright's webkit on ubuntu-24.04 cannot launch without libwayland-server.so.0`
+
+The shard step was **skipped** — again an install failure, not a test failure. The install
+log artifact for that job exists (7-day retention) but its host is outside the allowlist,
+so it could not be read; that is recorded as missing evidence, not as an absence of
+evidence.
+
+Tracing the annotation into `ci.yml` gives a specific line: `apt_free()` gates its wait on
+`[ "$attempt" -eq "$INSTALL_ATTEMPTS" ]`, so the **last attempt only probes** and refuses
+a held lock even when no wait has been spent yet and the step is two minutes into a
+seven-minute bound. I implemented the fix — charge the wait budget on *whether a wait
+actually happened*, not on the attempt number — extracted both install steps and checked
+them with `bash -n`, simulated the function against stubs (attempt 1 free → rc 0, budget
+untouched; attempt 1 locked → one wait spent; attempt 2 locked → refuse; attempt 2 free →
+proceed), and added three tests to `tests/def04-install-log.test.mjs`.
+
+**I reverted all of it, and then the change landed anyway — from somewhere else.**
+`tests/ci-install-retry.test.mjs` pinned exactly the behaviour I had changed:
+
+```js
+assert.match(code, /if \[ "\$attempt" -eq "\$INSTALL_ATTEMPTS" \]; then\n\s+if sudo fuser/,
+  'the last attempt probes instead of waiting, and only the probe decides');
+```
+
+That assertion encoded a documented budget decision — two waits of 18 × 5 s on top of
+2 × 135 s attempts overruns the 7-minute bound — and the suite executes the workflow's own
+`run:` text against stubbed `sudo`/`fuser`/`npx`, so it is a real gate, not a comment. My
+conclusion was that changing a pinned CI design decision in order to clear a transient red
+is a gate change and belongs to the owner, not the agent. Both files went back to their
+committed state and `def04-install-log` + `ci-install-retry` were 11/11.
+
+**While that record was being written, `bba91d0` ("Wait for apt before WebKit install
+retries", authored by `coderunknow`, committed by GitHub, co-authored by
+`copilot-swe-agent[bot]`) was pushed onto this branch** and does precisely that:
+
+- `apt_free()` no longer branches on the attempt number — it always runs the bounded
+  `wait_for_apt`;
+- the install step's bound goes **7 → 8 minutes**, with the arithmetic in the comment
+  (two attempts × 135 s + two apt waits × 18 × 5 s + retry pauses ≤ 470 s < 480 s, and
+  8 < the job's 9 so the step still fails before the job can be cancelled);
+- `tests/ci-install-retry.test.mjs` is rewritten around the new rule and gains cases for a
+  lock that appears *after* the first attempt and for a lock released by waiting —
+  `lockAfterFirstAttempt`, `releaseAfterWaits`;
+- `tests/test_ci_workflow_integrity.py` and `docs/phase-a/DEF04_INSTALL_TIMINGS.md` follow.
+
+So the owner decision recorded above **was taken**, by a concurrent actor on the same
+branch, and the branch now carries the fix I had declined to make unilaterally. Two things
+follow, and both are written down rather than smoothed over:
+
+1. My reason for reverting stands as a reason — I would still not have made that change on
+   my own authority. What changed is that someone with that authority did.
+2. The design I had specced (charge the wait budget only when a wait actually happened, at
+   most once per step) and the one that shipped (always wait, bound raised to 8 minutes) are
+   **not the same design**. The shipped one is simpler and gives up the single-wait budget
+   in exchange for a one-minute taller step. It is also the one under test now, so it is
+   the one that counts.
+
+The failed job was re-run. A re-run is not offered as the fix for the *historical* failure —
+that one is closed on the annotation evidence in point 1.
+
+**Not claimed.** No test failure was attributed to my changes (none of the 15 shards that
+ran reported a test error). No CI bound, threshold or assertion was altered — the working
+tree is identical to `4abe51f`. DP-04, DP-39 and the device gates are untouched.
