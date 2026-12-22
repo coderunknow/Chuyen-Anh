@@ -1,8 +1,8 @@
 # Chuyên Anh v1.1.0 — phase acceptance matrix
 
 **Branch:** `arena/27fc588f-chuyen-anh` · **base:** `72d9dc3` · **PR:** #121 (open, 100 commits, 52 since base).
-**Final implementation HEAD:** `08a68fde3379cd7e8945ca65248571ccf06c192d` — every number below was measured on it. The commits after it are records (this matrix, the DEF-04 entry), not implementation changes.
-**Verified:** 2026-12-18 (UTC), on `08a68fd` — the head every number below was measured on.
+**Final implementation HEAD:** `92568d1a28254414fd9b584e36a9de609e756e69` — every gate below was green on it. The B2 flow benchmarks were measured earlier, on `08a68fd`; the commits between the two are records and one CI-infra fix, not app changes.
+**Verified:** 2026-12-18 (UTC), on `92568d1`.
 **Verdict: PHASE INCOMPLETE.** The matrix below says exactly what is done, what is partial and
 what is blocked, and what each one needs. Nothing in this document claims accessibility
 conformance, device acceptance, rights clearance or a benchmark improvement that was not
@@ -27,21 +27,26 @@ measured.
 | `7736359` | B2 flow 4 | Three exam-review prototypes, `review_tasks.mjs`, direction **K** selected; all six axe scans clean |
 | `8755b5d` | evidence provenance | Every build-bound artifact re-measured against the current `index.html`; the six that had drifted are re-bound, two duplicate dated files dropped |
 | `08a68fd` | B2 flows 5–11 | The seven remaining flows: 21 prototypes, seven benchmarks, a shared runner, direction selected for each; a second real axe failure caught and discarded |
+| `4abe51f` | matrix | The matrix reconciled with flows 5–11 and with the evidence-provenance repair |
+| `bba91d0` | CI infra (concurrent, `copilot-swe-agent[bot]`) | `apt_free` stops deciding by attempt number and the install step bound goes 7 → 8 minutes; `ci-install-retry.test.mjs` rewritten around the new rule |
+| `e677ed7` | DEF-04 | The historical WebKit cancel root-caused from GitHub's own job annotation; Firefox left open with the exact wall named |
+| `3d3a2a9` | readiness counts | Generated totals refreshed after `ci-install-retry` gained a test (byte-identical to this branch's own regeneration — two machines, one number) |
+| `92568d1` | design log | The CI-parity rule for writing those counts, recorded |
 
-## 2. Gates, on `08a68fd`
+## 2. Gates, on `92568d1`
 
 | Gate | Result |
 |---|---|
-| `node --test tests/static-app.test.js` | **1345 tests / 1340 pass / 5 skipped / 0 fail** (1340/5 is the CI-parity figure with playwright absent; with playwright installed it is 1345/1345) |
+| CI `Static checks` node list (every `tests/*.test.js` and `tests/*.test.mjs` named at `ci.yml:298`) | **1345 tests / 1340 pass / 5 skipped / 0 fail** — the CI-parity figures, with playwright absent. `tests/static-app.test.js` alone is **158/158/0/0**; with playwright installed the full list is **1345/1345/0/0** |
 | Python unittest (585 tests) | **OK**, 0 failures, 0 skips in CI parity |
 | Evidence manifest | **13 entries, 0 failures, 0 unbound artifacts** |
 | `mutation-critical-paths` | **34/34 killed, 0 survived, 0 inconclusive** |
-| `readiness_counts.py --check` | `ok: readiness counts match the measured suites` (1448 pass / 5 skipped / 0 fail of 1453) — only when playwright is **absent**, which is the CI state |
+| `readiness_counts.py --check` | `ok` — **1449 pass / 5 skipped / 0 fail of 1454 declared**. Only when playwright is **absent**, which is the CI state: writing the block with `playwright-core` installed records `1454 pass / 0 skipped` and then fails CI. Both `audit/v100/FINAL_READINESS_CHECKLIST.md` and `CHANGELOG.md` are regenerated from the same run |
 | Archive validation | **5/5 pass** |
 | `validate_module_graph.py` | **OK** |
 | `shard_browser_suite --check` | **OK, 3253** |
 | `browser-english-ui.cjs` (local Chromium 133) | **PASS** |
-| Hosted CI on `e9bfc42` | **all green** — Static checks success, accessibility (WCAG 2.2 AA) success, 15/15 browser shards success (chromium/firefox/webkit), checks success, probe success, validate success, Pages content smoke success, Validate exam archive success |
+| Hosted CI on `92568d1` (run `51004366869`) | **19 pass, 1 skipping (CodeRabbit), 0 fail** — Static checks success, accessibility (WCAG 2.2 AA) success, 15/15 browser shards success (chromium/firefox/webkit), checks success, probe success, validate success, Pages content smoke success, Validate exam archive success |
 
 ## 3. Phase-by-phase matrix
 
@@ -190,7 +195,7 @@ PERF-01 stay PARTIAL.
 **PHASE INCOMPLETE.**
 
 Every criterion that could be satisfied inside this sandbox has been satisfied and is green on
-`08a68fd`: C5, E1, C6 filters, E2, GM-04, D2's bounded record, **all eleven B2 flows
+`92568d1`: C5, E1, C6 filters, E2, GM-04, D2's bounded record, **all eleven B2 flows
 prototyped and benchmarked**, the evidence-provenance drift repaired, plus the pre-existing
 B1, B3, B6, C1, C4, E0, E3 and F0. The blockers are **not** test failures — they
 are missing real-world evidence (devices, toolchains, network hosts, licensed content, manual
