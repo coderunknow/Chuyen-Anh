@@ -52,6 +52,7 @@ measured.
 | PERF-01 performance | PARTIAL | No `adb`, no `PERF_TRACE.md`; a Chrome trace **was** taken on a local 1040 ms reference run but it cannot reproduce against the app's own budget | Provide Android + `adb`, or accept the desktop-trace reading as a different measurement | `RECORDED_NOT_MEASURED` |
 | DEF-04 CI job investigation | **UNRESOLVED** | Two historical failures have **no established root cause**: the WebKit cancel (run `47049796648`) and Firefox shard 4 (run `47028583473`). The roadmap also records the cache/install bound as **unverified beyond one run**. Neither was reproduced in this run — every job on `e9bfc42` passed | Re-run those two historical jobs, or close DEF-04 with a root cause on the current evidence | DEF-04 |
 | Release readiness for v1.1.0 | **NOT RECORDED** | `audit/v100/FINAL_READINESS_CHECKLIST.md` is the **v1.0.0** checklist; no v1.1.0 readiness conclusion exists in the repo | Write the v1.1.0 readiness conclusion | release gate |
+| Roadmap / decision-log reconciliation | DONE | — | — | — |
 | `SEC-01_INVENTORY` | DONE | — | — | mutation, SEC-01 gates |
 
 ### B — Application UX
@@ -62,12 +63,12 @@ measured.
 | **B2** other screens | **PARTIAL — 3 of 11 flows** | Navigation, dashboard, exam review, vocabulary and phrase learning, listening, statistics, progress, settings have **no prototypes and no benchmarks** | Agent to build each flow's 2–3 prototypes and its benchmark before entering B2 for it (DP-17) | DP-17 for those flows |
 | — flow 2, study session | DONE | n = 1, structural only; **no screen reader, no manual keyboard, no timing** | same | same |
 | — flow 3, exam execution | DONE | same limits; **H's `definition-list` failure is in a prototype, not the app** | same | same |
-| **B3** PWA/offline | DONE | Roadmap B3 row has **no status block** (reconciliation gap, not an evidence gap) | Agent to append it | — |
+| **B3** PWA/offline | DONE | — | — | — |
 | — evidence | — | `manifest.webmanifest`, `service-worker.js` (versioned cache from `APP_VERSION`), `data/learner-stores.js` quota preflight, `boot-recovery.js`, `update-prompt.js` (ACCEPT/DEFER), 16 unit tests (`service-worker` 7, `pwa-offline-notice` 4, `boot-recovery` 5) and `browser-pwa.cjs` (offline navigation after warm-up, full offline HTML cached, update notice) | — | browser shards |
 | **B4** accessibility | **PARTIAL** | Automated layer green (WCAG 2.2 AA gate passes; axe 0 on every prototype measured). The **manual layers are not performed**: keyboard-only on a real keyboard, touch target size, reflow at 200 %/400 % zoom, 200 % text spacing, native zoom, contrast sampling — all held by DP-39 and DP-24 | Provide a keyboard device; then re-run | `a11y_manual_layers` |
 | **B5** performance | **PARTIAL** | No Android, no `adb`, no low-end device. Reproducible A/B **does** exist for architecture (`architecture_benchmark.json`, 15 samples/candidate, Chromium 133) but there is **no baseline for the app's own page-weight/latency budget on a low-end device** | Provide Android + `adb` + the target device; provide DP-04's API/RAM | B5 budget gate |
 | **B6** architecture benchmark | **DONE** | `architecture_benchmark.json` (Chromium 133, 15 samples/candidate) + `BASELINE_FROZEN_2026-12-09.md` (base `51d49eb`) + `ARCHITECTURE_DECISION.md` (175 lines, 2026-12-09) | — | — |
-| — roadmap citation | PARTIAL | B6's row and DP-12/DP-13 still say **"Provisional"** although `ARCHITECTURE_DECISION.md` is complete | Agent to cite the record in the roadmap and retire "Provisional" | `test_audit_document_counts` |
+| — roadmap citation | DONE | — | — | — |
 | GM-03 dark theme | NOT STARTED | No evidence in the roadmap or the code | — | — |
 
 ### C — Content
@@ -146,7 +147,9 @@ PERF-01 stay PARTIAL.
    is the clearest demonstration that these benchmarks measure something.
 6. **C7/C8 host and rights gates** remain closed; nothing may be added for those screens.
 7. **There is no v1.1.0 release-readiness conclusion**, and DEF-04's two historical CI
-   failures still have no established root cause.
+   failures still have no established root cause. (Reconciliation of the roadmap, decision log
+   and design log with what was actually built **is** done: B3, B6 and D1 now carry status
+   blocks, and DP-12/DP-13 read *Resolved* with the B6 citation.)
 
 ## 6. Owner actions required
 

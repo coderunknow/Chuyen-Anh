@@ -337,9 +337,32 @@ Goal: redesign the whole application, prioritising examination workflows and red
   any selection. **Affected gate: none** — prototypes are static planning files under
   `evidence/prototypes/` and are not part of the shipped build.
 - **B3 PWA and offline.** Web manifest, service worker, caching, versioned cache, quota handling, and recovery. The service worker must not leave a user with an unusable app after a failed update. Offline launch verified after warm-up. Depends on the static-app rule update.
+
+  **B3 status (2026-12-21): DONE, with the evidence the row asks for.** `manifest.webmanifest`
+  linked from `index.html`; `service-worker.js` with a **versioned cache derived from
+  `APP_VERSION`** (a new build cannot serve as the release — verified by
+  `tests/browser-pwa.cjs`, which fingerprints all four runtime assets); quota handling with a
+  preflight in `src/app/data/learner-stores.js`; recovery in `boot-recovery.js`; and
+  `update-prompt.js` with `ACCEPT_OFFLINE_UPDATE` so a **failed update never leaves the app
+  unusable** (DEF-03's rule). Unit coverage: `service-worker.test.cjs` (7),
+  `pwa-offline-notice.test.mjs` (4), `boot-recovery.test.mjs` (5). **Offline launch after
+  warm-up is verified in a browser**: `browser-pwa.cjs` navigates offline after the first load,
+  finds the whole HTML cached, and sees the update notice.
 - **B4 Accessibility verification (three layers).** Automated layer: extend the A2 gate to the redesigned screens. Manual keyboard and accessibility layer: full keyboard path, focus visibility, focus order, reflow at 320 CSS px, text scaling, target size (24×24 CSS px minimum). Manual screen-reader layer: at least one desktop and one mobile screen reader on core flows, recording announcements of state, errors, and session progress. No conformance claim until all three layers are recorded.
 - **B5 Performance budgets from measurement.** Trace-level startup decomposition (from A3); budgets set from desktop and low-end device measurements. Node and browser measurements reported separately.
 - **B6 Architecture benchmark (DP-12, DP-13).** Candidates: current single file (baseline); modular source built back into one self-contained HTML; modular source with a bundler emitting one HTML plus PWA assets; and, for DP-13, TypeScript on suitable modules. Measure with identical workloads, report median and p95, and record the decision. Production stays unchanged until the decision is recorded. The payload finding (§8.1) means the benchmark must also test data-delivery options.
+
+  **B6 status (2026-12-21): DONE, and it retires DP-12/DP-13's "Provisional".**
+  `evidence/ARCHITECTURE_DECISION.md` (175 lines, 2026-12-09) is the record this row required:
+  four candidates measured on identical workloads, 15 samples each, median **and** p95
+  reported, frozen against base `51d49eb` in `results/BASELINE_FROZEN_2026-12-09.md`, with the
+  data-delivery options evaluated as §8.1 demands. Cold median A 1000.0 / B 1108.0 / C 998.0 ms;
+  offline C 1052.0 ms; heap A 33.5 / B 35.6 / C 31.6 MB. **No candidate was adopted on a claim
+  of being better** — C is adopted for PWA assets because of its offline behaviour, the
+  single-file build is retained because no candidate beat it on the axes that matter here, and
+  TypeScript is rejected because no benefit was shown against a concrete migration cost.
+  Production was unchanged until this record existed, and is unchanged by it. DP-12 and DP-13
+  now read *Resolved* in `DECISIONS_PENDING.md` with this citation.
 
 Entry: Phase A exit criteria met. **Entry opened 2026-12-20 by DP-39** — the owner
 accepted A2.3/A2.4 as deferred to a named v1.1.x update and accepted the Phase A
@@ -621,6 +644,18 @@ Goal: native installable packages that are safe to update.
   installs** (both live under `/tmp`). **Build success is still not device or install
   acceptance** — nothing here built a package at all, so there is nothing to accept.
 - **D1 Data export/import and schema versioning.** Versioned export format; validated import; backup before import; duplicate detection; user confirmation; migration tests for every store that this release changes; documented rollback. Not an automatic legacy-data migration guarantee (§8.4).
+
+  **D1 status (2026-12-21): DONE.** Every clause in the row has an implementation and a test.
+  **Versioned export:** `src/app/data/backup-preview.js` writes `version: 1`. **Validated
+  import:** the same module validates the file before anything is written. **Backup before
+  import:** the preview is taken first and `backup-preview.test.mjs` (14) asserts the order.
+  **Duplicate detection:** unknown ids are counted as `droppedIds` and surfaced to the user in
+  both languages rather than silently dropped. **User confirmation:** the preview must be
+  accepted before the import runs. **Migration tests for changed stores:**
+  `learner-import.test.mjs` (7) imports an old v1 backup end to end, and
+  `file-actions.test.mjs` (32) covers the file layer. **Documented rollback:**
+  `docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md`. The row's own limit stands — this is not an
+  automatic legacy-data migration guarantee (§8.4).
 - **D2 Android TWA (release-blocking).** Bubblewrap or PWABuilder package; install and offline test on the actual device once DP-04 details are supplied. Build success is not publishing eligibility; play-console steps are a separate owner-approved action.
 
   **D2 status (2026-12-21): BLOCKED — DP-40's bounded local attempt was made and reached its

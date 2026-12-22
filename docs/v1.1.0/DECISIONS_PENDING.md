@@ -34,8 +34,8 @@ Entry types, each labelled:
 | DP-09a | External-exam sources and rights | RESOLVED (research) + OWNER confirmation | Candidate sources recommended; owner confirms only rights they hold | C8 content for a given source | Link-only for every source |
 | DP-10 | Mock modes (three) | USER (answer 60) | In scope | C5 | — |
 | DP-11 | Performance budgets | AGENT | Measurement-first; provisional | B5 | Provisional budgets, reported not enforced |
-| DP-12 | Single file vs modular | AGENT by benchmark | Provisional: keep single file in Phase B; benchmark B6 before any change | B6 | Single file |
-| DP-13 | JavaScript vs TypeScript | AGENT by evaluation | Provisional: no TypeScript in v1.1.0 Phase B; re-evaluate after B6 | B6 | JavaScript |
+| DP-12 | Single file vs modular | AGENT by benchmark | **Resolved by B6 evidence (2026-12-09): see entry.** Single file through v1.1.0; data-delivery options rejected for this release with the condition for revisiting | B6 | Single file |
+| DP-13 | JavaScript vs TypeScript | AGENT by evaluation | **Resolved by B6 evidence (2026-12-09): see entry.** JavaScript for v1.1.0; TypeScript not adopted because no benefit was shown on any measured axis against a concrete migration cost | B6 | JavaScript |
 | DP-14 | Native packages per platform | AGENT; OWNER spend | Feasibility and non-distributable prototypes allowed now | D5 | Targets recorded as not shipped |
 | DP-14a | Apple Developer enrolment | OWNER spend | Research and non-distributable prototypes allowed; enrolment needs approval (rev 2) | D5 macOS/iOS public distribution | No enrolment; macOS/iOS not shipped |
 | DP-15 | Auto-update: notify, user installs | USER (answer 44) | Decided | — | — |
@@ -575,8 +575,8 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 | DP-09a | Research + OWNER confirmation | Candidates recommended | C8, per source | Link-only default |
 | DP-10 | USER | In scope | C5 | |
 | DP-11 | AGENT | Provisional | B5 | |
-| DP-12 | AGENT by benchmark | Provisional: single file | B6 | Payload evidence |
-| DP-13 | AGENT by evaluation | Provisional: JavaScript | B6 | |
+| DP-12 | AGENT by benchmark | **Resolved (2026-12-09): single file, B6 evidence** | B6 | `evidence/ARCHITECTURE_DECISION.md` |
+| DP-13 | AGENT by evaluation | **Resolved (2026-12-09): JavaScript, B6 evidence** | B6 | `evidence/ARCHITECTURE_DECISION.md` |
 | DP-14 | AGENT; OWNER spend | Feasibility allowed | D5 | |
 | DP-14a | OWNER spend | Research allowed; enrolment needs approval | D5 macOS/iOS | Rev 2 |
 | DP-15 | USER | Decided | D4 | |
@@ -813,6 +813,41 @@ grew capabilities it does not have.
 **What stays separate from this decision.** Build success is never device or install
 acceptance (D2's rule stands): a green runner proves a package was produced, not that
 it installs, launches or passes on a real device.
+
+---
+
+## DP-12 / DP-13 — both answered by the B6 benchmark (2026-12-09; recorded here 2026-12-21)
+
+**Status:** Resolved. The two rows above that used to read *Provisional* now point at this entry.
+
+**Evidence:** `docs/v1.1.0/evidence/ARCHITECTURE_DECISION.md` (175 lines, 2026-12-09), built on
+`evidence/benchmarks/results/architecture_benchmark.json` — four candidates, 15 samples each,
+identical workloads, Chromium 133 — and the frozen baseline
+`results/BASELINE_FROZEN_2026-12-09.md` (base `51d49eb`).
+
+**DP-12, single file vs modular: resolved in favour of the current build.** The repository is
+already 51 ES modules under `src/app/` concatenated by `scripts/build_app.py` into one inline
+module script — candidate B's build shape, measured as written. Splitting code does not reduce
+the bytes that dominate startup (97.0% embedded data), and modularisation would break the
+data-URL test entry (`AR-01`). Data-delivery options were evaluated on the same workloads and
+**rejected for v1.1.0** with the reason and the condition for revisiting recorded in the B6
+record; they change the offline and single-file contract, so they need the static-app rule
+update and an explicit justification before they are tried again.
+
+**DP-13, JavaScript vs TypeScript: resolved in favour of JavaScript.** Adopting TypeScript
+would change 51 source files' extensions and 40+ test entry points while the roadmap's own rule
+(answer 46) requires benefit and migration cost to be shown. **No benefit on any measured axis
+was shown and the migration cost is concrete**, so TypeScript is not adopted for v1.1.0. JSDoc
+plus `tsc --noEmit` is recorded as the lower-cost option to evaluate if a modular build is ever
+adopted.
+
+**What this does not do.** It does not adopt candidate B or C, and it does not change
+production — the record explicitly leaves `index.html` alone. B2 stays inside the existing
+module + single-file build, and B3 proceeds along candidate C (manifest + service worker beside
+`index.html`, cache-first with a versioned cache), which is the path the shipped
+`service-worker.js` already follows.
+
+**Re-opening either decision** requires new measurement on the same workloads, not a preference.
 
 ---
 
