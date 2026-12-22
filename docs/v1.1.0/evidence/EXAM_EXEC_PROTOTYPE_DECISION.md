@@ -86,6 +86,15 @@ the answers as high as any layout that is not the failing one. H is disqualified
 accessibility failure as well as on scroll; I trades a permanent, always-available control for
 a disclosure that doubles the keyboard cost of the most common navigation action in an exam.
 
+**Where the shipped screen already sits.** `src/app/exam/exam-view.js` renders
+`exam-question-nav` — a row of numbered buttons with `aria-current="step"` on the current
+question and an `is-answered` class — inline in the attempt, with the timer in the setup/attempt
+header. That is direction **G**. The benchmark therefore *confirms* the shape that ships rather
+than asking for a rewrite, exactly as flow 2 confirmed direction D. What the comparison still
+buys is the negative half: it says the rail and drawer alternatives were measured and lost, on
+scroll and on key presses, so "keep the inline navigator" is a decision with numbers behind it
+rather than the absence of one.
+
 **What this does not mean.** It does not authorise entering B2 for any other screen: exam
 *review*, navigation, dashboard, vocabulary and phrase learning, listening, statistics,
 progress and settings still have no prototypes and no benchmarks, and DP-17 forbids entering
