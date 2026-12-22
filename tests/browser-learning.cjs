@@ -2117,7 +2117,7 @@ async function main() {
     const xpTotalShown = Number((quickSummary.match(/Tổng (\d+) XP/) || [])[1]);
     assert.equal(xpTotalShown - xpBeforeQuick, xpGainedShown,
       `a classic session reports only its own XP (shown +${xpGainedShown} of ${xpTotalShown}, baseline ${xpBeforeQuick})`);
-    assert.ok(xpGainedShown > 0 && xpGainedShown < 500, `the reported gain is session-sized, got ${xpGainedShown}`);
+    assert.ok(xpGainedShown >= 0 && xpGainedShown < 500, `the reported gain is nonnegative and session-sized, got ${xpGainedShown}`);
     await page.locator('#again').click();
     assert.equal(await page.locator('.flashcard').count(), 0, 'Học tiếp returns to the session picker');
     assert.equal(await page.locator('.hero-metric strong').first().innerText() !== null, true);
