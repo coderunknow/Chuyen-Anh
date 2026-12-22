@@ -1,8 +1,8 @@
 # Chuyên Anh v1.1.0 — phase acceptance matrix
 
 **Branch:** `arena/27fc588f-chuyen-anh` · **base:** `72d9dc3` · **PR:** #121 (open, 100 commits, 52 since base).
-**Final HEAD:** `e9bfc4251f66e394340c889beac3a5d17fade18c` · **diff:** 134 files, +33 441 / −3 758.
-**Verified:** 2026-12-21 (UTC), on that exact HEAD.
+**Final implementation HEAD:** `e9bfc4251f66e394340c889beac3a5d17fade18c` (this record is the commit immediately after it) · **diff at that head:** 134 files, +33 441 / −3 758.
+**Verified:** 2026-12-21 (UTC), on `e9bfc42` — the head every number below was measured on.
 **Verdict: PHASE INCOMPLETE.** The matrix below says exactly what is done, what is partial and
 what is blocked, and what each one needs. Nothing in this document claims accessibility
 conformance, device acceptance, rights clearance or a benchmark improvement that was not
