@@ -21,6 +21,7 @@
 
 import { escapeHtml } from '../core/state-and-storage.js';
 import { MOCK_DIFFICULTY_BASIS, MOCK_LABEL, MOCK_MODES } from './mock-composition.js';
+import { EXAM_PROFILE_IDS, DEFAULT_EXAM_PROFILE_ID, getExamProfile } from './profiles.js';
 
 /** Human copy for the three modes owner answer 60 asked for, in the order the answer lists them. */
 export const MOCK_MODE_COPY = Object.freeze({
@@ -114,6 +115,15 @@ export function mockScreenMarkup(state, { isEnglish }) {
   const { draft, composed, error, poolError, recordsReady, templates } = state;
   const mode = draft.mode;
   const needsTemplate = mode === 'authentic-structure';
+  // C4: which exam system this draft is assembling under. The options come from the profile
+  // registry itself, so the screen can only ever offer a profile the build actually ships;
+  // anything else is refused by `resolveScreenProfile` back in exam-view.js, and this select
+  // is the screen consumer that makes the choice visible instead of implicit.
+  const profileId = draft.profileId || DEFAULT_EXAM_PROFILE_ID;
+  const profileOptions = EXAM_PROFILE_IDS.map(id => {
+    const profile = getExamProfile(id);
+    return `<option value="${esc(id)}"${id === profileId ? ' selected' : ''}>${esc(profile ? profile.label : id)}</option>`;
+  }).join('');
 
   const header = `
     <div class="page-header"><div><span class="eyebrow">${L('C5 · Lắp đề luyện tập', 'C5 · Assemble a practice mock')}</span><h1>${L('Đề luyện tập lắp từ kho', 'Practice mock assembled from the archive')}</h1><p>${L(
@@ -146,6 +156,7 @@ export function mockScreenMarkup(state, { isEnglish }) {
     <section class="panel" aria-labelledby="mock-form-title"><h2 class="panel-heading" id="mock-form-title">${L('Thiết lập đề lắp', 'Mock setup')}</h2>
       <div class="panel-body">
         <div class="exam-filter-grid">
+          <label class="exam-filter"><span>${L('Hồ sơ đề thi', 'Exam profile')}</span><select class="select" id="mock-profile">${profileOptions}</select></label>
           <label class="exam-filter"><span>${L('Chế độ', 'Mode')}</span><select class="select" id="mock-mode">${modeOptions}</select></label>
           <label class="exam-filter"><span>${L('Số câu', 'Item count')}</span><input class="search-input" id="mock-count" type="number" min="1" max="200" step="1" value="${esc(draft.count)}"></label>
           <label class="exam-filter"><span>${L('Hạt giống (lặp lại cùng đề)', 'Seed (replay the same mock)')}</span><input class="search-input" id="mock-seed" type="number" min="0" step="1" value="${esc(draft.seed)}"></label>
@@ -170,6 +181,7 @@ export function mockScreenMarkup(state, { isEnglish }) {
   const difficulty = prov.difficulty || MOCK_DIFFICULTY_BASIS;
 
   const parameterRows = [
+    ['profileId', composed.profileId],
     ['mode', composed.mode],
     ['seed', composed.seed],
     ['poolSize', p.poolSize],

@@ -11,7 +11,7 @@ import { EXAM_DURATION_MAX_MINUTES, EXAM_DURATION_MIN_MINUTES, EXAM_TIMER_MODES,
 import { applyExamKeyCorrection, clearExamResultHistory, deleteExamResult, examCorrectionValidation, exportExamResultHistory, loadExamResultHistory } from './corrections.js';
 import { importExamResultHistory, persistExamResultHistory } from './history.js';
 import { MOCK_MODES, composeMock } from './mock-composition.js';
-import { DEFAULT_EXAM_PROFILE_ID, getExamProfile } from './profiles.js';
+import { EXAM_PROFILE_IDS, DEFAULT_EXAM_PROFILE_ID, getExamProfile } from './profiles.js';
 import { buildMockPools, mockIdOf, mockPracticeRecord, mockScreenMarkup } from './mock-screen.js';
 import { EXAM_CORRECTION_CANDIDATE_LIMIT, addExamResult, buildExamResultJson, createExamPracticeSession, createExamResultRecord, examApplyCorrections, examCorrectionAcceptedInput, examCorrectionAnswerParts, examCorrectionLength, examCorrectionOverLimitPart, examCorrectionRestoreValue, examPracticeQuestionAnswered, examPracticeResponseLabel, examResultFilename, extractExamAnswerKeys, getQuestionVerification, recordExamPracticeResponse, scoreExamSession, submitExamPractice, summarizeExamPractice } from './rubric-grading.js';
 
@@ -66,7 +66,22 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
   // is kept too, because the practice region under it is bound to that exact object and its keys.
   // Pools are built once from the loaded archive and reused: composing is cheap, parsing 106
   // transcripts is not.
-  const mockDraft = { mode: 'random-across-papers', seed: 1, count: 20, templateRecordId: '' };
+  // C4: the draft carries WHICH exam system it is assembling under, not just how. The profile
+  // decides the section pool, the scoring denominator and whether a score must be labelled
+  // provisional — so a draft without one was already silently the Chuyên Anh profile, by virtue
+  // of the only place that read a profile hard-coding the default. Making it a field is what
+  // lets the screen show it, change it, and refuse to compose when it names nothing.
+  const mockDraft = { mode: 'random-across-papers', seed: 1, count: 20, templateRecordId: '', profileId: DEFAULT_EXAM_PROFILE_ID };
+
+  /**
+   * The screen's profile resolver: the ONLY path from a draft's `profileId` to a profile.
+   * Fails closed — an unknown id resolves to `null`, never to the default, because a caller
+   * that asked for a system this build does not have must not quietly be scored under the
+   * Chuyên Anh rules instead.
+   */
+  function resolveScreenProfile(id) {
+    return getExamProfile(id);
+  }
   let mockComposed = null;
   let mockPools = null;
   let mockComposeError = null;
@@ -957,7 +972,19 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
 
   function composeMockDraft() {
     mockComposeError = null;
-    const profile = getExamProfile(DEFAULT_EXAM_PROFILE_ID);
+    const profile = resolveScreenProfile(mockDraft.profileId);
+    // Fail closed: no profile means no paper. Composing under the default would score a
+    // learner under rules they were never shown, which is the exact mistake C4 exists to stop.
+    if (!profile) {
+      mockComposed = null;
+      mockComposeError = {
+        code: 'MOCK_PROFILE_UNAVAILABLE',
+        message: isEnglish()
+          ? `No exam profile named "${String(mockDraft.profileId ?? '')}" is installed, so this mock cannot be assembled.`
+          : `Không có hồ sơ đề thi nào tên “${String(mockDraft.profileId ?? '')}” trong ứng dụng nên không thể lắp đề theo nó.`
+      };
+      return;
+    }
     const params = { count: mockDraft.count };
     if (mockDraft.mode === 'skill-and-difficulty') {
       params.skills = (profile?.sections || []).filter(Boolean);
@@ -1026,6 +1053,15 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       mockDraft.mode = event.target.value;
       redraw();
     });
+    // C4's screen consumer: the profile is chosen here, resolved by `resolveScreenProfile`
+    // inside `composeMockDraft`, and the failure — if the id names nothing installed — is
+    // rendered by the same error slot every other composition refusal uses.
+    container.querySelector('#mock-profile')?.addEventListener('change', event => {
+      if (typeof event.target.value !== 'string') return;
+      mockDraft.profileId = event.target.value;
+      composeMockDraft();
+      redraw();
+    });
   }
 
   function examHistoryMarkup() {
@@ -1035,7 +1071,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       const s = attempt.summary;
       return `<div class="history-row exam-history-row"><span><b>${escapeHtml(paper?.metadata?.province || attempt.examId)} · ${escapeHtml(paper?.metadata?.year ?? '')}</b><small>${new Date(attempt.submittedAt).toLocaleString(isEnglish() ? 'en-GB' : 'vi-VN')} · ${s.earnedPoints ?? s.correct}/${s.denominator ?? s.total} ${L('điểm trên phần chấm được', 'pts over scorable items')} (${s.percentage === null ? '—' : s.percentage + '%'}${s.scale10 != null ? ` · ${s.scale10}/10` : ''}) · ${L('Đã làm', 'Answered')} ${s.answered}/${s.total} ${s.provisional ? `· ${L('tạm tính', 'provisional')}` : ''}</small></span><span class="setting-actions"><button class="btn small" data-exam-history-open="${escapeHtml(attempt.id)}">${L('Xem', 'Inspect')}</button><button class="btn small danger" data-exam-history-delete="${escapeHtml(attempt.id)}">${L('Xóa', 'Delete')}</button></span></div>`;
     }).join('');
-    return `<section class="panel" aria-labelledby="exam-history-title"><div class="panel-heading" id="exam-history-title">${L('Lịch sử luyện đề', 'Exam history')}</div><div class="panel-body"><p class="settings-copy">${L('Chỉ lưu trên thiết bị này; không gửi qua telemetry. Nhập/xuất tách biệt với bản sao flashcard v1.', 'Stored only on this device; never sent through telemetry. Import/export is separate from the v1 flashcard backup.')}</p><div class="setting-actions"><button class="btn" id="exam-history-export">${L('Xuất lịch sử đề', 'Export exam history')}</button><button type="button" class="btn" id="exam-history-import-button">${L('Nhập lịch sử đề', 'Import exam history')}</button><input id="exam-history-import" type="file" accept="application/json,.json" hidden><button class="btn danger" id="exam-history-clear" ${examResults.attempts.length ? '' : 'disabled'}>${L('Xóa tất cả', 'Clear all')}</button></div><div id="exam-history-list">${rows || `<div class="empty">${L('Chưa có kết quả luyện đề.', 'No exam results yet.')}</div>`}</div><p id="exam-history-status" role="status" aria-live="polite"></p></div></section>`;
+    return `<section class="panel" data-settings-section="history" data-settings-terms="lịch sử luyện đề bài thi hiệu chỉnh kết quả lịch sử đề thi" aria-labelledby="exam-history-title"><div class="panel-heading" id="exam-history-title">${L('Lịch sử luyện đề', 'Exam history')}</div><div class="panel-body"><p class="settings-copy">${L('Chỉ lưu trên thiết bị này; không gửi qua telemetry. Nhập/xuất tách biệt với bản sao flashcard v1.', 'Stored only on this device; never sent through telemetry. Import/export is separate from the v1 flashcard backup.')}</p><div class="setting-actions"><button class="btn" id="exam-history-export">${L('Xuất lịch sử đề', 'Export exam history')}</button><button type="button" class="btn" id="exam-history-import-button">${L('Nhập lịch sử đề', 'Import exam history')}</button><input id="exam-history-import" type="file" accept="application/json,.json" hidden><button class="btn danger" id="exam-history-clear" ${examResults.attempts.length ? '' : 'disabled'}>${L('Xóa tất cả', 'Clear all')}</button></div><div id="exam-history-list">${rows || `<div class="empty">${L('Chưa có kết quả luyện đề.', 'No exam results yet.')}</div>`}</div><p id="exam-history-status" role="status" aria-live="polite"></p></div></section>`;
   }
   function bindExamHistory(container) {
     container.querySelector('#exam-history-export')?.addEventListener('click', () => downloadExamJson('chuyen-anh-exam-history.json', exportExamResultHistory(examResults)));
@@ -1084,6 +1120,18 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     renderMock: renderExamMock,
     // Read-only views of the C5 state (tests and diagnostics).
     mockDraft: () => ({ ...mockDraft }),
+    // C4: read-only access to the resolved profile plus the setter the screen binds to. The
+    // setter stores the id verbatim; resolution and the refusal stay in `composeMockDraft`, so
+    // there is exactly one place that can decide a profile does not exist.
+    mockProfile: () => resolveScreenProfile(mockDraft.profileId),
+    selectMockProfile: id => {
+      if (typeof id !== 'string') return false;
+      mockDraft.profileId = id;
+      composeMockDraft();
+      return true;
+    },
+    resolveScreenProfile,
+    examProfileIds: () => EXAM_PROFILE_IDS,
     mockComposed: () => mockComposed,
     mockPools: () => mockPools,
     mockComposeError: () => mockComposeError,
