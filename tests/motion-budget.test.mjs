@@ -214,8 +214,33 @@ test('control: a keyframe the budget does not know about is reported', () => {
 test('control: an animation added to a selector the budget does not list is reported', () => {
   const css = `${styleCss(INDEX)}\n.brand-new-thing { animation: card-in var(--dur) var(--ease); }`;
   const problems = checkMotion(css, BUDGET);
-  assert.ok(problems.some(problem => problem.includes('card-in') && problem.includes('runs 5')),
+  // The expected count is derived from the budget rather than typed: the budget is supposed to
+  // change as animations come and go, and a control that hard-codes today's total would fail on
+  // the next legitimate change and invite the number to be edited rather than the check kept.
+  const expected = (BUDGET.declarationCounts['card-in'] || 0) + 1;
+  assert.ok(problems.some(problem => problem.includes('card-in') && problem.includes(`runs ${expected}`)),
     `expected the extra card-in use to be reported, got ${JSON.stringify(problems)}`);
+});
+
+test('the two events that used to carry two motions each now carry one', () => {
+  // GM-04's rule is one purposeful motion per event. These two pairs were declared exceptions
+  // on 2026-12-21 and resolved on 2026-12-23 by removing the second motion from each pair,
+  // not by relaxing the rule. This test is what stops them coming back: the budget may not
+  // carry an unresolved exception, and neither element may animate at all.
+  assert.deepEqual(BUDGET.exceptions, [],
+    'an unresolved exception in the budget means "one motion per event" is partial again');
+  assert.ok(Array.isArray(BUDGET.resolutions) && BUDGET.resolutions.length === 2,
+    'both pairs are recorded as resolutions, with what changed and when');
+  const found = inventory(styleCss(INDEX));
+  for (const selector of ['.feedback', '.summary-mark']) {
+    const ours = found.declarations.filter(declaration => declaration.selector === selector);
+    assert.deepEqual(ours, [],
+      `${selector} shares its event with another motion, so it must not animate`);
+  }
+  const grading = found.declarations.filter(declaration => declaration.selector === '.option.wrong');
+  assert.equal(grading.length, 1, 'the wrong option keeps its shake — that is the event\'s one motion');
+  const badge = found.declarations.filter(declaration => declaration.selector === '.badge--new');
+  assert.equal(badge.length, 1, 'a newly earned badge keeps its pop — that is the event\'s one motion');
 });
 
 test('control: removing the reduced-motion neutralisation is reported', () => {

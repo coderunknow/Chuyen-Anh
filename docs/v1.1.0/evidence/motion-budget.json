@@ -15,8 +15,8 @@
     "view-in"
   ],
   "declarationCounts": {
-    "card-in": 4,
-    "pop": 2,
+    "card-in": 3,
+    "pop": 1,
     "pulse": 1,
     "shake": 3,
     "studio-pop": 2,
@@ -39,10 +39,6 @@
       "keyframe": "card-in"
     },
     {
-      "selector": ".feedback",
-      "keyframe": "card-in"
-    },
-    {
       "selector": ".handoff-strip",
       "keyframe": "card-in"
     },
@@ -53,10 +49,6 @@
     {
       "selector": ".match-tile.is-wrong",
       "keyframe": "shake"
-    },
-    {
-      "selector": ".summary-mark",
-      "keyframe": "pop"
     },
     {
       "selector": ".badge--new",
@@ -79,7 +71,7 @@
       "keyframe": "studio-rise"
     },
     {
-      "selector": "html[data-ui=\"modern\"] .feedback, html[data-ui=\"modern\"] .reveal",
+      "selector": "html[data-ui=\"modern\"] .reveal",
       "keyframe": "studio-pop"
     },
     {
@@ -110,7 +102,6 @@
     ],
     "learn/answer feedback": [
       ".option.wrong",
-      ".feedback",
       ".reveal"
     ],
     "learn/handoff": [
@@ -123,7 +114,6 @@
       ".match-tile.is-wrong"
     ],
     "learn/session summary": [
-      ".summary-mark",
       ".badge--new"
     ],
     "global/toast": [
@@ -136,24 +126,31 @@
       ".nav-button.active"
     ]
   },
-  "exceptions": [
+  "exceptions": [],
+  "resolutions": [
     {
       "event": "a wrong first-pass answer",
-      "motions": [
+      "was": [
         ".option.wrong shake",
         ".feedback card-in"
       ],
-      "why": "Answer 71 asks for one purposeful motion per event. The shake marks which option was wrong and the panel carries the explanation; they are two pieces of information on one grading event.",
-      "status": "RECORDED EXCEPTION — GM-04's 'one purposeful motion per event' is PARTIAL, not claimed"
+      "now": [
+        ".option.wrong shake"
+      ],
+      "whatChanged": "The explanation panel lost its entrance animation (base rule and the Modern interface's studio-pop override, which grouped it with .reveal). The shake stays because it is what says WHICH option was wrong; the panel's text is readable the moment it exists.",
+      "resolved": "2026-12-23"
     },
     {
       "event": "the session summary appears",
-      "motions": [
+      "was": [
         ".summary-mark pop",
         ".badge--new pop"
       ],
-      "why": "The mark and a newly earned badge pop together. Both are the same acknowledgement, so this is the closer of the two to a plain violation.",
-      "status": "RECORDED EXCEPTION — GM-04's 'one purposeful motion per event' is PARTIAL, not claimed"
+      "now": [
+        ".badge--new pop"
+      ],
+      "whatChanged": "The summary mark lost its pop. A newly earned badge keeps the celebration because it is the achievement the learner has not seen before; the mark is a static emblem either way.",
+      "resolved": "2026-12-23"
     }
   ]
 }

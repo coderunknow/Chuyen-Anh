@@ -21,6 +21,11 @@
   --border-strong: #b8cbbf;
   --control-border: #66796f;
   --primary: #08796c;
+  /* Ink for anything drawn ON this primary: measured against the fill above, all >= 4.5:1.
+     White is only correct on the dark fills; on the light fills it measured 1.68:1 (dark theme),
+     2.30:1 (modern dark) and 2.24:1 (premium dark), so each block carries its own ink rather
+     than the stylesheet guessing one for all six. */
+  --primary-contrast: #ffffff;
   --primary-strong: #075f54;
   --primary-soft: #dff3eb;
   --success: #19704b;
@@ -67,6 +72,11 @@
   --border-strong: #49645a;
   --control-border: #8fa89e;
   --primary: #83d8b7;
+  /* Ink for anything drawn ON this primary: measured against the fill above, all >= 4.5:1.
+     White is only correct on the dark fills; on the light fills it measured 1.68:1 (dark theme),
+     2.30:1 (modern dark) and 2.24:1 (premium dark), so each block carries its own ink rather
+     than the stylesheet guessing one for all six. */
+  --primary-contrast: #10231b;
   --primary-strong: #a1ebce;
   --primary-soft: #19392f;
   --success: #7bd5a7;
@@ -121,7 +131,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 
 .loading { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 12px; color: var(--muted); }
 .loading p { margin: 0; }
-.brand-mark { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 16px; background: linear-gradient(145deg, var(--primary), var(--primary-strong)); color: #fff; font-size: 1.1rem; font-weight: 850; letter-spacing: -.05em; box-shadow: var(--shadow-sm); }
+.brand-mark { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 16px; background: linear-gradient(145deg, var(--primary), var(--primary-strong)); color: var(--primary-contrast); font-size: 1.1rem; font-weight: 850; letter-spacing: -.05em; box-shadow: var(--shadow-sm); }
 .noscript { max-width: 680px; margin: 4rem auto; padding: 1rem; border: 1px solid var(--danger); color: var(--danger); background: var(--danger-soft); border-radius: var(--radius-sm); }
 /* Boot-failure recovery (src/shell/index.html). Sits above the loading splash so a
    stalled or failed boot is a visible, actionable panel instead of an empty page. No
@@ -167,7 +177,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .nav { padding: 8px; display: grid; gap: 4px; }
 .nav-button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 10px 11px; border: 1px solid transparent; border-radius: 11px; background: transparent; color: var(--muted); text-align: left; font-weight: 650; font-size: .86rem; transition: background-color .16s ease, color .16s ease; }
 .nav-button:hover { background: var(--surface-soft); color: var(--text); }
-.nav-button.active { background: var(--primary); color: #fff; box-shadow: 0 5px 14px color-mix(in srgb, var(--primary) 20%, transparent); }
+.nav-button.active { background: var(--primary); color: var(--primary-contrast); box-shadow: 0 5px 14px color-mix(in srgb, var(--primary) 20%, transparent); }
 .nav-icon { width: 20px; display: inline-grid; place-items: center; flex: 0 0 auto; }
 .nav-count { margin-left: auto; min-width: 23px; padding: 2px 6px; border-radius: 99px; background: color-mix(in srgb, currentColor 14%, transparent); text-align: center; font-size: .72rem; }
 /* R9-23: at 20% the dot pill lifted the backdrop under the white count to
@@ -189,7 +199,7 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 14px; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--surface); color: var(--text); font-weight: 700; font-size: .82rem; transition: transform .14s ease, background-color .14s ease, border-color .14s ease; }
 .btn:hover { background: var(--surface-hover); }
-.btn.primary { border-color: var(--primary); background: var(--primary); color: #fff; }
+.btn.primary { border-color: var(--primary); background: var(--primary); color: var(--primary-contrast); }
 .btn .icon { width: 16px; height: 16px; }
 .btn.primary:hover { background: var(--primary-strong); border-color: var(--primary-strong); }
 .btn.subtle { border-color: transparent; background: var(--surface-soft); }
@@ -199,7 +209,7 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .exam-json-view { margin: 16px 0; padding: 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; overflow: auto; max-height: 400px; font-family: ui-monospace, monospace; font-size: .72rem; white-space: pre-wrap; word-break: break-word; }
 .sprint-banner { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: linear-gradient(135deg, var(--primary-soft), var(--surface-soft)); margin-bottom: 16px; }
 @media (max-width: 480px) { .sprint-banner { padding: 12px; gap: 10px; } .sprint-banner .sprint-longdesc { display: none; } }
-.sprint-badge { display: inline-block; padding: 3px 8px; border-radius: 99px; background: var(--primary); color: #fff; font-size: .68rem; font-weight: 800; letter-spacing: .06em; }
+.sprint-badge { display: inline-block; padding: 3px 8px; border-radius: 99px; background: var(--primary); color: var(--primary-contrast); font-size: .68rem; font-weight: 800; letter-spacing: .06em; }
 /* v1.1.0 E3 — the learning-signal panel. Rows wrap instead of truncating so the
    evidence sentence stays readable at 320 CSS px (WCAG 2.2 reflow), and the dismiss
    button keeps a 24x24 minimum target (WCAG 2.2 target size). */
@@ -347,6 +357,59 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .feedback .vocabulary-metadata { margin-top: 12px; }
 .feedback #phrase-next { margin-top: 14px; }
 .vocab-word { font-weight: 800; overflow-wrap: anywhere; }
+/* Flow 7: the headword is the control that opens its own record. It keeps the span's box so the
+   row grid — desktop and the 390px rewrite — is untouched; only the glyph treatment changes. */
+.vocab-open { display: inline; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 800; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.vocab-open:hover { color: var(--primary); text-decoration: underline; }
+.vocab-open:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 3px; }
+/* Flow 7: the detail screen itself. */
+.word-detail { display: grid; gap: 14px; }
+.word-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 0; }
+.word-detail-actions { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+.word-tags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.word-tag { padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius-pill, 999px); background: var(--surface-soft, var(--surface)); color: var(--muted); font-size: .72rem; }
+.word-senses, .word-examples, .word-sources { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.word-sense { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.word-examples li { display: grid; gap: 3px; padding-left: 12px; border-left: 2px solid var(--primary-soft, var(--border)); }
+.word-example-en { font-style: italic; }
+.word-example-vi { color: var(--muted); font-size: .86rem; }
+.word-source { display: grid; gap: 2px; font-size: .86rem; }
+.word-source-supports { color: var(--muted); font-size: .8rem; }
+/* Flow 8: the listening screen. The play control is a real button; when the machine cannot
+   speak it is disabled with the reason in a live region next to it, never relabelled as if it
+   were working. */
+.player { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg, 14px); background: var(--surface); }
+.listen-phrase { font-size: 1.35rem; font-weight: 800; overflow-wrap: anywhere; }
+.listen-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.listen-rate { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--muted); }
+.listen-status { margin: 0; font-size: .86rem; color: var(--muted); }
+.listen-status--blocked { color: var(--warning, #8a5a00); }
+.listen-dictation-label { font-size: .84rem; color: var(--muted); }
+.listen-dictation { width: 100%; padding: 10px 12px; border: 1px solid var(--control-border, var(--border)); border-radius: var(--radius-sm, 10px); background: var(--surface-soft, var(--surface)); color: var(--text); font: inherit; font-size: .95rem; resize: vertical; }
+.listen-transcript { display: grid; gap: 6px; padding: 12px; border: 1px dashed var(--border); border-radius: var(--radius, 10px); background: var(--surface-soft, var(--surface)); }
+.listen-transcript-en { margin: 0; font-weight: 700; }
+.listen-transcript-vi { margin: 0; color: var(--muted); }
+.listen-dictation-compare { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
+.listen-dictation-yours { margin: 0; font-family: var(--font-mono, monospace); }
+.listen-nav { display: flex; gap: 10px; }
+/* Flow 6: the recommended session sits above every other panel, and its button is the first
+   control on the page — that ordering is the whole point of the prototype that won. */
+.dash-recommend { border-color: var(--primary); }
+.dash-recommend-reason { margin: 0 0 10px; color: var(--muted); font-size: .9rem; }
+.dash-recommend-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.insight-links { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Flows 9 and 10: the chart is decoration over a real table, never the only copy of a number. */
+.chart { display: flex; align-items: flex-end; gap: 8px; height: 140px; padding: 8px 0 0; }
+.chart-col { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; min-width: 0; }
+.chart-bar { width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--primary); }
+.chart-x { font-size: .7rem; color: var(--muted); }
+.chart-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: .84rem; }
+.chart-table caption { padding-bottom: 6px; color: var(--muted); font-size: .78rem; text-align: left; }
+.chart-table th, .chart-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+.chart-table thead th { color: var(--muted); font-weight: 650; }
+.progress-days { gap: 6px; }
+.progress-day { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm, 10px); background: var(--surface-soft, var(--surface)); }
+.insights-figures { margin-bottom: 14px; }
 .vocab-pos { color: var(--primary-strong); font-size: .72rem; font-weight: 800; }
 .channel-versions { display: grid; gap: 4px; margin: 10px 0 6px; font-size: .8rem; color: var(--muted); }
 .channel-versions > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
@@ -374,6 +437,17 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .setting-row:last-child { border-bottom: 0; }
 .setting-row small { display: block; margin-top: 3px; color: var(--muted); }
 .settings-copy { margin: 0; color: var(--muted); font-size: .84rem; }
+/* Flow 11: the settings search box sits above the nine panels and stays reachable while the
+   filtered list scrolls under it. The status and empty lines are live regions, so they keep
+   their space even when empty — collapsing them would make the announcement jump the layout
+   the moment a query starts matching. */
+.settings-search { position: sticky; top: 0; z-index: 4; padding: 10px 0 6px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.settings-search-field { display: flex; gap: 8px; align-items: center; }
+.settings-search-input { flex: 1 1 auto; min-width: 0; padding: 9px 12px; border: 1px solid var(--control-border, var(--border)); border-radius: var(--radius-sm, 10px); background: var(--surface-soft, var(--surface)); color: var(--text); font: inherit; font-size: .9rem; }
+.settings-search-input::placeholder { color: var(--muted); opacity: 1; }
+.settings-search-input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.settings-search-status, .settings-search-empty { margin: 6px 2px 0; min-height: 1.1em; font-size: .8rem; color: var(--muted); }
+.settings-search-status:empty::before { content: ""; }
 .data-info { color: var(--muted); font-size: .84rem; }
 .data-info p:first-child { margin-top: 0; }
 .data-info p:last-child { margin-bottom: 0; }
@@ -464,8 +538,14 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
   .top-actions { margin-left: auto; }
   .layout { padding: 12px 14px 28px; gap: 12px; }
   .sidebar { position: sticky; top: 62px; z-index: 9; }
-  .nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 5px; }
-  /* Six entries wrap to two rows at phone widths; 48 px keeps the target size
+  /* Flow 5 (prototype M): six destinations on a phone grid. Five columns is the layout the
+     prototype measured — the sixth entry wraps onto a second row on its own, which is
+     disclosed rather than hidden, because squeezing six columns under 680 px pushes the
+     labels below a readable size. This is the ONLY place the column count is declared: an
+     earlier draft set four here and five again in the exam media block further down, and
+     whichever came last silently decided the layout. */
+  .nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 5px; }
+  /* Six entries wrap 5 + 1 at phone widths; 48 px keeps the target size
      while making sure the study card still starts inside the first screen. */
   .nav-button { min-height: 48px; flex: initial; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 2px; border-radius: 10px; font-size: .66rem; text-align: center; }
   .nav-icon { width: 20px; }
@@ -640,7 +720,8 @@ html[data-ui="modern"] .vocab-row--no-gloss { grid-template-columns: minmax(140p
   .exam-search-filter { grid-column: span 3; }
 }
 @media (max-width: 680px) {
-  .nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  /* The nav's column count is declared once, in the layout block above; re-declaring it here
+     made the effective layout depend on source order rather than on the decision. */
   .nav-button { min-width: 0; font-size: .62rem; }
   .exam-warning { gap: 9px; padding: 12px; }
   .exam-warning h2 { font-size: .86rem; }
@@ -699,6 +780,11 @@ html[data-ui="modern"] .vocab-row--no-gloss { grid-template-columns: minmax(140p
   --border-strong: #b7c5da;
   --control-border: #6a7593;
   --primary: #2447c8;
+  /* Ink for anything drawn ON this primary: measured against the fill above, all >= 4.5:1.
+     White is only correct on the dark fills; on the light fills it measured 1.68:1 (dark theme),
+     2.30:1 (modern dark) and 2.24:1 (premium dark), so each block carries its own ink rather
+     than the stylesheet guessing one for all six. */
+  --primary-contrast: #ffffff;
   --primary-strong: #1a359e;
   --primary-soft: #e7edff;
   --accent: #6b3ff0;
@@ -761,6 +847,11 @@ html[data-ui="modern"] .vocab-row--no-gloss { grid-template-columns: minmax(140p
   --border-strong: #3d4d6c;
   --control-border: #7f8fb0;
   --primary: #8fa7ff;
+  /* Ink for anything drawn ON this primary: measured against the fill above, all >= 4.5:1.
+     White is only correct on the dark fills; on the light fills it measured 1.68:1 (dark theme),
+     2.30:1 (modern dark) and 2.24:1 (premium dark), so each block carries its own ink rather
+     than the stylesheet guessing one for all six. */
+  --primary-contrast: #0a1220;
   --primary-strong: #b3c4ff;
   --primary-soft: #1d2a4a;
   --accent: #b79bff;
@@ -1026,7 +1117,10 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
 .input-note { margin-top: 8px; color: var(--faint); font-size: .74rem; }
 .flip-hint { display: grid; justify-items: center; gap: 10px; margin-top: 22px; color: var(--muted); font-size: .8rem; }
 .reveal { border-radius: 14px; background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); animation: card-in var(--dur) var(--ease); }
-.feedback { border-radius: 14px; animation: card-in var(--dur) var(--ease); }
+/* GM-04: no entrance motion here. A wrong answer already animates the option that was wrong
+   (`shake` below); animating the panel as well put two motions on one grading event. The text
+   is the point of the panel, and text should simply be there. */
+.feedback { border-radius: 14px; }
 .feedback.correct { background: var(--success-soft); }
 .feedback.wrong { background: var(--danger-soft); }
 .feedback-title { display: flex; align-items: center; gap: 8px; font-size: .96rem; }
@@ -1095,7 +1189,7 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; letter-spacing: -
 .summary { max-width: 860px; margin: 0 auto; }
 .summary-hero { overflow: hidden; }
 .summary-hero .panel-body { padding: clamp(22px, 5vw, 40px); text-align: center; }
-.summary-mark { width: 62px; height: 62px; border-radius: 18px; background: linear-gradient(140deg, var(--primary), var(--accent)); color: #fff; box-shadow: var(--shadow-sm); animation: pop var(--dur-slow) var(--ease); }
+.summary-mark { width: 62px; height: 62px; border-radius: 18px; background: linear-gradient(140deg, var(--primary), var(--accent)); color: var(--primary-contrast); box-shadow: var(--shadow-sm); } /* GM-04: no pop — a newly earned badge on the same screen already pops, and one event gets one motion */
 @keyframes pop { 0% { transform: scale(.72); opacity: 0; } 60% { transform: scale(1.06); } 100% { transform: scale(1); opacity: 1; } }
 .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 18px 0 8px; }
 .summary-grid > div { padding: 12px 8px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-soft); }
@@ -1371,7 +1465,7 @@ mark { padding: 0 2px; border-radius: 4px; background: color-mix(in srgb, var(--
 /* Keyboard users land here first; the link is invisible until focused. */
 .skip-link {
   position: fixed; top: 10px; left: 10px; z-index: 60; padding: 10px 14px; border-radius: 10px;
-  background: var(--primary); color: #fff; font-weight: 700; font-size: .82rem;
+  background: var(--primary); color: var(--primary-contrast); font-weight: 700; font-size: .82rem;
   transform: translateY(-180%); transition: transform .16s ease;
 }
 .skip-link:focus-visible { transform: translateY(0); outline: 3px solid #fff; outline-offset: 2px; }
@@ -1419,6 +1513,11 @@ html[data-ui="modern"] {
   --border-strong: #b3a68c;
   --control-border: #7a6d55;
   --primary: #bd3a20;
+  /* Ink for anything drawn ON this primary: measured against the fill above, all >= 4.5:1.
+     White is only correct on the dark fills; on the light fills it measured 1.68:1 (dark theme),
+     2.30:1 (modern dark) and 2.24:1 (premium dark), so each block carries its own ink rather
+     than the stylesheet guessing one for all six. */
+  --primary-contrast: #ffffff;
   --primary-strong: #8d2715;
   --primary-soft: #fbe5dc;
   --accent: #1c6f5b;
@@ -1473,6 +1572,11 @@ html[data-ui="modern"][data-theme="dark"] {
   --border-strong: #574d3a;
   --control-border: #948766;
   --primary: #ff8f6a;
+  /* Ink for anything drawn ON this primary: measured against the fill above, all >= 4.5:1.
+     White is only correct on the dark fills; on the light fills it measured 1.68:1 (dark theme),
+     2.30:1 (modern dark) and 2.24:1 (premium dark), so each block carries its own ink rather
+     than the stylesheet guessing one for all six. */
+  --primary-contrast: #10231b;
   --primary-strong: #ffb59a;
   --primary-soft: #3a2117;
   --accent: #7fd8bd;
@@ -1521,7 +1625,7 @@ html[data-ui="modern"] .topbar {
 html[data-ui="modern"] .topbar .brand-name { color: var(--bg); font-family: var(--font-display); letter-spacing: -.02em; }
 html[data-ui="modern"] .topbar .brand-detail { color: color-mix(in srgb, var(--bg) 72%, var(--text)); }
 html[data-ui="modern"] .topbar .brand-mark {
-  background: var(--primary); color: #fff; border-radius: 4px;
+  background: var(--primary); color: var(--primary-contrast); border-radius: 4px;
   box-shadow: 3px 3px 0 color-mix(in srgb, var(--bg) 26%, transparent);
   font-family: var(--font-mono); letter-spacing: -.02em;
 }
@@ -1613,7 +1717,7 @@ html[data-ui="modern"] .btn {
 }
 html[data-ui="modern"] .btn:hover:not(:disabled) { background: var(--surface-soft); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 color-mix(in srgb, var(--text) 26%, transparent); }
 html[data-ui="modern"] .btn:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: 1px 1px 0 color-mix(in srgb, var(--text) 26%, transparent); }
-html[data-ui="modern"] .btn.primary { background: var(--primary); border-color: var(--primary-strong); color: #fff; box-shadow: 2px 2px 0 color-mix(in srgb, var(--primary-strong) 60%, transparent); }
+html[data-ui="modern"] .btn.primary { background: var(--primary); border-color: var(--primary-strong); color: var(--primary-contrast); box-shadow: 2px 2px 0 color-mix(in srgb, var(--primary-strong) 60%, transparent); }
 html[data-ui="modern"] .btn.primary:hover:not(:disabled) { background: var(--primary-strong); }
 /* WCAG 1.4.3: the Modern dark primary is a light coral (#ff8f6a). The Modern rule above sets white
    text with higher specificity than the dark-theme rule, which gave 2.24:1; dark text gives 7.35:1. */
@@ -1751,7 +1855,9 @@ html[data-ui="modern"] .content > *:nth-child(2) { animation-delay: .03s; }
 html[data-ui="modern"] .content > *:nth-child(3) { animation-delay: .06s; }
 html[data-ui="modern"] .content > *:nth-child(4) { animation-delay: .09s; }
 html[data-ui="modern"] .flashcard { animation: studio-rise .24s var(--ease) both; }
-html[data-ui="modern"] .feedback, html[data-ui="modern"] .reveal { animation: studio-pop .22s var(--ease) both; }
+/* GM-04: `.feedback` dropped out of this override for the same reason as its base rule —
+   the Modern interface must not re-introduce the second motion on the grading event. */
+html[data-ui="modern"] .reveal { animation: studio-pop .22s var(--ease) both; }
 html[data-ui="modern"] .handoff-strip { animation: studio-slide .24s var(--ease) both; }
 html[data-ui="modern"] .match-tile.is-wrong { animation: shake var(--dur-slow) var(--ease); }
 html[data-ui="modern"] .nav-button.active { animation: studio-pop .18s var(--ease); }
@@ -1883,7 +1989,7 @@ html[data-ui="modern"] .ui-switch-option, html[data-ui="modern"] .seg { transiti
       gap: 1rem; max-width: 54rem; margin-inline: auto; padding: .9rem 1rem; border: 1px solid var(--border-strong);
       border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: .95rem;
     }
-    .pwa-offline-notice button { flex: 0 0 auto; min-height: 44px; padding: .55rem .9rem; border: 0; border-radius: 10px; background: var(--primary); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .pwa-offline-notice button { flex: 0 0 auto; min-height: 44px; padding: .55rem .9rem; border: 0; border-radius: 10px; background: var(--primary); color: var(--primary-contrast); font: inherit; font-weight: 700; cursor: pointer; }
     .pwa-offline-notice button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
     [data-theme="dark"] .pwa-offline-notice button { color: #101a18; }
     html[data-ui="modern"][data-theme="dark"] .pwa-offline-notice button { color: #1b1913; }
@@ -3679,6 +3785,14 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Không thể lưu tùy chọn này.': 'Could not save this option.',
   'Không thể lưu tùy chọn ẩn tín hiệu.': 'Could not save the hidden signal.',
   'Đang ở mức Thành thạo nhưng đã sai': 'Marked mastered but still missed',
+  
+  
+  
+  'Tìm trong cài đặt': 'Search settings',
+  'Tìm trong cài đặt…': 'Search settings…',
+  'Xóa bộ lọc': 'Clear filter',
+  'Không có cài đặt nào khớp.': 'No setting matches.',
+  'Đã hiện toàn bộ cài đặt.': 'All settings are shown again.',
 });
 
 
@@ -3835,7 +3949,9 @@ export const EN_UI_PATTERNS = [
   [/^(\d+)\/(\d+) từ đạt thành thạo$/, (_m, done, total) => `${done}/${pluralCount(total, 'word', 'words')} mastered`],
   [/^\+(\d+) XP mỗi câu đúng lần đầu · \+(\d+) XP mỗi phiên hoàn tất khi có câu đúng\. Phiên không có câu đúng nào, lượt luyện lại và củng cố không tạo XP\.$/, (_m, c, s) => `+${c} XP per correct first pass · +${s} XP per session that contained a correct answer. A session with no correct answer, a practice retry and a consolidation turn earn nothing.`],
   [/^Học từ khó \((\d+)\)$/, (_m, n) => `Hard words (${n})`],
-  [/^Huy hiệu mới: (.+)$/, (_m, labels) => `New ${labels.includes(' · ') ? 'badges' : 'badge'}: ${labels.split(' · ').map(label => EN_UI_TRANSLATIONS[label] || label).join(' · ')}`]
+  [/^Huy hiệu mới: (.+)$/, (_m, labels) => `New ${labels.includes(' · ') ? 'badges' : 'badge'}: ${labels.split(' · ').map(label => EN_UI_TRANSLATIONS[label] || label).join(' · ')}`],
+  
+  [/^Khớp (\d+) mục\.$/, (_m, n) => `Matched ${pluralCount(n, 'setting', 'settings')}.`]
 ];
 
 export const EN_UI_SPRINT_PATTERNS = [
@@ -10045,7 +10161,10 @@ export function createSpeechController({ env = globalThis, getPrefs = () => ({})
     }
     const requests = speechRequests({
       word: payload.word, example: payload.example,
-      accent: resolveSpeechAccent(prefs.speechAccent), voices: cachedVoices
+      accent: resolveSpeechAccent(prefs.speechAccent), voices: cachedVoices,
+      
+      
+      ...(Number.isFinite(payload.rate) && payload.rate > 0 ? { rate: payload.rate } : {})
     });
     
     
@@ -14652,6 +14771,15 @@ export function mockScreenMarkup(state, { isEnglish }) {
   const { draft, composed, error, poolError, recordsReady, templates } = state;
   const mode = draft.mode;
   const needsTemplate = mode === 'authentic-structure';
+  
+  
+  
+  
+  const profileId = draft.profileId || DEFAULT_EXAM_PROFILE_ID;
+  const profileOptions = EXAM_PROFILE_IDS.map(id => {
+    const profile = getExamProfile(id);
+    return `<option value="${esc(id)}"${id === profileId ? ' selected' : ''}>${esc(profile ? profile.label : id)}</option>`;
+  }).join('');
 
   const header = `
     <div class="page-header"><div><span class="eyebrow">${L('C5 · Lắp đề luyện tập', 'C5 · Assemble a practice mock')}</span><h1>${L('Đề luyện tập lắp từ kho', 'Practice mock assembled from the archive')}</h1><p>${L(
@@ -14684,6 +14812,7 @@ export function mockScreenMarkup(state, { isEnglish }) {
     <section class="panel" aria-labelledby="mock-form-title"><h2 class="panel-heading" id="mock-form-title">${L('Thiết lập đề lắp', 'Mock setup')}</h2>
       <div class="panel-body">
         <div class="exam-filter-grid">
+          <label class="exam-filter"><span>${L('Hồ sơ đề thi', 'Exam profile')}</span><select class="select" id="mock-profile">${profileOptions}</select></label>
           <label class="exam-filter"><span>${L('Chế độ', 'Mode')}</span><select class="select" id="mock-mode">${modeOptions}</select></label>
           <label class="exam-filter"><span>${L('Số câu', 'Item count')}</span><input class="search-input" id="mock-count" type="number" min="1" max="200" step="1" value="${esc(draft.count)}"></label>
           <label class="exam-filter"><span>${L('Hạt giống (lặp lại cùng đề)', 'Seed (replay the same mock)')}</span><input class="search-input" id="mock-seed" type="number" min="0" step="1" value="${esc(draft.seed)}"></label>
@@ -14708,6 +14837,7 @@ export function mockScreenMarkup(state, { isEnglish }) {
   const difficulty = prov.difficulty || MOCK_DIFFICULTY_BASIS;
 
   const parameterRows = [
+    ['profileId', composed.profileId],
     ['mode', composed.mode],
     ['seed', composed.seed],
     ['poolSize', p.poolSize],
@@ -14843,7 +14973,22 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
   
   
   
-  const mockDraft = { mode: 'random-across-papers', seed: 1, count: 20, templateRecordId: '' };
+  
+  
+  
+  
+  
+  const mockDraft = { mode: 'random-across-papers', seed: 1, count: 20, templateRecordId: '', profileId: DEFAULT_EXAM_PROFILE_ID };
+
+  
+
+
+
+
+
+  function resolveScreenProfile(id) {
+    return getExamProfile(id);
+  }
   let mockComposed = null;
   let mockPools = null;
   let mockComposeError = null;
@@ -15734,7 +15879,19 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
 
   function composeMockDraft() {
     mockComposeError = null;
-    const profile = getExamProfile(DEFAULT_EXAM_PROFILE_ID);
+    const profile = resolveScreenProfile(mockDraft.profileId);
+    
+    
+    if (!profile) {
+      mockComposed = null;
+      mockComposeError = {
+        code: 'MOCK_PROFILE_UNAVAILABLE',
+        message: isEnglish()
+          ? `No exam profile named "${String(mockDraft.profileId ?? '')}" is installed, so this mock cannot be assembled.`
+          : `Không có hồ sơ đề thi nào tên “${String(mockDraft.profileId ?? '')}” trong ứng dụng nên không thể lắp đề theo nó.`
+      };
+      return;
+    }
     const params = { count: mockDraft.count };
     if (mockDraft.mode === 'skill-and-difficulty') {
       params.skills = (profile?.sections || []).filter(Boolean);
@@ -15803,6 +15960,15 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       mockDraft.mode = event.target.value;
       redraw();
     });
+    
+    
+    
+    container.querySelector('#mock-profile')?.addEventListener('change', event => {
+      if (typeof event.target.value !== 'string') return;
+      mockDraft.profileId = event.target.value;
+      composeMockDraft();
+      redraw();
+    });
   }
 
   function examHistoryMarkup() {
@@ -15812,7 +15978,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       const s = attempt.summary;
       return `<div class="history-row exam-history-row"><span><b>${escapeHtml(paper?.metadata?.province || attempt.examId)} · ${escapeHtml(paper?.metadata?.year ?? '')}</b><small>${new Date(attempt.submittedAt).toLocaleString(isEnglish() ? 'en-GB' : 'vi-VN')} · ${s.earnedPoints ?? s.correct}/${s.denominator ?? s.total} ${L('điểm trên phần chấm được', 'pts over scorable items')} (${s.percentage === null ? '—' : s.percentage + '%'}${s.scale10 != null ? ` · ${s.scale10}/10` : ''}) · ${L('Đã làm', 'Answered')} ${s.answered}/${s.total} ${s.provisional ? `· ${L('tạm tính', 'provisional')}` : ''}</small></span><span class="setting-actions"><button class="btn small" data-exam-history-open="${escapeHtml(attempt.id)}">${L('Xem', 'Inspect')}</button><button class="btn small danger" data-exam-history-delete="${escapeHtml(attempt.id)}">${L('Xóa', 'Delete')}</button></span></div>`;
     }).join('');
-    return `<section class="panel" aria-labelledby="exam-history-title"><div class="panel-heading" id="exam-history-title">${L('Lịch sử luyện đề', 'Exam history')}</div><div class="panel-body"><p class="settings-copy">${L('Chỉ lưu trên thiết bị này; không gửi qua telemetry. Nhập/xuất tách biệt với bản sao flashcard v1.', 'Stored only on this device; never sent through telemetry. Import/export is separate from the v1 flashcard backup.')}</p><div class="setting-actions"><button class="btn" id="exam-history-export">${L('Xuất lịch sử đề', 'Export exam history')}</button><button type="button" class="btn" id="exam-history-import-button">${L('Nhập lịch sử đề', 'Import exam history')}</button><input id="exam-history-import" type="file" accept="application/json,.json" hidden><button class="btn danger" id="exam-history-clear" ${examResults.attempts.length ? '' : 'disabled'}>${L('Xóa tất cả', 'Clear all')}</button></div><div id="exam-history-list">${rows || `<div class="empty">${L('Chưa có kết quả luyện đề.', 'No exam results yet.')}</div>`}</div><p id="exam-history-status" role="status" aria-live="polite"></p></div></section>`;
+    return `<section class="panel" data-settings-section="history" data-settings-terms="lịch sử luyện đề bài thi hiệu chỉnh kết quả lịch sử đề thi" aria-labelledby="exam-history-title"><div class="panel-heading" id="exam-history-title">${L('Lịch sử luyện đề', 'Exam history')}</div><div class="panel-body"><p class="settings-copy">${L('Chỉ lưu trên thiết bị này; không gửi qua telemetry. Nhập/xuất tách biệt với bản sao flashcard v1.', 'Stored only on this device; never sent through telemetry. Import/export is separate from the v1 flashcard backup.')}</p><div class="setting-actions"><button class="btn" id="exam-history-export">${L('Xuất lịch sử đề', 'Export exam history')}</button><button type="button" class="btn" id="exam-history-import-button">${L('Nhập lịch sử đề', 'Import exam history')}</button><input id="exam-history-import" type="file" accept="application/json,.json" hidden><button class="btn danger" id="exam-history-clear" ${examResults.attempts.length ? '' : 'disabled'}>${L('Xóa tất cả', 'Clear all')}</button></div><div id="exam-history-list">${rows || `<div class="empty">${L('Chưa có kết quả luyện đề.', 'No exam results yet.')}</div>`}</div><p id="exam-history-status" role="status" aria-live="polite"></p></div></section>`;
   }
   function bindExamHistory(container) {
     container.querySelector('#exam-history-export')?.addEventListener('click', () => downloadExamJson('chuyen-anh-exam-history.json', exportExamResultHistory(examResults)));
@@ -15861,6 +16027,18 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     renderMock: renderExamMock,
     
     mockDraft: () => ({ ...mockDraft }),
+    
+    
+    
+    mockProfile: () => resolveScreenProfile(mockDraft.profileId),
+    selectMockProfile: id => {
+      if (typeof id !== 'string') return false;
+      mockDraft.profileId = id;
+      composeMockDraft();
+      return true;
+    },
+    resolveScreenProfile,
+    examProfileIds: () => EXAM_PROFILE_IDS,
     mockComposed: () => mockComposed,
     mockPools: () => mockPools,
     mockComposeError: () => mockComposeError,
@@ -16396,7 +16574,15 @@ export function miniStat(value, label) { return `<div class="mini-stat"><strong>
 export function renderShellView({ root, view, prefs, streak, presentation, stats: currentStats, deckSize, renderView, handlers }) {
   const examView = view.startsWith('exam');
     function navButton(id, iconName, label, count = null) {
-      const activeView = view.startsWith('exam') ? 'exams' : view === 'phrase-practice' ? 'phrases' : view;
+      
+      
+      
+      
+      
+      const activeView = view.startsWith('exam') ? 'exams'
+        : (view === 'phrase-practice' || view === 'listening') ? 'phrases'
+          : view === 'word-detail' ? 'search'
+            : (view === 'stats' || view === 'progress') ? 'dashboard' : view;
       const active = activeView === id;
       return `<button class="nav-button ${active ? 'active' : ''}" data-view="${id}" ${active ? 'aria-current="page"' : ''}><span class="nav-icon">${iconMarkup(iconName)}</span><span>${label}</span>${count === null ? '' : `<span class="nav-count">${count}</span>`}</button>`;
     }
@@ -18247,10 +18433,40 @@ export function createDashboardView({ state, data, format, actions }) {
       ? `<section class="panel"><div class="panel-heading">Từ yếu cần cải thiện</div><div class="panel-body weak-spotlight">${weakList.map(item => `<div class="weak-row"><span><b class="vocab-word">${esc(item.entry.word)}</b> · ${format.passiveGlossSegment(item.entry, { className: 'vocab-meaning weak-row-meaning', content: `<small>${esc(item.entry.meaning)}</small>` })}</span><span style="color:var(--danger);font-weight:700">${esc(item.progress.wrongCount)} lần sai</span></div>`).join('')}<button class="btn small" data-session="weak" style="margin-top:8px">Ôn từ yếu</button></div></section>`
       : '';
     const metric = (value, label, hint) => `<div class="metric-card"><strong>${esc(value)}</strong><span class="metric-label">${esc(label)}</span><span class="metric-hint">${esc(hint)}</span></div>`;
+    
+    
+    
+    
+    
+    
+    
+    const recommendation = currentStats.due > 0
+      ? { mode: 'due', count: currentStats.due, label: `Bắt đầu phiên đến hạn (${format.formatCount(currentStats.due)} từ)`, reason: state.language === 'en' ? `${format.formatCount(currentStats.due)} words are due for review right now.` : `${format.formatCount(currentStats.due)} từ đang đến hạn ôn.` }
+      : currentStats.weak > 0
+        ? { mode: 'weak', count: currentStats.weak, label: `Ôn từ yếu (${format.formatCount(currentStats.weak)} từ)`, reason: state.language === 'en' ? `Nothing is due; ${format.formatCount(currentStats.weak)} weak words still need work.` : `Chưa có lượt ôn nào đến hạn; ${format.formatCount(currentStats.weak)} từ yếu vẫn cần ôn.` }
+        : currentStats.new > 0
+          ? { mode: 'new', count: currentStats.new, label: `Học từ mới (${format.formatCount(currentStats.new)} từ)`, reason: state.language === 'en' ? `Nothing is due and no word is weak; ${format.formatCount(currentStats.new)} new words are waiting.` : `Không có lượt ôn đến hạn và không có từ yếu; ${format.formatCount(currentStats.new)} từ mới đang chờ.` }
+          : null;
+    const recommendCard = `<section class="panel dash-recommend" aria-labelledby="dash-recommend-title">
+        <div class="panel-heading" id="dash-recommend-title">Phiên nên làm hôm nay</div>
+        <div class="panel-body">
+          <p class="dash-recommend-reason" id="dash-recommend-reason">${recommendation ? esc(recommendation.reason) : esc(state.language === 'en' ? 'Nothing is due, no word is weak and no new word is waiting. Any session you start is a review of what you already know.' : 'Không có lượt ôn đến hạn, không có từ yếu và không có từ mới nào chờ. Bất kỳ phiên nào bạn bắt đầu lúc này cũng chỉ là ôn lại những gì đã biết.')}</p>
+          <div class="dash-recommend-actions">
+            ${recommendation ? `<button type="button" class="btn primary" id="dash-start-recommended" data-session-mode="${esc(recommendation.mode)}">${esc(recommendation.label)}</button>` : ''}
+            <div class="insight-links">
+              <button type="button" class="btn small" data-goto="stats">${state.language === 'en' ? 'Statistics' : 'Thống kê'}</button>
+              <button type="button" class="btn small" data-goto="progress">${state.language === 'en' ? 'Progress' : 'Tiến độ'}</button>
+              <button type="button" class="btn small" data-goto="search">${state.language === 'en' ? 'Look up a word' : 'Tra cứu từ'}</button>
+              <button type="button" class="btn small" data-goto="exams">${state.language === 'en' ? 'Practise an exam' : 'Luyện đề'}</button>
+            </div>
+          </div>
+        </div>
+      </section>`;
     container.innerHTML = `<div class="page-header"><div><h1>Tổng quan</h1><p>Tiến độ học trên thiết bị này. Dữ liệu không rời khỏi trình duyệt.</p></div></div>
       <p class="config-hint" id="dashboard-pool-note">${esc(state.language === 'en'
         ? `Due, weak and mastery figures count the ${format.formatCount(data.studyPoolIds().size)}/${format.formatCount(data.deck.length)} words inside the selected CEFR levels; accuracy, streak, XP and badges count the whole learning history.`
         : `Chỉ số đến hạn, từ yếu và thành thạo tính trên ${format.formatCount(data.studyPoolIds().size)}/${format.formatCount(data.deck.length)} từ thuộc mức CEFR đang chọn; độ chính xác, chuỗi ngày, XP và huy hiệu tính trên toàn bộ lịch sử học.`)}</p>
+      ${recommendCard}
       <section class="metric-grid" aria-label="Năm chỉ số học tập">
         ${metric(currentStats.due, 'Từ đến hạn ôn', 'Trong phạm vi mức CEFR đang chọn')}
         ${metric(`${lifetime.accuracy}%`, 'Độ chính xác', `Trên ${lifetime.correct + lifetime.wrong} lượt chấm lần đầu, toàn bộ lịch sử`)}
@@ -18304,6 +18520,11 @@ export function createDashboardView({ state, data, format, actions }) {
         <section class="panel"><div class="section-header"><h2 class="section-title">Lịch sử phiên học</h2><span style="color:var(--muted);font-size:.73rem">${state.history.length} phiên</span></div><div class="history">${recent.length ? recent.map(item => `<div class="history-row"><div><b>${esc(modeText(item.mode))}</b><small>${format.formatDate(item.date, state.language)} · ${esc(item.total)} thẻ</small></div><strong>${esc(item.accuracy)}%</strong></div>`).join('') : '<div class="empty" style="padding:20px;border:0">Chưa có phiên học.</div>'}</div></section>
       </div>`;
     container.querySelectorAll('[data-session="weak"]').forEach(button => button.addEventListener('click', () => actions.startSession('weak')));
+    
+    
+    const recommendButton = container.querySelector('#dash-start-recommended');
+    recommendButton?.addEventListener('click', () => actions.startSession(recommendButton.dataset.sessionMode));
+    container.querySelectorAll('[data-goto]').forEach(button => button.addEventListener('click', () => actions.goto?.(button.dataset.goto)));
     
     
     
@@ -18425,7 +18646,7 @@ export function createSearchView({ live, data, actions }) {
         }
         return `<span class="vocab-meaning" title="${escapeHtml(item.entry.meaning)}">${hi(item.entry.meaning)}</span>`;
       };
-      results.innerHTML = matches.length ? `<p class="results-meta" role="status" aria-live="polite">${formatCount(matches.length)} kết quả · trang ${page}/${pages}${scopeNote}</p>${tolerantNote}<div class="vocab-list${showGloss ? '' : ' vocab-list--no-gloss'}">${visible.map(item => `<div class="vocab-row${item.archived ? ' vocab-row--archived' : ''}"><span class="vocab-word">${hi(item.entry.word)}</span>${live.prefs?.speech ? `<button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(item.entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${item.entry.word}` : `Nghe phát âm: ${item.entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>` : ''}<span class="card-cefr">${entryCefrBadgesHtml(item.entry)}</span><span class="vocab-pos">${escapeHtml(item.entry.pos)}</span>${glossCell(item)}${item.archived ? `<span class="state-pill state-archived" title="Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.">Lưu trữ</span>` : `<span class="state-pill state-${escapeHtml(item.state)}">${escapeHtml(stateLabel(item.state))}</span><button class="fav ${item.favorite ? 'active' : ''}" data-fav="${escapeHtml(item.entry.id)}" aria-pressed="${item.favorite ? 'true' : 'false'}"><span aria-hidden="true">${item.favorite ? '★' : '☆'}</span><span class="visually-hidden">${escapeHtml(`${translateUiText(item.favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language)}: ${item.entry.word}`)}</span></button>`}</div>`).join('')}</div>${pages > 1 ? `<div class="pagination" role="group" aria-label="Trang kết quả">${Array.from({ length: pages }, (_, i) => `<button class="btn small ${i + 1 === page ? 'primary' : ''}" data-page="${i + 1}" aria-label="Trang ${i + 1}" ${i + 1 === page ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')}</div>` : ''}` : '<div class="empty" role="status"><strong>Không tìm thấy</strong>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</div>';
+      results.innerHTML = matches.length ? `<p class="results-meta" role="status" aria-live="polite">${formatCount(matches.length)} kết quả · trang ${page}/${pages}${scopeNote}</p>${tolerantNote}<div class="vocab-list${showGloss ? '' : ' vocab-list--no-gloss'}">${visible.map(item => `<div class="vocab-row${item.archived ? ' vocab-row--archived' : ''}"><span class="vocab-word"><button type="button" class="vocab-open" data-open-word="${escapeHtml(item.entry.id)}">${hi(item.entry.word)}</button></span>${live.prefs?.speech ? `<button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(item.entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${item.entry.word}` : `Nghe phát âm: ${item.entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>` : ''}<span class="card-cefr">${entryCefrBadgesHtml(item.entry)}</span><span class="vocab-pos">${escapeHtml(item.entry.pos)}</span>${glossCell(item)}${item.archived ? `<span class="state-pill state-archived" title="Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.">Lưu trữ</span>` : `<span class="state-pill state-${escapeHtml(item.state)}">${escapeHtml(stateLabel(item.state))}</span><button class="fav ${item.favorite ? 'active' : ''}" data-fav="${escapeHtml(item.entry.id)}" aria-pressed="${item.favorite ? 'true' : 'false'}"><span aria-hidden="true">${item.favorite ? '★' : '☆'}</span><span class="visually-hidden">${escapeHtml(`${translateUiText(item.favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language)}: ${item.entry.word}`)}</span></button>`}</div>`).join('')}</div>${pages > 1 ? `<div class="pagination" role="group" aria-label="Trang kết quả">${Array.from({ length: pages }, (_, i) => `<button class="btn small ${i + 1 === page ? 'primary' : ''}" data-page="${i + 1}" aria-label="Trang ${i + 1}" ${i + 1 === page ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')}</div>` : ''}` : '<div class="empty" role="status"><strong>Không tìm thấy</strong>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</div>';
       
       
       if (live.prefs?.speech) actions.bindSpeech?.(results, button => ({ word: button.dataset.speakText }));
@@ -18435,6 +18656,11 @@ export function createSearchView({ live, data, actions }) {
         updateSearchFavorite(index, id, live.favorites.has(id)); 
         draw();
       }));
+      
+      
+      
+      
+      results.querySelectorAll('[data-open-word]').forEach(button => button.addEventListener('click', () => actions.openWord(button.dataset.openWord)));
       results.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => { page = Number(button.dataset.page); draw(); }));
     };
     [field, state, pos, sort].forEach(element => element.addEventListener('input', () => { page = 1; draw(); }));
@@ -18449,6 +18675,489 @@ export function createSearchView({ live, data, actions }) {
   }
 
   return { renderSearch, currentSearchIndex, isSearchIndexBuilt: () => searchIndexCache !== null };
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export function safeHttpUrl(value) {
+  const raw = String(value ?? '').trim();
+  if (!/^https?:\/\//i.test(raw)) return null;
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+}
+
+
+
+const DISPLAY_TAGS = tags => (Array.isArray(tags) ? tags : []).filter(tag => !/^family[:\-]/.test(String(tag)));
+
+export function createWordDetailView({ live, data, actions }) {
+  function renderWordDetail(container, wordId) {
+    actions.recordTelemetry?.('word-detail-open', 'tu-chi-tiet', {});
+    const entry = data.vocabulary.find(item => item.id === wordId) || null;
+    const back = `<button type="button" class="btn small" data-back="search">${iconMarkup('search', 'icon')} ${translateUiText('Quay lại Tra cứu', live.language)}</button>`;
+
+    
+    
+    
+    if (!entry) {
+      container.innerHTML = `<div class="page-header"><div>${back}<h1>${translateUiText('Không tìm thấy từ này', live.language)}</h1><p>${translateUiText('Từ này không còn trong bảng từ vựng trên thiết bị.', live.language)}</p></div></div>`;
+      bindBack(container);
+      return;
+    }
+
+    const progress = live.progress?.[entry.id];
+    const state = progress?.state || STATES.NEW;
+    const favorite = live.favorites?.has(entry.id) === true;
+    const senses = entrySenses(entry);
+    const showGloss = live.presentation?.meanings !== 'hide';
+    const tags = DISPLAY_TAGS(entry.tags);
+    const archived = data.archivedIds?.has(entry.id) === true;
+
+    
+    
+    
+    
+    
+    
+    const shownSenses = senses.filter(sense => String(sense.meaning ?? '').trim());
+    const senseList = !showGloss
+      ? `<p class="settings-copy">${translateUiText('Nghĩa đang bị ẩn theo cài đặt hiển thị.', live.language)}</p>`
+      : shownSenses.length
+        ? `<ul class="word-senses">${shownSenses.map(sense => `<li class="word-sense"><span class="vocab-meaning">${escapeHtml(sense.meaning)}</span>${cefrBadgeHtml(sense, live.language)}</li>`).join('')}</ul>`
+        : `<p class="settings-copy">${translateUiText('Bản ghi này chưa có nghĩa.', live.language)}</p>`;
+
+    const examples = Array.isArray(entry.examples) && entry.examples.length
+      ? `<ul class="word-examples">${entry.examples.map(example => typeof example === 'string'
+          ? `<li>${escapeHtml(example)}</li>`
+          : `<li><span class="word-example-en">${escapeHtml(example.en ?? '')}</span>${example.vi ? `<span class="word-example-vi">${escapeHtml(example.vi)}</span>` : ''}</li>`).join('')}</ul>`
+      : `<p class="settings-copy">${translateUiText('Chưa có ví dụ cho từ này.', live.language)}</p>`;
+
+    const family = entry.wordFamily
+      ? `<p>${escapeHtml(entry.wordFamily)}</p>`
+      : `<p class="settings-copy">${translateUiText('Không có họ từ ghi nhận.', live.language)}</p>`;
+
+    const notes = [entry.notes, entry.register ? `${translateUiText('Thanh nghiêng', live.language)}: ${entry.register}` : '', entry.connotation ? `${translateUiText('Nghiệp vụ', live.language)}: ${entry.connotation}` : '']
+      .filter(Boolean).map(note => `<p>${escapeHtml(note)}</p>`).join('')
+      || `<p class="settings-copy">${translateUiText('Không có ghi chú.', live.language)}</p>`;
+
+    
+    
+    const sources = (Array.isArray(entry.sources) ? entry.sources : []).map(source => {
+      const url = safeHttpUrl(source.url);
+      const label = url
+        ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.ref)}</a>`
+        : `<b>${escapeHtml(source.ref)}</b>`;
+      const locator = source.locator ? ` · <code class="code">${escapeHtml(source.locator)}</code>` : '';
+      const supports = source.supports ? `<span class="word-source-supports">${escapeHtml(source.supports)}</span>` : '';
+      return `<li class="word-source">${label}${locator}${supports}</li>`;
+    }).join('');
+    const sourceList = sources
+      ? `<ul class="word-sources">${sources}</ul>`
+      : `<p class="settings-copy">${translateUiText('Không có nguồn tham khảo.', live.language)}</p>`;
+
+    container.innerHTML = `<div class="page-header"><div>${back}
+      <h1 id="word-detail-title">${escapeHtml(entry.word)}</h1>
+      <p class="word-detail-meta"><span class="vocab-pos">${escapeHtml(entry.pos)}</span><span class="card-cefr">${entryCefrBadgesHtml(entry, null, live.language)}</span>${archived ? `<span class="state-pill state-archived">${translateUiText('Lưu trữ', live.language)}</span>` : `<span class="state-pill state-${escapeHtml(state)}">${escapeHtml(stateLabel(state))}</span>`}${tags.length ? `<span class="word-tags">${tags.map(tag => `<span class="word-tag">${escapeHtml(tag)}</span>`).join('')}</span>` : ''}</p>
+      <div class="word-detail-actions">
+        <button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${entry.word}` : `Nghe phát âm: ${entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>
+        <button type="button" class="fav ${favorite ? 'active' : ''}" data-fav="${escapeHtml(entry.id)}" aria-pressed="${favorite ? 'true' : 'false'}"><span aria-hidden="true">${favorite ? '★' : '☆'}</span><span class="visually-hidden">${escapeHtml(`${translateUiText(favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language)}: ${entry.word}`)}</span></button>
+      </div></div></div>
+      <div class="word-detail">
+        <section class="panel"><div class="panel-heading">${translateUiText('Nghĩa', live.language)}</div><div class="panel-body">${senseList}</div></section>
+        <section class="panel"><div class="panel-heading">${translateUiText('Ví dụ', live.language)}</div><div class="panel-body">${examples}</div></section>
+        <section class="panel"><div class="panel-heading">${translateUiText('Họ từ', live.language)}</div><div class="panel-body">${family}</div></section>
+        <section class="panel"><div class="panel-heading">${translateUiText('Ghi chú', live.language)}</div><div class="panel-body">${notes}</div></section>
+        <section class="panel"><div class="panel-heading">${translateUiText('Nguồn tham khảo', live.language)}</div><div class="panel-body">${sourceList}<p class="settings-copy">${translateUiText('Nguồn ghi trong dữ liệu của ứng dụng; ứng dụng không tải trang này khi bạn mở từ.', live.language)}</p></div></section>
+      </div>`;
+
+    bindBack(container);
+    
+    
+    container.querySelector('[data-fav]')?.addEventListener('click', event => {
+      const button = event.currentTarget ?? event.target.closest?.('[data-fav]');
+      const id = button?.dataset?.fav;
+      if (!id) return;
+      actions.toggleFavorite(id, false);
+      renderWordDetail(container, id);
+    });
+    if (live.prefs?.speech) actions.bindSpeech?.(container, button => ({ word: button.dataset.speakText }));
+  }
+
+  function bindBack(container) {
+    container.querySelector('[data-back]')?.addEventListener('click', () => actions.backToSearch());
+  }
+
+  return { renderWordDetail };
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export const LISTENING_RATES = Object.freeze([
+  { value: '0.75', label: 'Chậm' },
+  { value: '1', label: 'Bình thường' },
+  { value: '1.25', label: 'Nhanh' }
+]);
+
+const RATES = new Set(LISTENING_RATES.map(option => option.value));
+
+export function createListeningView({ live, data, actions }) {
+  
+  
+  
+  
+  let index = 0;
+  let revealed = false;
+  let rate = '1';
+
+  const phrases = () => (Array.isArray(data.phrases) ? data.phrases : []);
+
+  function availability() {
+    
+    
+    if (live.prefs?.speech !== true) return { state: 'opted-out' };
+    const readiness = actions.speechReadiness ? actions.speechReadiness() : { state: 'unknown' };
+    if (readiness && readiness.state !== 'ready') return { state: readiness.state };
+    return { state: 'ready' };
+  }
+
+  function availabilityNotice(state) {
+    const language = live.language;
+    if (state === 'opted-out') {
+      return translateUiText('Tính năng “Nghe phát âm” đang tắt nên chưa đọc được. Bật nó trong Cài đặt để dùng màn hình này.', language);
+    }
+    if (state === 'unavailable') {
+      return translateUiText('Trình duyệt này không hỗ trợ đọc phát âm nên chưa nghe được.', language);
+    }
+    if (state === 'unknown') {
+      return translateUiText('Danh sách giọng đọc đang được nạp. Thử lại sau giây lát.', language);
+    }
+    if (state === 'missing') {
+      return translateUiText('Không tìm thấy giọng tiếng Anh trên máy nên chưa nghe được. Cài một giọng tiếng Anh trong cài đặt hệ điều hành rồi thử lại.', language);
+    }
+    return '';
+  }
+
+  function renderListening(container) {
+    actions.recordTelemetry?.('listening-open', 'luyen-nghe', {});
+    const bank = phrases();
+    const back = `<button type="button" class="btn small" data-back="phrases">${iconMarkup('layers', 'icon')} ${translateUiText('Quay lại Cụm từ', live.language)}</button>`;
+
+    
+    if (!bank.length) {
+      container.innerHTML = `<div class="page-header"><div>${back}<h1>${translateUiText('Luyện nghe', live.language)}</h1><p>${translateUiText('Kho cụm từ trống nên chưa có gì để nghe.', live.language)}</p></div></div>`;
+      container.querySelector('[data-back]')?.addEventListener('click', () => actions.backToPhrases());
+      return;
+    }
+
+    index = ((index % bank.length) + bank.length) % bank.length;
+    const entry = bank[index];
+    const ready = availability();
+    const playable = ready.state === 'ready';
+
+    const status = playable
+      ? `<p class="listen-status" id="listen-status" role="status" aria-live="polite">${translateUiText('Sẵn sàng. Âm thanh đọc ra từ giọng của chính máy này, không phải tệp âm thanh trong ứng dụng.', live.language)}</p>`
+      : `<p class="listen-status listen-status--blocked" id="listen-status" role="status" aria-live="polite">${escapeHtml(availabilityNotice(ready.state))}</p>`;
+
+    const transcript = revealed
+      ? `<div class="listen-transcript" id="listen-transcript">
+            <p class="listen-transcript-en">${escapeHtml(entry.phrase)}</p>
+            <p class="listen-transcript-vi">${escapeHtml(entry.meaning || '')}</p>
+            ${entry.usage ? `<p class="settings-copy">${escapeHtml(entry.usage)}</p>` : ''}
+            <div class="listen-dictation-compare">
+              <p class="settings-copy">${translateUiText('Bạn đã ghi:', live.language)}</p>
+              <p class="listen-dictation-yours" id="listen-yours">${escapeHtml(container.querySelector('#listen-dictation')?.value || '')}</p>
+            </div>
+          </div>`
+      : `<p class="settings-copy" id="listen-transcript-hidden">${translateUiText('Bản gốc đang ẩn. Nghe rồi gõ những gì bạn nghe được trước khi mở.', live.language)}</p>`;
+
+    container.innerHTML = `<div class="page-header"><div>${back}
+      <h1>${translateUiText('Luyện nghe', live.language)}</h1>
+      <p>${translateUiText('Nghe một cụm, gõ lại những gì bạn nghe được, rồi mở bản gốc để đối chiếu.', live.language)} · ${formatCount(index + 1)}/${formatCount(bank.length)}</p>
+    </div></div>
+    <div class="player">
+      <div class="listen-phrase" id="listen-phrase" lang="en">${escapeHtml(entry.phrase)}</div>
+      <div class="listen-controls">
+        <button type="button" class="btn primary" id="listen-play" ${playable ? '' : 'disabled aria-describedby="listen-status"'}>${iconMarkup('speaker', 'icon')} ${translateUiText('Phát', live.language)}</button>
+        <label class="listen-rate" for="listen-rate">${translateUiText('Tốc độ', live.language)}
+          <select class="select" id="listen-rate">${LISTENING_RATES.map(option => `<option value="${option.value}" ${rate === option.value ? 'selected' : ''}>${option.label}</option>`).join('')}</select>
+        </label>
+        <button type="button" class="btn" id="listen-reveal" aria-expanded="${revealed}" aria-controls="listen-transcript">${revealed ? translateUiText('Ẩn bản gốc', live.language) : translateUiText('Mở bản gốc', live.language)}</button>
+      </div>
+      ${status}
+      <label class="listen-dictation-label" for="listen-dictation">${translateUiText('Gõ những gì bạn nghe được', live.language)}</label>
+      <textarea class="listen-dictation" id="listen-dictation" rows="3" spellcheck="false" lang="en"></textarea>
+      ${transcript}
+      <div class="listen-nav">
+        <button type="button" class="btn small" id="listen-prev" ${bank.length > 1 ? '' : 'disabled'}>${translateUiText('Cụm trước', live.language)}</button>
+        <button type="button" class="btn small" id="listen-next" ${bank.length > 1 ? '' : 'disabled'}>${translateUiText('Cụm tiếp theo', live.language)}</button>
+      </div>
+    </div>`;
+
+    container.querySelector('[data-back]')?.addEventListener('click', () => actions.backToPhrases());
+
+    
+    
+    
+    
+    const play = container.querySelector('#listen-play');
+    play?.addEventListener('click', () => {
+      if (!playable) return;
+      const ok = actions.speak({ example: entry.phrase, rate: Number(rate) });
+      const statusLine = container.querySelector('#listen-status');
+      if (statusLine) {
+        statusLine.textContent = ok
+          ? translateUiText('Đang đọc.', live.language)
+          : translateUiText('Chưa đọc được. Thử lại sau giây lát.', live.language);
+      }
+    });
+
+    container.querySelector('#listen-rate')?.addEventListener('change', event => {
+      rate = RATES.has(event.target.value) ? event.target.value : '1';
+    });
+
+    container.querySelector('#listen-reveal')?.addEventListener('click', () => {
+      revealed = !revealed;
+      const dictation = container.querySelector('#listen-dictation')?.value || '';
+      renderListening(container);
+      
+      
+      const box = container.querySelector('#listen-dictation');
+      if (box) { box.value = dictation; box.focus({ preventScroll: true }); }
+    });
+
+    const step = delta => {
+      index += delta;
+      revealed = false;
+      renderListening(container);
+      container.querySelector('#listen-play')?.focus({ preventScroll: true });
+    };
+    container.querySelector('#listen-prev')?.addEventListener('click', () => step(-1));
+    container.querySelector('#listen-next')?.addEventListener('click', () => step(1));
+  }
+
+  return { renderListening };
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const CHART_SERIES = Object.freeze([
+  { id: 'words', label: 'Từ đã luyện', labelEn: 'Words practised', value: cell => cell.count },
+  { id: 'days', label: 'Ngày học', labelEn: 'Active days', value: cell => (cell.count > 0 ? 1 : 0) }
+]);
+
+const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+function dayLabel(key, language) {
+  
+  const [y, m, d] = String(key).split('-').map(Number);
+  if (!y || !m || !d) return String(key);
+  const name = DAY_NAMES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  const pad = value => String(value).padStart(2, '0');
+  return language === 'en' ? `${name} ${pad(d)}/${pad(m)}` : `${pad(d)}/${pad(m)} (${name})`;
+}
+
+export function createInsightsView({ state, data, format, actions }) {
+  const esc = value => format.escapeHtml(value);
+  
+  
+  let series = 'words';
+
+  function activity() {
+    return data.studyActivity();
+  }
+
+  function weeklyBuckets(weeks) {
+    
+    return weeks.map(row => ({
+      cells: row,
+      words: row.reduce((sum, cell) => sum + (cell.count || 0), 0),
+      days: row.reduce((sum, cell) => sum + (cell.count > 0 ? 1 : 0), 0)
+    }));
+  }
+
+  
+  function renderStats(container) {
+    actions.recordTelemetry?.('stats-open', 'thong-ke', {});
+    const stats = data.studyStats();
+    const lifetime = data.lifetimeStats();
+    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const level = xpLevel(xp);
+    const { heatmap } = activity();
+    const buckets = weeklyBuckets(heatmap.weeks);
+    const active = CHART_SERIES.find(item => item.id === series) || CHART_SERIES[0];
+    const totals = buckets.map(bucket => bucket[active.id]);
+    const peak = Math.max(1, ...totals);
+    const back = `<button type="button" class="btn small" data-back="dashboard">${translateUiText('Quay lại Tổng quan', state.language)}</button>`;
+
+    const figure = (value, label, hint) => `<div class="metric-card"><strong>${esc(value)}</strong><span class="metric-label">${esc(label)}</span><span class="metric-hint">${esc(hint)}</span></div>`;
+
+    
+    
+    
+    const bars = buckets.map((bucket, index) => {
+      const value = totals[index];
+      const height = Math.round((value / peak) * 100);
+      return `<div class="chart-col"><div class="chart-bar" style="height:${height}%" title="${esc(`${value}`)}"></div><span class="chart-x">${esc(String(index + 1))}</span></div>`;
+    }).join('');
+    const tableRows = buckets.map((bucket, index) => `<tr><th scope="row">${esc(`Tuần ${index + 1}`)}</th><td>${esc(String(totals[index]))}</td></tr>`).join('');
+
+    container.innerHTML = `<div class="page-header"><div>${back}
+      <h1>${translateUiText('Thống kê', state.language)}</h1>
+      <p>${translateUiText('Những con số này ghi lại từ lịch sử học trên thiết bị này; không có con nào là dự đoán.', state.language)}</p>
+    </div></div>
+    <section class="metric-grid insights-figures" aria-label="${translateUiText('Sáu chỉ số học tập', state.language)}">
+      ${figure(stats.due, 'Từ đến hạn ôn', 'Trong phạm vi mức CEFR đang chọn')}
+      ${figure(`${lifetime.accuracy}%`, 'Độ chính xác', `Trên ${lifetime.correct + lifetime.wrong} lượt chấm đầu, toàn bộ lịch sử`)}
+      ${figure(`${stats.total ? Math.round(stats.mastered / stats.total * 100) : 0}%`, 'Thành thạo', `${stats.mastered}/${stats.total} từ`)}
+      ${figure(stats.weak, 'Từ yếu', 'Trong phạm vi mức CEFR đang chọn')}
+      ${figure(state.streak.current, 'Chuỗi ngày', `Dài nhất ${state.streak.longest} ngày`)}
+      ${figure(xp, 'Điểm kinh nghiệm', `Cấp ${level.level}`)}
+    </section>
+    <section class="panel insights-chart" aria-labelledby="insights-chart-title">
+      <div class="section-header">
+        <h2 class="section-title" id="insights-chart-title">${translateUiText('Theo tuần', state.language)}</h2>
+        <label class="listen-rate" for="insights-series">${translateUiText('Chuỗi số', state.language)}
+          <select class="select" id="insights-series">${CHART_SERIES.map(item => `<option value="${item.id}" ${item.id === series ? 'selected' : ''}>${state.language === 'en' ? item.labelEn : item.label}</option>`).join('')}</select>
+        </label>
+      </div>
+      <div class="panel-body">
+        <div class="chart" role="img" aria-label="${esc(`${active.label}: ${totals.join(', ')}`)}">${bars}</div>
+        <table class="chart-table"><caption>${esc(active.label)} — ${translateUiText('theo tuần', state.language)}</caption>
+          <thead><tr><th scope="col">${translateUiText('Tuần', state.language)}</th><th scope="col">${esc(active.label)}</th></tr></thead>
+          <tbody>${tableRows}</tbody></table>
+        <p class="metric-hint">${translateUiText('Biểu đồ chỉ vẽ hai chuỗi ứng dụng thực sự ghi lại theo ngày: số từ đã luyện và số ngày có học. Không có chuỗi điểm theo tuần nên biểu đồ không vẽ một.', state.language)}</p>
+      </div>
+    </section>`;
+
+    container.querySelector('[data-back]')?.addEventListener('click', () => actions.backToDashboard?.());
+    container.querySelector('#insights-series')?.addEventListener('change', event => {
+      const next = CHART_SERIES.find(item => item.id === event.target.value);
+      series = next ? next.id : 'words';
+      renderStats(container);
+    });
+  }
+
+  
+  function renderProgress(container) {
+    actions.recordTelemetry?.('progress-open', 'tien-do', {});
+    const { heatmap } = activity();
+    const lifetime = data.lifetimeStats();
+    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const level = xpLevel(xp);
+    const back = `<button type="button" class="btn small" data-back="dashboard">${translateUiText('Quay lại Tổng quan', state.language)}</button>`;
+
+    
+    const buckets = weeklyBuckets(heatmap.weeks);
+    const thisWeek = buckets.length ? buckets[buckets.length - 1] : null;
+    const lastWeek = buckets.length > 1 ? buckets[buckets.length - 2] : null;
+
+    
+    const days = heatmap.weeks.flat().slice().reverse().filter(cell => cell.count > 0).slice(0, 5);
+
+    
+    
+    
+    const toNext = level.remaining;
+    const nextLevelNumber = level.level + 1;
+
+    const card = (value, label, hint) => `<div class="metric-card"><strong>${esc(value)}</strong><span class="metric-label">${esc(label)}</span><span class="metric-hint">${esc(hint)}</span></div>`;
+
+    container.innerHTML = `<div class="page-header"><div>${back}
+      <h1>${translateUiText('Tiến độ', state.language)}</h1>
+      <p>${translateUiText('Tổng hợp những gì thiết bị này đã ghi lại, không phải dự báo.', state.language)}</p>
+    </div></div>
+    <section class="metric-grid" aria-label="${translateUiText('Ba tổng hợp chính', state.language)}">
+      ${card(thisWeek ? thisWeek.words : 0, 'Tuần này', thisWeek ? `${thisWeek.days} ngày học` : 'Chưa có dữ liệu tuần này')}
+      ${card(lastWeek ? lastWeek.words : 0, 'Tuần trước', lastWeek ? `${lastWeek.days} ngày học` : 'Không có tuần trước trong cửa sổ hiển thị')}
+      ${card(`${lifetime.accuracy}%`, 'Độ chính xác lượt chấm đầu', `Toàn bộ lịch sử: ${lifetime.correct + lifetime.wrong} lượt`)}
+    </section>
+    <section class="panel" aria-labelledby="progress-days-title">
+      <div class="section-header"><h2 class="section-title" id="progress-days-title">${translateUiText('Những ngày gần đây', state.language)}</h2>
+        <span class="metric-hint">${translateUiText('Năm ngày có học gần nhất', state.language)}</span></div>
+      <div class="panel-body">
+        ${days.length ? `<ul class="word-senses progress-days">${days.map(cell => `<li class="progress-day"><span>${esc(dayLabel(cell.key, state.language))}</span><strong>${format.formatCount(cell.count)} ${state.language === 'en' ? 'words' : 'từ'}</strong></li>`).join('')}</ul>`
+          : `<p class="settings-copy">${translateUiText('Chưa có ngày nào được ghi nhận.', state.language)}</p>`}
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="progress-milestone-title">
+      <div class="section-header"><h2 class="section-title" id="progress-milestone-title">${translateUiText('Cột mốc tiếp theo', state.language)}</h2></div>
+      <div class="panel-body">
+        <p class="dash-recommend-reason">${esc(state.language === 'en'
+          ? `Level ${level.level} · ${xp} XP · ${toNext} XP to level ${nextLevelNumber}`
+          : `Cấp ${level.level} · ${xp} XP · còn ${toNext} XP nữa tới cấp ${nextLevelNumber}`)}</p>
+        <p class="metric-hint">${translateUiText('XP chỉ được ghi khi một phiên có câu đúng; phiên không có câu đúng nào không tạo XP.', state.language)}</p>
+      </div>
+    </section>`;
+
+    container.querySelector('[data-back]')?.addEventListener('click', () => actions.backToDashboard?.());
+  }
+
+  return { renderStats, renderProgress };
 }
 
 
@@ -18498,7 +19207,8 @@ export function createPhraseView({ live, data, format, actions }) {
       <div class="search-tools"><input class="search-input" id="phrase-field" placeholder="Tìm cụm từ hoặc nghĩa…" aria-label="Tìm kiếm cụm từ" value=""></div>
       <div class="filters"><select class="select" id="phrase-type" aria-label="Lọc loại cụm"><option value="all">Tất cả loại cụm</option>${types.map(type => `<option value="${escapeHtml(type)}" ${filters.type === type ? 'selected' : ''}>${escapeHtml(phraseTypeLabel(type))}</option>`).join('')}</select>
         <select class="select" id="phrase-level" aria-label="Lọc trình độ"><option value="all">Tất cả trình độ</option>${PHRASE_LEVELS.map(level => `<option value="${level}" ${filters.level === level ? 'selected' : ''}>${level}</option>`).join('')}</select>
-        <button class="btn primary" id="phrase-practice-start">Luyện ${Math.min(10, matches.length) || 0} cụm</button></div>
+        <button class="btn primary" id="phrase-practice-start">Luyện ${Math.min(10, matches.length) || 0} cụm</button>
+        <button class="btn" id="phrase-listening-open">${iconMarkup('speaker', 'icon')} Luyện nghe</button></div>
       <div class="panel"><div class="panel-body mini-stats">${miniStat(stats.total, 'Tổng cụm')}${miniStat(stats.practiced, 'Đã luyện')}${miniStat(`${stats.accuracy}%`, 'Chính xác')}</div></div>
       <p class="config-hint" id="phrase-cefr-note" role="status" aria-live="polite">${escapeHtml(selectedCefrLevels(cefrSelection).length
         ? (language === 'en'
@@ -18530,6 +19240,10 @@ export function createPhraseView({ live, data, format, actions }) {
     field.addEventListener('input', draw);
     type.addEventListener('change', () => { actions.setFilters({ ...live.filters, type: type.value }); draw(); });
     level.addEventListener('change', () => { actions.setFilters({ ...live.filters, level: level.value }); draw(); });
+    
+    
+    
+    container.querySelector('#phrase-listening-open')?.addEventListener('click', () => actions.openListening());
     startButton.addEventListener('click', event => {
       
       
@@ -18870,8 +19584,16 @@ export function createSettingsView({ live, data, format, actions }) {
     const sendable = canSendTelemetry(telemetryConsent, telemetryLog);
     const themeOptions = [['system', 'Theo hệ thống'], ['light', 'Sáng'], ['dark', 'Tối']]
       .map(([value, label]) => `<option value="${value}" ${theme === value ? 'selected' : ''}>${label}</option>`).join('');
-    container.innerHTML = `<div class="page-header"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ được lưu trong bộ nhớ của trình duyệt. Bạn có thể sao lưu hoặc chuyển sang thiết bị khác bằng tệp JSON.</p></div></div><div class="settings">
-      <section class="panel"><div class="panel-heading">Tùy chọn học</div><div class="panel-body">
+    container.innerHTML = `<div class="page-header"><div><h1>Cài đặt & dữ liệu</h1><p>Tiến độ được lưu trong bộ nhớ của trình duyệt. Bạn có thể sao lưu hoặc chuyển sang thiết bị khác bằng tệp JSON.</p></div></div><div class="settings-search">
+        <label class="visually-hidden" for="settings-search">${translateUiText('Tìm trong cài đặt', language)}</label>
+        <div class="settings-search-field">
+          <input type="search" class="settings-search-input" id="settings-search" placeholder="${translateUiText('Tìm trong cài đặt…', language)}" autocomplete="off" spellcheck="false" aria-describedby="settings-search-status">
+          <button type="button" class="btn small" id="settings-search-clear" hidden>${translateUiText('Xóa bộ lọc', language)}</button>
+        </div>
+        <p class="settings-search-status" id="settings-search-status" role="status" aria-live="polite"></p>
+        <p class="settings-search-empty" id="settings-search-empty" hidden></p>
+      </div><div class="settings" id="settings-page">
+      <section class="panel" data-settings-section="learn" data-settings-terms="tùy chọn học ngôn ngữ giao diện phím tắt bàn phím thẻ nghĩa kênh"><div class="panel-heading">Tùy chọn học</div><div class="panel-body">
         <div class="setting-row"><div><b id="language-label">Ngôn ngữ giao diện</b><small id="language-help">Chọn ngôn ngữ giao diện. Nội dung từ vựng và bản chép đề giữ nguyên ngôn ngữ nguồn.</small></div><select class="setting-select" id="language-setting" aria-labelledby="language-label" aria-describedby="language-help" style="width:180px;max-width:45%"><option value="vi" ${language === 'vi' ? 'selected' : ''}>Tiếng Việt</option><option value="en" ${language === 'en' ? 'selected' : ''}>English</option></select></div>
         <div class="setting-row"><div><b id="theme-label">Giao diện</b><small id="theme-help">Theo hệ thống sẽ dùng cài đặt sáng/tối của thiết bị. Bạn vẫn có thể chọn cố định.</small></div><select class="setting-select" id="theme-setting" aria-labelledby="theme-label" aria-describedby="theme-help" style="width:180px;max-width:45%">${themeOptions}</select></div>
         <div class="setting-row"><div><b id="keys-label">Phím tắt bàn phím</b><small id="keys-help">Tắt nếu bạn thường gõ trên trang học.</small></div><label class="switch"><input type="checkbox" id="keys-setting" aria-labelledby="keys-label" aria-describedby="keys-help" ${prefs.keyboardShortcuts ? 'checked' : ''}><span aria-hidden="true"></span></label></div>
@@ -18880,7 +19602,7 @@ export function createSettingsView({ live, data, format, actions }) {
         <div class="setting-row"><div><b id="interface-label">Kiểu giao diện</b><small id="interface-help">Classic là giao diện quen thuộc; Modern là bố cục mới với cùng dữ liệu và cùng luật học. Đổi kiểu không kết thúc phiên đang học và không đổi tiến độ.</small></div>${interfaceSwitchMarkup(presentation.interface, 'setting-interface', 'ui-switch ui-switch--settings')}</div>
         ${channelRowMarkup(language, channel)}
       </div></section>
-      <section class="panel" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">Tùy chọn hiển thị</div><div class="panel-body">
+      <section class="panel" data-settings-section="display" data-settings-terms="tùy chọn hiển thị tín hiệu hiệu ứng bản đồ nhiệt từ yếu điểm kinh nghiệm cấp độ danh hiệu chuỗi ngày phát âm" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">Tùy chọn hiển thị</div><div class="panel-body">
         <p class="settings-copy">Bật hoặc tắt từng thành phần một. Tắt chỉ ẩn hiển thị: không xóa tiến độ, không đổi lịch ôn, không đổi điểm. Những chuyển đổi này nằm trong khối cài đặt của tệp sao lưu tiến độ, nên chúng theo bạn sang thiết bị khác; còn gợi ý bạn đã ẩn thì chỉ lưu trên thiết bị này và không nằm trong tệp sao lưu.</p>
         ${switchRow('signals-setting', 'signals-label', 'signals-help', 'Tín hiệu học tập', 'Ứng dụng gợi ý những từ đáng quay lại kèm đúng con số đã ghi (sai nhiều lần, bỏ bê lâu, đang thành thạo nhưng vẫn sai). Mặc định tắt; mỗi gợi ý có nút Ẩn và sẽ quay lại nếu số liệu thay đổi.', prefs.panelSignals)}
         ${switchRow('celebrations-setting', 'celebrations-label', 'celebrations-help', 'Hiệu ứng ăn mừng', 'Hiệu ứng confetti khi mở huy hiệu hoặc phiên 5 từ điểm tuyệt đối. Máy đã bật “giảm chuyển động” thì không hiệu ứng nào chạy dù bật ở đây.', prefs.celebrations !== false)}
@@ -18893,27 +19615,27 @@ export function createSettingsView({ live, data, format, actions }) {
         ${switchRow('speech-setting', 'speech-label', 'speech-help', 'Nghe phát âm', 'Nút Loa đọc từ hoặc câu đang hiện trên thẻ và trong danh sách tìm kiếm. Mặc định tắt; ứng dụng không tải âm thanh từ mạng — nó dùng giọng nói có sẵn trên máy bạn.', prefs.speech === true)}
         ${live.prefs.speech === true ? `<div class="setting-row"><div><b id="accent-label">${translateUiText('Giọng đọc', live.language)}</b><small id="accent-help">${translateUiText(speechHint(), live.language)}</small></div><select class="setting-select" id="accent-setting" aria-labelledby="accent-label" aria-describedby="accent-help" style="width:180px;max-width:45%">${SPEECH_ACCENT_CHOICES.map(([value, label]) => `<option value="${value}" ${String(prefs.speechAccent || 'en-GB') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>` : ''}
       </div></section>
-      <section class="panel"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
+      <section class="panel" data-settings-section="priority" data-settings-terms="phiên ưu tiên cấu hình phiên bắt đầu phiên học từ khó"><div class="panel-heading">Phiên ưu tiên</div><div class="panel-body">
         <p class="settings-copy">Cấu hình này được dùng cho “Phiên ưu tiên” trên trang Học và được giữ sau khi tải lại.</p>
         <div id="settings-config">${format.studyConfigMarkup({ prefix: 'settings' })}</div>
         <div id="priority-summary" tabindex="-1">${format.prioritySummaryMarkup().html}</div>
         <div class="setting-actions"><button class="btn primary" data-session="priority">Bắt đầu phiên ưu tiên</button><button class="btn" data-session="flagged">Học từ khó (${flagged.size})</button></div>
       </div></section>
-      <section class="panel" aria-labelledby="flagged-title"><div class="panel-heading" id="flagged-title" tabindex="-1">Từ khó</div><div class="panel-body">
+      <section class="panel" data-settings-section="flagged" data-settings-terms="từ khó danh sách từ đã đánh dấu" aria-labelledby="flagged-title"><div class="panel-heading" id="flagged-title" tabindex="-1">Từ khó</div><div class="panel-body">
         <p class="settings-copy">Đánh dấu từ khó trong phiên học hoặc ở trang Tra cứu. Danh sách này chỉ là ghi chú học tập: nó không đổi trạng thái, độ chính xác hay lịch ôn của từ.</p>
         ${flaggedWords.length ? `<div class="flagged-list">${flaggedWords.map((entry, index) => `<div class="flagged-row"><span><b class="vocab-word">${escapeHtml(entry.word)}</b> · <span class="vocab-pos">${escapeHtml(entry.pos)}</span>${format.passiveGlossSegment(entry, { className: 'vocab-meaning flagged-meaning', content: `<small>${escapeHtml(entry.meaning)}</small>` })}${archivedIds.has(entry.id) ? `<span class="state-pill state-archived" title="Từ này nằm ngoài bộ từ trọng tâm nên không vào phiên học; ghi chú từ khó của bạn vẫn được giữ.">Lưu trữ</span>` : ''}</span><button class="btn small" id="unflag-row-${index}" data-unflag="${escapeHtml(entry.id)}">Bỏ đánh dấu</button></div>`).join('')}</div>` : '<div class="empty" role="status"><strong>Chưa đánh dấu từ khó nào</strong>Bấm biểu tượng cờ trong phiên học hoặc ở kết quả tra cứu để thêm từ.</div>'}
       </div></section>
-      <section class="panel"><div class="panel-heading">Sao lưu tiến độ</div><div class="panel-body">
+      <section class="panel" data-settings-section="backup" data-settings-terms="sao lưu tiến độ xuất nhập bản sao json tiến độ"><div class="panel-heading">Sao lưu tiến độ</div><div class="panel-body">
         <p class="settings-copy">Bản sao JSON v1 gồm tiến độ flashcard, từ yêu thích, chuỗi ngày, lịch sử học và cài đặt. Từ khó, cấu hình phiên ưu tiên, huy hiệu đã đạt và tiến độ cụm từ là các khối tùy chọn; bản sao v1 cũ vẫn nhập được. Bộ lọc CEFR, giao diện sáng/tối và ngôn ngữ hiển thị là cài đặt của từng thiết bị. Kho đề offline nằm trong tệp HTML, không thuộc bản sao lưu.</p>
         <div class="setting-actions"><button class="btn primary" id="export-setting">${iconMarkup('download')}Xuất bản sao JSON</button><button type="button" class="btn" id="import-setting-button">${iconMarkup('overview')}Nhập bản sao JSON</button><input id="import-setting" type="file" accept="application/json,.json" hidden><button class="btn danger" id="reset-setting">Xóa dữ liệu học</button></div>
       </div></section>
-      <section class="panel" aria-labelledby="device-settings-title"><div class="panel-heading" id="device-settings-title">Cài đặt thiết bị</div><div class="panel-body">
+      <section class="panel" data-settings-section="device" data-settings-terms="cài đặt thiết bị xuất nhập cài đặt thiết bị cefr giao diện ngôn ngữ" aria-labelledby="device-settings-title"><div class="panel-heading" id="device-settings-title">Cài đặt thiết bị</div><div class="panel-body">
         <p class="settings-copy">Bộ lọc CEFR, giao diện sáng/tối, kiểu hiển thị và ngôn ngữ không nằm trong bản sao tiến độ vì chúng thuộc về từng thiết bị. Tệp riêng này chỉ gồm bốn cài đặt đó. Nhập vào sẽ thay thế cả bốn, không gộp; tệp sai sẽ bị từ chối và cài đặt hiện tại giữ nguyên.</p>
         <div class="setting-actions"><button class="btn" id="export-device-settings">${iconMarkup('download')}Xuất cài đặt thiết bị</button><button type="button" class="btn" id="import-device-settings-button">${iconMarkup('overview')}Nhập cài đặt thiết bị</button><input id="import-device-settings" type="file" accept="application/json,.json" hidden></div>
       </div></section>
       ${format.examHistoryMarkup()}
-      <section class="panel"><div class="panel-heading">Thông tin dữ liệu</div><div class="panel-body data-info"><p><b>${formatCount(deck.length)} từ trọng tâm</b> · <b>${formatCount(archivedIds.size)} từ lưu trữ</b> · <b>${formatCount(familyHeadOf.size)} dạng cùng gốc</b> · <b>${phrases.length} cụm từ</b> · phiên bản dữ liệu <code class="code">${escapeHtml(loaded.version)}</code> · phiên bản ứng dụng <code class="code" id="app-version">${escapeHtml(APP_VERSION)}</code> ${translateUiText('· kênh', language)} <code class="code" id="app-channel">${escapeHtml(channel)}</code></p><p>Từ vựng, kho cụm từ, 106 bản chép đề, giao diện và mã ứng dụng nằm trong chính tệp HTML này. Ứng dụng không tự tải dữ liệu/tài nguyên; chỉ tiến độ flashcard và tiến độ cụm từ được lưu riêng trên thiết bị.</p><p><b>Phạm vi ôn:</b> từ lưu trữ vẫn tra cứu được và giữ tiến độ cũ, nhưng không vào phiên học, bộ đếm hay phương án nhiễu. Danh sách và lý do từng mục nằm trong <code class="code">docs/vocabulary-curation.json</code>.</p><p><b>Quy tắc gốc từ:</b> mỗi gốc từ chỉ tính là một từ vựng. Các dạng cùng gốc (ví dụ số nhiều, thì, phái sinh) không phải mục riêng; chúng được ghi ở dòng “Họ từ” của từ gốc.</p></div></section>
-      <section class="panel" aria-labelledby="privacy-title"><div class="panel-heading" id="privacy-title">Quyền riêng tư &amp; nhật ký chẩn đoán</div><div class="panel-body">
+      <section class="panel" data-settings-section="data" data-settings-terms="thông tin dữ liệu phiên bản dữ liệu ứng dụng số từ"><div class="panel-heading">Thông tin dữ liệu</div><div class="panel-body data-info"><p><b>${formatCount(deck.length)} từ trọng tâm</b> · <b>${formatCount(archivedIds.size)} từ lưu trữ</b> · <b>${formatCount(familyHeadOf.size)} dạng cùng gốc</b> · <b>${phrases.length} cụm từ</b> · phiên bản dữ liệu <code class="code">${escapeHtml(loaded.version)}</code> · phiên bản ứng dụng <code class="code" id="app-version">${escapeHtml(APP_VERSION)}</code> ${translateUiText('· kênh', language)} <code class="code" id="app-channel">${escapeHtml(channel)}</code></p><p>Từ vựng, kho cụm từ, 106 bản chép đề, giao diện và mã ứng dụng nằm trong chính tệp HTML này. Ứng dụng không tự tải dữ liệu/tài nguyên; chỉ tiến độ flashcard và tiến độ cụm từ được lưu riêng trên thiết bị.</p><p><b>Phạm vi ôn:</b> từ lưu trữ vẫn tra cứu được và giữ tiến độ cũ, nhưng không vào phiên học, bộ đếm hay phương án nhiễu. Danh sách và lý do từng mục nằm trong <code class="code">docs/vocabulary-curation.json</code>.</p><p><b>Quy tắc gốc từ:</b> mỗi gốc từ chỉ tính là một từ vựng. Các dạng cùng gốc (ví dụ số nhiều, thì, phái sinh) không phải mục riêng; chúng được ghi ở dòng “Họ từ” của từ gốc.</p></div></section>
+      <section class="panel" data-settings-section="privacy" data-settings-terms="quyền riêng tư &amp; nhật ký chẩn đoán riêng tư chẩn đoán nhật ký gửi báo cáo" aria-labelledby="privacy-title"><div class="panel-heading" id="privacy-title">Quyền riêng tư &amp; nhật ký chẩn đoán</div><div class="panel-body">
         <p class="settings-copy">Mặc định tắt. Khi bạn bật, ứng dụng ghi trên chính thiết bị này những gì cần để tìm lỗi: phiên bản, ngôn ngữ, kiểu giao diện, cỡ màn hình, số lượt học và thông báo lỗi. Tối đa ${TELEMETRY_MAX_EVENTS} mục; mục cũ nhất bị bỏ khi đầy.</p>
         <p class="settings-copy">Không bao giờ ghi: đáp án, từ bạn tra, nội dung ô nhập, nội dung tệp sao lưu, mã thiết bị hay địa chỉ IP. Gửi đi là một hành động riêng: bấm “Gửi chẩn đoán” để gửi tối đa ${TELEMETRY_MAX_SEND_EVENTS} mục mới nhất tới máy chủ của chính ứng dụng, nơi gói tin được kiểm tra lại rồi xóa tự động sau ${TELEMETRY_RETENTION_DAYS} ngày. Không có mã theo dõi, không có bên thứ ba và không có khóa bí mật nào trong trang này.</p>
         <div class="setting-row"><div><b id="telemetry-label">Ghi nhật ký chẩn đoán</b><small id="telemetry-help">Tắt bất cứ lúc nào. Khi tắt, nhật ký đã ghi sẽ bị xóa ngay.</small></div><label class="switch"><input type="checkbox" id="telemetry-setting" aria-labelledby="telemetry-label" aria-describedby="telemetry-help" ${telemetryConsent.enabled ? 'checked' : ''}><span aria-hidden="true"></span></label></div>
@@ -18923,7 +19645,7 @@ export function createSettingsView({ live, data, format, actions }) {
         <details class="about-license"><summary>Chính sách đầy đủ</summary><p class="settings-copy">Nhật ký là tùy chọn và chỉ nằm trong localStorage của chính trình duyệt này cho tới khi bạn bấm gửi. Bạn xem, tải hoặc xóa bất cứ lúc nào; tắt công tắc sẽ xóa toàn bộ nhật ký và không gửi gì thêm. Khi gửi, máy chủ ghi lại thời điểm nhận, phiên bản ứng dụng, danh sách mục và môi trường thô (ngôn ngữ, giao diện, cỡ màn hình, chế độ giảm chuyển động); địa chỉ IP chỉ được dùng để giới hạn tần suất dưới dạng băm có muối và không được lưu cùng nhật ký. Bản ghi bị xóa theo thời hạn ${TELEMETRY_RETENTION_DAYS} ngày. Tiến độ, yêu thích, chuỗi ngày và từ khó không nằm trong nhật ký.</p></details>
         <p class="settings-copy"><a href="${TELEMETRY_CONTACT_URL}" target="_blank" rel="noopener noreferrer">Mở trang vấn đề của dự án</a> nếu bạn muốn báo lỗi kèm ngữ cảnh do chính bạn viết.</p>
       </div></section>
-      <section class="panel about-panel" aria-labelledby="about-title"><div class="panel-heading" id="about-title">Về ứng dụng</div><div class="panel-body about-body">
+      <section class="panel about-panel" data-settings-section="about" data-settings-terms="về ứng dụng giấy phép mã nguồn phiên bản kênh" aria-labelledby="about-title"><div class="panel-heading" id="about-title">Về ứng dụng</div><div class="panel-body about-body">
         <div class="about-logo" aria-hidden="true">CA</div>
         <div class="about-copy">
           <div class="about-heading"><h2 class="about-name">Chuyên Anh</h2><span class="about-version">${escapeHtml(APP_VERSION)}</span></div>
@@ -19115,11 +19837,65 @@ export function createSettingsView({ live, data, format, actions }) {
         button.removeAttribute('aria-busy');
       }
     });
+    bindSettingsSearch(container);
     container.querySelector('#telemetry-clear').addEventListener('click', () => {
       actions.clearDiagnostics();
       actions.rerenderKeepingFocus('#telemetry-clear');
       actions.toast('Đã xóa nhật ký chẩn đoán.', 'success');
     });
+  }
+
+  
+  
+  
+  
+  
+  function bindSettingsSearch(container) {
+    const input = container.querySelector('#settings-search');
+    const status = container.querySelector('#settings-search-status');
+    const empty = container.querySelector('#settings-search-empty');
+    const clear = container.querySelector('#settings-search-clear');
+    if (!input) return;
+    
+    
+    
+    
+    
+    const sections = container.querySelectorAll('[data-settings-section]');
+    const apply = () => {
+      const query = String(input.value || '').trim().toLocaleLowerCase('vi');
+      let visible = 0;
+      for (const section of sections) {
+        const terms = String(section.dataset.settingsTerms || '').toLocaleLowerCase('vi');
+        const match = !query || terms.includes(query);
+        section.hidden = !match;
+        if (match) visible += 1;
+      }
+      if (!query) {
+        status.textContent = '';
+        empty.hidden = true;
+        empty.textContent = '';
+      } else if (visible === 0) {
+        status.textContent = '';
+        empty.hidden = false;
+        empty.textContent = translateUiText('Không có cài đặt nào khớp.', live.language);
+      } else {
+        empty.hidden = true;
+        empty.textContent = '';
+        status.textContent = translateUiText(`Khớp ${visible} mục.`, live.language);
+      }
+      if (clear) clear.hidden = !query;
+    };
+    input.addEventListener('input', apply);
+    if (clear) clear.addEventListener('click', () => {
+      input.value = '';
+      apply();
+      
+      
+      status.textContent = translateUiText('Đã hiện toàn bộ cài đặt.', live.language);
+      input.focus();
+    });
+    apply();
   }
 
   return { renderSettings };
@@ -20428,6 +21204,13 @@ export async function createApp(root) {
   let sessionXpStart = 0;
   let sessionBadges = [];
   let view = 'learn';
+  
+  
+  let wordDetailId = null;
+  
+  
+  
+  const openWord = id => { speech.cancel(); wordDetailId = id; view = 'word-detail'; renderView(); };
   let session = null;
   let question = null;
   let questionStarted = 0;
@@ -20673,6 +21456,9 @@ export async function createApp(root) {
     format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
     actions: {
       startSession,
+      
+      
+      goto: nextView => { speech.cancel(); sessionSummary = null; view = nextView; renderShell(); },
       renderShell,
       
       
@@ -20726,7 +21512,76 @@ export async function createApp(root) {
     data: { vocabulary, archivedIds, deck, cefrDeck },
     actions: {
       speak: payload => speech.speak(payload),
-      bindSpeech: (container, resolve) => speech.bind(container, resolve), recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage) }
+      bindSpeech: (container, resolve) => speech.bind(container, resolve), recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage), openWord }
+  });
+
+  
+  
+  const wordDetailView = createWordDetailView({
+    live: {
+      get progress() { return progress; },
+      get favorites() { return favorites; },
+      get prefs() { return prefs; },
+      get language() { return language; },
+      get presentation() { return presentation; }
+    },
+    data: { vocabulary, archivedIds },
+    actions: {
+      bindSpeech: (container, resolve) => speech.bind(container, resolve),
+      recordTelemetry, toggleFavorite,
+      
+      
+      
+      
+      backToSearch: () => { speech.cancel(); view = 'search'; renderView(); }
+    }
+  });
+
+  
+  
+  
+  
+  const listeningView = createListeningView({
+    live: {
+      get prefs() { return prefs; },
+      get language() { return language; }
+    },
+    data: { phrases },
+    actions: {
+      speak: payload => speech.speak(payload),
+      speechReadiness: () => speech.readiness(),
+      recordTelemetry,
+      
+      backToPhrases: () => { speech.cancel(); view = 'phrases'; renderView(); }
+    }
+  });
+
+  
+  
+  
+  const insightsView = createInsightsView({
+    state: {
+      get progress() { return progress; },
+      get history() { return history; },
+      get streak() { return streak; },
+      get language() { return language; }
+    },
+    data: {
+      deck,
+      studyStats,
+      lifetimeStats: stats,
+      studyPoolIds,
+      studyActivity: () => {
+        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT);
+        const cells = heatmap.weeks.flat().reverse();
+        return { heatmap, summary: activitySummary(cells) };
+      }
+    },
+    format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
+    actions: {
+      recordTelemetry,
+      backToDashboard: () => { speech.cancel(); view = 'dashboard'; renderShell(); }
+    }
   });
 
   
@@ -20744,6 +21599,9 @@ export async function createApp(root) {
     format: { passiveGloss, phraseCefrEmptyMessage },
     actions: {
       exitPractice() { phraseSession = null; view = 'phrases'; renderShell(); },
+      
+      
+      openListening() { speech.cancel(); view = 'listening'; renderView(); },
       startPractice: () => startPhrasePractice(),
       answer: value => answerPhrase(value),
       answerOption(id) { phraseSession.givenIds = new Set([id]); answerPhrase(id); },
@@ -21067,6 +21925,10 @@ export async function createApp(root) {
     if (view === 'learn') renderLearn(content);
     else if (view === 'dashboard') renderDashboard(content);
     else if (view === 'search') renderSearch(content);
+    else if (view === 'word-detail') wordDetailView.renderWordDetail(content, wordDetailId);
+    else if (view === 'listening') listeningView.renderListening(content);
+    else if (view === 'stats') insightsView.renderStats(content);
+    else if (view === 'progress') insightsView.renderProgress(content);
     else if (view === 'phrases') renderPhrases(content);
     else if (view === 'phrase-practice') renderPhrasePractice(content);
     else if (view === 'exams') exams.renderList(content);
@@ -21181,7 +22043,6 @@ export async function createApp(root) {
   
   
   function renderSearch(container) { searchView.renderSearch(container); }
-
   
 
 
