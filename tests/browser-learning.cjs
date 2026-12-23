@@ -759,9 +759,9 @@ async function main() {
     assert.equal(await page.getByRole('combobox', { name: 'Ngôn ngữ giao diện' }).count(), 1, 'the interface-language select has a name');
     assert.equal(await page.getByRole('combobox', { name: 'Số thẻ mặc định mỗi phiên' }).count(), 1, 'the session-size select has a name');
     const tabKey = engineLabel === 'webkit' ? 'Alt+Tab' : 'Tab';
-    for (const expectId of ['settings-search', 'language-setting', 'theme-setting']) {
+    for (const expectId of ['settings-search', 'settings-search-clear', 'language-setting', 'theme-setting']) {
       await page.keyboard.press(tabKey);
-      assert.equal(await page.evaluate(() => document.activeElement.id), expectId, 'keyboard navigation reaches the settings search, then the interface-language selector, then the theme selector');
+      assert.equal(await page.evaluate(() => document.activeElement.id), expectId, 'keyboard navigation reaches the settings search controls, then the interface-language and theme selectors');
     }
     await page.keyboard.press(tabKey);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'keys-setting', 'keyboard navigation reaches the named shortcut switch');
