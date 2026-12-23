@@ -424,6 +424,23 @@ test('flow 6: the recommended session is the first control on the page', () => {
   assert.match(html, /data-session-mode="due"/, 'with something due, the recommendation is the due session');
 });
 
+test('flow 6: English recommendations localize their heading, action and count', () => {
+  const cases = [
+    { state: 'review', nextReview: 0, label: 'Start due review (1 word)' },
+    { state: 'weak', nextReview: FUTURE, label: 'Review weak words (1 word)' },
+    { state: 'new', nextReview: FUTURE, label: 'Study new words (1 word)' }
+  ];
+  for (const { state, nextReview, label } of cases) {
+    const { html } = build({
+      deck: deck.slice(0, 1),
+      progress: { '1': rec('1', state, 0, state === 'weak' ? 1 : 0, nextReview) },
+      language: 'en'
+    });
+    assert.match(html, /Today's recommended session/);
+    assert.ok(html.includes(label), `expected the English recommendation "${label}"`);
+  }
+});
+
 test('flow 6: pressing the recommendation starts exactly that session', () => {
   const { container, calls } = build({ deck, progress, streak: { current: 0, longest: 0, lastDate: null } });
   assert.equal(container.recommendButton.dataset.sessionMode, 'due', 'the button carries the mode it will start');

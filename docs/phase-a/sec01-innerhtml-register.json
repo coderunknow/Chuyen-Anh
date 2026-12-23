@@ -326,6 +326,7 @@
         "PHRASE_LEVELS.map(level => `<option value=\"${level}\" ${filters.level === level ? 'selected' : ''}>${level}</option>`).join('')",
         "Math.min(10, matches.length) || 0",
         "iconMarkup('speaker', 'icon')",
+        "language === 'en' ? 'Practise listening' : 'Luyện nghe'",
         "miniStat(stats.total, 'Tổng cụm')",
         "miniStat(stats.practiced, 'Đã luyện')",
         "stats.accuracy",
