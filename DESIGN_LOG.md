@@ -6294,3 +6294,42 @@ is what `tests/evidence-prose-consistency.test.mjs` was already there to catch.
 implied by any of this. A2.3/A2.4 stay deferred under DP-39, C3 stays content-blocked under
 DP-07/08, D2 stays blocked at DP-40's wall, and the Firefox half of DEF-04 stays open on a log
 only the GitHub UI can serve.
+
+## 2026-12-23 — Type: CI repair on the B2 integration (hosted run 51356537196 on `70af563`)
+
+**What failed.** The first hosted run on `70af563` went green on every check except the browser matrix:
+`browser (chromium|firefox|webkit shard 1|3|5)` failed, shards 2 and 4 passed, and `Static checks` was
+red as a consequence. Read from GitHub's check-run annotations (the run log and artifact endpoints
+were unreachable from the sandbox), the failing assertions were:
+
+- shard 3, all engines: `the dashboard has no untranslated beta5 copy` — `Phiên nên làm hôm nay` and
+  `Học từ mới (6.841 từ)` had no English translation;
+- shard 1, all engines: `keyboard navigation reaches the interface-language selector first` — the new
+  settings search is the first tab stop;
+- shard 5, all engines: `tests/browser-english-ui.cjs` — Vietnamese copy in the English interface (no
+  annotation detail).
+
+Static reading of the same run found two more defects the browser suite would have hit next: the phrase
+list's `Luyện nghe` button had no English entry, and the listening, insights and word-detail screens
+(flows 6–8) carried about fifty Vietnamese labels that the English interface never translates, because
+those screens are not in the English walk.
+
+**What changed.**
+
+- `src/app/i18n/english-ui.js`: entries for the phrase entry point, the dashboard recommendation and
+  activity labels, the exam-profile label, and the listening, insights and word-detail copy. Three count
+  patterns (`Học từ mới`, `Ôn từ yếu`, `Bắt đầu phiên đến hạn`) use `pluralCount`, because
+  `static-app` requires every counted English pattern to agree at a count of one.
+- `tests/browser-learning.cjs`: the keyboard assertion now expects the settings search first, then the
+  interface-language selector, then the theme selector. The rewrite is exactly four lines, the same as
+  before, because the shard partition is pinned to line numbers (`shard_browser_suite --check` is OK).
+- `tests/listening-view.test.mjs` and `tests/dashboard-view.test.mjs`: one unit test each, so the
+  translation table is checked without a browser.
+
+**What was not done.** The three browser-only assertions above were **not run in a browser** here: the
+Playwright CDN is unreachable from the sandbox. They are verified only by the hosted run that follows this
+commit. No browser assertion was weakened; one was re-ordered to the settings search that the redesign
+added, and the language-before-theme invariant is still asserted.
+
+**Owner action.** The GitHub run log for `51356537196` is needed to confirm shard 5 (`browser-english-ui`)
+once the next run completes, if it is still red.

@@ -759,10 +759,10 @@ async function main() {
     assert.equal(await page.getByRole('combobox', { name: 'Ngôn ngữ giao diện' }).count(), 1, 'the interface-language select has a name');
     assert.equal(await page.getByRole('combobox', { name: 'Số thẻ mặc định mỗi phiên' }).count(), 1, 'the session-size select has a name');
     const tabKey = engineLabel === 'webkit' ? 'Alt+Tab' : 'Tab';
-    await page.keyboard.press(tabKey);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'language-setting', 'keyboard navigation reaches the interface-language selector first');
-    await page.keyboard.press(tabKey);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'theme-setting', 'keyboard navigation reaches the named theme selector');
+    for (const expectId of ['settings-search', 'language-setting', 'theme-setting']) {
+      await page.keyboard.press(tabKey);
+      assert.equal(await page.evaluate(() => document.activeElement.id), expectId, 'keyboard navigation reaches the settings search, then the interface-language selector, then the theme selector');
+    }
     await page.keyboard.press(tabKey);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'keys-setting', 'keyboard navigation reaches the named shortcut switch');
     const switchFocus = await page.locator('#keys-setting').evaluate(input => ({

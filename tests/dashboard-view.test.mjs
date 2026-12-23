@@ -463,3 +463,18 @@ test('flow 6: the insight shortcuts move to views the shell already has', () => 
     [['goto', 'stats'], ['goto', 'progress'], ['goto', 'search'], ['goto', 'exams']],
     'each press asks the controller for its own view and nothing else');
 });
+
+// The dashboard's own recommendation copy and heatmap labels are shown to English readers. Each
+// one must translate, because browser-english-ui walks the dashboard in English and fails on any
+// Vietnamese text node the translation table does not cover.
+test('dashboard recommendation and activity labels translate in English', async () => {
+  const { translateUiText } = await import(url('i18n/english-ui.js'));
+  const vietnamese = /[àáảãạăâđêôơưèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵ]/i;
+  const labels = ['Phiên nên làm hôm nay', 'Học từ mới (6.841 từ)', 'Ôn từ yếu (3 từ)', 'Bắt đầu phiên đến hạn (12 từ)',
+    'Hoạt động học tập theo ngày', 'Ngày', 'Số từ đã luyện', 'Chưa đặt mục tiêu', '· đã đạt mục tiêu'];
+  for (const label of labels) {
+    const english = translateUiText(label, 'en');
+    assert.notEqual(english, label, `"${label}" has no English translation`);
+    assert.equal(vietnamese.test(english), false, `"${label}" translates to Vietnamese: ${english}`);
+  }
+});

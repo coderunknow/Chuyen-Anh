@@ -269,3 +269,15 @@ test('every control is a native element and none of them fakes being enabled', (
   assert.match(w.container.querySelector('#listen-status').textContent, /Không hỗ trợ đọc phát âm|không hỗ trợ/,
     'an unplayable screen still explains itself instead of showing a silent button');
 });
+
+// The phrase list's entry point to this screen is a visible button. The English interface must
+// translate it: browser-learning walks the phrase list in English and fails on any Vietnamese text
+// node that is not in the translation table.
+test('the phrase list entry point to listening is translated in English', async () => {
+  const { translateUiText } = await import(url('i18n/english-ui.js'));
+  const vietnamese = /[àáảãạăâđêôơưèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵ]/i;
+  const label = translateUiText('Luyện nghe', 'en');
+  assert.equal(label, 'Listening practice');
+  assert.equal(vietnamese.test(label), false);
+  assert.equal(translateUiText('Luyện nghe', 'vi'), 'Luyện nghe');
+});
