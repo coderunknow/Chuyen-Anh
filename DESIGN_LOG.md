@@ -6205,3 +6205,92 @@ Shard 3 was re-run on the fixed file and passed.
 **Not claimed.** This is a test-correctness fix. It does not change XP rules, the summary's
 behaviour, or any product assertion; the all-wrong-pays-nothing rule is unchanged and still pinned
 in `tests/static-app.test.js`.
+
+## 2026-12-23 — Type: B2 (the seven prototype-stage flows, integrated) and C4 (the resolver that finally had a consumer)
+
+**B2 was "11 of 11 prototyped, 4 integrated" for two days.** The prototypes and their benchmarks
+were real, but nothing from flows 5–11 was in `src/app`, so no acceptance criterion that needs a
+shipped screen was met by their records. That is now closed: every selected direction is in the
+build, each behind its own regression suite.
+
+| Flow | Direction | Where it landed | Tests |
+|---|---|---|---|
+| 5 mobile nav | **M** | `.nav` phone grid `repeat(5, minmax(0, 1fr))`, declared **once** in the 680 px layout block with a comment explaining the 5+1 wrap; the duplicate declaration that used to sit in the later exam block is gone | (CSS; `static-app`, a11y) |
+| 6 dashboard | **Q** | `dashboard-view.js` recommendation card (`due → weak → new → null`) between the pool note and the metric grid, `#dash-start-recommended`, four `[data-goto]` links | `dashboard-view` **23** |
+| 7 vocabulary detail | **S** | `word-detail-view.js` — `safeHttpUrl()` (`/^https?:\/\//i`, because `escapeHtml` does not neutralise a scheme), `DISPLAY_TAGS`, three-way `senseList` | `word-detail-view` **12**, `search-view` **22** |
+| 8 listening | **W** | `listening-view.js` — `LISTENING_RATES` 0.75/1/1.25, `availability()` ordered **opted-out → readiness** so the screen never claims audio the build does not have, `#listen-reveal`/`#listen-play` as native `disabled` buttons | `listening-view` **9** |
+| 9 statistics | **AC** | `insights-view.js` `renderStats` — six figure cards, a two-series chart switcher (`words`, `days` — nothing invented for series the activity heatmap does not record), a `chart-table` twin with `<th scope="row">`, `role="img"` aria-label carrying the numbers | `insights-view` **8** |
+| 10 progress | **AF** | `insights-view.js` `renderProgress` — five most recent days newest-first, lifetime accuracy labelled as such, milestone from `xpLevel().remaining` | same suite |
+| 11 settings | **AI** | `settings-view.js` — nine sections, settings search, `data-settings-terms` on each panel, five new literals in `english-ui.js` plus the `/^Khớp (\d+) mục\.$/` pattern | `settings-view` **55** |
+
+Flows 9 and 10 share one view because they share one dataset; both are reachable from the
+dashboard's insight links and both return through `backToDashboard` only. The hostile-input rule
+held throughout: a stored `state` or `mode` never reaches markup — the screens draw counts.
+
+**C4 had a resolver and no consumer.** `getExamProfile`/`resolveExamProfile` existed,
+`composeMock` took a profile, and `composeMockDraft()` still read the default from a constant —
+so the resolver was dead code as far as a learner was concerned, an unknown id could not be
+expressed, and nothing on screen said which exam system a mock was being assembled under, even
+though the profile decides the section pool, the scoring denominator and whether a score must be
+labelled provisional.
+
+- `resolveScreenProfile(id)` in `exam-view.js` is now the **only** path from a draft's `profileId`
+  to a profile, and it returns `null` for anything it does not have. It does not fall back: a typo
+  must not quietly become the Chuyên Anh system's scoring and timing rules.
+- `composeMockDraft()` fails closed with `MOCK_PROFILE_UNAVAILABLE`, names the offending id, and
+  leaves `mockComposed = null` so no `mock-result` block is presented as if a paper existed.
+- `mock-screen.js` renders a profile selector whose options come from `EXAM_PROFILE_IDS` itself —
+  the screen can only offer a profile the build ships — and a `profileId` row in the provenance
+  table.
+- Chuyên Anh is untouched: `scoringPolicy.denominator = 'scorable-items'`,
+  `provisionalLabelRequired: true`, and the consumer hands back the registry's own frozen object.
+- `tests/exam-profile-consumer.test.mjs` **5/5** drives all of it through the built `index.html`.
+
+**Two test anchors had to be repaired, and neither repair weakened anything.**
+`tests/static-app.test.js` located the privacy panel by the exact string
+`<section class="panel" aria-labelledby="privacy-title">`, which flow 11 broke by giving every
+settings section `data-settings-section`/`data-settings-terms`; it now matches a panel whose
+accessible name is `privacy-title` and still fails if the panel is removed.
+`tests/app-composition.test.mjs`'s `createApp` ratchet caught `renderWordDetail` and
+`renderListening`, which were one-line delegations to the view objects — rather than grow the
+reviewed list, the wrappers were deleted and the call sites call the views directly, so the
+ratchet is unchanged.
+
+**GM-04's two declared double-motion pairs are resolved, not recorded.** Both were removed by
+deleting the *second* motion, never by relaxing the rule: `.feedback` lost `card-in` (and the
+Modern interface's `studio-pop` override that grouped it with `.reveal`), so a wrong answer's one
+motion is `.option.wrong shake`; `.summary-mark` lost `pop`, so a newly earned badge keeps the
+only pop on the summary. `motion-budget.json`'s `exceptions` is now `[]` with a `resolutions`
+array, `declarationCounts` went `card-in 4→3` and `pop 2→1`, and a ninth case in
+`tests/motion-budget.test.mjs` fails if either element animates again or if an unresolved
+exception returns. The control beside it now derives its expected count from the budget instead
+of hard-coding `runs 5` — a control that pins today's total would invite the number to be edited
+rather than the check kept.
+
+**Contrast, the defect AE was discarded for.** `--primary-contrast` did not exist: six blocks
+declared `--primary` and nine rules wrote `color: #fff` on top of it. White on the light fills
+measured **1.68:1** (dark theme), **2.30:1** (modern dark) and **2.24:1** (premium dark). Each of
+the six blocks now carries its own measured ink — `#ffffff`, `#10231b`, `#ffffff`, `#0a1220`,
+`#ffffff`, `#10231b`, all ≥ 4.5:1 against their own fill — and the nine rules read
+`var(--primary-contrast)`. The accent and primary-strong stops of the two gradients were checked
+against the same ink (5.84–11.96:1) rather than assumed.
+
+**SEC-01 register: 39 → 41 sites.** `insights-view.js` contributes two innerHTML assignments; both
+were inserted at their live anchors, `count` follows `sites.length`, and `verificationSummary` is
+recomputed by the test rather than typed (runtime 19 + 1 other sink, static 22, static-not-runtime
+0). The four SEC-01 suites are **54/54** and `EXCEPTIONS` is unchanged at 44 of a 45 budget — no
+exception was added to land this phase.
+
+**Everything re-derived after the source and test changes**, in the order the gates depend on:
+`build_app.py` → full node suite **1518 declared / 1513 pass / 5 skipped / 0 fail** → Python
+**590/590/0/0** (with `tests/requirements.txt` and `scripts/exams/requirements.txt` installed;
+without them 11 unit tests and 2 archive tests skip and the counts record a skip CI does not have)
+→ mutation matrix **34/34 killed** → `evidence_manifest.py --write` then `--check` (**13 entries,
+0 failures, 0 unbound**) → `readiness_counts.py --write` then `--check` (**`ok`**). The changelog's
+own suite-size prose moved with the suites (`search-view` 20 → 22, `settings-view` 50 → 55), which
+is what `tests/evidence-prose-consistency.test.mjs` was already there to catch.
+
+**Not claimed.** No device, no screen reader, no rights clearance and no conformance statement is
+implied by any of this. A2.3/A2.4 stay deferred under DP-39, C3 stays content-blocked under
+DP-07/08, D2 stays blocked at DP-40's wall, and the Firefox half of DEF-04 stays open on a log
+only the GitHub UI can serve.
