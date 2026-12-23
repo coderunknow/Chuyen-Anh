@@ -434,6 +434,8 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
    the moment a query starts matching. */
 .settings-search { position: sticky; top: 0; z-index: 4; padding: 10px 0 6px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .settings-search-field { display: flex; gap: 8px; align-items: center; }
+/* `.btn` sets its own display, which beats the UA [hidden] rule: a hidden clear button stayed in the tab order. */
+.settings-search-field > [hidden] { display: none; }
 .settings-search-input { flex: 1 1 auto; min-width: 0; padding: 9px 12px; border: 1px solid var(--control-border, var(--border)); border-radius: var(--radius-sm, 10px); background: var(--surface-soft, var(--surface)); color: var(--text); font: inherit; font-size: .9rem; }
 .settings-search-input::placeholder { color: var(--muted); opacity: 1; }
 .settings-search-input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
