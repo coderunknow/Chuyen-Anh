@@ -1,8 +1,8 @@
 # Chuyên Anh v1.1.0 — phase acceptance matrix
 
 **Branch:** `arena/27fc588f-chuyen-anh` · **base:** `72d9dc3` · **PR:** #121 (open, 100 commits, 52 since base).
-**Final implementation HEAD:** `42f2f7a` (the CI-repair commit; the docs commits after it are records only) — every gate below was green on it. The B2 flow benchmarks were measured earlier, on `08a68fd`; the commits between the two are records and one CI-infra fix, not app changes.
-**Verified:** 2026-12-23 (UTC), on `42f2f7a`.
+**Final implementation HEAD:** `ce7f8b8` (the merge of the CI repair with a concurrent English-copy fix; the docs commits after it are records only) — every gate below was green on it. The B2 flow benchmarks were measured earlier, on `08a68fd`; the commits between the two are records and one CI-infra fix, not app changes.
+**Verified:** 2026-12-23 (UTC), on `ce7f8b8`.
 **Verdict: PHASE INCOMPLETE.** The matrix below says exactly what is done, what is partial and
 what is blocked, and what each one needs. Nothing in this document claims accessibility
 conformance, device acceptance, rights clearance or a benchmark improvement that was not
@@ -39,6 +39,8 @@ measured.
 | `ee35eae` | GM-04 | Both double-motion pairs resolved: `.feedback` and `.summary-mark` animate nothing; the budget's `exceptions` is empty with two recorded resolutions. Also contrast ink for 15 accent tokens, all ≥ 4.5:1 |
 | `8edbf77` | SEC-01 | The `innerHTML` register recomputed from its sites: 41 sites, runtime 19 / static 22 / static-not-runtime 0; exceptions unchanged at 44 |
 | `626b7e1` | CI | `ci.yml` and `deploy.yml` name the four suites added for flows 7–11 and C4 |
+| `ce7f8b8` | merge | Merges `8274289` (a concurrent fix to the same failures, which the browser-learning change superseded: the four-line, line-pinned form was kept) with `42f2f7a`; the SEC-01 phrase-view interpolation list re-recorded for the listening button's constant ternary; every gate re-run on the merged tree |
+| `8274289` | concurrent CI fix (another agent, same run) | English copy for the dashboard recommendation, the phrase listening button, and a phrase-view suite |
 | `42f2f7a` | CI repair (hosted run `51356537196` on `70af563`) | The browser matrix failed on shards 1, 3 and 5 on every engine: untranslated dashboard, phrase-list and listening/insights/word-detail copy in English, and a settings tab order the browser test pinned. Translations added; the keyboard assertion now expects search, then language, then theme; the browser assertions are **not run locally** (the Playwright CDN is unreachable from the sandbox) |
 | `8efcae3` | evidence + counts | Manifest and readiness rows regenerated on this head: Node 1513 / 5 / 0 of 1518; Python 590 / 590; manifest 13 entries, 0 unbound; mutation 34/34 killed |
 
@@ -50,11 +52,11 @@ Every figure below was taken from this tree with the command named, on 2026-12-2
 
 | Gate | Result |
 |---|---|
-| CI `Static checks` node list (every `tests/*.test.js` and `tests/*.test.mjs` named in `ci.yml`; the four suites added for flows 7–11 and C4 are named in **both** `ci.yml` and `deploy.yml`) | **1520 declared / 1515 pass / 5 skipped / 0 fail.** `tests/static-app.test.js` alone **158/158/0/0** |
+| CI `Static checks` node list (every `tests/*.test.js` and `tests/*.test.mjs` named in `ci.yml`; the four suites added for flows 7–11 and C4 are named in **both** `ci.yml` and `deploy.yml`) | **1522 declared / 1517 pass / 5 skipped / 0 fail.** `tests/static-app.test.js` alone **158/158/0/0** |
 | Python `unittest discover -s tests -p 'test_*.py'` | **590 declared / 590 pass / 0 skipped / 0 fail** (585 unit tests + the 5 archive-conversion tests the readiness row counts with them) |
 | Evidence manifest `scripts/evidence_manifest.py --check` | **13 entries, 0 failures, 0 unbound artifacts** |
 | Mutation matrix `scripts/mutation_critical_paths.mjs` | **34/34 killed, 0 survived, 0 inconclusive**, re-run after every test-file change because the manifest binds `tests/` as an input |
-| `scripts/readiness_counts.py --check` | **`ok` — readiness counts match the measured suites.** Node row `1515 pass / 5 skipped / 0 fail of 1520 declared`; Python row `590 pass / 0 skipped / 0 fail of 590 declared`. Written with playwright **absent**: writing it with `playwright-core` installed records `… pass / 0 skipped` and then fails CI. `audit/v100/FINAL_READINESS_CHECKLIST.md` and the `CHANGELOG.md` block are generated from the same run and are never hand-edited |
+| `scripts/readiness_counts.py --check` | **`ok` — readiness counts match the measured suites.** Node row `1517 pass / 5 skipped / 0 fail of 1522 declared`; Python row `590 pass / 0 skipped / 0 fail of 590 declared`. Written with playwright **absent**: writing it with `playwright-core` installed records `… pass / 0 skipped` and then fails CI. `audit/v100/FINAL_READINESS_CHECKLIST.md` and the `CHANGELOG.md` block are generated from the same run and are never hand-edited |
 | `scripts/validate_module_graph.py` and `scripts/check_app_modules.mjs` | **OK — 70 modules, 746 top-level names, no implicit references, 0 reviewed import cycles**; 70 application modules link and evaluate |
 | `scripts/shard_browser_suite.mjs --check` | **OK** — 3,253 scenario lines, every source line in exactly one region; `tests/browser-learning.cjs` still 3,626 lines and `tests/a11y-wcag22-gate.cjs` still 795 |
 | SEC-01 (`sec01_invariants`, `sec01_html_escaping`, `sec01_static_interpolations`) | Register **41 `innerHTML` sites + 1 other sink**, `verificationSummary` runtime 19 / static 22 / static-not-runtime 0, `EXCEPTIONS` 44 ≤ 45; the four suites **54/54** |
@@ -215,7 +217,7 @@ PERF-01 stay PARTIAL.
 **PHASE INCOMPLETE.**
 
 Every criterion that could be satisfied inside this sandbox has been satisfied and is green on
-`42f2f7a`: C5, E1, C6 filters, E2, GM-04, D2's bounded record, **all eleven B2 flows
+`ce7f8b8`: C5, E1, C6 filters, E2, GM-04, D2's bounded record, **all eleven B2 flows
 prototyped and benchmarked**, the evidence-provenance drift repaired, plus the pre-existing
 B1, B3, B6, C1, C4, E0, E3 and F0. The blockers are **not** test failures — they
 are missing real-world evidence (devices, toolchains, network hosts, licensed content, manual

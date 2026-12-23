@@ -6333,3 +6333,14 @@ added, and the language-before-theme invariant is still asserted.
 
 **Owner action.** The GitHub run log for `51356537196` is needed to confirm shard 5 (`browser-english-ui`)
 once the next run completes, if it is still red.
+
+**Concurrent fix and merge (same day).** While the repair above was being prepared, `8274289` landed on
+the branch from another agent, fixing the same three failure classes (dashboard and phrase-list English
+copy, and the settings tab order). Its browser-learning edit added two lines inside a region the shard
+partition pins to line numbers; that would have failed `shard_browser_suite --check`, so the merge kept
+the four-line form. Its dashboard and phrase-view changes were kept as they were; they are compatible
+with the dictionary entries (the English branches win for English). The SEC-01 register records the
+phrase-view listening button's new constant ternary; the re-recorded list adds that one expression and
+nothing else (exceptions 44, runtime 20, static 22). Merged as `ce7f8b8`; every gate re-run on the
+merged tree: Node 1517 pass / 5 skipped / 0 fail of 1522; Python 590; mutation 34/34; manifest 0 unbound;
+readiness `ok`.
