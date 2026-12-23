@@ -264,6 +264,12 @@ test('search: the CEFR selection narrows the pool, and the note reports the coun
   assert.match(en.root.innerHTML, /CEFR filter: A1 · 1\/8 phrases in scope · 7 hidden by the level filter\./);
 });
 
+test('search: the listening entry point is localized in English', () => {
+  const en = driver({ language: 'en' });
+  en.render();
+  assert.match(en.root.innerHTML, /id="phrase-listening-open"[^>]*>[\s\S]*Practise listening/);
+});
+
 test('search: with every CEFR level switched off the note and the empty state use the format message', () => {
   const d = driver({ levels: [] });
   d.render();

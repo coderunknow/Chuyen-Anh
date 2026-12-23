@@ -760,7 +760,9 @@ async function main() {
     assert.equal(await page.getByRole('combobox', { name: 'Số thẻ mặc định mỗi phiên' }).count(), 1, 'the session-size select has a name');
     const tabKey = engineLabel === 'webkit' ? 'Alt+Tab' : 'Tab';
     await page.keyboard.press(tabKey);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'language-setting', 'keyboard navigation reaches the interface-language selector first');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'settings-search', 'keyboard navigation reaches the settings search before the page controls');
+    await page.keyboard.press(tabKey);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'language-setting', 'keyboard navigation continues from search to the interface-language selector');
     await page.keyboard.press(tabKey);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'theme-setting', 'keyboard navigation reaches the named theme selector');
     await page.keyboard.press(tabKey);

@@ -18440,15 +18440,26 @@ export function createDashboardView({ state, data, format, actions }) {
     
     
     
+    const recommendationLabel = (mode, count) => {
+      if (state.language === 'en') {
+        const words = `${format.formatCount(count, 'en')} ${count === 1 ? 'word' : 'words'}`;
+        if (mode === 'due') return `Start due review (${words})`;
+        if (mode === 'weak') return `Review weak words (${words})`;
+        return `Study new words (${words})`;
+      }
+      if (mode === 'due') return `Bắt đầu phiên đến hạn (${format.formatCount(count)} từ)`;
+      if (mode === 'weak') return `Ôn từ yếu (${format.formatCount(count)} từ)`;
+      return `Học từ mới (${format.formatCount(count)} từ)`;
+    };
     const recommendation = currentStats.due > 0
-      ? { mode: 'due', count: currentStats.due, label: `Bắt đầu phiên đến hạn (${format.formatCount(currentStats.due)} từ)`, reason: state.language === 'en' ? `${format.formatCount(currentStats.due)} words are due for review right now.` : `${format.formatCount(currentStats.due)} từ đang đến hạn ôn.` }
+      ? { mode: 'due', count: currentStats.due, label: recommendationLabel('due', currentStats.due), reason: state.language === 'en' ? `${format.formatCount(currentStats.due)} words are due for review right now.` : `${format.formatCount(currentStats.due)} từ đang đến hạn ôn.` }
       : currentStats.weak > 0
-        ? { mode: 'weak', count: currentStats.weak, label: `Ôn từ yếu (${format.formatCount(currentStats.weak)} từ)`, reason: state.language === 'en' ? `Nothing is due; ${format.formatCount(currentStats.weak)} weak words still need work.` : `Chưa có lượt ôn nào đến hạn; ${format.formatCount(currentStats.weak)} từ yếu vẫn cần ôn.` }
+        ? { mode: 'weak', count: currentStats.weak, label: recommendationLabel('weak', currentStats.weak), reason: state.language === 'en' ? `Nothing is due; ${format.formatCount(currentStats.weak)} weak words still need work.` : `Chưa có lượt ôn nào đến hạn; ${format.formatCount(currentStats.weak)} từ yếu vẫn cần ôn.` }
         : currentStats.new > 0
-          ? { mode: 'new', count: currentStats.new, label: `Học từ mới (${format.formatCount(currentStats.new)} từ)`, reason: state.language === 'en' ? `Nothing is due and no word is weak; ${format.formatCount(currentStats.new)} new words are waiting.` : `Không có lượt ôn đến hạn và không có từ yếu; ${format.formatCount(currentStats.new)} từ mới đang chờ.` }
+          ? { mode: 'new', count: currentStats.new, label: recommendationLabel('new', currentStats.new), reason: state.language === 'en' ? `Nothing is due and no word is weak; ${format.formatCount(currentStats.new)} new words are waiting.` : `Không có lượt ôn đến hạn và không có từ yếu; ${format.formatCount(currentStats.new)} từ mới đang chờ.` }
           : null;
     const recommendCard = `<section class="panel dash-recommend" aria-labelledby="dash-recommend-title">
-        <div class="panel-heading" id="dash-recommend-title">Phiên nên làm hôm nay</div>
+        <div class="panel-heading" id="dash-recommend-title">${state.language === 'en' ? "Today's recommended session" : 'Phiên nên làm hôm nay'}</div>
         <div class="panel-body">
           <p class="dash-recommend-reason" id="dash-recommend-reason">${recommendation ? esc(recommendation.reason) : esc(state.language === 'en' ? 'Nothing is due, no word is weak and no new word is waiting. Any session you start is a review of what you already know.' : 'Không có lượt ôn đến hạn, không có từ yếu và không có từ mới nào chờ. Bất kỳ phiên nào bạn bắt đầu lúc này cũng chỉ là ôn lại những gì đã biết.')}</p>
           <div class="dash-recommend-actions">
@@ -19208,7 +19219,7 @@ export function createPhraseView({ live, data, format, actions }) {
       <div class="filters"><select class="select" id="phrase-type" aria-label="Lọc loại cụm"><option value="all">Tất cả loại cụm</option>${types.map(type => `<option value="${escapeHtml(type)}" ${filters.type === type ? 'selected' : ''}>${escapeHtml(phraseTypeLabel(type))}</option>`).join('')}</select>
         <select class="select" id="phrase-level" aria-label="Lọc trình độ"><option value="all">Tất cả trình độ</option>${PHRASE_LEVELS.map(level => `<option value="${level}" ${filters.level === level ? 'selected' : ''}>${level}</option>`).join('')}</select>
         <button class="btn primary" id="phrase-practice-start">Luyện ${Math.min(10, matches.length) || 0} cụm</button>
-        <button class="btn" id="phrase-listening-open">${iconMarkup('speaker', 'icon')} Luyện nghe</button></div>
+        <button class="btn" id="phrase-listening-open">${iconMarkup('speaker', 'icon')} ${language === 'en' ? 'Practise listening' : 'Luyện nghe'}</button></div>
       <div class="panel"><div class="panel-body mini-stats">${miniStat(stats.total, 'Tổng cụm')}${miniStat(stats.practiced, 'Đã luyện')}${miniStat(`${stats.accuracy}%`, 'Chính xác')}</div></div>
       <p class="config-hint" id="phrase-cefr-note" role="status" aria-live="polite">${escapeHtml(selectedCefrLevels(cefrSelection).length
         ? (language === 'en'
