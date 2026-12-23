@@ -1,8 +1,8 @@
 # Chuyên Anh v1.1.0 — phase acceptance matrix
 
 **Branch:** `arena/27fc588f-chuyen-anh` · **base:** `72d9dc3` · **PR:** #121 (open, 100 commits, 52 since base).
-**Final implementation HEAD:** `ce7f8b8` (the merge of the CI repair with a concurrent English-copy fix; the docs commits after it are records only) — every gate below was green on it. The B2 flow benchmarks were measured earlier, on `08a68fd`; the commits between the two are records and one CI-infra fix, not app changes.
-**Verified:** 2026-12-23 (UTC), on `ce7f8b8`.
+**Final implementation HEAD:** `7ff219a` (the settings-search CSS fix after the merge `ce7f8b8`; the docs commits after it are records only) — every gate below was green on it. The B2 flow benchmarks were measured earlier, on `08a68fd`; the commits between the two are records and one CI-infra fix, not app changes.
+**Verified:** 2026-12-23 (UTC), on `7ff219a`.
 **Verdict: PHASE INCOMPLETE.** The matrix below says exactly what is done, what is partial and
 what is blocked, and what each one needs. Nothing in this document claims accessibility
 conformance, device acceptance, rights clearance or a benchmark improvement that was not
@@ -39,6 +39,7 @@ measured.
 | `ee35eae` | GM-04 | Both double-motion pairs resolved: `.feedback` and `.summary-mark` animate nothing; the budget's `exceptions` is empty with two recorded resolutions. Also contrast ink for 15 accent tokens, all ≥ 4.5:1 |
 | `8edbf77` | SEC-01 | The `innerHTML` register recomputed from its sites: 41 sites, runtime 19 / static 22 / static-not-runtime 0; exceptions unchanged at 44 |
 | `626b7e1` | CI | `ci.yml` and `deploy.yml` name the four suites added for flows 7–11 and C4 |
+| `7ff219a` | settings search | A hidden clear button left the tab order (`.btn` display beat the UA `[hidden]` rule); the keyboard order browser-learning asserts now holds |
 | `ce7f8b8` | merge | Merges `8274289` (a concurrent fix to the same failures, which the browser-learning change superseded: the four-line, line-pinned form was kept) with `42f2f7a`; the SEC-01 phrase-view interpolation list re-recorded for the listening button's constant ternary; every gate re-run on the merged tree |
 | `8274289` | concurrent CI fix (another agent, same run) | English copy for the dashboard recommendation, the phrase listening button, and a phrase-view suite |
 | `42f2f7a` | CI repair (hosted run `51356537196` on `70af563`) | The browser matrix failed on shards 1, 3 and 5 on every engine: untranslated dashboard, phrase-list and listening/insights/word-detail copy in English, and a settings tab order the browser test pinned. Translations added; the keyboard assertion now expects search, then language, then theme; the browser assertions are **not run locally** (the Playwright CDN is unreachable from the sandbox) |
@@ -217,7 +218,7 @@ PERF-01 stay PARTIAL.
 **PHASE INCOMPLETE.**
 
 Every criterion that could be satisfied inside this sandbox has been satisfied and is green on
-`ce7f8b8`: C5, E1, C6 filters, E2, GM-04, D2's bounded record, **all eleven B2 flows
+`7ff219a`: C5, E1, C6 filters, E2, GM-04, D2's bounded record, **all eleven B2 flows
 prototyped and benchmarked**, the evidence-provenance drift repaired, plus the pre-existing
 B1, B3, B6, C1, C4, E0, E3 and F0. The blockers are **not** test failures — they
 are missing real-world evidence (devices, toolchains, network hosts, licensed content, manual

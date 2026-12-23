@@ -6344,3 +6344,9 @@ phrase-view listening button's new constant ternary; the re-recorded list adds t
 nothing else (exceptions 44, runtime 20, static 22). Merged as `ce7f8b8`; every gate re-run on the
 merged tree: Node 1517 pass / 5 skipped / 0 fail of 1522; Python 590; mutation 34/34; manifest 0 unbound;
 readiness `ok`.
+
+**Second hosted run on `59f33e4`.** Shards 3 and 5 passed on all three engines. Shard 1 failed on all three
+engines on the keyboard order: the settings clear button, hidden until the search has text, was a tab stop
+because `.btn` sets its own `display` and beats the UA `[hidden]` rule. Fixed in CSS (`7ff219a`), not in the
+test. `webkit shard 4` failed in the environment (apt stayed locked; WebKit's system libraries did not load),
+which is the known install flake; it is rerun, not patched.
