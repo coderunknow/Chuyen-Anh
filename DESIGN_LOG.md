@@ -6350,3 +6350,11 @@ engines on the keyboard order: the settings clear button, hidden until the searc
 because `.btn` sets its own `display` and beats the UA `[hidden]` rule. Fixed in CSS (`7ff219a`), not in the
 test. `webkit shard 4` failed in the environment (apt stayed locked; WebKit's system libraries did not load),
 which is the known install flake; it is rerun, not patched.
+
+**Hosted CI on `eb2e72f` (appended after the run).** Run `51382116223`: 20 of 20 checks passed after one
+re-run of `browser (webkit shard 1)`, whose first attempt failed in the environment (apt stayed locked, and
+WebKit's system libraries did not load). The run used the app tree of `7ff219a`; `eb2e72f` is that tree
+plus a merge with `8077273`, which the merge resolved back to the same content. Earlier runs on `70af563`
+(`51356537196`) and `59f33e4` (`51374394991`) are the records of the browser failures and their fixes.
+The same-day commit `8077273` (another agent) changed the keyboard assertion to expect the hidden clear
+button; the merge kept the assertion without it, because a hidden control must not take focus.

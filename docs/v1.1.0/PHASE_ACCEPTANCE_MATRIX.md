@@ -63,7 +63,7 @@ Every figure below was taken from this tree with the command named, on 2026-12-2
 | SEC-01 (`sec01_invariants`, `sec01_html_escaping`, `sec01_static_interpolations`) | Register **41 `innerHTML` sites + 1 other sink**, `verificationSummary` runtime 19 / static 22 / static-not-runtime 0, `EXCEPTIONS` 44 ≤ 45; the four suites **54/54** |
 | Motion budget `tests/motion-budget.test.mjs` | **9/9** — inventory matches `motion-budget.json` exactly, both double-motion pairs resolved, four negative controls still report what they must |
 | Build `scripts/build_app.py` | `module graph ok: 70 modules, 746 top-level names, no implicit references, 0 reviewed import cycles`; `index.html` **14,192,762 bytes** |
-| Hosted CI on the final head | **Not claimed here until it has run.** The run id, the head it ran on and its result are appended to `DESIGN_LOG.md` (append-only) once the run completes; the PR's check list for that head is the authoritative record. A number in this row written before the run would be exactly the stale claim this section exists to prevent |
+| Hosted CI on the final head | **Run `51382116223` on `eb2e72f`: 20 of 20 checks pass** (CodeRabbit skipped, not required). `browser (webkit shard 1)` failed once on the apt-lock environment flake and was re-run with `gh run rerun --failed`; the run that passes is the record. Earlier runs on `70af563`, `59f33e4` and `eb2e72f` are in `DESIGN_LOG.md`. PR #121: open, mergeable, 0 unresolved review threads; it is not merged here |
 
 ## 3. Phase-by-phase matrix
 
