@@ -815,6 +815,14 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Không thể lưu tùy chọn này.': 'Could not save this option.',
   'Không thể lưu tùy chọn ẩn tín hiệu.': 'Could not save the hidden signal.',
   'Đang ở mức Thành thạo nhưng đã sai': 'Marked mastered but still missed',
+  // Flow 11: the settings search box (label, placeholder, clear action, empty state and the
+  // confirmation after clearing). The match count carries its own sentence pattern below so the
+  // number stays translatable instead of being glued into an English sentence.
+  'Tìm trong cài đặt': 'Search settings',
+  'Tìm trong cài đặt…': 'Search settings…',
+  'Xóa bộ lọc': 'Clear filter',
+  'Không có cài đặt nào khớp.': 'No setting matches.',
+  'Đã hiện toàn bộ cài đặt.': 'All settings are shown again.',
 });
 
 // Store labels a partial reset can name. Scoped to the sentence pattern below, never a global
@@ -971,7 +979,9 @@ export const EN_UI_PATTERNS = [
   [/^(\d+)\/(\d+) từ đạt thành thạo$/, (_m, done, total) => `${done}/${pluralCount(total, 'word', 'words')} mastered`],
   [/^\+(\d+) XP mỗi câu đúng lần đầu · \+(\d+) XP mỗi phiên hoàn tất khi có câu đúng\. Phiên không có câu đúng nào, lượt luyện lại và củng cố không tạo XP\.$/, (_m, c, s) => `+${c} XP per correct first pass · +${s} XP per session that contained a correct answer. A session with no correct answer, a practice retry and a consolidation turn earn nothing.`],
   [/^Học từ khó \((\d+)\)$/, (_m, n) => `Hard words (${n})`],
-  [/^Huy hiệu mới: (.+)$/, (_m, labels) => `New ${labels.includes(' · ') ? 'badges' : 'badge'}: ${labels.split(' · ').map(label => EN_UI_TRANSLATIONS[label] || label).join(' · ')}`]
+  [/^Huy hiệu mới: (.+)$/, (_m, labels) => `New ${labels.includes(' · ') ? 'badges' : 'badge'}: ${labels.split(' · ').map(label => EN_UI_TRANSLATIONS[label] || label).join(' · ')}`],
+  // Flow 11: how many settings panels the search box is currently showing.
+  [/^Khớp (\d+) mục\.$/, (_m, n) => `Matched ${pluralCount(n, 'setting', 'settings')}.`]
 ];
 
 export const EN_UI_SPRINT_PATTERNS = [

@@ -64,6 +64,26 @@ function makeContainer() {
         addEventListener(type, fn) { this.listeners.push({ type, fn }); },
         click() { this.listeners.filter(l => l.type === 'click').forEach(l => l.fn({})); }
       }));
+      // Flow 6: the recommended-session button and the shortcuts beside it. Parsed the same
+      // way for the same reason — they are the controls the tests press.
+      this.recommendButton = (() => {
+        const tag = (value.match(/<button[^>]*id="dash-start-recommended"[^>]*>/g) || [])[0];
+        if (!tag) return null;
+        const listeners = [];
+        return {
+          dataset: { sessionMode: (tag.match(/data-session-mode="([^"]*)"/) || [])[1] || '' },
+          addEventListener(type, fn) { if (type === 'click') listeners.push(fn); },
+          click() { listeners.forEach(fn => fn({})); }
+        };
+      })();
+      this.gotoButtons = [...value.matchAll(/<button[^>]*data-goto="([^"]*)"[^>]*>/g)].map(match => {
+        const listeners = [];
+        return {
+          dataset: { goto: match[1] },
+          addEventListener(type, fn) { if (type === 'click') listeners.push(fn); },
+          click() { listeners.forEach(fn => fn({})); }
+        };
+      });
       // The signal panel's Hide buttons are the controls a keyboard learner is standing on
       // when a row disappears, so they are parsed the same way: an id, the fingerprint the
       // click carries, and a click that runs what was registered.
@@ -85,11 +105,13 @@ function makeContainer() {
     querySelectorAll(selector) {
       if (selector === '[data-session="weak"]') return this.buttons;
       if (selector === '[data-signal-dismiss]') return this.dismissButtons || [];
+      if (selector === '[data-goto]') return this.gotoButtons || [];
       return [];
     },
     querySelector(selector) {
       if (!selector.startsWith('#')) return this.querySelectorAll(selector)[0] ?? null;
       const id = selector.slice(1);
+      if (id === 'dash-start-recommended') return this.recommendButton || null;
       return (this.dismissButtons || []).find(button => button.id === id)
         || (id === 'signals-heading' ? { id, focus() {} } : null);
     }
@@ -125,6 +147,7 @@ function build({ deck = [], progress = {}, history = [], streak = { current: 0, 
     format,
     actions: {
       startSession: type => calls.push(type),
+      goto: target => calls.push(['goto', target]),
       ...(liveSignals ? {
         dismissSignal: (key, evidence) => {
           calls.push(['dismissSignal', key, evidence]);
@@ -386,4 +409,57 @@ test('after Hide the focus fallback matches the list the learner is looking at (
   emptied.container.querySelectorAll('[data-signal-dismiss]')[0].click();
   assert.equal(focusTarget(emptied), '#signals-heading',
     'an emptied panel points at the heading, not at an index that is gone');
+});
+
+// ---------------------------------------------------------------- flow 6 — the recommended session (prototype Q)
+
+test('flow 6: the recommended session is the first control on the page', () => {
+  const { html } = build({ deck, progress, streak: { current: 3, longest: 7, lastDate: '2026-12-01' } });
+  const firstButton = html.slice(html.indexOf('<button'));
+  assert.match(firstButton, /^<button type="button" class="btn primary" id="dash-start-recommended"/,
+    'the first thing Tab reaches is the session starter — the whole reason Q beat P by three key presses');
+  const card = html.indexOf('id="dash-recommend-title"');
+  assert.ok(card > -1 && card < html.indexOf('class="metric-grid"'),
+    'and the card that holds it comes before the metric grid, not after it');
+  assert.match(html, /data-session-mode="due"/, 'with something due, the recommendation is the due session');
+});
+
+test('flow 6: pressing the recommendation starts exactly that session', () => {
+  const { container, calls } = build({ deck, progress, streak: { current: 0, longest: 0, lastDate: null } });
+  assert.equal(container.recommendButton.dataset.sessionMode, 'due', 'the button carries the mode it will start');
+  container.recommendButton.click();
+  assert.deepEqual(calls.filter(entry => Array.isArray(entry) === false), ['due'],
+    'one click, one startSession, with the mode the card named');
+});
+
+test('flow 6: the recommendation steps due → weak → new, and says so when none applies', () => {
+  // Nothing due (every review is in the future), two weak words: the card must fall back.
+  const noDue = { '1': rec('1', 'weak', 1, 4, FUTURE), '2': rec('2', 'mastered', 9, 0, FUTURE) };
+  const weak = build({ deck: deck.slice(0, 2), progress: noDue });
+  assert.match(weak.html, /data-session-mode="weak"/, 'no due words, so the weak words are recommended');
+  assert.match(weak.html, /Chưa có lượt ôn nào đến hạn/, 'and the reason says why the due session was not chosen');
+
+  // Nothing due and nothing weak: new words are the only thing left to start.
+  const onlyNew = { '1': rec('1', 'new', 0, 0, FUTURE) };
+  const fresh = build({ deck: deck.slice(0, 1), progress: onlyNew });
+  assert.match(fresh.html, /data-session-mode="new"/, 'new words are the last recommendation');
+
+  // Nothing at all: the card stays, the button does not appear.
+  const done = { '1': rec('1', 'mastered', 9, 0, FUTURE), '2': rec('2', 'mastered', 9, 0, FUTURE) };
+  const empty = build({ deck: deck.slice(0, 2), progress: done });
+  assert.ok(!empty.html.includes('dash-start-recommended'),
+    'no button is offered when starting a session would be pointless');
+  assert.match(empty.html, /Không có lượt ôn đến hạn, không có từ yếu và không có từ mới nào chờ/,
+    'and the card explains the absence rather than showing an empty control');
+  assert.ok(empty.html.includes('data-goto="search"'), 'the shortcuts stay, because they are always useful');
+});
+
+test('flow 6: the insight shortcuts move to views the shell already has', () => {
+  const { container, calls } = build({ deck, progress });
+  assert.deepEqual(container.gotoButtons.map(button => button.dataset.goto), ['stats', 'progress', 'search', 'exams'],
+    'four shortcuts: the two screens this flow added, plus the two the dashboard already pointed at');
+  for (const button of container.gotoButtons) button.click();
+  assert.deepEqual(calls.filter(entry => Array.isArray(entry) && entry[0] === 'goto'),
+    [['goto', 'stats'], ['goto', 'progress'], ['goto', 'search'], ['goto', 'exams']],
+    'each press asks the controller for its own view and nothing else');
 });

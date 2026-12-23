@@ -96,7 +96,7 @@ function parseChildren(html) {
   const children = [];
   for (const m of String(html).matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>/g)) {
     const attrs = attrsOf(m[2]);
-    if (attrs.id === undefined && attrs['data-fav'] === undefined && attrs['data-page'] === undefined) continue;
+    if (attrs.id === undefined && attrs['data-fav'] === undefined && attrs['data-page'] === undefined && attrs['data-open-word'] === undefined) continue;
     children.push(makeEl(attrs));
   }
   return children;
@@ -105,6 +105,7 @@ function parseChildren(html) {
 function matches(el, selector) {
   if (selector.startsWith('#')) return el.id === selector.slice(1);
   if (selector === '[data-fav]') return el.dataset.fav !== undefined;
+  if (selector === '[data-open-word]') return el.dataset.openWord !== undefined;
   if (selector === '[data-page]') return el.dataset.page !== undefined;
   throw new Error(`unsupported selector in test fake: ${selector}`);
 }
@@ -129,6 +130,7 @@ function makeEl(attrs = {}) {
     querySelectorAll(selector) { return this.children.filter(child => matches(child, selector)); }
   };
   if (attrs['data-fav'] !== undefined) el.dataset.fav = attrs['data-fav'];
+  if (attrs['data-open-word'] !== undefined) el.dataset.openWord = attrs['data-open-word'];
   if (attrs['data-page'] !== undefined) el.dataset.page = attrs['data-page'];
   return el;
 }
@@ -149,7 +151,7 @@ const VOCAB = [
 const PROGRESS = { 1: rec('1', 'weak'), 3: rec('3', 'learning'), 4: rec('4', 'review', 4102444800000), 5: rec('5', 'mastered', 4102444800000) };
 
 function world({ vocabulary = VOCAB, language = 'vi', meanings = 'show', narrow = false, favorites = [], archived = [], levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'], progress = PROGRESS, prefs: extraPrefs = {} } = {}) {
-  const calls = { telemetry: [], toggles: [], saves: [] };
+  const calls = { telemetry: [], toggles: [], saves: [], opened: [] };
   const live = {
     progress: { ...progress },
     favorites: new Set(favorites),
@@ -167,6 +169,7 @@ function world({ vocabulary = VOCAB, language = 'vi', meanings = 'show', narrow 
       if (live.favorites.has(id)) live.favorites.delete(id); else live.favorites.add(id);
     },
     savePrefs: prefs => calls.saves.push(JSON.parse(JSON.stringify(prefs))),
+    openWord: id => calls.opened.push(id),
     speak: payload => calls.speak.push(payload),
     bindSpeech: (container, resolve) => { calls.binds.push(container); return calls.resolve = resolve; }
   };
@@ -453,4 +456,28 @@ test('an empty result shows the empty state; the telemetry event and the English
   w.field().dispatch('input');
   assert.match(resultsHtml(w.container), /Không tìm thấy/);
   assert.equal(words(w.container).length, 0);
+});
+
+// ---------------------------------------------------------------- flow 7 — opening a word
+
+test('the headword is a real button that hands its record id to the controller', () => {
+  const w = world();
+  const html = resultsHtml(w.draw());
+  const buttons = [...html.matchAll(/<button type="button" class="vocab-open" data-open-word="([^"]+)"/g)].map(m => m[1]);
+  // Default order is A → Z by headword, which is what the list shows and what the control must follow.
+  assert.deepEqual(buttons, ['4', '1', '3', '6', '5', '2'], 'every row offers the control, in the order the list shows them');
+  const first = w.container.querySelector('#results').querySelectorAll('[data-open-word]')[0];
+  first.dispatch('click');
+  assert.deepEqual(w.calls.opened, ['4'], 'clicking opens exactly that record — the first row the list shows');
+});
+
+test('opening a word leaves the row intact: the headword still reads as the list always read it', () => {
+  const w = world();
+  assert.deepEqual(words(w.draw()), ['abandon', 'adversity', 'ambiguity', 'archive', 'brief', 'meticulous'],
+    'the visible headwords are unchanged, so the control adds an action and not a word');
+  const html = resultsHtml(w.container);
+  assert.match(html, /<span class="vocab-word"><button type="button" class="vocab-open"/,
+    'the button lives inside the existing headword cell, so the row grid does not gain a column');
+  assert.doesNotMatch(html, /<span class="vocab-word">[^<]*<\/span>/,
+    'and no row fell back to a plain, unopenable headword');
 });

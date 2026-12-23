@@ -8,6 +8,7 @@ import { escapeHtml } from '../core/state-and-storage.js';
 import { filterPhrasesByCefr, selectedCefrLevels } from '../domain/cefr.js';
 import { PHRASE_LEVELS, PHRASE_TYPES, needsPhraseFirstLook, phraseState, phraseStats, searchPhrases } from '../domain/phrases.js';
 import { meaningConcealed, meaningPreviewEnabled } from '../domain/study-plan.js';
+import { iconMarkup } from '../ui/icons.js';
 import { miniStat } from './shell-view.js';
 
 // live: getters for state that main.js reassigns; always read through them.
@@ -51,7 +52,8 @@ export function createPhraseView({ live, data, format, actions }) {
       <div class="search-tools"><input class="search-input" id="phrase-field" placeholder="Tìm cụm từ hoặc nghĩa…" aria-label="Tìm kiếm cụm từ" value=""></div>
       <div class="filters"><select class="select" id="phrase-type" aria-label="Lọc loại cụm"><option value="all">Tất cả loại cụm</option>${types.map(type => `<option value="${escapeHtml(type)}" ${filters.type === type ? 'selected' : ''}>${escapeHtml(phraseTypeLabel(type))}</option>`).join('')}</select>
         <select class="select" id="phrase-level" aria-label="Lọc trình độ"><option value="all">Tất cả trình độ</option>${PHRASE_LEVELS.map(level => `<option value="${level}" ${filters.level === level ? 'selected' : ''}>${level}</option>`).join('')}</select>
-        <button class="btn primary" id="phrase-practice-start">Luyện ${Math.min(10, matches.length) || 0} cụm</button></div>
+        <button class="btn primary" id="phrase-practice-start">Luyện ${Math.min(10, matches.length) || 0} cụm</button>
+        <button class="btn" id="phrase-listening-open">${iconMarkup('speaker', 'icon')} Luyện nghe</button></div>
       <div class="panel"><div class="panel-body mini-stats">${miniStat(stats.total, 'Tổng cụm')}${miniStat(stats.practiced, 'Đã luyện')}${miniStat(`${stats.accuracy}%`, 'Chính xác')}</div></div>
       <p class="config-hint" id="phrase-cefr-note" role="status" aria-live="polite">${escapeHtml(selectedCefrLevels(cefrSelection).length
         ? (language === 'en'
@@ -83,6 +85,10 @@ export function createPhraseView({ live, data, format, actions }) {
     field.addEventListener('input', draw);
     type.addEventListener('change', () => { actions.setFilters({ ...live.filters, type: type.value }); draw(); });
     level.addEventListener('change', () => { actions.setFilters({ ...live.filters, level: level.value }); draw(); });
+    // Flow 8: the listening screen is a second entry point on the same list, not a practice
+    // session — it neither grades nor writes progress, so it is a plain button beside the
+    // session starter rather than part of it.
+    container.querySelector('#phrase-listening-open')?.addEventListener('click', () => actions.openListening());
     startButton.addEventListener('click', event => {
       // A second click of a double-click must not restart the session that the
       // first click just opened.

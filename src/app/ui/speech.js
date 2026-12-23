@@ -107,7 +107,10 @@ export function createSpeechController({ env = globalThis, getPrefs = () => ({})
     }
     const requests = speechRequests({
       word: payload.word, example: payload.example,
-      accent: resolveSpeechAccent(prefs.speechAccent), voices: cachedVoices
+      accent: resolveSpeechAccent(prefs.speechAccent), voices: cachedVoices,
+      // The listening screen offers a speed control; every other caller keeps the domain
+      // default by not sending a rate at all.
+      ...(Number.isFinite(payload.rate) && payload.rate > 0 ? { rate: payload.rate } : {})
     });
     // Empty means one of two refusals already decided by the domain module: the text is not
     // English, or there is no confirmed on-device voice. Neither is worth a second message.

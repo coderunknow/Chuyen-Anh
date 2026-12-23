@@ -249,7 +249,10 @@ function fixture(overrides = {}) {
       passiveGlossSegment: (entry, { className = 'vocab-meaning', content = null, separator = ' · ' } = {}) => `${separator}<span class="${className}">${content ?? escapeHtml(entry.meaning)}</span>`,
       studyConfigMarkup: ({ prefix }) => `<div id="${prefix}-size"></div>`,
       prioritySummaryMarkup: () => ({ html: '<p class="summary">Tóm tắt</p>' }),
-      examHistoryMarkup: () => '<section id="exam-history"></section>'
+      // Mirrors the real markup: the history panel declares the same filter hooks exam-view.js
+      // renders, so the search tests see the page the learner sees rather than a stub that
+      // quietly opts out of the filter.
+      examHistoryMarkup: () => '<section class="panel" id="exam-history" data-settings-section="history" data-settings-terms="lịch sử luyện đề"></section>'
     },
     actions
   });
@@ -383,7 +386,7 @@ test('markup: sections render in the documented order with their headings', () =
     'Tùy chọn học', 'Tùy chọn hiển thị', 'Phiên ưu tiên', 'Từ khó', 'Sao lưu tiến độ', 'Cài đặt thiết bị',
     'Thông tin dữ liệu', 'Quyền riêng tư & nhật ký chẩn đoán', 'Về ứng dụng'
   ]);
-  assert.ok(container.innerHTML.includes('<section id="exam-history"></section>'), 'exam history is injected through format');
+  assert.match(container.innerHTML, /<section[^>]*id="exam-history"/, 'exam history is injected through format');
   assert.ok(container.innerHTML.includes('<p class="summary">Tóm tắt</p>'), 'priority summary is injected through format');
 });
 
@@ -456,7 +459,7 @@ test('display options: every switch is announced and described to assistive tech
     assert.ok(html.includes(`id="${stem}-help"`), `${stem}-help exists for the reference above`);
   }
   // The section itself is reachable: a panel with only switches still has a name.
-  assert.match(html, /<section class="panel" aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">/);
+  assert.match(html, /<section class="panel"[^>]*aria-labelledby="personalize-title"><div class="panel-heading" id="personalize-title">/);
   // The accent picker is conditional, so it is announced in the state where it exists.
   const speechOn = render({ state: { prefs: { speech: true, speechAccent: 'en-US' } } }).container.innerHTML;
   assert.match(speechOn, /id="accent-setting"[^>]*aria-labelledby="accent-label"[^>]*aria-describedby="accent-help"/,
@@ -1029,4 +1032,83 @@ test('version channel: the intent select says what it records, not a switch it d
     assert.match(again.container.innerHTML, /Bạn đã chọn theo dõi một kênh khác với kênh đang chạy/,
       'and the row says out loud that the chosen channel is not the running one');
   });
+});
+
+// ---------------------------------------------------------------- settings search (flow 11, prototype AI)
+
+test('settings search: the box, its live region and its empty line are all in the markup', () => {
+  const { container } = render();
+  const input = container.querySelector('#settings-search');
+  assert.ok(input, 'a search input exists');
+  assert.equal(input.attrs.type, 'search', 'it is a search field, so the browser offers a clear affordance');
+  assert.equal(input.attrs.placeholder, 'Tìm trong cài đặt…', 'the placeholder says what it searches');
+  assert.equal(input.attrs['aria-describedby'], 'settings-search-status', 'the count is announced, not just drawn');
+  assert.ok(container.querySelector('#settings-search-status'), 'the live status line exists');
+  assert.ok(container.querySelector('#settings-search-empty'), 'the no-match line exists');
+  assert.equal(container.querySelector('#settings-search-clear').hidden, true, 'there is nothing to clear yet');
+  const sections = container.querySelectorAll('[data-settings-section]');
+  assert.equal(sections.length, 10, 'every panel on the page is in the filter, exam history included');
+  assert.ok(sections.every(section => String(section.dataset.settingsTerms || '').length > 0),
+    'each panel declares its own haystack, so adding a panel cannot silently opt it out');
+});
+
+test('settings search: a matching term keeps its panel and hides the rest, with a count', () => {
+  const { container } = render();
+  const input = container.querySelector('#settings-search');
+  input.value = 'chẩn đoán';
+  input.dispatch('input', { target: input });
+  const visible = container.querySelectorAll('[data-settings-section]')
+    .filter(section => section.hidden === false);
+  assert.deepEqual(visible.map(section => section.dataset.settingsSection), ['privacy'],
+    'only the diagnostics panel matches, and only it stays on screen');
+  assert.equal(container.querySelector('#settings-search-status').textContent, 'Khớp 1 mục.',
+    'the live region reports how much is left');
+  assert.equal(container.querySelector('#settings-search-empty').hidden, true, 'there is a match, so no empty state');
+  assert.equal(container.querySelector('#settings-search-clear').hidden, false, 'a query is active, so the clear action appears');
+  assert.equal(container.querySelector('#settings-search').focused, false, 'filtering does not steal focus');
+});
+
+test('settings search: a term nothing matches hides every panel and says so', () => {
+  const { container, calls } = render();
+  const input = container.querySelector('#settings-search');
+  input.value = 'không-có-thật';
+  input.dispatch('input', { target: input });
+  const visible = container.querySelectorAll('[data-settings-section]')
+    .filter(section => section.hidden === false);
+  assert.equal(visible.length, 0, 'nothing matches, so nothing is shown');
+  assert.equal(container.querySelector('#settings-search-empty').hidden, false, 'the empty state appears');
+  assert.equal(container.querySelector('#settings-search-empty').textContent, 'Không có cài đặt nào khớp.',
+    'in the learner\'s language');
+  assert.equal(callsNamed(calls, 'rerenderKeepingFocus').length, 0,
+    'filtering is done in place: a re-render would drop the keystroke the learner is typing');
+});
+
+test('settings search: clearing restores every panel, announces it and keeps focus in the box', () => {
+  const { container } = render();
+  const input = container.querySelector('#settings-search');
+  input.value = 'chẩn đoán';
+  input.dispatch('input', { target: input });
+  container.querySelector('#settings-search-clear').click();
+  const hidden = container.querySelectorAll('[data-settings-section]')
+    .filter(section => section.hidden !== false);
+  assert.equal(hidden.length, 0, 'every panel is back');
+  assert.equal(input.value, '', 'the query is gone');
+  assert.equal(container.querySelector('#settings-search-status').textContent, 'Đã hiện toàn bộ cài đặt.',
+    'the live region says the panels came back, which nothing visible would otherwise tell a screen-reader user');
+  assert.equal(input.focused, true, 'focus stays in the box so the next keystroke lands');
+  assert.equal(container.querySelector('#settings-search-clear').hidden, true, 'there is nothing left to clear');
+});
+
+test('settings search: the English interface translates the box, the count and the empty state', () => {
+  const { container } = render({ state: { language: 'en' } });
+  const input = container.querySelector('#settings-search');
+  assert.equal(input.attrs.placeholder, 'Search settings…', 'the placeholder is translated');
+  input.value = 'chẩn đoán';
+  input.dispatch('input', { target: input });
+  assert.equal(container.querySelector('#settings-search-status').textContent, 'Matched 1 setting.',
+    'the count is a translated sentence, not an English number glued onto a Vietnamese one');
+  input.value = 'không-có-thật';
+  input.dispatch('input', { target: input });
+  assert.equal(container.querySelector('#settings-search-empty').textContent, 'No setting matches.',
+    'and so is the empty state');
 });

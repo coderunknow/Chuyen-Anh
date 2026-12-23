@@ -165,10 +165,40 @@ export function createDashboardView({ state, data, format, actions }) {
       ? `<section class="panel"><div class="panel-heading">Từ yếu cần cải thiện</div><div class="panel-body weak-spotlight">${weakList.map(item => `<div class="weak-row"><span><b class="vocab-word">${esc(item.entry.word)}</b> · ${format.passiveGlossSegment(item.entry, { className: 'vocab-meaning weak-row-meaning', content: `<small>${esc(item.entry.meaning)}</small>` })}</span><span style="color:var(--danger);font-weight:700">${esc(item.progress.wrongCount)} lần sai</span></div>`).join('')}<button class="btn small" data-session="weak" style="margin-top:8px">Ôn từ yếu</button></div></section>`
       : '';
     const metric = (value, label, hint) => `<div class="metric-card"><strong>${esc(value)}</strong><span class="metric-label">${esc(label)}</span><span class="metric-hint">${esc(hint)}</span></div>`;
+    // Flow 6 (prototype Q): one recommended session, first on the page. Q beat P by three key
+    // presses on "start the recommended session" because P's start control was the fourth tile
+    // in tab order; here the button is the first control the page offers, so a keyboard learner
+    // reaches it with one Tab and starts it with Enter. The recommendation is read from the
+    // pool figures already on the page — due first, then weak, then new — so the card can never
+    // recommend a session the scheduler would not run, and when none of the three applies the
+    // card says so instead of offering a button that would start nothing.
+    const recommendation = currentStats.due > 0
+      ? { mode: 'due', count: currentStats.due, label: `Bắt đầu phiên đến hạn (${format.formatCount(currentStats.due)} từ)`, reason: state.language === 'en' ? `${format.formatCount(currentStats.due)} words are due for review right now.` : `${format.formatCount(currentStats.due)} từ đang đến hạn ôn.` }
+      : currentStats.weak > 0
+        ? { mode: 'weak', count: currentStats.weak, label: `Ôn từ yếu (${format.formatCount(currentStats.weak)} từ)`, reason: state.language === 'en' ? `Nothing is due; ${format.formatCount(currentStats.weak)} weak words still need work.` : `Chưa có lượt ôn nào đến hạn; ${format.formatCount(currentStats.weak)} từ yếu vẫn cần ôn.` }
+        : currentStats.new > 0
+          ? { mode: 'new', count: currentStats.new, label: `Học từ mới (${format.formatCount(currentStats.new)} từ)`, reason: state.language === 'en' ? `Nothing is due and no word is weak; ${format.formatCount(currentStats.new)} new words are waiting.` : `Không có lượt ôn đến hạn và không có từ yếu; ${format.formatCount(currentStats.new)} từ mới đang chờ.` }
+          : null;
+    const recommendCard = `<section class="panel dash-recommend" aria-labelledby="dash-recommend-title">
+        <div class="panel-heading" id="dash-recommend-title">Phiên nên làm hôm nay</div>
+        <div class="panel-body">
+          <p class="dash-recommend-reason" id="dash-recommend-reason">${recommendation ? esc(recommendation.reason) : esc(state.language === 'en' ? 'Nothing is due, no word is weak and no new word is waiting. Any session you start is a review of what you already know.' : 'Không có lượt ôn đến hạn, không có từ yếu và không có từ mới nào chờ. Bất kỳ phiên nào bạn bắt đầu lúc này cũng chỉ là ôn lại những gì đã biết.')}</p>
+          <div class="dash-recommend-actions">
+            ${recommendation ? `<button type="button" class="btn primary" id="dash-start-recommended" data-session-mode="${esc(recommendation.mode)}">${esc(recommendation.label)}</button>` : ''}
+            <div class="insight-links">
+              <button type="button" class="btn small" data-goto="stats">${state.language === 'en' ? 'Statistics' : 'Thống kê'}</button>
+              <button type="button" class="btn small" data-goto="progress">${state.language === 'en' ? 'Progress' : 'Tiến độ'}</button>
+              <button type="button" class="btn small" data-goto="search">${state.language === 'en' ? 'Look up a word' : 'Tra cứu từ'}</button>
+              <button type="button" class="btn small" data-goto="exams">${state.language === 'en' ? 'Practise an exam' : 'Luyện đề'}</button>
+            </div>
+          </div>
+        </div>
+      </section>`;
     container.innerHTML = `<div class="page-header"><div><h1>Tổng quan</h1><p>Tiến độ học trên thiết bị này. Dữ liệu không rời khỏi trình duyệt.</p></div></div>
       <p class="config-hint" id="dashboard-pool-note">${esc(state.language === 'en'
         ? `Due, weak and mastery figures count the ${format.formatCount(data.studyPoolIds().size)}/${format.formatCount(data.deck.length)} words inside the selected CEFR levels; accuracy, streak, XP and badges count the whole learning history.`
         : `Chỉ số đến hạn, từ yếu và thành thạo tính trên ${format.formatCount(data.studyPoolIds().size)}/${format.formatCount(data.deck.length)} từ thuộc mức CEFR đang chọn; độ chính xác, chuỗi ngày, XP và huy hiệu tính trên toàn bộ lịch sử học.`)}</p>
+      ${recommendCard}
       <section class="metric-grid" aria-label="Năm chỉ số học tập">
         ${metric(currentStats.due, 'Từ đến hạn ôn', 'Trong phạm vi mức CEFR đang chọn')}
         ${metric(`${lifetime.accuracy}%`, 'Độ chính xác', `Trên ${lifetime.correct + lifetime.wrong} lượt chấm lần đầu, toàn bộ lịch sử`)}
@@ -222,6 +252,11 @@ export function createDashboardView({ state, data, format, actions }) {
         <section class="panel"><div class="section-header"><h2 class="section-title">Lịch sử phiên học</h2><span style="color:var(--muted);font-size:.73rem">${state.history.length} phiên</span></div><div class="history">${recent.length ? recent.map(item => `<div class="history-row"><div><b>${esc(modeText(item.mode))}</b><small>${format.formatDate(item.date, state.language)} · ${esc(item.total)} thẻ</small></div><strong>${esc(item.accuracy)}%</strong></div>`).join('') : '<div class="empty" style="padding:20px;border:0">Chưa có phiên học.</div>'}</div></section>
       </div>`;
     container.querySelectorAll('[data-session="weak"]').forEach(button => button.addEventListener('click', () => actions.startSession('weak')));
+    // Flow 6: the recommended session and the two shortcuts beside it. Both are plain native
+    // buttons; neither invents a destination — they move to views the shell already has.
+    const recommendButton = container.querySelector('#dash-start-recommended');
+    recommendButton?.addEventListener('click', () => actions.startSession(recommendButton.dataset.sessionMode));
+    container.querySelectorAll('[data-goto]').forEach(button => button.addEventListener('click', () => actions.goto?.(button.dataset.goto)));
     // Hiding a row removes the control the learner is standing on, so the redraw has to
     // say where focus goes next: the row that slid into this position, or the panel
     // heading when the dismissed row was the last one. Leaving it on `#content` strands

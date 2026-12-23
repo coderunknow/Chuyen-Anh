@@ -26,6 +26,9 @@ import { createSpeechController } from '../ui/speech.js';
 import { SPEECH_ACCENTS } from '../domain/pronunciation.js';
 import { createDashboardView } from './dashboard-view.js';
 import { createSearchView } from './search-view.js';
+import { createWordDetailView } from './word-detail-view.js';
+import { createListeningView } from './listening-view.js';
+import { createInsightsView } from './insights-view.js';
 import { createPhraseView } from './phrase-view.js';
 import { createSettingsView } from './settings-view.js';
 import { createFileActionsController } from './file-actions.js';
@@ -225,6 +228,13 @@ export async function createApp(root) {
   let sessionXpStart = 0;
   let sessionBadges = [];
   let view = 'learn';
+  // Which vocabulary id the word-detail screen is showing. It is controller state, not view
+  // state: the screen is a route (`word-detail`) over the same record the list already has.
+  let wordDetailId = null;
+  // Shared by the list (a row) and any future caller: open the record behind a headword. It
+  // stays inside the Tra cứu area, so the shell is not rebuilt and its nav highlight, which
+  // already maps this route to `search`, keeps pointing at the entry the learner came from.
+  const openWord = id => { speech.cancel(); wordDetailId = id; view = 'word-detail'; renderView(); };
   let session = null;
   let question = null;
   let questionStarted = 0;
@@ -470,6 +480,9 @@ export async function createApp(root) {
     format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
     actions: {
       startSession,
+      // Flow 6: the two shortcuts on the recommended-session card. They leave the dashboard
+      // for another nav entry, so the shell is rebuilt and its highlight follows.
+      goto: nextView => { speech.cancel(); sessionSummary = null; view = nextView; renderShell(); },
       renderShell,
       // The panel is positional, so the view names the row that promotes into the dismissed
       // row's place; `composition-root-inputs`-style guards are what caught this action
@@ -523,7 +536,76 @@ export async function createApp(root) {
     data: { vocabulary, archivedIds, deck, cefrDeck },
     actions: {
       speak: payload => speech.speak(payload),
-      bindSpeech: (container, resolve) => speech.bind(container, resolve), recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage) }
+      bindSpeech: (container, resolve) => speech.bind(container, resolve), recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage), openWord }
+  });
+
+  // Flow 7: the word-detail screen. It reads the same vocabulary the list does and writes only
+  // the favourite, through the same validating action, so the two screens cannot disagree.
+  const wordDetailView = createWordDetailView({
+    live: {
+      get progress() { return progress; },
+      get favorites() { return favorites; },
+      get prefs() { return prefs; },
+      get language() { return language; },
+      get presentation() { return presentation; }
+    },
+    data: { vocabulary, archivedIds },
+    actions: {
+      bindSpeech: (container, resolve) => speech.bind(container, resolve),
+      recordTelemetry, toggleFavorite,
+      // Both transitions move inside the Tra cứu area, so the shell (and its nav highlight,
+      // which already reads `search` for this route) is left alone: rebuilding it would reset
+      // the sidebar for a change of screen inside one nav entry. Coming back rebuilds the list
+      // from scratch, so the query is the one thing that does not survive the round trip.
+      backToSearch: () => { speech.cancel(); view = 'search'; renderView(); }
+    }
+  });
+
+  // Flow 8: the listening screen. It reads the phrase bank and asks the speech engine to read
+  // one phrase at a chosen speed; it writes nothing. Whether the machine can speak at all is
+  // answered here rather than assumed, so the screen can say so instead of offering a play
+  // button that does nothing.
+  const listeningView = createListeningView({
+    live: {
+      get prefs() { return prefs; },
+      get language() { return language; }
+    },
+    data: { phrases },
+    actions: {
+      speak: payload => speech.speak(payload),
+      speechReadiness: () => speech.readiness(),
+      recordTelemetry,
+      // Same rule as word detail: inside the Cụm từ nav entry, so the shell is left alone.
+      backToPhrases: () => { speech.cancel(); view = 'phrases'; renderView(); }
+    }
+  });
+
+  // Flows 9 and 10: the statistics and progress screens. They are reached from the dashboard
+  // and write nothing, so they take the same read-only inputs the dashboard already computes
+  // and two transitions back to it.
+  const insightsView = createInsightsView({
+    state: {
+      get progress() { return progress; },
+      get history() { return history; },
+      get streak() { return streak; },
+      get language() { return language; }
+    },
+    data: {
+      deck,
+      studyStats,
+      lifetimeStats: stats,
+      studyPoolIds,
+      studyActivity: () => {
+        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT);
+        const cells = heatmap.weeks.flat().reverse();
+        return { heatmap, summary: activitySummary(cells) };
+      }
+    },
+    format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
+    actions: {
+      recordTelemetry,
+      backToDashboard: () => { speech.cancel(); view = 'dashboard'; renderShell(); }
+    }
   });
 
   // Phrase bank views. The session transitions stay here; the view only reads
@@ -541,6 +623,9 @@ export async function createApp(root) {
     format: { passiveGloss, phraseCefrEmptyMessage },
     actions: {
       exitPractice() { phraseSession = null; view = 'phrases'; renderShell(); },
+      // Flow 8: listening lives inside the Cụm từ entry, so only the view changes — the shell
+      // (and its nav highlight, mapped to `phrases` for this route) is not rebuilt.
+      openListening() { speech.cancel(); view = 'listening'; renderView(); },
       startPractice: () => startPhrasePractice(),
       answer: value => answerPhrase(value),
       answerOption(id) { phraseSession.givenIds = new Set([id]); answerPhrase(id); },
@@ -864,6 +949,10 @@ export async function createApp(root) {
     if (view === 'learn') renderLearn(content);
     else if (view === 'dashboard') renderDashboard(content);
     else if (view === 'search') renderSearch(content);
+    else if (view === 'word-detail') wordDetailView.renderWordDetail(content, wordDetailId);
+    else if (view === 'listening') listeningView.renderListening(content);
+    else if (view === 'stats') insightsView.renderStats(content);
+    else if (view === 'progress') insightsView.renderProgress(content);
     else if (view === 'phrases') renderPhrases(content);
     else if (view === 'phrase-practice') renderPhrasePractice(content);
     else if (view === 'exams') exams.renderList(content);
@@ -978,7 +1067,6 @@ export async function createApp(root) {
   // Tra cứu rendering and its search index live in search-view.js. renderSearch stays here as the
   // router's entry point; the index is built on the first visit or by the idle prewarm below.
   function renderSearch(container) { searchView.renderSearch(container); }
-
   /* ---------------------------------------------------------------------
    * Phrase bank views
    * ------------------------------------------------------------------- */

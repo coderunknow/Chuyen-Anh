@@ -304,7 +304,12 @@ test('every sentence in the privacy panel translates in the English interface', 
   // matched no pattern: the consent paragraph had drifted from its regex and
   // the clause after the issue-tracker link had no entry at all. This test
   // renders the same sentences from the markup so the two cannot drift again.
-  const start = html.indexOf('<section class="panel" aria-labelledby="privacy-title">');
+  // Flow 11 gave every settings section `data-settings-section` / `data-settings-terms`, so the
+  // panel's opening tag is no longer `<section class="panel" aria-labelledby=…>` verbatim. The
+  // anchor is now a pattern over the same two facts the assertion has always relied on: a panel
+  // whose accessible name is `privacy-title`, followed by the about panel.
+  const startMatch = html.match(/<section class="panel"[^>]*aria-labelledby="privacy-title">/);
+  const start = startMatch ? startMatch.index : -1;
   const end = html.indexOf('<section class="panel about-panel"', start);
   assert.ok(start > 0 && end > start, 'the privacy section is still part of Settings');
   const section = html.slice(start, end);

@@ -464,7 +464,10 @@ test('render: the dashboard obeys each switch and binds the dismiss button', asy
         if (selector !== '[data-signal-dismiss]') return [];
         bindings.selector = selector;
         return [{ dataset: { signalDismiss: 'recurringMiss:a' }, addEventListener(type, fn) { bindings[type] = fn; } }];
-      }
+      },
+      // The dashboard also looks for its recommended-session button; this container models a
+      // page where the signal switch hid everything else, so the element is simply absent.
+      querySelector() { return null; }
     };
     view.renderDashboard(container);
     return { html: container.innerHTML, bindings };
@@ -591,7 +594,7 @@ test('render: a dismissal returns focus to the row that took its place', async (
     id: `signal-dismiss-${index}`, dataset: { signalDismiss: signal.dismissKey }, handler: null,
     addEventListener(type, fn) { if (type === 'click') this.handler = fn; }
   }));
-  const container = { innerHTML: '', querySelectorAll: selector => (selector === '[data-signal-dismiss]' ? buttons : []) };
+  const container = { innerHTML: '', querySelector: () => null, querySelectorAll: selector => (selector === '[data-signal-dismiss]' ? buttons : []) };
   view.renderDashboard(container);
   assert.equal(buttons.filter(button => button.handler).length, 2, 'every row binds its own dismissal');
 
@@ -624,7 +627,7 @@ test('render: a dismissal returns focus to the row that took its place', async (
     id: `signal-dismiss-${index}`, dataset: { signalDismiss: signal.dismissKey }, handler: null,
     addEventListener(type, fn) { if (type === 'click') this.handler = fn; }
   }));
-  const promotedContainer = { innerHTML: '', querySelectorAll: selector => (selector === '[data-signal-dismiss]' ? promotedButtons : []) };
+  const promotedContainer = { innerHTML: '', querySelector: () => null, querySelectorAll: selector => (selector === '[data-signal-dismiss]' ? promotedButtons : []) };
   view.renderDashboard(promotedContainer);
   promotedButtons[4].handler({});
   // The dismissal removed w4 from the pool, so the sixth candidate takes position 4 and the
@@ -641,7 +644,7 @@ test('render: an empty signal list explains itself instead of showing a blank pa
     progress: {}, history: [], streak: { current: 0, longest: 0, lastDate: null }, seenBadges: new Set(),
     studyConfig: { dailyGoal: 0 }, language: 'vi', prefs: { ...DEFAULT_PREFS, panelSignals: true }
   };
-  const container = { innerHTML: '', querySelectorAll: () => [] };
+  const container = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [] };
   createDashboardView({
     state,
     data: {
