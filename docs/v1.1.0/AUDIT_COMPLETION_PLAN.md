@@ -147,7 +147,7 @@ environment, n ≥ 10, plus the owner-approved low-end Android run.
 | F0 | DONE | — |
 | F1–F5 | BLOCKED | DP-05 hosts |
 | GM-01 | PARTIAL | — |
-| GM-02 | DONE (with residual) | §8 |
+| GM-02 | DONE (recall-only XP; CI `51540503186` on `4ee49a6`) | §11 |
 | GM-03 | NOT STARTED | Owner answer "defer" → DP-24 post-release; E0 simulation mandatory |
 | GM-04 | DONE | One motion per event; two recorded exceptions |
 | PERF-01 | PARTIAL | §6 |
@@ -160,7 +160,7 @@ environment, n ≥ 10, plus the owner-approved low-end Android run.
   answer volume in a limited way. The matrix says the volume rules are "gone, not relabelled"; that
   is accurate for the two removed rules, but the remaining term is a judgment that needs the owner's
   explicit confirmation.
-- **Test expectations changed in the XP fix (`ee10362`, `f3eb0dc`).** Tests were changed to match
+- **Test expectations changed in the XP fix (`ee10362`, `f3eb0dc`).** Superseded by the recall-only rewrite in `1a785d4`. Tests were changed to match
   the zero-reward rule. That is consistent with the rule, but the change must be recorded as a
   deliberate behaviour change, not a test adjustment.
 
@@ -208,7 +208,7 @@ clearance or benchmark improvement claimed unless measured; hosted CI result rec
 5. **C7 / C8** — hosts and rights.
 6. **DEF-04** — authorise a Firefox shard-4 log fetch from the hosted run `47028583473`.
 7. **DP-39** — keyboard, assistive-technology and device access for the manual two-layer verification.
-8. **GM-02 residual** — keep the per-correct-answer XP term, or remove it (§8).
+8. **GM-02 residual** — answered and implemented 2026-12-18 (recall-only; §11). Nothing outstanding.
 9. **PR set** — #104 keep or close; #90 keep or close; confirm #120 is closed after #121 merges.
 10. **Dates** — confirm the 2026-12-22 entries are mistakes and should be corrected (§1).
 
@@ -223,6 +223,7 @@ Already answered and recorded: GM-03 "defer" → DP-24 (post-release).
   so the cause is not reproduced. Re-running only the failed job (`51512757551`, no code change)
   passed `browser (webkit shard 4)`, and all five webkit shards passed on that run. This is one pass:
   it supports a transient failure but does not prove the root cause. No CI install logic was changed.
-- **GM-02 residual:** owner chose "remove". **Not yet implemented.** Removing the per-correct term
-  leaves XP with no earning source (the session bonus also needs a correct answer), which breaks
-  levels, the 1000-XP badge and browser-learning seeds. Owner must confirm the replacement model first.
+- **GM-02 residual:** owner chose "remove", and the replacement model was answered via ask_user: recall-only
+  lifetime one-time XP per word, on its first correct, unassisted, first-pass recall of a due review. Per-answer and
+  session terms are removed; award markers persist across reload and import; XP survives mastery loss. **Implemented**
+  (`1a785d4`); CI green on `4ee49a6` (`51540503186`, 17/17 jobs). GM-02 is DONE. The §8 judgment call is closed.

@@ -6407,3 +6407,5 @@ downloaded, so the cause is not proven.
 runs on an Azure runner: startup trace window 660.6 ms median (was 842.9 ms on the sandbox); baseline cold ready 656 ms
 median; soak 30 min, 2,383 actions, 0 failures, slope 0 MB/min. These are not comparable with the earlier sandbox numbers.
 PERF-01 stays PARTIAL (no low-end device, DP-04). No performance improvement is claimed.
+
+**Hosted CI on the GM-02 head (2026-12-18).** `b3e5dd3` (run `51529039846`, Static checks) failed on the readiness step only: the Python row was measured without `tests/requirements.txt`, so it read `579 pass, 11 skipped`; under CI parity it is `590 pass, 0 skipped`. The Node row already matched. `4ee49a6` (`740dded` docs-only, then the Python row regenerated) passed all 17 jobs (run `51540503186`): readiness `--check`, Chromium/Firefox/WebKit shards 1–5, accessibility WCAG 2.2 AA, archive, Pages smoke. GM-02 is DONE on that evidence. The WebKit apt-lock fix at its cause is still open: the install log could not be fetched, and the cause is not reproduced; no CI install logic changed.
