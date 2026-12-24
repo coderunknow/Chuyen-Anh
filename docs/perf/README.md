@@ -109,9 +109,14 @@ is an unfinished measurement: it is what stopped the roadmap from claiming a
 dominant phase, and the breakdown exists so that claim can be made honestly
 some day rather than assumed.
 
-**Current recorded run** (`docs/perf/PERF_TRACE_STARTUP_PHASE_A.json`,
-2026-12-22, `index.html` 14,147,059 bytes, sha256 `4ab224e0…`, n = 10, 0
-failures): window 842.9 ms median / 922.1 p95, busy 791.9 / 874.2, idle
+**Current recorded run** (`docs/perf/PERF_TRACE_STARTUP_PHASE_A.json`, re-measured 2026-12-18 in hosted CI, run `51525940182` (commit `1a785d4`; the re-measure job committed its artifacts as `878c678`),
+`index.html` 14,200,111 bytes, sha256 `3ce07412…`, Azure runner, Chromium 140, n = 10, 0 failures): window 660.6 ms median /
+747.4 p95, busy 621.6 / 703.5. Exclusive shares of busy time: `other` 204.9 ms (33 %, of which `RunMicrotasks` 133.6),
+`ParseHTML` 153.7 (25 %), `RunTask` 149.8 (24 %), `FunctionCall` 46.6 (7 %). No component exceeds half of busy time.
+This runner is not the sandbox used for the earlier run, so the two are not comparable.
+
+**Superseded sandbox run** (`docs/perf/PERF_TRACE_STARTUP_PHASE_A.json` before 2026-12-18, `4ab224e0…`, 14,147,059 bytes,
+2026-12-22, desktop sandbox, kept for history only): window 842.9 ms median / 922.1 p95, busy 791.9 / 874.2, idle
 54.1 / 75.9. `other` is 330.8 ms exclusive, of which `RunMicrotasks` is 208.0
 / 244.7, `v8.evaluateModule` 36.6 / 42.9, `V8.GC_SCAVENGER_SCAVENGE_PARALLEL`
 25.1 / 38.5. Against it: `ParseHTML` 184.5 / 209.2, `RunTask` 147.5 / 172.4,

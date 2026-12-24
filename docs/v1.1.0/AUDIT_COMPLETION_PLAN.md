@@ -93,6 +93,10 @@ Required before merge: a green run on the pushed head, with the result recorded 
 
 ## 6. PERF-01 and the startup trace (checked against the current tree)
 
+**Update 2026-12-18:** the trace was re-measured in hosted CI on the current build (`3ce07412…`), so the stale-build
+finding below is resolved. The new run is a runner, not the sandbox, and the earlier numbers are not comparable. See
+the PERF-01 row of the matrix. The remaining gap is the low-end Android run (DP-04).
+
 The startup trace (`docs/perf/PERF_TRACE_STARTUP_PHASE_A.json`) was recorded against
 `index.html` **14,147,059 bytes, sha256 `4ab224e0…`**. Current `index.html` is **14,198,898 bytes,
 `3bee0c4f…`**. The committed baseline (`PERF_BASELINE_PHASE_A.json`) and the interaction-latency

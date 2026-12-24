@@ -6401,3 +6401,9 @@ pass on the pushed head.
 **Audit.** `docs/v1.1.0/AUDIT_COMPLETION_PLAN.md` (committed in `598b6c7`). A8 was retired by owner decision on the same
 day. The WebKit shard 4 failure on `0dd909c` passed on a re-run with no code change; the install log could not be
 downloaded, so the cause is not proven.
+
+**Evidence re-measure (2026-12-18).** `remeasure-evidence.yml` ran on `1a785d4` (run `51525940182`, success) and committed
+`878c678`. `evidence_manifest.py --check` now passes with 0 failures on `878c678`. The re-measured artifacts are real hosted
+runs on an Azure runner: startup trace window 660.6 ms median (was 842.9 ms on the sandbox); baseline cold ready 656 ms
+median; soak 30 min, 2,383 actions, 0 failures, slope 0 MB/min. These are not comparable with the earlier sandbox numbers.
+PERF-01 stays PARTIAL (no low-end device, DP-04). No performance improvement is claimed.

@@ -379,6 +379,12 @@ manifest was regenerated, not hand-edited, for the one artifact that changed byt
 §2 lists six hypotheses and marks every one *unverified*. This section records the first of them
 being measured rather than reasoned about, and it does not touch the other five.
 
+**Re-measure, 2026-12-18.** The trace was re-run in hosted CI run `51525940182` (commit `1a785d4`; the re-measure job committed its artifacts as `878c678`) against `index.html` 14,200,111 bytes
+(`3ce07412…`) on an Azure runner (Chromium 140, 4 vCPUs). Window 660.6 ms median / 747.4 p95; the top exclusive
+components are `other` 33 %, `ParseHTML` 25 % and `RunTask` 24 % of busy time. No component exceeds half, so the
+conclusion below (no dominant phase) still holds on the new run. The tables that follow are the earlier sandbox
+run and are kept for history; they are not the current measurement.
+
 **Method** (`docs/perf/README.md` § *Startup trace*): `scripts/perf_trace_startup.mjs` drives
 headless Chromium through CDP `Tracing`, starts the trace clock at `navigationStart` and stops it on
 the harness mark once the search view is visible, then reports the **exclusive self time** of every
