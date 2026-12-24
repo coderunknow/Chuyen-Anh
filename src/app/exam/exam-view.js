@@ -652,7 +652,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
         return;
       }
       const built = examClockSeconds({
-        mode, minutes: stopwatch ? examAuthenticMinutes(questions.length) : minutes, now: clock()
+        mode, minutes: stopwatch ? examAuthenticMinutes(scorableIds.size) : minutes, now: clock()
       });
       const created = createExamPracticeSession(record.id, questions, clock(), built);
       if (!created) {
