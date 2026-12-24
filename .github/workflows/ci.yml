@@ -541,6 +541,16 @@ jobs:
           export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
           node tests/browser-channel-switch.cjs 2>&1 | tee /tmp/channel-switch.log
 
+      # T-05: the XP award survives a progress-store rewrite, on the record and in the marker copy.
+      # The scenario first proves the rewrite happened (a seeded junk field is removed), so a pass
+      # cannot come from a save that never ran.
+      - name: Run the XP award round-trip case
+        run: |
+          set -o pipefail
+          node -e "process.stdout.write(require('playwright-core').chromium.executablePath())" > /tmp/chromium-path
+          export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
+          node tests/browser-t05-xp-roundtrip.cjs 2>&1 | tee /tmp/t05-roundtrip.log
+
   # Run five disjoint learning-suite regions on each engine. The generator's
   # exact-once partition check runs in `checks`; each matrix job regenerates the
   # ignored shards from the checked-in suite. PART unset still runs the original
