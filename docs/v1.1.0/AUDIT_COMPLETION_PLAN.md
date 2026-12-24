@@ -65,6 +65,7 @@ No open issues.
 - **Kilo Code Review:** the earlier snapshot reported it failing on `0dd909c`. The current check-run
   list for `0dd909c` (20 runs) contains no Kilo entry. Its status is therefore unknown and must
   be re-read on the live PR before anything is claimed about it.
+  **Recorded 2026-12-24 (PR121_COMPLETION_PLAN P0-05):** no Kilo entry exists on the PR #121 head or on `8542405`; the check is not configured on this branch and is **not a required check**. It is not claimed as passing or failing.
 
 ## 4. Hosted CI on `0dd909c`
 
@@ -147,7 +148,7 @@ environment, n ≥ 10, plus the owner-approved low-end Android run.
 | F0 | DONE | — |
 | F1–F5 | BLOCKED | DP-05 hosts |
 | GM-01 | PARTIAL | — |
-| GM-02 | DONE (recall-only XP; CI `51540503186` on `4ee49a6`) | §11 |
+| GM-02 | **PARTIAL — reopened 2026-12-24** (recall-only XP; the award was lost on the no-history path, C-1 / T-05; earlier CI `51540503186` did not cover it) | §11; PR121_COMPLETION_PLAN §0 C-1 |
 | GM-03 | NOT STARTED | Owner answer "defer" → DP-24 post-release; E0 simulation mandatory |
 | GM-04 | DONE | One motion per event; two recorded exceptions |
 | PERF-01 | PARTIAL | §6 |
@@ -208,7 +209,7 @@ clearance or benchmark improvement claimed unless measured; hosted CI result rec
 5. **C7 / C8** — hosts and rights.
 6. **DEF-04** — authorise a Firefox shard-4 log fetch from the hosted run `47028583473`.
 7. **DP-39** — keyboard, assistive-technology and device access for the manual two-layer verification.
-8. **GM-02 residual** — answered and implemented 2026-12-18 (recall-only; §11). Nothing outstanding.
+8. **GM-02 residual** — answered and implemented 2026-12-18 (recall-only; §11). **Reopened 2026-12-24:** the XP award was dropped on the no-history path (PR #121 thread `scheduler.js:42`, P2). Fixed in `scheduler.js` with Node and browser evidence; closed only when hosted CI passes on the final head.
 9. **PR set** — #104 keep or close; #90 keep or close; confirm #120 is closed after #121 merges.
 10. **Dates** — confirm the 2026-12-22 entries are mistakes and should be corrected (§1).
 
@@ -226,4 +227,4 @@ Already answered and recorded: GM-03 "defer" → DP-24 (post-release).
 - **GM-02 residual:** owner chose "remove", and the replacement model was answered via ask_user: recall-only
   lifetime one-time XP per word, on its first correct, unassisted, first-pass recall of a due review. Per-answer and
   session terms are removed; award markers persist across reload and import; XP survives mastery loss. **Implemented**
-  (`1a785d4`); CI green on `4ee49a6` (`51540503186`, 17/17 jobs). GM-02 is DONE. The §8 judgment call is closed.
+  (`1a785d4`); CI green on `4ee49a6` (`51540503186`, 17/17 jobs). GM-02 was recorded DONE here. **That status is withdrawn (2026-12-24, PR121_COMPLETION_PLAN §0 C-1):** the award defect was reproduced after the claim was made. GM-02 is PARTIAL until the T-05 evidence passes on the final head. The §8 judgment call (recall-only) itself is unchanged.

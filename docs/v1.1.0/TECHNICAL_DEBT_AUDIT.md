@@ -43,6 +43,8 @@ Use exact behavioral assertions (not loose bounds like `<=`) and ensure test col
 **Regression risk:** Low (tests only).
 **Rollback:** Revert test files; production behavior untouched.
 
+**Status (2026-12-24, PR #121 P2-08).** TD-01 is **PARTIAL**. On the current tree `node scripts/mutation_critical_paths.mjs` reports `mutants: 34, killed: 34, survived: 0, inconclusive: 0` (exit 0; run in the `checks` job on every CI run). The matrix covers six areas (scheduler 13, scoring 5, exam-archive 2, persistence 6, telemetry 7, review-exercise 1), not the seven named above. The import/export validation and answer-key integrity areas have no mutants of their own, so those two remain open and are not claimed as covered.
+
 ### TD-02 — No automated accessibility testing in the release gate
 
 **Evidence:** `.github/workflows/ci.yml` browser job runs Playwright + axe-core, but axe is invoked in `browser-exams.cjs`/`browser-learning.cjs` as part of browser suites, not as a dedicated release-gate a11y step; WCAG 2.2 AA not claimed or verified in CI (see `UX_ACCESSIBILITY_AUDIT.md`). Historical defect D14 (fixed) added `wcag21a,wcag21aa` to the exam suite, but there is no gate that blocks a release on a11y regressions.
@@ -164,7 +166,7 @@ payload size remain open items; the boot/parse half of TD-05 is unchanged by thi
 
 ### TD-10 — Telemetry scope audit pending; no documented rollback for expanded sync
 
-**Evidence:** `api/telemetry.js` + Supabase migrations are opt-in, rate-limited, 90-day retention, RLS with no policies, security-definer function. README documents the current opt-in telemetry. Cloud sync is **in v1.1.0 scope** (Phase F, DP-05); the design in `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7 is a starting point, and the rollback and audit are Phase A5 and F5 work.
+**Evidence:** `api/telemetry.js` + Supabase migrations are opt-in, rate-limited, 90-day expiry deleted by write-triggered cleanup (no scheduled purge; DP-25, OWNER-3), RLS with no policies, security-definer function. README documents the current opt-in telemetry. Cloud sync is **in v1.1.0 scope** (Phase F, DP-05); the design in `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7 is a starting point, and the rollback and audit are Phase A5 and F5 work.
 
 **Impact:** If cloud sync is added without an audit, learner data could be over-collected or mishandled (privacy risk, minors in audience).
 

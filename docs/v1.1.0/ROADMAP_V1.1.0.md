@@ -136,24 +136,33 @@ Every approved feature has one release class:
 - **Optional:** in v1.1.0 scope by owner answer, but the owner may approve shipping v1.1.0 without it. Until approved, it is planned in full.
 - **Post-release:** evidence-dependent work that cannot be justified for v1.1.0; not a v1.1.0 deliverable unless evidence arrives.
 
-**DP-19 is decided (owner, recorded 2026-12-18): Phases A–D are release-blocking, Phase E is release-optional but must still be fully implemented, and Phase F is mandatory-gated.** The table below is that split, not a recommendation; the justification column records why each item sits where the owner put it. Nothing is removed from scope by this decision.
+**DP-19 was decided (owner, recorded 2026-12-18): Phases A–D are release-blocking, Phase E is release-optional but must still be fully implemented, and Phase F is mandatory-gated.** That split is kept below as history.
+
+**AMENDED by the owner on 2026-12-24 (`docs/v1.1.0/PR121_COMPLETION_PLAN.md` §9 and §11; DP-19 amendment in `DECISIONS_PENDING.md`).** This section's table is read with these changes, which supersede the 2026-12-18 split where they differ:
+- **F1–F5 are DEFERRED to a named v1.1.x update.** v1.1.0 ships local-only with sync off (OWNER-5b). Nothing in v1.1.0 writes to a cloud service.
+- **C2 and C3 are DEFERRED to v1.1.1** with the named deliverables in plan §11.2 (OWNER-6). They are not release-blocking for v1.1.0, and Phase C is PARTIAL until they are done.
+- **C7 and C8 stay in v1.1.0 as metadata and external links only** (OWNER-6). No content is redistributed.
+- **E1 and E2 leagues are DEFERRED to a named v1.1.x update** (OWNER-1a). The other E1–E2 components stay in v1.1.0.
+- **The manual accessibility layers are a named v1.1.x deferral** (OWNER-2b; §10.3 below).
+
+The table below is the 2026-12-18 split with those amendments noted in each row. It is not a recommendation. Nothing else is removed from scope.
 
 | Work | Class | Justification (value · dependencies · complexity · maintenance · regression risk) |
 |---|---|---|
 | A (foundation: tests, a11y gate, perf protocol, debt fixes, privacy audit) | Release-blocking | Trust base for every change; low dependency count; low regression risk when tests are narrow |
 | B1–B4 (redesign, PWA + offline, accessibility verification) | Release-blocking | Highest user value; the PWA is the prerequisite for Android and offline use; large regression surface, so covered by the three-layer verification |
 | B5 (performance budgets set from measurement) | Release-blocking | Budgets must be measured before they are enforced |
-| C1–C6 (provenance; vocabulary and phrase quality; listening and explanations; Exam Engine core with the Chuyên Anh profile; three mock modes; filters and timer) | Release-blocking | The core exam-practice product; mock modes, timer, and filters are explicitly required (answers 60–61); content rights are an existing obligation |
-| C7–C8 (external-exam feasibility, IELTS/TOEFL/VSTEP profiles) | Mandatory-gated | In scope (answers 55–57, 59). Gated by source rights (DP-09a, EX-07) and the Writing rule (answer 56). Gating is allowed; deferral is not. |
+| C1–C6 (provenance; vocabulary and phrase quality; listening and explanations; Exam Engine core with the Chuyên Anh profile; three mock modes; filters and timer) | Release-blocking, except C2 and C3 (DEFERRED to v1.1.1, OWNER-6, 2026-12-24) | The core exam-practice product; mock modes, timer, and filters are explicitly required (answers 60–61); content rights are an existing obligation |
+| C7–C8 (external-exam feasibility, IELTS/TOEFL/VSTEP profiles) | Link-only in v1.1.0 (OWNER-6, 2026-12-24: metadata and external links; no content redistributed) | In scope (answers 55–57, 59). Gated by source rights (DP-09a, EX-07) and the Writing rule (answer 56). Gating is allowed; deferral is not. |
 | D1 (export/import, versioned format, validation) | Release-blocking | Data safety for any stored-data change and for the desktop packages; not a legacy-data guarantee (answer 77) |
 | D2 (Android TWA) | Release-blocking | Android product chosen by agent research (answer 45D); depends on B3 and HTTPS |
 | D3 (Windows `.exe`; `.msi` evaluated) | Release-blocking | `.exe` objective (standing correction F); `.msi` per PL-06; depends on D1 and the signing decision (DP-02) for public release |
 | D4 (update notify-then-install) | Release-blocking | Answer 44 (notify; user downloads; install after permission) |
 | D5 (macOS, Linux, iOS packages) | Optional (answer 41: where feasible) | Each target needs its own build host, install test, and (for macOS/iOS) paid enrolment; ship only the targets that pass |
-| E1–E2 (per-component toggles; gamification with default off) | Optional (DP-19) | Low complexity; default-off reduces regression risk; can ship without the other E items |
+| E1–E2 (per-component toggles; gamification with default off; leagues DEFERRED to v1.1.x, OWNER-1a) | Optional (DP-19) | Low complexity; default-off reduces regression risk; can ship without the other E items |
 | E3 (personalisation signals with visible evidence) | Optional (DP-19) | Depends on review-history quality; shipped only as dismissible, evidence-labelled signals |
 | E4 (scheduler change) | Post-release | No learner-usage data exists in the repository, so an improvement over the current scheduler cannot be shown (DP-24); an unproven change would breach answer 73 |
-| F1–F5 (optional accounts, opt-in sync, controls, privacy, infrastructure audit) | Mandatory-gated | In scope (answers 48–54). Highest privacy and infrastructure risk. Gated by the two-device tests, deletion test, and infrastructure audit pass; otherwise it is the first v1.1.x item. The core app works fully offline without it |
+| F1–F5 (optional accounts, opt-in sync, controls, privacy, infrastructure audit) | DEFERRED to a named v1.1.x update (OWNER-5b, 2026-12-24: v1.1.0 local-only, sync off) | In scope (answers 48–54). Highest privacy and infrastructure risk. Gated by the two-device tests, deletion test, and infrastructure audit pass; otherwise it is the first v1.1.x item. The core app works fully offline without it |
 
 **Why not everything blocks:** making sync, the scheduler, and the macOS/iOS targets release-blocking would couple the core learning release to infrastructure, paid enrolment, and unproven algorithms. None of that is needed for the offline learning product that answers 1 and 48 describe. The recommendation keeps every feature in scope and makes each one's gate explicit.
 
@@ -378,6 +387,7 @@ Goal: redesign the whole application, prioritising examination workflows and red
   any selection. **Affected gate: none** — prototypes are static planning files under
   `evidence/prototypes/` and are not part of the shipped build.
 
+  > **Reopened 2026-12-24 (PR #121 plan §0 C-4): B2 is PARTIAL.** All eleven flows are integrated, but the open P1/P2/P3 review threads on B2 screens are fixed only in part: T-04 (listening reveal), T-08 (settings, word detail, search grid, listening target, insights labels). The status below is kept as history; it does not claim B2 complete.
   **B2 status (2026-12-23): DONE — all eleven flows integrated.** The line above ("Not
   integrated: all seven") was true when written and is superseded by this block. Every
   selected direction is now in `src/app`, each behind its own regression suite, each
@@ -434,6 +444,8 @@ Exit criteria:
 - Budgets re-checked against the B5 measurements.
 
 ### Phase C — Content, assessment, and the Exam Engine (P1)
+> **Status note (owner, 2026-12-24; plan §11):** C2 and C3 are DEFERRED to v1.1.1 with the deliverables in plan §11.2. C7 (external-exam feasibility report) and C8 (link-only profiles) stay in v1.1.0 as metadata and external links only. Phase C is PARTIAL until the v1.1.1 items are done; it is not reported as complete.
+
 
 Goal: reliable exam practice across the approved exam systems, with honest provenance, without new headwords.
 
@@ -606,6 +618,7 @@ Goal: reliable exam practice across the approved exam systems, with honest prove
   composes again with the same denominator; provenance carries the id).
 - **C5 Mock composition (three modes).** Random across papers; by skill and difficulty; authentic structure and ratios (answer 60; DP-10). Each mock records its source question IDs, composition parameters, and provenance labels; it is labelled as assembled practice material, never as an official paper. Depends on C4.
 
+  > **Reopened 2026-12-24 (PR #121 plan §0 C-2): C5 is PARTIAL.** The engine and screen exist. Mock submit (T-01), listening transcript (T-02) and corrections keyed to the mock id (T-03) were defective and are fixed with browser and mutation evidence. C5 is not complete until hosted CI passes on the final head. The text below is kept as history.
   **C5 status (2026-12-22): SHIPPED end to end — the screen consumes the engine.** The engine
   shipped 2026-12-21 (below) and the screen landed `11dfca3` on 2026-12-22; the earlier
   "no screen consumes it" note is kept underneath as the record of why the row read PARTIAL. `src/app/exam/mock-composition.js` implements all three modes as a
@@ -675,6 +688,7 @@ Goal: reliable exam practice across the approved exam systems, with honest prove
   the EX-05/EX-07 rights tiers. This closes C5's consumer clause, not Phase C.
 - **C6 Filters and timer.** Filters: year (2020+ first), location (province or region, from the existing `region` field), skill, question type. Missing metadata shows `unknown`, never a guess. Timer: authentic (default for mocks), custom, or disabled; per-section countdown; pause and resume; automatic submission at expiry, which the learner can turn off (answer 61). Depends on C4 and, for screens, on B2.
 
+  > **Reopened 2026-12-24 (PR #121 plan §0 C-3): C6 is PARTIAL.** Pacing population (T-06) and stale clock copy (T-07) were defective and are fixed with tests and mutation evidence; hosted CI on the final head is still required. The text below is kept as history.
   **C6 status (2026-12-22): timer DONE, filters DONE, screens BUILT — the owner action is
   discharged.** The timer shipped with this phase; the two dropdowns and the catalogue axes
   landed `e96f36d`. The "screens NOT BUILT" record below is kept as it was written, because
@@ -735,6 +749,7 @@ Goal: native installable packages that are safe to update.
   acceptance** — nothing here built a package at all, so there is nothing to accept.
 - **D1 Data export/import and schema versioning.** Versioned export format; validated import; backup before import; duplicate detection; user confirmation; migration tests for every store that this release changes; documented rollback. Not an automatic legacy-data migration guarantee (§8.4).
 
+  > **Reopened 2026-12-24 (PR #121 plan §0 C-5): D1 is PARTIAL.** The XP import defect (T-05) is fixed with a Node regression and a browser round trip. "Every clause has an implementation" is not enough on its own: the defect was in a clause already marked done. The text below is kept as history.
   **D1 status (2026-12-21): DONE.** Every clause in the row has an implementation and a test.
   **Versioned export:** `src/app/data/backup-preview.js` writes `version: 1`. **Validated
   import:** the same module validates the file before anything is written. **Backup before
@@ -783,6 +798,8 @@ Exit criteria:
 - Each optional target is either built, install-tested and listed, or recorded as not shipped with its reason.
 
 ### Phase E — Personalisation and gamification (P2, optional per §7)
+> **Status note (owner, 2026-12-24; plan §11):** E1 and E2 leagues (GM-01) are DEFERRED to a named v1.1.x update (OWNER-1a). E1, E2 and GM-01 stay PARTIAL for that component only.
+
 
 Goal: deeper learning support that the learner controls.
 
@@ -847,7 +864,7 @@ Goal: deeper learning support that the learner controls.
   `leagues` named as the missing component.
 - **E2 Gamification.** XP, levels, badges, streaks, leagues, and animations, each optional. Rewards follow genuine recall, not answer volume (answer 71). No reward for spamming practice; no daily-streak pressure; XP never shown as a skill level (answer 72). Animation is purposeful and respects reduced motion.
 
-  **E2 status (2026-12-18): PARTIAL — recall-only XP implemented and evidenced (GM-02 DONE),
+  **E2 status (2026-12-18, corrected 2026-12-24): PARTIAL — recall-only XP implemented; GM-02 reopened 2026-12-24 (award lost on the no-history path, fixed under T-05, not closed until hosted CI passes on the final head),
   leagues not built, retention half of FR-6.5 recorded as open.** XP is now one award
   per word, on its first correct, unassisted, first-pass recall of a due word (see GM-02's row).
   The per-answer term and the session bonus were removed on 2026-12-18 by owner decision. XP, levels, badges
@@ -883,6 +900,8 @@ Entry: B2 complete (toggle UI); A exit criteria met.
 Exit criteria: each component has an on/off toggle; defaults off; every signal shows its evidence and can be dismissed; no scheduler change ships without the E4 evidence.
 
 ### Phase F — Optional accounts and opt-in sync (P1, mandatory-gated per §7)
+> **Status note (owner, 2026-12-24; plan §11):** Phase F is DEFERRED to a named v1.1.x update. v1.1.0 is local-only with sync off (OWNER-5b). F0 stays DONE as a simulation only. No cloud write has been made.
+
 
 Goal: optional accounts and synchronisation across devices, without making sign-in mandatory (answers 48–54).
 
@@ -946,9 +965,11 @@ Release-blocking set (§7): A, B, C1–C6, D1–D4.
 
 - All release-blocking exit criteria met.
 - WCAG 2.2 AA verified on core flows across all three layers: automated scan; manual keyboard and accessibility testing (including contrast of 4.5:1 for normal text, 3:1 for large text, reflow, and target size); manual screen-reader testing. Automated scanning alone is not sufficient.
+  - **Owner amendment (OWNER-2b, 2026-12-24):** the manual keyboard and screen-reader layers are a named v1.1.x deferral. v1.1.0 release notes must state that they were not performed. The automated layer is the only one verified. No WCAG conformance claim is made.
 - Performance budgets confirmed on reference devices, not Node RSS alone.
 - Clearance gate passed for every distributed artifact.
 - Optional items either pass their exit criteria and are included, or are recorded as moved to a named v1.1.x update.
+- **Owner amendments (2026-12-24):** F1–F5 and E1–E2 leagues are named v1.1.x deferrals; C2 and C3 are named v1.1.1 deferrals (plan §11.2). Each deferral is recorded here, in the matrix, and in the release criteria before the release-readiness gate is evaluated.
 - No `v1.1.0` tag, GitHub Release, or production deployment is created by planning work. Those require explicit owner authorisation.
 
 No extra stress-test campaign is required (answer 76). Existing correctness tests and narrowly scoped tests for each approved feature are required. v1.0.0 data migration is not a merge precondition (answer 77); the export, validation, and rollback requirements in §8.4 are.

@@ -80,7 +80,7 @@ No bundler, no npm build step, no external runtime fetch. The app opens directly
 | Phrases | 1,094 entries; separate progress key | Phrase learning path separate from words (lower priority) | Yes (README) |
 | Exams | 106 papers; 5,155 scored; SHA-256 curated keys | 0 official keys; 22 HTML/OCR papers need format review; transcript fallback not a full listening experience | Yes (EXAM_AUDIT_LEDGER, audits) |
 | Listening | Transcript fallback; `listening-audio-unavailable` flag | No embedded audio; offline audio legality unverified | Partially (README) |
-| Telemetry | Opt-in; Vercel + Supabase; RLS; 90-day retention | Scope audit pending; rollback strategy not documented | Partially (PRIVACY, README) |
+| Telemetry | Opt-in; Vercel + Supabase; RLS; 90-day expiry, deleted by write-triggered cleanup (no scheduled purge; DP-25, OWNER-3) | Scope audit pending; rollback strategy not documented | Partially (PRIVACY, README) |
 | Accessibility | focus-visible, reduced motion, Classic/Modern | WCAG 2.2 AA not verified; no automated a11y in release gate | Partially |
 | PWA / offline install | None (no manifest, no service worker) | Not installable; no service worker | No |
 | Platform packages | None | No APK, no .exe | No |

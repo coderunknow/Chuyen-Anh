@@ -5274,6 +5274,10 @@ them without loading the full archive is a build change (`scripts/exams/embed_ar
 has not been made — the field would arrive through `loadExamCatalogue` untouched, but until the
 build writes it the list cannot filter. Neither is claimed.
 
+## 2026-12-24 — Correction: GM-02 reopened (PR #121 completion audit)
+
+The 2026-12-18 and 2026-12-21 entries below record GM-02 as DONE. That status is **withdrawn**. Reproduced on the source: a valid record with `xpAwards: 1` and no graded history lost the award in `sanitizeProgress`, because the early return for `state: new` omitted the field, and the loss persisted through save and load. The 17/17 green CI did not cover that path. The fix (`scheduler.js` keeps the marker on the new-state return) is covered by `tests/xp-award-persistence.test.mjs`, `tests/recall-xp.test.mjs` and the browser round trip `tests/browser-t05-xp-roundtrip.cjs`, which fails on the pre-fix build. Source: `docs/v1.1.0/PR121_COMPLETION_PLAN.md` §0 C-1 and §4 T-05.
+
 ## 2026-12-21 — E2/GM-02: the two XP numbers that paid for volume
 
 **The finding, read against the source rather than the register.** GM-02 says reward rules must be
