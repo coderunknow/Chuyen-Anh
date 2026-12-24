@@ -1,8 +1,8 @@
 {
   "build": {
     "path": "index.html",
-    "bytes": 14200111,
-    "sha256": "3ce07412f90bf907b030d92bcd5d8f8c6b43d49ebe3080a90eb5383dc478b28f"
+    "bytes": 14207976,
+    "sha256": "c9fbd1b91eb30bace579d061af8e7bcd5d5fbda3ff6d122a3a542101992cc160"
   },
   "environment": {
     "browser": "Chromium 140.0.7339.186",
@@ -10,7 +10,7 @@
     "platform": "linux",
     "release": "7.0.0-1020-azure",
     "arch": "x64",
-    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
     "cpus": 4,
     "totalMemoryMb": 15984,
     "executable": "playwright bundled",
@@ -52,32 +52,32 @@
             "n": 70,
             "median": 0.7,
             "p95": 0.9,
-            "min": 0.6,
-            "max": 1.4
+            "min": 0.5,
+            "max": 1
           },
           "frameMs": {
             "n": 70,
-            "median": 26.7,
-            "p95": 27.3,
-            "min": 24,
-            "max": 27.4
+            "median": 27.2,
+            "p95": 28.1,
+            "min": 3,
+            "max": 28.2
           }
         },
         "answer": {
           "turns": 70,
           "dispatchMs": {
             "n": 70,
-            "median": 4.4,
+            "median": 3.9,
             "p95": 5.2,
-            "min": 4.1,
-            "max": 7
+            "min": 3.4,
+            "max": 10.3
           },
           "frameMs": {
             "n": 70,
-            "median": 25.9,
-            "p95": 26.6,
-            "min": 19.3,
-            "max": 28.9
+            "median": 26.8,
+            "p95": 28,
+            "min": 20.5,
+            "max": 32.6
           }
         }
       },
@@ -89,16 +89,16 @@
           "turns": 54,
           "dispatchMs": {
             "n": 54,
-            "median": 5.3,
-            "p95": 7.6,
-            "min": 4.7,
-            "max": 8.1
+            "median": 4.85,
+            "p95": 6.9,
+            "min": 4.2,
+            "max": 11.1
           },
           "frameMs": {
             "n": 54,
-            "median": 25.8,
-            "p95": 72.2,
-            "min": 11.5,
+            "median": 27,
+            "p95": 53,
+            "min": 18.7,
             "max": 83.6
           }
         },
@@ -107,16 +107,16 @@
           "dispatchMs": {
             "n": 30,
             "median": 0.9,
-            "p95": 2.5,
+            "p95": 2.3,
             "min": 0.6,
-            "max": 3.9
+            "max": 2.4
           },
           "frameMs": {
             "n": 30,
-            "median": 22.6,
-            "p95": 25.1,
-            "min": 6.1,
-            "max": 31.4
+            "median": 25.1,
+            "p95": 45.5,
+            "min": 9.8,
+            "max": 50
           }
         }
       },
@@ -128,71 +128,71 @@
           "turns": 65,
           "dispatchMs": {
             "n": 65,
-            "median": 5.6,
-            "p95": 8.1,
-            "min": 4.6,
-            "max": 87.5
+            "median": 5,
+            "p95": 7,
+            "min": 4.5,
+            "max": 7.5
           },
           "frameMs": {
             "n": 65,
-            "median": 25.9,
-            "p95": 82.6,
-            "min": 9.7,
-            "max": 106.5
+            "median": 26.5,
+            "p95": 48.7,
+            "min": 7.9,
+            "max": 61.3
           }
         },
         "answer": {
           "turns": 35,
           "dispatchMs": {
             "n": 35,
-            "median": 7,
-            "p95": 9.8,
-            "min": 5.1,
-            "max": 11.2
+            "median": 5.4,
+            "p95": 8.1,
+            "min": 4.6,
+            "max": 9.3
           },
           "frameMs": {
             "n": 35,
-            "median": 25.6,
-            "p95": 93.8,
-            "min": 11.7,
-            "max": 95.5
+            "median": 26.4,
+            "p95": 70.6,
+            "min": 7.2,
+            "max": 75
           }
         }
       }
     ],
     "nextQuestionAll": {
       "n": 189,
-      "median": 5.1,
-      "p95": 7.8,
-      "min": 0.6,
-      "max": 87.5
+      "median": 4.8,
+      "p95": 6.5,
+      "min": 0.5,
+      "max": 11.1
     }
   },
   "soak": {
-    "minutes": 30,
-    "cycles": 2383,
-    "actions": 2383,
+    "minutes": 30.01,
+    "cycles": 2480,
+    "actions": 2480,
     "clicks": {
-      "search": 795,
-      "examNavigate": 2382,
-      "examAnswer": 1300,
-      "learnSession": 794,
+      "search": 827,
+      "examNavigate": 2481,
+      "examAnswer": 1354,
+      "learnSession": 826,
       "learnOption": 9,
-      "learnExit": 793
+      "learnExit": 825
     },
     "actionFailures": 0,
     "actionFailureSamples": [],
     "heapMb": {
-      "first": 33.63,
-      "last": 30.57,
-      "min": 29.79,
-      "max": 33.63
+      "first": 33.69,
+      "last": 30.63,
+      "min": 29.89,
+      "max": 33.69
     },
     "slopeMbPerMinute": 0,
     "samples": [
       {
         "minute": 0,
-        "heapMb": 33.63,
+        "heapMb": 33.69,
         "dom": {
           "documents": 1,
           "nodes": 6413,
@@ -200,17 +200,8 @@
         }
       },
       {
-        "minute": 1,
-        "heapMb": 29.79,
-        "dom": {
-          "documents": 1,
-          "nodes": 7443,
-          "jsEventListeners": 350
-        }
-      },
-      {
-        "minute": 2.01,
-        "heapMb": 29.92,
+        "minute": 1.01,
+        "heapMb": 29.89,
         "dom": {
           "documents": 1,
           "nodes": 6614,
@@ -218,134 +209,8 @@
         }
       },
       {
-        "minute": 3,
-        "heapMb": 30,
-        "dom": {
-          "documents": 1,
-          "nodes": 7429,
-          "jsEventListeners": 347
-        }
-      },
-      {
-        "minute": 4,
-        "heapMb": 30.09,
-        "dom": {
-          "documents": 1,
-          "nodes": 6614,
-          "jsEventListeners": 349
-        }
-      },
-      {
-        "minute": 5,
-        "heapMb": 30.12,
-        "dom": {
-          "documents": 1,
-          "nodes": 7938,
-          "jsEventListeners": 560
-        }
-      },
-      {
-        "minute": 6.01,
-        "heapMb": 30.12,
-        "dom": {
-          "documents": 1,
-          "nodes": 7443,
-          "jsEventListeners": 350
-        }
-      },
-      {
-        "minute": 7.01,
-        "heapMb": 30.1,
-        "dom": {
-          "documents": 1,
-          "nodes": 6614,
-          "jsEventListeners": 349
-        }
-      },
-      {
-        "minute": 8,
-        "heapMb": 30.16,
-        "dom": {
-          "documents": 1,
-          "nodes": 7443,
-          "jsEventListeners": 350
-        }
-      },
-      {
-        "minute": 9.02,
-        "heapMb": 30.21,
-        "dom": {
-          "documents": 1,
-          "nodes": 6617,
-          "jsEventListeners": 349
-        }
-      },
-      {
-        "minute": 10,
-        "heapMb": 30.37,
-        "dom": {
-          "documents": 1,
-          "nodes": 7938,
-          "jsEventListeners": 560
-        }
-      },
-      {
-        "minute": 11.01,
-        "heapMb": 30.37,
-        "dom": {
-          "documents": 1,
-          "nodes": 7429,
-          "jsEventListeners": 347
-        }
-      },
-      {
-        "minute": 12.01,
-        "heapMb": 30.38,
-        "dom": {
-          "documents": 1,
-          "nodes": 7954,
-          "jsEventListeners": 563
-        }
-      },
-      {
-        "minute": 13.01,
-        "heapMb": 30.39,
-        "dom": {
-          "documents": 1,
-          "nodes": 6598,
-          "jsEventListeners": 346
-        }
-      },
-      {
-        "minute": 14,
-        "heapMb": 30.4,
-        "dom": {
-          "documents": 1,
-          "nodes": 7427,
-          "jsEventListeners": 347
-        }
-      },
-      {
-        "minute": 15.01,
-        "heapMb": 30.38,
-        "dom": {
-          "documents": 1,
-          "nodes": 6614,
-          "jsEventListeners": 349
-        }
-      },
-      {
-        "minute": 16.01,
-        "heapMb": 30.38,
-        "dom": {
-          "documents": 1,
-          "nodes": 7954,
-          "jsEventListeners": 563
-        }
-      },
-      {
-        "minute": 17.01,
-        "heapMb": 30.39,
+        "minute": 2,
+        "heapMb": 29.97,
         "dom": {
           "documents": 1,
           "nodes": 6582,
@@ -353,8 +218,44 @@
         }
       },
       {
-        "minute": 18.01,
-        "heapMb": 30.4,
+        "minute": 3,
+        "heapMb": 30.03,
+        "dom": {
+          "documents": 1,
+          "nodes": 7443,
+          "jsEventListeners": 350
+        }
+      },
+      {
+        "minute": 4,
+        "heapMb": 30.13,
+        "dom": {
+          "documents": 1,
+          "nodes": 7954,
+          "jsEventListeners": 563
+        }
+      },
+      {
+        "minute": 5,
+        "heapMb": 30.18,
+        "dom": {
+          "documents": 1,
+          "nodes": 6614,
+          "jsEventListeners": 349
+        }
+      },
+      {
+        "minute": 6,
+        "heapMb": 30.17,
+        "dom": {
+          "documents": 1,
+          "nodes": 7443,
+          "jsEventListeners": 350
+        }
+      },
+      {
+        "minute": 7,
+        "heapMb": 30.2,
         "dom": {
           "documents": 1,
           "nodes": 7938,
@@ -362,8 +263,107 @@
         }
       },
       {
-        "minute": 19,
+        "minute": 8.01,
+        "heapMb": 30.2,
+        "dom": {
+          "documents": 1,
+          "nodes": 7443,
+          "jsEventListeners": 350
+        }
+      },
+      {
+        "minute": 9.01,
+        "heapMb": 30.25,
+        "dom": {
+          "documents": 1,
+          "nodes": 7938,
+          "jsEventListeners": 560
+        }
+      },
+      {
+        "minute": 10,
         "heapMb": 30.41,
+        "dom": {
+          "documents": 1,
+          "nodes": 7954,
+          "jsEventListeners": 563
+        }
+      },
+      {
+        "minute": 11.01,
+        "heapMb": 30.44,
+        "dom": {
+          "documents": 1,
+          "nodes": 6598,
+          "jsEventListeners": 346
+        }
+      },
+      {
+        "minute": 12.01,
+        "heapMb": 30.44,
+        "dom": {
+          "documents": 1,
+          "nodes": 6614,
+          "jsEventListeners": 349
+        }
+      },
+      {
+        "minute": 13,
+        "heapMb": 30.44,
+        "dom": {
+          "documents": 1,
+          "nodes": 7443,
+          "jsEventListeners": 350
+        }
+      },
+      {
+        "minute": 14.01,
+        "heapMb": 30.44,
+        "dom": {
+          "documents": 1,
+          "nodes": 6614,
+          "jsEventListeners": 349
+        }
+      },
+      {
+        "minute": 15.01,
+        "heapMb": 30.42,
+        "dom": {
+          "documents": 1,
+          "nodes": 7954,
+          "jsEventListeners": 563
+        }
+      },
+      {
+        "minute": 16.01,
+        "heapMb": 30.41,
+        "dom": {
+          "documents": 1,
+          "nodes": 7443,
+          "jsEventListeners": 350
+        }
+      },
+      {
+        "minute": 17,
+        "heapMb": 30.42,
+        "dom": {
+          "documents": 1,
+          "nodes": 7427,
+          "jsEventListeners": 347
+        }
+      },
+      {
+        "minute": 18,
+        "heapMb": 30.45,
+        "dom": {
+          "documents": 1,
+          "nodes": 6614,
+          "jsEventListeners": 349
+        }
+      },
+      {
+        "minute": 19.01,
+        "heapMb": 30.55,
         "dom": {
           "documents": 1,
           "nodes": 6614,
@@ -372,61 +372,7 @@
       },
       {
         "minute": 20,
-        "heapMb": 30.52,
-        "dom": {
-          "documents": 1,
-          "nodes": 7954,
-          "jsEventListeners": 563
-        }
-      },
-      {
-        "minute": 21,
-        "heapMb": 30.55,
-        "dom": {
-          "documents": 1,
-          "nodes": 7427,
-          "jsEventListeners": 347
-        }
-      },
-      {
-        "minute": 22,
-        "heapMb": 30.54,
-        "dom": {
-          "documents": 1,
-          "nodes": 6614,
-          "jsEventListeners": 349
-        }
-      },
-      {
-        "minute": 23.01,
-        "heapMb": 30.53,
-        "dom": {
-          "documents": 1,
-          "nodes": 7954,
-          "jsEventListeners": 563
-        }
-      },
-      {
-        "minute": 24.01,
-        "heapMb": 30.55,
-        "dom": {
-          "documents": 1,
-          "nodes": 7427,
-          "jsEventListeners": 347
-        }
-      },
-      {
-        "minute": 25,
-        "heapMb": 30.59,
-        "dom": {
-          "documents": 1,
-          "nodes": 7938,
-          "jsEventListeners": 560
-        }
-      },
-      {
-        "minute": 26.01,
-        "heapMb": 30.56,
+        "heapMb": 30.61,
         "dom": {
           "documents": 1,
           "nodes": 7443,
@@ -434,8 +380,17 @@
         }
       },
       {
-        "minute": 27.01,
-        "heapMb": 30.58,
+        "minute": 21.01,
+        "heapMb": 30.59,
+        "dom": {
+          "documents": 1,
+          "nodes": 7443,
+          "jsEventListeners": 350
+        }
+      },
+      {
+        "minute": 22,
+        "heapMb": 30.59,
         "dom": {
           "documents": 1,
           "nodes": 6582,
@@ -443,8 +398,17 @@
         }
       },
       {
-        "minute": 28.01,
-        "heapMb": 30.57,
+        "minute": 23.01,
+        "heapMb": 30.61,
+        "dom": {
+          "documents": 1,
+          "nodes": 6614,
+          "jsEventListeners": 349
+        }
+      },
+      {
+        "minute": 24.01,
+        "heapMb": 30.64,
         "dom": {
           "documents": 1,
           "nodes": 7938,
@@ -452,8 +416,8 @@
         }
       },
       {
-        "minute": 29.01,
-        "heapMb": 30.55,
+        "minute": 25.01,
+        "heapMb": 30.63,
         "dom": {
           "documents": 1,
           "nodes": 7443,
@@ -461,12 +425,48 @@
         }
       },
       {
-        "minute": 30,
-        "heapMb": 30.57,
+        "minute": 26.01,
+        "heapMb": 30.63,
         "dom": {
           "documents": 1,
-          "nodes": 7954,
-          "jsEventListeners": 563
+          "nodes": 7427,
+          "jsEventListeners": 347
+        }
+      },
+      {
+        "minute": 27.01,
+        "heapMb": 30.62,
+        "dom": {
+          "documents": 1,
+          "nodes": 6614,
+          "jsEventListeners": 349
+        }
+      },
+      {
+        "minute": 28,
+        "heapMb": 30.63,
+        "dom": {
+          "documents": 1,
+          "nodes": 7427,
+          "jsEventListeners": 347
+        }
+      },
+      {
+        "minute": 29.01,
+        "heapMb": 30.63,
+        "dom": {
+          "documents": 1,
+          "nodes": 7443,
+          "jsEventListeners": 350
+        }
+      },
+      {
+        "minute": 30.01,
+        "heapMb": 30.63,
+        "dom": {
+          "documents": 1,
+          "nodes": 6603,
+          "jsEventListeners": 346
         }
       }
     ],
