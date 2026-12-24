@@ -296,7 +296,8 @@ test('speech is bound only when the learner turned pronunciation on', () => {
   const quiet = world({ prefs: {} });
   quiet.render('1');
   assert.equal(quiet.calls.binds.length, 0, 'a learner who never enabled speech pays nothing per open');
-  assert.match(html(quiet.container), /data-speak="word"/, 'the control is still on the page');
+  // T-08: a control that cannot be used is not drawn at all while pronunciation is off.
+  assert.doesNotMatch(html(quiet.container), /data-speak="word"/, 'no speak control is drawn while pronunciation is off');
 
   const loud = world({ prefs: { speech: true } });
   loud.render('1');

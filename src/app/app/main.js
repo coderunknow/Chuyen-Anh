@@ -1220,6 +1220,14 @@ export async function createApp(root) {
 if (typeof document !== 'undefined') {
   const root = document.getElementById('app');
   if (root) {
+    // The sticky settings search sits under the sticky topbar. Its offset is the topbar's measured
+    // height, so a wrapped topbar on a narrow screen still leaves the search reachable.
+    const syncTopbarOffset = () => {
+      const bar = document.querySelector('.topbar');
+      if (bar) document.documentElement.style.setProperty('--topbar-offset', `${bar.offsetHeight}px`);
+    };
+    window.addEventListener('resize', syncTopbarOffset);
+    window.addEventListener('chuyen-anh:boot-ready', syncTopbarOffset);
     // A boot that fails after the vocabulary has loaded leaves the shell unwritten:
     // the learner sees the loading splash for ever and the console is the only place
     // that says why. Both outcomes are announced so the static recovery panel in the

@@ -183,7 +183,11 @@ test('flow 9: the chart offers only the series the app records, and repeats them
   const options = w.container.innerHTML.match(/<option value="([^"]+)"/g).map(m => m.match(/"([^"]+)"/)[1]);
   assert.deepEqual(options, ['words', 'days'], 'exactly the two series the activity heatmap keeps — no XP, no accuracy, nothing invented');
   assert.match(w.container.innerHTML, /<table class="chart-table">/, 'the numbers are also a table, not only bar heights');
-  assert.match(w.container.innerHTML, /<th scope="row">Tuần 6<\/th><td>7<\/td>/, 'the last week carries its own recorded count');
+  // T-08: rows are labelled by their real date range (dd/mm–dd/mm), not by ordinal week number.
+  const rows = [...w.container.innerHTML.matchAll(/<th scope="row">([^<]+)<\/th><td>(\d+)<\/td>/g)];
+  assert.ok(rows.length >= 6, 'one labelled row per week');
+  assert.match(rows[rows.length - 1][1], /^\d{2}\/\d{2}–\d{2}\/\d{2}$/, 'the last week is a date range');
+  assert.equal(rows[rows.length - 1][2], '7', 'the last week carries its own recorded count');
   assert.match(w.container.innerHTML, /role="img" aria-label="Từ đã luyện: 2, 0, 12, 1, 8, 7"/,
     'the chart is announced with the same numbers the table holds');
 });
@@ -196,7 +200,8 @@ test('flow 9: switching the series redraws both the chart and the table', () => 
   select.dispatch('change', { target: select });
   const html = w.container.innerHTML;
   assert.match(html, /<option value="days" selected>/, 'the switcher now shows the other series as selected');
-  assert.match(html, /<th scope="row">Tuần 6<\/th><td>1<\/td>/, 'week 6 had one active day, not seven words');
+  const after = [...html.matchAll(/<th scope="row">([^<]+)<\/th><td>(\d+)<\/td>/g)];
+  assert.equal(after[after.length - 1][2], '1', 'the last week had one active day, not seven words');
   assert.match(html, /aria-label="Ngày học: 1, 0, 3, 1, 2, 1"/, 'and the chart announcement follows the table');
   assert.equal(w.container.querySelector('#insights-series').value, 'days', 'the choice survives the redraw');
 });

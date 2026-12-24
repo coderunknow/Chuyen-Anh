@@ -28,6 +28,15 @@ const CHART_SERIES = Object.freeze([
 
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
+// A week's label is its first and last day ("dd/mm–dd/mm"), read from the heatmap's own date keys.
+// A row without usable keys keeps the ordinal label rather than a guessed date.
+export function weekRangeLabel(row, index) {
+  const first = row?.[0]?.key, last = row?.[row.length - 1]?.key;
+  const short = key => (/^\d{4}-\d{2}-\d{2}$/.test(key || '') ? `${key.slice(8, 10)}/${key.slice(5, 7)}` : null);
+  const a = short(first), b = short(last);
+  return a && b ? `${a}–${b}` : `Tuần ${index + 1}`;
+}
+
 function dayLabel(key, language) {
   // `key` is a YYYY-MM-DD string written by the activity module.
   const [y, m, d] = String(key).split('-').map(Number);
@@ -78,9 +87,9 @@ export function createInsightsView({ state, data, format, actions }) {
     const bars = buckets.map((bucket, index) => {
       const value = totals[index];
       const height = Math.round((value / peak) * 100);
-      return `<div class="chart-col"><div class="chart-bar" style="height:${height}%" title="${esc(`${value}`)}"></div><span class="chart-x">${esc(String(index + 1))}</span></div>`;
+      return `<div class="chart-col"><div class="chart-bar" style="height:${height}%" title="${esc(`${weekRangeLabel(bucket.cells, index)}: ${value}`)}"></div><span class="chart-x">${esc(weekRangeLabel(bucket.cells, index))}</span></div>`;
     }).join('');
-    const tableRows = buckets.map((bucket, index) => `<tr><th scope="row">${esc(`Tuần ${index + 1}`)}</th><td>${esc(String(totals[index]))}</td></tr>`).join('');
+    const tableRows = buckets.map((bucket, index) => `<tr><th scope="row">${esc(weekRangeLabel(bucket.cells, index))}</th><td>${esc(String(totals[index]))}</td></tr>`).join('');
 
     container.innerHTML = `<div class="page-header"><div>${back}
       <h1>${translateUiText('Thống kê', state.language)}</h1>

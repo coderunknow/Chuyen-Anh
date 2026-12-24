@@ -443,7 +443,7 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
    filtered list scrolls under it. The status and empty lines are live regions, so they keep
    their space even when empty — collapsing them would make the announcement jump the layout
    the moment a query starts matching. */
-.settings-search { position: sticky; top: 0; z-index: 4; padding: 10px 0 6px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.settings-search { position: sticky; top: var(--topbar-offset, 0px); z-index: 4; padding: 10px 0 6px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .settings-search-field { display: flex; gap: 8px; align-items: center; }
 /* `.btn` sets its own display, which beats the UA [hidden] rule: a hidden clear button stayed in the tab order. */
 .settings-search-field > [hidden] { display: none; }
@@ -18923,7 +18923,7 @@ export function createSearchView({ live, data, actions }) {
         }
         return `<span class="vocab-meaning" title="${escapeHtml(item.entry.meaning)}">${hi(item.entry.meaning)}</span>`;
       };
-      results.innerHTML = matches.length ? `<p class="results-meta" role="status" aria-live="polite">${formatCount(matches.length)} kết quả · trang ${page}/${pages}${scopeNote}</p>${tolerantNote}<div class="vocab-list${showGloss ? '' : ' vocab-list--no-gloss'}">${visible.map(item => `<div class="vocab-row${item.archived ? ' vocab-row--archived' : ''}"><span class="vocab-word"><button type="button" class="vocab-open" data-open-word="${escapeHtml(item.entry.id)}">${hi(item.entry.word)}</button></span>${live.prefs?.speech ? `<button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(item.entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${item.entry.word}` : `Nghe phát âm: ${item.entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>` : ''}<span class="card-cefr">${entryCefrBadgesHtml(item.entry)}</span><span class="vocab-pos">${escapeHtml(item.entry.pos)}</span>${glossCell(item)}${item.archived ? `<span class="state-pill state-archived" title="Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.">Lưu trữ</span>` : `<span class="state-pill state-${escapeHtml(item.state)}">${escapeHtml(stateLabel(item.state))}</span><button class="fav ${item.favorite ? 'active' : ''}" data-fav="${escapeHtml(item.entry.id)}" aria-pressed="${item.favorite ? 'true' : 'false'}"><span aria-hidden="true">${item.favorite ? '★' : '☆'}</span><span class="visually-hidden">${escapeHtml(`${translateUiText(item.favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language)}: ${item.entry.word}`)}</span></button>`}</div>`).join('')}</div>${pages > 1 ? `<div class="pagination" role="group" aria-label="Trang kết quả">${Array.from({ length: pages }, (_, i) => `<button class="btn small ${i + 1 === page ? 'primary' : ''}" data-page="${i + 1}" aria-label="Trang ${i + 1}" ${i + 1 === page ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')}</div>` : ''}` : '<div class="empty" role="status"><strong>Không tìm thấy</strong>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</div>';
+      results.innerHTML = matches.length ? `<p class="results-meta" role="status" aria-live="polite">${formatCount(matches.length)} kết quả · trang ${page}/${pages}${scopeNote}</p>${tolerantNote}<div class="vocab-list${showGloss ? '' : ' vocab-list--no-gloss'}">${visible.map(item => `<div class="vocab-row${item.archived ? ' vocab-row--archived' : ''}"><span class="vocab-word"><button type="button" class="vocab-open" data-open-word="${escapeHtml(item.entry.id)}">${hi(item.entry.word)}</button>${live.prefs?.speech ? `<button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(item.entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${item.entry.word}` : `Nghe phát âm: ${item.entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>` : ''}</span><span class="card-cefr">${entryCefrBadgesHtml(item.entry)}</span><span class="vocab-pos">${escapeHtml(item.entry.pos)}</span>${glossCell(item)}${item.archived ? `<span class="state-pill state-archived" title="Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.">Lưu trữ</span>` : `<span class="state-pill state-${escapeHtml(item.state)}">${escapeHtml(stateLabel(item.state))}</span><button class="fav ${item.favorite ? 'active' : ''}" data-fav="${escapeHtml(item.entry.id)}" aria-pressed="${item.favorite ? 'true' : 'false'}"><span aria-hidden="true">${item.favorite ? '★' : '☆'}</span><span class="visually-hidden">${escapeHtml(`${translateUiText(item.favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language)}: ${item.entry.word}`)}</span></button>`}</div>`).join('')}</div>${pages > 1 ? `<div class="pagination" role="group" aria-label="Trang kết quả">${Array.from({ length: pages }, (_, i) => `<button class="btn small ${i + 1 === page ? 'primary' : ''}" data-page="${i + 1}" aria-label="Trang ${i + 1}" ${i + 1 === page ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')}</div>` : ''}` : '<div class="empty" role="status"><strong>Không tìm thấy</strong>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</div>';
       
       
       if (live.prefs?.speech) actions.bindSpeech?.(results, button => ({ word: button.dataset.speakText }));
@@ -19061,7 +19061,7 @@ export function createWordDetailView({ live, data, actions }) {
       <h1 id="word-detail-title">${escapeHtml(entry.word)}</h1>
       <p class="word-detail-meta"><span class="vocab-pos">${escapeHtml(entry.pos)}</span><span class="card-cefr">${entryCefrBadgesHtml(entry, null, live.language)}</span>${archived ? `<span class="state-pill state-archived">${translateUiText('Lưu trữ', live.language)}</span>` : `<span class="state-pill state-${escapeHtml(state)}">${escapeHtml(stateLabel(state))}</span>`}${tags.length ? `<span class="word-tags">${tags.map(tag => `<span class="word-tag">${escapeHtml(tag)}</span>`).join('')}</span>` : ''}</p>
       <div class="word-detail-actions">
-        <button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${entry.word}` : `Nghe phát âm: ${entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>
+        ${live.prefs?.speech ? `<button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${entry.word}` : `Nghe phát âm: ${entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>` : ''}
         <button type="button" class="fav ${favorite ? 'active' : ''}" data-fav="${escapeHtml(entry.id)}" aria-pressed="${favorite ? 'true' : 'false'}"><span aria-hidden="true">${favorite ? '★' : '☆'}</span><span class="visually-hidden">${escapeHtml(`${translateUiText(favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language)}: ${entry.word}`)}</span></button>
       </div></div></div>
       <div class="word-detail">
@@ -19297,6 +19297,15 @@ const CHART_SERIES = Object.freeze([
 
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
+
+
+export function weekRangeLabel(row, index) {
+  const first = row?.[0]?.key, last = row?.[row.length - 1]?.key;
+  const short = key => (/^\d{4}-\d{2}-\d{2}$/.test(key || '') ? `${key.slice(8, 10)}/${key.slice(5, 7)}` : null);
+  const a = short(first), b = short(last);
+  return a && b ? `${a}–${b}` : `Tuần ${index + 1}`;
+}
+
 function dayLabel(key, language) {
   
   const [y, m, d] = String(key).split('-').map(Number);
@@ -19347,9 +19356,9 @@ export function createInsightsView({ state, data, format, actions }) {
     const bars = buckets.map((bucket, index) => {
       const value = totals[index];
       const height = Math.round((value / peak) * 100);
-      return `<div class="chart-col"><div class="chart-bar" style="height:${height}%" title="${esc(`${value}`)}"></div><span class="chart-x">${esc(String(index + 1))}</span></div>`;
+      return `<div class="chart-col"><div class="chart-bar" style="height:${height}%" title="${esc(`${weekRangeLabel(bucket.cells, index)}: ${value}`)}"></div><span class="chart-x">${esc(weekRangeLabel(bucket.cells, index))}</span></div>`;
     }).join('');
-    const tableRows = buckets.map((bucket, index) => `<tr><th scope="row">${esc(`Tuần ${index + 1}`)}</th><td>${esc(String(totals[index]))}</td></tr>`).join('');
+    const tableRows = buckets.map((bucket, index) => `<tr><th scope="row">${esc(weekRangeLabel(bucket.cells, index))}</th><td>${esc(String(totals[index]))}</td></tr>`).join('');
 
     container.innerHTML = `<div class="page-header"><div>${back}
       <h1>${translateUiText('Thống kê', state.language)}</h1>
@@ -22488,6 +22497,14 @@ export async function createApp(root) {
 if (typeof document !== 'undefined') {
   const root = document.getElementById('app');
   if (root) {
+    
+    
+    const syncTopbarOffset = () => {
+      const bar = document.querySelector('.topbar');
+      if (bar) document.documentElement.style.setProperty('--topbar-offset', `${bar.offsetHeight}px`);
+    };
+    window.addEventListener('resize', syncTopbarOffset);
+    window.addEventListener('chuyen-anh:boot-ready', syncTopbarOffset);
     
     
     

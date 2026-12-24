@@ -110,7 +110,7 @@ export function createWordDetailView({ live, data, actions }) {
       <h1 id="word-detail-title">${escapeHtml(entry.word)}</h1>
       <p class="word-detail-meta"><span class="vocab-pos">${escapeHtml(entry.pos)}</span><span class="card-cefr">${entryCefrBadgesHtml(entry, null, live.language)}</span>${archived ? `<span class="state-pill state-archived">${translateUiText('Lưu trữ', live.language)}</span>` : `<span class="state-pill state-${escapeHtml(state)}">${escapeHtml(stateLabel(state))}</span>`}${tags.length ? `<span class="word-tags">${tags.map(tag => `<span class="word-tag">${escapeHtml(tag)}</span>`).join('')}</span>` : ''}</p>
       <div class="word-detail-actions">
-        <button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${entry.word}` : `Nghe phát âm: ${entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>
+        ${live.prefs?.speech ? `<button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${entry.word}` : `Nghe phát âm: ${entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>` : ''}
         <button type="button" class="fav ${favorite ? 'active' : ''}" data-fav="${escapeHtml(entry.id)}" aria-pressed="${favorite ? 'true' : 'false'}"><span aria-hidden="true">${favorite ? '★' : '☆'}</span><span class="visually-hidden">${escapeHtml(`${translateUiText(favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language)}: ${entry.word}`)}</span></button>
       </div></div></div>
       <div class="word-detail">

@@ -434,7 +434,7 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
    filtered list scrolls under it. The status and empty lines are live regions, so they keep
    their space even when empty — collapsing them would make the announcement jump the layout
    the moment a query starts matching. */
-.settings-search { position: sticky; top: 0; z-index: 4; padding: 10px 0 6px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.settings-search { position: sticky; top: var(--topbar-offset, 0px); z-index: 4; padding: 10px 0 6px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .settings-search-field { display: flex; gap: 8px; align-items: center; }
 /* `.btn` sets its own display, which beats the UA [hidden] rule: a hidden clear button stayed in the tab order. */
 .settings-search-field > [hidden] { display: none; }
