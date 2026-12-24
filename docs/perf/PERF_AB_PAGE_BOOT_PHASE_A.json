@@ -7,57 +7,57 @@
   "method": "one measurement per child process (cold V8 each time), builds alternated sample by sample from a seeded coin; each sample extracts the three data blocks, parses them, then boots the app over the vocabulary block",
   "stages": {
     "extractMs": {
-      "before": 15.57,
-      "after": 15.52
+      "before": 15.38,
+      "after": 12.61
     },
     "parseMs": {
-      "before": 37.6,
-      "after": 37.34
+      "before": 48.24,
+      "after": 48.04
     },
     "bootMs": {
-      "before": 75.93,
-      "after": 76.27
+      "before": 86.09,
+      "after": 86.49
     }
   },
   "payload": {
     "beforeVocabBytes": 3253654,
     "afterVocabBytes": 3253654,
-    "beforePageBytes": 14090081,
-    "afterPageBytes": 14090081,
+    "beforePageBytes": 14198898,
+    "afterPageBytes": 14200111,
     "vocabBytesRemoved": 0,
-    "pageBytesRemoved": 0,
+    "pageBytesRemoved": -1213,
     "deckBefore": 6841,
     "deckAfter": 6841
   },
   "before": {
     "n": 31,
-    "medianMs": 128.84,
-    "meanMs": 128.93,
-    "sdMs": 1.71,
-    "p95Ms": 131.67,
-    "minMs": 124.94,
-    "maxMs": 131.9,
+    "medianMs": 150.02,
+    "meanMs": 149.81,
+    "sdMs": 1.76,
+    "p95Ms": 152.73,
+    "minMs": 146.58,
+    "maxMs": 153.87,
     "ci95Ms": [
-      128.09,
-      129.6
+      149.24,
+      150.79
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 129.08,
-    "meanMs": 129.05,
-    "sdMs": 1.56,
-    "p95Ms": 131.71,
-    "minMs": 125.84,
-    "maxMs": 133.16,
+    "medianMs": 147.59,
+    "meanMs": 147.3,
+    "sdMs": 2.2,
+    "p95Ms": 151.97,
+    "minMs": 143.12,
+    "maxMs": 152.33,
     "ci95Ms": [
-      128.39,
-      129.76
+      146.62,
+      148.56
     ]
   },
-  "medianShiftPct": 0.19,
-  "distinguishableFromNoise": false,
-  "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
+  "medianShiftPct": -1.62,
+  "distinguishableFromNoise": true,
+  "reading": "the two 95% intervals do not overlap; the decrease is measurable at this sample size",
   "scope": "the whole page a learner downloads: data-block extraction, JSON.parse of all three blocks, and boot over the vocabulary block; no browser, no network, no layout",
   "note": "perf_ab_node_parse.mjs measures only the inline app module and is blind to the data blocks; read this harness for payload or boot changes.",
   "failures": []

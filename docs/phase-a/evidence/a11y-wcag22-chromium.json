@@ -306,6 +306,12 @@
     {
       "label": "settings speech on classic/light",
       "kind": "control-border",
+      "target": "#settings-search",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "control-border",
       "target": "#language-setting",
       "ratio": 4.59
     },
@@ -390,7 +396,19 @@
     {
       "label": "settings speech on classic/light",
       "kind": "toggle-track",
+      "target": "#levels-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "toggle-track",
       "target": "#badges-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings speech on classic/light",
+      "kind": "toggle-track",
+      "target": "#streaks-setting",
       "ratio": 7.47
     },
     {
@@ -409,6 +427,12 @@
       "label": "settings speech on classic/light",
       "kind": "toggle-track",
       "target": "#telemetry-setting",
+      "ratio": 4.59
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "control-border",
+      "target": "#settings-search",
       "ratio": 4.59
     },
     {
@@ -492,7 +516,19 @@
     {
       "label": "settings classic/light",
       "kind": "toggle-track",
+      "target": "#levels-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "toggle-track",
       "target": "#badges-setting",
+      "ratio": 7.47
+    },
+    {
+      "label": "settings classic/light",
+      "kind": "toggle-track",
+      "target": "#streaks-setting",
       "ratio": 7.47
     },
     {
@@ -552,6 +588,12 @@
     {
       "label": "settings speech on classic/dark",
       "kind": "control-border",
+      "target": "#settings-search",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "control-border",
       "target": "#language-setting",
       "ratio": 5.24
     },
@@ -636,7 +678,19 @@
     {
       "label": "settings speech on classic/dark",
       "kind": "toggle-track",
+      "target": "#levels-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "toggle-track",
       "target": "#badges-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings speech on classic/dark",
+      "kind": "toggle-track",
+      "target": "#streaks-setting",
       "ratio": 7.41
     },
     {
@@ -655,6 +709,12 @@
       "label": "settings speech on classic/dark",
       "kind": "toggle-track",
       "target": "#telemetry-setting",
+      "ratio": 5.24
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "control-border",
+      "target": "#settings-search",
       "ratio": 5.24
     },
     {
@@ -738,7 +798,19 @@
     {
       "label": "settings classic/dark",
       "kind": "toggle-track",
+      "target": "#levels-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "toggle-track",
       "target": "#badges-setting",
+      "ratio": 7.41
+    },
+    {
+      "label": "settings classic/dark",
+      "kind": "toggle-track",
+      "target": "#streaks-setting",
       "ratio": 7.41
     },
     {
@@ -798,6 +870,12 @@
     {
       "label": "settings speech on modern/light",
       "kind": "control-border",
+      "target": "#settings-search",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "control-border",
       "target": "#language-setting",
       "ratio": 4.98
     },
@@ -882,7 +960,19 @@
     {
       "label": "settings speech on modern/light",
       "kind": "toggle-track",
+      "target": "#levels-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "toggle-track",
       "target": "#badges-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings speech on modern/light",
+      "kind": "toggle-track",
+      "target": "#streaks-setting",
       "ratio": 5.45
     },
     {
@@ -901,6 +991,12 @@
       "label": "settings speech on modern/light",
       "kind": "toggle-track",
       "target": "#telemetry-setting",
+      "ratio": 4.98
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "control-border",
+      "target": "#settings-search",
       "ratio": 4.98
     },
     {
@@ -984,7 +1080,19 @@
     {
       "label": "settings modern/light",
       "kind": "toggle-track",
+      "target": "#levels-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "toggle-track",
       "target": "#badges-setting",
+      "ratio": 5.45
+    },
+    {
+      "label": "settings modern/light",
+      "kind": "toggle-track",
+      "target": "#streaks-setting",
       "ratio": 5.45
     },
     {
@@ -1044,6 +1152,12 @@
     {
       "label": "settings speech on modern/dark",
       "kind": "control-border",
+      "target": "#settings-search",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "control-border",
       "target": "#language-setting",
       "ratio": 4.94
     },
@@ -1128,7 +1242,19 @@
     {
       "label": "settings speech on modern/dark",
       "kind": "toggle-track",
+      "target": "#levels-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "toggle-track",
       "target": "#badges-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings speech on modern/dark",
+      "kind": "toggle-track",
+      "target": "#streaks-setting",
       "ratio": 7.84
     },
     {
@@ -1147,6 +1273,12 @@
       "label": "settings speech on modern/dark",
       "kind": "toggle-track",
       "target": "#telemetry-setting",
+      "ratio": 4.94
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "control-border",
+      "target": "#settings-search",
       "ratio": 4.94
     },
     {
@@ -1230,7 +1362,19 @@
     {
       "label": "settings modern/dark",
       "kind": "toggle-track",
+      "target": "#levels-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "toggle-track",
       "target": "#badges-setting",
+      "ratio": 7.84
+    },
+    {
+      "label": "settings modern/dark",
+      "kind": "toggle-track",
+      "target": "#streaks-setting",
       "ratio": 7.84
     },
     {
@@ -1314,21 +1458,21 @@
     {
       "view": "exams",
       "viewport": 320,
-      "viewportHeight": 6581,
+      "viewportHeight": 7013,
       "scroll": 320,
       "client": 320
     },
     {
       "view": "settings",
       "viewport": 320,
-      "viewportHeight": 10671,
+      "viewportHeight": 10999,
       "scroll": 320,
       "client": 320
     },
     {
       "view": "search + speaker button",
       "viewport": 320,
-      "viewportHeight": 10719,
+      "viewportHeight": 11047,
       "speakerButtons": 6,
       "rawMinWidth": 34,
       "rawMinHeight": 34,
@@ -1376,6 +1520,7 @@
         "rgba(0, 0, 0, 0)",
         "rgba(0, 0, 0, 0)",
         "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
         "rgb(245, 247, 251)",
         "rgb(245, 247, 251)"
       ],
@@ -1416,6 +1561,7 @@
       "stackRaw": [
         "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
         "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
         "rgb(255, 255, 255)",
         "rgb(255, 255, 255)"
       ],
@@ -1455,6 +1601,7 @@
       ],
       "stackRaw": [
         "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
         "rgba(0, 0, 0, 0)",
         "rgb(255, 255, 255)",
         "rgb(255, 255, 255)"
@@ -1502,6 +1649,7 @@
         "rgba(0, 0, 0, 0)",
         "rgba(0, 0, 0, 0)",
         "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
         "rgb(245, 247, 251)",
         "rgb(245, 247, 251)"
       ],
@@ -1542,6 +1690,7 @@
       "stackRaw": [
         "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
         "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)",
         "rgb(255, 255, 255)",
         "rgb(255, 255, 255)"
       ],
@@ -1581,6 +1730,7 @@
       ],
       "stackRaw": [
         "color(srgb 0.419608 0.247059 0.941176 / 0.24)",
+        "rgba(0, 0, 0, 0)",
         "rgba(0, 0, 0, 0)",
         "rgb(255, 255, 255)",
         "rgb(255, 255, 255)"
@@ -2654,8 +2804,8 @@
     },
     {
       "label": "exam catalogue classic/light",
-      "undecidedByAxe": 36,
-      "measured": 36,
+      "undecidedByAxe": 37,
+      "measured": 37,
       "failing": 0,
       "rows": [
         {
@@ -2830,6 +2980,25 @@
           "unmeasured": null
         },
         {
+          "target": "#exam-mock-open",
+          "min": 6.95,
+          "need": 4.5,
+          "text": "Mở trang lắp đề",
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "alpha": 1,
+          "bg": [
+            61,
+            69,
+            214
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
           "target": "#exam-results-count",
           "min": 6.38,
           "need": 4.5,
@@ -2945,7 +3114,7 @@
         },
         {
           "target": "button[data-exam-open=\"2026/dong-nai/so\"]",
-          "min": 6.99,
+          "min": 6.95,
           "need": 4.5,
           "text": "Mở bản chép",
           "fg": [
@@ -2955,9 +3124,9 @@
           ],
           "alpha": 1,
           "bg": [
-            60,
+            61,
             69,
-            213
+            214
           ],
           "pass": true,
           "unmeasured": null
@@ -2983,7 +3152,7 @@
         },
         {
           "target": "button[data-exam-open=\"2026/ha-tinh/so\"]",
-          "min": 6.99,
+          "min": 6.95,
           "need": 4.5,
           "text": "Mở bản chép",
           "fg": [
@@ -2993,9 +3162,9 @@
           ],
           "alpha": 1,
           "bg": [
-            60,
+            61,
             69,
-            213
+            214
           ],
           "pass": true,
           "unmeasured": null
@@ -3021,7 +3190,7 @@
         },
         {
           "target": "button[data-exam-open=\"2026/khanh-hoa/so\"]",
-          "min": 6.95,
+          "min": 6.99,
           "need": 4.5,
           "text": "Mở bản chép",
           "fg": [
@@ -3031,9 +3200,9 @@
           ],
           "alpha": 1,
           "bg": [
-            61,
+            60,
             69,
-            214
+            213
           ],
           "pass": true,
           "unmeasured": null
@@ -3154,7 +3323,7 @@
         },
         {
           "target": "button[data-exam-open=\"2026/quang-tri/so\"]",
-          "min": 6.99,
+          "min": 6.95,
           "need": 4.5,
           "text": "Mở bản chép",
           "fg": [
@@ -3164,9 +3333,9 @@
           ],
           "alpha": 1,
           "bg": [
-            60,
+            61,
             69,
-            213
+            214
           ],
           "pass": true,
           "unmeasured": null
@@ -3230,7 +3399,7 @@
         },
         {
           "target": "button[data-exam-open=\"2026/vinh-long/so\"]",
-          "min": 6.95,
+          "min": 6.99,
           "need": 4.5,
           "text": "Mở bản chép",
           "fg": [
@@ -3240,9 +3409,9 @@
           ],
           "alpha": 1,
           "bg": [
-            61,
+            60,
             69,
-            214
+            213
           ],
           "pass": true,
           "unmeasured": null
@@ -3818,8 +3987,8 @@
     },
     {
       "label": "settings speech on classic/light",
-      "undecidedByAxe": 11,
-      "measured": 11,
+      "undecidedByAxe": 10,
+      "measured": 10,
       "failing": 0,
       "rows": [
         {
@@ -3880,25 +4049,6 @@
           "unmeasured": null
         },
         {
-          "target": ".top-stat:nth-child(1) > span",
-          "min": 6.67,
-          "need": 4.5,
-          "text": "0 đến hạn",
-          "fg": [
-            77,
-            91,
-            117
-          ],
-          "alpha": 1,
-          "bg": [
-            251,
-            252,
-            254
-          ],
-          "pass": true,
-          "unmeasured": null
-        },
-        {
           "target": ".active > span:nth-child(2)",
           "min": 7.01,
           "need": 4.5,
@@ -3938,7 +4088,7 @@
         },
         {
           "target": ".page-header > div > p",
-          "min": 6.17,
+          "min": 6.18,
           "need": 4.5,
           "text": "Tiến độ được lưu trong bộ nhớ của trình ",
           "fg": [
@@ -3948,7 +4098,7 @@
           ],
           "alpha": 1,
           "bg": [
-            241,
+            242,
             243,
             250
           ],
@@ -3995,7 +4145,7 @@
         },
         {
           "target": ".about-logo",
-          "min": 6.85,
+          "min": 6.83,
           "need": 3,
           "text": "CA",
           "fg": [
@@ -4005,7 +4155,7 @@
           ],
           "alpha": 1,
           "bg": [
-            65,
+            66,
             69,
             216
           ],
@@ -4035,8 +4185,8 @@
     },
     {
       "label": "settings classic/light",
-      "undecidedByAxe": 11,
-      "measured": 11,
+      "undecidedByAxe": 10,
+      "measured": 10,
       "failing": 0,
       "rows": [
         {
@@ -4097,25 +4247,6 @@
           "unmeasured": null
         },
         {
-          "target": ".top-stat:nth-child(1) > span",
-          "min": 6.73,
-          "need": 4.5,
-          "text": "0 đến hạn",
-          "fg": [
-            77,
-            91,
-            117
-          ],
-          "alpha": 1,
-          "bg": [
-            253,
-            253,
-            253
-          ],
-          "pass": true,
-          "unmeasured": null
-        },
-        {
           "target": ".active > span:nth-child(2)",
           "min": 7.01,
           "need": 4.5,
@@ -4155,7 +4286,7 @@
         },
         {
           "target": ".page-header > div > p",
-          "min": 6.17,
+          "min": 6.18,
           "need": 4.5,
           "text": "Tiến độ được lưu trong bộ nhớ của trình ",
           "fg": [
@@ -4165,7 +4296,7 @@
           ],
           "alpha": 1,
           "bg": [
-            241,
+            242,
             243,
             250
           ],
@@ -4212,7 +4343,7 @@
         },
         {
           "target": ".about-logo",
-          "min": 6.85,
+          "min": 6.83,
           "need": 3,
           "text": "CA",
           "fg": [
@@ -4222,7 +4353,7 @@
           ],
           "alpha": 1,
           "bg": [
-            65,
+            66,
             69,
             216
           ],
@@ -5294,8 +5425,8 @@
     },
     {
       "label": "exam catalogue classic/dark",
-      "undecidedByAxe": 36,
-      "measured": 36,
+      "undecidedByAxe": 37,
+      "measured": 37,
       "failing": 0,
       "rows": [
         {
@@ -5452,7 +5583,7 @@
         },
         {
           "target": ".page-header > div > p",
-          "min": 8.98,
+          "min": 9.03,
           "need": 4.5,
           "text": "Tra cứu 106 bản chép theo năm, địa phươn",
           "fg": [
@@ -5463,8 +5594,27 @@
           "alpha": 1,
           "bg": [
             14,
-            20,
+            19,
             35
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "#exam-mock-open",
+          "min": 8.07,
+          "need": 4.5,
+          "text": "Mở trang lắp đề",
+          "fg": [
+            10,
+            18,
+            32
+          ],
+          "alpha": 1,
+          "bg": [
+            153,
+            163,
+            255
           ],
           "pass": true,
           "unmeasured": null
@@ -6458,8 +6608,8 @@
     },
     {
       "label": "settings speech on classic/dark",
-      "undecidedByAxe": 11,
-      "measured": 11,
+      "undecidedByAxe": 10,
+      "measured": 10,
       "failing": 0,
       "rows": [
         {
@@ -6515,25 +6665,6 @@
             21,
             31,
             49
-          ],
-          "pass": true,
-          "unmeasured": null
-        },
-        {
-          "target": ".top-stat:nth-child(1) > span",
-          "min": 7.96,
-          "need": 4.5,
-          "text": "0 đến hạn",
-          "fg": [
-            169,
-            182,
-            205
-          ],
-          "alpha": 1,
-          "bg": [
-            23,
-            32,
-            50
           ],
           "pass": true,
           "unmeasured": null
@@ -6675,8 +6806,8 @@
     },
     {
       "label": "settings classic/dark",
-      "undecidedByAxe": 11,
-      "measured": 11,
+      "undecidedByAxe": 10,
+      "measured": 10,
       "failing": 0,
       "rows": [
         {
@@ -6731,25 +6862,6 @@
           "bg": [
             21,
             31,
-            49
-          ],
-          "pass": true,
-          "unmeasured": null
-        },
-        {
-          "target": ".top-stat:nth-child(1) > span",
-          "min": 7.98,
-          "need": 4.5,
-          "text": "0 đến hạn",
-          "fg": [
-            169,
-            182,
-            205
-          ],
-          "alpha": 1,
-          "bg": [
-            22,
-            32,
             49
           ],
           "pass": true,
@@ -8458,7 +8570,7 @@
         },
         {
           "target": ".about-logo",
-          "min": 5.92,
+          "min": 5.89,
           "need": 3,
           "text": "CA",
           "fg": [
@@ -8468,16 +8580,16 @@
           ],
           "alpha": 1,
           "bg": [
-            163,
-            73,
-            46
+            165,
+            72,
+            45
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "footer",
-          "min": 4.93,
+          "min": 5.35,
           "need": 4.5,
           "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
           "fg": [
@@ -8487,9 +8599,9 @@
           ],
           "alpha": 1,
           "bg": [
-            237,
-            232,
-            223
+            246,
+            241,
+            231
           ],
           "pass": true,
           "unmeasured": null
@@ -8656,7 +8768,7 @@
         },
         {
           "target": ".about-logo",
-          "min": 5.92,
+          "min": 5.89,
           "need": 3,
           "text": "CA",
           "fg": [
@@ -8666,16 +8778,16 @@
           ],
           "alpha": 1,
           "bg": [
-            163,
-            73,
-            46
+            165,
+            72,
+            45
           ],
           "pass": true,
           "unmeasured": null
         },
         {
           "target": "footer",
-          "min": 4.93,
+          "min": 5.35,
           "need": 4.5,
           "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
           "fg": [
@@ -8685,9 +8797,9 @@
           ],
           "alpha": 1,
           "bg": [
-            237,
-            232,
-            223
+            246,
+            241,
+            231
           ],
           "pass": true,
           "unmeasured": null
@@ -10281,7 +10393,7 @@
         },
         {
           "target": "footer",
-          "min": 6.58,
+          "min": 7.07,
           "need": 4.5,
           "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
           "fg": [
@@ -10291,9 +10403,9 @@
           ],
           "alpha": 1,
           "bg": [
-            27,
-            25,
-            16
+            19,
+            17,
+            8
           ],
           "pass": true,
           "unmeasured": null
@@ -10479,7 +10591,7 @@
         },
         {
           "target": "footer",
-          "min": 6.58,
+          "min": 7.07,
           "need": 4.5,
           "text": "Ứng dụng chạy từ một tệp HTML độc lập · ",
           "fg": [
@@ -10489,9 +10601,9 @@
           ],
           "alpha": 1,
           "bg": [
-            27,
-            25,
-            16
+            19,
+            17,
+            8
           ],
           "pass": true,
           "unmeasured": null
@@ -11154,8 +11266,8 @@
     },
     {
       "label": "reflow 320px exams",
-      "undecidedByAxe": 33,
-      "measured": 33,
+      "undecidedByAxe": 34,
+      "measured": 34,
       "failing": 0,
       "rows": [
         {
@@ -11268,6 +11380,25 @@
             244,
             246,
             250
+          ],
+          "pass": true,
+          "unmeasured": null
+        },
+        {
+          "target": "#exam-mock-open",
+          "min": 6.95,
+          "need": 4.5,
+          "text": "Mở trang lắp đề",
+          "fg": [
+            255,
+            255,
+            255
+          ],
+          "alpha": 1,
+          "bg": [
+            61,
+            69,
+            214
           ],
           "pass": true,
           "unmeasured": null
@@ -11928,7 +12059,7 @@
         },
         {
           "target": ".about-logo",
-          "min": 6.85,
+          "min": 6.83,
           "need": 4.5,
           "text": "CA",
           "fg": [
@@ -11938,7 +12069,7 @@
           ],
           "alpha": 1,
           "bg": [
-            65,
+            66,
             69,
             216
           ],
@@ -12201,7 +12332,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(5) > .vocab-word",
+          "target": "button[data-open-word=\"4396\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "bouillon",
@@ -12277,7 +12408,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(6) > .vocab-word",
+          "target": "button[data-open-word=\"4395\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "broth",
@@ -12353,7 +12484,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(7) > .vocab-word",
+          "target": "button[data-open-word=\"3934\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "canteen",
@@ -12486,7 +12617,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(11) > .vocab-word",
+          "target": "button[data-open-word=\"4516\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "cologne",
@@ -12581,7 +12712,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(13) > .vocab-word",
+          "target": "button[data-open-word=\"4459\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "cordial",
@@ -12657,7 +12788,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(14) > .vocab-word",
+          "target": "button[data-open-word=\"979\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "country",
@@ -12809,7 +12940,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(19) > .vocab-word",
+          "target": "button[data-open-word=\"3883\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "drainpipe",
@@ -12961,7 +13092,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(24) > .vocab-word",
+          "target": "button[data-open-word=\"5809\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "fountain",
@@ -13056,7 +13187,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(26) > .vocab-word",
+          "target": "button[data-open-word=\"4397\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "gravy",
@@ -13132,7 +13263,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(27) > .vocab-word",
+          "target": "button[data-open-word=\"4546\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "handwash",
@@ -13208,7 +13339,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(28) > .vocab-word",
+          "target": "button[data-open-word=\"3949\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "hose",
@@ -13341,7 +13472,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(32) > .vocab-word",
+          "target": "button[data-open-word=\"4457\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "juice",
@@ -13436,7 +13567,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(34) > .vocab-word",
+          "target": "button[data-open-word=\"3674\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "kettleful",
@@ -13512,7 +13643,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(35) > .vocab-word",
+          "target": "button[data-open-word=\"4454\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "lemonade",
@@ -13588,7 +13719,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(36) > .vocab-word",
+          "target": "button[data-open-word=\"3690\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "marinade",
@@ -13683,7 +13814,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(38) > .vocab-word",
+          "target": "button[data-open-word=\"4508\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "mouthwash",
@@ -13816,7 +13947,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(42) > .vocab-word",
+          "target": "button[data-open-word=\"4515\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "perfume",
@@ -13987,7 +14118,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(48) > .vocab-word",
+          "target": "button[data-open-word=\"5671\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "runny",
@@ -14082,7 +14213,7 @@
           "unmeasured": null
         },
         {
-          "target": ".vocab-row--archived.vocab-row:nth-child(50) > .vocab-word",
+          "target": "button[data-open-word=\"4398\"]",
           "min": 10.99,
           "need": 4.5,
           "text": "sauce",
