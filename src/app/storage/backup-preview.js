@@ -107,11 +107,17 @@ export function summarizeValidatedImport({ parsed, validated, now = Date.now() }
   if (!validated || typeof validated !== 'object') return { ok: false, reason: 'The backup could not be validated.' };
   const payload = validated;
   const progress = payload.progress || {};
-  const touched = countWhere(progress, value => (value.correctCount || 0) > 0 || (value.wrongCount || 0) > 0);
-  const mastered = countWhere(progress, value => value?.state === 'mastered');
-  // An unstarted row counts as due: `sanitizeProgress` gives a `new` entry a `nextReview` of now, and the
-  // study queue really does offer it immediately, so this matches what the learner will experience.
-  const due = countWhere(progress, value => Number.isFinite(value?.nextReview) && value.nextReview <= now);
+  // One pass over the progress map for all three counters (thread 29); the predicates are unchanged.
+  let touched = 0;
+  let mastered = 0;
+  let due = 0;
+  for (const value of Object.values(progress)) {
+    if ((value?.correctCount || 0) > 0 || (value?.wrongCount || 0) > 0) touched += 1;
+    if (value?.state === 'mastered') mastered += 1;
+    // An unstarted row counts as due: `sanitizeProgress` gives a `new` entry a `nextReview` of now, and the
+    // study queue really does offer it immediately, so this matches what the learner will experience.
+    if (Number.isFinite(value?.nextReview) && value.nextReview <= now) due += 1;
+  }
   const favoriteCount = payload.favorites && typeof payload.favorites.size === 'number'
     ? payload.favorites.size
     : (Array.isArray(parsed?.favorites) ? parsed.favorites.length : 0);

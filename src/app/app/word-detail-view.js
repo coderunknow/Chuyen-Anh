@@ -41,10 +41,23 @@ export function safeHttpUrl(value) {
 // are not something a learner chose and would read as noise next to the real ones.
 const DISPLAY_TAGS = tags => (Array.isArray(tags) ? tags : []).filter(tag => !/^family[:\-]/.test(String(tag)));
 
+// Id -> first entry, built once per vocabulary array (thread 27). The array is the boot-time list, so the map is
+// reused by every detail render. The first entry wins, as `Array#find` did.
+const vocabularyIndexes = new WeakMap();
+export function entryById(vocabulary, wordId) {
+  let index = vocabularyIndexes.get(vocabulary);
+  if (!index) {
+    index = new Map();
+    for (const item of vocabulary) if (!index.has(item.id)) index.set(item.id, item);
+    vocabularyIndexes.set(vocabulary, index);
+  }
+  return index.get(wordId) || null;
+}
+
 export function createWordDetailView({ live, data, actions }) {
   function renderWordDetail(container, wordId) {
     actions.recordTelemetry?.('word-detail-open', 'tu-chi-tiet', {});
-    const entry = data.vocabulary.find(item => item.id === wordId) || null;
+    const entry = entryById(data.vocabulary, wordId);
     const back = `<button type="button" class="btn small" data-back="search">${iconMarkup('search', 'icon')} ${translateUiText('Quay lại Tra cứu', live.language)}</button>`;
 
     // A word id that is not in the vocabulary — a stale link, a restore from an older backup, or

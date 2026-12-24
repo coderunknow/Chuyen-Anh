@@ -115,12 +115,14 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
   language = 'vi', now = Date.now(), limit = null } = {}) {
   if (!progress || typeof progress !== 'object' || Array.isArray(progress)) return [];
   const found = [];
-  for (const id in progress) {
+  // With a pool, walk the pool (the words being studied) rather than every stored record; without one, every key.
+  // The ranking below ends on the id, so the output does not depend on which of the two walks produced it (thread 23).
+  const ids = poolIds ? poolIds : Object.keys(progress);
+  for (const id of ids) {
     if (!Object.hasOwn(progress, id)) continue;
     // Same guard domain/pool-stats.js and domain/study-goal.js carry: a stored map
     // whose own key is `__proto__` is hostile input, not a word the learner knows.
     if (id === '__proto__') continue;
-    if (poolIds && !poolIds.has(id)) continue;
     const record = progress[id];
     if (!record || typeof record !== 'object') continue;
     if (record.state === STATES.NEW) continue; // nothing learned yet, nothing to signal
@@ -179,7 +181,7 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
     }
   }
   found.sort((a, b) => (KIND_RANK[a.kind] - KIND_RANK[b.kind]) || (b.strength - a.strength)
-    || a.word.localeCompare(b.word, 'en'));
+    || a.word.localeCompare(b.word, 'en') || String(a.id).localeCompare(String(b.id)));
   // `label` and `dismissKey` are resolved last, so the ranking above never reads a
   // translated string (a locale-dependent sort would reorder rows when the
   // interface language changes).
