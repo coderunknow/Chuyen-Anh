@@ -207,6 +207,18 @@ test('T-03 scoring a mock applies the source correction (the graded result uses 
   assert.notEqual(withoutOwner.results[0].result, 'correct', 'the mock id alone does not pick the correction up');
 });
 
+test('T-03 wiring: both correction call sites in the exam view pass the source-owner map, not the mock id alone', () => {
+  // The unit tests above prove the utilities honour the owner map. This pins the view: the practice
+  // screen (scorable keys) and the scoring path must both pass `owners` (or the stimulus owners).
+  // Reverting either call to a mock-id-only call makes this fail (mutation evidence: scripts/mutate_pr121.sh).
+  const view = readFileSync(path.join(here, '..', 'src', 'app', 'exam', 'exam-view.js'), 'utf8');
+  const calls = [...view.matchAll(/examApplyCorrections\(([^;]*?)\)\s*(?:;|\n|,|\))/g)].map(match => match[1]);
+  assert.ok(calls.length >= 2, `the view calls examApplyCorrections at least twice (found ${calls.length})`);
+  for (const args of calls) {
+    assert.match(args, /\bowners\b/, `a call passes the owner map: ${args}`);
+  }
+});
+
 /* ------------------------------------------------------------------ T-06: one scorable population */
 
 test('T-06 the default duration and the section split are sized from the same corrected population', async () => {

@@ -541,15 +541,18 @@ jobs:
           export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
           node tests/browser-channel-switch.cjs 2>&1 | tee /tmp/channel-switch.log
 
-      # T-05: the XP award survives a progress-store rewrite, on the record and in the marker copy.
-      # The scenario first proves the rewrite happened (a seeded junk field is removed), so a pass
-      # cannot come from a save that never ran.
-      - name: Run the XP award round-trip case
+      # PR #121 P1 regressions (review threads on mock submit, mock listening transcript, listening
+      # reveal, carried XP). Each one fails on the pre-fix build (see docs/v1.1.0/PR121_COMPLETION_PLAN.md
+      # §7.1 item 2), so a green run here is evidence the defect is closed in the shipped page.
+      - name: Run the P1 browser regressions (T-01, T-02, T-04, T-05)
         run: |
           set -o pipefail
           node -e "process.stdout.write(require('playwright-core').chromium.executablePath())" > /tmp/chromium-path
           export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
-          node tests/browser-t05-xp-roundtrip.cjs 2>&1 | tee /tmp/t05-roundtrip.log
+          for suite in tests/browser-t01-mock-submit.cjs tests/browser-t02-mock-listening-transcript.cjs tests/browser-t04-listening-reveal.cjs tests/browser-t05-xp-roundtrip.cjs; do
+            echo "== $suite"
+            node "$suite" 2>&1 | tee -a /tmp/p1-browser.log
+          done
 
   # Run five disjoint learning-suite regions on each engine. The generator's
   # exact-once partition check runs in `checks`; each matrix job regenerates the
