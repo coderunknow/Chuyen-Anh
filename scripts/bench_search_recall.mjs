@@ -237,7 +237,8 @@ const report = {
   thresholds: { maxSlowdownRatio: MAX_SLOWDOWN, fallbackBudgetMs: TYPO_BUDGET_MS, gatedKinds: CARRY_OVER, ungatedKinds: FALLBACK },
   limits: [
     'Recall is measured against the entry the query was generated from, which is a construction, not a claim about learner intent.',
-    'Latency is one desktop Chromium-less Node process on 913 entries; it is not a device measurement (DP-04).',
+    // Same `index.length` the timed loop and the method field use: the population cannot drift from the number reported.
+    `Latency is one desktop Node process on ${index.length} entries; it is not a device measurement (DP-04).`,
   ],
 };
 const failures = [];
