@@ -410,3 +410,23 @@ test('a backup naming a speech accent this app does not offer is refused, not co
   assert.equal(restored.prefs.speechAccent, 'en-GB',
     'a file written before the accent existed still restores, falling back to the shipped default');
 });
+
+// ---------------------------------------------------------------- XP award markers (T-05 regression)
+
+test('persist: a progress save that carries an XP award marker commits (the marker key is in the baseline)', () => {
+  // Regression: the marker key was written by saveProgress but was missing from this store's baseline,
+  // so the staged commit refused the unverifiable key and every grading save failed (browser-learning
+  // "graded correct once" 0 !== 1 on chromium, firefox and webkit).
+  const XP_KEY = 'chuyen-anh.xp-awards.v1';
+  const storage = fakeStorage();
+  const state = makeState();
+  state.progress = {
+    w1: { id: 'w1', state: 'learning', correctCount: 1, wrongCount: 0, streak: 1, lastReviewed: 1, nextReview: 2,
+      interval: 1, ease: 2.5, difficulty: 0, xpAwards: 1 },
+  };
+  const { stores, notices } = controller({ storage, state });
+  assert.equal(stores.persist(), true, 'the save with a marker must be committed');
+  assert.deepEqual(notices, [], 'no failure notice for a successful grading save');
+  assert.deepEqual(JSON.parse(storage.map.get(XP_KEY)), { w1: 1 }, 'the marker is written to its own key');
+  assert.equal(JSON.parse(storage.map.get(KEYS.progress)).w1.correctCount, 1, 'the grade itself is written');
+});

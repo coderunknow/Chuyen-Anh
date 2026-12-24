@@ -1,4 +1,4 @@
-import { STORAGE_KEYS, commitStagedWrites, loadLanguage, registerStorageBaseline } from '../core/state-and-storage.js';
+import { STORAGE_KEYS, XP_AWARD_STORAGE_KEY, commitStagedWrites, loadLanguage, registerStorageBaseline } from '../core/state-and-storage.js';
 import { loadCefrSelection } from '../domain/cefr.js';
 import { loadPhraseProgress } from '../domain/phrases.js';
 import { ensureProgress, foldFamilyIds, foldFamilyProgress, loadProgress, saveProgress } from '../domain/scheduler.js';
@@ -48,7 +48,10 @@ export function createLearnerStores({
   // anything changed since a moment ago". localStorage offers no compare-and-set, so this is
   // optimistic concurrency: the window between the compare and the first write is narrowed,
   // not closed, and no code here calls it atomic.
-  const PERSISTED_KEYS = [STORAGE_KEYS.progress, STORAGE_KEYS.prefs, STORAGE_KEYS.favorites,
+  // The XP award markers are written by the progress save (scheduler.saveProgress), so they are part of
+  // this store's baseline too. A key a staged commit writes but the baseline never read is refused as
+  // unverifiable, and that refusal would fail every grading save that carries a marker.
+  const PERSISTED_KEYS = [STORAGE_KEYS.progress, XP_AWARD_STORAGE_KEY, STORAGE_KEYS.prefs, STORAGE_KEYS.favorites,
     STORAGE_KEYS.history, STORAGE_KEYS.streak];
   const baseline = new Map();
   // The same record is registered against the live storage, so the single-store writes made
