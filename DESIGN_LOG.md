@@ -6385,7 +6385,7 @@ to the new rule; `tests/browser-learning.cjs` seed changed to 120 awards (1,200 
 assisted guard fails 1 test; disabling the already-awarded guard fails 2.
 
 **Evidence status (NOT complete).**
-- Offline node suites: 1,556 pass, 0 fail, 7 skipped (98 files, `node --test`).
+- Offline node suites (CI parity, `NODE_PATH` with pinned `yaml@2.9.1`): 1,531 pass, 0 fail, 5 skipped (94 files, `node --test`).
 - Python: `python -m unittest discover -s tests -p 'test_*.py'` passes with the exam requirements installed in a venv.
   Without PyMuPDF the archive suite errors; that is an environment gap, not a code failure.
 - `build_app.py --check`, `build_vocabulary.py --check`, `validate_vocab.py`, `embed_vocabulary.py --check`,
