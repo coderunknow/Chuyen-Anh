@@ -37,6 +37,17 @@ test('bypass 2b: the interpolation read for a logical assignment starts at its o
   assert.ok(found.some(expr => expr === 'raw'), `expected 'raw' from the RHS, got ${JSON.stringify(found)}`);
 });
 
+test('bypass 2c (review thread 13): an earlier `=` on the line does not steal the RHS of a logical assignment', () => {
+  // The old anchor searched for the first '=' after the sink start, so `const node = el;` supplied the RHS
+  // (`el`) and the interpolation was lost. The anchor is the operator's own '=', so `untrusted` is read.
+  const src = 'const node = el;\nnode.innerHTML ||= `<b>${untrusted}</b>`;';
+  const re = /\.\s*innerHTML\s*(\+|\|\||&&|\?\?)?=(?![=>])/g;
+  const m = [...src.matchAll(re)][0];
+  const eq = m.index + m[0].length - 1;
+  assert.equal(src[eq], '=');
+  assert.deepEqual(mod.siteInterpolations({ src, eq }, []), ['untrusted']);
+});
+
 test('bypass 3: template-literal computed names are the same sink as the quoted forms', () => {
   assert.deepEqual(sinksIn('node[`innerHTML`] = `<b>${raw}</b>`;'), [0]);
   assert.deepEqual(sinksIn('node[`innerHTML`] ||= userInput;'), [0]);
