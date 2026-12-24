@@ -24,7 +24,7 @@ Entry types, each labelled:
 | DP-01 | PR #90 | USER | Keep open, as it is | nothing | Remains open and unmodified |
 | DP-02 | Windows signing route and spend | OWNER spend | Research done; spend needs approval | Public signed Windows release only | Unsigned internal builds with SmartScreen disclosure; no spend |
 | DP-03 | Windows framework (Tauri 2) | AGENT | Conditional on Windows prototype (D0) | Windows pipeline (D3) | Tauri 2; Electron only if WebView2 limits are measured |
-| DP-04 | Android device model, OS, RAM | OWNER info | **Target device: Redmi 13C (owner). Android version / API level and RAM are still unknown and must be requested from the owner whenever a gate needs them** | Device-specific acceptance only | Never assume an API level or a RAM figure; acceptance is recorded against the device actually inspected |
+| DP-04 | Android device model, OS, RAM | OWNER info | **Target device: Redmi 13C, 4 GB RAM (owner answer, 2026-12-24). Android version / API level are still unknown and must be requested from the owner whenever a gate needs them** | Device-specific acceptance only | Never assume an API level or a RAM figure; acceptance is recorded against the device actually inspected |
 | DP-05 | Accounts and opt-in sync in scope | USER scope; AGENT design | In scope; mandatory-gated (DP-19) | F gates | Per-class sync rules (DP-23) |
 | DP-05a | Exam-result sync | RESOLVED BY EVIDENCE + AGENT | Resolved (rev 2): see entry | nothing | Scores and history synced under sync opt-in; item answers under a separate toggle, off by default |
 | DP-06 | (consolidated into DP-02) | — | — | — | — |

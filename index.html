@@ -380,6 +380,7 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
    were working. */
 .player { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg, 14px); background: var(--surface); }
 .listen-phrase { font-size: 1.35rem; font-weight: 800; overflow-wrap: anywhere; }
+.listen-phrase--hidden { font-size: 1rem; font-weight: 600; color: var(--muted); }
 .listen-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .listen-rate { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--muted); }
 .listen-status { margin: 0; font-size: .86rem; color: var(--muted); }
@@ -387,6 +388,7 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .listen-dictation-label { font-size: .84rem; color: var(--muted); }
 .listen-dictation { width: 100%; padding: 10px 12px; border: 1px solid var(--control-border, var(--border)); border-radius: var(--radius-sm, 10px); background: var(--surface-soft, var(--surface)); color: var(--text); font: inherit; font-size: .95rem; resize: vertical; }
 .listen-transcript { display: grid; gap: 6px; padding: 12px; border: 1px dashed var(--border); border-radius: var(--radius, 10px); background: var(--surface-soft, var(--surface)); }
+.listen-transcript[hidden] { display: none; }
 .listen-transcript-en { margin: 0; font-weight: 700; }
 .listen-transcript-vi { margin: 0; color: var(--muted); }
 .listen-dictation-compare { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
@@ -2414,6 +2416,12 @@ export const STORAGE_KEYS = Object.freeze({
   streak: 'chuyen-anh.streak.v1'
 });
 
+
+
+
+
+export const XP_AWARD_STORAGE_KEY = 'chuyen-anh.xp-awards.v1';
+
 export const LANGUAGE_STORAGE_KEY = 'chuyen-anh.language.v1';
 
 
@@ -2905,6 +2913,67 @@ export function fingerprint(text) {
 
 
 
+
+const SHA256_ROUND_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+
+function sha256Rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+
+export function sha256Hex(text) {
+  const bytes = new TextEncoder().encode(String(text ?? ''));
+  const bitLength = bytes.length * 8;
+  
+  const paddedLength = Math.ceil((bytes.length + 9) / 64) * 64;
+  const buf = new Uint8Array(paddedLength);
+  buf.set(bytes);
+  buf[bytes.length] = 0x80;
+  const view = new DataView(buf.buffer);
+  view.setUint32(paddedLength - 8, Math.floor(bitLength / 0x100000000), false);
+  view.setUint32(paddedLength - 4, bitLength >>> 0, false);
+
+  const h = new Uint32Array([
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+  ]);
+  const w = new Uint32Array(64);
+  for (let off = 0; off < paddedLength; off += 64) {
+    for (let i = 0; i < 16; i += 1) w[i] = view.getUint32(off + i * 4, false);
+    for (let i = 16; i < 64; i += 1) {
+      const s0 = sha256Rotr(w[i - 15], 7) ^ sha256Rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = sha256Rotr(w[i - 2], 17) ^ sha256Rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i += 1) {
+      const S1 = sha256Rotr(e, 6) ^ sha256Rotr(e, 11) ^ sha256Rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (hh + S1 + ch + SHA256_ROUND_K[i] + w[i]) >>> 0;
+      const S0 = sha256Rotr(a, 2) ^ sha256Rotr(a, 13) ^ sha256Rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      hh = g; g = f; f = e; e = (d + t1) >>> 0;
+      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0;
+    h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+  }
+  return Array.from(h, x => x.toString(16).padStart(8, '0')).join('');
+}
+
+
+
+
+
+
+
+
 export const ARCHIVED_TAG = 'curation:archived';
 
 export function isArchivedEntry(entry) {
@@ -3243,13 +3312,13 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   '← Về kho đề': '← Back to archive',
   'Phần audio không được nhúng; đề có thể chứa đáp án ngay trong bản chép.': 'Audio is not embedded; answers may appear in the transcription.',
   'Luyện theo bản chép — không chấm điểm': 'Transcript-based practice — ungraded',
-  'Chỉ dùng văn bản đã có trong bản chép đang lưu. Ranh giới mục và lựa chọn được trích xuất tự động, chưa xác minh và có thể không đầy đủ. Phần luyện tập không nạp hay tiết lộ đáp án, không có đồng hồ, kiểm tra đúng/sai, điểm số hoặc xếp hạng. Audio nghe không được nhúng. Câu trả lời chỉ được giữ trong bộ nhớ của trang đang mở và mất khi tải lại hoặc đóng trang. Bản chép đầy đủ bên dưới vẫn có thể chứa nội dung đáp án như trong nguồn.': 'Only text already present in the stored transcription is used. Extracted item boundaries and choices are automatic, unverified, and may be incomplete. The practice interface does not load or disclose an answer key, and has no timer, correctness checks, grade, score, or ranking. Listening audio is not embedded. Responses stay in memory for this open page only and are cleared when it reloads or closes. The full transcription below may itself contain answer material from the source.',
+  'Chỉ dùng văn bản đã có trong bản chép đang lưu. Ranh giới mục và lựa chọn được trích xuất tự động, chưa xác minh và có thể không đầy đủ. Phần luyện tập không nạp hay tiết lộ đáp án, có đồng hồ dẫn xuất (không phải thời lượng chính thức), kiểm tra đúng/sai, điểm số hoặc xếp hạng. Audio nghe không được nhúng. Câu trả lời chỉ được giữ trong bộ nhớ của trang đang mở và mất khi tải lại hoặc đóng trang. Bản chép đầy đủ bên dưới vẫn có thể chứa nội dung đáp án như trong nguồn.': 'Only text already present in the stored transcription is used. Extracted item boundaries and choices are automatic, unverified, and may be incomplete. The practice interface does not load or disclose an answer key, and has a derived clock (not an official duration), correctness checks, grade, score, or ranking. Listening audio is not embedded. Responses stay in memory for this open page only and are cleared when it reloads or closes. The full transcription below may itself contain answer material from the source.',
   'Bản chép này chỉ đọc trong chế độ luyện tập': 'This record is read-only for question practice',
   'Bản này có nhãn HTML/OCR và cần soát thủ công. Để tránh trình bày cách ghép dòng chưa chắc là câu hỏi/lựa chọn, ứng dụng không tự trích mục tương tác. Bản chép lưu trữ vẫn đọc được bên dưới; không có nội dung nào được dựng lại.': 'This transcription is marked HTML/OCR and needs manual review. To avoid presenting uncertain line groupings as questions or choices, the app does not extract interactive items from it. The stored transcription remains readable below; nothing is reconstructed.',
   'Không phát hiện được cấu trúc câu hỏi đủ tin cậy': 'No reliable question sequence was detected',
   'Văn bản đã lưu vẫn đọc được bên dưới. Bài này chỉ đọc thay vì đoán ranh giới câu hỏi hoặc lựa chọn.': 'The stored text remains readable below. This paper stays read-only rather than guessing question boundaries or choices.',
   'mục được trích từ văn bản hiện có. Chưa xác minh từng mục với đề gốc; nội dung có thể thiếu.': ' items were extracted from the stored text. Individual items are unverified against the original and may be incomplete.',
-  'mục trích xuất · không bấm giờ': ' extracted items · no timer',
+  'mục trích xuất · đồng hồ dẫn xuất': ' extracted items · derived clock',
   'Bắt đầu luyện không chấm điểm': 'Start ungraded practice',
   'Tóm tắt bài nộp · không chấm điểm': 'Submission summary · ungraded',
   'Câu trả lời đã được nộp trong phiên trình duyệt đang mở. Ứng dụng không kiểm tra đúng/sai hoặc tạo điểm.': 'Your responses were submitted for this open browser session. The app does not check correctness or produce a score.',
@@ -3285,7 +3354,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Lựa chọn đã lưu:': 'Saved selection:',
   'Đã nộp · không chấm điểm': 'Submitted · ungraded',
   'Chuyên Anh · bản chép hiện có được lưu trong tệp HTML offline; chưa xác minh tính đầy đủ so với nguồn gốc.': 'Specialized English · the available transcription is stored in this offline HTML file; completeness against the original has not been verified.',
-  'Luyện tập không bấm giờ; chấm tạm theo đáp án bản chép có cảnh báo, không hiển thị đáp án trước khi nộp.': 'Practice is untimed; provisional keys are used with warnings and are never shown before submission.',
+  'Luyện tập có đồng hồ dẫn xuất (60 giây mỗi câu chấm được, không phải thời lượng chính thức); chấm tạm theo đáp án bản chép có cảnh báo, không hiển thị đáp án trước khi nộp.': 'Practice has a derived clock (60 seconds per scorable item, not an official duration); provisional keys are used with warnings and are never shown before submission.',
   'Năm thi:': 'Exam year:',
   'Có, theo bản đăng lại': 'Yes, according to the reposted source',
   'Chưa lấy được đáp án riêng': 'A separate answer key was not obtained',
@@ -3302,7 +3371,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Bản chép từ nguồn đăng lại, không phải bản phát hành của Sở/trường.': 'Reposted transcription, not an original release from the Department or school.',
   'Tra cứu 106 bản chép theo năm, địa phương và dạng nguồn. Mở từng bản để đọc phần văn bản hiện có; tính đầy đủ so với nguồn gốc chưa được xác minh.': 'Browse 106 transcriptions by year, location, and source format. Open an item to read the text currently available; completeness against the original has not been verified.',
   'Ứng dụng nhúng toàn bộ Markdown hiện có; trang đọc không cắt nội dung. Điều đó không chứng minh bản gốc đủ mọi trang/câu. Tất cả 106 đề (gồm cả 22 bản HTML/OCR kèm cảnh báo độ tin cậy thấp) đều mở chế độ luyện tập, nhưng chỉ chấm những câu có khóa đáp án dùng được trong bản chép; câu nghe dùng transcript fallback khi bản chép có, câu viết/nói chấm theo rubric 4 tiêu chí kèm nhãn độ tin cậy HIGH / MEDIUM / LOW / VERY_LOW. Câu không có đáp án dùng được, thiếu hình hoặc thiếu audio/transcript được báo "không chấm" kèm lý do và không bao giờ bị chấm bằng khóa đoán. Điểm do ứng dụng tính, không phải điểm chính thức; audio nghe không được nhúng.': 'The app embeds all available Markdown; the reader does not cut text. That does not prove the original has every page/question. All 106 records (including the 22 HTML/OCR records with low-confidence warnings) open interactive practice and grade only the items whose stored key can actually answer them, using unverified transcription keys, transcript fallbacks where the source has one, and 4-criterion writing rubrics with HIGH / MEDIUM / LOW / VERY_LOW confidence labels. Items with no usable key, no picture or no audio/transcript are reported as "not scored" with a reason instead of being graded on a guess. Scores are application-calculated, not official; listening audio is not embedded.',
-  'Có thể bắt đầu luyện có chấm điểm minh bạch từ mục trích xuất; xem trạng thái từng câu sau khi nộp và hiệu chỉnh đáp án nếu cần. Không có đồng hồ; thời lượng in trong nguồn chỉ là văn bản chép lại.': 'Transparent scored practice can start from extracted items; inspect each result after submission and correct a key when needed. There is no timer; durations printed in a source are copied text.',
+  'Có thể bắt đầu luyện có chấm điểm minh bạch từ mục trích xuất; xem trạng thái từng câu sau khi nộp và hiệu chỉnh đáp án nếu cần. Đồng hồ luyện tập chỉ là dẫn xuất: 60 giây cho mỗi câu chấm được, không phải thời lượng chính thức; số có thể ẩn, và chế độ ẩn vẫn tự nộp khi hết giờ. Thời lượng in trong nguồn chỉ là văn bản chép lại.': 'Transparent scored practice can start from extracted items; inspect each result after submission and correct a key when needed. The practice clock is derived: 60 seconds per scorable item, not an official duration; the number can be hidden, and hidden mode still auto-submits at the deadline. Durations printed in a source are copied text.',
   'Chuyên Anh · phần bản chép hiện có được lưu trong tệp HTML offline; tính đầy đủ so với nguồn gốc chưa được xác minh.': 'Specialized English · the available transcription is stored in this offline HTML file; completeness against the original has not been verified.',
   'Ứng dụng hiển thị nguyên vẹn phần Markdown hiện có cho bản này, nhưng chưa xác minh rằng nguồn gốc có đủ mọi trang/câu. Không thể dựng lại nội dung vắng mặt nếu thiếu PDF/DOCX đầy đủ.': 'The app displays all Markdown currently available for this record, but has not verified that the original contains every page or question. Missing content cannot be reconstructed without the complete PDF/DOCX.',
   'Tìm địa phương, trường hoặc năm': 'Search by location, school, or year',
@@ -4504,7 +4573,7 @@ export function sanitizeProgress(value, id, now = Date.now()) {
   
   
   if (!hasScheduleEvidence || (value.state === STATES.NEW && !hasGradedHistory)) {
-    return {
+    const fresh = {
       id: String(id),
       state: STATES.NEW,
       correctCount: 0,
@@ -4516,6 +4585,10 @@ export function sanitizeProgress(value, id, now = Date.now()) {
       ease: 2.5,
       difficulty: 0
     };
+    
+    
+    if (xpAwards > 0) fresh.xpAwards = xpAwards;
+    return fresh;
   }
 
   
@@ -4540,16 +4613,43 @@ export function sanitizeProgress(value, id, now = Date.now()) {
   return record;
 }
 
+
+function readXpAwardMarkers(storage) {
+  const raw = readJson(storage, XP_AWARD_STORAGE_KEY, {});
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [id, count] of Object.entries(raw)) {
+    if (Number.isFinite(count) && count > 0) out[id] = Math.floor(count);
+  }
+  return out;
+}
+
 export function loadProgress(storage = memorySafeStorage()) {
   const raw = readJson(storage, STORAGE_KEYS.progress, {});
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const markers = readXpAwardMarkers(storage);
   return Object.fromEntries(Object.entries(raw)
-    .map(([id, value]) => [id, sanitizeProgress(value, id)])
+    .map(([id, value]) => {
+      const record = sanitizeProgress(value, id);
+      
+      
+      if (record && markers[id] && (record.xpAwards || 0) < markers[id]) record.xpAwards = markers[id];
+      return [id, record];
+    })
     .filter(([, value]) => value));
 }
 
 export function saveProgress(progress, storage = memorySafeStorage()) {
-  return writeJson(storage, STORAGE_KEYS.progress, progress);
+  
+  
+  const markers = readXpAwardMarkers(storage);
+  for (const [id, record] of Object.entries(progress && typeof progress === 'object' ? progress : {})) {
+    const count = Math.floor(record?.xpAwards || 0);
+    if (count > (markers[id] || 0)) markers[id] = count;
+  }
+  const wrote = writeJson(storage, STORAGE_KEYS.progress, progress);
+  const wroteMarkers = Object.keys(markers).length ? writeJson(storage, XP_AWARD_STORAGE_KEY, markers) : true;
+  return wrote && wroteMarkers;
 }
 
 
@@ -13401,10 +13501,14 @@ export function gradeExamQuestion(question, learnerAnswer, keyRecord = null) {
   }
   return { ...base, result: correct ? 'correct' : 'incorrect', earnedCredit: correct ? 1 : 0, reason: correct ? 'matches-key' : 'does-not-match-key' };
 }
-export function examApplyCorrections(keys, corrections, examId) {
+
+
+
+export function examApplyCorrections(keys, corrections, examId, ownerOf = null) {
   const map = new Map((keys || []).map(k => [k.questionId, k]));
   for (const correction of corrections || []) {
-    if (correction.examId !== examId || !map.has(correction.questionId)) continue;
+    const owner = ownerOf?.get(correction.questionId) ?? examId;
+    if (correction.examId !== owner || !map.has(correction.questionId)) continue;
     const previous = map.get(correction.questionId);
     const supplied = Array.isArray(correction.candidates) && correction.candidates.some(candidate => typeof candidate === 'string' && candidate.trim());
     
@@ -13427,9 +13531,9 @@ export function examApplyCorrections(keys, corrections, examId) {
   }
   return [...map.values()];
 }
-export function scoreExamSession(session, keys = [], corrections = [], examId = session?.examId || '') {
+export function scoreExamSession(session, keys = [], corrections = [], examId = session?.examId || '', ownerOf = null) {
   const questions = Array.isArray(session?.questions) ? session.questions : [];
-  const keyMap = new Map(examApplyCorrections(keys, corrections, examId).map(k => [k.questionId, k]));
+  const keyMap = new Map(examApplyCorrections(keys, corrections, examId, ownerOf).map(k => [k.questionId, k]));
   const seen = new Set(); const results = [];
   const summary = {
     
@@ -14807,6 +14911,11 @@ export function buildMockPools({ records, questionsFor, keysFor }) {
     }
     pools.push({
       recordId: record.id,
+      
+      
+      contentSha256: /^[a-f0-9]{64}$/.test(record.contentSha256) ? record.contentSha256 : '',
+      
+      markdown: typeof record.markdown === 'string' ? record.markdown : '',
       source: typeof record.source === 'string' ? record.source : '',
       quality: typeof record.quality === 'string' ? record.quality : '',
       answers: typeof record.answers === 'string' ? record.answers : '',
@@ -14827,7 +14936,52 @@ export function buildMockPools({ records, questionsFor, keysFor }) {
 export function mockIdOf(composed) {
   if (!composed || typeof composed !== 'object') return '';
   const p = composed.compositionParameters || {};
-  return `mock:${composed.mode}:${composed.seed}:${p.count ?? 0}:${p.templateRecordId || '-'}`;
+  
+  
+  return `mock:${composed.profileId || '-'}:${composed.mode}:${composed.seed}:${p.count ?? 0}:${p.templateRecordId || '-'}`;
+}
+
+
+
+
+
+export function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().filter(k => value[k] !== undefined)
+      .map(k => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+
+
+
+
+
+
+
+export function mockContentSha256(composed, pools = []) {
+  if (!composed || typeof composed !== 'object' || !Array.isArray(composed.items)) return '';
+  const byRecord = new Map((pools || []).map(pool => [pool.recordId, pool]));
+  const items = [];
+  for (const item of composed.items) {
+    const pool = byRecord.get(item.sourceRecordId);
+    if (!pool || !/^[a-f0-9]{64}$/.test(pool.contentSha256 || '')) return '';
+    items.push({
+      sourceRecordId: item.sourceRecordId,
+      sourceContentSha256: pool.contentSha256,
+      sourceQuestionId: item.sourceQuestionId,
+      key: pool.keys?.[item.sourceQuestionId] ?? null,
+    });
+  }
+  return sha256Hex(canonicalJson({
+    schema: 'assembled-practice-v1',
+    id: mockIdOf(composed),
+    profileId: composed.profileId ?? null,
+    parameters: composed.compositionParameters ?? null,
+    items,
+  }));
 }
 
 function modeCopy(mode, isEnglish) {
@@ -14980,9 +15134,10 @@ export function mockScreenMarkup(state, { isEnglish }) {
 
 
 
-export function mockPracticeRecord(composed) {
+export function mockPracticeRecord(composed, pools = []) {
   return {
     id: mockIdOf(composed),
+    contentSha256: mockContentSha256(composed, pools),
     markdown: '',
     province: '',
     year: null,
@@ -14993,6 +15148,41 @@ export function mockPracticeRecord(composed) {
     assets: [],
     note: '',
   };
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+export function resolveMockItemsFrom(composed, pools = []) {
+  if (!composed || !Array.isArray(composed.items)) return null;
+  const poolById = new Map((pools || []).map(pool => [pool.recordId, pool]));
+  const questions = [];
+  const keys = [];
+  const owners = new Map();
+  const transcripts = new Map();
+  const transcriptByRecord = new Map();
+  for (const item of composed.items) {
+    const pool = poolById.get(item.sourceRecordId);
+    const question = pool?.questions.find(q => q.id === item.sourceQuestionId);
+    if (!question) return null;
+    questions.push(question);
+    owners.set(question.id, pool.recordId);
+    if (!transcriptByRecord.has(pool.recordId)) transcriptByRecord.set(pool.recordId, extractExamTranscript(pool.markdown || ''));
+    transcripts.set(question.id, transcriptByRecord.get(pool.recordId));
+    const key = pool.keys?.[question.id] ?? null;
+    if (key) keys.push(key);
+  }
+  return questions.length ? { questions, keys, stimulus: { owners, transcripts } } : null;
 }
 
 
@@ -15180,7 +15370,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       <div class="page-header"><div><span class="eyebrow">Kho đề offline · 2022–2026</span><h1>Kho đề Chuyên Anh</h1><p>Tra cứu 106 bản chép theo năm, địa phương và dạng nguồn. Mở từng bản để đọc phần văn bản hiện có; tính đầy đủ so với nguồn gốc chưa được xác minh.</p></div></div>
       <section class="exam-warning" aria-labelledby="exam-warning-title"><span class="exam-warning-icon" aria-hidden="true">!</span><div><h2 id="exam-warning-title">${isEnglish() ? 'Reference transcription; the completeness of the source is not verified' : 'Bản chép tham khảo; tính đầy đủ của nguồn chưa được xác minh'}</h2><p>${isEnglish()
         ? `The app embeds all available Markdown; the reader does not cut text, which still does not prove the original has every page or question. All 106 records (including the 22 HTML/OCR records with low-confidence warnings) open interactive practice, but only the items whose stored key can actually answer them are graded — ${scorableTotal}/${questionTotal} items across the archive (${Math.round(scorableTotal / Math.max(1, questionTotal) * 1000) / 10}%). Listening items use the source transcript fallback where one exists, writing items use the 4-criterion rubric, all with HIGH / MEDIUM / LOW / VERY_LOW confidence labels. Items with no usable key, no picture or no audio/transcript are reported as "not scored" with a reason and are never graded on a guess. Scores are application-calculated, not official; listening audio is not embedded.`
-        : `Ứng dụng nhúng toàn bộ Markdown hiện có; trang đọc không cắt nội dung. Điều đó không chứng minh bản gốc đủ mọi trang/câu. Tất cả 106 đề (gồm cả 22 bản HTML/OCR kèm cảnh báo độ tin cậy thấp) đều mở chế độ luyện tập, nhưng chỉ chấm những câu có khóa đáp án dùng được trong bản chép — toàn kho hiện có ${scorableTotal}/${questionTotal} câu chấm được (${Math.round(scorableTotal / Math.max(1, questionTotal) * 1000) / 10}%); câu nghe dùng transcript fallback khi bản chép có, câu viết/nói chấm theo rubric 4 tiêu chí kèm nhãn độ tin cậy HIGH / MEDIUM / LOW / VERY_LOW. Câu không có đáp án dùng được, thiếu hình hoặc thiếu audio/transcript được báo "không chấm" kèm lý do và không bao giờ bị chấm bằng khóa đoán. Điểm do ứng dụng tính, không phải điểm chính thức; audio nghe không được nhúng.`}</p><p>Có thể bắt đầu luyện có chấm điểm minh bạch từ mục trích xuất; xem trạng thái từng câu sau khi nộp và hiệu chỉnh đáp án nếu cần. Không có đồng hồ; thời lượng in trong nguồn chỉ là văn bản chép lại.</p></div></section>
+        : `Ứng dụng nhúng toàn bộ Markdown hiện có; trang đọc không cắt nội dung. Điều đó không chứng minh bản gốc đủ mọi trang/câu. Tất cả 106 đề (gồm cả 22 bản HTML/OCR kèm cảnh báo độ tin cậy thấp) đều mở chế độ luyện tập, nhưng chỉ chấm những câu có khóa đáp án dùng được trong bản chép — toàn kho hiện có ${scorableTotal}/${questionTotal} câu chấm được (${Math.round(scorableTotal / Math.max(1, questionTotal) * 1000) / 10}%); câu nghe dùng transcript fallback khi bản chép có, câu viết/nói chấm theo rubric 4 tiêu chí kèm nhãn độ tin cậy HIGH / MEDIUM / LOW / VERY_LOW. Câu không có đáp án dùng được, thiếu hình hoặc thiếu audio/transcript được báo "không chấm" kèm lý do và không bao giờ bị chấm bằng khóa đoán. Điểm do ứng dụng tính, không phải điểm chính thức; audio nghe không được nhúng.`}</p><p>Có thể bắt đầu luyện có chấm điểm minh bạch từ mục trích xuất; xem trạng thái từng câu sau khi nộp và hiệu chỉnh đáp án nếu cần. Đồng hồ luyện tập chỉ là dẫn xuất: 60 giây cho mỗi câu chấm được, không phải thời lượng chính thức; số có thể ẩn, và chế độ ẩn vẫn tự nộp khi hết giờ. Thời lượng in trong nguồn chỉ là văn bản chép lại.</p></div></section>
       <section class="panel" aria-labelledby="mock-entry-title"><div class="panel-body data-info">
         <h2 id="mock-entry-title">${isEnglish() ? 'Assemble a practice mock (C5)' : 'Lắp đề luyện tập (C5)'}</h2>
         <p>${isEnglish()
@@ -15413,19 +15603,26 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
   
   
   
-  function renderExamPractice(record, questions, session, requiresManualReview, keysOverride = null) {
+  
+  
+  
+  function renderExamPractice(record, questions, session, requiresManualReview, keysOverride = null, stimulus = null) {
     const L = (vi, en) => isEnglish() ? en : vi;
     const rawKeys = keysOverride ?? (questions.length ? examAnswerKeysFor(record, questions) : []);
-    const effectiveKeys = examApplyCorrections(rawKeys, examResults.corrections, record.id);
+    const owners = stimulus?.owners ?? null;
+    const effectiveKeys = examApplyCorrections(rawKeys, examResults.corrections, record.id, owners);
     const keyMap = new Map(effectiveKeys.map(k => [k.questionId, k]));
     
     
     
     const scorableIds = new Set(effectiveKeys.filter(key => key.scorable !== false).map(key => key.questionId));
     const transcript = extractExamTranscript(record.markdown);
+    const transcriptOf = question => (stimulus?.transcripts?.has(question.id) ? stimulus.transcripts.get(question.id) : transcript);
     const hasMissingFigure = rawKeys.some(k => k.stimulusFallback === 'missing_diagram_or_figure' || k.stimulusFallback === 'visual_placeholder_only');
-    const scored = session?.status === 'submitted' ? scoreExamSession(session, rawKeys, examResults.corrections, record.id) : null;
-    const scorableCount = rawKeys.filter(k => k.scorable !== false).length;
+    const scored = session?.status === 'submitted' ? scoreExamSession(session, rawKeys, examResults.corrections, record.id, owners) : null;
+    
+    
+    const scorableCount = effectiveKeys.filter(k => k.scorable !== false).length;
     const ungradeableCount = rawKeys.length - scorableCount;
     const noteVi = 'Điểm do ứng dụng tạm tính trên ' + scorableCount + '/' + rawKeys.length + ' câu chấm được (câu bỏ trống tính 0 điểm), tuyệt đối không phải điểm thi chính thức. ' + ungradeableCount + ' câu được miễn tính vào mẫu số điểm khách quan (tự luận mở có Rubric 4 tiêu chí tham khảo, câu thiếu hình/audio gốc, hoặc câu khuyết cấu trúc OCR) và được báo rõ lý do thay vì bị chấm sai. Đáp án từ bản chép, khóa biên soạn kiểm chứng chuyên môn và câu nghe qua transcript đều hiển thị rõ nguồn khóa và độ tin cậy (HIGH / MEDIUM / LOW / VERY_LOW).';
     const noteEn = 'Application-calculated provisional score over the ' + scorableCount + '/' + rawKeys.length + ' items that can actually be scored (unanswered items count as 0); NEVER an official exam score. ' + ungradeableCount + ' items are formally exempt from the objective score denominator (open-ended essays with advisory 4-criterion rubrics, items missing their original picture/audio, or OCR-damaged items) and are reported with an explicit reason instead of being marked wrong. Transcription keys, curated domain-verified keys, and transcript-based listening items all display explicit source status and confidence (HIGH / MEDIUM / LOW / VERY_LOW).';
@@ -15488,8 +15685,8 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       const grade = submitted ? scored.results.find(r => r.questionId === question.id) : null;
       const key = keyMap.get(question.id) || getQuestionVerification(question);
       const listeningFallbackMarkup = question.flags?.includes('listening-audio-unavailable')
-        ? (transcript
-          ? `<details class="exam-transcript-fallback"><summary>${L('Mở Transcript bài nghe (Fallback thay thế tệp âm thanh gốc)', 'Open listening transcript (audio fallback)')}</summary><p class="config-hint">${L('Kho đề offline không kèm tệp âm thanh MP3 gốc; dùng transcript nguồn bên dưới để trả lời (độ tin cậy chấm điểm giảm xuống LOW).', 'Audio is not bundled offline; use the source transcript below (scoring confidence capped at LOW).')}</p><div class="exam-transcript-body">${escapeHtml(transcript)}</div></details>`
+        ? (transcriptOf(question)
+          ? `<details class="exam-transcript-fallback"><summary>${L('Mở Transcript bài nghe (Fallback thay thế tệp âm thanh gốc)', 'Open listening transcript (audio fallback)')}</summary><p class="config-hint">${L('Kho đề offline không kèm tệp âm thanh MP3 gốc; dùng transcript nguồn bên dưới để trả lời (độ tin cậy chấm điểm giảm xuống LOW).', 'Audio is not bundled offline; use the source transcript below (scoring confidence capped at LOW).')}</p><div class="exam-transcript-body">${escapeHtml(transcriptOf(question))}</div></details>`
           : `<div class="exam-stimulus-banner" role="note">${L('Đề gốc không kèm tệp âm thanh lẫn transcript gỡ băng. Câu này gắn nhãn incomplete_stimulus (VERY_LOW) và được miễn chấm điểm khách quan (không đoán đáp án).', 'Neither audio nor transcript is bundled. Labeled incomplete_stimulus (VERY_LOW) and formally exempt from objective scoring (no answer is guessed).')}</div>`)
         : '';
       const ungradeableReasons = {
@@ -15583,13 +15780,13 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     container.querySelectorAll('.exam-paper-nav [data-paper-id]').forEach(button => { if (button.dataset.paperId) button.addEventListener('click', () => openExamDetail(button.dataset.paperId)); });
     bindExamPractice(container, record, questions, review);
   }
-  function refreshExamPracticeRegion(container, record, questions, requiresManualReview, keysOverride = null) {
+  function refreshExamPracticeRegion(container, record, questions, requiresManualReview, keysOverride = null, stimulus = null) {
     const current = container.querySelector('.exam-practice');
     if (!current) return;
-    current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview, keysOverride);
-    bindExamPractice(container, record, questions, requiresManualReview, keysOverride);
+    current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview, keysOverride, stimulus);
+    bindExamPractice(container, record, questions, requiresManualReview, keysOverride, stimulus);
   }
-  function bindExamPractice(container, record, questions, requiresManualReview, keysOverride = null) {
+  function bindExamPractice(container, record, questions, requiresManualReview, keysOverride = null, stimulus = null) {
     const region = container.querySelector('.exam-practice');
     const session = examPracticeSessions.get(record.id) || null;
     if (!region) return;
@@ -15597,9 +15794,9 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     const keys = keysOverride ?? (questions.length ? examAnswerKeysFor(record, questions) : []);
     
     const scorableIds = new Set(
-      examApplyCorrections(keys, examResults.corrections, record.id)
+      examApplyCorrections(keys, examResults.corrections, record.id, stimulus?.owners ?? null)
         .filter(key => key.scorable !== false).map(key => key.questionId));
-    const rerender = (selector = '#exam-practice-title') => { refreshExamPracticeRegion(container, record, questions, requiresManualReview, keysOverride); container.querySelector(selector)?.focus({ preventScroll: true }); };
+    const rerender = (selector = '#exam-practice-title') => { refreshExamPracticeRegion(container, record, questions, requiresManualReview, keysOverride, stimulus); container.querySelector(selector)?.focus({ preventScroll: true }); };
      
 
     const clockMinutes = () => {
@@ -15940,20 +16137,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
 
 
   function resolveMockItems() {
-    if (!mockComposed) return null;
-    const lookup = new Map();
-    for (const pool of mockPools || []) {
-      for (const question of pool.questions) lookup.set(question.id, { question, key: pool.keys[question.id] ?? null });
-    }
-    const questions = [];
-    const keys = [];
-    for (const item of mockComposed.items) {
-      const hit = lookup.get(item.sourceQuestionId);
-      if (!hit) return null;
-      questions.push(hit.question);
-      if (hit.key) keys.push(hit.key);
-    }
-    return questions.length ? { questions, keys } : null;
+    return mockComposed ? resolveMockItemsFrom(mockComposed, mockPools || []) : null;
   }
 
   function composeMockDraft() {
@@ -16003,10 +16187,10 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     }
     if (!container.isConnected || !isView('exam-mock')) return;
     const resolution = resolveMockItems();
-    const mockRecord = mockComposed ? mockPracticeRecord(mockComposed) : null;
+    const mockRecord = mockComposed ? mockPracticeRecord(mockComposed, mockPools || []) : null;
     const session = mockRecord ? (examPracticeSessions.get(mockRecord.id) || null) : null;
     const practice = resolution && mockRecord
-      ? renderExamPractice(mockRecord, resolution.questions, session, false, resolution.keys)
+      ? renderExamPractice(mockRecord, resolution.questions, session, false, resolution.keys, resolution.stimulus)
       : '';
     container.innerHTML = mockScreenMarkup({
       draft: mockDraft,
@@ -16017,7 +16201,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       templates: mockPools ? sortExamArchive(examRecords || []) : [],
     }, { isEnglish, escapeHtml }) + practice;
     bindExamMock(container);
-    if (resolution && mockRecord) bindExamPractice(container, mockRecord, resolution.questions, false, resolution.keys);
+    if (resolution && mockRecord) bindExamPractice(container, mockRecord, resolution.questions, false, resolution.keys, resolution.stimulus);
   }
 
   function bindExamMock(container) {
@@ -16689,7 +16873,7 @@ export function renderShellView({ root, view, prefs, streak, presentation, stats
         </aside>
         <main class="content" id="content" tabindex="-1"></main>
         <aside class="support-sidebar" aria-label="${examView ? 'Thông tin kho đề' : 'Tiến độ và phím tắt'}">
-          ${examView ? `<section class="panel"><h2 class="panel-heading">Phạm vi kho đề</h2><div class="panel-body data-info"><p><b>106 bản chép</b> · 2022–2026</p><p>Nguồn đăng lại; 22 bản HTML/OCR cần soát, vẫn mở luyện tập có chấm với khóa đáp án độ tin cậy thấp. Các mục trích xuất khác chưa được xác minh từng câu.</p><p>Luyện tập không bấm giờ; chấm tạm theo đáp án bản chép có cảnh báo, không hiển thị đáp án trước khi nộp.</p></div></section>` : `<section class="panel"><h2 class="panel-heading">Tiến độ</h2><div class="panel-body"><div class="mini-stats">
+          ${examView ? `<section class="panel"><h2 class="panel-heading">Phạm vi kho đề</h2><div class="panel-body data-info"><p><b>106 bản chép</b> · 2022–2026</p><p>Nguồn đăng lại; 22 bản HTML/OCR cần soát, vẫn mở luyện tập có chấm với khóa đáp án độ tin cậy thấp. Các mục trích xuất khác chưa được xác minh từng câu.</p><p>Luyện tập có đồng hồ dẫn xuất (60 giây mỗi câu chấm được, không phải thời lượng chính thức); chấm tạm theo đáp án bản chép có cảnh báo, không hiển thị đáp án trước khi nộp.</p></div></section>` : `<section class="panel"><h2 class="panel-heading">Tiến độ</h2><div class="panel-body"><div class="mini-stats">
             ${miniStat(currentStats.total, 'Tổng')}${miniStat(currentStats.mastered, 'Thành thạo')}${miniStat(currentStats.weak, 'Từ yếu')}${miniStat(`${currentStats.accuracy}%`, 'Chính xác')}
           </div></div></section>
           <section class="panel"><h2 class="panel-heading">Phím tắt</h2><div class="panel-body shortcuts">
@@ -18994,24 +19178,32 @@ export function createListeningView({ live, data, actions }) {
       ? `<p class="listen-status" id="listen-status" role="status" aria-live="polite">${translateUiText('Sẵn sàng. Âm thanh đọc ra từ giọng của chính máy này, không phải tệp âm thanh trong ứng dụng.', live.language)}</p>`
       : `<p class="listen-status listen-status--blocked" id="listen-status" role="status" aria-live="polite">${escapeHtml(availabilityNotice(ready.state))}</p>`;
 
-    const transcript = revealed
-      ? `<div class="listen-transcript" id="listen-transcript">
+    
+    
+    
+    const phrase = revealed
+      ? `<div class="listen-phrase" id="listen-phrase" lang="en">${escapeHtml(entry.phrase)}</div>`
+      : `<div class="listen-phrase listen-phrase--hidden" id="listen-phrase">${translateUiText('Nghe rồi gõ lại. Cụm từ hiện sau khi bạn mở bản gốc.', live.language)}</div>`;
+    
+    
+    const transcriptBody = revealed
+      ? `
             <p class="listen-transcript-en">${escapeHtml(entry.phrase)}</p>
             <p class="listen-transcript-vi">${escapeHtml(entry.meaning || '')}</p>
             ${entry.usage ? `<p class="settings-copy">${escapeHtml(entry.usage)}</p>` : ''}
             <div class="listen-dictation-compare">
               <p class="settings-copy">${translateUiText('Bạn đã ghi:', live.language)}</p>
               <p class="listen-dictation-yours" id="listen-yours">${escapeHtml(container.querySelector('#listen-dictation')?.value || '')}</p>
-            </div>
-          </div>`
-      : `<p class="settings-copy" id="listen-transcript-hidden">${translateUiText('Bản gốc đang ẩn. Nghe rồi gõ những gì bạn nghe được trước khi mở.', live.language)}</p>`;
+            </div>`
+      : '';
+    const transcript = `<div class="listen-transcript" id="listen-transcript"${revealed ? '' : ' hidden'}>${transcriptBody}</div>${revealed ? '' : `<p class="settings-copy" id="listen-transcript-hidden">${translateUiText('Bản gốc đang ẩn. Nghe rồi gõ những gì bạn nghe được trước khi mở.', live.language)}</p>`}`;
 
     container.innerHTML = `<div class="page-header"><div>${back}
       <h1>${translateUiText('Luyện nghe', live.language)}</h1>
       <p>${translateUiText('Nghe một cụm, gõ lại những gì bạn nghe được, rồi mở bản gốc để đối chiếu.', live.language)} · ${formatCount(index + 1)}/${formatCount(bank.length)}</p>
     </div></div>
     <div class="player">
-      <div class="listen-phrase" id="listen-phrase" lang="en">${escapeHtml(entry.phrase)}</div>
+      ${phrase}
       <div class="listen-controls">
         <button type="button" class="btn primary" id="listen-play" ${playable ? '' : 'disabled aria-describedby="listen-status"'}>${iconMarkup('speaker', 'icon')} ${translateUiText('Phát', live.language)}</button>
         <label class="listen-rate" for="listen-rate">${translateUiText('Tốc độ', live.language)}
@@ -20138,7 +20330,7 @@ export function createFileActionsController({
       
       
       const staging = createWriteStaging(storage);
-      staging.preload([...Object.values(STORAGE_KEYS), PHRASE_STORAGE_KEY,
+      staging.preload([...Object.values(STORAGE_KEYS), XP_AWARD_STORAGE_KEY, PHRASE_STORAGE_KEY,
         STUDY_STORAGE_KEYS.study, STUDY_STORAGE_KEYS.flagged, STUDY_STORAGE_KEYS.badges]);
       if (importNeedsConfirmation({ summary, local }) && !confirm(buildConfirmMessage(summary, { local, language: state.language }))) {
         recordTelemetry('backup', 'import-declined', {
