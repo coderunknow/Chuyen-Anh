@@ -371,6 +371,7 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
    were working. */
 .player { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg, 14px); background: var(--surface); }
 .listen-phrase { font-size: 1.35rem; font-weight: 800; overflow-wrap: anywhere; }
+.listen-phrase--hidden { font-size: 1rem; font-weight: 600; color: var(--muted); }
 .listen-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .listen-rate { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--muted); }
 .listen-status { margin: 0; font-size: .86rem; color: var(--muted); }
@@ -378,6 +379,7 @@ kbd, .kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--border-st
 .listen-dictation-label { font-size: .84rem; color: var(--muted); }
 .listen-dictation { width: 100%; padding: 10px 12px; border: 1px solid var(--control-border, var(--border)); border-radius: var(--radius-sm, 10px); background: var(--surface-soft, var(--surface)); color: var(--text); font: inherit; font-size: .95rem; resize: vertical; }
 .listen-transcript { display: grid; gap: 6px; padding: 12px; border: 1px dashed var(--border); border-radius: var(--radius, 10px); background: var(--surface-soft, var(--surface)); }
+.listen-transcript[hidden] { display: none; }
 .listen-transcript-en { margin: 0; font-weight: 700; }
 .listen-transcript-vi { margin: 0; color: var(--muted); }
 .listen-dictation-compare { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--border); }

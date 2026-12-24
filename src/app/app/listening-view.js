@@ -90,24 +90,32 @@ export function createListeningView({ live, data, actions }) {
       ? `<p class="listen-status" id="listen-status" role="status" aria-live="polite">${translateUiText('Sẵn sàng. Âm thanh đọc ra từ giọng của chính máy này, không phải tệp âm thanh trong ứng dụng.', live.language)}</p>`
       : `<p class="listen-status listen-status--blocked" id="listen-status" role="status" aria-live="polite">${escapeHtml(availabilityNotice(ready.state))}</p>`;
 
-    const transcript = revealed
-      ? `<div class="listen-transcript" id="listen-transcript">
+    // The answer never reaches the DOM before the learner opens it. The phrase element exists in both
+    // states (so the screen's layout and the reveal target are stable), but its text is only the
+    // phrase after reveal. Play still speaks `entry.phrase` from the data, not from the page.
+    const phrase = revealed
+      ? `<div class="listen-phrase" id="listen-phrase" lang="en">${escapeHtml(entry.phrase)}</div>`
+      : `<div class="listen-phrase listen-phrase--hidden" id="listen-phrase">${translateUiText('Nghe rồi gõ lại. Cụm từ hiện sau khi bạn mở bản gốc.', live.language)}</div>`;
+    // The transcript region is always present, so `aria-controls` names an element that exists; it is
+    // hidden (and empty) until the learner opens it.
+    const transcriptBody = revealed
+      ? `
             <p class="listen-transcript-en">${escapeHtml(entry.phrase)}</p>
             <p class="listen-transcript-vi">${escapeHtml(entry.meaning || '')}</p>
             ${entry.usage ? `<p class="settings-copy">${escapeHtml(entry.usage)}</p>` : ''}
             <div class="listen-dictation-compare">
               <p class="settings-copy">${translateUiText('Bạn đã ghi:', live.language)}</p>
               <p class="listen-dictation-yours" id="listen-yours">${escapeHtml(container.querySelector('#listen-dictation')?.value || '')}</p>
-            </div>
-          </div>`
-      : `<p class="settings-copy" id="listen-transcript-hidden">${translateUiText('Bản gốc đang ẩn. Nghe rồi gõ những gì bạn nghe được trước khi mở.', live.language)}</p>`;
+            </div>`
+      : '';
+    const transcript = `<div class="listen-transcript" id="listen-transcript"${revealed ? '' : ' hidden'}>${transcriptBody}</div>${revealed ? '' : `<p class="settings-copy" id="listen-transcript-hidden">${translateUiText('Bản gốc đang ẩn. Nghe rồi gõ những gì bạn nghe được trước khi mở.', live.language)}</p>`}`;
 
     container.innerHTML = `<div class="page-header"><div>${back}
       <h1>${translateUiText('Luyện nghe', live.language)}</h1>
       <p>${translateUiText('Nghe một cụm, gõ lại những gì bạn nghe được, rồi mở bản gốc để đối chiếu.', live.language)} · ${formatCount(index + 1)}/${formatCount(bank.length)}</p>
     </div></div>
     <div class="player">
-      <div class="listen-phrase" id="listen-phrase" lang="en">${escapeHtml(entry.phrase)}</div>
+      ${phrase}
       <div class="listen-controls">
         <button type="button" class="btn primary" id="listen-play" ${playable ? '' : 'disabled aria-describedby="listen-status"'}>${iconMarkup('speaker', 'icon')} ${translateUiText('Phát', live.language)}</button>
         <label class="listen-rate" for="listen-rate">${translateUiText('Tốc độ', live.language)}

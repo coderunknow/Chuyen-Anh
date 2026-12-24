@@ -158,7 +158,9 @@ test('the screen shows the phrase, the controls and an availability line', () =>
   const w = world();
   w.render();
   const out = w.container.innerHTML;
-  assert.match(out, /id="listen-phrase" lang="en">give up</, 'the phrase to listen to is on screen');
+  // T-04 (PR #121): the answer phrase must not be on the page before the learner opens the transcript.
+  assert.match(out, /id="listen-phrase"[^>]*>Nghe rồi gõ lại/, 'the phrase element holds a neutral prompt before reveal');
+  assert.ok(!out.includes('give up'), 'the answer phrase is absent from the DOM before reveal');
   assert.ok(w.container.querySelector('#listen-play'), 'a play control exists');
   assert.ok(w.container.querySelector('#listen-rate'), 'a speed control exists');
   assert.ok(w.container.querySelector('#listen-reveal'), 'a transcript toggle exists');
@@ -172,7 +174,9 @@ test('the transcript stays hidden until the learner asks for it', () => {
   const w = world();
   w.render();
   const out = w.container.innerHTML;
-  assert.ok(!w.container.querySelector('#listen-transcript'), 'no transcript on the first look');
+  // T-08 (PR #121): the aria-controls target exists while collapsed; it is hidden and empty.
+  assert.match(out, /id="listen-transcript" hidden>/, 'the transcript region exists, hidden, on the first look');
+  assert.ok(!out.includes('listen-transcript-en'), 'and it carries no phrase text');
   assert.match(out, /Bản gốc đang ẩn/, 'and the screen says it is hidden, rather than showing nothing');
   const toggle = w.container.querySelector('#listen-reveal');
   assert.equal(toggle.attrs['aria-expanded'], 'false', 'the toggle reports its state to assistive technology');
@@ -192,7 +196,8 @@ test('revealing shows the English phrase, its meaning and the learner\'s own dic
   assert.equal(w.container.querySelector('#listen-reveal').attrs['aria-expanded'], 'true', 'the toggle now reports expanded');
   assert.equal(w.container.querySelector('#listen-dictation').value, 'give up', 'the dictation survives the redraw that the reveal causes');
   w.container.querySelector('#listen-reveal').click();
-  assert.ok(!w.container.querySelector('#listen-transcript'), 'hiding it again removes the transcript');
+  assert.match(w.container.innerHTML, /id="listen-transcript" hidden>/, 'hiding it again hides the transcript');
+  assert.ok(!w.container.innerHTML.includes('give up</p>'), 'and the phrase leaves the page again');
   assert.equal(w.container.querySelector('#listen-dictation').value, 'give up', 'and keeps what was typed');
 });
 
@@ -246,12 +251,16 @@ test('stepping through the bank wraps around and hides the transcript again', ()
   w.container.querySelector('#listen-reveal').click();
   assert.ok(w.container.querySelector('#listen-transcript'), 'the transcript is open on the first phrase');
   w.container.querySelector('#listen-next').click();
-  assert.match(w.container.innerHTML, /id="listen-phrase" lang="en">look forward to</, 'the next phrase is shown');
-  assert.ok(!w.container.querySelector('#listen-transcript'), 'and the transcript is hidden again: the reveal belonged to the previous phrase');
+  assert.ok(!w.container.innerHTML.includes('look forward to'), 'the next phrase is not shown before the learner opens it');
+  assert.match(w.container.innerHTML, /id="listen-transcript" hidden>/, 'and the transcript is hidden again: the reveal belonged to the previous phrase');
+  w.container.querySelector('#listen-reveal').click();
+  assert.match(w.container.innerHTML, /id="listen-phrase" lang="en">look forward to</, 'the next phrase is shown once it is opened');
   w.container.querySelector('#listen-next').click();
   w.container.querySelector('#listen-next').click();
+  w.container.querySelector('#listen-reveal').click();
   assert.match(w.container.innerHTML, /lang="en">give up</, 'the list wraps back to the start');
   w.container.querySelector('#listen-prev').click();
+  w.container.querySelector('#listen-reveal').click();
   assert.match(w.container.innerHTML, /lang="en">take over</, 'and backwards wraps to the end');
 });
 
