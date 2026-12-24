@@ -42,7 +42,7 @@ Entry types, each labelled:
 | DP-16 | Exam Engine profiles | USER (answer 59); AGENT design | In scope | C4 | — |
 | DP-17 | UX prototype direction (answer 69) | USER requirement; OWNER decision (recorded 2026-12-18) | **DECIDED: prototype A approved for exam setup.** Every other major flow needs 2–3 prototypes plus comparative task and accessibility benchmarks first; once the benchmarks exist the agent selects a direction autonomously on that evidence | B1, B2 | Exam setup proceeds on prototype A. No other flow may enter B2 on a single unbenchmarked prototype |
 | DP-18 | Gamification and personalisation controls | USER (answers 71–73); AGENT defaults | In scope; defaults off | E1 | Defaults off |
-| DP-19 | Release-blocking status of E and F | OWNER decision (recorded 2026-12-18) | **DECIDED: A–D release-blocking; E release-optional but fully implemented; F mandatory-gated** | Release gate | Roadmap §7 states the owner's split rather than a recommendation. E does not block, but it is still built in full; F stays in scope with a gate, not a deferral |
+| DP-19 | Release-blocking status of E and F | OWNER decision (recorded 2026-12-18; **amended 2026-12-24**) | **AMENDED 2026-12-24: F moves to a named v1.1.x update (v1.1.0 local-only, sync off); E1/E2 leagues deferred to v1.1.x; C2/C3 deferred to v1.1.1; C7/C8 link-only in v1.1.0; A–D release-blocking** | Release gate; roadmap §7, §10.3 | The 2026-12-18 split is kept below as history. The 2026-12-24 amendment (owner answers OWNER-1, -2, -5, -6, PR121_COMPLETION_PLAN §11) supersedes its F and C-content parts |
 | DP-20 | Answers 2–38 (not supplied) and answer 80 (question supplied, no answer) | OWNER | 2–38 unavailable; 80 unanswered; answers 58, 63, 66, 70 are recorded | Rows marked UNAVAILABLE in the traceability matrix | Not inferred |
 | DP-27 | Meaning of the D > C > A selection | OWNER clarification | UNRESOLVED; descriptions of A, C, D not supplied | Nothing blocked; priority statement applied as recorded | Engineering priority statement applies; no mapping invented |
 | DP-28 | Owner requirement vs agent proposal | AGENT classification; OWNER approval for optional proposals | Classification in PRODUCT_SPEC §9; optional proposals await approval | Proposal-only features | Not built unless approved |
@@ -318,6 +318,19 @@ Entry types, each labelled:
 **Gate:** Phase E1 (toggles) and E3 (signals).
 
 ---
+
+## DP-19 — AMENDMENT (OWNER, 2026-12-24): scope moved to named v1.1.x updates
+
+The owner answered the PR #121 completion-plan questions on 2026-12-24 (`docs/v1.1.0/PR121_COMPLETION_PLAN.md` §9 and §11). These answers change DP-19 as follows. The 2026-12-18 decision text below is kept unchanged as history.
+
+- **F1–F5 (accounts, sync, account controls, privacy and consent, infrastructure audit): DEFERRED to a named v1.1.x update.** v1.1.0 ships local-only with sync off (OWNER-5b). F0 remains DONE as a simulation only. Nothing in v1.1.0 writes to a cloud service.
+- **E1 and E2 leagues (GM-01): DEFERRED to a named v1.1.x update** (OWNER-1a). The other E1 and E2 components stay in v1.1.0 and E1/E2 remain PARTIAL until the owner decides the leagues question.
+- **C2 and C3 (usage notes, definitions, explanations, licensed audio, transcripts): DEFERRED to v1.1.1** with the named deliverables and acceptance in plan §11.2 (OWNER-6). Phase C is PARTIAL and is never reported as complete while they are open.
+- **C7 and C8 (IELTS, TOEFL, VSTEP): kept in v1.1.0 as metadata and external links only** (OWNER-6). No content is redistributed. The feasibility report is P2-05.
+- **Manual accessibility layers (A2.3 manual AT, A2.4 touch, B4 manual): DEFERRED to a named v1.1.x update** with release notes stating they were not performed (OWNER-2b). No WCAG conformance claim is made.
+- **Release-blocking set after the amendment:** A, B, C1–C6 (C2 and C3 as deferred above), D1–D4. F is not release-blocking for v1.1.0 (local-only). E is release-optional. D5 is optional and recorded as not shipped (DP-14, DP-14a).
+
+This amendment is recorded so that the matrix, the roadmap (Phases C, E, F, §7 and §10.3) and the release criteria can be checked against it. Until those documents are aligned, the release-readiness gate cannot be evaluated.
 
 ## DP-19 — Release-blocking status of Phases E and F (DECIDED BY THE OWNER, 2026-12-18)
 
