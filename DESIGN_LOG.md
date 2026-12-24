@@ -6358,3 +6358,6 @@ plus a merge with `8077273`, which the merge resolved back to the same content. 
 (`51356537196`) and `59f33e4` (`51374394991`) are the records of the browser failures and their fixes.
 The same-day commit `8077273` (another agent) changed the keyboard assertion to expect the hidden clear
 button; the merge kept the assertion without it, because a hidden control must not take focus.
+
+**GM-03 decision (2026-12-23).** The owner chose to keep scheduler replacement deferred post-release (DP-24).
+The v1.1.0 scope carries no scheduler change; the E0 simulation remains the precondition for any future replacement.

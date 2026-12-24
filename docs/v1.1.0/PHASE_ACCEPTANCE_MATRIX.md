@@ -111,7 +111,7 @@ Every figure below was taken from this tree with the command named, on 2026-12-2
 | **B5** performance | **PARTIAL** | No Android, no `adb`, no low-end device. Reproducible A/B **does** exist for architecture (`architecture_benchmark.json`, 15 samples/candidate, Chromium 133) but there is **no baseline for the app's own page-weight/latency budget on a low-end device** | Provide Android + `adb` + the target device; provide DP-04's API/RAM | B5 budget gate |
 | **B6** architecture benchmark | **DONE** | `architecture_benchmark.json` (Chromium 133, 15 samples/candidate) + `BASELINE_FROZEN_2026-12-09.md` (base `51d49eb`) + `ARCHITECTURE_DECISION.md` (175 lines, 2026-12-09) | — | — |
 | — roadmap citation | DONE | — | — | — |
-| GM-03 scheduler replacement | NOT STARTED (gated) | Roadmap GM register (`ROADMAP_V1.1.0.md`, GM-03 row): answer 73E — a replacement needs evidence that the new scheduler is better. The E0 offline simulation on existing review data is mandatory and no simulation report exists; DP-24 places the replacement post-release. **Owner question:** keep it deferred, commission the E0 simulation now, or drop it from v1.1.0 | — | — |
+| GM-03 scheduler replacement | NOT STARTED (gated) | Roadmap GM register (`ROADMAP_V1.1.0.md`, GM-03 row): answer 73E — a replacement needs evidence that the new scheduler is better. The E0 offline simulation on existing review data is mandatory and no simulation report exists; DP-24 places the replacement post-release. **Owner decision (2026-12-23): keep it deferred post-release (DP-24); no code change in v1.1.0.** | — | — |
 
 ### C — Content
 
