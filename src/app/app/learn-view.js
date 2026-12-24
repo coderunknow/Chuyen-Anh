@@ -34,7 +34,7 @@ export function createLearnView({ state, data, actions }) {
     if (state.session?.length) { renderFlashcard(container); return; }
     if (state.sessionSummary) { renderSummary(container); return; }
     const currentStats = data.studyStats();
-    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const xp = calculateXp({ progressMap: state.progress });
     const level = xpLevel(xp);
     // The recommendation must describe the pool the button actually starts: if
     // every due card sits outside the selected levels, "due" would open an empty

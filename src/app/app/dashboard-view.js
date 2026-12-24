@@ -121,7 +121,7 @@ export function createDashboardView({ state, data, format, actions }) {
     // badges are lifetime figures and keep the whole-deck population.
     const currentStats = data.studyStats();
     const lifetime = data.lifetimeStats();
-    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const xp = calculateXp({ progressMap: state.progress });
     const level = xpLevel(xp);
     const goal = data.dailyGoalProgress(state.progress, state.studyConfig?.dailyGoal ?? 0);
     const forecast = data.dueForecast(state.progress, data.studyPoolIds());
@@ -251,7 +251,7 @@ export function createDashboardView({ state, data, format, actions }) {
         ${(prefs.panelXp !== false || prefs.panelLevels !== false) ? `<section class="panel"><div class="panel-heading">${prefs.panelXp !== false ? 'Điểm kinh nghiệm' : 'Cấp độ'}</div><div class="panel-body ${prefs.panelXp !== false ? 'xp-panel' : 'level-panel'}">
           ${prefs.panelXp !== false ? `<div class="xp-amount"><strong>${esc(xp)}</strong>${prefs.panelLevels !== false ? `<span>XP · cấp ${esc(level.level)}</span>` : '<span>XP</span>'}</div>` : `<div class="xp-amount"><span>Cấp ${esc(level.level)}</span></div>`}
           ${prefs.panelLevels !== false ? `<div class="xp-track" role="progressbar" aria-valuenow="${esc(level.into)}" aria-valuemin="0" aria-valuemax="${esc(level.span)}" aria-label="Tiến độ tới cấp tiếp theo"><span style="width:${Math.round(level.into / level.span * 100)}%"></span></div>` : ''}
-          ${prefs.panelXp !== false ? `<p class="metric-hint">+${XP_RULES.correctFirstPass} XP mỗi câu đúng lần đầu · +${XP_RULES.completedSession} XP mỗi phiên hoàn tất khi có câu đúng. Phiên không có câu đúng nào, lượt luyện lại và củng cố không tạo XP.</p>` : ''}
+          ${prefs.panelXp !== false ? `<p class="metric-hint">+${XP_RULES.recallAward} XP cho mỗi từ lần đầu được nhớ đúng khi đến hạn ôn; mỗi từ chỉ được cộng một lần. Gợi ý, đáp án đã hiện, tự đánh giá, luyện lại, củng cố và nối cặp không tạo XP.</p>` : ''}
         </div></section>` : ''}
         ${prefs.panelBadges !== false ? `<section class="panel"><div class="panel-heading">Huy hiệu</div><div class="panel-body badge-grid">
           ${badges.map(badge => `<div class="badge ${badge.earned ? 'badge--earned' : 'badge--locked'}" title="${esc(badge.description)}"><strong>${esc(badge.label)}</strong><span>${esc(badge.description)}</span></div>`).join('')}

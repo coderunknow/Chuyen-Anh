@@ -56,7 +56,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Những ngày gần đây': 'Recent days',
   'Năm ngày có học gần nhất': 'The five most recent study days',
   'Chưa có ngày nào được ghi nhận.': 'No days recorded yet.',
-  'XP chỉ được ghi khi một phiên có câu đúng; phiên không có câu đúng nào không tạo XP.': 'XP is recorded only when a session has a correct answer; a session with no correct answer earns no XP.',
+  'XP chỉ được cộng một lần cho mỗi từ, khi lần đầu nhớ đúng một từ đã đến hạn ôn; gợi ý, đáp án đã hiện, tự đánh giá, luyện lại, củng cố và nối cặp không tạo XP.': 'XP is awarded once per word, for the first correct recall of a word that is due for review; hints, revealed answers, self-assessment, practice retries, consolidation and match boards earn no XP.',
   'Bình thường': 'Normal',
   'Tính năng “Nghe phát âm” đang tắt nên chưa đọc được. Bật nó trong Cài đặt để dùng màn hình này.': '“Listen aloud” is off, so nothing can be read yet. Turn it on in Settings to use this screen.',
   'Trình duyệt này không hỗ trợ đọc phát âm nên chưa nghe được.': 'This browser does not support speech, so nothing can be heard yet.',
@@ -1040,7 +1040,7 @@ export const EN_UI_PATTERNS = [
   [/^Dài nhất (\d+) ngày$/, (_m, days) => `Longest ${pluralCount(days, 'day', 'days')}`],
   [/^Trên (\d+) lượt chấm lần đầu$/, (_m, n) => `Over ${n} first-pass ${Number(n) === 1 ? 'answer' : 'answers'}`],
   [/^(\d+)\/(\d+) từ đạt thành thạo$/, (_m, done, total) => `${done}/${pluralCount(total, 'word', 'words')} mastered`],
-  [/^\+(\d+) XP mỗi câu đúng lần đầu · \+(\d+) XP mỗi phiên hoàn tất khi có câu đúng\. Phiên không có câu đúng nào, lượt luyện lại và củng cố không tạo XP\.$/, (_m, c, s) => `+${c} XP per correct first pass · +${s} XP per session that contained a correct answer. A session with no correct answer, a practice retry and a consolidation turn earn nothing.`],
+  [/^\+(\d+) XP cho mỗi từ lần đầu được nhớ đúng khi đến hạn ôn; mỗi từ chỉ được cộng một lần\. Gợi ý, đáp án đã hiện, tự đánh giá, luyện lại, củng cố và nối cặp không tạo XP\.$/, (_m, c) => `+${c} XP per word, on the first correct recall of a word due for review; each word counts once. Hints, revealed answers, self-assessment, practice retries, consolidation and match boards earn no XP.`],
   [/^Học từ khó \((\d+)\)$/, (_m, n) => `Hard words (${n})`],
   [/^Huy hiệu mới: (.+)$/, (_m, labels) => `New ${labels.includes(' · ') ? 'badges' : 'badge'}: ${labels.split(' · ').map(label => EN_UI_TRANSLATIONS[label] || label).join(' · ')}`],
   // Flow 11: how many settings panels the search box is currently showing.

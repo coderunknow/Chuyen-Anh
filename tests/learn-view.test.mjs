@@ -475,9 +475,9 @@ test('a finished session shows its totals, accuracy and experience', () => {
 });
 
 // A session that earned nothing reports `+0` against the unchanged total, and
-// that is a correct report: `calculateXp` pays only for first-pass correct
-// records and for history entries with `correct > 0`, so an all-wrong session
-// earns nothing by design (pinned in tests/static-app.test.js). The browser
+// that is a correct report: XP is one award per word on its first correct
+// unassisted recall of a due word (GM-02), so an all-wrong session earns
+// nothing by design (pinned in tests/static-app.test.js). The browser
 // suite's beta6 block parses exactly these two strings, and it failed in CI --
 // chromium shard 3 at 24fc12f, firefox shard 3 at 6cba07c -- when quick10 was
 // answered wrongly throughout, because the assertion demanded a positive gain.

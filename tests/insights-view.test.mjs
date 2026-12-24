@@ -119,7 +119,7 @@ const WEEKS = [
 function world(overrides = {}) {
   const calls = { telemetry: [], backs: [] };
   const state = {
-    progress: overrides.progress ?? { 1: { correctCount: 12, state: 'mastered' } },
+    progress: overrides.progress ?? { 1: { correctCount: 12, xpAwards: 12, state: 'mastered' } },
     history: overrides.history ?? [{ correct: 4, total: 5, accuracy: 80, mode: 'due', date: '2026-12-20', total_count: 5 }],
     streak: overrides.streak ?? { current: 3, longest: 9 },
     language: overrides.language ?? 'vi',
@@ -170,7 +170,7 @@ test('flow 9: the six figures are the stored ones, and the accuracy figure says 
   assert.equal(figureValue(html, 'Thành thạo'), '61%', 'mastery is the pool figure');
   assert.equal(figureValue(html, 'Từ yếu'), '2', 'weak words are the pool figure');
   assert.equal(figureValue(html, 'Chuỗi ngày'), '3', 'the streak is the stored streak');
-  assert.equal(figureValue(html, 'Điểm kinh nghiệm'), '145', 'XP is computed from the same records everything else uses (12 first-pass correct + one completed session)');
+  assert.equal(figureValue(html, 'Điểm kinh nghiệm'), '120', 'XP is computed from the same records everything else uses (12 one-time word awards at 10 XP each; the session adds nothing)');
   assert.match(html, /Trên 200 lượt chấm đầu, toàn bộ lịch sử/, 'and the accuracy card states the population it counts');
   assert.equal(w.calls.telemetry[0][0], 'stats-open', 'opening the screen is recorded');
 });
@@ -242,10 +242,10 @@ test('flow 10: with no recorded day the list says so instead of rendering an emp
 });
 
 test('flow 10: the milestone is the remainder of the current level, and stored text never reaches the screen', () => {
-  // 50 first-pass correct answers at 10 XP = 500 XP, and a session with no correct answer
-  // earns nothing, so the total is exactly one level span: level 2, nothing yet into it.
+  // 50 one-time word awards at 10 XP = 500 XP, and a session adds nothing, so the total is
+  // exactly one level span: level 2, nothing yet into it.
   const w = world({
-    progress: { 1: { correctCount: 50, state: '<img id="pwn" src=x onerror=alert(1)>' } },
+    progress: { 1: { correctCount: 50, xpAwards: 50, state: '<img id="pwn" src=x onerror=alert(1)>' } },
     history: [{ correct: 0, total: 5, accuracy: 0, mode: '<script>alert(1)</script>', date: '2026-12-20', total_count: 5 }]
   });
   w.renderProgress();

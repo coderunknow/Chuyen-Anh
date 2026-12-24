@@ -214,24 +214,30 @@ test('metrics: the pool note reports the pool size against the whole deck', () =
   assert.match(en, /count the 3\/5 words inside the selected CEFR levels/);
 });
 
-test('XP panel: the XP total and level follow the scoring rules', () => {
-  // FR-6.5 / GM-02 (answer 71): only correct first-pass answers are worth XP.
-  // Correct 17 x 10 = 170; the fixture's 20 wrong answers earn nothing, because a
-  // wrong answer is not a recall and paying for one made spamming profitable.
-  const { html } = build({ deck, progress });
-  assert.match(html, /<strong>170<\/strong><span>XP · cấp 1<\/span>/);
+test('XP panel: XP is one award per word, and history and volume add nothing', () => {
+  // GM-02 (recall-only, answer 71). Six records carry 17 correct answers in total, but XP
+  // counts awards, not answers: a word earns its award once, on its first correct unassisted
+  // recall of a due review. Without awards on the records the panel shows zero, however many
+  // answers were correct.
+  const { html: none } = build({ deck, progress });
+  assert.match(none, /<strong>0<\/strong><span>XP · cấp 1<\/span>/, 'correct counts alone earn no XP');
+  // Four words have at least one correct answer, so four awards: 4 x 10 = 40.
+  const awarded = Object.fromEntries(Object.entries(progress).map(([key, record]) =>
+    [key, record.correctCount > 0 ? { ...record, xpAwards: 1 } : record]));
+  const { html } = build({ deck, progress: awarded });
+  assert.match(html, /<strong>40<\/strong><span>XP · cấp 1<\/span>/);
   assert.match(html, /aria-valuenow="\d+" aria-valuemin="0"/);
-  // The session bonus needs the session to have recalled something: this one
-  // answered 9 correctly, so it adds 25 XP.
-  const withHistory = build({ deck, progress, history: [
+  // A session in the history adds nothing: XP is per word, never per session.
+  const withHistory = build({ deck, progress: awarded, history: [
     { date: '2026-11-20T08:00:00.000Z', total: 12, correct: 9, wrong: 3, accuracy: 75, mode: 'quick10', durationSec: 300 }
   ] }).html;
-  assert.match(withHistory, /<strong>195<\/strong>/);
-  // A session that recalled nothing earns no bonus, whatever else it contains.
-  const spamSession = build({ deck, progress, history: [
+  assert.match(withHistory, /<strong>40<\/strong>/, 'a session adds no XP of its own');
+  const spamSession = build({ deck, progress: awarded, history: [
     { date: '2026-11-20T08:00:00.000Z', total: 12, correct: 0, wrong: 12, accuracy: 0, mode: 'quick10', durationSec: 300 }
   ] }).html;
-  assert.match(spamSession, /<strong>170<\/strong>/, 'an all-wrong session adds no XP');
+  assert.match(spamSession, /<strong>40<\/strong>/, 'an all-wrong session adds no XP');
+  // The hint states the rule the panel follows.
+  assert.match(html, /XP cho mỗi từ lần đầu được nhớ đúng khi đến hạn ôn/);
 });
 
 test('badges: an earned badge is marked earned and the rest are locked', () => {

@@ -25,43 +25,25 @@ export function formatClock(seconds) {
 
 /* --------------------------- progress feedback ---------------------------- */
 
-// FR-6.5 (answer 71) / GM-02: rewards follow genuine recall, not answer volume.
-//
-// The first version paid out for volume twice. A wrong answer earned
-// `wrongFirstPass`, and finishing a session earned `completedSession` whatever the
-// session contained — so mashing through a session without recalling anything was
-// profitable, which is exactly what GM-02 forbids. Both are gone.
-//
-// What is left is a correct *first-pass* retrieval, and that is a recall event and
-// not a count of presses: `updateProgress()` is called only from first-pass turns
-// (`session-flow.js` gates it on `!practice && !consolidation`), so a practice retry
-// or a consolidation turn cannot earn anything, and a wrong answer cannot either.
-// The session bonus now needs the session to have contained at least one correct
-// retrieval, so an all-wrong session — what spam produces — pays nothing.
+// FR-6.5 (answer 71) / GM-02, recall-only. XP is earned once per word, for its first
+// correct, unassisted, first-pass recall on a due review (see earnsRecallXp in
+// scheduler.js). The award is a count kept on the word's own record, so it cannot be
+// earned twice, survives reloads and backups, and is not taken back by a later wrong
+// answer. There is no per-answer term and no session bonus: answer volume earns nothing.
 export const XP_RULES = Object.freeze({
-  correctFirstPass: 10,
-  completedSession: 25,
+  recallAward: 10,
   levelStep: 500
 });
 
-// XP is derived from the same records that already exist, so it cannot be
-// awarded twice by a re-render, a retry, a reload or a restored backup: only
-// updateProgress() increases correctCount/wrongCount, and only first-pass turns
-// call it.
-export function calculateXp({ progressMap, history } = {}) {
-  let total = 0;
+// Derived from the progress records only, so a re-render, a retry, a reload or a restored
+// backup cannot change it. `history` is accepted for call-site compatibility and ignored.
+export function calculateXp({ progressMap } = {}) {
+  let awards = 0;
   for (const record of Object.values(progressMap || {})) {
     if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
-    const correct = Number.isFinite(record.correctCount) ? Math.max(0, Math.floor(record.correctCount)) : 0;
-    total += correct * XP_RULES.correctFirstPass;
+    awards += Number.isFinite(record.xpAwards) ? Math.max(0, Math.floor(record.xpAwards)) : 0;
   }
-  // `sanitizeHistoryEntry` guarantees every persisted entry carries a finite
-  // non-negative `correct`, so a missing or zero value here means the session
-  // recalled nothing and earns no bonus.
-  const sessions = Array.isArray(history)
-    ? history.filter(entry => entry && Number(entry.correct) > 0).length
-    : 0;
-  return total + sessions * XP_RULES.completedSession;
+  return awards * XP_RULES.recallAward;
 }
 
 export function xpLevel(xp) {

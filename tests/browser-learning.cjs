@@ -2098,7 +2098,7 @@ async function main() {
       for (let index = 1; index <= 120; index += 1) {
         progress[String(index)] = {
           id: String(index), state: 'review', ease: 2.5, interval: 10,
-          correctCount: 9, wrongCount: 0, streak: 9,
+          correctCount: 9, wrongCount: 0, streak: 9, xpAwards: 1,
           lastReviewed: Date.now() - 86400000, nextReview: Date.now() + 9 * 86400000, lapses: 0
         };
       }
@@ -2109,7 +2109,7 @@ async function main() {
     await page.reload();
     await page.locator('[data-session="new"]').waitFor();
     const xpBeforeQuick = Number((await page.locator('.hero-metric strong').last().innerText()).replace(/\D/g, ''));
-    assert.equal(xpBeforeQuick, 10800, 'the seeded profile really carries 10,800 XP');
+    assert.equal(xpBeforeQuick, 1200, 'the seeded profile really carries 120 one-time word awards = 1,200 XP');
     await page.locator('.session-card[data-session="quick10"]').click();
     await answerEverything();
     const quickSummary = await page.locator('.summary').innerText();

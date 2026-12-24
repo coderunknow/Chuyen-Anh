@@ -6361,3 +6361,43 @@ button; the merge kept the assertion without it, because a hidden control must n
 
 **GM-03 decision (2026-12-23).** The owner chose to keep scheduler replacement deferred post-release (DP-24).
 The v1.1.0 scope carries no scheduler change; the E0 simulation remains the precondition for any future replacement.
+
+## 2026-12-18 — Type: GM-02 (recall-only XP, owner decision) and the audit that preceded it
+
+**Decision (owner, 2026-12-18).** XP is recall-only: one award per word, earned on the word's first correct,
+unassisted, first-pass recall of a word that is due for review. The per-answer term (10 XP per correct answer)
+and the session bonus (25 XP per session with a correct answer) are removed. Awards persist across reloads,
+backups, family folding and later wrong answers; an import keeps the higher award count per word.
+
+**What changed.** `src/app/domain/scheduler.js` (`earnsRecallXp`, `carryRecallAwards`, the `xpAwards` field in
+`sanitizeProgress` and `mergeFamilyRecord`); `src/app/domain/timer-and-progress.js` (`XP_RULES` = `recallAward` 10,
+`levelStep` 500; `calculateXp` derives from awards only); `src/app/app/session-flow.js` (the record is read before
+grading; a revealed or self-assessed answer is assisted); `src/app/app/file-actions.js` (import carries awards);
+dashboard and insights copy; English strings. Matching-board grading is excluded: a match tests recognition.
+
+**Migration.** Records written before this change have no award and earn none retroactively: their old counts do
+not show the recall conditions. XP shown to existing learners therefore starts from zero on this version. This
+is the owner-visible consequence and should be stated in the release notes.
+
+**Tests.** `tests/recall-xp.test.mjs` (14 new tests, including reload, backup round-trip, import carry, family fold
+and migration); `tests/static-app.test.js`, `tests/dashboard-view.test.mjs`, `tests/insights-view.test.mjs` updated
+to the new rule; `tests/browser-learning.cjs` seed changed to 120 awards (1,200 XP). Mutation check: disabling the
+assisted guard fails 1 test; disabling the already-awarded guard fails 2.
+
+**Evidence status (NOT complete).**
+- Offline node suites: 1,556 pass, 0 fail, 7 skipped (98 files, `node --test`).
+- Python: `python -m unittest discover -s tests -p 'test_*.py'` passes with the exam requirements installed in a venv.
+  Without PyMuPDF the archive suite errors; that is an environment gap, not a code failure.
+- `build_app.py --check`, `build_vocabulary.py --check`, `validate_vocab.py`, `embed_vocabulary.py --check`,
+  `shard_browser_suite.mjs --check`, and `readiness_counts.py --check` pass.
+- NOT run: the browser suites (no browser binary; the Playwright CDN is not reachable from this sandbox).
+- NOT satisfied: `evidence_manifest.py --check` fails on 15 build-bound artifacts (perf, a11y, mutation) measured on the
+  previous `index.html`. `--write` would re-bind them without re-measuring, so it was not run. They must be re-measured
+  before the manifest can pass.
+
+GM-02 is therefore recorded as IMPLEMENTED, NOT COMPLETE, until the browser suites and the build-bound re-measurement
+pass on the pushed head.
+
+**Audit.** `docs/v1.1.0/AUDIT_COMPLETION_PLAN.md` (committed in `598b6c7`). A8 was retired by owner decision on the same
+day. The WebKit shard 4 failure on `0dd909c` passed on a re-run with no code change; the install log could not be
+downloaded, so the cause is not proven.

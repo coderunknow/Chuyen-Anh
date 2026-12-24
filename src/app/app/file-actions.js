@@ -19,7 +19,7 @@
 //   download  (filename, text, mimeType) => void. Defaults to a Blob download.
 //   confirm   (message) => boolean. Defaults to window.confirm.
 import { DEFAULT_PREFS, STORAGE_KEYS, createWriteStaging } from '../core/state-and-storage.js';
-import { ensureProgress } from '../domain/scheduler.js';
+import { carryRecallAwards, ensureProgress } from '../domain/scheduler.js';
 import { sanitizePhraseProgress, savePhraseProgress, PHRASE_STORAGE_KEY } from '../domain/phrases.js';
 import { translateUiText } from '../i18n/english-ui.js';
 import { commitLearnerImport, importSucceeded } from '../storage/learner-import.js';
@@ -175,7 +175,9 @@ export function createFileActionsController({
       // finish — left the learner with the old stores on the device and the old session already
       // destroyed in memory. The import failed, the queue was gone anyway.
       const keptBlocks = [imported.study, imported.flagged, imported.seenBadges, imported.phrases].filter(value => value === null).length;
-      const nextProgress = ensureProgress(imported.progress, vocabulary);
+      // GM-02: an imported backup may predate the recall award, or lack a row. The XP the learner
+      // already holds on this device is kept (max per word), so an import cannot lower it.
+      const nextProgress = carryRecallAwards(ensureProgress(imported.progress, vocabulary), state.progress);
       const nextPrefs = { ...DEFAULT_PREFS, ...imported.prefs };
       const nextStudyConfig = imported.study ? imported.study : state.studyConfig;
       const nextFlagged = imported.flagged

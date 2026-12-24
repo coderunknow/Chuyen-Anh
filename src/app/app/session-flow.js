@@ -15,7 +15,7 @@ import { generateQuestion } from '../domain/masks.js';
 import { gradeAnswer } from '../domain/grading.js';
 import { streakCountsAnswer } from '../domain/grading.js';
 import { bringSessionCardToFront } from '../domain/question-builder.js';
-import { updateProgress } from '../domain/scheduler.js';
+import { earnsRecallXp, updateProgress } from '../domain/scheduler.js';
 import { SPRINT_CONSOLIDATION_GAP, canGradeBySelection, consolidationDemand, hasSubmissionAnswer, matchFirstLookPairs, needsConsolidationTurn, planReviewSession, queueConsolidation, queuePractice, selectSession, selectSprintSession, skipSessionCard, sprintRetrievalDemand } from '../domain/session-plan.js';
 import { EXERCISE_ORDER, EXERCISE_TYPES } from '../domain/study-config.js';
 import { buildExercisePlan, previewStageVisible, selectPrioritySession } from '../domain/study-plan.js';
@@ -199,7 +199,7 @@ export function createSessionFlow({ state, derived, actions }) {
 
   function celebrateIfEarned() {
     const currentStats = actions.stats();
-    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const xp = calculateXp({ progressMap: state.progress });
     const badges = evaluateBadges({ stats: currentStats, streak: state.streak, xp, seen: state.seenBadges });
     const fresh = unseenBadges(badges, state.seenBadges);
     if (!fresh.length) return [];
@@ -230,7 +230,7 @@ export function createSessionFlow({ state, derived, actions }) {
     sessionCtl.clearMatch();
     // The XP baseline belongs to this session: without it the summary reports
     // the whole lifetime total as if it had been earned in this one session.
-    state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
+    state.sessionXpStart = calculateXp({ progressMap: state.progress });
     state.sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode, queued: selected.length, timed: state.studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, state.studyConfig), results: [], ...extra };
     state.sessionSummary = null;
     // A session is only useful where it is rendered: starting one from Settings
@@ -497,7 +497,12 @@ export function createSessionFlow({ state, derived, actions }) {
     // Immediate post-feedback retrieval and delayed consolidation are session
     // practice turns, not scheduled reviews: neither may alter progress or streak.
     if (firstPass) {
-      const updated = updateProgress(state.progress[item.vocab.id], correct, Date.now() - state.questionStarted);
+      // GM-02: read the record as it stood before this answer. A revealed or self-assessed answer
+      // is assisted, so it cannot earn the one-time recall XP.
+      const priorRecord = state.progress[item.vocab.id];
+      const awardsXp = earnsRecallXp(priorRecord, { correct, assisted: state.revealed || forced !== null }, Date.now());
+      const updated = updateProgress(priorRecord, correct, Date.now() - state.questionStarted);
+      if (awardsXp) updated.xpAwards = (priorRecord?.xpAwards || 0) + 1;
       state.progress[item.vocab.id] = updated;
       item.progress = updated;
       actions.noteProgressChange();
@@ -665,7 +670,7 @@ export function createSessionFlow({ state, derived, actions }) {
     const duration = Math.max(1, Math.round((Date.now() - state.sessionStats.startedAt) / 1000));
     // Only a session with at least one graded answer is a learning event. An
     // all-skipped or timed-out session is reported in the summary, but it must
-    // not enter the accuracy history or earn the completed-session XP bonus.
+    // not enter the accuracy history. XP is per word and is never paid for a session.
     const gradedAnswers = state.sessionStats.correct + state.sessionStats.wrong;
     if (gradedAnswers > 0) {
       state.history.push({
@@ -682,7 +687,7 @@ export function createSessionFlow({ state, derived, actions }) {
       state.history = state.history.slice(-HISTORY_LIMIT);
       saveHistory(state.history, storage);
     }
-    const xpNow = calculateXp({ progressMap: state.progress, history: state.history });
+    const xpNow = calculateXp({ progressMap: state.progress });
     const badges = evaluateBadges({ stats: actions.stats(), streak: state.streak, xp: xpNow, seen: state.seenBadges });
     // A perfect session of at least five graded words is a real milestone; a
     // single answer or a reopened summary is not.

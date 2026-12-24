@@ -2860,54 +2860,65 @@ test('timed practice is bounded, formatted and never negative', () => {
   assert.match(appScript[1], /if \(token !== confettiToken\) \{ canvas\.remove\(\); return; \}/, 'a stale confetti frame loop stops itself');
 });
 
-test('XP and badges are derived from real first-pass records and are announced once', () => {
-  const progressMap = {};
+test('XP and badges are derived from recall-only word awards and are announced once', () => {
+  // GM-02 / FR-6.5 (answer 71), recall-only. XP is one award per word, earned on the first
+  // correct, unassisted, first-pass recall of a word that is due for review. Answer volume,
+  // sessions, wrong answers and assisted answers earn nothing.
+  const NOW = 1_700_000_000_000;
+  const DAY = 86_400_000;
   const id = embeddedVocabulary[0].id;
-  progressMap[id] = createInitialProgress(id, 0);
-  const baseXp = app.calculateXp({ progressMap, history: [] });
-  assert.equal(baseXp, 0, 'an untouched record earns nothing');
-  const afterCorrect = updateProgress(progressMap[id], true, 1000, 0);
-  progressMap[id] = afterCorrect;
-  const earnedXp = app.calculateXp({ progressMap, history: [] });
-  assert.equal(earnedXp, app.XP_RULES.correctFirstPass);
-  // Re-reading the same records never doubles XP: no counter, no extra award.
-  assert.equal(app.calculateXp({ progressMap, history: [] }), earnedXp);
+  const due = { ...createInitialProgress(id, 0), state: 'review', correctCount: 3, wrongCount: 0,
+    streak: 2, interval: 3, ease: 2.5, lastReviewed: NOW - 3 * DAY, nextReview: NOW - DAY };
+  const progressMap = { [id]: due };
+  assert.equal(app.calculateXp({ progressMap }), 0, 'correct counts alone earn no XP');
 
-  // GM-02 / FR-6.5 (answer 71): rewards follow genuine recall, not answer volume.
-  // A wrong answer is not a recall, so it earns nothing — this is the whole of
-  // "spam input produces no reward" at the record level. The forty records below are
-  // what mashing through a session produces: every one graded incorrect.
+  // The first qualifying recall earns exactly one award.
+  assert.equal(app.earnsRecallXp(due, { correct: true, assisted: false }, NOW), true);
+  const awarded = updateProgress(due, true, 1000, NOW);
+  awarded.xpAwards = (due.xpAwards || 0) + 1;
+  progressMap[id] = awarded;
+  assert.equal(app.calculateXp({ progressMap }), app.XP_RULES.recallAward);
+
+  // Once awarded, the word never earns again.
+  assert.equal(app.earnsRecallXp(awarded, { correct: true, assisted: false }, NOW + DAY), false);
+  // A later wrong answer does not take the award back: the count lives on the record.
+  const missed = updateProgress(awarded, false, 0, NOW + DAY);
+  assert.equal(missed.xpAwards, 1, 'updateProgress keeps the award through a wrong answer');
+  progressMap[id] = missed;
+  assert.equal(app.calculateXp({ progressMap }), app.XP_RULES.recallAward, 'mastery loss keeps XP');
+
+  // Ineligible answers never earn: wrong, assisted, not yet due, or a new word.
+  assert.equal(app.earnsRecallXp(due, { correct: false }, NOW), false, 'a wrong answer is not a recall');
+  assert.equal(app.earnsRecallXp(due, { correct: true, assisted: true }, NOW), false, 'an assisted answer is not unassisted recall');
+  assert.equal(app.earnsRecallXp({ ...due, nextReview: NOW + DAY }, { correct: true }, NOW), false, 'a word not yet due is not a due review');
+  assert.equal(app.earnsRecallXp(createInitialProgress(id, 0), { correct: true }, NOW), false, 'a new word is not a due review');
+
+  // Volume earns nothing: forty wrong answers leave XP at zero, and a session adds nothing.
   const spamMap = {};
   for (let index = 0; index < 40; index += 1) {
     const spamId = `spam-${index}`;
     spamMap[spamId] = updateProgress(createInitialProgress(spamId, 0), false, 40, 0);
     assert.equal(spamMap[spamId].wrongCount, 1, 'the spam record really was graded wrong');
   }
-  assert.equal(app.calculateXp({ progressMap: spamMap, history: [] }), 0,
-    'a burst of wrong answers earns no XP');
-  // And the session earns nothing either: no correct retrieval in it, no bonus. This
-  // is the half that used to pay out regardless — `completedSession` used to be added
-  // for every history entry, so finishing a spam session was profitable.
-  const spamHistory = [{ date: '2026-10-01T00:00:00.000Z', total: 40, correct: 0, wrong: 40, accuracy: 0, mode: 'due', durationSec: 60 }];
-  assert.equal(app.calculateXp({ progressMap: spamMap, history: spamHistory }), 0,
-    'a session with no correct answer earns no session bonus');
-  // Positive control, so the rule above cannot be satisfied by paying out nothing at
-  // all: one correct first-pass retrieval is still worth one first-pass reward, and a
-  // session that did recall something still earns its bonus.
-  assert.ok(earnedXp > 0, 'a correct first-pass retrieval still earns XP');
-  assert.equal(app.calculateXp({ progressMap, history: spamHistory.concat([{ date: '2026-10-02T00:00:00.000Z', total: 5, correct: 5, wrong: 0, accuracy: 100, mode: 'due', durationSec: 60 }]) }),
-    earnedXp + app.XP_RULES.completedSession, 'only the session that recalled something earns the bonus');
-  // A retry/consolidation turn never calls updateProgress, so simulating one leaves XP intact.
-  const session = [{ vocab: embeddedVocabulary[0], progress: afterCorrect }];
+  assert.equal(app.calculateXp({ progressMap: spamMap }), 0, 'a burst of wrong answers earns no XP');
+  assert.equal(app.calculateXp({ progressMap: spamMap, history: [{ date: '2026-10-01T00:00:00.000Z', total: 40, correct: 40, wrong: 0, accuracy: 100, mode: 'due', durationSec: 60 }] }), 0,
+    'history no longer pays a session bonus');
+
+  // A queued retry or consolidation turn never calls updateProgress, so XP is unchanged.
+  const session = [{ vocab: embeddedVocabulary[0], progress: awarded }];
   app.queuePractice(session, session[0]);
-  assert.equal(app.calculateXp({ progressMap, history: [] }), earnedXp, 'a queued retry earns no XP');
-  assert.equal(progressMap[id].correctCount, 1);
-  // A finished session adds the session bonus exactly once per history entry.
-  const history = [{ date: '2026-10-01T00:00:00.000Z', total: 5, correct: 5, wrong: 0, accuracy: 100, mode: 'due', durationSec: 60 }];
-  assert.equal(app.calculateXp({ progressMap, history }), earnedXp + app.XP_RULES.completedSession);
-  const level = app.xpLevel(earnedXp + app.XP_RULES.completedSession);
-  assert.equal(level.level, 1);
+  assert.equal(app.calculateXp({ progressMap: { [id]: awarded } }), app.XP_RULES.recallAward, 'a queued retry earns no XP');
+
+  // Levels: 50 awards fill one level span exactly.
+  const many = {};
+  for (let index = 0; index < 50; index += 1) {
+    const wordId = `w${index}`;
+    many[wordId] = { ...createInitialProgress(wordId, 0), correctCount: 1, xpAwards: 1 };
+  }
+  assert.equal(app.calculateXp({ progressMap: many }), app.XP_RULES.levelStep);
   assert.equal(app.xpLevel(app.XP_RULES.levelStep).level, 2);
+  assert.equal(app.xpLevel(app.XP_RULES.levelStep - 1).level, 1);
+
   // Badges are deterministic and stay earned once unlocked, even if the
   // underlying condition is transient.
   const stats = calculateStats(progressMap, 0);
@@ -2922,7 +2933,7 @@ test('XP and badges are derived from real first-pass records and are announced o
   assert.equal(later.find(badge => badge.id === 'first_steps').conditionMet, false);
   // The dashboard's five metrics keep their existing statistical meaning.
   const dashboardStats = calculateStats({
-    [id]: { ...afterCorrect, state: 'weak' },
+    [id]: { ...awarded, state: 'weak' },
     [embeddedVocabulary[1].id]: { ...createInitialProgress(embeddedVocabulary[1].id, 0), state: 'new' }
   }, 0);
   assert.equal(dashboardStats.accuracy, 100, 'accuracy is correct/(correct+wrong)');

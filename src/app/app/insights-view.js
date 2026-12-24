@@ -61,7 +61,7 @@ export function createInsightsView({ state, data, format, actions }) {
     actions.recordTelemetry?.('stats-open', 'thong-ke', {});
     const stats = data.studyStats();
     const lifetime = data.lifetimeStats();
-    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const xp = calculateXp({ progressMap: state.progress });
     const level = xpLevel(xp);
     const { heatmap } = activity();
     const buckets = weeklyBuckets(heatmap.weeks);
@@ -123,7 +123,7 @@ export function createInsightsView({ state, data, format, actions }) {
     actions.recordTelemetry?.('progress-open', 'tien-do', {});
     const { heatmap } = activity();
     const lifetime = data.lifetimeStats();
-    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const xp = calculateXp({ progressMap: state.progress });
     const level = xpLevel(xp);
     const back = `<button type="button" class="btn small" data-back="dashboard">${translateUiText('Quay lại Tổng quan', state.language)}</button>`;
 
@@ -166,7 +166,7 @@ export function createInsightsView({ state, data, format, actions }) {
         <p class="dash-recommend-reason">${esc(state.language === 'en'
           ? `Level ${level.level} · ${xp} XP · ${toNext} XP to level ${nextLevelNumber}`
           : `Cấp ${level.level} · ${xp} XP · còn ${toNext} XP nữa tới cấp ${nextLevelNumber}`)}</p>
-        <p class="metric-hint">${translateUiText('XP chỉ được ghi khi một phiên có câu đúng; phiên không có câu đúng nào không tạo XP.', state.language)}</p>
+        <p class="metric-hint">${translateUiText('XP chỉ được cộng một lần cho mỗi từ, khi lần đầu nhớ đúng một từ đã đến hạn ôn; gợi ý, đáp án đã hiện, tự đánh giá, luyện lại, củng cố và nối cặp không tạo XP.', state.language)}</p>
       </div>
     </section>`;
 

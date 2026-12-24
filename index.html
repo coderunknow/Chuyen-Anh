@@ -3028,7 +3028,7 @@ export const EN_UI_TRANSLATIONS = Object.freeze({
   'Những ngày gần đây': 'Recent days',
   'Năm ngày có học gần nhất': 'The five most recent study days',
   'Chưa có ngày nào được ghi nhận.': 'No days recorded yet.',
-  'XP chỉ được ghi khi một phiên có câu đúng; phiên không có câu đúng nào không tạo XP.': 'XP is recorded only when a session has a correct answer; a session with no correct answer earns no XP.',
+  'XP chỉ được cộng một lần cho mỗi từ, khi lần đầu nhớ đúng một từ đã đến hạn ôn; gợi ý, đáp án đã hiện, tự đánh giá, luyện lại, củng cố và nối cặp không tạo XP.': 'XP is awarded once per word, for the first correct recall of a word that is due for review; hints, revealed answers, self-assessment, practice retries, consolidation and match boards earn no XP.',
   'Bình thường': 'Normal',
   'Tính năng “Nghe phát âm” đang tắt nên chưa đọc được. Bật nó trong Cài đặt để dùng màn hình này.': '“Listen aloud” is off, so nothing can be read yet. Turn it on in Settings to use this screen.',
   'Trình duyệt này không hỗ trợ đọc phát âm nên chưa nghe được.': 'This browser does not support speech, so nothing can be heard yet.',
@@ -4012,7 +4012,7 @@ export const EN_UI_PATTERNS = [
   [/^Dài nhất (\d+) ngày$/, (_m, days) => `Longest ${pluralCount(days, 'day', 'days')}`],
   [/^Trên (\d+) lượt chấm lần đầu$/, (_m, n) => `Over ${n} first-pass ${Number(n) === 1 ? 'answer' : 'answers'}`],
   [/^(\d+)\/(\d+) từ đạt thành thạo$/, (_m, done, total) => `${done}/${pluralCount(total, 'word', 'words')} mastered`],
-  [/^\+(\d+) XP mỗi câu đúng lần đầu · \+(\d+) XP mỗi phiên hoàn tất khi có câu đúng\. Phiên không có câu đúng nào, lượt luyện lại và củng cố không tạo XP\.$/, (_m, c, s) => `+${c} XP per correct first pass · +${s} XP per session that contained a correct answer. A session with no correct answer, a practice retry and a consolidation turn earn nothing.`],
+  [/^\+(\d+) XP cho mỗi từ lần đầu được nhớ đúng khi đến hạn ôn; mỗi từ chỉ được cộng một lần\. Gợi ý, đáp án đã hiện, tự đánh giá, luyện lại, củng cố và nối cặp không tạo XP\.$/, (_m, c) => `+${c} XP per word, on the first correct recall of a word due for review; each word counts once. Hints, revealed answers, self-assessment, practice retries, consolidation and match boards earn no XP.`],
   [/^Học từ khó \((\d+)\)$/, (_m, n) => `Hard words (${n})`],
   [/^Huy hiệu mới: (.+)$/, (_m, labels) => `New ${labels.includes(' · ') ? 'badges' : 'badge'}: ${labels.split(' · ').map(label => EN_UI_TRANSLATIONS[label] || label).join(' · ')}`],
   
@@ -4485,7 +4485,7 @@ export function deriveStudiedState({ correctCount, wrongCount, streak, interval 
 
 export function sanitizeProgress(value, id, now = Date.now()) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const numeric = ['correctCount', 'wrongCount', 'streak', 'nextReview', 'interval', 'ease', 'difficulty'];
+  const numeric = ['correctCount', 'wrongCount', 'streak', 'nextReview', 'interval', 'ease', 'difficulty', 'xpAwards'];
   if (numeric.some(key => value[key] !== undefined && (!Number.isFinite(value[key]) || value[key] < 0))) return null;
   const correctCount = Math.floor(value.correctCount || 0);
   const wrongCount = Math.floor(value.wrongCount || 0);
@@ -4495,8 +4495,11 @@ export function sanitizeProgress(value, id, now = Date.now()) {
   const interval = Math.min(180, value.interval || 0);
   const ease = Math.min(2.8, Math.max(1.3, value.ease || 2.5));
   const difficulty = Math.min(1, Math.max(0, value.difficulty || 0));
+  
+  
+  const xpAwards = Math.floor(value.xpAwards || 0);
   const hasGradedHistory = correctCount > 0 || wrongCount > 0;
-  const hasScheduleEvidence = hasGradedHistory || lastReviewed !== null || interval > 0 || streak > 0;
+  const hasScheduleEvidence = hasGradedHistory || lastReviewed !== null || interval > 0 || streak > 0 || xpAwards > 0;
 
   
   
@@ -4521,7 +4524,7 @@ export function sanitizeProgress(value, id, now = Date.now()) {
     ? value.state
     : deriveStudiedState({ correctCount, wrongCount, streak, interval });
 
-  return {
+  const record = {
     id: String(id),
     state,
     correctCount,
@@ -4533,6 +4536,8 @@ export function sanitizeProgress(value, id, now = Date.now()) {
     ease,
     difficulty
   };
+  if (xpAwards > 0) record.xpAwards = xpAwards;
+  return record;
 }
 
 export function loadProgress(storage = memorySafeStorage()) {
@@ -4598,6 +4603,8 @@ export function mergeFamilyRecord(current, incoming) {
   const pick = (a, b, merge) => (Number.isFinite(a) && Number.isFinite(b) ? merge(a, b) : (Number.isFinite(a) ? a : b));
   const merged = {
     ...current,
+    
+    xpAwards: (current.xpAwards || 0) + (incoming.xpAwards || 0),
     correctCount: (current.correctCount || 0) + (incoming.correctCount || 0),
     wrongCount: (current.wrongCount || 0) + (incoming.wrongCount || 0),
     streak: Math.max(current.streak || 0, incoming.streak || 0),
@@ -4608,6 +4615,7 @@ export function mergeFamilyRecord(current, incoming) {
     difficulty: Math.max(current.difficulty || 0, incoming.difficulty || 0)
   };
   if (!Number.isFinite(merged.ease)) delete merged.ease;
+  if (!merged.xpAwards) delete merged.xpAwards;
   return merged;
 }
 
@@ -4668,6 +4676,30 @@ export function updateProgress(progress, correct, responseTimeMs = 0, now = Date
     (total ? next.wrongCount / total : 0) * 0.7 + ((2.8 - next.ease) / 1.5) * 0.3
   ));
   return next;
+}
+
+
+
+
+
+export function earnsRecallXp(before, { correct, assisted = false } = {}, now = Date.now()) {
+  if (!correct || assisted) return false;
+  if (!before || typeof before !== 'object') return false;
+  if ((before.xpAwards || 0) > 0) return false;
+  return isDue(before, now);
+}
+
+
+
+
+export function carryRecallAwards(progressMap, previousMap) {
+  const result = {};
+  for (const [id, record] of Object.entries(progressMap || {})) {
+    const prior = Math.floor(previousMap?.[id]?.xpAwards || 0);
+    const current = Math.floor(record?.xpAwards || 0);
+    result[id] = prior > current ? { ...record, xpAwards: prior } : record;
+  }
+  return result;
 }
 
 export function isDue(progress, now = Date.now()) {
@@ -8358,38 +8390,20 @@ export function formatClock(seconds) {
 
 
 
-
-
-
-
-
-
-
-
 export const XP_RULES = Object.freeze({
-  correctFirstPass: 10,
-  completedSession: 25,
+  recallAward: 10,
   levelStep: 500
 });
 
 
 
-
-
-export function calculateXp({ progressMap, history } = {}) {
-  let total = 0;
+export function calculateXp({ progressMap } = {}) {
+  let awards = 0;
   for (const record of Object.values(progressMap || {})) {
     if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
-    const correct = Number.isFinite(record.correctCount) ? Math.max(0, Math.floor(record.correctCount)) : 0;
-    total += correct * XP_RULES.correctFirstPass;
+    awards += Number.isFinite(record.xpAwards) ? Math.max(0, Math.floor(record.xpAwards)) : 0;
   }
-  
-  
-  
-  const sessions = Array.isArray(history)
-    ? history.filter(entry => entry && Number(entry.correct) > 0).length
-    : 0;
-  return total + sessions * XP_RULES.completedSession;
+  return awards * XP_RULES.recallAward;
 }
 
 export function xpLevel(xp) {
@@ -17472,7 +17486,7 @@ export function createLearnView({ state, data, actions }) {
     if (state.session?.length) { renderFlashcard(container); return; }
     if (state.sessionSummary) { renderSummary(container); return; }
     const currentStats = data.studyStats();
-    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const xp = calculateXp({ progressMap: state.progress });
     const level = xpLevel(xp);
     
     
@@ -18454,7 +18468,7 @@ export function createDashboardView({ state, data, format, actions }) {
     
     const currentStats = data.studyStats();
     const lifetime = data.lifetimeStats();
-    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const xp = calculateXp({ progressMap: state.progress });
     const level = xpLevel(xp);
     const goal = data.dailyGoalProgress(state.progress, state.studyConfig?.dailyGoal ?? 0);
     const forecast = data.dueForecast(state.progress, data.studyPoolIds());
@@ -18584,7 +18598,7 @@ export function createDashboardView({ state, data, format, actions }) {
         ${(prefs.panelXp !== false || prefs.panelLevels !== false) ? `<section class="panel"><div class="panel-heading">${prefs.panelXp !== false ? 'Điểm kinh nghiệm' : 'Cấp độ'}</div><div class="panel-body ${prefs.panelXp !== false ? 'xp-panel' : 'level-panel'}">
           ${prefs.panelXp !== false ? `<div class="xp-amount"><strong>${esc(xp)}</strong>${prefs.panelLevels !== false ? `<span>XP · cấp ${esc(level.level)}</span>` : '<span>XP</span>'}</div>` : `<div class="xp-amount"><span>Cấp ${esc(level.level)}</span></div>`}
           ${prefs.panelLevels !== false ? `<div class="xp-track" role="progressbar" aria-valuenow="${esc(level.into)}" aria-valuemin="0" aria-valuemax="${esc(level.span)}" aria-label="Tiến độ tới cấp tiếp theo"><span style="width:${Math.round(level.into / level.span * 100)}%"></span></div>` : ''}
-          ${prefs.panelXp !== false ? `<p class="metric-hint">+${XP_RULES.correctFirstPass} XP mỗi câu đúng lần đầu · +${XP_RULES.completedSession} XP mỗi phiên hoàn tất khi có câu đúng. Phiên không có câu đúng nào, lượt luyện lại và củng cố không tạo XP.</p>` : ''}
+          ${prefs.panelXp !== false ? `<p class="metric-hint">+${XP_RULES.recallAward} XP cho mỗi từ lần đầu được nhớ đúng khi đến hạn ôn; mỗi từ chỉ được cộng một lần. Gợi ý, đáp án đã hiện, tự đánh giá, luyện lại, củng cố và nối cặp không tạo XP.</p>` : ''}
         </div></section>` : ''}
         ${prefs.panelBadges !== false ? `<section class="panel"><div class="panel-heading">Huy hiệu</div><div class="panel-body badge-grid">
           ${badges.map(badge => `<div class="badge ${badge.earned ? 'badge--earned' : 'badge--locked'}" title="${esc(badge.description)}"><strong>${esc(badge.label)}</strong><span>${esc(badge.description)}</span></div>`).join('')}
@@ -19121,7 +19135,7 @@ export function createInsightsView({ state, data, format, actions }) {
     actions.recordTelemetry?.('stats-open', 'thong-ke', {});
     const stats = data.studyStats();
     const lifetime = data.lifetimeStats();
-    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const xp = calculateXp({ progressMap: state.progress });
     const level = xpLevel(xp);
     const { heatmap } = activity();
     const buckets = weeklyBuckets(heatmap.weeks);
@@ -19183,7 +19197,7 @@ export function createInsightsView({ state, data, format, actions }) {
     actions.recordTelemetry?.('progress-open', 'tien-do', {});
     const { heatmap } = activity();
     const lifetime = data.lifetimeStats();
-    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const xp = calculateXp({ progressMap: state.progress });
     const level = xpLevel(xp);
     const back = `<button type="button" class="btn small" data-back="dashboard">${translateUiText('Quay lại Tổng quan', state.language)}</button>`;
 
@@ -19226,7 +19240,7 @@ export function createInsightsView({ state, data, format, actions }) {
         <p class="dash-recommend-reason">${esc(state.language === 'en'
           ? `Level ${level.level} · ${xp} XP · ${toNext} XP to level ${nextLevelNumber}`
           : `Cấp ${level.level} · ${xp} XP · còn ${toNext} XP nữa tới cấp ${nextLevelNumber}`)}</p>
-        <p class="metric-hint">${translateUiText('XP chỉ được ghi khi một phiên có câu đúng; phiên không có câu đúng nào không tạo XP.', state.language)}</p>
+        <p class="metric-hint">${translateUiText('XP chỉ được cộng một lần cho mỗi từ, khi lần đầu nhớ đúng một từ đã đến hạn ôn; gợi ý, đáp án đã hiện, tự đánh giá, luyện lại, củng cố và nối cặp không tạo XP.', state.language)}</p>
       </div>
     </section>`;
 
@@ -20143,7 +20157,9 @@ export function createFileActionsController({
       
       
       const keptBlocks = [imported.study, imported.flagged, imported.seenBadges, imported.phrases].filter(value => value === null).length;
-      const nextProgress = ensureProgress(imported.progress, vocabulary);
+      
+      
+      const nextProgress = carryRecallAwards(ensureProgress(imported.progress, vocabulary), state.progress);
       const nextPrefs = { ...DEFAULT_PREFS, ...imported.prefs };
       const nextStudyConfig = imported.study ? imported.study : state.studyConfig;
       const nextFlagged = imported.flagged
@@ -20519,7 +20535,7 @@ export function createSessionFlow({ state, derived, actions }) {
 
   function celebrateIfEarned() {
     const currentStats = actions.stats();
-    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const xp = calculateXp({ progressMap: state.progress });
     const badges = evaluateBadges({ stats: currentStats, streak: state.streak, xp, seen: state.seenBadges });
     const fresh = unseenBadges(badges, state.seenBadges);
     if (!fresh.length) return [];
@@ -20550,7 +20566,7 @@ export function createSessionFlow({ state, derived, actions }) {
     sessionCtl.clearMatch();
     
     
-    state.sessionXpStart = calculateXp({ progressMap: state.progress, history: state.history });
+    state.sessionXpStart = calculateXp({ progressMap: state.progress });
     state.sessionStats = { total: selected.length, correct: 0, wrong: 0, practiceTotal: 0, practiceCorrect: 0, practiceWrong: 0, consolidationTotal: 0, consolidationCorrect: 0, consolidationWrong: 0, completedTurns: 0, turnSeq: 0, startedAt: Date.now(), mode, queued: selected.length, timed: state.studyConfig.timed, timeLimit: sessionTimeLimit(selected.length, state.studyConfig), results: [], ...extra };
     state.sessionSummary = null;
     
@@ -20817,7 +20833,12 @@ export function createSessionFlow({ state, derived, actions }) {
     
     
     if (firstPass) {
-      const updated = updateProgress(state.progress[item.vocab.id], correct, Date.now() - state.questionStarted);
+      
+      
+      const priorRecord = state.progress[item.vocab.id];
+      const awardsXp = earnsRecallXp(priorRecord, { correct, assisted: state.revealed || forced !== null }, Date.now());
+      const updated = updateProgress(priorRecord, correct, Date.now() - state.questionStarted);
+      if (awardsXp) updated.xpAwards = (priorRecord?.xpAwards || 0) + 1;
       state.progress[item.vocab.id] = updated;
       item.progress = updated;
       actions.noteProgressChange();
@@ -21002,7 +21023,7 @@ export function createSessionFlow({ state, derived, actions }) {
       state.history = state.history.slice(-HISTORY_LIMIT);
       saveHistory(state.history, storage);
     }
-    const xpNow = calculateXp({ progressMap: state.progress, history: state.history });
+    const xpNow = calculateXp({ progressMap: state.progress });
     const badges = evaluateBadges({ stats: actions.stats(), streak: state.streak, xp: xpNow, seen: state.seenBadges });
     
     
