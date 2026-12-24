@@ -18,7 +18,7 @@
 //             resetPhraseSession, persist. Each is owned by main.js.
 //   download  (filename, text, mimeType) => void. Defaults to a Blob download.
 //   confirm   (message) => boolean. Defaults to window.confirm.
-import { DEFAULT_PREFS, STORAGE_KEYS, createWriteStaging } from '../core/state-and-storage.js';
+import { DEFAULT_PREFS, STORAGE_KEYS, XP_AWARD_STORAGE_KEY, createWriteStaging } from '../core/state-and-storage.js';
 import { carryRecallAwards, ensureProgress } from '../domain/scheduler.js';
 import { sanitizePhraseProgress, savePhraseProgress, PHRASE_STORAGE_KEY } from '../domain/phrases.js';
 import { translateUiText } from '../i18n/english-ui.js';
@@ -156,7 +156,7 @@ export function createFileActionsController({
       // learner answers would already contain that newer data — the conflict check would compare the import
       // against the value it was about to overwrite, report no conflict, and lose the other tab's work.
       const staging = createWriteStaging(storage);
-      staging.preload([...Object.values(STORAGE_KEYS), PHRASE_STORAGE_KEY,
+      staging.preload([...Object.values(STORAGE_KEYS), XP_AWARD_STORAGE_KEY, PHRASE_STORAGE_KEY,
         STUDY_STORAGE_KEYS.study, STUDY_STORAGE_KEYS.flagged, STUDY_STORAGE_KEYS.badges]);
       if (importNeedsConfirmation({ summary, local }) && !confirm(buildConfirmMessage(summary, { local, language: state.language }))) {
         recordTelemetry('backup', 'import-declined', {

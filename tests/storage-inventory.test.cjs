@@ -47,6 +47,7 @@ const storageKeys = frozenEntries('STORAGE_KEYS');
 const studyKeys = frozenEntries('STUDY_STORAGE_KEYS');
 const singletons = {
   LANGUAGE_STORAGE_KEY: singletonKey('LANGUAGE_STORAGE_KEY'),
+  XP_AWARD_STORAGE_KEY: singletonKey('XP_AWARD_STORAGE_KEY'),
   PRESENTATION_STORAGE_KEY: singletonKey('PRESENTATION_STORAGE_KEY'),
   PHRASE_STORAGE_KEY: singletonKey('PHRASE_STORAGE_KEY'),
   EXAM_RESULTS_KEY: singletonKey('EXAM_RESULTS_KEY'),

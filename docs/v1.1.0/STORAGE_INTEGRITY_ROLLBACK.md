@@ -22,6 +22,7 @@ Every persistent key is version-suffixed `.v1`. Classes: `v1-contract` (progress
 | Key | Defined by | Store class | Exported in v1 backup | Cross-tab sync |
 |---|---|---|---|---|
 | `chuyen-anh.progress.v1` | `STORAGE_KEYS.progress` | v1-contract | always | yes |
+| `chuyen-anh.xp-awards.v1` | `XP_AWARD_STORAGE_KEY` | v1-contract | no | no |
 | `chuyen-anh.prefs.v1` | `STORAGE_KEYS.prefs` | v1-contract | always | yes |
 | `chuyen-anh.favorites.v1` | `STORAGE_KEYS.favorites` | v1-contract | always | yes |
 | `chuyen-anh.history.v1` | `STORAGE_KEYS.history` | v1-contract | always | yes |
@@ -40,6 +41,8 @@ Every persistent key is version-suffixed `.v1`. Classes: `v1-contract` (progress
 | `chuyen-anh.telemetry-consent.v1` | `TELEMETRY_CONSENT_KEY` | telemetry-local | no | no |
 | `chuyen-anh.signals.v1` | `SIGNAL_STORAGE_KEY` | display-local | no | no |
 <!-- inventory:end -->
+
+`chuyen-anh.xp-awards.v1` is a mirror of the GM-02 XP award markers (`xpAwards` on each progress record). It is written in the same commit as the progress key and read on every progress load, so a record whose `xpAwards` the stable build (v1.0.0) dropped gets its marker back. It is not in the backup because each marker is already inside the progress record it belongs to, and it is not separately synced because it changes only with progress.
 
 **`display-local` (`chuyen-anh.signals.v1`, added in v1.1.0-dev1).** The signal panel is opt-in (roadmap §9 E3,
 decision DP-18), and each row can be hidden. A hidden row is remembered under its own key as

@@ -21,6 +21,12 @@ export const STORAGE_KEYS = Object.freeze({
   history: 'chuyen-anh.history.v1',
   streak: 'chuyen-anh.streak.v1'
 });
+// GM-02 award markers, mirrored outside the progress record. The stable build (v1.0.0) shares the
+// progress key and rewrites every record through a sanitizer that does not know `xpAwards`; a
+// separate key is the only place a marker survives that round trip. It is NOT in STORAGE_KEYS: the
+// markers already travel inside the progress records of a backup, and the v1 backup contract lists
+// exactly STORAGE_KEYS. See scheduler.js and docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md.
+export const XP_AWARD_STORAGE_KEY = 'chuyen-anh.xp-awards.v1';
 // UI language is intentionally stored outside prefs and the v1 backup contract.
 export const LANGUAGE_STORAGE_KEY = 'chuyen-anh.language.v1';
 

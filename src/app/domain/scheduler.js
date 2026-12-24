@@ -1,5 +1,5 @@
 import { STATES } from '../core/constants.js';
-import { STORAGE_KEYS, VALID_STATES, memorySafeStorage, readJson, writeJson } from '../core/state-and-storage.js';
+import { STORAGE_KEYS, VALID_STATES, XP_AWARD_STORAGE_KEY, memorySafeStorage, readJson, writeJson } from '../core/state-and-storage.js';
 
 export function createInitialProgress(id, now = Date.now()) {
   return {
@@ -44,7 +44,7 @@ export function sanitizeProgress(value, id, now = Date.now()) {
   // Unstudied entries (or ungraded `new` entries carrying stale seed metadata)
   // always normalize cleanly to `new` so every session mode treats them identically.
   if (!hasScheduleEvidence || (value.state === STATES.NEW && !hasGradedHistory)) {
-    return {
+    const fresh = {
       id: String(id),
       state: STATES.NEW,
       correctCount: 0,
@@ -56,6 +56,10 @@ export function sanitizeProgress(value, id, now = Date.now()) {
       ease: 2.5,
       difficulty: 0
     };
+    // An award is a fact about the past, not about the schedule: a word that was rewarded and then
+    // reset, or a row imported without its history, keeps the marker so it is never paid twice.
+    if (xpAwards > 0) fresh.xpAwards = xpAwards;
+    return fresh;
   }
 
   // Legacy studied entries without a valid state (or stuck on `new` despite real
@@ -80,16 +84,43 @@ export function sanitizeProgress(value, id, now = Date.now()) {
   return record;
 }
 
+// Award markers, read from their own key. Returns a plain { id: count } map of positive integers.
+function readXpAwardMarkers(storage) {
+  const raw = readJson(storage, XP_AWARD_STORAGE_KEY, {});
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [id, count] of Object.entries(raw)) {
+    if (Number.isFinite(count) && count > 0) out[id] = Math.floor(count);
+  }
+  return out;
+}
+
 export function loadProgress(storage = memorySafeStorage()) {
   const raw = readJson(storage, STORAGE_KEYS.progress, {});
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const markers = readXpAwardMarkers(storage);
   return Object.fromEntries(Object.entries(raw)
-    .map(([id, value]) => [id, sanitizeProgress(value, id)])
+    .map(([id, value]) => {
+      const record = sanitizeProgress(value, id);
+      // The stable build rewrites the progress record without `xpAwards`. The marker in its own key
+      // is then the only copy, so the record takes the larger of the two (monotonic: never lower).
+      if (record && markers[id] && (record.xpAwards || 0) < markers[id]) record.xpAwards = markers[id];
+      return [id, record];
+    })
     .filter(([, value]) => value));
 }
 
 export function saveProgress(progress, storage = memorySafeStorage()) {
-  return writeJson(storage, STORAGE_KEYS.progress, progress);
+  // Markers are written to their own key in the same call, so a staged commit covers both keys. The
+  // merge is monotonic: a marker already stored is never lowered, even by a save that omits it.
+  const markers = readXpAwardMarkers(storage);
+  for (const [id, record] of Object.entries(progress && typeof progress === 'object' ? progress : {})) {
+    const count = Math.floor(record?.xpAwards || 0);
+    if (count > (markers[id] || 0)) markers[id] = count;
+  }
+  const wrote = writeJson(storage, STORAGE_KEYS.progress, progress);
+  const wroteMarkers = Object.keys(markers).length ? writeJson(storage, XP_AWARD_STORAGE_KEY, markers) : true;
+  return wrote && wroteMarkers;
 }
 
 // One headword per root: rows that share a headword's root are merged into it.
