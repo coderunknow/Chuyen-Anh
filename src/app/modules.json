@@ -3,6 +3,7 @@
   "ui/icons.js",
   "core/state-and-storage.js",
   "core/text-fingerprint.js",
+  "core/sha256.js",
   "domain/archive-tags.js",
   "core/typed-text.js",
   "i18n/english-ui.js",

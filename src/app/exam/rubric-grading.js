@@ -442,10 +442,14 @@ export function gradeExamQuestion(question, learnerAnswer, keyRecord = null) {
   }
   return { ...base, result: correct ? 'correct' : 'incorrect', earnedCredit: correct ? 1 : 0, reason: correct ? 'matches-key' : 'does-not-match-key' };
 }
-export function examApplyCorrections(keys, corrections, examId) {
+// `ownerOf` (optional) maps a question id to the archive paper that owns it. A mock assembles items
+// from several papers, and a learner's correction is stored under the paper it was made on, so each
+// item must be matched against its own source paper, not the synthetic mock id.
+export function examApplyCorrections(keys, corrections, examId, ownerOf = null) {
   const map = new Map((keys || []).map(k => [k.questionId, k]));
   for (const correction of corrections || []) {
-    if (correction.examId !== examId || !map.has(correction.questionId)) continue;
+    const owner = ownerOf?.get(correction.questionId) ?? examId;
+    if (correction.examId !== owner || !map.has(correction.questionId)) continue;
     const previous = map.get(correction.questionId);
     const supplied = Array.isArray(correction.candidates) && correction.candidates.some(candidate => typeof candidate === 'string' && candidate.trim());
     // A figure/audio the archive does not hold still blocks scoring: a correct
@@ -468,9 +472,9 @@ export function examApplyCorrections(keys, corrections, examId) {
   }
   return [...map.values()];
 }
-export function scoreExamSession(session, keys = [], corrections = [], examId = session?.examId || '') {
+export function scoreExamSession(session, keys = [], corrections = [], examId = session?.examId || '', ownerOf = null) {
   const questions = Array.isArray(session?.questions) ? session.questions : [];
-  const keyMap = new Map(examApplyCorrections(keys, corrections, examId).map(k => [k.questionId, k]));
+  const keyMap = new Map(examApplyCorrections(keys, corrections, examId, ownerOf).map(k => [k.questionId, k]));
   const seen = new Set(); const results = [];
   const summary = {
     // Mutually consistent populations. `total` is every parsed item;

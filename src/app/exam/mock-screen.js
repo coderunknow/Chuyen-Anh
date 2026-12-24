@@ -22,6 +22,8 @@
 import { escapeHtml } from '../core/state-and-storage.js';
 import { MOCK_DIFFICULTY_BASIS, MOCK_LABEL, MOCK_MODES } from './mock-composition.js';
 import { EXAM_PROFILE_IDS, DEFAULT_EXAM_PROFILE_ID, getExamProfile } from './profiles.js';
+import { sha256Hex } from '../core/sha256.js';
+import { extractExamTranscript } from './answer-keys.js';
 
 /** Human copy for the three modes owner answer 60 asked for, in the order the answer lists them. */
 export const MOCK_MODE_COPY = Object.freeze({
@@ -72,6 +74,11 @@ export function buildMockPools({ records, questionsFor, keysFor }) {
     }
     pools.push({
       recordId: record.id,
+      // The source paper's own content hash. A mock built from this pool is identified by it, so
+      // the mock's stored paper can only ever match the same source material again.
+      contentSha256: /^[a-f0-9]{64}$/.test(record.contentSha256) ? record.contentSha256 : '',
+      // Kept by reference (no copy) so each mock item can recover its own listening transcript.
+      markdown: typeof record.markdown === 'string' ? record.markdown : '',
       source: typeof record.source === 'string' ? record.source : '',
       quality: typeof record.quality === 'string' ? record.quality : '',
       answers: typeof record.answers === 'string' ? record.answers : '',
@@ -92,7 +99,52 @@ export function buildMockPools({ records, questionsFor, keysFor }) {
 export function mockIdOf(composed) {
   if (!composed || typeof composed !== 'object') return '';
   const p = composed.compositionParameters || {};
-  return `mock:${composed.mode}:${composed.seed}:${p.count ?? 0}:${p.templateRecordId || '-'}`;
+  // The profile is part of the identity: the same mode, seed and count under two profiles are two
+  // different papers with different scoring rules, and must never share a session or a stored key.
+  return `mock:${composed.profileId || '-'}:${composed.mode}:${composed.seed}:${p.count ?? 0}:${p.templateRecordId || '-'}`;
+}
+
+/**
+ * Canonical JSON: object keys sorted at every depth, so the same material always serialises to the
+ * same text regardless of the order the objects were built in.
+ */
+export function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().filter(k => value[k] !== undefined)
+      .map(k => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+/**
+ * SHA-256 identity of an assembled mock: its id, profile, composition parameters, and for every
+ * item the source paper hash, the source question id and the key the item was graded with.
+ * A mock whose sources or keys differ gets a different identity, so a stored paper can never be
+ * silently reused for different material. Returns '' when a source paper has no valid hash, so
+ * the caller refuses to create a result instead of inventing one.
+ */
+export function mockContentSha256(composed, pools = []) {
+  if (!composed || typeof composed !== 'object' || !Array.isArray(composed.items)) return '';
+  const byRecord = new Map((pools || []).map(pool => [pool.recordId, pool]));
+  const items = [];
+  for (const item of composed.items) {
+    const pool = byRecord.get(item.sourceRecordId);
+    if (!pool || !/^[a-f0-9]{64}$/.test(pool.contentSha256 || '')) return '';
+    items.push({
+      sourceRecordId: item.sourceRecordId,
+      sourceContentSha256: pool.contentSha256,
+      sourceQuestionId: item.sourceQuestionId,
+      key: pool.keys?.[item.sourceQuestionId] ?? null,
+    });
+  }
+  return sha256Hex(canonicalJson({
+    schema: 'assembled-practice-v1',
+    id: mockIdOf(composed),
+    profileId: composed.profileId ?? null,
+    parameters: composed.compositionParameters ?? null,
+    items,
+  }));
 }
 
 function modeCopy(mode, isEnglish) {
@@ -245,9 +297,10 @@ export function mockScreenMarkup(state, { isEnglish }) {
  * from papers the archive already carries, so the markdown is empty on purpose rather than
  * assembled from parts of several papers.
  */
-export function mockPracticeRecord(composed) {
+export function mockPracticeRecord(composed, pools = []) {
   return {
     id: mockIdOf(composed),
+    contentSha256: mockContentSha256(composed, pools),
     markdown: '',
     province: '',
     year: null,
@@ -258,4 +311,39 @@ export function mockPracticeRecord(composed) {
     assets: [],
     note: '',
   };
+}
+
+/**
+ * Resolve a composed mock back to the archive questions and keys it was cut from, and to the source
+ * transcript of each listening item. The composer records WHICH item it selected; the archive still
+ * owns the prompt, options, key and transcript, so nothing is copied into the mock.
+ *
+ * Each item is looked up in the paper it names (`sourceRecordId`), never in a shared map, because a
+ * mock may draw from many papers. Returns null when any composed item cannot be found in its source
+ * paper: the mock and the archive disagree, and the screen refuses to practise on a guess.
+ *
+ * @returns {{questions: Array, keys: Array, stimulus: {owners: Map, transcripts: Map}}|null}
+ *   `owners` maps question id -> source record id (corrections are matched to that paper);
+ *   `transcripts` maps question id -> that paper's own transcript text ('' when it has none).
+ */
+export function resolveMockItemsFrom(composed, pools = []) {
+  if (!composed || !Array.isArray(composed.items)) return null;
+  const poolById = new Map((pools || []).map(pool => [pool.recordId, pool]));
+  const questions = [];
+  const keys = [];
+  const owners = new Map();
+  const transcripts = new Map();
+  const transcriptByRecord = new Map();
+  for (const item of composed.items) {
+    const pool = poolById.get(item.sourceRecordId);
+    const question = pool?.questions.find(q => q.id === item.sourceQuestionId);
+    if (!question) return null;
+    questions.push(question);
+    owners.set(question.id, pool.recordId);
+    if (!transcriptByRecord.has(pool.recordId)) transcriptByRecord.set(pool.recordId, extractExamTranscript(pool.markdown || ''));
+    transcripts.set(question.id, transcriptByRecord.get(pool.recordId));
+    const key = pool.keys?.[question.id] ?? null;
+    if (key) keys.push(key);
+  }
+  return questions.length ? { questions, keys, stimulus: { owners, transcripts } } : null;
 }
