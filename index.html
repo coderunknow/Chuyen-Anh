@@ -9118,27 +9118,46 @@ export function recordPhraseAttempt(phraseProgress = {}, id, correct, now = Date
 
 
 
-function booleanPref(key) {
-  return value => (typeof value === 'boolean' ? value : DEFAULT_PREFS[key]);
-}
 
-export const PREF_TYPES = Object.freeze({
-  sessionSize: value => ([10, 20, 30, 50].includes(Number(value)) ? Number(value) : DEFAULT_PREFS.sessionSize),
-  keyboardShortcuts: booleanPref('keyboardShortcuts'),
-  darkMode: booleanPref('darkMode'),
-  lookupCefrNarrow: booleanPref('lookupCefrNarrow'),
-  channel: value => (['stable', 'preview'].includes(value) ? value : DEFAULT_PREFS.channel),
-  panelSignals: booleanPref('panelSignals'),
-  panelActivity: booleanPref('panelActivity'),
-  panelWeakSpotlight: booleanPref('panelWeakSpotlight'),
-  panelXp: booleanPref('panelXp'),
-  panelLevels: booleanPref('panelLevels'),
-  panelBadges: booleanPref('panelBadges'),
-  panelStreaks: booleanPref('panelStreaks'),
-  celebrations: booleanPref('celebrations'),
-  speech: booleanPref('speech'),
-  speechAccent: value => (SPEECH_ACCENTS.includes(value) ? value : DEFAULT_SPEECH_ACCENT)
+
+
+
+const isBoolean = value => typeof value === 'boolean';
+const PREF_SCHEMA = Object.freeze({
+  sessionSize: { valid: value => SESSION_SIZES.includes(Number(value)), normalize: value => Number(value) },
+  keyboardShortcuts: { valid: isBoolean },
+  darkMode: { valid: isBoolean },
+  lookupCefrNarrow: { valid: isBoolean },
+  channel: { valid: value => ['stable', 'preview'].includes(value), normalize: value => value },
+  panelSignals: { valid: isBoolean },
+  panelActivity: { valid: isBoolean },
+  panelWeakSpotlight: { valid: isBoolean },
+  panelXp: { valid: isBoolean },
+  panelLevels: { valid: isBoolean },
+  panelBadges: { valid: isBoolean },
+  panelStreaks: { valid: isBoolean },
+  celebrations: { valid: isBoolean },
+  speech: { valid: isBoolean },
+  speechAccent: { valid: value => SPEECH_ACCENTS.includes(value), normalize: value => value }
 });
+
+
+
+export const PREF_TYPES = Object.freeze(Object.fromEntries(Object.entries(PREF_SCHEMA).map(([key, schema]) => [
+  key,
+  value => (schema.valid(value)
+    ? (schema.normalize ? schema.normalize(value) : value)
+    : (key === 'speechAccent' ? DEFAULT_SPEECH_ACCENT : DEFAULT_PREFS[key]))
+])));
+
+ 
+export function invalidPrefKey(prefs) {
+  if (!prefs || typeof prefs !== 'object') return null;
+  for (const [key, schema] of Object.entries(PREF_SCHEMA)) {
+    if (Object.hasOwn(prefs, key) && !schema.valid(prefs[key])) return key;
+  }
+  return null;
+}
 
 export function sanitizePrefs(value) {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -9283,27 +9302,7 @@ export function validateImportPayload(payload, validIds = null) {
   
   
   
-  const importedPrefs = { ...DEFAULT_PREFS, ...(payload.prefs || {}) };
-  if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
-    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
-  }
-  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelLevels', 'panelBadges', 'panelStreaks', 'celebrations', 'lookupCefrNarrow', 'speech']) {
-    if (payload.prefs && Object.hasOwn(payload.prefs, key) && typeof payload.prefs[key] !== 'boolean') {
-      throw new Error('Cài đặt chứa giá trị không hợp lệ.');
-    }
-  }
-  if (payload.prefs && Object.hasOwn(payload.prefs, 'channel')
-    && !['stable', 'preview'].includes(payload.prefs.channel)) {
-    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
-  }
-  
-  
-  
-  
-  if (payload.prefs && Object.hasOwn(payload.prefs, 'speechAccent')
-    && !SPEECH_ACCENTS.includes(payload.prefs.speechAccent)) {
-    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
-  }
+  if (invalidPrefKey(payload.prefs) !== null) throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   if (payload.study !== undefined && (!payload.study || typeof payload.study !== 'object' || Array.isArray(payload.study))) {
     throw new Error('Cài đặt phiên học không hợp lệ.');
   }
@@ -9526,11 +9525,17 @@ export function summarizeValidatedImport({ parsed, validated, now = Date.now() }
   if (!validated || typeof validated !== 'object') return { ok: false, reason: 'The backup could not be validated.' };
   const payload = validated;
   const progress = payload.progress || {};
-  const touched = countWhere(progress, value => (value.correctCount || 0) > 0 || (value.wrongCount || 0) > 0);
-  const mastered = countWhere(progress, value => value?.state === 'mastered');
   
-  
-  const due = countWhere(progress, value => Number.isFinite(value?.nextReview) && value.nextReview <= now);
+  let touched = 0;
+  let mastered = 0;
+  let due = 0;
+  for (const value of Object.values(progress)) {
+    if ((value?.correctCount || 0) > 0 || (value?.wrongCount || 0) > 0) touched += 1;
+    if (value?.state === 'mastered') mastered += 1;
+    
+    
+    if (Number.isFinite(value?.nextReview) && value.nextReview <= now) due += 1;
+  }
   const favoriteCount = payload.favorites && typeof payload.favorites.size === 'number'
     ? payload.favorites.size
     : (Array.isArray(parsed?.favorites) ? parsed.favorites.length : 0);
@@ -9983,7 +9988,11 @@ export function matchScore(item, terms, normalizedQuery = '') {
   if (item.wordLower.startsWith(joined)) return 80;
   
   
-  if (terms.length > 1 && terms.every(term => item.wordLower.split(' ').some(token => token.startsWith(term)))) return 60;
+  
+  if (terms.length > 1) {
+    const tokens = item.wordLower.split(' ');
+    if (terms.every(term => tokens.some(token => token.startsWith(term)))) return 60;
+  }
   if (item.searchLower.includes(normalizedQuery)) return 50;
   if (terms.every(term => item.searchLower.includes(term))) return 40;
   return 0;
@@ -15828,7 +15837,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
         return;
       }
       const built = examClockSeconds({
-        mode, minutes: stopwatch ? examAuthenticMinutes(questions.length) : minutes, now: clock()
+        mode, minutes: stopwatch ? examAuthenticMinutes(scorableIds.size) : minutes, now: clock()
       });
       const created = createExamPracticeSession(record.id, questions, clock(), built);
       if (!created) {
@@ -18388,12 +18397,14 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
   language = 'vi', now = Date.now(), limit = null } = {}) {
   if (!progress || typeof progress !== 'object' || Array.isArray(progress)) return [];
   const found = [];
-  for (const id in progress) {
+  
+  
+  const ids = poolIds ? poolIds : Object.keys(progress);
+  for (const id of ids) {
     if (!Object.hasOwn(progress, id)) continue;
     
     
     if (id === '__proto__') continue;
-    if (poolIds && !poolIds.has(id)) continue;
     const record = progress[id];
     if (!record || typeof record !== 'object') continue;
     if (record.state === STATES.NEW) continue; 
@@ -18452,7 +18463,7 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
     }
   }
   found.sort((a, b) => (KIND_RANK[a.kind] - KIND_RANK[b.kind]) || (b.strength - a.strength)
-    || a.word.localeCompare(b.word, 'en'));
+    || a.word.localeCompare(b.word, 'en') || String(a.id).localeCompare(String(b.id)));
   
   
   
@@ -18927,19 +18938,28 @@ export function createSearchView({ live, data, actions }) {
       
       
       if (live.prefs?.speech) actions.bindSpeech?.(results, button => ({ word: button.dataset.speakText }));
-      results.querySelectorAll('[data-fav]').forEach(button => button.addEventListener('click', () => {
-        const id = button.dataset.fav;
+      
+      
+      
+      
+    };
+    
+    
+    results.addEventListener('click', event => {
+      const target = event.target;
+      const fav = target.closest?.('[data-fav]');
+      if (fav && results.contains(fav)) {
+        const id = fav.dataset.fav;
         actions.toggleFavorite(id, false); 
         updateSearchFavorite(index, id, live.favorites.has(id)); 
         draw();
-      }));
-      
-      
-      
-      
-      results.querySelectorAll('[data-open-word]').forEach(button => button.addEventListener('click', () => actions.openWord(button.dataset.openWord)));
-      results.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => { page = Number(button.dataset.page); draw(); }));
-    };
+        return;
+      }
+      const open = target.closest?.('[data-open-word]');
+      if (open && results.contains(open)) { actions.openWord(open.dataset.openWord); return; }
+      const pageButton = target.closest?.('[data-page]');
+      if (pageButton && results.contains(pageButton)) { page = Number(pageButton.dataset.page); draw(); }
+    });
     [field, state, pos, sort].forEach(element => element.addEventListener('input', () => { page = 1; draw(); }));
     [state, pos, sort].forEach(element => element.addEventListener('change', () => { page = 1; draw(); }));
     container.querySelector('#cefr-narrow')?.addEventListener('change', event => {
@@ -18992,10 +19012,23 @@ export function safeHttpUrl(value) {
 
 const DISPLAY_TAGS = tags => (Array.isArray(tags) ? tags : []).filter(tag => !/^family[:\-]/.test(String(tag)));
 
+
+
+const vocabularyIndexes = new WeakMap();
+export function entryById(vocabulary, wordId) {
+  let index = vocabularyIndexes.get(vocabulary);
+  if (!index) {
+    index = new Map();
+    for (const item of vocabulary) if (!index.has(item.id)) index.set(item.id, item);
+    vocabularyIndexes.set(vocabulary, index);
+  }
+  return index.get(wordId) || null;
+}
+
 export function createWordDetailView({ live, data, actions }) {
   function renderWordDetail(container, wordId) {
     actions.recordTelemetry?.('word-detail-open', 'tu-chi-tiet', {});
-    const entry = data.vocabulary.find(item => item.id === wordId) || null;
+    const entry = entryById(data.vocabulary, wordId);
     const back = `<button type="button" class="btn small" data-back="search">${iconMarkup('search', 'icon')} ${translateUiText('Quay lại Tra cứu', live.language)}</button>`;
 
     
