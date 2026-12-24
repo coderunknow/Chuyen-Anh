@@ -389,9 +389,12 @@ run and are kept for history; they are not the current measurement.
 headless Chromium through CDP `Tracing`, starts the trace clock at `navigationStart` and stops it on
 the harness mark once the search view is visible, then reports the **exclusive self time** of every
 traced event type in that window — children subtracted, so no category double-counts work another
-category already owns. Recorded run: `docs/perf/PERF_TRACE_STARTUP_PHASE_A.json`, 2026-12-22,
-`index.html` 14,147,059 bytes (sha256 `4ab224e0…`), **n = 10, 0 failures**, one headless Chromium on
-this 2-vCPU desktop sandbox.
+category already owns. Recorded run: `docs/perf/PERF_TRACE_STARTUP_PHASE_A.json` (**n = 10, 0 failures**). The artifact's own
+metadata is the source for these numbers: `html` = `index.html` 14,207,976 bytes (sha256 `c9fbd1b9…`), and
+`environment` = GitHub-hosted Linux x64, 4 vCPU, Chromium 140.0.7339.186. That build is the one the artifact
+was measured against; the current `index.html` differs, so the artifact is stale until the hosted re-measure
+regenerates it (review thread 22: earlier prose named a different size, sandbox and CPU count, which were not
+this artifact's).
 
 | | median | p95 |
 |---|---:|---:|
