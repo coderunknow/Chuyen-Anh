@@ -4,6 +4,7 @@ import { sanitizeProgress } from '../domain/scheduler.js';
 import { PROGRESS_BACKUP_MAX_BYTES } from './device-settings.js';
 import { sanitizeStudyConfig } from './study-settings.js';
 import { SPEECH_ACCENTS, DEFAULT_SPEECH_ACCENT } from '../domain/pronunciation.js';
+import { SESSION_SIZES } from '../domain/study-config.js';
 
 // The prefs block is a whitelist, not a passthrough. `{...DEFAULT_PREFS, ...stored}`
 // used to copy every key a file or an older build had written into live state, and
@@ -16,27 +17,46 @@ import { SPEECH_ACCENTS, DEFAULT_SPEECH_ACCENT } from '../domain/pronunciation.j
 // so a hand-edited or extension-written profile could switch a component back on
 // over the learner's explicit off. A non-boolean now falls back to the default, which
 // is the one value this version can describe honestly.
-function booleanPref(key) {
-  return value => (typeof value === 'boolean' ? value : DEFAULT_PREFS[key]);
-}
-
-export const PREF_TYPES = Object.freeze({
-  sessionSize: value => ([10, 20, 30, 50].includes(Number(value)) ? Number(value) : DEFAULT_PREFS.sessionSize),
-  keyboardShortcuts: booleanPref('keyboardShortcuts'),
-  darkMode: booleanPref('darkMode'),
-  lookupCefrNarrow: booleanPref('lookupCefrNarrow'),
-  channel: value => (['stable', 'preview'].includes(value) ? value : DEFAULT_PREFS.channel),
-  panelSignals: booleanPref('panelSignals'),
-  panelActivity: booleanPref('panelActivity'),
-  panelWeakSpotlight: booleanPref('panelWeakSpotlight'),
-  panelXp: booleanPref('panelXp'),
-  panelLevels: booleanPref('panelLevels'),
-  panelBadges: booleanPref('panelBadges'),
-  panelStreaks: booleanPref('panelStreaks'),
-  celebrations: booleanPref('celebrations'),
-  speech: booleanPref('speech'),
-  speechAccent: value => (SPEECH_ACCENTS.includes(value) ? value : DEFAULT_SPEECH_ACCENT)
+// One descriptor per preference. `valid` is the strict contract a backup file must meet; `normalize` maps
+// an accepted value to its stored form. Sanitising a live value and refusing a corrupt import both read
+// THIS table, so a preference added here is validated on import automatically (review thread 31): a
+// new key cannot be silently coerced to its default while the import still reports success.
+const isBoolean = value => typeof value === 'boolean';
+const PREF_SCHEMA = Object.freeze({
+  sessionSize: { valid: value => SESSION_SIZES.includes(Number(value)), normalize: value => Number(value) },
+  keyboardShortcuts: { valid: isBoolean },
+  darkMode: { valid: isBoolean },
+  lookupCefrNarrow: { valid: isBoolean },
+  channel: { valid: value => ['stable', 'preview'].includes(value), normalize: value => value },
+  panelSignals: { valid: isBoolean },
+  panelActivity: { valid: isBoolean },
+  panelWeakSpotlight: { valid: isBoolean },
+  panelXp: { valid: isBoolean },
+  panelLevels: { valid: isBoolean },
+  panelBadges: { valid: isBoolean },
+  panelStreaks: { valid: isBoolean },
+  celebrations: { valid: isBoolean },
+  speech: { valid: isBoolean },
+  speechAccent: { valid: value => SPEECH_ACCENTS.includes(value), normalize: value => value }
 });
+
+// Sanitiser per key: an accepted value is normalised, anything else takes the default. Same results as the
+// per-type functions this replaces (boolean keys fall back to DEFAULT_PREFS, the accent to DEFAULT_SPEECH_ACCENT).
+export const PREF_TYPES = Object.freeze(Object.fromEntries(Object.entries(PREF_SCHEMA).map(([key, schema]) => [
+  key,
+  value => (schema.valid(value)
+    ? (schema.normalize ? schema.normalize(value) : value)
+    : (key === 'speechAccent' ? DEFAULT_SPEECH_ACCENT : DEFAULT_PREFS[key]))
+])));
+
+/** Strict import: a PRESENT key whose value fails its descriptor is refused; an ABSENT key is not an error. */
+export function invalidPrefKey(prefs) {
+  if (!prefs || typeof prefs !== 'object') return null;
+  for (const [key, schema] of Object.entries(PREF_SCHEMA)) {
+    if (Object.hasOwn(prefs, key) && !schema.valid(prefs[key])) return key;
+  }
+  return null;
+}
 
 export function sanitizePrefs(value) {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
@@ -181,27 +201,7 @@ export function validateImportPayload(payload, validIds = null) {
   // An ABSENT key is not an error: files written before v1.1.0-dev1 name none of the
   // new switches, and they must keep importing (answer 77 declined a migration gate,
   // not backward compatibility).
-  const importedPrefs = { ...DEFAULT_PREFS, ...(payload.prefs || {}) };
-  if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
-    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
-  }
-  for (const key of ['panelSignals', 'panelActivity', 'panelWeakSpotlight', 'panelXp', 'panelLevels', 'panelBadges', 'panelStreaks', 'celebrations', 'lookupCefrNarrow', 'speech']) {
-    if (payload.prefs && Object.hasOwn(payload.prefs, key) && typeof payload.prefs[key] !== 'boolean') {
-      throw new Error('Cài đặt chứa giá trị không hợp lệ.');
-    }
-  }
-  if (payload.prefs && Object.hasOwn(payload.prefs, 'channel')
-    && !['stable', 'preview'].includes(payload.prefs.channel)) {
-    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
-  }
-  // Same contract for the accent: `sanitizePrefs` would silently coerce a present-but-invalid
-  // `speechAccent` to `en-GB`, so a corrupt file reported a successful restore while quietly
-  // changing the learner's chosen voice — the exact failure the `channel` check above exists
-  // to prevent. An ABSENT accent is still fine (files written before v1.1.0 name none).
-  if (payload.prefs && Object.hasOwn(payload.prefs, 'speechAccent')
-    && !SPEECH_ACCENTS.includes(payload.prefs.speechAccent)) {
-    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
-  }
+  if (invalidPrefKey(payload.prefs) !== null) throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   if (payload.study !== undefined && (!payload.study || typeof payload.study !== 'object' || Array.isArray(payload.study))) {
     throw new Error('Cài đặt phiên học không hợp lệ.');
   }
