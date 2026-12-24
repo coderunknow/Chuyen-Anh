@@ -207,12 +207,20 @@ test('SEC-01 register: the verification summary is derived from the sites, not t
 });
 
 test('SEC-01 static: every other HTML-injecting API is listed and classified in the register', () => {
-  const SINK = /insertAdjacentHTML|outerHTML\s*=|document\.write|createContextualFragment/;
+  // Whole-source matching (PR #121 SEC-01): a sink split across lines is still one sink, and the
+  // anchor is the line on which the match starts. Each line is listed once.
+  const SINK = /insertAdjacentHTML|\.\s*outerHTML\s*(?:\+|\|\||&&|\?\?)?=(?![=>])|document\s*\.\s*write|createContextualFragment/g;
   const found = [];
   for (const file of listSources(join(ROOT, 'src/app'))) {
-    readFileSync(file, 'utf8').split('\n').forEach(line => {
-      if (SINK.test(line)) found.push({ file: relative(ROOT, file).split('\\').join('/'), anchor: line.trim() });
-    });
+    const text = readFileSync(file, 'utf8');
+    const lines = text.split('\n');
+    const seen = new Set();
+    for (const m of text.matchAll(SINK)) {
+      const index = text.slice(0, m.index).split('\n').length - 1;
+      if (seen.has(index)) continue;
+      seen.add(index);
+      found.push({ file: relative(ROOT, file).split('\\').join('/'), anchor: lines[index].trim() });
+    }
   }
   const listed = register.otherSinks.map(sink => ({ file: sink.file, anchor: sink.anchor }));
   assert.deepEqual(found.map(({ file, anchor }) => ({ file, anchor })), listed);
