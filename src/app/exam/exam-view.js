@@ -12,7 +12,7 @@ import { applyExamKeyCorrection, clearExamResultHistory, deleteExamResult, examC
 import { importExamResultHistory, persistExamResultHistory } from './history.js';
 import { MOCK_MODES, composeMock } from './mock-composition.js';
 import { EXAM_PROFILE_IDS, DEFAULT_EXAM_PROFILE_ID, getExamProfile } from './profiles.js';
-import { buildMockPools, mockIdOf, mockPracticeRecord, mockScreenMarkup } from './mock-screen.js';
+import { buildMockPools, mockIdOf, mockPracticeRecord, mockScreenMarkup, resolveMockItemsFrom } from './mock-screen.js';
 import { EXAM_CORRECTION_CANDIDATE_LIMIT, addExamResult, buildExamResultJson, createExamPracticeSession, createExamResultRecord, examApplyCorrections, examCorrectionAcceptedInput, examCorrectionAnswerParts, examCorrectionLength, examCorrectionOverLimitPart, examCorrectionRestoreValue, examPracticeQuestionAnswered, examPracticeResponseLabel, examResultFilename, extractExamAnswerKeys, getQuestionVerification, recordExamPracticeResponse, scoreExamSession, submitExamPractice, summarizeExamPractice } from './rubric-grading.js';
 
 export function downloadExamJson(filename, value) {
@@ -194,7 +194,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       <div class="page-header"><div><span class="eyebrow">Kho đề offline · 2022–2026</span><h1>Kho đề Chuyên Anh</h1><p>Tra cứu 106 bản chép theo năm, địa phương và dạng nguồn. Mở từng bản để đọc phần văn bản hiện có; tính đầy đủ so với nguồn gốc chưa được xác minh.</p></div></div>
       <section class="exam-warning" aria-labelledby="exam-warning-title"><span class="exam-warning-icon" aria-hidden="true">!</span><div><h2 id="exam-warning-title">${isEnglish() ? 'Reference transcription; the completeness of the source is not verified' : 'Bản chép tham khảo; tính đầy đủ của nguồn chưa được xác minh'}</h2><p>${isEnglish()
         ? `The app embeds all available Markdown; the reader does not cut text, which still does not prove the original has every page or question. All 106 records (including the 22 HTML/OCR records with low-confidence warnings) open interactive practice, but only the items whose stored key can actually answer them are graded — ${scorableTotal}/${questionTotal} items across the archive (${Math.round(scorableTotal / Math.max(1, questionTotal) * 1000) / 10}%). Listening items use the source transcript fallback where one exists, writing items use the 4-criterion rubric, all with HIGH / MEDIUM / LOW / VERY_LOW confidence labels. Items with no usable key, no picture or no audio/transcript are reported as "not scored" with a reason and are never graded on a guess. Scores are application-calculated, not official; listening audio is not embedded.`
-        : `Ứng dụng nhúng toàn bộ Markdown hiện có; trang đọc không cắt nội dung. Điều đó không chứng minh bản gốc đủ mọi trang/câu. Tất cả 106 đề (gồm cả 22 bản HTML/OCR kèm cảnh báo độ tin cậy thấp) đều mở chế độ luyện tập, nhưng chỉ chấm những câu có khóa đáp án dùng được trong bản chép — toàn kho hiện có ${scorableTotal}/${questionTotal} câu chấm được (${Math.round(scorableTotal / Math.max(1, questionTotal) * 1000) / 10}%); câu nghe dùng transcript fallback khi bản chép có, câu viết/nói chấm theo rubric 4 tiêu chí kèm nhãn độ tin cậy HIGH / MEDIUM / LOW / VERY_LOW. Câu không có đáp án dùng được, thiếu hình hoặc thiếu audio/transcript được báo "không chấm" kèm lý do và không bao giờ bị chấm bằng khóa đoán. Điểm do ứng dụng tính, không phải điểm chính thức; audio nghe không được nhúng.`}</p><p>Có thể bắt đầu luyện có chấm điểm minh bạch từ mục trích xuất; xem trạng thái từng câu sau khi nộp và hiệu chỉnh đáp án nếu cần. Không có đồng hồ; thời lượng in trong nguồn chỉ là văn bản chép lại.</p></div></section>
+        : `Ứng dụng nhúng toàn bộ Markdown hiện có; trang đọc không cắt nội dung. Điều đó không chứng minh bản gốc đủ mọi trang/câu. Tất cả 106 đề (gồm cả 22 bản HTML/OCR kèm cảnh báo độ tin cậy thấp) đều mở chế độ luyện tập, nhưng chỉ chấm những câu có khóa đáp án dùng được trong bản chép — toàn kho hiện có ${scorableTotal}/${questionTotal} câu chấm được (${Math.round(scorableTotal / Math.max(1, questionTotal) * 1000) / 10}%); câu nghe dùng transcript fallback khi bản chép có, câu viết/nói chấm theo rubric 4 tiêu chí kèm nhãn độ tin cậy HIGH / MEDIUM / LOW / VERY_LOW. Câu không có đáp án dùng được, thiếu hình hoặc thiếu audio/transcript được báo "không chấm" kèm lý do và không bao giờ bị chấm bằng khóa đoán. Điểm do ứng dụng tính, không phải điểm chính thức; audio nghe không được nhúng.`}</p><p>Có thể bắt đầu luyện có chấm điểm minh bạch từ mục trích xuất; xem trạng thái từng câu sau khi nộp và hiệu chỉnh đáp án nếu cần. Đồng hồ luyện tập chỉ là dẫn xuất: 60 giây cho mỗi câu chấm được, không phải thời lượng chính thức; số có thể ẩn, và chế độ ẩn vẫn tự nộp khi hết giờ. Thời lượng in trong nguồn chỉ là văn bản chép lại.</p></div></section>
       <section class="panel" aria-labelledby="mock-entry-title"><div class="panel-body data-info">
         <h2 id="mock-entry-title">${isEnglish() ? 'Assemble a practice mock (C5)' : 'Lắp đề luyện tập (C5)'}</h2>
         <p>${isEnglish()
@@ -427,19 +427,26 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
   // `keysOverride` exists for C5: a mock's items come from several papers, so there is no single
   // transcript to re-extract keys from and the composed keys are passed in instead. The paper path
   // never passes it and keeps deriving keys exactly as before.
-  function renderExamPractice(record, questions, session, requiresManualReview, keysOverride = null) {
+  // `stimulus` is set only for a mock: `owners` maps each question to the archive paper it was cut from
+  // (so corrections are matched to that paper), and `transcripts` maps each question to its own source
+  // transcript (a mock mixes papers, so one record-level transcript is not enough).
+  function renderExamPractice(record, questions, session, requiresManualReview, keysOverride = null, stimulus = null) {
     const L = (vi, en) => isEnglish() ? en : vi;
     const rawKeys = keysOverride ?? (questions.length ? examAnswerKeysFor(record, questions) : []);
-    const effectiveKeys = examApplyCorrections(rawKeys, examResults.corrections, record.id);
+    const owners = stimulus?.owners ?? null;
+    const effectiveKeys = examApplyCorrections(rawKeys, examResults.corrections, record.id, owners);
     const keyMap = new Map(effectiveKeys.map(k => [k.questionId, k]));
     // The population the clock's default duration was sized from (the scorable items, after learner
     // corrections). The section split divides that same total over those same items — see
     // `examSectionBudgets`.
     const scorableIds = new Set(effectiveKeys.filter(key => key.scorable !== false).map(key => key.questionId));
     const transcript = extractExamTranscript(record.markdown);
+    const transcriptOf = question => (stimulus?.transcripts?.has(question.id) ? stimulus.transcripts.get(question.id) : transcript);
     const hasMissingFigure = rawKeys.some(k => k.stimulusFallback === 'missing_diagram_or_figure' || k.stimulusFallback === 'visual_placeholder_only');
-    const scored = session?.status === 'submitted' ? scoreExamSession(session, rawKeys, examResults.corrections, record.id) : null;
-    const scorableCount = rawKeys.filter(k => k.scorable !== false).length;
+    const scored = session?.status === 'submitted' ? scoreExamSession(session, rawKeys, examResults.corrections, record.id, owners) : null;
+    // The denominator shown to the learner and the clock's default duration are sized from the SAME
+    // corrected population (see `scorableIds` above). A correction can restore a keyless item.
+    const scorableCount = effectiveKeys.filter(k => k.scorable !== false).length;
     const ungradeableCount = rawKeys.length - scorableCount;
     const noteVi = 'Điểm do ứng dụng tạm tính trên ' + scorableCount + '/' + rawKeys.length + ' câu chấm được (câu bỏ trống tính 0 điểm), tuyệt đối không phải điểm thi chính thức. ' + ungradeableCount + ' câu được miễn tính vào mẫu số điểm khách quan (tự luận mở có Rubric 4 tiêu chí tham khảo, câu thiếu hình/audio gốc, hoặc câu khuyết cấu trúc OCR) và được báo rõ lý do thay vì bị chấm sai. Đáp án từ bản chép, khóa biên soạn kiểm chứng chuyên môn và câu nghe qua transcript đều hiển thị rõ nguồn khóa và độ tin cậy (HIGH / MEDIUM / LOW / VERY_LOW).';
     const noteEn = 'Application-calculated provisional score over the ' + scorableCount + '/' + rawKeys.length + ' items that can actually be scored (unanswered items count as 0); NEVER an official exam score. ' + ungradeableCount + ' items are formally exempt from the objective score denominator (open-ended essays with advisory 4-criterion rubrics, items missing their original picture/audio, or OCR-damaged items) and are reported with an explicit reason instead of being marked wrong. Transcription keys, curated domain-verified keys, and transcript-based listening items all display explicit source status and confidence (HIGH / MEDIUM / LOW / VERY_LOW).';
@@ -502,8 +509,8 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       const grade = submitted ? scored.results.find(r => r.questionId === question.id) : null;
       const key = keyMap.get(question.id) || getQuestionVerification(question);
       const listeningFallbackMarkup = question.flags?.includes('listening-audio-unavailable')
-        ? (transcript
-          ? `<details class="exam-transcript-fallback"><summary>${L('Mở Transcript bài nghe (Fallback thay thế tệp âm thanh gốc)', 'Open listening transcript (audio fallback)')}</summary><p class="config-hint">${L('Kho đề offline không kèm tệp âm thanh MP3 gốc; dùng transcript nguồn bên dưới để trả lời (độ tin cậy chấm điểm giảm xuống LOW).', 'Audio is not bundled offline; use the source transcript below (scoring confidence capped at LOW).')}</p><div class="exam-transcript-body">${escapeHtml(transcript)}</div></details>`
+        ? (transcriptOf(question)
+          ? `<details class="exam-transcript-fallback"><summary>${L('Mở Transcript bài nghe (Fallback thay thế tệp âm thanh gốc)', 'Open listening transcript (audio fallback)')}</summary><p class="config-hint">${L('Kho đề offline không kèm tệp âm thanh MP3 gốc; dùng transcript nguồn bên dưới để trả lời (độ tin cậy chấm điểm giảm xuống LOW).', 'Audio is not bundled offline; use the source transcript below (scoring confidence capped at LOW).')}</p><div class="exam-transcript-body">${escapeHtml(transcriptOf(question))}</div></details>`
           : `<div class="exam-stimulus-banner" role="note">${L('Đề gốc không kèm tệp âm thanh lẫn transcript gỡ băng. Câu này gắn nhãn incomplete_stimulus (VERY_LOW) và được miễn chấm điểm khách quan (không đoán đáp án).', 'Neither audio nor transcript is bundled. Labeled incomplete_stimulus (VERY_LOW) and formally exempt from objective scoring (no answer is guessed).')}</div>`)
         : '';
       const ungradeableReasons = {
@@ -597,13 +604,13 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     container.querySelectorAll('.exam-paper-nav [data-paper-id]').forEach(button => { if (button.dataset.paperId) button.addEventListener('click', () => openExamDetail(button.dataset.paperId)); });
     bindExamPractice(container, record, questions, review);
   }
-  function refreshExamPracticeRegion(container, record, questions, requiresManualReview, keysOverride = null) {
+  function refreshExamPracticeRegion(container, record, questions, requiresManualReview, keysOverride = null, stimulus = null) {
     const current = container.querySelector('.exam-practice');
     if (!current) return;
-    current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview, keysOverride);
-    bindExamPractice(container, record, questions, requiresManualReview, keysOverride);
+    current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview, keysOverride, stimulus);
+    bindExamPractice(container, record, questions, requiresManualReview, keysOverride, stimulus);
   }
-  function bindExamPractice(container, record, questions, requiresManualReview, keysOverride = null) {
+  function bindExamPractice(container, record, questions, requiresManualReview, keysOverride = null, stimulus = null) {
     const region = container.querySelector('.exam-practice');
     const session = examPracticeSessions.get(record.id) || null;
     if (!region) return;
@@ -611,9 +618,9 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     const keys = keysOverride ?? (questions.length ? examAnswerKeysFor(record, questions) : []);
     // Same population as the render side, so the ticking update and the painted bar agree.
     const scorableIds = new Set(
-      examApplyCorrections(keys, examResults.corrections, record.id)
+      examApplyCorrections(keys, examResults.corrections, record.id, stimulus?.owners ?? null)
         .filter(key => key.scorable !== false).map(key => key.questionId));
-    const rerender = (selector = '#exam-practice-title') => { refreshExamPracticeRegion(container, record, questions, requiresManualReview, keysOverride); container.querySelector(selector)?.focus({ preventScroll: true }); };
+    const rerender = (selector = '#exam-practice-title') => { refreshExamPracticeRegion(container, record, questions, requiresManualReview, keysOverride, stimulus); container.querySelector(selector)?.focus({ preventScroll: true }); };
     /* ---- clock: setup, tick, pause, expiry ------------------------------------ */
 
     const clockMinutes = () => {
@@ -954,20 +961,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
    * refuses to do.
    */
   function resolveMockItems() {
-    if (!mockComposed) return null;
-    const lookup = new Map();
-    for (const pool of mockPools || []) {
-      for (const question of pool.questions) lookup.set(question.id, { question, key: pool.keys[question.id] ?? null });
-    }
-    const questions = [];
-    const keys = [];
-    for (const item of mockComposed.items) {
-      const hit = lookup.get(item.sourceQuestionId);
-      if (!hit) return null;
-      questions.push(hit.question);
-      if (hit.key) keys.push(hit.key);
-    }
-    return questions.length ? { questions, keys } : null;
+    return mockComposed ? resolveMockItemsFrom(mockComposed, mockPools || []) : null;
   }
 
   function composeMockDraft() {
@@ -1017,10 +1011,10 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
     }
     if (!container.isConnected || !isView('exam-mock')) return;
     const resolution = resolveMockItems();
-    const mockRecord = mockComposed ? mockPracticeRecord(mockComposed) : null;
+    const mockRecord = mockComposed ? mockPracticeRecord(mockComposed, mockPools || []) : null;
     const session = mockRecord ? (examPracticeSessions.get(mockRecord.id) || null) : null;
     const practice = resolution && mockRecord
-      ? renderExamPractice(mockRecord, resolution.questions, session, false, resolution.keys)
+      ? renderExamPractice(mockRecord, resolution.questions, session, false, resolution.keys, resolution.stimulus)
       : '';
     container.innerHTML = mockScreenMarkup({
       draft: mockDraft,
@@ -1031,7 +1025,7 @@ export function createExamController({ storage, isEnglish, isView, toast, naviga
       templates: mockPools ? sortExamArchive(examRecords || []) : [],
     }, { isEnglish, escapeHtml }) + practice;
     bindExamMock(container);
-    if (resolution && mockRecord) bindExamPractice(container, mockRecord, resolution.questions, false, resolution.keys);
+    if (resolution && mockRecord) bindExamPractice(container, mockRecord, resolution.questions, false, resolution.keys, resolution.stimulus);
   }
 
   function bindExamMock(container) {

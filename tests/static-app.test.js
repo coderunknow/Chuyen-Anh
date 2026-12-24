@@ -525,7 +525,7 @@ test('unreviewed corpus uses conservative transcript-only parsing and unlocks OC
   assert.equal(records.filter(record => /HTML|OCR|cần-soát/i.test(record.quality)).length, 22);
   assert.match(appScript[1], /exam-ocr-warning/);
   assert.match(appScript[1], /unverified.{0,20}may be incomplete/i);
-  assert.match(appScript[1], /không có đồng hồ, kiểm tra đúng\/sai, điểm số hoặc xếp hạng/);
+  assert.match(appScript[1], /có đồng hồ dẫn xuất \(không phải thời lượng chính thức\), kiểm tra đúng\/sai, điểm số hoặc xếp hạng/);
   const examUiStart = appScript[1].indexOf('async function renderExams(container)');
   // Bound the exam controller by the end of its returned surface, not by one line of it: the
   // controller's internals were split into two archive tiers and the exact line moved with it.
