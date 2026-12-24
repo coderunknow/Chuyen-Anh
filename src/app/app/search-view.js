@@ -106,19 +106,28 @@ export function createSearchView({ live, data, actions }) {
       // Same rule as the study card: the button says the word the row already shows. Guarded
       // by the switch so a learner who never turned pronunciation on pays nothing per draw.
       if (live.prefs?.speech) actions.bindSpeech?.(results, button => ({ word: button.dataset.speakText }));
-      results.querySelectorAll('[data-fav]').forEach(button => button.addEventListener('click', () => {
-        const id = button.dataset.fav;
-        actions.toggleFavorite(id, false); // No shell rerender: the search state must survive.
-        updateSearchFavorite(index, id, live.favorites.has(id)); // Keep the cached index truthful.
-        draw();
-      }));
       // Flow 7: the headword opens the record behind it. The button lives inside the existing
       // `.vocab-word` cell rather than adding a column, so the row keeps the layout — and the
       // mobile grid — it had, and the control is a real <button>: reachable by Tab, operable
       // by Enter, and named by the word it opens.
-      results.querySelectorAll('[data-open-word]').forEach(button => button.addEventListener('click', () => actions.openWord(button.dataset.openWord)));
-      results.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => { page = Number(button.dataset.page); draw(); }));
     };
+    // One delegated listener on the stable #results container, instead of three selector scans and new
+    // listeners on every keystroke's redraw (review thread 20). Clicks resolve to the nearest control.
+    results.addEventListener('click', event => {
+      const target = event.target;
+      const fav = target.closest?.('[data-fav]');
+      if (fav && results.contains(fav)) {
+        const id = fav.dataset.fav;
+        actions.toggleFavorite(id, false); // No shell rerender: the search state must survive.
+        updateSearchFavorite(index, id, live.favorites.has(id)); // Keep the cached index truthful.
+        draw();
+        return;
+      }
+      const open = target.closest?.('[data-open-word]');
+      if (open && results.contains(open)) { actions.openWord(open.dataset.openWord); return; }
+      const pageButton = target.closest?.('[data-page]');
+      if (pageButton && results.contains(pageButton)) { page = Number(pageButton.dataset.page); draw(); }
+    });
     [field, state, pos, sort].forEach(element => element.addEventListener('input', () => { page = 1; draw(); }));
     [state, pos, sort].forEach(element => element.addEventListener('change', () => { page = 1; draw(); }));
     container.querySelector('#cefr-narrow')?.addEventListener('change', event => {

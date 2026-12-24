@@ -121,10 +121,21 @@ function makeEl(attrs = {}) {
     children: [],
     _html: '',
     get innerHTML() { return this._html; },
-    set innerHTML(html) { this._html = String(html); this.children = parseChildren(this._html); },
+    set innerHTML(html) {
+      this._html = String(html);
+      this.children = parseChildren(this._html);
+      // Real DOM: each child knows its parent, so a click on a child bubbles to a delegated listener.
+      for (const child of this.children) child.parent = this;
+    },
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
-    dispatch(type) { for (const fn of this.listeners[type] || []) fn({ type, target: this }); },
+    // Bubbling as in a browser: the element's own listeners run with the original target, then the parent's.
+    dispatch(type, target = this) {
+      for (const fn of this.listeners[type] || []) fn({ type, target });
+      if (this.parent) this.parent.dispatch(type, target);
+    },
     click() { this.dispatch('click'); },
+    closest(selector) { let node = this; while (node) { if (matches(node, selector)) return node; node = node.parent; } return null; },
+    contains(node) { let cur = node; while (cur) { if (cur === this) return true; cur = cur.parent; } return false; },
     focus() { this.focused = true; },
     querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; },
     querySelectorAll(selector) { return this.children.filter(child => matches(child, selector)); }

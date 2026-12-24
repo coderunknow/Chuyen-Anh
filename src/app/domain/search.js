@@ -191,7 +191,11 @@ export function matchScore(item, terms, normalizedQuery = '') {
   if (item.wordLower.startsWith(joined)) return 80;
   // Every term begins some token of the headword: `car fast` must put `Fast car` first, which a plain
   // `wordLower.startsWith(joined)` cannot see because the terms arrive in the other order.
-  if (terms.length > 1 && terms.every(term => item.wordLower.split(' ').some(token => token.startsWith(term)))) return 60;
+  // Split the headword once for all terms (review thread 19), not once per term inside the callback.
+  if (terms.length > 1) {
+    const tokens = item.wordLower.split(' ');
+    if (terms.every(term => tokens.some(token => token.startsWith(term)))) return 60;
+  }
   if (item.searchLower.includes(normalizedQuery)) return 50;
   if (terms.every(term => item.searchLower.includes(term))) return 40;
   return 0;
