@@ -58,7 +58,7 @@ Entry types, each labelled:
 | DP-31 | Phrase bank vs no-new-headwords (answer 66) | OWNER | CONFIRMED (2026-12-03) within stated limits | CQ-03 | Phrase entries only; no headwords |
 | DP-32 | Phonetic-gloss deletion rule (answer 64) | OWNER | CONFIRMED (2026-12-03) within stated limits; option D not applied | CQ-02 | Deletions logged |
 | DP-33 | Focus restoration on in-place redraws (PR #120 review) | AGENT | CLOSED for Settings (2026-12-14) | E1 exit quality | Study-config controls remain |
-| DP-34 | Pronunciation feature has no supplied owner answer | OWNER | OPEN | v1.1.0 scope | Feature ships opt-in and off by default |
+| DP-34 | Pronunciation feature (Speaker button) | OWNER | **DECIDED — KEEP** (owner, 2026-12-24) | v1.1.0 scope | Retained in v1.1.0 as shipped: opt-in, off by default, local-only. Existing agreed scope only; no added scope |
 | DP-35 | Pixel sampler parses colours on its own | AGENT | OPEN (recorded 2026-12-14) | A11Y gate fidelity | Kept; documented limitation in the gate |
 | DP-36 | Pages serves two channels from one site (stable at root, beta under `/preview/`) | OWNER | ACCEPTED (2026-12-15) | Deploy workflow | Implemented; root keeps retiring pre-DP-36 names |
 | DP-37 | What the exam practice clock may and may not claim | AGENT | DECIDED (2026-12-15) | DEF-02, EX-08 | Derived duration, derived section pacing, silent tick, hidden still expires |
@@ -534,7 +534,13 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 
 ---
 
-## DP-34 — Pronunciation ("hear the word") is not derived from a supplied answer (OPEN, added 2026-12-14)
+## DP-34 — Pronunciation ("hear the word"): DECIDED — KEEP (owner, 2026-12-24)
+
+- **Source.** Explicit owner answer recorded in the PR #121 session on 2026-12-24, after this entry was opened 2026-12-14 with no answer.
+- **Decision.** Keep the pronunciation feature, including the Speaker button, in v1.1.0. Preserve its existing scope; this decision does not authorise more.
+- **Note.** An earlier draft marked this DECIDED without an owner answer; that was reverted until the owner answered.
+
+(Original entry follows, unchanged.)
 
 - **What was built.** An opt-in Speaker button that reads the English text already on screen —
   the headword, then its example sentence — with an accent choice (en-GB, en-US, en-AU). Off by
