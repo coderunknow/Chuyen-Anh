@@ -1,22 +1,22 @@
 {
   "files": {
-    "before": "/home/runner/work/_temp/base-index.html",
+    "before": "/tmp/remeasure/base-index.html",
     "after": "index.html"
   },
   "samplesPerSide": 31,
   "method": "one measurement per child process (cold V8 each time, --expose-gc), builds alternated sample by sample from a seeded coin; each sample extracts the exam block, JSON.parses it, then runs the build's own exam loader and reports what it retains",
   "stages": {
     "extractMs": {
-      "before": 38.53,
-      "after": 38.64
+      "before": 59.47,
+      "after": 59.81
     },
     "parseMs": {
-      "before": 0.31,
-      "after": 0.32
+      "before": 0.41,
+      "after": 0.4
     },
     "validateMs": {
-      "before": 2.06,
-      "after": 2.07
+      "before": 11.48,
+      "after": 11.59
     }
   },
   "payload": {
@@ -26,39 +26,41 @@
     "recordsAfter": 106,
     "tierBefore": "catalogue",
     "tierAfter": "catalogue",
-    "retainedMbBefore": 35.2,
-    "retainedMbAfter": 35.2
+    "processHeapMbBefore": 35.2,
+    "processHeapMbAfter": 35.3,
+    "archiveAttributableMbBefore": -0.9,
+    "archiveAttributableMbAfter": -0.9
   },
   "before": {
     "n": 31,
-    "medianMs": 40.86,
-    "meanMs": 40.88,
-    "sdMs": 0.63,
-    "p95Ms": 41.77,
-    "minMs": 39.12,
-    "maxMs": 41.98,
+    "medianMs": 71.99,
+    "meanMs": 71.54,
+    "sdMs": 5.42,
+    "p95Ms": 80.33,
+    "minMs": 58.01,
+    "maxMs": 84.9,
     "ci95Ms": [
-      40.58,
-      41.14
+      69.6,
+      74.38
     ]
   },
   "after": {
     "n": 31,
-    "medianMs": 41.05,
-    "meanMs": 42.19,
-    "sdMs": 5.33,
-    "p95Ms": 42.81,
-    "minMs": 40.19,
-    "maxMs": 70.73,
+    "medianMs": 72.05,
+    "meanMs": 71.76,
+    "sdMs": 3.66,
+    "p95Ms": 78.88,
+    "minMs": 65.25,
+    "maxMs": 79.7,
     "ci95Ms": [
-      38.7,
-      43.4
+      70.43,
+      73.66
     ]
   },
-  "medianShiftPct": 0.47,
+  "medianShiftPct": 0.08,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise",
   "scope": "opening the exam tab: exam-block extraction, JSON.parse, and the archive load the list awaits; no browser, no network, no layout",
-  "note": "retainedMb is heap used after two forced GCs in the sample process; it is the memory the parsed archive holds, not the whole app.",
+  "note": "processHeapMb is total post-GC heap of the sample process (HTML string, module source, harness and archive). archiveAttributableMb is an ESTIMATE: the delta over a post-GC baseline taken before the archive is built. The baseline can hold transient objects that are freed later, so the delta can be near zero or negative (a smoke run gave -0.9 MB); read it only with that caveat. Neither figure is browser renderer memory.",
   "failures": []
 }

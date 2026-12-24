@@ -1,14 +1,14 @@
 {
   "protocolVersion": 1,
-  "generatedAt": "2026-12-24T11:54:30.672Z",
+  "generatedAt": "2026-12-24T15:58:46.504Z",
   "files": {
     "before": {
       "path": "base-index.html",
-      "sha256": "3ce07412f90bf907b030d92bcd5d8f8c6b43d49ebe3080a90eb5383dc478b28f"
+      "sha256": "ea94df4612d15efe8425da8eca220c722d678b2fb034638a6fc3f333e5040215"
     },
     "after": {
       "path": "index.html",
-      "sha256": "c9fbd1b91eb30bace579d061af8e7bcd5d5fbda3ff6d122a3a542101992cc160"
+      "sha256": "4644d657f7bc0cec83b34c9ecd42aa894efcadc4097ca965a1e75bcfd064d500"
     },
     "sameBuild": false
   },
@@ -20,316 +20,316 @@
       "before": {
         "n": 3,
         "values": [
-          47.9,
-          48,
-          48.2
+          89.6,
+          95.9,
+          95.9
         ],
-        "median": 48,
-        "min": 47.9,
-        "max": 48.2,
-        "spreadPct": 0.4
+        "median": 95.9,
+        "min": 89.6,
+        "max": 95.9,
+        "spreadPct": 6.6
       },
       "after": {
         "n": 3,
         "values": [
-          48.1,
-          48.3,
-          48.3
+          82.4,
+          95.7,
+          96.7
         ],
-        "median": 48.3,
-        "min": 48.1,
-        "max": 48.3,
-        "spreadPct": 0.4
+        "median": 95.7,
+        "min": 82.4,
+        "max": 96.7,
+        "spreadPct": 13.9
       },
-      "medianShiftPct": 0.6,
+      "medianShiftPct": -0.2,
       "distinguishableFromNoise": false,
-      "noisePct": 6,
-      "measuredNoisePct": 0.4,
+      "noisePct": 13.9,
+      "measuredNoisePct": 13.9,
       "noiseFloorPct": 6
     },
     "search keystroke -> rendered results [dispatch]": {
       "before": {
         "n": 3,
         "values": [
-          22.7,
-          22.8,
-          22.9
+          24.5,
+          24.8,
+          24.9
         ],
-        "median": 22.8,
-        "min": 22.7,
-        "max": 22.9,
-        "spreadPct": 0.4
+        "median": 24.8,
+        "min": 24.5,
+        "max": 24.9,
+        "spreadPct": 1.2
       },
       "after": {
         "n": 3,
         "values": [
-          22.7,
-          22.8,
-          22.9
+          24.5,
+          24.8,
+          25
         ],
-        "median": 22.8,
-        "min": 22.7,
-        "max": 22.9,
-        "spreadPct": 0.4
+        "median": 24.8,
+        "min": 24.5,
+        "max": 25,
+        "spreadPct": 1.2
       },
       "medianShiftPct": 0,
       "distinguishableFromNoise": false,
       "noisePct": 6,
-      "measuredNoisePct": 0.4,
+      "measuredNoisePct": 1.2,
       "noiseFloorPct": 6
     },
     "learn answer click -> rendered feedback [rendered]": {
       "before": {
         "n": 3,
         "values": [
-          54.9,
-          55.6,
-          56.2
+          122.8,
+          125.8,
+          128.9
         ],
-        "median": 55.6,
-        "min": 54.9,
-        "max": 56.2,
-        "spreadPct": 1.3
+        "median": 125.8,
+        "min": 122.8,
+        "max": 128.9,
+        "spreadPct": 2.5
       },
       "after": {
         "n": 3,
         "values": [
-          58.3,
-          68.4,
-          68.4
+          112.4,
+          118.3,
+          118.8
         ],
-        "median": 68.4,
-        "min": 58.3,
-        "max": 68.4,
-        "spreadPct": 14.8
+        "median": 118.3,
+        "min": 112.4,
+        "max": 118.8,
+        "spreadPct": 5
       },
-      "medianShiftPct": 23,
-      "distinguishableFromNoise": true,
-      "noisePct": 14.8,
-      "measuredNoisePct": 14.8,
+      "medianShiftPct": -6,
+      "distinguishableFromNoise": false,
+      "noisePct": 6,
+      "measuredNoisePct": 5,
       "noiseFloorPct": 6
     },
     "learn answer click -> rendered feedback [dispatch]": {
       "before": {
         "n": 3,
         "values": [
-          43.2,
-          44.1,
-          44.2
+          62.3,
+          65.1,
+          66.7
         ],
-        "median": 44.1,
-        "min": 43.2,
-        "max": 44.2,
-        "spreadPct": 2
+        "median": 65.1,
+        "min": 62.3,
+        "max": 66.7,
+        "spreadPct": 4.3
       },
       "after": {
         "n": 3,
         "values": [
-          47.4,
-          48.4,
-          48.6
+          63,
+          63.4,
+          64.3
         ],
-        "median": 48.4,
-        "min": 47.4,
-        "max": 48.6,
-        "spreadPct": 2.1
+        "median": 63.4,
+        "min": 63,
+        "max": 64.3,
+        "spreadPct": 1.4
       },
-      "medianShiftPct": 9.8,
-      "distinguishableFromNoise": true,
+      "medianShiftPct": -2.6,
+      "distinguishableFromNoise": false,
       "noisePct": 6,
-      "measuredNoisePct": 2.1,
+      "measuredNoisePct": 4.3,
       "noiseFloorPct": 6
     },
     "learn next-card click -> rendered prompt [rendered]": {
       "before": {
         "n": 3,
         "values": [
-          26.4,
-          27.4,
-          27.4
+          48.1,
+          51.1,
+          51.3
         ],
-        "median": 27.4,
-        "min": 26.4,
-        "max": 27.4,
-        "spreadPct": 3.6
+        "median": 51.1,
+        "min": 48.1,
+        "max": 51.3,
+        "spreadPct": 5.9
       },
       "after": {
         "n": 3,
         "values": [
-          27.3,
-          27.9,
-          28.2
+          54,
+          54.4,
+          56
         ],
-        "median": 27.9,
-        "min": 27.3,
-        "max": 28.2,
-        "spreadPct": 2.2
+        "median": 54.4,
+        "min": 54,
+        "max": 56,
+        "spreadPct": 2.9
       },
-      "medianShiftPct": 1.8,
-      "distinguishableFromNoise": false,
+      "medianShiftPct": 6.5,
+      "distinguishableFromNoise": true,
       "noisePct": 6,
-      "measuredNoisePct": 3.6,
+      "measuredNoisePct": 5.9,
       "noiseFloorPct": 6
     },
     "learn next-card click -> rendered prompt [dispatch]": {
       "before": {
         "n": 3,
         "values": [
-          4.9,
-          4.9,
-          5.1
+          6.4,
+          6.7,
+          6.9
         ],
-        "median": 4.9,
-        "min": 4.9,
-        "max": 5.1,
-        "spreadPct": 4.1
+        "median": 6.7,
+        "min": 6.4,
+        "max": 6.9,
+        "spreadPct": 4.5
       },
       "after": {
         "n": 3,
         "values": [
-          4.7,
-          4.8,
-          4.8
+          7,
+          7.6,
+          7.7
         ],
-        "median": 4.8,
-        "min": 4.7,
-        "max": 4.8,
-        "spreadPct": 2.1
+        "median": 7.6,
+        "min": 7,
+        "max": 7.7,
+        "spreadPct": 7.9
       },
-      "medianShiftPct": -2,
-      "distinguishableFromNoise": false,
-      "noisePct": 6,
-      "measuredNoisePct": 4.1,
+      "medianShiftPct": 13.4,
+      "distinguishableFromNoise": true,
+      "noisePct": 7.9,
+      "measuredNoisePct": 7.9,
       "noiseFloorPct": 6
     },
     "exam search keystroke -> rendered catalogue [rendered]": {
       "before": {
         "n": 3,
         "values": [
-          48.3,
-          48.4,
-          48.4
+          49.8,
+          50.2,
+          52.2
         ],
-        "median": 48.4,
-        "min": 48.3,
-        "max": 48.4,
-        "spreadPct": 0.2
+        "median": 50.2,
+        "min": 49.8,
+        "max": 52.2,
+        "spreadPct": 4
       },
       "after": {
         "n": 3,
         "values": [
-          48.2,
+          47.8,
           48.4,
-          48.4
+          49
         ],
         "median": 48.4,
-        "min": 48.2,
-        "max": 48.4,
-        "spreadPct": 0.4
+        "min": 47.8,
+        "max": 49,
+        "spreadPct": 1.2
       },
-      "medianShiftPct": 0,
+      "medianShiftPct": -3.6,
       "distinguishableFromNoise": false,
       "noisePct": 6,
-      "measuredNoisePct": 0.4,
+      "measuredNoisePct": 4,
       "noiseFloorPct": 6
     },
     "exam search keystroke -> rendered catalogue [dispatch]": {
       "before": {
         "n": 3,
         "values": [
-          21.9,
-          22.1,
-          22.5
+          24.5,
+          24.5,
+          25
         ],
-        "median": 22.1,
-        "min": 21.9,
-        "max": 22.5,
-        "spreadPct": 1.8
+        "median": 24.5,
+        "min": 24.5,
+        "max": 25,
+        "spreadPct": 2
       },
       "after": {
         "n": 3,
         "values": [
-          22.5,
-          22.7,
-          22.7
+          24.2,
+          24.5,
+          24.7
         ],
-        "median": 22.7,
-        "min": 22.5,
-        "max": 22.7,
-        "spreadPct": 0.9
+        "median": 24.5,
+        "min": 24.2,
+        "max": 24.7,
+        "spreadPct": 1.2
       },
-      "medianShiftPct": 2.7,
+      "medianShiftPct": 0,
       "distinguishableFromNoise": false,
       "noisePct": 6,
-      "measuredNoisePct": 1.8,
+      "measuredNoisePct": 2,
       "noiseFloorPct": 6
     },
     "interface switch click -> rendered shell [rendered]": {
       "before": {
         "n": 3,
         "values": [
-          45.8,
-          50.8,
-          53.6
+          140.8,
+          147.4,
+          151.6
         ],
-        "median": 50.8,
-        "min": 45.8,
-        "max": 53.6,
-        "spreadPct": 9.8
+        "median": 147.4,
+        "min": 140.8,
+        "max": 151.6,
+        "spreadPct": 4.5
       },
       "after": {
         "n": 3,
         "values": [
-          49.3,
-          50.3,
-          51.3
+          141.2,
+          145.9,
+          162.2
         ],
-        "median": 50.3,
-        "min": 49.3,
-        "max": 51.3,
-        "spreadPct": 2
+        "median": 145.9,
+        "min": 141.2,
+        "max": 162.2,
+        "spreadPct": 11.2
       },
       "medianShiftPct": -1,
       "distinguishableFromNoise": false,
-      "noisePct": 9.8,
-      "measuredNoisePct": 9.8,
+      "noisePct": 11.2,
+      "measuredNoisePct": 11.2,
       "noiseFloorPct": 6
     },
     "interface switch click -> rendered shell [dispatch]": {
       "before": {
         "n": 3,
         "values": [
-          37.2,
-          37.6,
-          38.2
+          57.3,
+          60,
+          61.9
         ],
-        "median": 37.6,
-        "min": 37.2,
-        "max": 38.2,
-        "spreadPct": 1.6
+        "median": 60,
+        "min": 57.3,
+        "max": 61.9,
+        "spreadPct": 4.5
       },
       "after": {
         "n": 3,
         "values": [
-          36.2,
-          37.1,
-          37.4
+          58.8,
+          59.1,
+          67.6
         ],
-        "median": 37.1,
-        "min": 36.2,
-        "max": 37.4,
-        "spreadPct": 2.4
+        "median": 59.1,
+        "min": 58.8,
+        "max": 67.6,
+        "spreadPct": 14.4
       },
-      "medianShiftPct": -1.3,
+      "medianShiftPct": -1.5,
       "distinguishableFromNoise": false,
-      "noisePct": 6,
-      "measuredNoisePct": 2.4,
+      "noisePct": 14.4,
+      "measuredNoisePct": 14.4,
       "noiseFloorPct": 6
     }
   },
   "headline": {
     "search keystroke -> rendered results [rendered]": {
-      "medianShiftPct": 0.6,
+      "medianShiftPct": -0.2,
       "distinguishableFromNoise": false
     },
     "search keystroke -> rendered results [dispatch]": {
@@ -337,27 +337,27 @@
       "distinguishableFromNoise": false
     },
     "learn answer click -> rendered feedback [rendered]": {
-      "medianShiftPct": 23,
-      "distinguishableFromNoise": true
+      "medianShiftPct": -6,
+      "distinguishableFromNoise": false
     },
     "learn answer click -> rendered feedback [dispatch]": {
-      "medianShiftPct": 9.8,
-      "distinguishableFromNoise": true
+      "medianShiftPct": -2.6,
+      "distinguishableFromNoise": false
     },
     "learn next-card click -> rendered prompt [rendered]": {
-      "medianShiftPct": 1.8,
-      "distinguishableFromNoise": false
+      "medianShiftPct": 6.5,
+      "distinguishableFromNoise": true
     },
     "learn next-card click -> rendered prompt [dispatch]": {
-      "medianShiftPct": -2,
-      "distinguishableFromNoise": false
+      "medianShiftPct": 13.4,
+      "distinguishableFromNoise": true
     },
     "exam search keystroke -> rendered catalogue [rendered]": {
-      "medianShiftPct": 0,
+      "medianShiftPct": -3.6,
       "distinguishableFromNoise": false
     },
     "exam search keystroke -> rendered catalogue [dispatch]": {
-      "medianShiftPct": 2.7,
+      "medianShiftPct": 0,
       "distinguishableFromNoise": false
     },
     "interface switch click -> rendered shell [rendered]": {
@@ -365,7 +365,7 @@
       "distinguishableFromNoise": false
     },
     "interface switch click -> rendered shell [dispatch]": {
-      "medianShiftPct": -1.3,
+      "medianShiftPct": -1.5,
       "distinguishableFromNoise": false
     }
   },

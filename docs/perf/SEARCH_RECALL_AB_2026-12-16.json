@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-24T11:54:47.965Z",
+  "generatedAt": "2026-12-24T15:59:14.032Z",
   "build": {
     "path": "index.html",
-    "sha256": "c9fbd1b91eb30bace579d061af8e7bcd5d5fbda3ff6d122a3a542101992cc160",
-    "bytes": 14207976
+    "sha256": "4644d657f7bc0cec83b34c9ecd42aa894efcadc4097ca965a1e75bcfd064d500",
+    "bytes": 14208791
   },
   "method": "both matchers over one shared index of 8852 entries and 359 generated queries, 9 alternating repetitions, median ms per query; queries derived from the deck (reordered non-adjacent term pairs, one-typo headwords, and exact headwords as a control)",
   "queries": {
@@ -39,34 +39,34 @@
   },
   "latencyMsPerQuery": {
     "overall": {
-      "old": 0.6392,
-      "new": 0.8905,
-      "ratio": 1.393
+      "old": 1.0718,
+      "new": 1.4378,
+      "ratio": 1.341
     },
     "byKind": {
       "exact-headword": {
         "n": 351,
-        "oldMs": 0.5983,
-        "newMs": 0.6947,
-        "ratio": 1.161
+        "oldMs": 0.9767,
+        "newMs": 1.1202,
+        "ratio": 1.147
       },
       "reordered": {
         "n": 2160,
-        "oldMs": 0.6448,
-        "newMs": 0.8305,
-        "ratio": 1.288
+        "oldMs": 1.0794,
+        "newMs": 1.3379,
+        "ratio": 1.239
       },
       "typo-delete": {
         "n": 360,
-        "oldMs": 0.6126,
-        "newMs": 1.7659,
-        "ratio": 2.883
+        "oldMs": 1.0551,
+        "newMs": 3.104,
+        "ratio": 2.942
       },
       "typo-transpose": {
         "n": 360,
-        "oldMs": 0.6624,
-        "newMs": 1.856,
-        "ratio": 2.802
+        "oldMs": 1.1316,
+        "newMs": 3.2097,
+        "ratio": 2.836
       }
     }
   },
@@ -84,7 +84,7 @@
   },
   "limits": [
     "Recall is measured against the entry the query was generated from, which is a construction, not a claim about learner intent.",
-    "Latency is one desktop Chromium-less Node process on 913 entries; it is not a device measurement (DP-04)."
+    "Latency is one desktop Node process on 8852 entries; it is not a device measurement (DP-04)."
   ],
   "verdict": "PASS",
   "failures": []
