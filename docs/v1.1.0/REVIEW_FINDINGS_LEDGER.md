@@ -276,3 +276,17 @@ Disposition key: **Fixed** = code or docs changed in this branch, with a test; *
 | 32 | `I87IjMRh` deploy Node list vs CI (P3) | CI | Fixed | `tests/test_deploy_node_inventory.py`: every suite deploy runs is also run by CI |
 
 Totals for this section: 33 unresolved threads = 28 fixed or addressed with tests (0–17, 18, 19, 20, 22, 23, 27, 29, 30, 31, 32) and 5 justified deferrals (21, 24, 25, 26, 28). The deferrals are P3 performance items with no correctness defect. They stay open until they are implemented or the owner accepts the deferral.
+
+## Browser re-measurement of deferred P3 items (2026-12-25)
+
+Method: headless Chromium (`@sparticuz/chromium` 131, `puppeteer-core` 23), seeded with 3,485 progress records over the real 8,852-word deck, 30 iterations per run, measured before leaving the dashboard. Three alternating on/off runs were taken for the signals panel; the sandbox varies by about 1.3x between runs.
+
+| Item | Measurement | Disposition |
+|---|---|---|
+| 24 study signals memoisation | Dashboard median, signals on: 28.7, 36.0, 29.6 ms (plus earlier 35.6, 28.0, 27.7, 29.3). Signals off: 34.4, 27.6, 25.6 ms (plus earlier 21.9). Difference about 2 ms, inside run-to-run spread. Node walk estimate 1.9 ms. | Deferred. No demonstrated value above noise. Stays open until owner accepts. |
+| 25 Insights partial redraw | Series switch median 1.6–3.1 ms; p95 2.6–18.2 ms. Whole container replaced per change. | Deferred. Total cost is already at noise level; partial redraw would not be measurable. Stays open until owner accepts. |
+| 26 XP aggregation | Node: 0.20 / 0.27 ms per call (`docs/perf/P3_AGGREGATES_2026-12-25.json`). | Deferred. Below 0.3 ms; no value demonstrated. |
+| 28 dashboard activity and daily goal | Node: activity 3.19 / 3.77 ms; daily-goal walk 2.01 / 2.34 ms. Browser redraw not dominated by these walks. | Deferred. Caching would add invalidation risk without measured gain. |
+| 21 mock-pool allocation | Not re-measured in browser this round. Earlier estimate: `poolStats` about 2–3 ms of an 82.5 ms interface-switch dispatch. | Deferred. Not reproduced as a bottleneck. |
+
+Notes: the per-redraw signals walk and `dueForecast` (uncached, one extra progress walk per dashboard render) are not in the Node ledger; their combined cost is within the same noise band. Browser-bound records (startup trace, interaction latency, 30-minute soak, a11y gate) remain unreproduced; release readiness stays NOT READY.
