@@ -82,7 +82,8 @@ test('negative: reads, comparisons and unrelated writes are not sinks', () => {
 
 test('the shipped source has no reflective innerHTML write (inventory would refuse to run)', () => {
   // inventory() throws on a reflective write; calling it proves the shipped tree has none, and that
-  // the count is still the register's 41 innerHTML sites.
+  // the count is still the register's innerHTML sites (42: the insights series switch rebuilds the
+  // chart body through its own sink, recorded as site 48).
   const sites = mod.inventory();
-  assert.equal(sites.length, 41);
+  assert.equal(sites.length, 42);
 });

@@ -198,12 +198,28 @@ test('flow 9: switching the series redraws both the chart and the table', () => 
   const select = w.container.querySelector('#insights-series');
   select.value = 'days';
   select.dispatch('change', { target: select });
-  const html = w.container.innerHTML;
-  assert.match(html, /<option value="days" selected>/, 'the switcher now shows the other series as selected');
+  // Only the chart body is rebuilt, so the chart is read from that element. (The test double keeps
+  // a container's markup as the string it was last given, so the container's string does not follow
+  // a change made inside it.)
+  const html = w.container.querySelector('[data-chart-body="1"]').innerHTML;
+  assert.equal(select.value, 'days', 'the switcher now shows the other series as selected (the choice is the select\'s value)');
   const after = [...html.matchAll(/<th scope="row">([^<]+)<\/th><td>(\d+)<\/td>/g)];
   assert.equal(after[after.length - 1][2], '1', 'the last week had one active day, not seven words');
   assert.match(html, /aria-label="Ngày học: 1, 0, 3, 1, 2, 1"/, 'and the chart announcement follows the table');
   assert.equal(w.container.querySelector('#insights-series').value, 'days', 'the choice survives the redraw');
+});
+
+test('flow 9: the series select keeps its identity on change, so keyboard focus stays on it', () => {
+  // Regression: the change used to rebuild the whole page, which dropped focus from the select
+  // (focus fell to the document body). Only the chart body is rebuilt now.
+  const w = world();
+  w.renderStats();
+  const select = w.container.querySelector('#insights-series');
+  select.value = 'days';
+  select.dispatch('change', { target: select });
+  assert.equal(w.container.querySelector('#insights-series'), select, 'the same select node survives the change');
+  assert.equal(w.calls.telemetry.filter(event => event[0] === 'stats-open').length, 2,
+    'the change records the same stats-open event a full render does');
 });
 
 test('flow 9: the back control returns to the dashboard and nothing else happens', () => {

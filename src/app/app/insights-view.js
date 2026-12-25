@@ -65,6 +65,24 @@ export function createInsightsView({ state, data, format, actions }) {
     }));
   }
 
+  // The chart body (bars, the same numbers as a table, and the note). Shared by the full render and
+  // by the series change, which replaces only this body so the series select keeps keyboard focus.
+  function insightsChartBody(buckets, active) {
+    const totals = buckets.map(bucket => bucket[active.id]);
+    const peak = Math.max(1, ...totals);
+    const bars = buckets.map((bucket, index) => {
+      const value = totals[index];
+      const height = Math.round((value / peak) * 100);
+      return `<div class="chart-col"><div class="chart-bar" style="height:${height}%" title="${esc(`${weekRangeLabel(bucket.cells, index)}: ${value}`)}"></div><span class="chart-x">${esc(weekRangeLabel(bucket.cells, index))}</span></div>`;
+    }).join('');
+    const tableRows = buckets.map((bucket, index) => `<tr><th scope="row">${esc(weekRangeLabel(bucket.cells, index))}</th><td>${esc(String(totals[index]))}</td></tr>`).join('');
+    return `<div class="chart" role="img" aria-label="${esc(`${active.label}: ${totals.join(', ')}`)}">${bars}</div>
+        <table class="chart-table"><caption>${esc(active.label)} — ${translateUiText('theo tuần', state.language)}</caption>
+          <thead><tr><th scope="col">${translateUiText('Tuần', state.language)}</th><th scope="col">${esc(active.label)}</th></tr></thead>
+          <tbody>${tableRows}</tbody></table>
+        <p class="metric-hint">${translateUiText('Biểu đồ chỉ vẽ hai chuỗi ứng dụng thực sự ghi lại theo ngày: số từ đã luyện và số ngày có học. Không có chuỗi điểm theo tuần nên biểu đồ không vẽ một.', state.language)}</p>`;
+  }
+
   // ------------------------------------------------------------------ flow 9: statistics (prototype AC)
   function renderStats(container) {
     actions.recordTelemetry?.('stats-open', 'thong-ke', {});
@@ -75,8 +93,6 @@ export function createInsightsView({ state, data, format, actions }) {
     const { heatmap } = activity();
     const buckets = weeklyBuckets(heatmap.weeks);
     const active = CHART_SERIES.find(item => item.id === series) || CHART_SERIES[0];
-    const totals = buckets.map(bucket => bucket[active.id]);
-    const peak = Math.max(1, ...totals);
     const back = `<button type="button" class="btn small" data-back="dashboard">${translateUiText('Quay lại Tổng quan', state.language)}</button>`;
 
     const figure = (value, label, hint) => `<div class="metric-card"><strong>${esc(value)}</strong><span class="metric-label">${esc(label)}</span><span class="metric-hint">${esc(hint)}</span></div>`;
@@ -84,13 +100,6 @@ export function createInsightsView({ state, data, format, actions }) {
     // The chart is a labelled group of bars plus the same numbers as a real table: the bars are
     // decoration for a sighted reader, the table is what a screen reader and a learner who
     // cannot see the bar heights actually read. Every value is a count this build recorded.
-    const bars = buckets.map((bucket, index) => {
-      const value = totals[index];
-      const height = Math.round((value / peak) * 100);
-      return `<div class="chart-col"><div class="chart-bar" style="height:${height}%" title="${esc(`${weekRangeLabel(bucket.cells, index)}: ${value}`)}"></div><span class="chart-x">${esc(weekRangeLabel(bucket.cells, index))}</span></div>`;
-    }).join('');
-    const tableRows = buckets.map((bucket, index) => `<tr><th scope="row">${esc(weekRangeLabel(bucket.cells, index))}</th><td>${esc(String(totals[index]))}</td></tr>`).join('');
-
     container.innerHTML = `<div class="page-header"><div>${back}
       <h1>${translateUiText('Thống kê', state.language)}</h1>
       <p>${translateUiText('Những con số này ghi lại từ lịch sử học trên thiết bị này; không có con nào là dự đoán.', state.language)}</p>
@@ -110,20 +119,22 @@ export function createInsightsView({ state, data, format, actions }) {
           <select class="select" id="insights-series">${CHART_SERIES.map(item => `<option value="${item.id}" ${item.id === series ? 'selected' : ''}>${state.language === 'en' ? item.labelEn : item.label}</option>`).join('')}</select>
         </label>
       </div>
-      <div class="panel-body">
-        <div class="chart" role="img" aria-label="${esc(`${active.label}: ${totals.join(', ')}`)}">${bars}</div>
-        <table class="chart-table"><caption>${esc(active.label)} — ${translateUiText('theo tuần', state.language)}</caption>
-          <thead><tr><th scope="col">${translateUiText('Tuần', state.language)}</th><th scope="col">${esc(active.label)}</th></tr></thead>
-          <tbody>${tableRows}</tbody></table>
-        <p class="metric-hint">${translateUiText('Biểu đồ chỉ vẽ hai chuỗi ứng dụng thực sự ghi lại theo ngày: số từ đã luyện và số ngày có học. Không có chuỗi điểm theo tuần nên biểu đồ không vẽ một.', state.language)}</p>
-      </div>
+      <div class="panel-body" data-chart-body="1">${insightsChartBody(buckets, active)}</div>
     </section>`;
 
     container.querySelector('[data-back]')?.addEventListener('click', () => actions.backToDashboard?.());
     container.querySelector('#insights-series')?.addEventListener('change', event => {
       const next = CHART_SERIES.find(item => item.id === event.target.value);
       series = next ? next.id : 'words';
-      renderStats(container);
+      // The same telemetry event a full render records, so the counts do not change.
+      actions.recordTelemetry?.('stats-open', 'thong-ke', {});
+      const body = container.querySelector('[data-chart-body="1"]');
+      if (!body) { renderStats(container); return; }
+      // Only the chart body is rebuilt. Replacing the whole page dropped keyboard focus from the
+      // select on every change (focus fell to the document body).
+      const { heatmap } = activity();
+      const active = CHART_SERIES.find(item => item.id === series) || CHART_SERIES[0];
+      body.innerHTML = insightsChartBody(weeklyBuckets(heatmap.weeks), active);
     });
   }
 
