@@ -5,6 +5,7 @@ import { PROGRESS_BACKUP_MAX_BYTES } from './device-settings.js';
 import { sanitizeStudyConfig } from './study-settings.js';
 import { SPEECH_ACCENTS, DEFAULT_SPEECH_ACCENT } from '../domain/pronunciation.js';
 import { SESSION_SIZES } from '../domain/study-config.js';
+import { fingerprint } from '../core/text-fingerprint.js';
 
 // The prefs block is a whitelist, not a passthrough. `{...DEFAULT_PREFS, ...stored}`
 // used to copy every key a file or an older build had written into live state, and

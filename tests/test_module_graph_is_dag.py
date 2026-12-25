@@ -188,6 +188,19 @@ class NegativeControls(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("new import cycle, not reviewed", result.stderr)
 
+    def test_a_re_export_does_not_bind_the_name_locally(self) -> None:
+        # Regression for the learner-data `fingerprint` defect: `export { x } from` makes x visible to
+        # importers but creates NO local binding. A module that re-exports a name and also uses it
+        # without importing it must be rejected, because it throws ReferenceError under native ESM.
+        path = self.root / "src" / "app" / "storage" / "learner-data.js"
+        text = path.read_text(encoding="utf-8")
+        import_line = "import { fingerprint } from '../core/text-fingerprint.js';\n"
+        self.assertIn(import_line, text, "fixture: the fix must import fingerprint for the local use")
+        path.write_text(text.replace(import_line, ""), encoding="utf-8")
+        result = self.run_validator()
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("fingerprint", result.stderr)
+
     def test_a_re_export_naming_an_unexported_symbol_is_rejected(self) -> None:
         # The re-export form is a real edge: it must resolve and the target must export the name.
         path = self.root / "src" / "app" / "domain" / "answer-guards.js"
