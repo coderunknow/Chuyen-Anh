@@ -812,6 +812,8 @@ Phase A is recorded as accepted-with-deferral and not as complete.
 
 ### DP-40 — Phase D toolchain: bounded local install first, native runners second (DECIDED BY THE OWNER, 2026-12-20)
 
+**PR #121 result (2026-12-25):** the runner route was used for the Windows prototype. Run `51715918913` on `fc1bcc1` built, installed, launched, page-checked and uninstalled the unsigned NSIS prototype on a hosted Windows runner. Nothing was published. Signing (DP-02) and device acceptance (DP-04) are not covered by this result.
+
 **The decision.** Attempt the Phase D toolchain in two steps. First a **bounded,
 isolated local install** — npm for Bubblewrap/PWABuilder, pip where it is relevant —
 with an explicit bound on how long and how much is spent on it. Only where that cannot

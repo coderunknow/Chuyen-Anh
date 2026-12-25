@@ -723,6 +723,13 @@ Goal: native installable packages that are safe to update.
 - **D0 Platform spikes (Track 4).** Non-distributable prototypes: Tauri 2 Windows build (NSIS and MSI on Windows; NSIS cross-build verified); TWA package built locally; macOS, Linux, iOS feasibility notes. No spending, no paid accounts, no signing credentials created.
   **Toolchain order (DP-40, owner decision 2026-12-20):** attempt a **bounded isolated local install first** — npm for Bubblewrap/PWABuilder, pip where it is relevant — and only where that cannot work fall back to **native GitHub Actions runners** for rustup, apt and the Windows toolchain. The local attempt has an explicit bound: exceeding it means abandoned-and-recorded, not extended. No spending, no signing credentials. **Build success is never device or install acceptance** — a green runner proves a package was produced, not that it installs or runs on a real device.
 
+  **D0 / P4-01 and D3 / P4-03 result (PR #121, 2026-12-25): PARTIAL — hosted Windows runner, non-distributable.**
+  Run `51715918913` on `fc1bcc1` (`.github/workflows/d0-windows-prototype.yml`): Tauri 2 prototype built as an unsigned NSIS
+  installer, installed silently, launched, served the shipped page from `http://tauri.localhost/` (title `Chuyên Anh · Flashcard & kho đề`),
+  closed, and uninstalled. Publishes nothing: no tag, release or Pages deploy. Open: signing and SmartScreen disclosure (DP-02),
+  packaged updater (P4-05/D4), any real Windows user machine. macOS and iOS remain feasibility notes only
+  (`docs/v1.1.0/evidence/D0_PLATFORM_FEASIBILITY.md`). Build success is not device acceptance.
+
   **D0 toolchain attempt (2026-12-20, DP-40 round 1): local install SUCCEEDED, local build
   NOT POSSIBLE — the runner fallback is now the path, as the decision anticipated.**
   Bound set before starting: **180 s and 300 MB per install**, abandoned-and-recorded if

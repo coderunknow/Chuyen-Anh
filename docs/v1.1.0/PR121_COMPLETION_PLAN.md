@@ -445,3 +445,26 @@ Phase C is PARTIAL until the deferred v1.1.1 items are DONE. It is never reporte
 
 
 *The branch pointer and index were moved to the remote head `8542405` earlier in this audit (no content change).*
+
+---
+
+## 12. Completion record (2026-12-25, PR #121 final pass)
+
+This section reconciles the §3 snapshot above with the work done since. The §3 table is the audit snapshot and is kept as written. Where §3 and this record differ, this record governs. The matrix (`docs/v1.1.0/PHASE_ACCEPTANCE_MATRIX.md` §0), the roadmap, `docs/v1.1.0/DECISIONS_PENDING.md` and the readiness checklist carry the same statuses.
+
+| Item | Status now | Evidence / basis |
+|---|---|---|
+| D0 platform spikes / P4-01 | **PARTIAL** | Windows Tauri 2 prototype built and launched on a hosted runner (run `51715918913`, `fc1bcc1`). macOS, Linux and iOS are feasibility notes only (`docs/v1.1.0/evidence/D0_PLATFORM_FEASIBILITY.md`). |
+| D3 Windows NSIS / P4-03 | **PARTIAL** | Unsigned NSIS build, silent install, launch, page check and uninstall passed on a hosted runner (same run). Signing (DP-02), SmartScreen disclosure and user-machine install are open. Not distributed. |
+| P2-02, P2-06, P4-02 (Redmi 13C device) | **OWNER WAIVER (DP-04)** | Recorded as a decision, not a measurement. No device result exists. Release notes must name the gap. Release readiness stays NOT READY. |
+| P4-05 / D4 packaged update | PARTIAL | Depends on P4-03 signing and a packaged install path. Unchanged. |
+| TD-01 mutation effectiveness | PARTIAL | 41 of 41 mutants killed, 0 survived (`docs/phase-a/evidence/mutation-critical-paths-after.json`). |
+| TD-02 accessibility | CLOSED as automated gate | Blocking `accessibility` job. Manual layers are OWNER-2b deferral. No WCAG conformance claim. |
+| TD-03 | OPEN | PR #90, DP-01. Unchanged. |
+| TD-04 | CLOSED | Handoff superseded note. |
+| Cloud F1–F5 | DEFERRED (OWNER-5) | v1.1.x. No Supabase or Vercel write made. |
+| C2 / C3 | DEFERRED to v1.1.1 (OWNER-6) | Phase C is PARTIAL. Not claimed complete. |
+| Release readiness | **NOT READY** | §7.3 blocking set not met (T-01..T-08, P2-06/P4-02 device install, P4-03 signing and user-machine test, P4-05 D4). |
+
+Blockers named, not claimed: P2-07 Firefox shard 4 root cause (run `143987549496` returns 404); hosted re-measure push failure on `d09bab7` (run `51578117595`, unreproduced; logs unreachable from the sandbox).
+
