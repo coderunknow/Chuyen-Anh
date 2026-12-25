@@ -290,3 +290,7 @@ Method: headless Chromium (`@sparticuz/chromium` 131, `puppeteer-core` 23), seed
 | 21 mock-pool allocation | Not re-measured in browser this round. Earlier estimate: `poolStats` about 2–3 ms of an 82.5 ms interface-switch dispatch. | Deferred. Not reproduced as a bottleneck. |
 
 Notes: the per-redraw signals walk and `dueForecast` (uncached, one extra progress walk per dashboard render) are not in the Node ledger; their combined cost is within the same noise band. Browser-bound records (startup trace, interaction latency, 30-minute soak, a11y gate) remain unreproduced; release readiness stays NOT READY.
+
+Owner decision (2026-12-25): the five deferrals (21, 24, 25, 26, 28) are accepted; their threads are resolved.
+
+Readiness counter follow-up (2026-12-25): `scripts/readiness_counts.py --check` failed with "generated test counts are stale" only in the default environment. With the archive requirements (`scripts/exams/requirements.txt`, `tests/requirements.txt`) installed in a venv and `NODE_PATH` set to a `yaml` package, `--check` passes ("ok: readiness counts match the measured suites"). No counter defect was found. `pass` is computed as total minus fail minus skipped, so pass ≤ total holds by construction; a regression test would be tautological and was not added. No `--write` was needed.
