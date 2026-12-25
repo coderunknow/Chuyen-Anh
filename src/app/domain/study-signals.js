@@ -111,10 +111,31 @@ function push(list, entry) {
  * next-ranked signal (and five dismissals could empty a panel that still has candidates).
  * `visibleSignals` applies the display cap after filtering; the default here is unlimited.
  */
+// The first instant after `now` at which a time rule with anchor `anchor` and threshold
+// `thresholdMs` could change its output: the threshold itself while it is not yet reached, then
+// every whole-day boundary (the evidence text and the ranking both print whole elapsed days).
+export function nextSignalChange(anchor, thresholdMs, now) {
+  const elapsed = now - anchor;
+  if (elapsed < thresholdMs) return anchor + thresholdMs;
+  return anchor + (Math.floor(elapsed / SIGNAL_DAY_MS) + 1) * SIGNAL_DAY_MS;
+}
+
+/**
+ * `validity` (optional object): receives `validUntil`, the earliest instant after `now` at which
+ * this output can change. Every clock-dependent comparison reads only `now`, so a result computed
+ * before `validUntil` is the result a fresh walk would produce at any time in [now, validUntil).
+ * The dashboard uses it to skip the walk on a redraw that happens inside that window.
+ */
 export function evaluateStudySignals({ progress = null, poolIds = null, rowsById = null,
-  language = 'vi', now = Date.now(), limit = null } = {}) {
+  language = 'vi', now = Date.now(), limit = null, validity = null } = {}) {
+  if (validity && typeof validity === 'object') validity.validUntil = Infinity;
   if (!progress || typeof progress !== 'object' || Array.isArray(progress)) return [];
   const found = [];
+  const noteChange = instant => {
+    if (validity && typeof validity === 'object' && instant > now && instant < validity.validUntil) {
+      validity.validUntil = instant;
+    }
+  };
   // With a pool, walk the pool (the words being studied) rather than every stored record; without one, every key.
   // The ranking below ends on the id, so the output does not depend on which of the two walks produced it (thread 23).
   const ids = poolIds ? poolIds : Object.keys(progress);
@@ -157,6 +178,14 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
           ? `Missed ${wrongCount} times and not currently listed under "weak words" (state: ${record.state}).`
           : `Đã sai ${wrongCount} lần mà không nằm trong danh sách Từ yếu (trạng thái: ${record.state}).` });
       continue;
+    }
+    // Both time rules are noted before either is tested, so the validity window covers
+    // every record that reaches them, whichever branch it takes.
+    if (lastReviewed !== null && record.state === STATES.LEARNING) {
+      noteChange(nextSignalChange(lastReviewed, SIGNAL_RULES.dormantDays * SIGNAL_DAY_MS, now));
+    }
+    if (nextReview !== null) {
+      noteChange(nextSignalChange(nextReview, SIGNAL_RULES.overdueDays * SIGNAL_DAY_MS, now));
     }
     if (record.state === STATES.LEARNING && lastReviewed !== null
       && now - lastReviewed >= SIGNAL_RULES.dormantDays * SIGNAL_DAY_MS) {
@@ -248,6 +277,33 @@ export function visibleSignals(signals, dismissals = {}, limit = SIGNAL_LIMIT) {
   });
   const cap = limit === null || limit === undefined ? kept.length : Math.max(0, Number(limit) || 0);
   return kept.slice(0, cap);
+}
+
+/**
+ * Reuses the dashboard's signal list while nothing it reads has changed. `key` carries every input:
+ * the progress object and its generation, the pool's id set, the deck index, the language, the
+ * dismissals object (rebound on every dismissal), and the clock. `compute(key, validity)` is the walk.
+ * A result is reused only when every identity matches and `now` is inside the window the walk
+ * reported (`validity.validUntil`, see `evaluateStudySignals`).
+ */
+export function createSignalsCache(compute) {
+  let memo = null;
+  return function cachedSignals(key) {
+    const m = memo;
+    if (m && m.progress === key.progress && m.generation === key.generation
+      && m.poolIds === key.poolIds && m.rowsById === key.rowsById && m.language === key.language
+      && m.dismissals === key.dismissals && key.now >= m.computedAt && key.now < m.validUntil) {
+      return m.rows;
+    }
+    const validity = {};
+    const rows = compute(key, validity);
+    memo = {
+      progress: key.progress, generation: key.generation, poolIds: key.poolIds, rowsById: key.rowsById,
+      language: key.language, dismissals: key.dismissals, computedAt: key.now,
+      validUntil: validity.validUntil ?? key.now, rows
+    };
+    return rows;
+  };
 }
 
 /** Immutable update: the caller re-renders from the returned map. */

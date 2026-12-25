@@ -7,7 +7,8 @@ import { shouldPrewarmSearchIndex } from '../domain/search.js';
 import { STUDY_SCOPES } from '../domain/study-config.js';
 import { dailyGoalProgress, dueForecast } from '../domain/study-goal.js';
 import { SIGNAL_KINDS, dismissSignal, evidenceFingerprint, evaluateStudySignals, loadSignalDismissals, saveSignalDismissals, signalKey, visibleSignals } from '../domain/study-signals.js';
-import { activityHeatmap, activitySummary, ACTIVITY_WEEKS_DEFAULT } from '../domain/study-activity.js';
+import { createRedrawCaches } from './redraw-caches.js';
+import { activityHeatmap, activitySummary, ACTIVITY_WEEKS_DEFAULT, buildDayIndex } from '../domain/study-activity.js';
 import { meaningConcealed } from '../domain/study-plan.js';
 import { createExamController } from '../exam/exam-view.js';
 import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/english-ui.js';
@@ -205,6 +206,8 @@ export async function createApp(root) {
   // stats object would outlive the progress record it summarised.
   let progressGeneration = 0;
   function noteProgressChange() { progressGeneration += 1; }
+  // Per-redraw caches (see redraw-caches.js): the shared day index and the dashboard signal list.
+  const redrawCaches = createRedrawCaches();
 
   function reloadLearnerStores() {
     learnerStores.reload();
@@ -455,27 +458,28 @@ export async function createApp(root) {
       studyPoolIds,
       // The daily-goal ring and the review forecast are derived from the live
       // progress and the live CEFR pool; both are functions of the clock, so
-      // they are recomputed on each redraw (the dashboard renders fresh every
-      // time) rather than memoised here.
-      dailyGoalProgress: () => dailyGoalProgress(progress, studyConfig.dailyGoal, dateKey()),
+      // the clock is read on each redraw. The day index behind it is reused while the progress
+      // generation is unchanged (redraw-caches.js), so only the window and the count are recomputed.
+      dailyGoalProgress: () => dailyGoalProgress(progress, studyConfig.dailyGoal, dateKey(), redrawCaches.dayIndex(progress, progressGeneration)),
       dueForecast: () => dueForecast(progress, studyPoolIds()),
       // The study-activity heatmap and its consistency summary. Both are
-      // functions of the clock, so they are recomputed on each redraw like the
-      // goal and forecast. The summary is derived from the heatmap's own cell
+      // functions of the clock. The clock is read on each redraw; the day index
+      // behind both is reused while progress is unchanged (redraw-caches.js). The summary is derived from the heatmap's own cell
       // counts (flattened newest-first) so the two never disagree about the
       // window or the day boundary.
       studyActivity: () => {
-        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT);
+        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT, redrawCaches.dayIndex(progress, progressGeneration));
         const cells = heatmap.weeks.flat().reverse(); // newest-first for the summary
         return { heatmap, summary: activitySummary(cells) };
       },
       // The E3 signals, already narrowed to the pool the learner studies and with
-      // the rows this device dismissed (per fingerprint) removed. Recomputed on each
-      // redraw like the goal and the forecast: it is a function of the clock, and a
-      // 6,841-row walk is the same cost the weak spotlight already pays.
-      studySignals: () => visibleSignals(evaluateStudySignals({
-        progress, poolIds: studyPoolIds(), rowsById: deckIndex, language, now: Date.now()
-      }), signalDismissals)
+      // the rows this device dismissed (per fingerprint) removed. Reused on a redraw while
+      // its inputs are unchanged and the clock is inside the window the walk reported
+      // (createSignalsCache in domain/study-signals.js), so an unchanged redraw skips the walk.
+      studySignals: () => redrawCaches.signals({
+        progress, generation: progressGeneration, poolIds: studyPoolIds(), rowsById: deckIndex,
+        language, dismissals: signalDismissals, now: Date.now()
+      })
     },
     format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
     actions: {
@@ -596,7 +600,7 @@ export async function createApp(root) {
       lifetimeStats: stats,
       studyPoolIds,
       studyActivity: () => {
-        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT);
+        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT, redrawCaches.dayIndex(progress, progressGeneration));
         const cells = heatmap.weeks.flat().reverse();
         return { heatmap, summary: activitySummary(cells) };
       }

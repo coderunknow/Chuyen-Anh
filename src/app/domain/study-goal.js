@@ -96,9 +96,10 @@ export function wordsStudiedOnDay(progressMap, dayKey) {
 // for a goal. `done` is only true when a goal is active and the count has
 // reached it, so a learner with no goal is never told they "finished" a goal
 // they do not have.
-export function dailyGoalProgress(progressMap, goal, dayKey) {
+export function dailyGoalProgress(progressMap, goal, dayKey, index = null) {
   const safeGoal = sanitizeDailyGoal(goal);
-  const studied = wordsStudiedOnDay(progressMap, dayKey);
+  // `index` (study-activity.js#buildDayIndex) answers the same count without a walk.
+  const studied = index ? (index.get(dayKey)?.size ?? 0) : wordsStudiedOnDay(progressMap, dayKey);
   const active = safeGoal > 0;
   return {
     goal: safeGoal,

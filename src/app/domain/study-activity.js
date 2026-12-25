@@ -51,11 +51,36 @@ function mondayOf(timestamp) {
 // keys are not records, and a record without a finite `lastReviewed` is not a
 // studied word. The difference is the bucketing: this counts every day in the
 // window in one pass instead of one pass per day.
-function activityDayMap(progressMap, startTs, now) {
+// One pass over the records, grouped by the local day each one was last reviewed. The grouping is
+// clock-free, so one index serves every window (see `activityHeatmap`) and the daily goal, which
+// both count the same records (`study-goal.js#wordsStudiedOnDay`). Callers must not mutate it.
+export function buildDayIndex(progressMap) {
+  const index = new Map();
+  if (!progressMap || typeof progressMap !== 'object' || Array.isArray(progressMap)) return index;
+  for (const id in progressMap) {
+    if (!Object.hasOwn(progressMap, id)) continue;
+    const record = progressMap[id];
+    if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+    const last = record.lastReviewed;
+    if (typeof last !== 'number' || !Number.isFinite(last)) continue;
+    const key = localDateKey(last);
+    let bucket = index.get(key);
+    if (!bucket) { bucket = new Set(); index.set(key, bucket); }
+    bucket.add(id);
+  }
+  return index;
+}
+
+function activityDayMap(progressMap, startTs, now, index = null) {
   const map = new Map();
+  const startKey = localDateKey(startTs);
+  if (index) {
+    // Same window rule as the walk below: a day before the grid's first day is not shown.
+    for (const [key, bucket] of index) if (key >= startKey) map.set(key, bucket);
+    return map;
+  }
   if (!progressMap || typeof progressMap !== 'object' || Array.isArray(progressMap)) return map;
   const records = progressMap;
-  const startKey = localDateKey(startTs);
   for (const id in records) {
     if (!Object.hasOwn(records, id)) continue;
     const record = records[id];
@@ -165,14 +190,14 @@ export function activitySummary(counts) {
 // range regardless of the learner's absolute volume: `level` is 0 for an empty
 // day and `ceil(count / max * 4)` (capped at 4) for an active one. When the
 // window has no activity at all `max` is 0 and every level is 0.
-export function activityHeatmap(progressMap, now = Date.now(), weeks = ACTIVITY_WEEKS_DEFAULT) {
+export function activityHeatmap(progressMap, now = Date.now(), weeks = ACTIVITY_WEEKS_DEFAULT, index = null) {
   const safeWeeks = Math.max(1, Math.floor(weeks));
   // The grid spans `safeWeeks` Monday-aligned weeks, ending on the Sunday of the
   // CURRENT week. Start on the Monday of the current week and walk back
   // (weeks - 1) whole weeks, so the grid is rectangular, column-aligned, and
   // always ends on the coming Sunday — today sits in the last row.
   const start = mondayOf(now) - (safeWeeks - 1) * 7 * DAY_MS;
-  const dayMap = activityDayMap(progressMap, start, now);
+  const dayMap = activityDayMap(progressMap, start, now, index);
   const cells = [];
   let max = 0;
   let total = 0;
