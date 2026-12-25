@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype O: navigation as a jump list</title><link rel="stylesheet" href="common.css">
+<style>
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.jump-btn{min-height:44px;padding:8px 14px;border:1px solid #1f3b63;border-radius:8px;background:#fff;color:#1f3b63;font:inherit;font-weight:650;cursor:pointer}
+.palette{position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;place-items:start center;padding-top:12vh;z-index:5}
+.palette[hidden]{display:none}
+.panel{background:#fff;width:min(92%,420px);padding:14px;border-radius:12px}
+.panel h2{font-size:1rem;margin:0 0 8px}
+.jumplist{display:grid;gap:6px;list-style:none;margin:0;padding:0}
+.jumplist button{min-height:44px;width:100%;padding:10px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff;font:inherit;font-weight:650;text-align:left;cursor:pointer}
+.jumplist button[aria-current="page"]{background:#1f3b63;color:#fff;border-color:#1f3b63}
+.rows{display:grid;gap:8px;margin-top:12px}
+.row{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:10px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff;font:inherit;text-align:left;cursor:pointer}
+.crumb{font-size:.8rem;color:#4a5468;margin-top:10px}
+</style></head>
+<body><header><h1>Chuyên Anh — Navigation (prototype O, jump list)</h1></header>
+<main>
+<div class="bar">
+<p class="crumb" id="crumb" style="margin:0">Search</p>
+<button type="button" class="jump-btn" id="jump" aria-expanded="false" aria-controls="palette">Jump to…</button>
+</div>
+<div class="palette" id="palette" hidden>
+<div class="panel" role="dialog" aria-modal="true" aria-label="Jump to">
+<h2>Jump to</h2>
+<ul class="jumplist">
+<li><button type="button" data-view="search">Search</button></li>
+<li><button type="button" data-view="learn">Learn</button></li>
+<li><button type="button" data-view="exams">Exam</button></li>
+<li><button type="button" data-view="stats">Statistics</button></li>
+<li><button type="button" data-view="settings">Settings</button></li>
+<li><button type="button" data-view="privacy">Privacy and data</button></li>
+</ul>
+</div>
+</div>
+<section class="card" id="main" aria-labelledby="h">
+<h2 id="h" style="font-size:1.1rem">Search</h2>
+<p id="body-copy">One control opens every destination, including the sub-page, so the top bar never fills up — but nothing on screen says where you are until you open it.</p>
+<div class="rows" id="settings-rows" hidden>
+<button type="button" class="row"><span>Interface</span><span>Classic</span></button>
+<button type="button" class="row"><span>Theme</span><span>Light</span></button>
+<button type="button" class="row" id="privacy"><span>Privacy and data</span><span aria-hidden="true">›</span></button>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+const views = {
+  search: ['Search', 'One control opens every destination, including the sub-page, so the top bar never fills up — but nothing on screen says where you are until you open it.'],
+  learn: ['Learn', 'The study session lives here.'],
+  exams: ['Exam', 'Papers and mock modes live here.'],
+  stats: ['Statistics', 'Counts and trends live here.'],
+  settings: ['Settings', 'Preferences live here.'],
+  privacy: ['Privacy and data', 'Consent, export and delete live here.']
+};
+const palette = document.getElementById('palette');
+function closePalette(){ palette.hidden = true; document.getElementById('jump').setAttribute('aria-expanded','false'); }
+function show(id){
+  const [title, copy] = views[id];
+  document.getElementById('h').textContent = title;
+  document.getElementById('body-copy').textContent = copy;
+  document.getElementById('crumb').textContent = id === 'privacy' ? 'Settings › Privacy and data' : title;
+  document.getElementById('settings-rows').hidden = !(id === 'settings' || id === 'privacy');
+  document.querySelectorAll('.jumplist button').forEach(t => t.removeAttribute('aria-current'));
+  const active = document.querySelector('.jumplist button[data-view="' + id + '"]');
+  if (active) active.setAttribute('aria-current', 'page');
+  document.body.dataset.reached = id;
+  document.getElementById('status').textContent = title + ' shown';
+  closePalette();
+}
+document.getElementById('jump').addEventListener('click', () => {
+  palette.hidden = !palette.hidden;
+  document.getElementById('jump').setAttribute('aria-expanded', String(!palette.hidden));
+  if (!palette.hidden) palette.querySelector('button').focus();
+});
+palette.addEventListener('click', e => { if (e.target === palette) closePalette(); });
+document.querySelectorAll('.jumplist button').forEach(t => t.addEventListener('click', () => show(t.dataset.view)));
+show('search');
+</script></body></html>

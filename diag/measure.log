@@ -1,0 +1,1273 @@
+
+---- node scripts/perf_protocol.mjs --runs 10 --json docs/perf/PERF_BASELINE_PHASE_A.json
+{
+  "protocolVersion": 1,
+  "generatedAt": "2026-12-15T05:55:33.015Z",
+  "runs": 10,
+  "environment": {
+    "node": "v22.23.5",
+    "platform": "linux",
+    "release": "7.0.0-1020-azure",
+    "arch": "x64",
+    "cpuModel": "AMD EPYC 9V74 80-Core Processor",
+    "cpuCount": 4,
+    "totalMemMb": 15984,
+    "browser": "140.0.7339.186",
+    "deviceProfile": "desktop Linux sandbox; Android/low-end device NOT measured (DP-04 unknown)",
+    "appBytes": 15392799
+  },
+  "series": {
+    "node": {
+      "n": 10,
+      "median": 34,
+      "p95": 38.8,
+      "min": 30.8,
+      "max": 38.8,
+      "heapUsedMb": 125.5,
+      "unit": "ms",
+      "scope": "Node parse + evaluate of the app module; no browser"
+    },
+    "engineVersion": "140.0.7339.186",
+    "coldReady": {
+      "n": 10,
+      "median": 653.5,
+      "p95": 778,
+      "min": 622,
+      "max": 778,
+      "unit": "ms",
+      "scope": "navigation start to the app shell nav button ([data-view=\"search\"]) visible, new context"
+    },
+    "warmReady": {
+      "n": 10,
+      "median": 604.5,
+      "p95": 843,
+      "min": 557,
+      "max": 843,
+      "unit": "ms",
+      "scope": "reload in the same context"
+    },
+    "searchCold": {
+      "n": 10,
+      "median": 61.1,
+      "p95": 63.5,
+      "min": 59.9,
+      "max": 63.5,
+      "unit": "ms",
+      "scope": "first query after load, input event to DOM settled"
+    },
+    "searchWarm": {
+      "n": 30,
+      "median": 52.9,
+      "p95": 111.4,
+      "min": 51.4,
+      "max": 111.9,
+      "unit": "ms",
+      "scope": "subsequent queries on the same page, input event to DOM settled"
+    },
+    "searchIncomplete": 0,
+    "learnSessionOpen": {
+      "n": 10,
+      "median": 13,
+      "p95": 32.6,
+      "min": 10.8,
+      "max": 32.6,
+      "unit": "ms",
+      "scope": "click starting a new Learn session to the first actionable control, in-page"
+    },
+    "learnStep": {
+      "n": 100,
+      "median": 3.9,
+      "p95": 55,
+      "min": 1.2,
+      "max": 80.6,
+      "unit": "ms",
+      "scope": "per interaction (10 clicks per run: intro, answer, flip, next): click to the next valid control, in-page"
+    },
+    "learnRuns": [
+      {
+        "run": 0,
+        "complete": true,
+        "openMs": 14.299999999995634,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 1,
+        "complete": true,
+        "openMs": 12.30000000000291,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 2,
+        "complete": true,
+        "openMs": 10.80000000000291,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 3,
+        "complete": true,
+        "openMs": 12.69999999999709,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 4,
+        "complete": true,
+        "openMs": 11.30000000000291,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 5,
+        "complete": true,
+        "openMs": 13.299999999995634,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 6,
+        "complete": true,
+        "openMs": 11.69999999999709,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 7,
+        "complete": true,
+        "openMs": 13.200000000004366,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 8,
+        "complete": true,
+        "openMs": 32.599999999998545,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 9,
+        "complete": true,
+        "openMs": 15.30000000000291,
+        "steps": 10,
+        "error": null
+      }
+    ],
+    "learnIncomplete": 0,
+    "heapMb": {
+      "n": 10,
+      "median": 45.6,
+      "p95": 61,
+      "min": 19.6,
+      "max": 61,
+      "unit": "MB",
+      "scope": "performance.memory.usedJSHeapSize after warm load (Chromium only)"
+    }
+  },
+  "build": {
+    "path": "index.html",
+    "bytes": 15392799,
+    "sha256": "11e590714f93dbfb83ac50c8cbdabb92762ea7d5ec522626583013de8ed48ad2",
+    "variant": "shipped"
+  },
+  "measurement": {
+    "searchIncomplete": 0,
+    "learnIncomplete": 0,
+    "learnRuns": [
+      {
+        "run": 0,
+        "complete": true,
+        "openMs": 14.299999999995634,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 1,
+        "complete": true,
+        "openMs": 12.30000000000291,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 2,
+        "complete": true,
+        "openMs": 10.80000000000291,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 3,
+        "complete": true,
+        "openMs": 12.69999999999709,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 4,
+        "complete": true,
+        "openMs": 11.30000000000291,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 5,
+        "complete": true,
+        "openMs": 13.299999999995634,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 6,
+        "complete": true,
+        "openMs": 11.69999999999709,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 7,
+        "complete": true,
+        "openMs": 13.200000000004366,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 8,
+        "complete": true,
+        "openMs": 32.599999999998545,
+        "steps": 10,
+        "error": null
+      },
+      {
+        "run": 9,
+        "complete": true,
+        "openMs": 15.30000000000291,
+        "steps": 10,
+        "error": null
+      }
+    ]
+  },
+  "budgets": {
+    "nodeParseMedianMs": 400,
+    "browserColdReadyMedianMs": 4000,
+    "browserWarmReadyMedianMs": 2000,
+    "searchMedianMs": 300,
+    "searchP95Ms": 800,
+    "browserHeapMedianMb": 250,
+    "learnStepMedianMs": 300,
+    "learnStepP95Ms": 800,
+    "learnSessionOpenMedianMs": 1000
+  },
+  "budgetStatus": {
+    "nodeParseMedian": "within",
+    "browserColdReadyMedian": "within",
+    "browserWarmReadyMedian": "within",
+    "searchWarmMedian": "within",
+    "searchWarmP95": "within",
+    "learnStepMedian": "within",
+    "learnStepP95": "within",
+    "learnSessionOpenMedian": "within",
+    "heapMedian": "within"
+  },
+  "limitations": [
+    "Provisional budgets: reported, not enforced.",
+    "Desktop Chromium in a Linux sandbox only; no Android conformance is claimed.",
+    "Learn per-interaction latency and session open are in-page DOM-state proxies over new-card sessions only; Exam turns and 30-minute memory growth are not measured.",
+    "Search and ready times are DOM-settled proxies, not rendered-frame timings."
+  ]
+}
+ok: node scripts/perf_protocol.mjs --runs 10 --json docs/perf/PERF_BASELINE_PHASE_A.json
+
+---- node scripts/perf_trace_startup.mjs --runs 10 --json docs/perf/PERF_TRACE_STARTUP_PHASE_A.json
+{
+  "schema": "perf-trace-startup/1",
+  "html": {
+    "path": "/home/runner/work/Chuyen-Anh/Chuyen-Anh/index.html",
+    "bytes": 15392799,
+    "sha256": "11e590714f93dbfb83ac50c8cbdabb92762ea7d5ec522626583013de8ed48ad2"
+  },
+  "runsRequested": 10,
+  "runsAnalysed": 10,
+  "failures": [],
+  "environment": {
+    "platform": "linux",
+    "release": "7.0.0-1020-azure",
+    "arch": "x64",
+    "cpus": 4,
+    "cpuModel": "AMD EPYC 9V74 80-Core Processor",
+    "totalMemMb": 15984,
+    "node": "v22.23.5",
+    "browser": "140.0.7339.186"
+  },
+  "window": {
+    "note": "navigationStart to harness mark perf-trace-ready (search view visible), trace clock",
+    "ms": {
+      "n": 10,
+      "median": 693.9,
+      "p95": 1034.5
+    }
+  },
+  "busy": {
+    "n": 10,
+    "median": 649.7,
+    "p95": 952.5
+  },
+  "idle": {
+    "n": 10,
+    "median": 42.6,
+    "p95": 82.1
+  },
+  "perEvent": {
+    "ParseHTML": {
+      "inclusive": {
+        "n": 10,
+        "median": 182,
+        "p95": 221.5
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 171.3,
+        "p95": 208.4
+      }
+    },
+    "EvaluateScript": {
+      "inclusive": {
+        "n": 10,
+        "median": 8.2,
+        "p95": 15.6
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 7.9,
+        "p95": 12
+      }
+    },
+    "FunctionCall": {
+      "inclusive": {
+        "n": 10,
+        "median": 58.4,
+        "p95": 97.9
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 48.5,
+        "p95": 69.6
+      }
+    },
+    "v8.compile": {
+      "inclusive": {
+        "n": 10,
+        "median": 0.2,
+        "p95": 0.3
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 0.2,
+        "p95": 0.3
+      }
+    },
+    "v8.compileModule": {
+      "inclusive": {
+        "n": 10,
+        "median": 9.1,
+        "p95": 12
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 9.1,
+        "p95": 12
+      }
+    },
+    "UpdateLayoutTree": {
+      "inclusive": {
+        "n": 10,
+        "median": 4.4,
+        "p95": 5.6
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 4.4,
+        "p95": 5.6
+      }
+    },
+    "Layout": {
+      "inclusive": {
+        "n": 10,
+        "median": 19.5,
+        "p95": 31.2
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 19.5,
+        "p95": 31.2
+      }
+    },
+    "Paint": {
+      "inclusive": {
+        "n": 10,
+        "median": 3.3,
+        "p95": 8.8
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 1.8,
+        "p95": 4.6
+      }
+    },
+    "MajorGC": {
+      "inclusive": {
+        "n": 10,
+        "median": 3.9,
+        "p95": 7.5
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.1
+      }
+    },
+    "MinorGC": {
+      "inclusive": {
+        "n": 10,
+        "median": 34.2,
+        "p95": 49.5
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 0.5,
+        "p95": 1
+      }
+    },
+    "RunTask": {
+      "inclusive": {
+        "n": 10,
+        "median": 649.7,
+        "p95": 952.5
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 189.4,
+        "p95": 328.7
+      }
+    },
+    "EventDispatch": {
+      "inclusive": {
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.1
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 0.1,
+        "p95": 0.1
+      }
+    },
+    "other": {
+      "inclusive": {
+        "n": 10,
+        "median": 0,
+        "p95": 0
+      },
+      "exclusive": {
+        "n": 10,
+        "median": 211.8,
+        "p95": 302.6
+      }
+    }
+  },
+  "samples": {
+    "windowMs": [
+      1034.5,
+      730.1,
+      746.6,
+      644,
+      702.2,
+      633.6,
+      662.2,
+      735.8,
+      685.5,
+      673.6
+    ],
+    "busyMs": [
+      952.5,
+      675.6,
+      695.6,
+      606,
+      658.3,
+      592.7,
+      621.2,
+      695.8,
+      641,
+      632.2
+    ],
+    "parseHtmlSelfMs": [
+      208.4,
+      171.4,
+      174.7,
+      170.8,
+      171.2,
+      169.3,
+      171.1,
+      172.6,
+      171.2,
+      174.2
+    ]
+  },
+  "caveats": [
+    "Inclusive values overlap (a FunctionCall contains EvaluateScript); do not add them up.",
+    "Exclusive values partition the busy time of the window.",
+    "Single headless Chromium on this host. Not a device measurement (DP-04)."
+  ]
+}
+ok: node scripts/perf_trace_startup.mjs --runs 10 --json docs/perf/PERF_TRACE_STARTUP_PHASE_A.json
+
+---- node scripts/perf_interaction_latency.mjs --runs 10 --json docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json
+{
+  "protocolVersion": 1,
+  "generatedAt": "2026-12-15T05:57:19.358Z",
+  "runs": 10,
+  "variant": "shipped",
+  "build": {
+    "path": "index.html",
+    "bytes": 15392799,
+    "sha256": "11e590714f93dbfb83ac50c8cbdabb92762ea7d5ec522626583013de8ed48ad2"
+  },
+  "environment": {
+    "node": "v22.23.5",
+    "platform": "linux",
+    "release": "7.0.0-1020-azure",
+    "arch": "x64",
+    "cpuModel": "AMD EPYC 9V74 80-Core Processor",
+    "cpuCount": 4,
+    "totalMemMb": 15984,
+    "browser": "140.0.7339.186",
+    "deviceProfile": "desktop Linux sandbox; Android/low-end device NOT measured (DP-04 unknown)"
+  },
+  "protocol": {
+    "input": "real mouse click (Playwright page.mouse), through the browser input pipeline",
+    "rendered": "click event timestamp to the first animation frame after a DOM mutation inside the watched region",
+    "dispatch": "click event timestamp to the page click handler returning",
+    "guards": "a click that produces no DOM mutation in 5 s is counted incomplete and never averaged; a run whose watched region screenshots identically before and after is flagged as a no-op"
+  },
+  "budgets": {
+    "localizedRenderedMedianMs": 250,
+    "localizedRenderedP95Ms": 600,
+    "fullShellRenderedMedianMs": 700,
+    "fullShellRenderedP95Ms": 1200,
+    "dispatchMedianMs": 400
+  },
+  "series": [
+    {
+      "interaction": "search keystroke -> rendered results",
+      "input": "type",
+      "region": "#content",
+      "clicks": 10,
+      "incomplete": 0,
+      "problems": [],
+      "paintChangedOnSample": true,
+      "rendered": {
+        "n": 10,
+        "median": 47.8,
+        "p95": 48.2,
+        "min": 47.2,
+        "max": 48.2,
+        "unit": "ms",
+        "scope": "input event to the first animation frame after the DOM changed"
+      },
+      "dispatch": {
+        "n": 10,
+        "median": 22.8,
+        "p95": 24.7,
+        "min": 21.9,
+        "max": 24.7,
+        "unit": "ms",
+        "scope": "input event to the page handler returning (the older proxy, for comparison)"
+      },
+      "domMutated": {
+        "n": 10,
+        "median": 25.1,
+        "p95": 27,
+        "min": 23.9,
+        "max": 27,
+        "unit": "ms",
+        "scope": "input event to the first DOM mutation"
+      }
+    },
+    {
+      "interaction": "learn answer click -> rendered feedback",
+      "input": "click",
+      "region": "#content",
+      "clicks": 10,
+      "incomplete": 0,
+      "problems": [],
+      "paintChangedOnSample": true,
+      "rendered": {
+        "n": 10,
+        "median": 66.9,
+        "p95": 70.9,
+        "min": 63.6,
+        "max": 70.9,
+        "unit": "ms",
+        "scope": "input event to the first animation frame after the DOM changed"
+      },
+      "dispatch": {
+        "n": 10,
+        "median": 50.7,
+        "p95": 56.5,
+        "min": 49.5,
+        "max": 56.5,
+        "unit": "ms",
+        "scope": "input event to the page handler returning (the older proxy, for comparison)"
+      },
+      "domMutated": {
+        "n": 10,
+        "median": 50.7,
+        "p95": 56.4,
+        "min": 49.4,
+        "max": 56.4,
+        "unit": "ms",
+        "scope": "input event to the first DOM mutation"
+      }
+    },
+    {
+      "interaction": "learn next-card click -> rendered prompt",
+      "input": "click",
+      "region": "#content",
+      "clicks": 10,
+      "incomplete": 0,
+      "problems": [],
+      "paintChangedOnSample": true,
+      "rendered": {
+        "n": 10,
+        "median": 35.9,
+        "p95": 38.5,
+        "min": 33.5,
+        "max": 38.5,
+        "unit": "ms",
+        "scope": "input event to the first animation frame after the DOM changed"
+      },
+      "dispatch": {
+        "n": 10,
+        "median": 5.3,
+        "p95": 5.6,
+        "min": 5,
+        "max": 5.6,
+        "unit": "ms",
+        "scope": "input event to the page handler returning (the older proxy, for comparison)"
+      },
+      "domMutated": {
+        "n": 10,
+        "median": 5.3,
+        "p95": 5.6,
+        "min": 5,
+        "max": 5.6,
+        "unit": "ms",
+        "scope": "input event to the first DOM mutation"
+      }
+    },
+    {
+      "interaction": "exam search keystroke -> rendered catalogue",
+      "input": "type",
+      "region": "#content",
+      "clicks": 10,
+      "incomplete": 0,
+      "problems": [],
+      "paintChangedOnSample": true,
+      "rendered": {
+        "n": 10,
+        "median": 48,
+        "p95": 48.3,
+        "min": 47.6,
+        "max": 48.3,
+        "unit": "ms",
+        "scope": "input event to the first animation frame after the DOM changed"
+      },
+      "dispatch": {
+        "n": 10,
+        "median": 22.7,
+        "p95": 23,
+        "min": 21.7,
+        "max": 23,
+        "unit": "ms",
+        "scope": "input event to the page handler returning (the older proxy, for comparison)"
+      },
+      "domMutated": {
+        "n": 10,
+        "median": 23.7,
+        "p95": 24.1,
+        "min": 22.8,
+        "max": 24.1,
+        "unit": "ms",
+        "scope": "input event to the first DOM mutation"
+      }
+    },
+    {
+      "interaction": "interface switch click -> rendered shell",
+      "input": "click",
+      "region": "#content",
+      "clicks": 10,
+      "incomplete": 0,
+      "problems": [],
+      "paintChangedOnSample": true,
+      "rendered": {
+        "n": 10,
+        "median": 59.3,
+        "p95": 68.3,
+        "min": 52.6,
+        "max": 68.3,
+        "unit": "ms",
+        "scope": "input event to the first animation frame after the DOM changed"
+      },
+      "dispatch": {
+        "n": 10,
+        "median": 43.4,
+        "p95": 51.6,
+        "min": 42.8,
+        "max": 51.6,
+        "unit": "ms",
+        "scope": "input event to the page handler returning (the older proxy, for comparison)"
+      },
+      "domMutated": {
+        "n": 10,
+        "median": 43.3,
+        "p95": 51.4,
+        "min": 42.8,
+        "max": 51.4,
+        "unit": "ms",
+        "scope": "input event to the first DOM mutation"
+      }
+    }
+  ],
+  "budgetStatus": {
+    "search keystroke -> rendered results:renderedMedian": "within",
+    "search keystroke -> rendered results:renderedP95": "within",
+    "search keystroke -> rendered results:dispatchMedian": "within",
+    "learn answer click -> rendered feedback:renderedMedian": "within",
+    "learn answer click -> rendered feedback:renderedP95": "within",
+    "learn answer click -> rendered feedback:dispatchMedian": "within",
+    "learn next-card click -> rendered prompt:renderedMedian": "within",
+    "learn next-card click -> rendered prompt:renderedP95": "within",
+    "learn next-card click -> rendered prompt:dispatchMedian": "within",
+    "exam search keystroke -> rendered catalogue:renderedMedian": "within",
+    "exam search keystroke -> rendered catalogue:renderedP95": "within",
+    "exam search keystroke -> rendered catalogue:dispatchMedian": "within",
+    "interface switch click -> rendered shell:renderedMedian": "within",
+    "interface switch click -> rendered shell:renderedP95": "within",
+    "interface switch click -> rendered shell:dispatchMedian": "within"
+  },
+  "noPaintingChange": [],
+  "limitations": [
+    "Provisional budgets: reported, not enforced.",
+    "Desktop Chromium in a Linux sandbox only; this is not a device measurement and no Android/low-end conformance is claimed (DP-04).",
+    "Rendered latency is measured to the frame after the mutation, in the page, with reducedMotion enabled; it is not INP and not a long-animation-frame diagnostic.",
+    "A mutation inside the watched region is the trigger; a repaint with no DOM change would be reported as incomplete, not as fast."
+  ]
+}
+ok: node scripts/perf_interaction_latency.mjs --runs 10 --json docs/perf/PERF_INTERACTION_LATENCY_PHASE_A.json
+
+---- node scripts/perf_exam_soak.mjs --soak-minutes 30 --json docs/perf/PERF_EXAM_SOAK_PHASE_A.json
+{
+  "build": {
+    "path": "index.html",
+    "bytes": 15392799,
+    "sha256": "11e590714f93dbfb83ac50c8cbdabb92762ea7d5ec522626583013de8ed48ad2"
+  },
+  "environment": {
+    "browser": "Chromium 140.0.7339.186",
+    "node": "v22.23.5",
+    "platform": "linux",
+    "release": "7.0.0-1020-azure",
+    "arch": "x64",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "cpus": 4,
+    "totalMemoryMb": 15984,
+    "executable": "playwright bundled",
+    "note": "sandbox, not a device (DP-04)"
+  },
+  "parameters": {
+    "soakMinutes": 30,
+    "sampleSeconds": 60,
+    "papers": [
+      {
+        "id": "2025/thai-nguyen/so",
+        "search": "thai nguyen",
+        "kind": "MC, DOCX-derived"
+      },
+      {
+        "id": "2026/dak-lak/so",
+        "search": "dak lak",
+        "kind": "MC, DOCX-derived"
+      },
+      {
+        "id": "2022/binh-phuoc/so",
+        "search": "binh phuoc",
+        "kind": "HTML/OCR record"
+      }
+    ],
+    "maxQuestions": 80,
+    "snapshotMinutes": []
+  },
+  "examLatency": {
+    "method": "real mouse input (page.mouse.click); in-page: dispatchMs = click event timestamp to end of dispatch; frameMs = click event timestamp to the first animation frame after dispatch",
+    "papers": [
+      {
+        "id": "2025/thai-nguyen/so",
+        "kind": "MC, DOCX-derived",
+        "questionsInPaper": 70,
+        "nextQuestion": {
+          "turns": 70,
+          "dispatchMs": {
+            "n": 70,
+            "median": 0.8,
+            "p95": 0.9,
+            "min": 0.5,
+            "max": 1.2
+          },
+          "frameMs": {
+            "n": 70,
+            "median": 25.8,
+            "p95": 26.7,
+            "min": 9.2,
+            "max": 32.1
+          }
+        },
+        "answer": {
+          "turns": 70,
+          "dispatchMs": {
+            "n": 70,
+            "median": 4.5,
+            "p95": 6.4,
+            "min": 3.9,
+            "max": 9
+          },
+          "frameMs": {
+            "n": 70,
+            "median": 25.1,
+            "p95": 25.8,
+            "min": 19.3,
+            "max": 33
+          }
+        }
+      },
+      {
+        "id": "2026/dak-lak/so",
+        "kind": "MC, DOCX-derived",
+        "questionsInPaper": 55,
+        "nextQuestion": {
+          "turns": 55,
+          "dispatchMs": {
+            "n": 55,
+            "median": 1.3,
+            "p95": 1.7,
+            "min": 1.1,
+            "max": 3.7
+          },
+          "frameMs": {
+            "n": 55,
+            "median": 25.1,
+            "p95": 26.1,
+            "min": 17.1,
+            "max": 28.1
+          }
+        },
+        "answer": {
+          "turns": 55,
+          "dispatchMs": {
+            "n": 55,
+            "median": 4.8,
+            "p95": 6.1,
+            "min": 4.5,
+            "max": 7.9
+          },
+          "frameMs": {
+            "n": 55,
+            "median": 24,
+            "p95": 25.6,
+            "min": 7,
+            "max": 30.6
+          }
+        }
+      },
+      {
+        "id": "2022/binh-phuoc/so",
+        "kind": "HTML/OCR record",
+        "questionsInPaper": 66,
+        "nextQuestion": {
+          "turns": 66,
+          "dispatchMs": {
+            "n": 66,
+            "median": 0.4,
+            "p95": 0.5,
+            "min": 0.2,
+            "max": 0.8
+          },
+          "frameMs": {
+            "n": 66,
+            "median": 26.55,
+            "p95": 27.5,
+            "min": 24.4,
+            "max": 27.6
+          }
+        },
+        "answer": {
+          "turns": 66,
+          "dispatchMs": {
+            "n": 66,
+            "median": 0.3,
+            "p95": 0.5,
+            "min": 0.2,
+            "max": 1.6
+          },
+          "frameMs": {
+            "n": 66,
+            "median": 25.45,
+            "p95": 26.3,
+            "min": 4.7,
+            "max": 26.4
+          }
+        }
+      }
+    ],
+    "nextQuestionAll": {
+      "n": 191,
+      "median": 0.8,
+      "p95": 1.3,
+      "min": 0.2,
+      "max": 3.7
+    }
+  },
+  "soak": {
+    "minutes": 30.01,
+    "cycles": 2414,
+    "actions": 2414,
+    "clicks": {
+      "search": 805,
+      "examNavigate": 2415,
+      "examAnswer": 1317,
+      "learnSession": 804,
+      "learnOption": 9,
+      "learnExit": 803
+    },
+    "actionFailures": 0,
+    "actionFailureSamples": [],
+    "heapMb": {
+      "first": 35.33,
+      "last": 32.23,
+      "min": 31.5,
+      "max": 35.33
+    },
+    "slopeMbPerMinute": 0,
+    "samples": [
+      {
+        "minute": 0,
+        "heapMb": 35.33,
+        "dom": {
+          "documents": 1,
+          "nodes": 2614,
+          "jsEventListeners": 124
+        }
+      },
+      {
+        "minute": 1.01,
+        "heapMb": 31.5,
+        "dom": {
+          "documents": 1,
+          "nodes": 3600,
+          "jsEventListeners": 175
+        }
+      },
+      {
+        "minute": 2,
+        "heapMb": 31.63,
+        "dom": {
+          "documents": 1,
+          "nodes": 1576,
+          "jsEventListeners": 271
+        }
+      },
+      {
+        "minute": 3.01,
+        "heapMb": 31.68,
+        "dom": {
+          "documents": 1,
+          "nodes": 1576,
+          "jsEventListeners": 271
+        }
+      },
+      {
+        "minute": 4,
+        "heapMb": 31.77,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 5,
+        "heapMb": 31.79,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 6.01,
+        "heapMb": 31.79,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 7,
+        "heapMb": 31.81,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 8,
+        "heapMb": 31.86,
+        "dom": {
+          "documents": 1,
+          "nodes": 3602,
+          "jsEventListeners": 175
+        }
+      },
+      {
+        "minute": 9.01,
+        "heapMb": 31.87,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 10,
+        "heapMb": 32.04,
+        "dom": {
+          "documents": 1,
+          "nodes": 1576,
+          "jsEventListeners": 271
+        }
+      },
+      {
+        "minute": 11,
+        "heapMb": 32.04,
+        "dom": {
+          "documents": 1,
+          "nodes": 1576,
+          "jsEventListeners": 271
+        }
+      },
+      {
+        "minute": 12.01,
+        "heapMb": 32.04,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 13.01,
+        "heapMb": 32.04,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 14.01,
+        "heapMb": 32.06,
+        "dom": {
+          "documents": 1,
+          "nodes": 3616,
+          "jsEventListeners": 178
+        }
+      },
+      {
+        "minute": 15.01,
+        "heapMb": 32.07,
+        "dom": {
+          "documents": 1,
+          "nodes": 3584,
+          "jsEventListeners": 172
+        }
+      },
+      {
+        "minute": 16,
+        "heapMb": 32.05,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 17,
+        "heapMb": 32.05,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 18,
+        "heapMb": 32.08,
+        "dom": {
+          "documents": 1,
+          "nodes": 3584,
+          "jsEventListeners": 172
+        }
+      },
+      {
+        "minute": 19.01,
+        "heapMb": 32.06,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 20.01,
+        "heapMb": 32.19,
+        "dom": {
+          "documents": 1,
+          "nodes": 3616,
+          "jsEventListeners": 178
+        }
+      },
+      {
+        "minute": 21.01,
+        "heapMb": 32.2,
+        "dom": {
+          "documents": 1,
+          "nodes": 3600,
+          "jsEventListeners": 175
+        }
+      },
+      {
+        "minute": 22,
+        "heapMb": 32.18,
+        "dom": {
+          "documents": 1,
+          "nodes": 1576,
+          "jsEventListeners": 271
+        }
+      },
+      {
+        "minute": 23.01,
+        "heapMb": 32.18,
+        "dom": {
+          "documents": 1,
+          "nodes": 1576,
+          "jsEventListeners": 271
+        }
+      },
+      {
+        "minute": 24.01,
+        "heapMb": 32.21,
+        "dom": {
+          "documents": 1,
+          "nodes": 1576,
+          "jsEventListeners": 271
+        }
+      },
+      {
+        "minute": 25,
+        "heapMb": 32.21,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 26.01,
+        "heapMb": 32.2,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 27.01,
+        "heapMb": 32.2,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 28,
+        "heapMb": 32.23,
+        "dom": {
+          "documents": 1,
+          "nodes": 3602,
+          "jsEventListeners": 175
+        }
+      },
+      {
+        "minute": 29.01,
+        "heapMb": 32.2,
+        "dom": {
+          "documents": 1,
+          "nodes": 1265,
+          "jsEventListeners": 108
+        }
+      },
+      {
+        "minute": 30.01,
+        "heapMb": 32.23,
+        "dom": {
+          "documents": 1,
+          "nodes": 3600,
+          "jsEventListeners": 175
+        }
+      }
+    ],
+    "snapshots": []
+  },
+  "pageErrors": []
+}
+ok: node scripts/perf_exam_soak.mjs --soak-minutes 30 --json docs/perf/PERF_EXAM_SOAK_PHASE_A.json
+
+---- env BROWSER_ENGINE=chromium node tests/a11y-wcag22-gate.cjs
+a11y gate on chromium 140.0.7339.186
+AssertionError [ERR_ASSERTION]: WCAG 2.2 AA axe violations in "reflow 320px settings": target-size [serious] All touch targets must be 24px large, or leave sufficient space: button[data-session="flagged"]
++ actual - expected
+
++ [
++   {
++     help: 'All touch targets must be 24px large, or leave sufficient space',
++     helpUrl: 'https://dequeuniversity.com/rules/axe/4.14/target-size?application=axeAPI',
++     id: 'target-size',
++     impact: 'serious',
++     nodes: [
++       {
++         summary: 'Fix any of the following:\n' +
++           '  Target has insufficient size because it is partially obscured (smallest space is 135.2px by 17.9px, should be at least 24px by 24px)\n' +
++           '  Target has insufficient space to its closest neighbors. Safe clickable space has a diameter of 22px instead of at least 24px.',
++         target: 'button[data-session="flagged"]'
++       }
++     ]
++   }
++ ]
+- []
+
+    at auditState (/home/runner/work/Chuyen-Anh/Chuyen-Anh/tests/a11y-wcag22-gate.cjs:132:10)
+    at async main (/home/runner/work/Chuyen-Anh/Chuyen-Anh/tests/a11y-wcag22-gate.cjs:496:9)
+FAILED: env BROWSER_ENGINE=chromium node tests/a11y-wcag22-gate.cjs

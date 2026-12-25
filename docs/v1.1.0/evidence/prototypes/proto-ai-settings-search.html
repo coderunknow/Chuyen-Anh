@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype AI: settings behind a search box</title><link rel="stylesheet" href="common.css">
+<style>
+.search{display:flex;gap:8px;margin-top:12px}
+.search input{flex:1;min-height:48px;padding:10px 12px;border:1px solid #d6dbe6;border-radius:8px;font:inherit}
+.search input:focus-visible{outline:3px solid #1f3b63;outline-offset:1px}
+.rows{display:grid;gap:8px;margin-top:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff}
+.row[hidden]{display:none}
+.row .lbl{font-weight:650}
+.row .hint{font-size:.74rem;color:#4a5468;display:block;font-weight:400}
+.opts{display:flex;gap:6px;flex-shrink:0}
+.opt{min-height:44px;min-width:44px;padding:8px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff;font:inherit;cursor:pointer}
+.opt[aria-pressed="true"]{background:#1f3b63;color:#fff;border-color:#1f3b63}
+.empty{color:#4a5468;font-size:.86rem;padding:10px 0}
+</style></head>
+<body><header><h1>Chuyên Anh — Settings (prototype AI, search first)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="h">
+<h2 id="h" style="font-size:1.1rem">Settings</h2>
+<p>Nothing is on the screen until it matches. The list below is the full set, filtered as you type.</p>
+<div class="search">
+<label for="search" class="sr-only" style="position:absolute;left:-9999px">Search settings</label>
+<input id="search" type="search" placeholder="Search settings" autocomplete="off">
+<button type="button" class="btn" id="clear">Clear</button>
+</div>
+<div class="rows" id="rows">
+<div class="row" data-keys="theme appearance light dark"><span class="lbl">Theme</span><span class="opts" role="group" aria-label="Theme"><button type="button" class="opt" data-theme="light" aria-pressed="true">Light</button><button type="button" class="opt" data-theme="dark" aria-pressed="false">Dark</button></span></div>
+<div class="row" data-keys="text size font larger"><span class="lbl">Text size</span><span class="opts" role="group" aria-label="Text size"><button type="button" class="opt" data-size="m" aria-pressed="true">M</button><button type="button" class="opt" data-size="l" aria-pressed="false">L</button></span></div>
+<div class="row" data-keys="motion animation reduced"><span class="lbl">Reduced motion</span><button type="button" class="opt" id="rm" aria-pressed="false">Off</button></div>
+<div class="row" data-keys="sound effects audio"><span class="lbl">Sound effects<span class="hint">Off by default</span></span><button type="button" class="opt" id="sfx" aria-pressed="false">Off</button></div>
+<div class="row" data-keys="daily goal cards"><span class="lbl">Daily goal</span><span class="opts" role="group" aria-label="Daily goal"><button type="button" class="opt" data-goal="10" aria-pressed="true">10</button><button type="button" class="opt" data-goal="20" aria-pressed="false">20</button></span></div>
+<div class="row" data-keys="reminder notification"><span class="lbl">Reminder</span><button type="button" class="opt" id="rem" aria-pressed="false">Off</button></div>
+<div class="row" data-keys="language english vietnamese"><span class="lbl">Language</span><span class="opts" role="group" aria-label="Language"><button type="button" class="opt" data-lang="en" aria-pressed="true">EN</button><button type="button" class="opt" data-lang="vi" aria-pressed="false">VI</button></span></div>
+<div class="row" data-keys="exam timer mock clock"><span class="lbl">Exam timer<span class="hint">Applies to mock papers</span></span><button type="button" class="opt" id="timer" aria-pressed="true">On</button></div>
+<div class="row" data-keys="auto advance"><span class="lbl">Auto-advance</span><button type="button" class="opt" id="auto" aria-pressed="false">Off</button></div>
+<div class="row" data-keys="compact rows"><span class="lbl">Compact list rows</span><button type="button" class="opt" id="compact" aria-pressed="false">Off</button></div>
+<div class="row" data-keys="pronunciation speech opt in"><span class="lbl">Show pronunciation<span class="hint">Opt-in, off by default</span></span><button type="button" class="opt" id="pron" aria-pressed="false">Off</button></div>
+<div class="row" data-keys="export download data"><span class="lbl">Export my data</span><button type="button" class="btn" id="export">Export</button></div>
+<div class="row" data-keys="import backup restore"><span class="lbl">Import a backup</span><button type="button" class="btn" id="import">Import</button></div>
+<div class="row" data-keys="privacy consent stored"><span class="lbl">Privacy and consent<span class="hint">What is stored, and where</span></span><button type="button" class="btn" id="privacy">Manage</button></div>
+<div class="row" data-keys="about version"><span class="lbl">About</span><span class="hint">v1.1.0</span></div>
+</div>
+<p class="empty" id="empty" hidden>No setting matches that.</p>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+const input = document.getElementById('search');
+const rows = [...document.querySelectorAll('.row')];
+const empty = document.getElementById('empty');
+const apply = () => {
+  const q = input.value.trim().toLowerCase();
+  let shown = 0;
+  for (const r of rows) {
+    const hit = !q || (r.dataset.keys + ' ' + r.textContent.toLowerCase()).includes(q);
+    r.hidden = !hit;
+    if (hit) shown++;
+  }
+  empty.hidden = shown > 0;
+};
+input.addEventListener('input', apply);
+document.getElementById('clear').addEventListener('click', () => { input.value = ''; apply(); input.focus(); });
+document.querySelector('[role="group"][aria-label="Theme"]').addEventListener('click', e => {
+  const b = e.target.closest('.opt'); if (!b) return;
+  e.currentTarget.querySelectorAll('.opt').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+  document.body.dataset.theme = b.dataset.theme;
+});
+document.getElementById('rm').addEventListener('click', e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', String(on));
+  e.currentTarget.textContent = on ? 'On' : 'Off';
+  document.body.dataset.reduced = String(on);
+});
+document.getElementById('privacy').addEventListener('click', () => {
+  document.body.dataset.privacy = 'true';
+  document.getElementById('status').textContent = 'Privacy and consent opened';
+});
+document.body.dataset.opened = 'true';
+</script></body></html>

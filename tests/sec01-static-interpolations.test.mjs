@@ -91,3 +91,33 @@ test('SEC-01 static negative control: an unreviewed change inside a helper the s
   const sitesTampered = sites.map((s, i) => (i === index ? tampered : s));
   assert.ok(mismatches(sitesTampered).some(m => m.index === index), 'a helper change must break the recorded list');
 });
+
+test('SEC-01 static: the sink inventory sees every innerHTML assignment form', () => {
+  // The register is only as complete as the scanner that builds it. Matching a single
+  // `el.innerHTML = ` form would let `el.innerHTML += untrusted` or `el['innerHTML'] = untrusted`
+  // ship without ever being classified, so each form has to be recognised as a sink.
+  const sinks = [
+    'node.innerHTML = `<b>${raw}</b>`;',
+    'node.innerHTML += `<b>${raw}</b>`;',
+    "node['innerHTML'] = `<b>${raw}</b>`;",
+    'node["innerHTML"] += `<b>${raw}</b>`;',
+    '  el.innerHTML = `<p>${value}</p>`;',
+    // A brand-new element's innerHTML is '', so each logical assignment really does write the
+    // right-hand side into the HTML. Missing them let `node.innerHTML ||= userInput` ship without
+    // ever entering the register.
+    'node.innerHTML ||= userInput;',
+    'node.innerHTML &&= userInput;',
+    'node.innerHTML ??= userInput;',
+    "node['innerHTML'] ||= userInput;",
+  ];
+  assert.deepEqual(mod.sinkLines(sinks), [0, 1, 2, 3, 4, 5, 6, 7, 8], 'all nine sink forms are inventoried');
+  const notSinks = [
+    'if (node.innerHTML == other) {',
+    'if (node.innerHTML === other) {',
+    'const before = node.innerHTML;',
+    "if (node['innerHTML'] === value) {",
+    'node.title = `<b>${raw}</b>`;',
+    'const html = node.innerHTML + suffix;',
+  ];
+  assert.deepEqual(mod.sinkLines(notSinks), [], 'comparisons, reads and other attributes are not sinks');
+});

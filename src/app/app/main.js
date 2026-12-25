@@ -1,12 +1,14 @@
 import { sessionModeLabel, stateLabel } from '../core/constants.js';
-import { escapeHtml, memorySafeStorage } from '../core/state-and-storage.js';
+import { COMPONENT_PREF_KEYS, STORAGE_KEYS, applyPreference, escapeHtml, memorySafeStorage, readJson } from '../core/state-and-storage.js';
 import { cefrSelectionSignature, countSensesByCefr, countVocabularyByCefr, filterVocabularySensesByCefr, selectedCefrLevels } from '../domain/cefr.js';
 import { buildPhraseQuestion, gradePhraseAnswer, isSyncedStorageKey, loadPhrases, needsPhraseFirstLook, recordPhraseAttempt, savePhraseProgress, selectPhraseSession } from '../domain/phrases.js';
 import { createPoolStatsCache } from '../domain/pool-stats.js';
 import { shouldPrewarmSearchIndex } from '../domain/search.js';
 import { STUDY_SCOPES } from '../domain/study-config.js';
 import { dailyGoalProgress, dueForecast } from '../domain/study-goal.js';
-import { activityHeatmap, activitySummary, ACTIVITY_WEEKS_DEFAULT } from '../domain/study-activity.js';
+import { SIGNAL_KINDS, dismissSignal, evidenceFingerprint, evaluateStudySignals, loadSignalDismissals, saveSignalDismissals, signalKey, visibleSignals } from '../domain/study-signals.js';
+import { createRedrawCaches } from './redraw-caches.js';
+import { activityHeatmap, activitySummary, ACTIVITY_WEEKS_DEFAULT, buildDayIndex } from '../domain/study-activity.js';
 import { meaningConcealed } from '../domain/study-plan.js';
 import { createExamController } from '../exam/exam-view.js';
 import { acceptsShortcutKey, formatCount, translateUiText } from '../i18n/english-ui.js';
@@ -21,8 +23,13 @@ import { createSessionFlow } from './session-flow.js';
 import { createTelemetryController } from './telemetry-controller.js';
 import { createStudyConfigView } from './study-config-view.js';
 import { createLearnView } from './learn-view.js';
+import { createSpeechController } from '../ui/speech.js';
+import { SPEECH_ACCENTS } from '../domain/pronunciation.js';
 import { createDashboardView } from './dashboard-view.js';
 import { createSearchView } from './search-view.js';
+import { createWordDetailView } from './word-detail-view.js';
+import { createListeningView } from './listening-view.js';
+import { createInsightsView } from './insights-view.js';
 import { createPhraseView } from './phrase-view.js';
 import { createSettingsView } from './settings-view.js';
 import { createFileActionsController } from './file-actions.js';
@@ -46,9 +53,19 @@ export async function createApp(root) {
     phraseBankError = error.message;
   }
   const storage = memorySafeStorage();
+  // id -> row, built once: the deck is fixed after boot. The signal panel names a
+  // headword, and a word that is no longer in the deck must not be named at all
+  // (domain/study-signals.js drops the signal instead).
+  const deckIndex = new Map();
+  // Device-only display state (see docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md): it is
+  // deliberately not part of the v1 progress backup, so no schema changed and an
+  // installed learner keeps their own dismissed rows per device.
+  let signalDismissals = {};
   // Boot-time derived views and persisted stores: see app/initial-state.js.
   const initial = buildInitialAppState({ rows: loaded.data, phraseBank, phraseBankError, storage });
   const { familyHeadOf, vocabulary, archivedIds, deck, deckIds, validIds, phrases } = initial;
+  for (const row of loaded.data) deckIndex.set(row.id, row);
+  signalDismissals = loadSignalDismissals(storage);
   // Mutable bindings: the handlers below reassign these after boot.
   let { language, progress, prefs, favorites, history, streak, studyConfig, cefrSelection, flagged, theme, seenBadges, presentation, telemetryConsent, telemetryLog, phraseProgress } = initial;
   // Every learning consumer draws from this view. The CEFR filter only narrows
@@ -189,6 +206,8 @@ export async function createApp(root) {
   // stats object would outlive the progress record it summarised.
   let progressGeneration = 0;
   function noteProgressChange() { progressGeneration += 1; }
+  // Per-redraw caches (see redraw-caches.js): the shared day index and the dashboard signal list.
+  const redrawCaches = createRedrawCaches();
 
   function reloadLearnerStores() {
     learnerStores.reload();
@@ -212,6 +231,13 @@ export async function createApp(root) {
   let sessionXpStart = 0;
   let sessionBadges = [];
   let view = 'learn';
+  // Which vocabulary id the word-detail screen is showing. It is controller state, not view
+  // state: the screen is a route (`word-detail`) over the same record the list already has.
+  let wordDetailId = null;
+  // Shared by the list (a row) and any future caller: open the record behind a headword. It
+  // stays inside the Tra cứu area, so the shell is not rebuilt and its nav highlight, which
+  // already maps this route to `search`, keeps pointing at the entry the learner came from.
+  const openWord = id => { speech.cancel(); wordDetailId = id; view = 'word-detail'; renderView(); };
   let session = null;
   let question = null;
   let questionStarted = 0;
@@ -275,11 +301,19 @@ export async function createApp(root) {
     get flagged() { return flagged; },
     set flagged(value) { flagged = value; }
   };
+  // The speech controller is created further down (it needs `prefs` and `language`, which
+  // exist by then), but the session transitions that have to stop it are created here. One
+  // mutable holder keeps that ordering honest instead of duplicating a cancel at four view
+  // call sites — which is exactly how keyboard Enter and sprint auto-advance ended up not
+  // cancelling at all. Assigned the moment `speech` exists; a no-op until then, because
+  // nothing can be speaking before the first render.
+  let cancelSpeechNow = () => {};
   const sessionFlow = createSessionFlow({
     state: sessionState,
     derived: { root, deck, storage },
     actions: {
       toast, renderShell,
+      cancelSpeech: () => cancelSpeechNow(),
       renderFlashcard: container => renderFlashcard(container),
       updateStreak: () => updateStreak(),
       persist: target => persist(target),
@@ -334,6 +368,26 @@ export async function createApp(root) {
   // The Learn and session views (learn-view.js) render; the transitions and the grading stay here.
   // `state` is the live binding set they read and write; `data` holds the derived values; `actions`
   // holds the transitions. Nothing is copied, so a render always sees the current session.
+  // The pronunciation controller is created once per app, not once per render: it owns the
+  // engine's voice list and the `voiceschanged` subscription, and a new controller per
+  // redraw would re-register the listener on every keystroke.
+  const speech = createSpeechController({
+    env: typeof globalThis === 'undefined' ? {} : globalThis,
+    getPrefs: () => prefs,
+    language: () => language,
+    toast: (message, type) => toast(message, type)
+  });
+  // From here on, a card transition stops whatever the previous card was saying.
+  cancelSpeechNow = () => speech.cancel();
+  // Settings draws its pronunciation advice once, but the engine fills `getVoices()`
+  // asynchronously: without this the page keeps saying "the voice list is still loading" on a
+  // machine that is already ready until the learner happens to redraw it (CodeRabbit, PR #120).
+  // A plain `renderShell()` would also be wrong — it would drop a keyboard learner's focus out
+  // of Settings — so the redraw keeps focus the way every other in-place redraw here does.
+  speech.onVoiceListChange(() => {
+    if (view === 'settings' && prefs.speech === true) rerenderKeepingFocus('#accent-setting');
+  });
+
   const learnView = createLearnView({
     state: {
       get session() { return session; }, set session(value) { session = value; },
@@ -370,7 +424,17 @@ export async function createApp(root) {
       studyPanel: studyConfigView
     },
     actions: {
-      advanceCard, clearActiveSession, handleAnswer, renderShell, returnToSkipped, setMeanings, skipCard,
+      // Pronunciation: the view decides whether to draw the button (it reads `live.speech`),
+      // this decides whether anything can come out of the machine.
+      speak: payload => speech.speak(payload),
+      bindSpeech: (container, resolve) => speech.bind(container, resolve),
+      // Speech belongs to the card that is on screen, and every transition that replaces the
+      // card now stops it from inside `session-flow.js` (the `cardChanged()` hook). The four
+      // wrappers that used to live here covered only the button paths — keyboard Enter/Space,
+      // sprint auto-advance and `returnToSkipped` slipped through — so they are gone rather
+      // than kept as a second, partial copy of the same rule.
+      advanceCard, clearActiveSession, skipCard,
+      handleAnswer, renderShell, returnToSkipped, setMeanings,
       startFirstLookQuiz, startPrioritySession, startSession, startReviewSession, toggleFavorite, toggleFlagged, updateTimerDom
     }
   });
@@ -384,6 +448,7 @@ export async function createApp(root) {
       get streak() { return streak; },
       get seenBadges() { return seenBadges; },
       get studyConfig() { return studyConfig; },
+      get prefs() { return prefs; },
       get language() { return language; }
     },
     data: {
@@ -393,23 +458,72 @@ export async function createApp(root) {
       studyPoolIds,
       // The daily-goal ring and the review forecast are derived from the live
       // progress and the live CEFR pool; both are functions of the clock, so
-      // they are recomputed on each redraw (the dashboard renders fresh every
-      // time) rather than memoised here.
-      dailyGoalProgress: () => dailyGoalProgress(progress, studyConfig.dailyGoal, dateKey()),
+      // the clock is read on each redraw. The day index behind it is reused while the progress
+      // generation is unchanged (redraw-caches.js), so only the window and the count are recomputed.
+      dailyGoalProgress: () => dailyGoalProgress(progress, studyConfig.dailyGoal, dateKey(), redrawCaches.dayIndex(progress, progressGeneration)),
       dueForecast: () => dueForecast(progress, studyPoolIds()),
       // The study-activity heatmap and its consistency summary. Both are
-      // functions of the clock, so they are recomputed on each redraw like the
-      // goal and forecast. The summary is derived from the heatmap's own cell
+      // functions of the clock. The clock is read on each redraw; the day index
+      // behind both is reused while progress is unchanged (redraw-caches.js). The summary is derived from the heatmap's own cell
       // counts (flattened newest-first) so the two never disagree about the
       // window or the day boundary.
       studyActivity: () => {
-        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT);
+        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT, redrawCaches.dayIndex(progress, progressGeneration));
         const cells = heatmap.weeks.flat().reverse(); // newest-first for the summary
         return { heatmap, summary: activitySummary(cells) };
-      }
+      },
+      // The E3 signals, already narrowed to the pool the learner studies and with
+      // the rows this device dismissed (per fingerprint) removed. Reused on a redraw while
+      // its inputs are unchanged and the clock is inside the window the walk reported
+      // (createSignalsCache in domain/study-signals.js), so an unchanged redraw skips the walk.
+      studySignals: () => redrawCaches.signals({
+        progress, generation: progressGeneration, poolIds: studyPoolIds(), rowsById: deckIndex,
+        language, dismissals: signalDismissals, now: Date.now()
+      })
     },
     format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
-    actions: { startSession }
+    actions: {
+      startSession,
+      // Flow 6: the two shortcuts on the recommended-session card. They leave the dashboard
+      // for another nav entry, so the shell is rebuilt and its highlight follows.
+      goto: nextView => { speech.cancel(); sessionSummary = null; view = nextView; renderShell(); },
+      renderShell,
+      // The panel is positional, so the view names the row that promotes into the dismissed
+      // row's place; `composition-root-inputs`-style guards are what caught this action
+      // being handed to Settings but not to the dashboard.
+      rerenderKeepingFocus,
+      // Dismissal is stored eagerly: the panel re-renders from `signalDismissals`,
+      // and a dismissal that only lived until the next reload would be a button
+      // that does nothing but scroll the row away.
+      dismissSignal(key, shownFingerprint) {
+        if (!Object.hasOwn(signalDismissals, key) && !key) return false;
+        // A key the app never issued (a stale button after a data change, or a
+        // hand-edited store) must not be written: it would grow the store with
+        // entries no signal can ever match.
+        const kind = String(key || '').split(':')[0];
+        if (!SIGNAL_KINDS.includes(kind) || !String(key || '').slice(kind.length + 1)) return false;
+        const known = evaluateStudySignals({ progress, poolIds: studyPoolIds(), rowsById: deckIndex, language });
+        const match = known.find(signal => signalKey(signal.id, signal.kind) === key);
+        if (!match) return false;
+        // Hide binds to the evidence the learner was LOOKING at. If the numbers moved
+        // between the render and the click (an overdue row crossing a day boundary while
+        // the dashboard stayed open), storing the new fingerprint would silence a claim
+        // nobody has seen — and the panel's own sentence promises the opposite. Nothing is
+        // stored; the caller redraws and the row comes back with its current numbers.
+        if (typeof shownFingerprint === 'string' && shownFingerprint
+          && shownFingerprint !== evidenceFingerprint(match)) return false;
+        const next = dismissSignal(signalDismissals, match);
+        if (!saveSignalDismissals(next, storage)) {
+          // Eager storage, but not eager belief: a refused write must not hide the row until
+          // reload, because the button would then look like it worked and the row would
+          // reappear later with no explanation.
+          toast('Không thể lưu tùy chọn ẩn tín hiệu.', 'error');
+          return false;
+        }
+        signalDismissals = next;
+        return true;
+      }
+    }
   });
 
   // Tra cứu (search-view.js) reads the live bindings through `live`, the stable collections through `data`,
@@ -424,7 +538,78 @@ export async function createApp(root) {
       get cefrSelection() { return cefrSelection; }
     },
     data: { vocabulary, archivedIds, deck, cefrDeck },
-    actions: { recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage) }
+    actions: {
+      speak: payload => speech.speak(payload),
+      bindSpeech: (container, resolve) => speech.bind(container, resolve), recordTelemetry, toggleFavorite, savePrefs: value => savePrefs(value, storage), openWord }
+  });
+
+  // Flow 7: the word-detail screen. It reads the same vocabulary the list does and writes only
+  // the favourite, through the same validating action, so the two screens cannot disagree.
+  const wordDetailView = createWordDetailView({
+    live: {
+      get progress() { return progress; },
+      get favorites() { return favorites; },
+      get prefs() { return prefs; },
+      get language() { return language; },
+      get presentation() { return presentation; }
+    },
+    data: { vocabulary, archivedIds },
+    actions: {
+      bindSpeech: (container, resolve) => speech.bind(container, resolve),
+      recordTelemetry, toggleFavorite,
+      // Both transitions move inside the Tra cứu area, so the shell (and its nav highlight,
+      // which already reads `search` for this route) is left alone: rebuilding it would reset
+      // the sidebar for a change of screen inside one nav entry. Coming back rebuilds the list
+      // from scratch, so the query is the one thing that does not survive the round trip.
+      backToSearch: () => { speech.cancel(); view = 'search'; renderView(); }
+    }
+  });
+
+  // Flow 8: the listening screen. It reads the phrase bank and asks the speech engine to read
+  // one phrase at a chosen speed; it writes nothing. Whether the machine can speak at all is
+  // answered here rather than assumed, so the screen can say so instead of offering a play
+  // button that does nothing.
+  const listeningView = createListeningView({
+    live: {
+      get prefs() { return prefs; },
+      get language() { return language; }
+    },
+    data: { phrases },
+    actions: {
+      speak: payload => speech.speak(payload),
+      speechReadiness: () => speech.readiness(),
+      recordTelemetry,
+      // Same rule as word detail: inside the Cụm từ nav entry, so the shell is left alone.
+      backToPhrases: () => { speech.cancel(); view = 'phrases'; renderView(); }
+    }
+  });
+
+  // Flows 9 and 10: the statistics and progress screens. They are reached from the dashboard
+  // and write nothing, so they take the same read-only inputs the dashboard already computes
+  // and two transitions back to it.
+  const insightsView = createInsightsView({
+    state: {
+      get progress() { return progress; },
+      get history() { return history; },
+      get streak() { return streak; },
+      get language() { return language; }
+    },
+    data: {
+      deck,
+      studyStats,
+      lifetimeStats: stats,
+      studyPoolIds,
+      studyActivity: () => {
+        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT, redrawCaches.dayIndex(progress, progressGeneration));
+        const cells = heatmap.weeks.flat().reverse();
+        return { heatmap, summary: activitySummary(cells) };
+      }
+    },
+    format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
+    actions: {
+      recordTelemetry,
+      backToDashboard: () => { speech.cancel(); view = 'dashboard'; renderShell(); }
+    }
   });
 
   // Phrase bank views. The session transitions stay here; the view only reads
@@ -442,6 +627,9 @@ export async function createApp(root) {
     format: { passiveGloss, phraseCefrEmptyMessage },
     actions: {
       exitPractice() { phraseSession = null; view = 'phrases'; renderShell(); },
+      // Flow 8: listening lives inside the Cụm từ entry, so only the view changes — the shell
+      // (and its nav highlight, mapped to `phrases` for this route) is not rebuilt.
+      openListening() { speech.cancel(); view = 'listening'; renderView(); },
       startPractice: () => startPhrasePractice(),
       answer: value => answerPhrase(value),
       answerOption(id) { phraseSession.givenIds = new Set([id]); answerPhrase(id); },
@@ -478,10 +666,29 @@ export async function createApp(root) {
     },
     actions: {
       renderShell,
+      rerenderKeepingFocus,
       toast,
       setLanguage: value => presentationCtl.setLanguage(value),
       setTheme: value => presentationCtl.setThemeChoice(value),
-      setKeyboardShortcuts(checked) { prefs.keyboardShortcuts = checked; persist(); },
+      setKeyboardShortcuts(checked) {
+        return applyPreference({ prefs, key: 'keyboardShortcuts', value: !!checked, persist, readStored });
+      },
+      // E1 component switches. One setter per switch, validated the same way the
+      // channel setter is: a non-boolean is refused so a hostile DOM write cannot
+      // store a truthy string that `loadPrefs` would then read as `true` forever.
+      // The accent is not a switch: it is a choice from a fixed list, validated the same way
+      // the release channel is, so a stored value the app does not know can never reach the
+      // speech engine as a language tag.
+      setSpeechAccent(value) {
+        if (!SPEECH_ACCENTS.includes(value)) return false;
+        return applyPreference({ prefs, key: 'speechAccent', value, persist, readStored });
+      },
+      speechReadiness: () => speech.readiness(),
+      setPreference(key, value) {
+        if (typeof value !== 'boolean') return false;
+        if (!COMPONENT_PREF_KEYS.includes(key)) return false;
+        return applyPreference({ prefs, key, value, persist, readStored });
+      },
       setSessionSize(size) {
         prefs.sessionSize = size;
         studyConfig = sanitizeStudyConfig({ ...studyConfig, size });
@@ -492,9 +699,7 @@ export async function createApp(root) {
       // channel untouched so a corrupt or future value can never flip the channel.
       setVersionChannel(value) {
         if (value !== 'stable' && value !== 'preview') return false;
-        prefs.channel = value;
-        persist();
-        return true;
+        return applyPreference({ prefs, key: 'channel', value, persist, readStored });
       },
       unflag(id) {
         flagged.delete(id);
@@ -591,6 +796,14 @@ export async function createApp(root) {
   // Returns whether every store was written (see learner-stores.js).
   function persist(target = storage) {
     return learnerStores.persist(target);
+  }
+
+  // Reads the preferences exactly as the store holds them, for the one case where a write did not land:
+  // the UI has to show the value the learner will still have after a reload, not the one this tab asked for.
+  // Returns null when there is no readable store, which `applyPreference` treats as "keep the previous value".
+  function readStored() {
+    if (!storage) return null;
+    try { return readJson(storage, STORAGE_KEYS.prefs, null); } catch { return null; }
   }
 
   function updateStreak() {
@@ -691,14 +904,41 @@ export async function createApp(root) {
       deckSize: poolIds.size,
       renderView,
       handlers: {
-        onNavigate: id => { view = id; sessionSummary = null; renderShell(); },
-        onHome: () => { view = 'learn'; sessionSummary = null; renderShell(); },
+        onNavigate: id => { speech.cancel(); view = id; sessionSummary = null; renderShell(); },
+        onHome: () => { speech.cancel(); view = 'learn'; sessionSummary = null; renderShell(); },
         onToggleTheme: () => { presentationCtl.toggleTheme(); renderShell(); },
         onExport: fileActions.exportDownload,
         onInterface: mode => setInterface(mode),
         onMeanings: mode => setMeanings(mode)
       }
     });
+  }
+
+  // An in-place redraw used to move focus to `#content`, which is right when the learner
+  // changes VIEW and wrong when they flip a switch: the control they are holding vanished
+  // from the tab order the moment they used it (CodeRabbit, PR #120). Redraw, then put
+  // focus back on the control that survives, on the caller's fallback, or on `#content`
+  // when neither exists (a dismissed last row). Views pass the fallback because a DOM shim
+  // has no `activeElement`: the choice of target is the part worth testing.
+  function rerenderKeepingFocus(selector) {
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    // `#content` is where focus lands when nothing specific holds it (and it is this function's
+    // own last resort), so counting it as "the control the learner is using" would make every
+    // programmatic focus beat the selector the caller passed. A redraw asked to keep focus on a
+    // named control must return it to that control, not to the page body it just fell back to.
+    const focusedId = active && active.id && active.id !== 'content' && typeof CSS !== 'undefined' && CSS.escape
+      ? `#${CSS.escape(active.id)}` : null;
+    renderShell();
+    const content = root.querySelector('#content');
+    for (const candidate of [focusedId, selector]) {
+      if (!candidate) continue;
+      const node = root.querySelector(candidate);
+      if (node && typeof node.focus === 'function') {
+        node.focus({ preventScroll: true });
+        return;
+      }
+    }
+    if (content && typeof content.focus === 'function') content.focus({ preventScroll: true });
   }
 
   function meaningSwitchMarkup(prefix) {
@@ -713,10 +953,15 @@ export async function createApp(root) {
     if (view === 'learn') renderLearn(content);
     else if (view === 'dashboard') renderDashboard(content);
     else if (view === 'search') renderSearch(content);
+    else if (view === 'word-detail') wordDetailView.renderWordDetail(content, wordDetailId);
+    else if (view === 'listening') listeningView.renderListening(content);
+    else if (view === 'stats') insightsView.renderStats(content);
+    else if (view === 'progress') insightsView.renderProgress(content);
     else if (view === 'phrases') renderPhrases(content);
     else if (view === 'phrase-practice') renderPhrasePractice(content);
     else if (view === 'exams') exams.renderList(content);
     else if (view === 'exam-detail') exams.renderDetail(content);
+    else if (view === 'exam-mock') exams.renderMock(content);
     else renderSettings(content);
     content.focus({ preventScroll: true });
   }
@@ -826,7 +1071,6 @@ export async function createApp(root) {
   // Tra cứu rendering and its search index live in search-view.js. renderSearch stays here as the
   // router's entry point; the index is built on the first visit or by the idle prewarm below.
   function renderSearch(container) { searchView.renderSearch(container); }
-
   /* ---------------------------------------------------------------------
    * Phrase bank views
    * ------------------------------------------------------------------- */
@@ -980,6 +1224,14 @@ export async function createApp(root) {
 if (typeof document !== 'undefined') {
   const root = document.getElementById('app');
   if (root) {
+    // The sticky settings search sits under the sticky topbar. Its offset is the topbar's measured
+    // height, so a wrapped topbar on a narrow screen still leaves the search reachable.
+    const syncTopbarOffset = () => {
+      const bar = document.querySelector('.topbar');
+      if (bar) document.documentElement.style.setProperty('--topbar-offset', `${bar.offsetHeight}px`);
+    };
+    window.addEventListener('resize', syncTopbarOffset);
+    window.addEventListener('chuyen-anh:boot-ready', syncTopbarOffset);
     // A boot that fails after the vocabulary has loaded leaves the shell unwritten:
     // the learner sees the loading splash for ever and the console is the only place
     // that says why. Both outcomes are announced so the static recovery panel in the

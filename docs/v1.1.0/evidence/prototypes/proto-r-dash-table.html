@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype R: dashboard as one dense table</title><link rel="stylesheet" href="common.css">
+<style>
+.top{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:.92rem}
+caption{text-align:left;font-size:.8rem;color:#4a5468;padding-bottom:6px}
+th,td{padding:9px 8px;border-bottom:1px solid #eef1f6;text-align:left}
+th{font-size:.74rem;text-transform:uppercase;letter-spacing:.03em;color:#4a5468}
+td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+tr.metric{cursor:pointer}
+tr.metric:hover{background:#f6f8fc}
+</style></head>
+<body><header><h1>Chuyên Anh — Dashboard (prototype R, dense table)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="h">
+<h2 id="h" style="font-size:1.1rem">Dashboard</h2>
+<div class="top">
+<span style="color:#4a5468;font-size:.9rem">Everything on one screen, nothing prioritised.</span>
+<button type="button" class="primary" id="start">Start recommended session</button>
+</div>
+<table>
+<caption>Select a row to open that metric.</caption>
+<thead><tr><th scope="col">Metric</th><th scope="col" style="text-align:right">Value</th></tr></thead>
+<tbody>
+<tr class="metric" id="tile-words" tabindex="0"><th scope="row">Words in deck</th><td class="num">8,852</td></tr>
+<tr class="metric" id="tile-streak" tabindex="0"><th scope="row">Day streak</th><td class="num">6</td></tr>
+<tr class="metric" id="tile-xp" tabindex="0"><th scope="row">Experience</th><td class="num">1,080</td></tr>
+<tr class="metric" id="tile-accuracy" tabindex="0"><th scope="row">First-pass accuracy</th><td class="num">84%</td></tr>
+<tr class="metric" id="drill" tabindex="0"><th scope="row">Weakest skill</th><td class="num">Listening</td></tr>
+</tbody>
+</table>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+document.getElementById('start').addEventListener('click', () => {
+  document.body.dataset.started = 'true';
+  document.getElementById('status').textContent = 'Recommended session started';
+});
+document.querySelectorAll('tr.metric').forEach(row => {
+  const activate = () => {
+    if (row.id === 'drill') { document.body.dataset.drilled = 'weak'; document.getElementById('status').textContent = 'Weakest skill opened'; }
+    else document.getElementById('status').textContent = row.textContent.replace(/\s+/g, ' ').trim() + ' selected';
+  };
+  row.addEventListener('click', activate);
+  row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); } });
+});
+document.body.dataset.opened = 'true';
+</script></body></html>

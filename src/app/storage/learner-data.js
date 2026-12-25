@@ -3,22 +3,77 @@ import { sanitizePhraseProgress } from '../domain/phrases.js';
 import { sanitizeProgress } from '../domain/scheduler.js';
 import { PROGRESS_BACKUP_MAX_BYTES } from './device-settings.js';
 import { sanitizeStudyConfig } from './study-settings.js';
+import { SPEECH_ACCENTS, DEFAULT_SPEECH_ACCENT } from '../domain/pronunciation.js';
+import { SESSION_SIZES } from '../domain/study-config.js';
+import { fingerprint } from '../core/text-fingerprint.js';
+
+// The prefs block is a whitelist, not a passthrough. `{...DEFAULT_PREFS, ...stored}`
+// used to copy every key a file or an older build had written into live state, and
+// `savePrefs` then persisted them again: a backup opened with
+// `prefs: { __proto__: … }`-shaped junk, or a key a future version renames, survived
+// the round trip inside the object the app reads. Only declared keys are kept, and
+// each is re-validated against its own type.
+// A preference switch is trusted only when the stored value is an actual boolean.
+// `value !== false` (the pre-v1.1.0 reading) let anything truthy stand in for "on",
+// so a hand-edited or extension-written profile could switch a component back on
+// over the learner's explicit off. A non-boolean now falls back to the default, which
+// is the one value this version can describe honestly.
+// One descriptor per preference. `valid` is the strict contract a backup file must meet; `normalize` maps
+// an accepted value to its stored form. Sanitising a live value and refusing a corrupt import both read
+// THIS table, so a preference added here is validated on import automatically (review thread 31): a
+// new key cannot be silently coerced to its default while the import still reports success.
+const isBoolean = value => typeof value === 'boolean';
+const PREF_SCHEMA = Object.freeze({
+  sessionSize: { valid: value => SESSION_SIZES.includes(Number(value)), normalize: value => Number(value) },
+  keyboardShortcuts: { valid: isBoolean },
+  darkMode: { valid: isBoolean },
+  lookupCefrNarrow: { valid: isBoolean },
+  channel: { valid: value => ['stable', 'preview'].includes(value), normalize: value => value },
+  panelSignals: { valid: isBoolean },
+  panelActivity: { valid: isBoolean },
+  panelWeakSpotlight: { valid: isBoolean },
+  panelXp: { valid: isBoolean },
+  panelLevels: { valid: isBoolean },
+  panelBadges: { valid: isBoolean },
+  panelStreaks: { valid: isBoolean },
+  celebrations: { valid: isBoolean },
+  speech: { valid: isBoolean },
+  speechAccent: { valid: value => SPEECH_ACCENTS.includes(value), normalize: value => value }
+});
+
+// Sanitiser per key: an accepted value is normalised, anything else takes the default. Same results as the
+// per-type functions this replaces (boolean keys fall back to DEFAULT_PREFS, the accent to DEFAULT_SPEECH_ACCENT).
+export const PREF_TYPES = Object.freeze(Object.fromEntries(Object.entries(PREF_SCHEMA).map(([key, schema]) => [
+  key,
+  value => (schema.valid(value)
+    ? (schema.normalize ? schema.normalize(value) : value)
+    : (key === 'speechAccent' ? DEFAULT_SPEECH_ACCENT : DEFAULT_PREFS[key]))
+])));
+
+/** Strict import: a PRESENT key whose value fails its descriptor is refused; an ABSENT key is not an error. */
+export function invalidPrefKey(prefs) {
+  if (!prefs || typeof prefs !== 'object') return null;
+  for (const [key, schema] of Object.entries(PREF_SCHEMA)) {
+    if (Object.hasOwn(prefs, key) && !schema.valid(prefs[key])) return key;
+  }
+  return null;
+}
+
+export function sanitizePrefs(value) {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const next = {};
+  for (const key of Object.keys(PREF_TYPES)) {
+    next[key] = PREF_TYPES[key](source[key]);
+  }
+  return next;
+}
 
 export function loadPrefs(storage = memorySafeStorage()) {
-  const value = readJson(storage, STORAGE_KEYS.prefs, {});
-  return {
-    ...DEFAULT_PREFS,
-    ...(value && typeof value === 'object' ? value : {}),
-    sessionSize: [10, 20, 30, 50].includes(Number(value?.sessionSize)) ? Number(value.sessionSize) : DEFAULT_PREFS.sessionSize,
-    keyboardShortcuts: value?.keyboardShortcuts !== false,
-    darkMode: value?.darkMode === true,
-    lookupCefrNarrow: value?.lookupCefrNarrow === true,
-    channel: ['stable', 'preview'].includes(value?.channel) ? value.channel : DEFAULT_PREFS.channel
-  };
+  return sanitizePrefs(readJson(storage, STORAGE_KEYS.prefs, {}));
 }
 
 export function savePrefs(prefs, storage = memorySafeStorage()) {
-  return writeJson(storage, STORAGE_KEYS.prefs, { ...DEFAULT_PREFS, ...prefs });
+  return writeJson(storage, STORAGE_KEYS.prefs, sanitizePrefs(prefs));
 }
 
 export function loadFavorites(storage = memorySafeStorage()) {
@@ -141,10 +196,13 @@ export function validateImportPayload(payload, validIds = null) {
   const streak = sanitizeStreak(payload.streak);
   if (!streak) throw new Error('Chuỗi ngày học liên tiếp không hợp lệ.');
   if (payload.prefs !== undefined && (!payload.prefs || typeof payload.prefs !== 'object' || Array.isArray(payload.prefs))) throw new Error('Cài đặt không hợp lệ.');
-  const importedPrefs = { ...DEFAULT_PREFS, ...(payload.prefs || {}) };
-  if (![10, 20, 30, 50].includes(Number(importedPrefs.sessionSize)) || typeof importedPrefs.keyboardShortcuts !== 'boolean' || typeof importedPrefs.darkMode !== 'boolean') {
-    throw new Error('Cài đặt chứa giá trị không hợp lệ.');
-  }
+  // The keys a v1 file may name. `sanitizePrefs` above is the loader's whitelist;
+  // here a WRONG TYPE is a corrupt file and must be refused, not quietly defaulted,
+  // because a restored profile that silently lost its settings reads as a success.
+  // An ABSENT key is not an error: files written before v1.1.0-dev1 name none of the
+  // new switches, and they must keep importing (answer 77 declined a migration gate,
+  // not backward compatibility).
+  if (invalidPrefKey(payload.prefs) !== null) throw new Error('Cài đặt chứa giá trị không hợp lệ.');
   if (payload.study !== undefined && (!payload.study || typeof payload.study !== 'object' || Array.isArray(payload.study))) {
     throw new Error('Cài đặt phiên học không hợp lệ.');
   }
@@ -168,7 +226,9 @@ export function validateImportPayload(payload, validIds = null) {
   return {
     progress,
     skippedUnknownIds,
-    prefs: { ...importedPrefs, sessionSize: Number(importedPrefs.sessionSize) },
+    // Re-validated through the same whitelist the loader uses, so an import cannot
+    // install a prefs object with keys `loadPrefs` would never produce.
+    prefs: sanitizePrefs(payload.prefs),
     favorites: new Set(validIds ? payload.favorites.filter(id => validIds.has(id)) : payload.favorites),
     history: history.slice(-HISTORY_LIMIT),
     streak,

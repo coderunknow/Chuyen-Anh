@@ -171,7 +171,15 @@ export function entrySenses(entry) {
           pos: typeof sense.pos === 'string' && sense.pos ? sense.pos : String(entry?.pos ?? ''),
           cefr: CEFR_LEVELS.includes(raw) ? raw : CEFR_UNCLASSIFIED,
           evidence: typeof sense.evidence === 'string' ? sense.evidence : 'legacy_fallback',
-          confidence: typeof sense.confidence === 'string' ? sense.confidence : ''
+          confidence: typeof sense.confidence === 'string' ? sense.confidence : '',
+          // C2 (owner decision 2026-12-20): definitions ship in the artifact, so the
+          // restore rule has to carry them or the document would hold fields the
+          // runtime drops. Empty means "this sense has none", which is the honest
+          // value for the senses WordNet has no lemma for. No view renders them yet;
+          // that is C3.
+          definition: typeof sense.definition === 'string' ? sense.definition : '',
+          definitionSource: typeof sense.definitionSource === 'string' ? sense.definitionSource : '',
+          definitionLocator: typeof sense.definitionLocator === 'string' ? sense.definitionLocator : ''
         });
       })
     : [{
@@ -181,7 +189,10 @@ export function entrySenses(entry) {
         pos: String(entry?.pos ?? ''),
         cefr: entryCefrLevel(entry),
         evidence: 'legacy_fallback',
-        confidence: ''
+        confidence: '',
+        definition: '',
+        definitionSource: '',
+        definitionLocator: ''
       }];
   if (entry && typeof entry === 'object') entrySensesCache.set(entry, built);
   return built;

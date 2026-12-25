@@ -1,6 +1,6 @@
 {
   "schema": "sec01-innerhtml-register/2",
-  "count": 33,
+  "count": 42,
   "sites": [
     {
       "id": 15,
@@ -10,6 +10,36 @@
       "trust": "learner-storage",
       "verification": "runtime: tests/browser-sec01-dashboard-hostile.cjs seeds hostile stored history entries (HTML as mode, date, total and accuracy) and drives the dashboard. Two layers protect the sink: loadHistory runs sanitizeHistoryEntry (numeric counters, parsed date), and the row template escapes every stored value it prints. tests/dashboard-view.test.mjs covers hostile streak, progress, history and deck values at the unit level. Negative control: the served copy skips the sanitizer on load and removes the escape on the history total; the suite must fail with 'a payload executed'.",
       "anchor": "container.innerHTML = `<div class=\"page-header\"><div><h1>Tổng quan</h1><p>Tiến độ học trên"
+    },
+    {
+      "id": 46,
+      "file": "src/app/app/insights-view.js",
+      "classification": "escaped",
+      "sources": "statistics/progress screens: every figure on both screens is a count or percentage derived from stored records and written through escapeHtml; the week keys come from the activity module and are escaped; no free-text stored prose is rendered at all",
+      "trust": "learner-storage",
+      "verification": "runtime: tests/insights-view.test.mjs renders both screens with hostile stored state and a hostile session mode and asserts no live tag, event handler or payload text reaches the markup, while the recorded counts still appear; the same suite pins that the chart only offers the two series the activity heatmap records. Negative control: dropping escapeHtml from a figure value makes the hostile case fail.",
+      "interpolations": [],
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div>${back}"
+    },
+    {
+      "id": 48,
+      "file": "src/app/app/insights-view.js",
+      "classification": "escaped",
+      "sources": "statistics series switch: only the chart body is rebuilt from the same markup helper the full render uses; the week labels, counts and the series label pass through escapeHtml, and no stored free text is rendered",
+      "trust": "learner-storage",
+      "verification": "runtime: tests/insights-view.test.mjs switches the series on a rendered screen and asserts the chart and table are rebuilt from the recorded counts, that the select node keeps keyboard focus, and that the change records the same stats-open event a full render does; the hostile-state case in the same suite covers the escaping of the markup this helper emits. Negative control: the same suite fails on the previous full-redraw code (the select node is replaced and focus is lost).",
+      "interpolations": [],
+      "anchor": "body.innerHTML = insightsChartBody(weeklyBuckets(heatmap.weeks), active);"
+    },
+    {
+      "id": 47,
+      "file": "src/app/app/insights-view.js",
+      "classification": "escaped",
+      "sources": "statistics/progress screens: every figure on both screens is a count or percentage derived from stored records and written through escapeHtml; the week keys come from the activity module and are escaped; no free-text stored prose is rendered at all",
+      "trust": "learner-storage",
+      "verification": "runtime: tests/insights-view.test.mjs renders both screens with hostile stored state and a hostile session mode and asserts no live tag, event handler or payload text reaches the markup, while the recorded counts still appear; the same suite pins that the chart only offers the two series the activity heatmap records. Negative control: dropping escapeHtml from a figure value makes the hostile case fail.",
+      "interpolations": [],
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div>${back}"
     },
     {
       "id": 31,
@@ -241,6 +271,30 @@
       "anchor": "container.innerHTML = `<div class=\"summary\">"
     },
     {
+      "id": 42,
+      "file": "src/app/app/listening-view.js",
+      "classification": "constant",
+      "sources": "listening: the empty-bank header. Its only interpolations are the shared back control (fixed copy through translateUiText plus iconMarkup) and the fixed empty-state sentence; no phrase, learner or stored value reaches this sink",
+      "trust": "constant",
+      "verification": "static: the right-hand side interpolates only `back` (built in this module from fixed translated copy) and translateUiText of fixed literals — there is no ${} carrying phrase, dictation or stored text; the phrase-bearing sink is registered separately as runtime-verified below",
+      "interpolations": [
+        "back",
+        "translateUiText('Luyện nghe', live.language)",
+        "translateUiText('Kho cụm từ trống nên chưa có gì để nghe.', live.language)"
+      ],
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div>${back}<h1>${translateUiText('Luyện n"
+    },
+    {
+      "id": 43,
+      "file": "src/app/app/listening-view.js",
+      "classification": "escaped",
+      "sources": "listening: the phrase card. The phrase, its meaning, its usage note and the learner's own dictation are all vocabulary or learner-typed text and are passed to escapeHtml; the rate, counts and fixed labels are constant",
+      "trust": "learner-typed",
+      "verification": "runtime: tests/listening-view.test.mjs renders the screen with a hostile phrase, meaning and dictation value and asserts no live tag or event handler reaches the output while the text still appears escaped; the same suite covers the reveal redraw that re-prints the dictation. Negative control: dropping escapeHtml on the phrase makes the hostile case fail.",
+      "interpolations": [],
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div>${back}"
+    },
+    {
       "id": 1,
       "file": "src/app/app/main.js",
       "classification": "escaped",
@@ -281,6 +335,8 @@
         "filters.level === level ? 'selected' : ''",
         "PHRASE_LEVELS.map(level => `<option value=\"${level}\" ${filters.level === level ? 'selected' : ''}>${level}</option>`).join('')",
         "Math.min(10, matches.length) || 0",
+        "iconMarkup('speaker', 'icon')",
+        "language === 'en' ? 'Practise listening' : 'Luyện nghe'",
         "miniStat(stats.total, 'Tổng cụm')",
         "miniStat(stats.practiced, 'Đã luyện')",
         "stats.accuracy",
@@ -414,7 +470,7 @@
         "miniStat(currentStats.weak, 'Từ yếu')",
         "currentStats.accuracy",
         "miniStat(`${currentStats.accuracy}%`, 'Chính xác')",
-        "examView ? `<section class=\"panel\"><h2 class=\"panel-heading\">Phạm vi kho đề</h2><div class=\"panel-body data-info\"><p><b>106 bản chép</b> · 2022–2026</p><p>Nguồn đăng lại; 22 bản HTML/OCR cần soát, vẫn mở luyện tập có chấm với khóa đáp án độ tin cậy thấp. Các mục trích xuất khác chưa được xác minh từng câu.</p><p>Luyện tập không bấm giờ; chấm tạm theo đáp án bản chép có cảnh báo, không hiển thị đáp án trước khi nộp.</p></div></section>` : `<section class=\"panel\"><h2 class=\"panel-heading\">Tiến độ</h2><div class=\"panel-body\"><div class=\"mini-stats\"> ${miniStat(currentStats.total, 'Tổng')}${miniStat(currentStats.mastered, 'Thành thạo')}${miniStat(currentStats.weak, 'Từ yếu')}${miniStat(`${currentStats.accuracy}%`, 'Chính xác')} </div></div></section> <section class=\"panel\"><h2 class=\"panel-heading\">Phím tắt</h2><div class=\"panel-body shortcuts\"> <div class=\"shortcut\"><span>Chọn đáp án</span><kbd>1–4</kbd></div><div class=\"shortcut\"><span>Lật / tiếp</span><kbd>Space</kbd></div><div class=\"shortcut\"><span>Xác nhận / tiếp</span><kbd>Enter</kbd></div><div class=\"shortcut\"><span>Xếp lượt luyện</span><kbd>R</kbd></div> </div></section>`",
+        "examView ? `<section class=\"panel\"><h2 class=\"panel-heading\">Phạm vi kho đề</h2><div class=\"panel-body data-info\"><p><b>106 bản chép</b> · 2022–2026</p><p>Nguồn đăng lại; 22 bản HTML/OCR cần soát, vẫn mở luyện tập có chấm với khóa đáp án độ tin cậy thấp. Các mục trích xuất khác chưa được xác minh từng câu.</p><p>Luyện tập có đồng hồ dẫn xuất (60 giây mỗi câu chấm được, không phải thời lượng chính thức); chấm tạm theo đáp án bản chép có cảnh báo, không hiển thị đáp án trước khi nộp.</p></div></section>` : `<section class=\"panel\"><h2 class=\"panel-heading\">Tiến độ</h2><div class=\"panel-body\"><div class=\"mini-stats\"> ${miniStat(currentStats.total, 'Tổng')}${miniStat(currentStats.mastered, 'Thành thạo')}${miniStat(currentStats.weak, 'Từ yếu')}${miniStat(`${currentStats.accuracy}%`, 'Chính xác')} </div></div></section> <section class=\"panel\"><h2 class=\"panel-heading\">Phím tắt</h2><div class=\"panel-body shortcuts\"> <div class=\"shortcut\"><span>Chọn đáp án</span><kbd>1–4</kbd></div><div class=\"shortcut\"><span>Lật / tiếp</span><kbd>Space</kbd></div><div class=\"shortcut\"><span>Xác nhận / tiếp</span><kbd>Enter</kbd></div><div class=\"shortcut\"><span>Xếp lượt luyện</span><kbd>R</kbd></div> </div></section>`",
         "(mode === INTERFACE_MODES.CLASSIC) === classic ? 'is-on' : ''",
         "prefix",
         "mode",
@@ -529,6 +585,30 @@
       "anchor": "summaryHost.innerHTML = summary.html;"
     },
     {
+      "id": 44,
+      "file": "src/app/app/word-detail-view.js",
+      "classification": "constant",
+      "sources": "word detail: the not-found header. Only the shared back control and two fixed translated sentences are interpolated; there is no record to draw, so no record data can reach this sink",
+      "trust": "constant",
+      "verification": "static: the branch renders when the id resolves to nothing, and its interpolations are `back` (fixed translated copy) plus translateUiText of fixed literals — a hostile id never reaches the markup because it is never found",
+      "interpolations": [
+        "back",
+        "translateUiText('Không tìm thấy từ này', live.language)",
+        "translateUiText('Từ này không còn trong bảng từ vựng trên thiết bị.', live.language)"
+      ],
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div>${back}<h1>${translateUiText('Không t"
+    },
+    {
+      "id": 45,
+      "file": "src/app/app/word-detail-view.js",
+      "classification": "escaped",
+      "sources": "word detail: the record screen. Headword, part of speech, senses, examples, word family, notes, register, tags, sources, locator and the learner's favourite label are all vocabulary or stored text passed to escapeHtml; source URLs additionally pass safeHttpUrl before they are written as hrefs",
+      "trust": "learner-typed",
+      "verification": "runtime: tests/word-detail-view.test.mjs renders a record whose headword is an <img onerror> payload and whose meaning is a <script> payload and asserts the output carries only escaped text and no event-handler attribute, while a safe source URL still becomes a link and a javascript: source does not. Negative control: removing escapeHtml from the headword makes the hostile case fail.",
+      "interpolations": [],
+      "anchor": "container.innerHTML = `<div class=\"page-header\"><div>${back}"
+    },
+    {
       "id": 25,
       "file": "src/app/exam/exam-view.js",
       "classification": "constant",
@@ -620,7 +700,7 @@
       "classification": "escaped",
       "sources": "exam detail load failure: the only interpolation is escapeHtml(error.message); the surrounding headings and explanation are literals",
       "trust": "constant-literal",
-      "verification": "static: message is an escapeHtml() result, the same treatment the sibling catalogue-failure site above uses; no raw data reaches the markup",
+      "verification": "static: message is an escapeHtml() result, the same treatment the sibling catalogue-failure site above uses; no raw data reaches the markup; the practice clock markup (templateFunctions examTimerSetupMarkup, examClockBarMarkup) was reviewed for the DEF-02 timer: its interpolations are integers (scorableCount, suggested, itemCount, state.remaining), digit-and-colon clock labels from formatExamClock (state.label, readout, section.label), literal class fragments, L() literal pairs, and escapeHtml(section.section) for the one paper-derived string — no raw data reaches the markup",
       "id": 39,
       "interpolations": [
         "record.year",
@@ -667,7 +747,8 @@
         "scorableCount",
         "questions.length",
         "L('câu chấm được trên đề này (trắc nghiệm, tự luận ngắn, biến đổi câu và nghe qua transcript). ' + (ungradeableCount ? ungradeableCount + ' câu còn lại được miễn tính vào mẫu số điểm khách quan (tự luận mở kèm Rubric 4 tiêu chí tham khảo, thiếu hình/audio gốc hoặc khuyết cấu trúc OCR).' : ''), 'of this paper\\'s items can be scored (choices, short answers, sentence transformations and transcript listening). ' + (ungradeableCount ? ungradeableCount + ' remaining items are formally exempt from the objective score denominator (open-ended essays with advisory 4-criterion rubrics, missing picture/audio or OCR structural defects).' : ''))",
-        "L('Không bấm giờ · Điểm ứng dụng tạm tính, không phải điểm chính thức', 'Untimed · Provisional app score, not official')",
+        "examTimerSetupMarkup(L, scorableCount)",
+        "L('Điểm ứng dụng tạm tính, không phải điểm chính thức', 'Provisional app score, not official')",
         "L('Bắt đầu luyện có chấm điểm', 'Start scored practice')",
         "s.percentage",
         "s.scale10",
@@ -734,6 +815,7 @@
         "escapeHtml(prov)",
         "pill === 'correct' ? 'exam-pill-success' : pill === 'partial' || pill === 'provisional' ? 'exam-pill-warning' : pill === 'incorrect' ? 'exam-pill-danger' : 'exam-pill-neutral'",
         "escapeHtml(pillText)",
+        "examClockBarMarkup(session, L, questions, scorableIds)",
         "submitted ? L('Xem lại bài nộp & độ tin cậy từng câu', 'Review submission & item confidence') : L('Xem lại trước khi nộp', 'Review before submitting')",
         "L('Đáp án cụ thể chỉ hiển thị sau khi nộp bài.', 'Exact answer keys are shown only after submission.')",
         "rows",
@@ -742,7 +824,7 @@
         "submitted ? '' : `<button class=\"btn primary\" id=\"exam-submit\">${L('Nộp bài', 'Submit Exam')}</button>`",
         "L('Mở Transcript bài nghe (Fallback thay thế tệp âm thanh gốc)', 'Open listening transcript (audio fallback)')",
         "L('Kho đề offline không kèm tệp âm thanh MP3 gốc; dùng transcript nguồn bên dưới để trả lời (độ tin cậy chấm điểm giảm xuống LOW).', 'Audio is not bundled offline; use the source transcript below (scoring confidence capped at LOW).')",
-        "escapeHtml(transcript)",
+        "escapeHtml(transcriptOf(question))",
         "L('Đề gốc không kèm tệp âm thanh lẫn transcript gỡ băng. Câu này gắn nhãn incomplete_stimulus (VERY_LOW) và được miễn chấm điểm khách quan (không đoán đáp án).', 'Neither audio nor transcript is bundled. Labeled incomplete_stimulus (VERY_LOW) and formally exempt from objective scoring (no answer is guessed).')",
         "L('Không tính vào mẫu số điểm:', 'Excluded from score denominator:')",
         "escapeHtml(ungradeableReasons[key?.ungradeableReason || grade?.ungradeableReason] || L('Không có đáp án dùng được cho câu này.', 'No usable answer for this item.'))",
@@ -832,15 +914,58 @@
         "ocrBanner",
         "figureBanner",
         "note",
-        "body"
+        "body",
+        "L('Chế độ bấm giờ', 'Timer mode')",
+        "L('Đếm ngược đến hạn nộp', 'Count down to the deadline')",
+        "L('Đếm thời gian đã dùng', 'Count up (elapsed time)')",
+        "L('Ẩn đồng hồ (vẫn tự nộp khi hết giờ)', 'Hide the clock (still auto-submits at the deadline)')",
+        "L('Thời lượng (phút)', 'Duration (minutes)')",
+        "suggested",
+        "itemCount",
+        "L(`Mặc định ${suggested} phút là suy từ ${itemCount} câu chấm được của chính đề này (60 giây/câu), KHÔNG phải thời lượng thi chính thức — kho đề offline không lưu thời lượng đã xác minh. Bạn có thể chỉnh 1–360 phút.`, `The ${suggested}-minute default is derived from this paper's own ${itemCount} scorable items (60 seconds per item); it is NOT an official exam duration — the offline archive stores no verified duration. Adjustable from 1 to 360 minutes.`)",
+        "state.label",
+        "state.paused ? ' is-paused' : ''",
+        "!hidden && countdown && state.remaining <= 120 ? ' is-low' : ''",
+        "hidden ? L('Đồng hồ ẩn', 'Clock hidden') : countdown ? L('Còn lại', 'Remaining') : L('Đã dùng', 'Elapsed')",
+        "L(ariaVi, ariaEn)",
+        "readout",
+        "L('Mức thời gian phần', 'Section pacing')",
+        "escapeHtml(section.section)",
+        "section.over ? L('Quá mức', 'Over budget') : section.label",
+        "section && !hidden ? `<span class=\"exam-clock-section\" id=\"exam-clock-section\" aria-live=\"off\"><small>${L('Mức thời gian phần', 'Section pacing')}</small> ${escapeHtml(section.section)} · <b id=\"exam-clock-section-value\">${section.over ? L('Quá mức', 'Over budget') : section.label}</b></span>` : ''",
+        "state.paused ? L('Tiếp tục', 'Resume') : L('Tạm dừng', 'Pause')"
       ],
-      "anchor": "container.innerHTML = `"
+      "anchor": "container.innerHTML = `",
+      "templateFunctions": [
+        "examTimerSetupMarkup",
+        "examClockBarMarkup"
+      ]
+    },
+    {
+      "id": 40,
+      "file": "src/app/exam/exam-view.js",
+      "classification": "constant",
+      "sources": "mock screen loading placeholder: a fixed literal with no interpolation",
+      "trust": "constant",
+      "verification": "static: fixed literal with no ${} expression, so no learner, stored or archive text can reach the markup; the C5 mock screen replaces it in the same tick with mockScreenMarkup() plus the practice region",
+      "interpolations": [],
+      "anchor": "container.innerHTML = '<div class=\"loading\" role=\"status\" aria-live=\"polite\"><p>Đang mở kh"
+    },
+    {
+      "id": 41,
+      "file": "src/app/exam/exam-view.js",
+      "classification": "constant",
+      "sources": "mock screen page: the right-hand side is a call to mockScreenMarkup() concatenated with the practice region, not a template literal, so this site interpolates nothing itself; every value inside mock-screen.js is escaped with escapeHtml before it is written",
+      "trust": "constant",
+      "verification": "static: the assignment carries no ${} of its own — the markup is built by mockScreenMarkup() in src/app/exam/mock-screen.js, whose template interpolations are all escapeHtml(...) results or fixed copy (the negative controls in tests/sec01-invariants.test.mjs cover the classifier), and the appended practice region is the already-registered renderExamPractice markup",
+      "interpolations": [],
+      "anchor": "container.innerHTML = mockScreenMarkup({"
     }
   ],
   "otherSinks": [
     {
       "file": "src/app/exam/exam-view.js",
-      "anchor": "current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview);",
+      "anchor": "current.outerHTML = renderExamPractice(record, questions, examPracticeSessions.get(record.id) || null, requiresManualReview, keysOverride, stimulus);",
       "classification": "escaped",
       "sources": "renderExamPractice: learner responses via escapeHtml; question.number is Number() or null; question.section, options, prompt escaped; labels and notes are constant strings or escaped",
       "trust": "learner-typed",
@@ -848,11 +973,11 @@
     }
   ],
   "verificationSummary": {
-    "innerHtmlSites": 33,
+    "innerHtmlSites": 42,
     "otherSinks": 1,
-    "runtimeVerified": 16,
+    "runtimeVerified": 21,
     "staticNotRuntime": 0,
-    "staticReasoned": 18,
-    "note": "runtimeVerified counts 15 innerHTML sites plus the 1 other sink (outerHTML): a browser test drives each with a hostile payload and checks inertness and text. staticReasoned (18): constant, numeric, or fixed-copy markup with no learner or stored text in it; these are NOT claimed as runtime-covered. The two newest static sites are the exam-detail loading placeholder (a literal with no interpolation) and the exam-detail load failure (whose only interpolation is escapeHtml(error.message)). staticNotRuntime (0): no data-derived sink is left unverified. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
+    "staticReasoned": 22,
+    "note": "runtimeVerified counts 20 innerHTML sites plus the 1 other sink (outerHTML): a browser test drives each with a hostile payload and checks inertness and text. staticReasoned (22): constant, numeric, or fixed-copy markup with no learner or stored text in it; these are NOT claimed as runtime-covered. The newest static sites are the two C5 mock-screen assignments (a fixed loading literal, and an assignment whose right-hand side is a call to mockScreenMarkup() rather than a template) and the two constant headers of the listening and word-detail screens (fixed translated copy only; the record-bearing sinks beside them are runtime-verified). staticNotRuntime (0): no data-derived sink is left unverified. The negative controls disable escapeHtml globally, so they show the harness detects unescaped output; they do not prove each sink separately."
   }
 }

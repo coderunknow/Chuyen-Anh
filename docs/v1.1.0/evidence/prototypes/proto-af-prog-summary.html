@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype AF: progress as summary cards with a short day list</title><link rel="stylesheet" href="common.css">
+<style>
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.card-tile{border:1px solid #d6dbe6;border-radius:10px;background:#fff;padding:10px;display:grid;gap:2px;align-content:start}
+.card-tile b{font-size:1.3rem}
+.card-tile span{font-size:.74rem;color:#4a5468}
+.days{display:grid;gap:8px;margin-top:14px}
+.day{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:10px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff;font:inherit;text-align:left;cursor:pointer}
+.milestones{display:grid;gap:8px;margin-top:14px}
+.ms{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:10px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff;font:inherit;text-align:left;cursor:pointer}
+</style></head>
+<body><header><h1>Chuyên Anh — Progress (prototype AF, summary cards)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="h">
+<h2 id="h" style="font-size:1.1rem">Progress</h2>
+<p>Three totals, then the five most recent days, then the milestones. Nothing is on a timeline.</p>
+<div class="cards">
+<div class="card-tile"><b>177</b><span>cards this week</span></div>
+<div class="card-tile"><b>142</b><span>cards last week</span></div>
+<div class="card-tile"><b>84%</b><span>first-pass accuracy</span></div>
+</div>
+<div class="days" id="entries">
+<button type="button" class="day" data-day="today"><span><b>Today</b></span><span>42 cards · 88%</span></button>
+<button type="button" class="day" data-day="yesterday"><span><b>Yesterday</b></span><span>30 cards · 79%</span></button>
+<button type="button" class="day" data-day="d3"><span><b>Sunday</b></span><span>55 cards · 84%</span></button>
+<button type="button" class="day" data-day="d4"><span><b>Saturday</b></span><span>12 cards · 75%</span></button>
+<button type="button" class="day" data-day="d5"><span><b>Friday</b></span><span>38 cards · 86%</span></button>
+</div>
+<div class="milestones" id="milestones">
+<p style="margin:0;font-weight:700">Next milestones</p>
+<button type="button" class="ms" id="milestone"><span>1,200 experience</span><span>1,080 / 1,200</span></button>
+<button type="button" class="ms"><span>10-day streak</span><span>6 / 10</span></button>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+document.getElementById('entries').addEventListener('click', e => {
+  const b = e.target.closest('.day'); if (!b) return;
+  document.body.dataset.entry = b.dataset.day;
+  document.getElementById('status').textContent = b.textContent.replace(/\s+/g, ' ').trim() + ' opened';
+});
+document.getElementById('milestone').addEventListener('click', () => {
+  document.body.dataset.milestone = 'true';
+  document.getElementById('status').textContent = 'Milestone opened';
+});
+document.body.dataset.opened = 'true';
+</script></body></html>

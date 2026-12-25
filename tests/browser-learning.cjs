@@ -7,6 +7,8 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const playwright = require('playwright-core');
+const { announceFailure } = require(path.join(__dirname, 'helpers/workflow-annotation.cjs'));
+const { declaredVersion } = require(path.join(__dirname, 'helpers/release_version.cjs'));
 const { withFreshWorldScenario } = require(path.join(__dirname, 'helpers/fresh_world.cjs'));
 const { makeBoundedScenario } = require(path.join(__dirname, 'helpers/bounded_scenario.cjs'));
 async function launchSelectedBrowser() {
@@ -45,40 +47,20 @@ let failedPage = null;
 // screenshot while every passing shard produced a ~0.7 KB log, and the shard's cause could not be
 // separated from a crash. Each outcome is now named in the log, and the reason is written to the
 // artifact directory as well, so the uploaded artifact always states what happened.
-async function captureFailureScreenshot() {
-  const dir = process.env.BROWSER_SCREENSHOT_DIR;
-  if (!dir) {
-    console.error('failure screenshot skipped: BROWSER_SCREENSHOT_DIR is not set');
-    return;
-  }
-  const engine = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
-  let note = null;
-  if (!failedPage) {
-    // A load-time crash (the page never opened, or never reached the first navigation) is the
-    // case most likely to fail this way, and it is exactly the case where a screenshot matters.
-    note = 'no page was opened before the failure: this is a crash or setup failure, not an '
-      + 'assertion on rendered content, so there is nothing to photograph';
-  } else if (typeof failedPage.isClosed === 'function' && failedPage.isClosed()) {
-    note = 'the page was already closed when the failure was captured';
-  }
-  try {
-    fs.mkdirSync(dir, { recursive: true });
-    if (note) {
-      fs.writeFileSync(path.join(dir, `learning-${engine}-no-screenshot.txt`), `${note}\n`);
-      console.error(`failure screenshot skipped: ${note}`);
-      return;
-    }
-    await failedPage.screenshot({ path: path.join(dir, `learning-${engine}-failure.png`), fullPage: true });
-    console.error(`failure screenshot written to ${dir}`);
-  } catch (shotError) {
-    // A screenshot that cannot be taken must never mask the real failure.
-    console.error(`could not capture a failure screenshot: ${shotError.message}`);
-    try {
-      fs.writeFileSync(path.join(dir, `learning-${engine}-no-screenshot.txt`),
-        `screenshot attempt failed: ${shotError.message}\n`);
-    } catch { /* the log line above already carries the reason */ }
-  }
-}
+//
+// What that run's log still left open is settled in tests/helpers/failure_capture.cjs. The log
+// printed `failure screenshot written` and then `could not capture a failure screenshot: Target
+// page, context or browser has been closed`, because the fresh-world catch photographed the page
+// before its `finally` closed that scenario's browser, and `main()`'s catch then retried after the
+// close. The retry can never succeed, and a crash-shaped line in the failure tail is exactly what
+// made the cause inseparable from a crash, so a closed target is a named skip. The behaviour lives
+// in the helper so tests/fresh-world-failure.test.cjs exercises the shipped hook, not a copy.
+const { createFailureCapture } = require(path.join(__dirname, 'helpers/failure_capture.cjs'));
+const captureFailureScreenshot = createFailureCapture({
+  getDir: () => process.env.BROWSER_SCREENSHOT_DIR,
+  getEngine: () => (process.env.BROWSER_ENGINE || 'chromium').toLowerCase(),
+  getPage: () => failedPage,
+});
 
 // DEF-04 diagnostics. Waits for the priority session exactly as before (same
 // default timeout, same error); only on failure does it record the state that
@@ -154,6 +136,15 @@ async function main() {
     // The page a failure should be photographed from. Scenarios that open their
     // own browser (freshWorld) reassign this while they run.
     failedPage = page;
+    // Dialogs are answered HERE, at page creation, rather than inside the scenario that happens to need
+    // one. Two reasons, and the first one bit this suite when the backup-import confirmation landed:
+    // `run-browser-suites.sh` splits this file into parts, so a `page.on('dialog', ...)` registered in
+    // scenario N is absent from the shard that runs scenario M -- the import scenarios passed or failed
+    // depending on where the cut fell, which is not a property of the app. And Playwright's default is to
+    // DISMISS, so an unhandled confirm silently cancels a destructive action and the suite then waits
+    // forever for a success toast that the app was right never to show.
+    const dialogAnswers = [];
+    page.on('dialog', dialog => { dialogAnswers.push(dialog.type()); dialog.accept(); });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     // This suite was written against the whole vocabulary bank and mostly drives
@@ -269,6 +260,29 @@ async function main() {
       await page.reload();
       await page.locator('[data-session="favorites"]').click();
     }
+    // Grade the card currently on screen, whichever exercise the session chose, and return once the app
+    // has recorded it. Needed by the backup-import scenarios: the confirmation prompt is about LOSS, so it
+    // only fires on a device that actually has studied progress -- and seeding favourites or an unstarted
+    // deck is not studied progress. Clicking a WRONG option is deliberate: it needs no knowledge of the
+    // answer and still leaves a row with wrongCount > 0, which is what the gate reads.
+    async function gradeCurrentCard() {
+      const options = page.locator('[data-option]:enabled');
+      if (await options.count()) {
+        await options.first().click();
+      } else if (await page.locator('#spelling-input').count()) {
+        await page.locator('#spelling-input').fill('definitely not the word');
+        await page.locator('#spelling-input').press('Enter');
+      } else {
+        // A card with no options and no spelling box is a reveal card: flipping it and pressing the
+        // self-grade button is the only way to record an answer, and `again` is the grade that cannot be
+        // mistaken for a correct one.
+        await page.locator('#flip-card').click();
+        await page.locator('#again').click();
+      }
+      await page.locator('#next-card, #feedback-area, .session-summary').first().waitFor();
+      await page.waitForTimeout(80);
+    }
+
     async function next() {
       assert.equal(await page.evaluate(() => document.activeElement.id), 'next-card');
       await page.keyboard.press('Enter');
@@ -669,7 +683,7 @@ async function main() {
 
     // The shipped build identifies itself.
     await sprint.locator('[data-view="settings"]').click();
-    assert.equal(await sprint.locator('#app-version').innerText(), 'v1.0.0');
+    assert.equal(await sprint.locator('#app-version').innerText(), declaredVersion());
     assert.deepEqual(sprintErrors, []);
 
     // Error -> intervening word -> typed corrective retrieval -> truthful summary.
@@ -745,10 +759,10 @@ async function main() {
     assert.equal(await page.getByRole('combobox', { name: 'Ngôn ngữ giao diện' }).count(), 1, 'the interface-language select has a name');
     assert.equal(await page.getByRole('combobox', { name: 'Số thẻ mặc định mỗi phiên' }).count(), 1, 'the session-size select has a name');
     const tabKey = engineLabel === 'webkit' ? 'Alt+Tab' : 'Tab';
-    await page.keyboard.press(tabKey);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'language-setting', 'keyboard navigation reaches the interface-language selector first');
-    await page.keyboard.press(tabKey);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'theme-setting', 'keyboard navigation reaches the named theme selector');
+    for (const expectId of ['settings-search', 'language-setting', 'theme-setting']) {
+      await page.keyboard.press(tabKey);
+      assert.equal(await page.evaluate(() => document.activeElement.id), expectId, 'keyboard navigation reaches the settings search, then the interface-language selector, then the theme selector');
+    }
     await page.keyboard.press(tabKey);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'keys-setting', 'keyboard navigation reaches the named shortcut switch');
     const switchFocus = await page.locator('#keys-setting').evaluate(input => ({
@@ -1056,7 +1070,7 @@ async function main() {
     await page.locator('#start-quiz').click();
     assert.equal(await page.locator('.flashcard').count(), 1);
     await page.locator('[data-view="settings"]').click();
-    page.on('dialog', dialog => dialog.accept());
+    // accepted by the page-level handler registered at creation
     await page.locator('#reset-setting').click();
     await page.locator('.toast').filter({ hasText: 'Đã xóa dữ liệu học' }).waitFor();
     await page.locator('[data-view="learn"]').click();
@@ -1073,8 +1087,20 @@ async function main() {
     const activeDownload = page.waitForEvent('download');
     await page.locator('#export-setting').click();
     const activeBackup = fs.readFileSync(await (await activeDownload).path());
+    // Give the device something to lose. The prompt is gated on loss, so an assertion that it fired is only
+    // meaningful once a graded answer exists -- against an untouched profile the correct behaviour is to
+    // import without asking, which is the other scenario below.
+    await page.locator('[data-view="learn"]').click();
+    await page.locator('.flashcard').first().waitFor();
+    await gradeCurrentCard();
+    await page.locator('[data-view="settings"]').click();
+    const dialogsBefore = dialogAnswers.length;
     await page.locator('#import-setting').setInputFiles({ name: 'active.json', mimeType: 'application/json', buffer: activeBackup });
     await page.locator('.toast').filter({ hasText: 'Đã khôi phục tiến độ' }).waitFor();
+    // The prompt is the feature. Asserting it fired here -- on the page, through a real confirm() -- is
+    // what keeps a future refactor from quietly dropping the gate while the import still succeeds.
+    assert.equal(dialogAnswers.length, dialogsBefore + 1, 'the backup import asked before overwriting');
+    assert.equal(dialogAnswers[dialogAnswers.length - 1], 'confirm');
     await page.locator('[data-view="learn"]').click();
     assert.equal(await page.locator('.session-grid--focus').count(), 1, 'import returns to the session chooser');
     assert.equal(await page.locator('.flashcard').count(), 0, 'an imported bundle does not continue the previous session');
@@ -2066,13 +2092,13 @@ async function main() {
       'the study view becomes the active view');
     await page.locator('#exit-session').click();
 
-    // The summary's "XP earned" must equal the increase in the total XP.
+    // The summary's "XP earned" must equal the increase in the total XP, the gain must be bounded to what one 10-word session can earn, and the total the summary prints must equal the total the picker recomputes from the same persisted records with the app's own calculateXp -- that last pairing is the non-vacuity check, because a stale or invented total cannot satisfy it. A `xpGainedShown > 0` guard used to sit where the bound does now, and it asserted something the product deliberately does not guarantee: answerEverything clicks the first enabled option, so quick10 can be answered wrongly throughout, and an all-wrong session pays nothing (calculateXp only counts first-pass correct records and history entries with correct > 0; pinned in tests/static-app.test.js). That is a correct report, not a defect -- but it failed CI twice as `the reported gain is session-sized, got 0`, on chromium shard 3 at 24fc12f and firefox shard 3 at 6cba07c. Negative control: answering every turn wrong renders exactly `+0` against the unchanged 10800 total; positive control: answering every turn right renders `+125` and the picker then shows 10925.
     await page.evaluate(() => {
       const progress = {};
       for (let index = 1; index <= 120; index += 1) {
         progress[String(index)] = {
           id: String(index), state: 'review', ease: 2.5, interval: 10,
-          correctCount: 9, wrongCount: 0, streak: 9,
+          correctCount: 9, wrongCount: 0, streak: 9, xpAwards: 1,
           lastReviewed: Date.now() - 86400000, nextReview: Date.now() + 9 * 86400000, lapses: 0
         };
       }
@@ -2083,7 +2109,7 @@ async function main() {
     await page.reload();
     await page.locator('[data-session="new"]').waitFor();
     const xpBeforeQuick = Number((await page.locator('.hero-metric strong').last().innerText()).replace(/\D/g, ''));
-    assert.equal(xpBeforeQuick, 10800, 'the seeded profile really carries 10,800 XP');
+    assert.equal(xpBeforeQuick, 1200, 'the seeded profile really carries 120 one-time word awards = 1,200 XP');
     await page.locator('.session-card[data-session="quick10"]').click();
     await answerEverything();
     const quickSummary = await page.locator('.summary').innerText();
@@ -2091,10 +2117,10 @@ async function main() {
     const xpTotalShown = Number((quickSummary.match(/Tổng (\d+) XP/) || [])[1]);
     assert.equal(xpTotalShown - xpBeforeQuick, xpGainedShown,
       `a classic session reports only its own XP (shown +${xpGainedShown} of ${xpTotalShown}, baseline ${xpBeforeQuick})`);
-    assert.ok(xpGainedShown > 0 && xpGainedShown < 500, `the reported gain is session-sized, got ${xpGainedShown}`);
+    assert.ok(xpGainedShown >= 0 && xpGainedShown < 500, `the reported gain is session-sized and never negative, got ${xpGainedShown}`);
     await page.locator('#again').click();
     assert.equal(await page.locator('.flashcard').count(), 0, 'Học tiếp returns to the session picker');
-    assert.equal(await page.locator('.hero-metric strong').first().innerText() !== null, true);
+    assert.equal(Number((await page.locator('.hero-metric strong').last().innerText()).replace(/\D/g, '')), xpTotalShown, 'the picker recomputes from the persisted records the same XP total the summary reported');
 
     // A typed answer is not thrown away by the star or flag button.
     await page.evaluate(() => {
@@ -2293,11 +2319,73 @@ async function main() {
 
     // Resetting the profile clears the phrase store as well as the word store.
     await page.locator('[data-view="settings"]').click();
-    // The suite already accepts dialogs for this page (see the reset scenario above).
+    // The page-level handler answers this confirm; relying on a sibling scenario to have registered
+    // one is what made this suite shard-order dependent.
     await page.locator('#reset-setting').click();
     await page.locator('.toast').filter({ hasText: 'Đã xóa dữ liệu học' }).waitFor();
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('chuyen-anh.phrases.v1') || '{}')), {},
       'reset clears phrase progress');
+
+    markPhase("Declining the backup confirmation is a true no-op in the browser.");
+    // ---- Declining the backup confirmation is a true no-op in the browser.
+    // The unit suite proves this against a fake storage; the thing only a browser can show is that the
+    // dialog is a real window.confirm the learner can say no to, and that saying no leaves the running
+    // session, the stored progress and the picked file exactly as they were.
+    await seed(['298', '2']);
+    await page.locator('#start-quiz').click();
+    assert.equal(await page.locator('.flashcard').count(), 1, 'a session is running before the attempt');
+    const declinedDownload = page.waitForEvent('download');
+    await page.locator('[data-view="settings"]').click();
+    await page.locator('#export-setting').click();
+    const declineBackup = fs.readFileSync(await (await declinedDownload).path());
+    // The bundle is exported before the device has anything studied, on purpose: importing it back must be
+    // refused by a prompt that is justified by the DEVICE's progress, not by the file's. Grade a card now,
+    // so "this device has N studied words that will be replaced" is true, and read the counts afterwards so
+    // progressBefore includes the graded row. The fixture also leaves favourites starred on this device, which
+    // is the second half of what the import would erase — see the assertions below.
+    await page.locator('[data-view="learn"]').click();
+    await page.locator('.flashcard').first().waitFor();
+    await gradeCurrentCard();
+    await page.locator('[data-view="settings"]').click();
+    const gradedProgress = await read('progress');
+    const studiedHere = Object.values(gradedProgress || {}).filter(value => value && ((value.correctCount || 0) > 0 || (value.wrongCount || 0) > 0)).length;
+    assert.ok(studiedHere > 0, 'precondition: the device now holds studied progress for the gate to protect');
+    // Snapshot AFTER grading: the claim being tested is that a declined import leaves the device exactly as
+    // it was, and "as it was" includes the work the gate exists to protect.
+    const progressBefore = await read('progress');
+    // Swap the page-level accepting handler for a dismissing one, for this action only.
+    page.removeAllListeners('dialog');
+    let confirmText = '';
+    page.on('dialog', async dialog => { confirmText = dialog.message(); await dialog.dismiss(); });
+    await page.locator('#import-setting').setInputFiles({ name: 'decline.json', mimeType: 'application/json', buffer: declineBackup });
+    await page.locator('.toast').filter({ hasText: 'Đã hủy nhập' }).waitFor();
+    // The prompt has to state the device's whole loss, not the flashcard half of it. This scenario is exactly
+    // the case the single-store check got wrong: the device holds studied words AND starred favourites, and the
+    // import replaces both, so both counts belong in the sentence the learner reads before deciding.
+    assert.match(confirmText, new RegExp(`Máy này đang có ${studiedHere} từ đã học`),
+      `the prompt states the device's studied words (${studiedHere}): ${confirmText}`);
+    const starredHere = Array.isArray(await read('favorites')) ? (await read('favorites')).length : 0;
+    assert.ok(starredHere > 0, 'precondition: this device holds favourites as well as studied words');
+    assert.ok(confirmText.includes(`${starredHere} từ yêu thích`),
+      `the prompt names the favourites the import would replace (${starredHere}): ${confirmText}`);
+    assert.match(confirmText, /sẽ bị thay thế\. Tiếp tục\?/, `and it stays a question: ${confirmText}`);
+    assert.deepEqual(await read('progress'), progressBefore, 'no stored progress changed');
+    await page.locator('[data-view="learn"]').click();
+    assert.equal(await page.locator('.flashcard').count(), 1, 'the running session survived the declined import');
+    // Restore the accepting handler for every scenario that follows.
+    page.removeAllListeners('dialog');
+    page.on('dialog', dialog => { dialogAnswers.push(dialog.type()); dialog.accept(); });
+    // Picking the SAME file again must run the import. `inputValue()` on a file input is always '' in a
+    // browser, so asserting the field was cleared would be vacuous -- the only observable proof that the
+    // handler reset `event.target.value` is that a repeat selection of an identical file fires `change`
+    // again, which is what the retry below checks by succeeding.
+    const dialogsBeforeRetry = dialogAnswers.length;
+    await page.locator('[data-view="settings"]').click();
+    await page.locator('#import-setting').setInputFiles({ name: 'decline.json', mimeType: 'application/json', buffer: declineBackup });
+    await page.locator('.toast').filter({ hasText: 'Đã khôi phục tiến độ' }).waitFor();
+    assert.equal(dialogAnswers.length, dialogsBeforeRetry + 1, 'the retry asked again, then imported');
+    await page.locator('[data-view="learn"]').click();
+    assert.equal(await page.locator('.flashcard').count(), 0, 'the accepted retry did end the session it had preserved');
 
     markPhase("RC2: a matching board introduces new words first, changing the left");
     // ---- RC2: a matching board introduces new words first, changing the left
@@ -2423,6 +2511,13 @@ async function main() {
         // The scenario's own tab is what a failure here should photograph.
         failedPage = page;
         page.on('pageerror', error => ownErrors.push(error.message));
+        // Same rule as the main page: a tab from a separate context gets its own accepting handler, because
+        // Playwright's default DISMISSES a confirm and this suite's tabs are where the destructive actions
+        // live (the quota-failure import, RT-07). Without this, the learner's own "yes, replace my progress"
+        // is answered by an automation default and the scenario waits for a toast the app was right not to
+        // show -- and because the file is sharded, nothing about that failure is reproducible from the part
+        // list alone.
+        page.on('dialog', dialog => dialog.accept());
         await page.goto(origin);
         // The first navigation can settle a beat after goto resolves in this
         // single-process Chromium; bounded retries classify it instead of
@@ -2544,7 +2639,8 @@ async function main() {
         await tabB.locator('[data-session="favorites"]').waitFor();
         await world.startRaceSession(tabA);
         await world.gradeRace(tabA, '2', true);
-        tabB.on('dialog', dialog => dialog.accept());
+        // no dialog handler here: openTab() registered one, and a second listener would call accept()
+        // twice on the same dialog and reject with "Dialog is already handled".
         await tabB.locator('[data-view="settings"]').click();
         await tabB.locator('#reset-setting').click();
         await tabB.locator('.toast').filter({ hasText: 'Đã xóa dữ liệu học' }).waitFor();
@@ -3182,7 +3278,7 @@ async function main() {
     await about.waitFor();
     const aboutText = await about.innerText();
     assert.match(aboutText, /Chuyên Anh/);
-    assert.match(aboutText, /v1\.0\.0/, 'the About panel shows the shipped version');
+    assert.match(aboutText, new RegExp(declaredVersion().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'the About panel shows the shipped version');
     assert.match(aboutText, /MIT License · © 2026 coderunknow/);
     assert.match(aboutText, /Flashcard từ vựng/);
     await about.locator('summary').click();
@@ -3244,7 +3340,7 @@ async function main() {
       assert.match(download.suggestedFilename(), /^chuyen-anh-diagnostics-\d{4}-\d\d-\d\d\.json$/);
       const report = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
       assert.equal(report.product, 'Chuyen-Anh');
-      assert.match(report.appVersion, /^v1\.0\.0$/);
+      assert.match(report.appVersion, new RegExp('^' + declaredVersion().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'));
       assert.equal(report.consent.enabled, true);
       assert.equal(report.eventCount, report.events.length);
       assert.equal(['mobile', 'tablet', 'desktop'].includes(report.environment.viewport), true, 'the viewport is bucketed, not exact');
@@ -3523,5 +3619,8 @@ async function main() {
 }
 main().catch(error => {
   console.error(error);
+  // The exit code alone is not diagnosable when the Actions log cannot be fetched: this is what
+  // the check-runs annotations API returns.
+  announceFailure(error, { label: 'browser-learning' });
   process.exitCode = 1;
 });

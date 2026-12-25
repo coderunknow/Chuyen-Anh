@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype T: word detail stacked end to end</title><link rel="stylesheet" href="common.css">
+<style>
+.head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.head h2{margin:0;font-size:1.5rem}
+.block{border:1px solid #d6dbe6;border-radius:8px;background:#fff;padding:12px;margin-top:10px}
+.block h3{margin:0 0 4px;font-size:.95rem}
+ul{margin:6px 0 0;padding-left:18px}
+</style></head>
+<body><header><h1>Chuyên Anh — Word detail (prototype T, stacked)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="w">
+<div class="head"><h2 id="w">resilient</h2><span class="state-pill">adjective</span></div>
+<p class="config-hint">Everything on one page in reading order. Nothing is hidden, so nothing has to be opened.</p>
+<div class="block">
+<h3>Meaning</h3>
+<p style="margin:0"><b>able to recover quickly from difficulty</b></p>
+<p class="config-hint" style="margin-bottom:0">Source: WordNet 3.0 (provable sense) · classification: dictionary definition</p>
+</div>
+<div class="block">
+<h3>Collocations</h3>
+<ul id="collocations"><li>resilient economy</li><li>resilient community</li><li>remarkably resilient</li></ul>
+<p class="config-hint" style="margin-bottom:0">Classification: editorial usage note · not an authority claim</p>
+</div>
+<div class="block">
+<h3>Examples</h3>
+<ul id="examples"><li>The resilient crop survived the drought.</li><li>She remained resilient after the setback.</li></ul>
+</div>
+<div class="block">
+<h3>Word family</h3>
+<ul><li>resilience <span class="config-hint">(noun)</span></li><li>resiliently <span class="config-hint">(adverb)</span></li></ul>
+</div>
+<div class="block">
+<h3>Synonyms and antonyms</h3>
+<ul><li>synonyms: tough, hardy, buoyant</li><li>antonyms: fragile, brittle, vulnerable</li></ul>
+</div>
+<div class="block" id="register" data-last>
+<h3>Register and notes</h3>
+<p style="margin:0">Neutral to formal. Common in news and academic writing; less common in casual speech.</p>
+<p class="config-hint" style="margin-bottom:0">Classification: editorial usage note · compiled and reviewed · not an authority claim</p>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+document.body.dataset.opened = 'true';
+// Nothing here is a control: the content is already in the document. "Reaching" a block
+// means it has come into view, which an observer records - the same event a reader would
+// notice, without inventing a widget for the layout to press.
+const observer = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    document.body.dataset[entry.target.id] = 'true';
+    document.getElementById('status').textContent = entry.target.id + ' reached';
+    observer.unobserve(entry.target);
+  }
+}, { threshold: 0.25 });
+for (const id of ['collocations', 'examples', 'family', 'synonyms', 'register']) {
+  // A missing node would abort the whole loop and silently leave the blocks past that
+  // point unobserved - which is exactly how the register block first failed to report.
+  const el = document.getElementById(id);
+  if (el) observer.observe(el);
+}
+</script></body></html>

@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype L: exam review, one question at a time</title><link rel="stylesheet" href="common.css">
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.score{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0}
+.score b{font-size:1.6rem}
+.stage{max-width:720px;margin:0 auto}
+.verdict{font-size:.8rem;padding:2px 8px;border-radius:999px;border:1px solid #cfd6e2}
+.ok{border-color:#17603a;color:#17603a}
+.no{border-color:#8f2424;color:#8f2424}
+.src{margin-top:8px;border-left:4px solid #1f3b63;background:#eef3fa;padding:10px}
+.nav{display:flex;gap:8px;margin-top:14px;justify-content:space-between}
+.dots{display:flex;gap:4px;flex-wrap:wrap;margin-top:12px}
+.dot{width:10px;height:10px;border-radius:50%;background:#d6dbe6}
+.dot.ok{background:#17603a}
+.dot.no{background:#8f2424}
+</style></head>
+<body><header><h1>Chuyên Anh — Exam review (prototype L, one question at a time)</h1></header>
+<main>
+<section class="card" id="setup" aria-labelledby="s-h">
+<h2 id="s-h" style="font-size:1.05rem">Review · Chuyên Anh grade 10</h2>
+<div class="score"><span><b>18</b> / 25 correct</span><span><b>72%</b> application-calculated</span><span><b>31:04</b> used</span></div>
+<p class="config-hint">Application-calculated. Not an official score.</p>
+<button type="button" class="primary" id="open">Start review</button>
+<p class="status" id="status" role="status"></p>
+</section>
+
+<section class="card" id="review" hidden aria-labelledby="q-h">
+<div class="stage">
+<div class="bar"><h2 id="q-h" style="font-size:1.05rem;margin:0">Question <span id="n">1</span> of 25</h2><span id="v" class="verdict ok">correct</span></div>
+<p class="q" id="prompt" style="font-size:1.15rem;font-weight:700"></p>
+<p><b>Your answer:</b> <span id="yours"></span></p>
+<p><b>Reference answer:</b> <span id="key"></span></p>
+<div class="src"><p><b>Why:</b> the reference answer is the one recorded with the key.</p>
+<p class="config-hint">Source: chuyen-anh-grade10 · not an official cross-check.</p></div>
+<div class="dots" id="dots" aria-hidden="true"></div>
+<div class="nav"><button type="button" class="btn" id="prev">Previous</button><button type="button" class="primary" id="next">Next</button></div>
+</div>
+</section>
+</main>
+<script>
+const data=[
+ ['Which sentence best paraphrases the underlined clause?','The policy was revised after the evidence was reviewed.',true],
+ ['What is the writer\'s main claim?','That urban bees outperform rural ones.',false],
+ ['The word "decline" in line 12 most nearly means…','a gradual decrease',true],
+ ['What does the author suggest about the data?','It covers only three years.',true],
+ ['Which heading best fits the second paragraph?','A contested method',true]
+];
+let i=0;
+const dots=document.getElementById('dots');
+data.forEach(q=>{const d=document.createElement('span');d.className='dot '+(q[2]?'ok':'no');dots.appendChild(d);});
+function render(){
+  const q=data[i];
+  document.getElementById('n').textContent=String(i+1);
+  const v=document.getElementById('v'); v.textContent=q[2]?'correct':'incorrect'; v.className='verdict '+(q[2]?'ok':'no');
+  document.getElementById('prompt').textContent=q[0];
+  document.getElementById('yours').textContent=q[1];
+  document.getElementById('key').textContent=q[1];
+  document.body.dataset.explained=String(i+1);
+  document.getElementById('status').textContent='Showing question '+(i+1);
+  document.getElementById('prev').disabled = i===0;
+  document.getElementById('next').textContent = i>=data.length-1 ? 'Finish review' : 'Next';
+}
+document.getElementById('open').addEventListener('click',()=>{document.getElementById('setup').hidden=true;document.getElementById('review').hidden=false;document.body.dataset.opened='true';render();});
+document.getElementById('next').addEventListener('click',()=>{if(i<data.length-1){i++;render();}});
+document.getElementById('prev').addEventListener('click',()=>{if(i>0){i--;render();}});
+</script></body></html>

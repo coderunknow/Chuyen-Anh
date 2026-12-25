@@ -4,7 +4,9 @@ import re
 import unittest
 from pathlib import Path
 
-from scripts.exams.embed_archive import ARCHIVE, HTML, MARKER, build_payload, serialize_payload
+from scripts.exams.embed_archive import (ARCHIVE, HTML, INTERN_FIELDS, INTERN_SCHEMA, MARKER,
+                                build_payload, deserialize_payload, intern_payload,
+                                serialize_payload)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,11 +23,53 @@ class ExamArchiveEmbedTests(unittest.TestCase):
 
     def test_standalone_block_matches_deterministic_archive_build(self):
         self.assertEqual(self.embedded, serialize_payload(self.payload))
-        data = json.loads(self.embedded)
+        # The block is the interned envelope, so the count that matters is the count of records the
+        # decoder hands back, not the number of keys in the envelope.
+        envelope = json.loads(self.embedded)
+        self.assertEqual(envelope['schema'], INTERN_SCHEMA)
+        data = deserialize_payload(self.embedded)
         self.assertEqual(len(data), 106)
         self.assertEqual(len({record['id'] for record in data}), 106)
-        self.assertNotRegex(self.embedded, r'</script')
+        self.assertIsNone(re.search(r'</script', self.embedded, flags=re.IGNORECASE))
         self.assertGreater(sum(len(record['markdown'].encode('utf-8')) for record in data), 3_900_000)
+
+    def test_interning_is_lossless_and_actually_smaller(self):
+        # Two properties, both needed: the encoding must not change a single decoded value (the
+        # transcripts feed scoring and the paperKey hashes the history store, so a drift here would
+        # silently invalidate stored results), and it must be worth its complexity.
+        envelope, table = intern_payload(self.payload)
+        self.assertEqual(deserialize_payload(envelope), self.payload)
+        plain = json.dumps(self.payload, ensure_ascii=False, separators=(',', ':'))
+        interned = json.dumps(envelope, ensure_ascii=False, separators=(',', ':'))
+        self.assertLess(len(interned), len(plain) - 1_000_000,
+                        'interning the repeated answer-key prose must save over a megabyte')
+        # A table entry that is never referenced is a bug: it means the encoder interned something the
+        # decoder would not look up, and the two would drift apart on the next field added.
+        referenced = {-value - 1 for record in envelope['records'] for entry in record['answerKey']
+                      for field, value in entry.items() if field in INTERN_FIELDS and isinstance(value, int) and value < 0}
+        self.assertEqual(len(referenced), len(table))
+        self.assertTrue(all(index < len(table) for index in referenced))
+
+    def test_deserialize_refuses_a_broken_envelope_instead_of_guessing(self):
+        # Every one of these would otherwise substitute a missing answer for a real one, and a missing
+        # answer is scored as a wrong answer by the learner.
+        envelope, _table = intern_payload(self.payload[:1])
+        for mutation in (
+            lambda e: e.pop('strings'),
+            lambda e: e.update(schema='exam-archive-interned/2'),
+            lambda e: e.update(strings=['ok', 42]),
+            lambda e: e.update(strings=['ok', ['mixed', 7]]),
+            lambda e: e['records'][0]['answerKey'][0].update(reasoning=-9999),
+            lambda e: e['records'][0]['answerKey'][0].update(reasoning=-1.5),
+            lambda e: e['records'][0]['answerKey'][0].update(reasoning=3),
+            lambda e: e.update(records=[42]),
+            lambda e: e.update(records='nope'),
+        ):
+            broken = json.loads(json.dumps(envelope))
+            mutation(broken)
+            with self.subTest(mutation=mutation):
+                with self.assertRaises(ValueError):
+                    deserialize_payload(broken)
 
     def test_each_embedded_body_matches_the_archive_without_front_matter_edits(self):
         for record in self.payload:
@@ -82,6 +126,34 @@ class ExamArchiveEmbedTests(unittest.TestCase):
         self.assertEqual(total_q, 6708)
         self.assertEqual(total_scorable, 5155)
         self.assertEqual(total_exempt, 1553)
+
+    def test_a_mixed_case_terminator_cannot_close_the_data_block(self):
+        # The HTML tokenizer matches the script end tag ASCII-case-insensitively, so a transcript
+        # carrying `</ScRiPt>` breaks out of #exam-data regardless of the block's MIME type: the
+        # rest of the archive becomes live HTML at the application origin and JSON.parse is left
+        # with a truncated document. The control proves the payload really is the attack, and the
+        # round trip proves the fix costs nothing.
+        hostile = '</ScRiPt><img src=x onerror=alert(1)>'
+        control = json.dumps([{'id': 'x', 'markdown': hostile}], ensure_ascii=False,
+                             separators=(',', ':'))
+        self.assertIsNotNone(re.search(r'</script', control, flags=re.IGNORECASE),
+                             'control: the unescaped payload is the breakout this test catches')
+
+        block = serialize_payload([{'id': 'x', 'markdown': hostile}])
+        self.assertIsNone(re.search(r'</script', block, flags=re.IGNORECASE),
+                          'no case variant of </script may survive into the embedded block')
+        # The page reads the block with JSON.parse: every escaping step must be invisible to it.
+        self.assertEqual(deserialize_payload(block), [{'id': 'x', 'markdown': hostile}])
+        # The shipped block is built by this very function, so the real archive is covered too.
+        self.assertIsNone(re.search(r'</script', self.embedded, flags=re.IGNORECASE))
+
+        # A payload without a terminator must serialise to exactly what it did before, so the
+        # shipped bytes are only rewritten where a breakout was possible.
+        plain = [{'id': 'y', 'markdown': 'no closing sequence here'}]
+        envelope, _table = intern_payload(plain)
+        self.assertEqual(serialize_payload(plain),
+                         json.dumps(envelope, ensure_ascii=False, separators=(',', ':')),
+                         'escaping must be a no-op when the payload carries no terminator')
 
 
 if __name__ == '__main__':

@@ -436,7 +436,15 @@ export function generateQuestion(item, vocabulary, modeHint = null) {
   // would count a turn in the breakdown of an exercise it was not asked in.
   const planned = plannedExercise && EXERCISE_TO_MODE[plannedExercise] === mode
     ? plannedExercise : MODE_TO_EXERCISE[mode];
-  const base = { id: entry.id, exercise: exerciseHint || planned };
+  // The language of the PROMPT, declared by the builder rather than guessed by the view.
+  // Recall and spelling show the Vietnamese meaning; recognition, fill-vi, flashcard and
+  // cloze show English. `learn-view` used to decide this with `speaksEnglish(text)`, which
+  // tests only for Vietnamese diacritics — and the shipped entry `divide → chia` is a
+  // plain-ASCII Vietnamese meaning, so a recall prompt of `chia` was read aloud by an
+  // English voice. The absence of a diacritic is not evidence of a language.
+  const PROMPT_LANG = { [MODES.RECALL]: 'vi', [MODES.SPELLING]: 'vi' };
+  const base = { id: entry.id, exercise: exerciseHint || planned,
+    promptLang: PROMPT_LANG[mode] || 'en' };
 
   if (mode === MODES.RECOGNITION) {
     // Option glosses are masked with the *prompt* word: the correct gloss

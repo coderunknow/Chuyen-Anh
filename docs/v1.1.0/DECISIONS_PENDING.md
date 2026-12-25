@@ -24,25 +24,25 @@ Entry types, each labelled:
 | DP-01 | PR #90 | USER | Keep open, as it is | nothing | Remains open and unmodified |
 | DP-02 | Windows signing route and spend | OWNER spend | Research done; spend needs approval | Public signed Windows release only | Unsigned internal builds with SmartScreen disclosure; no spend |
 | DP-03 | Windows framework (Tauri 2) | AGENT | Conditional on Windows prototype (D0) | Windows pipeline (D3) | Tauri 2; Electron only if WebView2 limits are measured |
-| DP-04 | Android device model, OS, RAM | OWNER info | Open | Device-specific acceptance only | Acceptance on the best available device, recorded as such |
+| DP-04 | Android device model, OS, RAM | OWNER info | **Target device: Redmi 13C, 4 GB RAM (owner answer, 2026-12-24). Android version / API level are still unknown and must be requested from the owner whenever a gate needs them** | Device-specific acceptance only | Never assume an API level or a RAM figure; acceptance is recorded against the device actually inspected |
 | DP-05 | Accounts and opt-in sync in scope | USER scope; AGENT design | In scope; mandatory-gated (DP-19) | F gates | Per-class sync rules (DP-23) |
 | DP-05a | Exam-result sync | RESOLVED BY EVIDENCE + AGENT | Resolved (rev 2): see entry | nothing | Scores and history synced under sync opt-in; item answers under a separate toggle, off by default |
 | DP-06 | (consolidated into DP-02) | — | — | — | — |
 | DP-07 | CEFR default learning levels (answer 67, delegated) | AGENT analysis | Open: B2 + C1 is the shipped baseline, not an approved final decision; recommendation after CQ-01 evidence | C2 default change only | Current shipped default (B2 + C1) |
-| DP-08 | Simple definition + advanced usage note | USER (answer 65) | In scope | C2 | — |
+| DP-08 | Simple definition + advanced usage note | USER (answer 65); OWNER source choice (recorded 2026-12-20) | **In scope, split:** definitions authored from the **WordNet database** (`wordnet-db` 3.1.14, WordNet 3.1 files, WordNet 3.0 licence text) with per-sense provenance, **only where sense identity is provable — 2,461/8,928 = 27.6%**; the usage-note half and the unprovable senses stay **BLOCKED** with their prerequisite named (`defs_now_notes_blocked`) | C2 | Definitions ship from WordNet; usage notes are not written until a source-backed or explicitly editorial pass exists |
 | DP-09 | IELTS, TOEFL, VSTEP in scope | USER scope; AGENT feasibility | In scope; gated by C7 | C7/C8 content | Metadata and links only |
 | DP-09a | External-exam sources and rights | RESOLVED (research) + OWNER confirmation | Candidate sources recommended; owner confirms only rights they hold | C8 content for a given source | Link-only for every source |
 | DP-10 | Mock modes (three) | USER (answer 60) | In scope | C5 | — |
 | DP-11 | Performance budgets | AGENT | Measurement-first; provisional | B5 | Provisional budgets, reported not enforced |
-| DP-12 | Single file vs modular | AGENT by benchmark | Provisional: keep single file in Phase B; benchmark B6 before any change | B6 | Single file |
-| DP-13 | JavaScript vs TypeScript | AGENT by evaluation | Provisional: no TypeScript in v1.1.0 Phase B; re-evaluate after B6 | B6 | JavaScript |
+| DP-12 | Single file vs modular | AGENT by benchmark | **Resolved by B6 evidence (2026-12-09): see entry.** Single file through v1.1.0; data-delivery options rejected for this release with the condition for revisiting | B6 | Single file |
+| DP-13 | JavaScript vs TypeScript | AGENT by evaluation | **Resolved by B6 evidence (2026-12-09): see entry.** JavaScript for v1.1.0; TypeScript not adopted because no benefit was shown on any measured axis against a concrete migration cost | B6 | JavaScript |
 | DP-14 | Native packages per platform | AGENT; OWNER spend | Feasibility and non-distributable prototypes allowed now | D5 | Targets recorded as not shipped |
 | DP-14a | Apple Developer enrolment | OWNER spend | Research and non-distributable prototypes allowed; enrolment needs approval (rev 2) | D5 macOS/iOS public distribution | No enrolment; macOS/iOS not shipped |
 | DP-15 | Auto-update: notify, user installs | USER (answer 44) | Decided | — | — |
 | DP-16 | Exam Engine profiles | USER (answer 59); AGENT design | In scope | C4 | — |
-| DP-17 | UX prototype direction (answer 69) | USER requirement; OWNER choice | Exam-setup prototypes built and measured; other flows not yet built; NOT selected by owner | B2 | Owner decides; if unanswered, B2 starts with the Classic/Studio redesign tokens only, not a layout |
+| DP-17 | UX prototype direction (answer 69) | USER requirement; OWNER decision (recorded 2026-12-18) | **DECIDED: prototype A approved for exam setup.** Every other major flow needs 2–3 prototypes plus comparative task and accessibility benchmarks first; once the benchmarks exist the agent selects a direction autonomously on that evidence | B1, B2 | Exam setup proceeds on prototype A. No other flow may enter B2 on a single unbenchmarked prototype |
 | DP-18 | Gamification and personalisation controls | USER (answers 71–73); AGENT defaults | In scope; defaults off | E1 | Defaults off |
-| DP-19 | Release-blocking status of E and F | OWNER (no recorded answer) | AGENT RECOMMENDATION — OWNER APPROVAL PENDING; not a settled decision | Release gate only | Until approved: the recommended split (roadmap §7) is applied as a proposal; approved scope is not removed |
+| DP-19 | Release-blocking status of E and F | OWNER decision (recorded 2026-12-18; **amended 2026-12-24**) | **AMENDED 2026-12-24: F moves to a named v1.1.x update (v1.1.0 local-only, sync off); E1/E2 leagues deferred to v1.1.x; C2/C3 deferred to v1.1.1; C7/C8 link-only in v1.1.0; A–D release-blocking** | Release gate; roadmap §7, §10.3 | The 2026-12-18 split is kept below as history. The 2026-12-24 amendment (owner answers OWNER-1, -2, -5, -6, PR121_COMPLETION_PLAN §11) supersedes its F and C-content parts |
 | DP-20 | Answers 2–38 (not supplied) and answer 80 (question supplied, no answer) | OWNER | 2–38 unavailable; 80 unanswered; answers 58, 63, 66, 70 are recorded | Rows marked UNAVAILABLE in the traceability matrix | Not inferred |
 | DP-27 | Meaning of the D > C > A selection | OWNER clarification | UNRESOLVED; descriptions of A, C, D not supplied | Nothing blocked; priority statement applied as recorded | Engineering priority statement applies; no mapping invented |
 | DP-28 | Owner requirement vs agent proposal | AGENT classification; OWNER approval for optional proposals | Classification in PRODUCT_SPEC §9; optional proposals await approval | Proposal-only features | Not built unless approved |
@@ -53,10 +53,18 @@ Entry types, each labelled:
 | DP-25 | Telemetry retention wording | USER instruction | Decided: keep corrected text; no scheduled purge | — | — |
 | DP-26 | School field and school filter | AGENT proposal (rev 2) | Proposal only; not a requirement | C1 schema, C6 filter | Optional field; no school filter unless the metadata exists |
 | DP-28 | Requirement vs proposal classification | AGENT; OWNER approval for optional items | Classified (see section) | Proposal features | Not built unless approved |
-| DP-29 | Desktop and cloud as one product (clarification 2) | OWNER | UNANSWERED | — | Assumption not approved |
-| DP-30 | Meaning of v1.1.0-dev1 (clarification 3) | OWNER | UNANSWERED | — | No version change |
+| DP-29 | Desktop and cloud as one product (clarification 2) | OWNER decision (recorded 2026-12-18) | **DECIDED: one product across Web, Android and Windows; offline-first; accounts optional; sync opt-in** | B3, D2, D3, F1, F2 | Offline-first is the baseline: no feature may require an account or a network round-trip to do its job |
+| DP-30 | Meaning of v1.1.0-dev1 (clarification 3) | OWNER | ANSWERED | Build identity of the current tree | None; see section |
 | DP-31 | Phrase bank vs no-new-headwords (answer 66) | OWNER | CONFIRMED (2026-12-03) within stated limits | CQ-03 | Phrase entries only; no headwords |
 | DP-32 | Phonetic-gloss deletion rule (answer 64) | OWNER | CONFIRMED (2026-12-03) within stated limits; option D not applied | CQ-02 | Deletions logged |
+| DP-33 | Focus restoration on in-place redraws (PR #120 review) | AGENT | CLOSED for Settings (2026-12-14) | E1 exit quality | Study-config controls remain |
+| DP-34 | Pronunciation feature (Speaker button) | OWNER | **DECIDED — KEEP** (owner, 2026-12-24) | v1.1.0 scope | Retained in v1.1.0 as shipped: opt-in, off by default, local-only. Existing agreed scope only; no added scope |
+| DP-35 | Pixel sampler parses colours on its own | AGENT | OPEN (recorded 2026-12-14) | A11Y gate fidelity | Kept; documented limitation in the gate |
+| DP-36 | Pages serves two channels from one site (stable at root, beta under `/preview/`) | OWNER | ACCEPTED (2026-12-15) | Deploy workflow | Implemented; root keeps retiring pre-DP-36 names |
+| DP-37 | What the exam practice clock may and may not claim | AGENT | DECIDED (2026-12-15) | DEF-02, EX-08 | Derived duration, derived section pacing, silent tick, hidden still expires |
+| DP-38 | Archive payload interning: what is compressed, and what a damaged block must do | AGENT | DECIDED (2026-12-16) | PERF-01 | Intern nine repeated prose fields; refuse a damaged envelope; accept a plain array |
+| DP-39 | Phase A exit scope: A2.3 (manual AT) and A2.4 (touch) | OWNER decision (recorded 2026-12-20) | **DECIDED: accept as deferred to a named v1.1.x update; Phase A engineering exit accepted and Phase B's entry gate opened.** Both rows stay marked **unperformed** | Phase A exit, Phase B entry | Neither is ever simulated or claimed; they are carried as a named deferral, not as a pass |
+| DP-40 | Phase D toolchain: how to attempt Bubblewrap/PWABuilder and the native builds | OWNER decision (recorded 2026-12-20) | **DECIDED: bounded isolated local install first (npm for Bubblewrap/PWABuilder, pip where relevant); rustup/apt/Windows fall back to native GitHub Actions runners** | D0, D1, D2, D3 | No spending, no signing credentials; a local attempt that does not stay inside its bound is abandoned rather than extended |
 
 ---
 
@@ -93,17 +101,20 @@ Entry types, each labelled:
 
 ---
 
-## DP-04 — Android test device (OWNER INPUT NEEDED, non-blocking)
+## DP-04 — Android test device (target known, API/RAM still OWNER INPUT NEEDED)
 
-**USER INPUT:** answer 74: a low-end Android device is available. Its model, Android version (API level), and RAM are not supplied and must not be invented.
+**OWNER INPUT (recorded 2026-12-18):** the target device is a **Redmi 13C**.
+**Still missing:** the Android version (API level) and the RAM. Neither may be assumed, and both must be requested from the owner as soon as a gate needs them — package minimum SDK, TWA target, and the memory/performance acceptance all read them.
 **Blocks:** only device-specific performance baseline and Android package acceptance. Web work, the TWA build, and the desktop work are not blocked.
-**Default:** acceptance on the closest available device, with the actual model and API level recorded in the test report.
+**Default:** acceptance on the Redmi 13C actually inspected, with the model, API level and RAM recorded in the test report rather than guessed.
+
+**OWNER WAIVER (PR #121 completion, owner answer to the device question):** device acceptance on the Redmi 13C is **waived** for v1.1.0. This covers P2-02 (device performance budgets), P2-06 and P4-02 (Android install and offline test on the device). The waiver is a recorded owner decision, not a measurement: **no device run exists, none is claimed, and the device gap must be named in the release notes** (`docs/v1.1.0/RELEASE_NOTES_V1.1.0_DRAFT.md`). Release readiness stays **NOT READY** (`docs/v1.1.0/RELEASE_READINESS_CONCLUSION.md`). The waiver does not supply the API level or RAM, which stay unknown and must not be assumed.
 
 ---
 
 ## DP-05 — Accounts and cloud sync: IN v1.1.0 SCOPE (optional, opt-in)
 
-**Status:** In scope. Release class: mandatory-gated (DP-19 recommendation; roadmap §7). Gating is allowed; deferral is not.
+**Status:** In scope. Release class: mandatory-gated (DP-19 owner decision; roadmap §7). Gating is allowed; deferral is not.
 
 **USER DECISIONS:**
 - Answer 48: accounts are not mandatory; sign-in exists only for sync.
@@ -310,11 +321,32 @@ Entry types, each labelled:
 
 ---
 
-## DP-19 — Release-blocking status of Phases E and F (OWNER INPUT NEEDED, with recommendation) (rev 2)
+## DP-19 — AMENDMENT (OWNER, 2026-12-24): scope moved to named v1.1.x updates
 
-**Context:** answers 1 and 73 list personalisation and gamification improvements as goals. The release status of E and F was never confirmed.
+The owner answered the PR #121 completion-plan questions on 2026-12-24 (`docs/v1.1.0/PR121_COMPLETION_PLAN.md` §9 and §11). These answers change DP-19 as follows. The 2026-12-18 decision text below is kept unchanged as history.
 
-**Recommendation (roadmap §7; revised in revision 4):**
+- **F1–F5 (accounts, sync, account controls, privacy and consent, infrastructure audit): DEFERRED to a named v1.1.x update.** v1.1.0 ships local-only with sync off (OWNER-5b). F0 remains DONE as a simulation only. Nothing in v1.1.0 writes to a cloud service.
+- **E1 and E2 leagues (GM-01): DEFERRED to a named v1.1.x update** (OWNER-1a). The other E1 and E2 components stay in v1.1.0 and E1/E2 remain PARTIAL until the owner decides the leagues question.
+- **C2 and C3 (usage notes, definitions, explanations, licensed audio, transcripts): DEFERRED to v1.1.1** with the named deliverables and acceptance in plan §11.2 (OWNER-6). Phase C is PARTIAL and is never reported as complete while they are open.
+- **C7 and C8 (IELTS, TOEFL, VSTEP): kept in v1.1.0 as metadata and external links only** (OWNER-6). No content is redistributed. The feasibility report is P2-05.
+- **Manual accessibility layers (A2.3 manual AT, A2.4 touch, B4 manual): DEFERRED to a named v1.1.x update** with release notes stating they were not performed (OWNER-2b). No WCAG conformance claim is made.
+- **Release-blocking set after the amendment:** A, B, C1–C6 (C2 and C3 as deferred above), D1–D4. F is not release-blocking for v1.1.0 (local-only). E is release-optional. D5 is optional and recorded as not shipped (DP-14, DP-14a).
+
+This amendment is recorded so that the matrix, the roadmap (Phases C, E, F, §7 and §10.3) and the release criteria can be checked against it. Until those documents are aligned, the release-readiness gate cannot be evaluated.
+
+## DP-19 — Release-blocking status of Phases E and F (DECIDED BY THE OWNER, 2026-12-18)
+
+**Context:** answers 1 and 73 list personalisation and gamification improvements as goals.
+
+**Owner decision:**
+- Release-blocking: **A, B, C, D** (A–D).
+- Release-optional but **fully implemented**: **E1–E3** — E may be left out of a release only with owner approval, and is built in full either way.
+- Mandatory-gated: **F1–F5** (accounts and sync).
+- Post-release: **E4** (scheduler change), per DP-24.
+
+**What the recommendation (below) still records:** the reasoning that produced the split, kept so the decision can be re-read against it.
+
+**Recommendation that the decision adopted (roadmap §7; revised in revision 4):**
 - Release-blocking: A, B, C1–C6, D1–D4.
 - Mandatory-gated (in scope; deferral not allowed by owner instruction): C7–C8 (IELTS, TOEFL, VSTEP), F1–F5 (accounts and sync).
 - Optional (owner may approve shipping v1.1.0 without them): D5, E1–E3.
@@ -366,6 +398,15 @@ Entry types, each labelled:
 
 **Gate:** F0 two-device tests (offline edits on both devices, then reconnect). Revise the table if the tests show a loss.
 
+**Gate run (2026-12-19): PASSED — table CONFIRMED, no revision.** `tests/sync-conflict-prototype.test.mjs`
+(14 tests) over `scripts/sync_conflict_prototype.mjs`, verdict in
+`docs/v1.1.0/evidence/f0-conflict-prototype.json`: 6 two-device offline scenarios, **0 losses under these
+rules**, **6 losses under universal last-write-wins** (the control, so the scenarios discriminate),
+0 convergence-property failures. The one open question this decision left to F0 — favourites: add-wins or
+remove-wins on a *concurrent* add and remove — is now answered **add-wins**, tested, with a later removal
+that observed the add still removing. Recorded in `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7.3. This confirms the
+**rules**; it is not a sync implementation (F2) and establishes no infrastructure.
+
 ---
 
 ## DP-24 — Scheduler replacement (AGENT DECISION, rev 2)
@@ -414,17 +455,36 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 
 ---
 
-## DP-29 — Desktop and cloud as parts of one product (CLARIFICATION 2; UNANSWERED)
+## DP-29 — Desktop and cloud as parts of one product (DECIDED BY THE OWNER, 2026-12-18)
 
 - **Question supplied:** must one account share progress across Web, Android and Windows while still working offline?
-- **Current planning assumption (not an owner decision):** accounts are optional and sync is in v1.1.0 scope (answers 48, 51). Offline study is the baseline for every platform.
-- **Blocks:** nothing now; it affects F2 design and the D-phase packaging order. Do not treat the assumption as approved.
+- **Owner decision:** one product across **Web, Android and Windows**, **offline-first**, accounts **optional**, sync **opt-in**.
+- **What follows from it:** offline study is the baseline on every platform, so no feature may require an account or a network round-trip to do its job; accounts exist only to sync, and sync exists only when the learner turns it on. It shapes F1/F2 design and the D-phase packaging order (D2 Android TWA, D3 Windows `.exe`).
+- **Blocks:** nothing now that it is decided; F2 must still implement per-class conflict rules (DP-23) rather than universal last-writer-wins.
 
-## DP-30 — Meaning of `v1.1.0-dev1` (CLARIFICATION 3; UNANSWERED)
+## DP-30 — Meaning of `v1.1.0-dev1` (ANSWERED BY THE OWNER, 2026-12-14)
 
 - **Question supplied:** `v1.1.0-dev1` as the first candidate version, with no tag, release or deployment.
-- **Standing instruction:** no tags, releases or deployments; `APP_VERSION` stays `v1.0.0`.
-- **Blocks:** nothing. Any version string change needs an owner decision.
+- **Owner answer, 2026-12-14:** *"Bump version v1.1.0-dev1."*
+- **Owner answer, 2026-12-15 (supersedes the dev identity for this release):** *"The version must be exact
+  `v1.1.0-beta1` for this PR."* `APP_VERSION`, the service-worker cache name, and `LATEST_PREVIEW_VERSION`
+  all moved together (coupled by `tests/release-channels.test.mjs` and `scripts/validate_release_channels.py
+  --check`), and no tag or GitHub release was created — the beta reaches learners through the preview path
+  recorded in **DP-36**. The instruction was given together with the standing
+  rules that still bind this branch (no merge before the goal time, no merge with conflicts or open findings, no
+  unauthorized tag/release/production deploy — §2.1 of `HANDOFF_NEXT_AGENT.md`).
+- **What that decides, and what it does not.** `v1.1.0-dev1` is the identity of the build in this tree:
+  `APP_VERSION` in `src/app/core/constants.js`, the offline cache name in `service-worker.js`, the generated
+  `index.html`, and the version line of `PRIVACY.md`. It is a **development** identity, not a release: no tag, no
+  GitHub release, no Pages deployment, and no dispatch was created for it. `DEPLOY_HOLD` therefore stays `v1.0.0`,
+  the last published stable release — a marker naming an unreleased dev build could never be satisfied, so Pages
+  would stay held until someone edited the marker under pressure (`tests/test_deploy_gate.py` now pins that pairing
+  instead of a literal version).
+- **Release-identity coupling.** The literal now exists in exactly those places. Test suites read it from
+  `tests/helpers/release_version.cjs` (Node) or from `src/app/core/constants.js` (Python), and
+  `tests/static-app.test.js` fails if a version literal reappears on a version-check line, so the next bump cannot
+  be half-applied.
+- **Blocks:** nothing.
 
 ## DP-31 — Phrase bank expansion versus the no-new-headwords rule (CONFIRMED BY OWNER, 2026-12-03)
 
@@ -442,6 +502,82 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 - **Implementation:** CQ-02 logs every deletion with its source and can revert it. No deletion is made without the log.
 - **Blocks:** nothing beyond CQ-02 execution.
 
+## DP-33 — Focus restoration on in-place redraws (CLOSED for Settings, raised by review of PR #120, 2026-12-14)
+
+- **Finding.** `renderView()` ends by focusing `#content`, which is correct when the learner
+  changes view and wrong when they only flip a control: the element they were holding is
+  replaced and focus jumps to the top of the page. CodeRabbit reported it for the four
+  component switches and the signal dismiss button (`index.html` sites); both are new in this
+  branch and both are fixed.
+- **What is fixed here.** One action, `rerenderKeepingFocus(selector)` in `src/app/app/main.js`:
+  capture the focused control by id, redraw, restore that control; if it is gone (a dismissed
+  row) restore the caller's fallback, else `#content`. The switches name themselves; a dismissal
+  names the row that promoted into its position, or `#signals-heading` (which gained
+  `tabindex="-1"`) when the list empties. Two tests in `tests/study-signals.test.mjs` and one in
+  `tests/settings-view.test.mjs` pin the choice of focus target; the focus *mechanics* are
+  exercised only by the hosted browser matrix, since the Node suites use DOM shims.
+- **What is NOT changed, and why it is a decision.** The same defect exists on the controls that
+  shipped before this branch: `#theme-setting`, `#size-setting`, `#channel-setting`, `#keys-setting`,
+  the unflag buttons and the study-config controls each call `actions.renderShell()` and lose
+  focus. The language control already restores focus (`settings-view.js:136`), which shows the
+  pattern was intended to be general. Converting the rest is a mechanical, low-risk sweep, but it
+  touches interaction paths this PR has no tests for, and PR #120 is already large. **Owner
+  choice: (A) accept a follow-up PR that migrates every in-place settings control to
+  `rerenderKeepingFocus` and adds a keyboard scenario for each to `browser-learning.cjs`; or
+  (B) leave them and record the accessibility defect.** Recommendation: A, before v1.1.0-beta1,
+  because a keyboard learner currently loses their place in Settings on every change.
+- **Resolution (2026-12-14, same branch): option A was taken, and it paid for itself.**
+  `#theme-setting`, `#size-setting`, `#channel-setting`, `#speech-setting`, `#accent-setting`,
+  `#telemetry-setting`, `#telemetry-clear` and the per-row unflag buttons now go through
+  `rerenderKeepingFocus` instead of `renderShell`; the flagged panel heading gained
+  `id="flagged-title" tabindex="-1"` so an emptied list has a landing point. Tests in
+  `tests/settings-view.test.mjs` pin the target of each redraw. The gate now measures the real
+  thing: `tests/a11y-wcag22-gate.cjs` carries a nine-control focus-restoration sweep on a live
+  page, because a DOM shim can only observe which selector a view asked for, never where focus
+  landed. Two defects the sweep exposed are fixed here rather than deferred:
+  `rerenderKeepingFocus` counted `#content` — its own fallback target — as captured focus, so a
+  redraw that began while the page body held focus silently discarded the caller's selector (the
+  accent picker lost focus exactly this way); and the answer-feedback panel, written into an
+  already-bound container, never bound its new Speaker button at all — it rendered a control that
+  did nothing.
+- **Still open, deliberately:** the study-config controls bind through `actions.bindStudyConfig`
+  in the composition root rather than in `settings-view.js`, so their redraw policy is a separate
+  change; and `#language-setting` restores focus by hand (it predates the shared action) instead
+  of through it. Neither is a known defect — the gate's sweep covers both and passes.
+- **Blocks:** nothing in this PR. The "E1 is complete" claim in the roadmap no longer depends on
+  this item for the Settings page.
+
+---
+
+## DP-34 — Pronunciation ("hear the word"): DECIDED — KEEP (owner, 2026-12-24)
+
+- **Source.** Explicit owner answer recorded in the PR #121 session on 2026-12-24, after this entry was opened 2026-12-14 with no answer.
+- **Decision.** Keep the pronunciation feature, including the Speaker button, in v1.1.0. Preserve its existing scope; this decision does not authorise more.
+- **Note.** An earlier draft marked this DECIDED without an owner answer; that was reverted until the owner answered.
+
+(Original entry follows, unchanged.)
+
+- **What was built.** An opt-in Speaker button that reads the English text already on screen —
+  the headword, then its example sentence — with an accent choice (en-GB, en-US, en-AU). Off by
+  default; nothing is downloaded and nothing leaves the device; the two preferences live inside
+  `chuyen-anh.prefs.v1` and travel in the progress backup.
+- **Why it needs a decision.** `OWNER_ANSWERS_RECORD.md` supplies answers 1 and 39–80; none of
+  them asks for audio, and no requirement in `ROADMAP_V1.1.0.md` §15 names pronunciation. The
+  standing owner mandate on this branch (audit, harden, and add at least two independently
+  valuable features) is what authorised it, and a mandate is not an answer: the feature is
+  therefore recorded as unmapped rather than retro-fitted to answer 1.
+- **Why it was chosen anyway.** It is the highest-value language-learning gap the audit found that
+  needs no new vocabulary data (the release is under a no-new-headwords rule, DP-31), no network
+  dependency, and no scheduler evidence (DP-33/E4). It is behind a default-off switch, so
+  withdrawing it costs one preference key.
+- **Owner choice: (A) keep it in v1.1.0 as an unmapped feature; (B) keep it but move it to a
+  v1.2.0 line so v1.1.0 stays strictly answer-mapped; or (C) remove it.** Recommendation: A,
+  because the acceptance evidence already runs in CI on this branch.
+- **Blocks:** nothing in this PR. It blocks the claim "every v1.1.0 feature traces to an owner
+  answer" — that claim is not made in this revision.
+
+---
+
 ---
 
 ## Decision log (summary)
@@ -451,7 +587,7 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 | DP-01 | USER | Keep open | — | No action by planning PRs |
 | DP-02 | USER + AGENT; OWNER spend | Research done | Before a public signed release | No spend without approval |
 | DP-03 | AGENT, conditional | Provisional | D0 prototype | |
-| DP-04 | OWNER info | Open, non-blocking | D2 device acceptance | |
+| DP-04 | OWNER info | Target Redmi 13C; API level and RAM unknown — request when a gate needs them | D2 device acceptance | |
 | DP-05 | USER scope; AGENT design | In scope | F0 and F2 gates | |
 | DP-05a | Resolved | Resolved (rev 2) | — | Override possible |
 | DP-07 | AGENT | Settled | C2 | |
@@ -460,15 +596,15 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 | DP-09a | Research + OWNER confirmation | Candidates recommended | C8, per source | Link-only default |
 | DP-10 | USER | In scope | C5 | |
 | DP-11 | AGENT | Provisional | B5 | |
-| DP-12 | AGENT by benchmark | Provisional: single file | B6 | Payload evidence |
-| DP-13 | AGENT by evaluation | Provisional: JavaScript | B6 | |
+| DP-12 | AGENT by benchmark | **Resolved (2026-12-09): single file, B6 evidence** | B6 | `evidence/ARCHITECTURE_DECISION.md` |
+| DP-13 | AGENT by evaluation | **Resolved (2026-12-09): JavaScript, B6 evidence** | B6 | `evidence/ARCHITECTURE_DECISION.md` |
 | DP-14 | AGENT; OWNER spend | Feasibility allowed | D5 | |
 | DP-14a | OWNER spend | Research allowed; enrolment needs approval | D5 macOS/iOS | Rev 2 |
 | DP-15 | USER | Decided | D4 | |
 | DP-16 | USER + AGENT | In scope | C4 | |
-| DP-17 | USER + OWNER choice | Prototypes measured; owner chooses | B2 (exam setup) | Default A |
+| DP-17 | USER + OWNER choice | **Decided 2026-12-18:** prototype A approved for exam setup; every other flow needs 2–3 prototypes plus comparative task/accessibility benchmarks, then autonomous evidence-based selection | B1, B2 | Exam setup ships prototype A |
 | DP-18 | USER + AGENT | In scope; defaults off | E1 | |
-| DP-19 | OWNER | Recommendation given | Release-readiness gate | Default: recommended split |
+| DP-19 | OWNER | **Decided 2026-12-18:** A–D release-blocking; E release-optional but fully implemented; F mandatory-gated | Release-readiness gate | Owner split, not a recommendation |
 | DP-20 | OWNER | Not in source | Traceability rows | |
 | DP-21 | USER | Decided | — | Rev 2 clarifies |
 | DP-22 | USER | Decided | — | |
@@ -476,6 +612,265 @@ Each item is one of: **Owner requirement** (traceable to a recorded answer), **A
 | DP-24 | AGENT | Post-release | E4 | |
 | DP-25 | USER | Decided | — | Telemetry text |
 | DP-26 | AGENT proposal | Proposal only | C1, C6 | School field optional |
+
+
+### DP-35 — the pixel sampler still parses colours on its own (OPEN, AGENT, 2026-12-14)
+
+`tests/helpers/css-color.cjs` is the single colour parser for the gate's style-derived contrast probe
+and is unit-tested. `tests/a11y-rendered-contrast.cjs` keeps its own equivalent parser, written inline
+because its body is serialised into `page.evaluate`. It is correct for the notations the app emits
+today — it is the code that caught the original 4.46:1 failure — but two definitions of "what is a
+colour" is how this incident took three gate runs to diagnose. **Option A:** migrate the sampler (it
+already receives `parseColorSrc` in its evaluate argument) and delete the inline copy, then confirm the
+measured run counts are unchanged with one full gate run. **Option B:** leave it. **Recommendation:** A,
+in the first commit after v1.1.0 ships, and certainly before any theme adds a colour space outside
+`srgb` — that is the change that would make the two disagree. Revisit: a new colour notation in the
+sheet, or a second caller of the sampler.
+
+
+### DP-36 — Pages serves two channels from one site: stable at the root, beta under /preview/ (ACCEPTED, owner, 2026-12-15)
+
+- **Asked by:** the owner, when asked what should happen at merge time for `v1.1.0-beta1`: *"Deploy
+  v1.1.0-beta1 as a preview on GitHub Pages without creating a git tag or GitHub release yet, while
+  keeping the ability to switch between the preview build and v1.0.0 on Pages."*
+- **Decision.** One Pages site, two builds: the site **root** serves the newest published stable
+  (`v1.0.0`, staged byte-for-byte from that tag and blob-verified), and **`/preview/`** serves the
+  prerelease being deployed. Switching happens in Settings → Kênh phiên bản, which names a version per
+  channel and links to the other build by relative path. No tag and no GitHub release is created for
+  `v1.1.0-beta1` by this decision.
+- **Why this shape.** GitHub Pages gives a repository one site, so "keep the ability to switch" can
+  only mean two paths in one artifact. Serving the root from the tag rather than rebuilding it is what
+  makes the stable side trustworthy: `index.html` is generated from `src/`, so the branch cannot
+  reproduce the released bytes, and an approximate root would mean existing learners — whose installed
+  service worker has scope `/` — silently receiving the beta. Relative links (not hostnames) keep the
+  same file correct on a project page, a custom domain, a local `_site`, and `file://`.
+- **What it costs, stated plainly.**
+  - The **stable root predates this feature**, so the switch is one-directional: preview → stable is a
+    link in Settings; stable → preview is a URL in these docs and the release notes. It resolves itself
+    at the next stable release, which will carry the row.
+  - **CacheStorage is keyed by origin, not by directory**, so two builds on one site would have
+    shared one offline cache namespace: the service worker's activate sweep deleted every
+    `chuyen-anh-offline-*` cache except its own, which meant opening the beta link destroyed a
+    stable learner's offline copy of the page (and the next stable deploy would have destroyed the
+    preview's). `service-worker.js` now derives a channel segment from its own registration scope
+    (`root-` at the site root, `preview-` under `/preview/`) and each worker sweeps only what it
+    owns; the root also keeps retiring the pre-DP-36 names, so no 15 MB cache is orphaned.
+    `scripts/validate_release_channels.py` fails the build if the worker stops naming the preview
+    directory, because a silent drift there re-opens exactly this hazard, and
+    `tests/service-worker.test.cjs` asserts neither channel can delete the other's cache.
+    The one direction this cannot fix is the **already published `v1.0.0` worker**, which predates
+    the segment: if it activates while a preview exists it can still delete the preview's cache.
+    That costs a re-download and self-heals on the next preview deploy; it cannot reach the stable
+    cache, which was the dangerous direction.
+  - Both builds share one origin, so they share the progress store. The preview build writes keys the
+    stable build has never seen; `src/app/storage/learner-data.js` treats an absent key as normal
+    (v1.1.0-dev1 note at line ~179), and the storage-inventory suite covers reading a newer payload,
+    but a learner who moves to the beta and back is relying on that tolerance, which is **not** verified
+    by a real round-trip in a browser.
+  - The deploy site is now 8 files instead of 4, and the root's bytes depend on a GitHub API query. The
+    script fails closed when that query fails, and `tests/test_stage_pages_site.py` pins it.
+- **Rejected options.** Publishing the beta over the root (destroys the stable site for returning
+  users); a second Pages environment (not available for project pages); fetching the release list at
+  runtime (breaks the app's offline, no-network invariant).
+- **Revisit when** `v1.1.0` is released as stable: the root then serves it, `/preview/` should stop
+  being published or be repointed at the next prerelease, and `LATEST_STABLE_VERSION` must be bumped in
+  the same commit (CI's `--against-github` step fails if it is not).
+
+### DP-37 — What the exam practice clock may and may not claim (AGENT, decided 2026-12-15)
+
+- **Raised by:** closing **DEF-02** / **EX-08** (owner answer 61: *"…và có thể chỉnh"* — timer
+  authentic by default, custom duration, timer off, pause/resume, auto-submit, per-section remaining
+  time). The model existed (`exam/attempts.js`) with no call site; wiring it forced four questions the
+  owner's answer does not settle, and a feature that shows a learner a **deadline** cannot leave those
+  questions implicit.
+- **Decisions, and the reason each was taken this way.**
+  1. **The default duration is derived, and says so.** `examAuthenticMinutes(items)` = 60 s per scorable
+     item of that paper, clamped to the 1–360 minute range `createExamAttempt` already enforced. The
+     archive stores no verified official duration for any of the 106 papers, so a field named
+     "authentic" can only mean "derived from this paper's own length"; presenting a derived number as an
+     official one would be a false claim about the source data. The setup hint states the derivation and
+     the words *KHÔNG phải thời lượng thi chính thức*.
+  2. **Section budgets are derived pacing, not official section timing.**
+     `examSectionBudgets` splits the chosen duration proportionally across the sections present in the
+     paper (remainder to the largest section, so the parts always sum to exactly the whole) and the bar
+     labels it *Mức thời gian phần · Section pacing*. Answer 61 asked for remaining time per section; it
+     did not authorise inventing official section lengths.
+  3. **The ticking readout is silent; the events are spoken.** `#exam-clock` is `role="timer"` with
+     `aria-live="off"`; `#exam-clock-status` (`role="status"`, polite) carries one announcement per
+     event: paused, resumed, two minutes, thirty seconds, auto-submitted. WCAG 4.1.3 requires status
+     messages, and a once-per-second live region is not a status message — it is a screen reader reading
+     numbers continuously over the question the learner is trying to read. This is the same trade DP-33
+     settled for in-place redraws: keep the visual state, announce only what changed meaning.
+  4. **Hidden still means expired.** `mode: 'off'` hides the number but keeps the deadline and the
+     auto-submit, because answer 61 explicitly requires auto-submit to work *with the timer off*.
+     Pausing, by contrast, does stop the deadline — pausing is a deliberate act by the learner, while
+     hiding the clock is a preference about seeing the number.
+- **How the deadline is tested, and why not with an emulated clock.** `tests/browser-exam-clock.cjs`
+  reaches the deadline by offsetting the page's own `Date.now` from inside the page and letting the
+  browser's real `setInterval` fire, not by `playwright`'s `clock.install()`. Installed after navigation
+  it did not adopt already-scheduled timers consistently — green on webkit, red on chromium and firefox —
+  and a suite whose verdict tracks the engine is measuring its harness instead of the feature. The
+  remaining requirement is therefore stronger: if the shipped page ever stops scheduling the interval on
+  its own, these checks fail.
+- **Boundary rule the code must keep.** Out-of-range or non-integer durations are **refused with a
+  message**, never clamped silently: a clamped deadline would differ from the one the learner chose, and
+  an exam that submits earlier than it was told to is a correctness bug, not a UI nicety. The same rule
+  already applied inside `createExamAttempt`; the view now enforces it before an attempt is created.
+- **One clock model, not two.** `examClockState` had a second copy of itself in `exam/attempts.js`.
+  The build concatenates every module into one scope, so two functions with the same name is not a
+  style problem but a broken build; the duplicate was deleted and the surviving model now normalises
+  both shapes (a live clock with pause fields, and a stored attempt record with `timerMode`). The stored
+  record path is pinned field-by-field in `tests/static-app.test.js` and by a dedicated case in
+  `tests/exam-clock.test.mjs`, so the merge cannot quietly change what history shows.
+- **Consequence for the document set.** `tests/static-app.test.js` contained two pins asserting that the
+  exam view had **no** timer markup — those pins recorded DEF-02 as a known gap. They are now inverted to
+  require the clock and to forbid a per-second live region. That inversion is deliberate: the pins were
+  honest statements of an unimplemented feature, and leaving them in place would forbid the feature the
+  owner asked for.
+- **Status.** Agent-decided, recorded for owner review. If the owner wants an **official** per-paper
+  duration instead of a derived one, the data has to be supplied and verified first; the field is
+  already separate from the scoring path, so adding it changes only `examAuthenticMinutes`.
+
+
+### DP-38 — What the archive interns, and what a damaged block must do (AGENT, decided 2026-12-16)
+
+- **Raised by:** the payload audit in `AGENTS_LOG.md` item 13. The single-file PWA was shipping a
+  10,849,195-byte `#exam-data` block whose largest components were not information but **repetition**:
+  2,896 distinct `reasoning` strings occupying 0.623 MB of repeats, 709 distinct `limitations` lists
+  occupying 1.071 MB, and three status enums restating 3–7 values across 0.46 MB. The owner's standing
+  mandate is valuable feature work; a 15.4 MB first download on a Vietnamese mobile connection is the
+  kind of cost a learner pays for every cold start, so this was treated as a product defect rather than
+  an optimisation exercise.
+- **Decisions, and the reason each was taken this way.**
+  1. **Intern; do not chunk-load.** A lazy archive would break the invariants this branch already claims:
+     offline-first single-file delivery, and DP-36's two channels that each *are* one file. Splitting
+     `#exam-data` into network fetches would trade a solved problem for the service-worker cache
+     versioning that DEF-04/DP-36 spent rounds stabilising. Repetition is the cost here, so removing
+     repetition is the fix — 15.7 % off the block with no new failure mode.
+  2. **Only low-entropy fields are interned.** `markdown` (106 unique transcripts, 4.350 MB) and the
+     per-entry `sources` lists (5,721 distinct values, 1.362 MB) stay verbatim: interning unique text
+     builds a string table as large as what it replaced, and the table would then have to be parsed
+     *and* dereferenced for nothing. A field earns a slot only if it repeats; this is why the encoder
+     interns values rather than field names.
+  3. **A damaged envelope is refused, never repaired.** Any reference that is not a negative integer
+     inside the table throws `Dữ liệu kho đề không phải JSON hợp lệ.` — including a float, a positive
+     integer and an out-of-range slot. The alternative, "pass the unexpected number through", is
+     strictly worse than a crash: `confidence: 3` or `reasoning: -1.5` would land in prose fields the
+     scorer treats as answer data, and the learner would receive a confident grade derived from a wrong
+     key. Failing closed makes the failure visible and unmissable.
+  4. **A plain array still loads.** `#exam-catalogue` is a plain array, the hostile-input browser suites
+     write plain arrays, and a page cached by the service worker before interning existed is still a
+     plain array. Rejecting that shape would mean every offline client installed before this upgrade
+     loses the exam tab. The pass-through is therefore scoped to *arrays*, not to "anything I do not
+     recognise" — see `AGENTS_LOG.md` item 14 for the near-miss this distinction caught.
+  5. **Two decoders, pinned to each other.** The runtime decoder is `expandExamPayload` in
+     `src/app/exam/archive.js`; `scripts/exams/exam_block.mjs` is the copy the independent audits use,
+     because an audit that imports the implementation it audits proves nothing. `tests/exam-archive-interning.test.mjs`
+     compares them value-for-value on the shipped page and refusal-for-refusal across thirteen damaged
+     envelopes, so the deliberate duplication cannot drift.
+- **Invariant the change had to preserve.** `contentSha256` is computed from the transcript, and
+  `paperKey` derives from it; the deep-equal comparison against the pre-interning build proves the whole
+  `contentSha256` list is unchanged, so no learner's history, note or score is orphaned by the upgrade.
+- **What is claimed, and what is not.** These are **file bytes**, not transfer bytes: Pages serves a
+  compressed response and the strings interning removes were the most compressible part of the file, so
+  the download saving is smaller than 1.7 MB. The measured runtime effect, from the alternating A/B
+  artifacts bound to this build (`docs/perf/PERF_AB_*PHASE_A.json`, baseline = `df49974`):
+  *page boot* (extract the three data blocks, parse them, boot the app) **184.99 -> 167.78 ms median,
+  -9.3 %**, 31 samples per side, and the 95 % intervals do not overlap, so the decrease is measurable at
+  this sample size; *exam open* (parse the archive block, then run the build's own loader — i.e. the cost
+  of `expandExamPayload`) **59.62 -> 59.37 ms, -0.42 %**, intervals overlap, so the decode step costs
+  nothing that this host can resolve; *node module parse* **44.44 -> 44.44 ms, 0 %**, unchanged, exactly as
+  expected, because interning moved data and not code. `PERF-01` records these figures.
+
+---
+
+### DP-39 — Phase A exit scope: the two rows that need hardware (DECIDED BY THE OWNER, 2026-12-20)
+
+**The decision.** A2.3 (manual screen-reader scenarios S1–S8 with named AT) and A2.4
+(touch/mobile T1–T4 on real devices) are **accepted as deferred to a named v1.1.x
+update**. The Phase A engineering exit is accepted on that basis and **Phase B's entry
+gate is opened**.
+
+**What this does not do, and the restriction is the point.** Neither row is claimed,
+simulated or partially passed. A virtual screen reader was considered and rejected as
+evidence (it computes an accessibility-tree walk; it does not record what a screen
+reader announces), and emulated touch is not accepted by the plan. Both rows keep the
+word **unperformed** in every document that carries them, and both keep their original
+owner action — S1–S8 on one screen reader and one browser with the build hash and the
+observed announcement text for each failure; T1–T3 on one phone and T4 on one low-end
+Android. The deferral moves *when* they are done, never *whether the claim is made*.
+
+**Why it was still an owner decision.** The register's own status summary said so
+before this entry: three rows were blocked, each needing hardware the sandbox does not
+have, and "a Phase A exit that requires all three is therefore an owner decision."
+A1.4's diagnosis defect is fixed and its row stands as PARTIAL; the two hardware rows
+are now a named deferral rather than an open blocker.
+
+**Named update.** The deferral target is **v1.1.x**, and it must be named in the
+release notes of whichever update carries it. Until then these two rows are the reason
+Phase A is recorded as accepted-with-deferral and not as complete.
+
+### DP-40 — Phase D toolchain: bounded local install first, native runners second (DECIDED BY THE OWNER, 2026-12-20)
+
+**PR #121 result (2026-12-25):** the runner route was used for the Windows prototype. Run `51715918913` on `fc1bcc1` built, installed, launched, page-checked and uninstalled the unsigned NSIS prototype on a hosted Windows runner. Nothing was published. Signing (DP-02) and device acceptance (DP-04) are not covered by this result.
+
+**The decision.** Attempt the Phase D toolchain in two steps. First a **bounded,
+isolated local install** — npm for Bubblewrap/PWABuilder, pip where it is relevant —
+with an explicit bound on how long and how much is spent on it. Only where that cannot
+work (rustup, apt, the Windows toolchain) fall back to **native GitHub Actions
+runners**, which are already provisioned and already run this repository's matrix.
+
+**Hard limits that do not move.** No spending. No signing credentials created or
+stored. A local attempt that exceeds its bound is abandoned and recorded as abandoned,
+not extended; a toolchain that cannot be installed inside the sandbox is reported as
+such rather than worked around with a substitute that would let a later step claim a
+build that never happened.
+
+**Why this shape.** The sandbox already measured the gap: `adb`, `cargo`, `java`,
+`javac`, `dotnet`, `gradle`, `msbuild`, `makensis` and `wine` are all absent, and the
+allowed hosts do not carry a package mirror that answers. Native runners have none of
+those constraints, so the local step exists to catch what is cheap and self-contained
+npm/pip work, and the runner step exists to do the rest without pretending the sandbox
+grew capabilities it does not have.
+
+**What stays separate from this decision.** Build success is never device or install
+acceptance (D2's rule stands): a green runner proves a package was produced, not that
+it installs, launches or passes on a real device.
+
+---
+
+## DP-12 / DP-13 — both answered by the B6 benchmark (2026-12-09; recorded here 2026-12-21)
+
+**Status:** Resolved. The two rows above that used to read *Provisional* now point at this entry.
+
+**Evidence:** `docs/v1.1.0/evidence/ARCHITECTURE_DECISION.md` (175 lines, 2026-12-09), built on
+`evidence/benchmarks/results/architecture_benchmark.json` — four candidates, 15 samples each,
+identical workloads, Chromium 133 — and the frozen baseline
+`results/BASELINE_FROZEN_2026-12-09.md` (base `51d49eb`).
+
+**DP-12, single file vs modular: resolved in favour of the current build.** The repository is
+already 51 ES modules under `src/app/` concatenated by `scripts/build_app.py` into one inline
+module script — candidate B's build shape, measured as written. Splitting code does not reduce
+the bytes that dominate startup (97.0% embedded data), and modularisation would break the
+data-URL test entry (`AR-01`). Data-delivery options were evaluated on the same workloads and
+**rejected for v1.1.0** with the reason and the condition for revisiting recorded in the B6
+record; they change the offline and single-file contract, so they need the static-app rule
+update and an explicit justification before they are tried again.
+
+**DP-13, JavaScript vs TypeScript: resolved in favour of JavaScript.** Adopting TypeScript
+would change 51 source files' extensions and 40+ test entry points while the roadmap's own rule
+(answer 46) requires benefit and migration cost to be shown. **No benefit on any measured axis
+was shown and the migration cost is concrete**, so TypeScript is not adopted for v1.1.0. JSDoc
+plus `tsc --noEmit` is recorded as the lower-cost option to evaluate if a modular build is ever
+adopted.
+
+**What this does not do.** It does not adopt candidate B or C, and it does not change
+production — the record explicitly leaves `index.html` alone. B2 stays inside the existing
+module + single-file build, and B3 proceeds along candidate C (manifest + service worker beside
+`index.html`, cache-first with a versioned cache), which is the path the shipped
+`service-worker.js` already follows.
+
+**Re-opening either decision** requires new measurement on the same workloads, not a preference.
 
 ---
 

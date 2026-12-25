@@ -77,18 +77,38 @@ jobs:
           echo "released commit: $tag_sha" >> "$GITHUB_STEP_SUMMARY"
           # `main` legitimately advances past a release tag with commits that do
           # not touch the application, and scripts/app_release_gate.py already
-          # treats "different commit, identical index.html" as the same
+          # treats "different commit, identical application bytes" as the same
           # deployment. Without the same rule here the probe can never pass for
           # v1.0.0: the tag is d9731a2 and Pages deployed d319062. The commit
           # asked about first is the exact one; the fallback only covers the
           # newest deployment of the same application bytes.
-          tag_app="$(gh api "repos/${GITHUB_REPOSITORY}/contents/index.html?ref=${tag}" --jq .sha 2>/dev/null || true)"
+          #
+          # The gate's own rule (`stable_tag_matches_deployment`) is that
+          # index.html alone cannot authorize a different worker, manifest or
+          # icon: a deployment can keep the same HTML/version and still change
+          # the runtime bytes a browser actually executes. So the fallback
+          # fingerprints all four assets, and an asset it cannot read makes the
+          # fingerprint empty rather than equal to something else.
+          runtime_assets=(index.html service-worker.js manifest.webmanifest assets/pwa-icon.svg)
+          app_fingerprint() {
+            local ref="$1" out="" asset sha
+            for asset in "${runtime_assets[@]}"; do
+              sha="$(gh api "repos/${GITHUB_REPOSITORY}/contents/${asset}?ref=${ref}" --jq .sha 2>/dev/null || true)"
+              if [ -z "$sha" ]; then
+                printf '%s' ''
+                return 0
+              fi
+              out="${out}${asset}:${sha};"
+            done
+            printf '%s' "$out"
+          }
+          tag_app="$(app_fingerprint "${tag}")"
           candidates=("${tag_sha}")
           newest="$(gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=github-pages&per_page=1" --jq '.[0].sha // empty' 2>/dev/null || true)"
           if [ -n "$newest" ] && [ "$newest" != "$tag_sha" ] && [ -n "$tag_app" ]; then
-            newest_app="$(gh api "repos/${GITHUB_REPOSITORY}/contents/index.html?ref=${newest}" --jq .sha 2>/dev/null || true)"
-            if [ "$newest_app" = "$tag_app" ]; then
-              echo "newest deployment ${newest} carries the same index.html (${tag_app})" >> "$GITHUB_STEP_SUMMARY"
+            newest_app="$(app_fingerprint "${newest}")"
+            if [ "$newest_app" = "$tag_app" ] && [ -n "$tag_app" ]; then
+              echo "newest deployment ${newest} carries the same runtime assets as ${tag}" >> "$GITHUB_STEP_SUMMARY"
               candidates+=("$newest")
             fi
           fi
@@ -117,6 +137,16 @@ jobs:
 
       - name: Determine the version that should be served
         id: expected
+        # served_versions() asks GitHub which releases are published, through `gh api`. This step ran
+        # only on release/repository_dispatch/tagged-dispatch events, and every green run of this
+        # workflow so far was a pull_request, where the step is `skipped` — measured on run 49983299562
+        # (steps 3, 4, 5, 7 all skipped). So the missing token below has never been exercised, not
+        # disproved: without it the release lookup fails closed, the root version comes back empty, and
+        # the step reports "no published stable release could be identified" on the one event that
+        # needs the answer.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         # N-11: a pull_request checkout names the branch's own APP_VERSION, but
         # Pages still serves main's build until the PR merges and deploys, so
         # demanding the branch version here failed every pre-merge run of a
@@ -134,8 +164,17 @@ jobs:
             echo "::error::index.html does not declare exactly one valid APP_VERSION"
             exit 1
           fi
-          echo "expected=$expected" >> "$GITHUB_OUTPUT"
-          echo "Probing $expected (APP_VERSION declared in index.html)" >> "$GITHUB_STEP_SUMMARY"
+          # `served_versions` is the same rule the deploy gate uses to choose the site shape, so the
+          # smoke test can never expect a root that the deploy job never published.
+          root="$(python3 -c "import sys; from scripts.app_release_gate import served_versions; print(served_versions(sys.argv[1], sys.argv[2])[0] or '')" "$expected" "$GITHUB_REPOSITORY")"
+          preview="$(python3 -c "import sys; from scripts.app_release_gate import served_versions; print(served_versions(sys.argv[1], sys.argv[2])[1] or '')" "$expected" "$GITHUB_REPOSITORY")"
+          if [ -n "$preview" ] && [ -z "$root" ]; then
+            echo "::error::$expected is an unpublished prerelease and no published stable release could be identified"
+            exit 1
+          fi
+          echo "expected=${root:-$expected}" >> "$GITHUB_OUTPUT"
+          echo "preview=$preview" >> "$GITHUB_OUTPUT"
+          echo "Probing ${root:-$expected} at the root${preview:+ and $preview under /preview/} (APP_VERSION declared in index.html)" >> "$GITHUB_STEP_SUMMARY"
 
       # A pull_request cannot use the steps above (they would race the deploy),
       # so it used to fall back to the DEPLOY_HOLD tag. That fallback is only
@@ -172,12 +211,48 @@ jobs:
             exit 1
           fi
           echo "deployed=$sha declared=$version" >> "$GITHUB_STEP_SUMMARY"
+          # The root identity of a prerelease deployment is the stable that build DECLARES, and it
+          # has to be read from the DEPLOYED commit: this checkout is the pull request's merge ref,
+          # which may declare a different stable than the build Pages is serving. Deriving it from
+          # release metadata (or from this checkout) let a state that the deployment does not
+          # reflect move the expectation ahead of the page (T50). The declaration is fetched with
+          # the raw media type for the same reason the version is: constants.js is small, but the
+          # pattern is the one that already works for index.html here.
+          declared_raw="$(mktemp)"
+          if ! gh api -H "Accept: application/vnd.github.raw" \
+              "repos/${GITHUB_REPOSITORY}/contents/src/app/core/constants.js?ref=${sha}" > "$declared_raw"; then
+            rm -f "$declared_raw"
+            echo "::error::src/app/core/constants.js at deployed commit ${sha} could not be read"
+            exit 1
+          fi
+          declared="$(python3 -c "import re,sys; from pathlib import Path; t=Path(sys.argv[1]).read_text(encoding='utf-8'); h=re.findall(r\"^export const LATEST_STABLE_VERSION = '([^']+)';\", t, re.MULTILINE); print(h[0] if len(h)==1 else '')" "$declared_raw")"
+          rm -f "$declared_raw"
           # Only a PR that changes this workflow can be expected to watch the
           # other assertions; the version itself must match what is served.
-          echo "expected=$version" >> "$GITHUB_OUTPUT"
+          root="$(python3 -c "import sys; from scripts.app_release_gate import served_versions; print(served_versions(sys.argv[1], sys.argv[2], sys.argv[3] or None)[0] or '')" "$version" "$GITHUB_REPOSITORY" "$declared")"
+          preview="$(python3 -c "import sys; from scripts.app_release_gate import served_versions; print(served_versions(sys.argv[1], sys.argv[2], sys.argv[3] or None)[1] or '')" "$version" "$GITHUB_REPOSITORY" "$declared")"
+          if [ -n "$preview" ] && [ -z "$root" ]; then
+            echo "::error::the deployed build ${version} is a prerelease whose declared stable is not a published release; the root expectation cannot be derived"
+            exit 1
+          fi
+          echo "expected=${root:-$version}" >> "$GITHUB_OUTPUT"
+          echo "preview=$preview" >> "$GITHUB_OUTPUT"
           if [ "$sha" = "$BASE_SHA" ]; then
             echo "deployment is the pull request base commit" >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      # The preview channel only exists when the deployed build is an unpublished prerelease; both
+      # expectation steps above then emit `preview`. The URL is composed from the probe's own default
+      # site, so a future change of host cannot leave this step pointing at a stale origin.
+      - name: Probe the preview build
+        if: steps.expected.outputs.preview != '' || steps.deployed.outputs.preview != ''
+        env:
+          EXPECTED_VERSION: ${{ steps.expected.outputs.preview || steps.deployed.outputs.preview }}
+        run: |
+          set -e
+          url="$(python3 -c "import sys; sys.path.insert(0, 'tests'); import pages_smoke; print(pages_smoke.DEFAULT_SITE.rstrip('/') + '/preview/')")"
+          echo "Probing the preview build at $url" >> "$GITHUB_STEP_SUMMARY"
+          PAGES_URL="$url" python3 tests/pages_smoke.py
 
       - name: Probe the published application
         env:

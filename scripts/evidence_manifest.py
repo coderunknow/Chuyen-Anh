@@ -77,6 +77,12 @@ ARTIFACTS = [
     # against the build it replaces). Sequential one-invocation-per-build comparison is invalid on this
     # host -- see scripts/perf_ab_node_parse.mjs -- and the harness records the round spread that every
     # shift was judged against, so a 3% wobble cannot be read as an improvement.
+    # Recall, not latency, is the headline here: the artifact records the contiguous-vs-term-wise
+    # comparison the search change was accepted on. It is bound to index.html because the generator reads
+    # the shipped page's embedded payload, so it measures the population learners actually search.
+    {"path": "docs/perf/SEARCH_RECALL_AB_2026-12-16.json", "generator": "scripts/bench_search_recall.mjs",
+     "inputs": ["scripts/bench_search_recall.mjs", "src/app/domain/search.js", "src/app/domain/search-text.js",
+                 "src/app/core/state-and-storage.js"], "bound": True},
     {"path": "docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json", "generator": "scripts/perf_ab_render_latency.mjs",
      "inputs": ["scripts/perf_ab_render_latency.mjs", "scripts/perf_interaction_latency.mjs"], "bound": True},
     {"path": "docs/phase-a/evidence/mutation-critical-paths-after.json", "generator": "scripts/mutation_critical_paths.mjs",

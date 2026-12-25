@@ -13,7 +13,12 @@ function prefersReducedMotion() {
   }
 }
 
-export function launchConfetti() {
+// `enabled` is the learner's own switch (v1.1.0 E1: "each gamification and
+// personalisation component individually toggleable"). A caller that has no
+// preference store — the unit tests, a future surface outside the app — gets the
+// previous behaviour, so the parameter cannot silently disable celebrations.
+export function launchConfetti({ enabled = true } = {}) {
+  if (enabled === false) return;
   if (typeof document === 'undefined' || prefersReducedMotion()) return;
   document.querySelector('.confetti-layer')?.remove();
   // Every launch invalidates the previous frame loop, so two milestones in a

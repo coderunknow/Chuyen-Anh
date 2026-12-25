@@ -68,6 +68,10 @@ JSON.parse(raw);
 const parsed = performance.now();
 const entry = typeof app.loadExamCatalogue === 'function' ? app.loadExamCatalogue : app.loadExamArchive;
 if (typeof entry !== 'function') throw new Error('no exam loader exported');
+// Baseline AFTER the HTML string and the module are resident, BEFORE the archive is built, so the
+// difference below is the archive's own retained heap rather than the whole child process (review thread 16).
+if (global.gc) { global.gc(); global.gc(); }
+const baselineBytes = process.memoryUsage().heapUsed;
 const records = entry(raw);
 const validated = performance.now();
 if (!Array.isArray(records) || records.length === 0) throw new Error('loader returned no records');
@@ -78,7 +82,11 @@ process.stdout.write(JSON.stringify({
   parseMs: parsed - extracted,
   validateMs: validated - parsed,
   totalMs: validated - started,
-  retainedMb: Math.round(retainedBytes / 104857.6) / 10,
+  // Total post-GC process heap: includes the HTML string, the app module source and the harness.
+  processHeapMb: Math.round(retainedBytes / 104857.6) / 10,
+  // The archive's own retained heap: post-GC heap after the load minus the post-GC baseline before it.
+  archiveAttributableMb: Math.round((retainedBytes - baselineBytes) / 104857.6) / 10,
+  baselineHeapMb: Math.round(baselineBytes / 104857.6) / 10,
   records: records.length,
   examBytes: raw.length,
   tier,
@@ -113,7 +121,7 @@ try {
       if (!Number.isFinite(value.totalMs)) throw new Error(`sample ${side}-${sample}: not a number: ${stdout}`);
       times[side].push(value.totalMs);
       stage[side].push(value);
-      facts[side] = { records: value.records, examBytes: value.examBytes, tier: value.tier, retainedMb: value.retainedMb };
+      facts[side] = { records: value.records, examBytes: value.examBytes, tier: value.tier, processHeapMb: value.processHeapMb, archiveAttributableMb: value.archiveAttributableMb, retainedMb: value.processHeapMb };
     }
   }
 } finally {
@@ -148,8 +156,10 @@ const summary = {
     recordsAfter: facts.after.records,
     tierBefore: facts.before.tier,
     tierAfter: facts.after.tier,
-    retainedMbBefore: facts.before.retainedMb,
-    retainedMbAfter: facts.after.retainedMb,
+    processHeapMbBefore: facts.before.processHeapMb,
+    processHeapMbAfter: facts.after.processHeapMb,
+    archiveAttributableMbBefore: facts.before.archiveAttributableMb,
+    archiveAttributableMbAfter: facts.after.archiveAttributableMb,
   },
   before,
   after,
@@ -159,7 +169,7 @@ const summary = {
     ? `the two 95% intervals do not overlap; the ${medianShiftPct >= 0 ? 'increase' : 'decrease'} is measurable at this sample size`
     : 'the two 95% intervals overlap; this sample size does not separate the change from noise',
   scope: 'opening the exam tab: exam-block extraction, JSON.parse, and the archive load the list awaits; no browser, no network, no layout',
-  note: 'retainedMb is heap used after two forced GCs in the sample process; it is the memory the parsed archive holds, not the whole app.',
+  note: 'processHeapMb is total post-GC heap of the sample process (HTML string, module source, harness and archive). archiveAttributableMb is an ESTIMATE: the delta over a post-GC baseline taken before the archive is built. The baseline can hold transient objects that are freed later, so the delta can be near zero or negative (a smoke run gave -0.9 MB); read it only with that caveat. Neither figure is browser renderer memory.',
   failures,
 };
 
@@ -177,7 +187,8 @@ line('extract', summary.stages.extractMs.before, summary.stages.extractMs.after)
 line('JSON.parse', summary.stages.parseMs.before, summary.stages.parseMs.after);
 line('validate + load', summary.stages.validateMs.before, summary.stages.validateMs.after);
 line('total', before.medianMs, after.medianMs);
-line('retained heap', facts.before.retainedMb, facts.after.retainedMb, 'MB');
+line('process heap (total, post-GC)', facts.before.processHeapMb, facts.after.processHeapMb, 'MB');
+line('archive-attributable heap', facts.before.archiveAttributableMb, facts.after.archiveAttributableMb, 'MB');
 console.log(`  tiers: ${facts.before.tier} -> ${facts.after.tier}`);
 console.log(`  records: ${facts.before.records} -> ${facts.after.records}`);
 console.log(`  total: ${before.medianMs} ms [${before.ci95Ms.join(', ')}] -> ${after.medianMs} ms [${after.ci95Ms.join(', ')}] = ${medianShiftPct}%`);

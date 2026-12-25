@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype U: word detail with disclosure sections</title><link rel="stylesheet" href="common.css">
+<style>
+.head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.head h2{margin:0;font-size:1.5rem}
+details{border:1px solid #d6dbe6;border-radius:8px;background:#fff;padding:0 12px;margin-top:10px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:650;padding:8px 0}
+details[open] summary{border-bottom:1px solid #eef1f6}
+.body{padding:10px 0}
+ul{margin:6px 0 0;padding-left:18px}
+</style></head>
+<body><header><h1>Chuyên Anh — Word detail (prototype U, disclosures)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="w">
+<div class="head"><h2 id="w">resilient</h2><span class="state-pill">adjective</span></div>
+<p class="config-hint">Three collapsed sections. The first is open; the other two have to be opened before anything inside them can be read.</p>
+<details id="d-meaning" open>
+<summary>Meaning</summary>
+<div class="body">
+<p style="margin:0"><b>able to recover quickly from difficulty</b></p>
+<p class="config-hint" style="margin-bottom:0">Source: WordNet 3.0 (provable sense) · classification: dictionary definition</p>
+</div>
+</details>
+<details id="d-collocations">
+<summary>Collocations</summary>
+<div class="body">
+<ul id="collocations"><li>resilient economy</li><li>resilient community</li><li>remarkably resilient</li></ul>
+<p class="config-hint" style="margin-bottom:0">Classification: editorial usage note · not an authority claim</p>
+</div>
+</details>
+<details id="d-examples">
+<summary>Examples</summary>
+<div class="body">
+<ul id="examples"><li>The resilient crop survived the drought.</li><li>She remained resilient after the setback.</li></ul>
+</div>
+</details>
+<details id="d-family">
+<summary>Word family</summary>
+<div class="body">
+<ul id="family"><li>resilience <span class="config-hint">(noun)</span></li><li>resiliently <span class="config-hint">(adverb)</span></li></ul>
+</div>
+</details>
+<details id="d-synonyms">
+<summary>Synonyms and antonyms</summary>
+<div class="body">
+<ul id="synonyms"><li>synonyms: tough, hardy, buoyant</li><li>antonyms: fragile, brittle, vulnerable</li></ul>
+</div>
+</details>
+<details id="d-register" data-last>
+<summary>Register and notes</summary>
+<div class="body">
+<p style="margin:0">Neutral to formal. Common in news and academic writing; less common in casual speech.</p>
+<p class="config-hint" style="margin-bottom:0">Classification: editorial usage note · compiled and reviewed · not an authority claim</p>
+</div>
+</details>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+document.body.dataset.opened = 'true';
+document.getElementById('d-collocations').addEventListener('toggle', e => {
+  if (e.target.open) { document.body.dataset.collocations = 'true'; document.getElementById('status').textContent = 'Collocations opened'; }
+});
+document.getElementById('d-examples').addEventListener('toggle', e => {
+  if (e.target.open) { document.body.dataset.examples = 'true'; document.getElementById('status').textContent = 'Examples opened'; }
+});
+document.getElementById('d-register').addEventListener('toggle', e => {
+  if (e.target.open) { document.body.dataset.register = 'true'; document.getElementById('status').textContent = 'Register and notes opened'; }
+});
+</script></body></html>

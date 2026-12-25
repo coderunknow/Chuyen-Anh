@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:chuyen-anh:exam-provenance:registry:1.0.0",
+  "title": "Chuyen Anh exam-content provenance, verification and copyright registry",
+  "description": "C1 (ROADMAP_V1.1.0.md phase C). Three properties are recorded separately and none implies another: `provenance` says where an item came from, `verification` says whether its answer key is trustworthy, `copyright` says whether it may be redistributed. A `repost` source is provenance only and never permission (CONTENT_QUALITY_PLAN.md sections 3.1 and 3.3, 10). `school` is an optional proposal (DP-26), never a required field. The structure, enums and required sets here are enforced by scripts/validate_exam_provenance.py, which also enforces the cross-field rules a schema cannot express; tests/test_exam_provenance.py pins both and fails if they drift apart.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "generatedBy", "generatedFrom", "summary", "records"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "generatedBy": { "const": "scripts/validate_exam_provenance.py" },
+    "generatedFrom": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provenanceAudit", "provenanceAuditSha256", "curatedKeys", "curatedKeysSha256"],
+      "properties": {
+        "provenanceAudit": { "const": "docs/exam-provenance-audit.json" },
+        "provenanceAuditSha256": { "$ref": "#/$defs/sha256" },
+        "curatedKeys": { "const": "data/exam-curated-keys.json" },
+        "curatedKeysSha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "papers",
+        "sourceReliability",
+        "verificationStatus",
+        "copyrightStatus",
+        "clearableForRedistribution",
+        "papersWithSchool"
+      ],
+      "properties": {
+        "papers": { "type": "integer", "minimum": 0 },
+        "sourceReliability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["official", "repost", "unknown"],
+          "properties": {
+            "official": { "type": "integer", "minimum": 0 },
+            "repost": { "type": "integer", "minimum": 0 },
+            "unknown": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "verificationStatus": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source_transcription_unverified",
+            "curated_verified",
+            "curated_domain_verified",
+            "ambiguous_review",
+            "incomplete_stimulus",
+            "invalid_key",
+            "exempt_open_ended"
+          ],
+          "properties": {
+            "source_transcription_unverified": { "type": "integer", "minimum": 0 },
+            "curated_verified": { "type": "integer", "minimum": 0 },
+            "curated_domain_verified": { "type": "integer", "minimum": 0 },
+            "ambiguous_review": { "type": "integer", "minimum": 0 },
+            "incomplete_stimulus": { "type": "integer", "minimum": 0 },
+            "invalid_key": { "type": "integer", "minimum": 0 },
+            "exempt_open_ended": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "copyrightStatus": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cleared", "not-cleared", "pending", "unknown"],
+          "properties": {
+            "cleared": { "type": "integer", "minimum": 0 },
+            "not-cleared": { "type": "integer", "minimum": 0 },
+            "pending": { "type": "integer", "minimum": 0 },
+            "unknown": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "clearableForRedistribution": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Papers whose copyrightStatus is `cleared`. Everything else, including `unknown` and `pending`, is blocked from a distributable artifact by the clearance gate."
+        },
+        "papersWithSchool": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Always 0 today: `school` is an optional proposal (DP-26) with no metadata behind it, so no record carries it and no school filter may be built."
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/record" }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "isoDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https://[^\\s]+$"
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "provenance", "verification", "copyright"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "provenance": { "$ref": "#/$defs/provenance" },
+        "verification": { "$ref": "#/$defs/verification" },
+        "copyright": { "$ref": "#/$defs/copyright" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "publisher",
+        "year",
+        "region",
+        "retrievalDate",
+        "sourceReliability",
+        "modifications"
+      ],
+      "properties": {
+        "source": {
+          "oneOf": [{ "$ref": "#/$defs/url" }, { "type": "null" }],
+          "description": "Original source page URL. Null only when nothing is known, which forces sourceReliability to `unknown`."
+        },
+        "publisher": {
+          "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }],
+          "description": "Issuing organization where known. Never filled in by inference."
+        },
+        "year": {
+          "oneOf": [{ "type": "integer", "minimum": 1900, "maximum": 2100 }, { "type": "null" }]
+        },
+        "region": {
+          "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+        },
+        "retrievalDate": { "$ref": "#/$defs/isoDate" },
+        "sourceReliability": {
+          "enum": ["official", "repost", "unknown"],
+          "description": "`repost` records where the copy came from. It is provenance only and grants no redistribution permission."
+        },
+        "modifications": {
+          "enum": ["none", "whitespace normalized", "unknown"],
+          "description": "`unknown` is recorded when the pipeline does not track transcription or editorial changes; `none` is never used as a filler."
+        },
+        "school": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional proposal only (DP-26). Absent on every record today; no school filter may be built unless the metadata exists. A real school name is written only when the source states it, otherwise the field is absent or `unknown`."
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verificationStatus"],
+      "properties": {
+        "verificationStatus": {
+          "enum": [
+            "source_transcription_unverified",
+            "curated_verified",
+            "curated_domain_verified",
+            "ambiguous_review",
+            "incomplete_stimulus",
+            "invalid_key",
+            "exempt_open_ended"
+          ],
+          "description": "Whether the answer key is trustworthy. Never implies official status (CONTENT_QUALITY_PLAN.md section 3.2)."
+        }
+      }
+    },
+    "copyright": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["copyrightStatus"],
+      "properties": {
+        "copyrightStatus": {
+          "enum": ["cleared", "not-cleared", "pending", "unknown"],
+          "description": "Whether the item may be redistributed. Separate from provenance and from verification."
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Recorded right, licence or permission reference. Mandatory for `cleared` and `not-cleared`, forbidden for `unknown`."
+        }
+      }
+    }
+  }
+}

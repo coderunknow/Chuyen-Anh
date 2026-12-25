@@ -91,7 +91,12 @@ function harness({ language = 'vi', exercises = { mc_en_vi: true, mc_vi_en: true
     questionStarted: 0
   };
   const storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  const speechCancels = { count: 0 };
   const actions = {
+    // PR #120, T16: the cancel lives at the TRANSITION boundary, not in the view wrappers,
+    // because keyboard Enter/Space, sprint auto-advance and `returnToSkipped` all reach the
+    // controller directly. The counter is how the test below proves it is reached.
+    cancelSpeech: () => { speechCancels.count += 1; },
     toast: (message, type = 'info') => { toasts.push({ message, type }); },
     renderShell: () => {},
     renderFlashcard: () => {},
@@ -110,7 +115,7 @@ function harness({ language = 'vi', exercises = { mc_en_vi: true, mc_vi_en: true
     derived: { root: { querySelector: () => null }, deck: vocab, storage },
     actions
   });
-  return { flow, state, toasts };
+  return { flow, state, toasts, speechCancels };
 }
 
 // A classic session: one word in the queue, no exercise planned for it.
@@ -551,4 +556,50 @@ test('the rotation reaches every question the word can be asked in', () => {
   }
   assert.ok(asked.has('cloze'),
     `the word with an example sentence is asked a cloze question (asked ${[...asked].join(', ')})`);
+});
+
+// PR #120, T37: a recall or spelling prompt is Vietnamese gloss text. The generator used to
+// leave the language to the view, and the view inferred it from whether the string contained
+// diacritics — so a plain-ASCII Vietnamese meaning such as `chia` was drawn with an English
+// voice button and read out by an `en-*` voice. The builder declares the language; no view may
+// infer it from the shape of the text.
+test('the question builder declares the language of its own prompt (T37)', () => {
+  const entry = { id: 'w1', word: 'divide', pos: 'verb', meaning: 'chia' };
+  const vocab = [entry, { id: 'w2', word: 'split', pos: 'verb', meaning: 'tách' },
+    { id: 'w3', word: 'separate', pos: 'verb', meaning: 'tách ra' }];
+  for (const mode of ['recall', 'spelling']) {
+    const question = generateQuestion({ vocab: entry, progress: { id: 'w1', correctCount: 0, wrongCount: 3 } },
+      vocab, mode);
+    assert.equal(question.promptLang, 'vi', `${mode} prompts are Vietnamese and say so`);
+  }
+  const recognition = generateQuestion(
+    { vocab: entry, progress: { id: 'w1', correctCount: 6, wrongCount: 0 } }, vocab, 'recognition');
+  assert.equal(recognition.promptLang, 'en', 'an English option list stays English');
+});
+
+// PR #120, T16: only four view wrappers used to cancel, so keyboard Enter/Space, sprint
+// auto-advance and `returnToSkipped` all let the previous card's example keep playing over
+// the next question. The cancel now sits where the card actually changes, so a transition
+// that forgets it is impossible.
+test('every card transition stops the sentence the previous card started (T16)', () => {
+  // `advanceCard` is the path keyboard Enter/Space and sprint auto-advance take.
+  const advancing = harness();
+  classicTurn(advancing, 'w2');
+  assert.equal(advancing.speechCancels.count, 0, 'the question on screen keeps speaking');
+  advancing.state.answered = true;
+  advancing.flow.advanceCard();
+  assert.ok(advancing.speechCancels.count >= 1, 'moving to the next card cancels');
+
+  // `skipCard` had no wrapper at all before the boundary moved: a learner who skipped
+  // heard the previous example read over the next question.
+  const skipping = harness();
+  classicTurn(skipping, 'w2');
+  skipping.flow.skipCard();
+  assert.ok(skipping.speechCancels.count >= 1, 'skipping cancels too');
+
+  // A redraw that keeps the same card must NOT stop the sentence.
+  const staying = harness();
+  classicTurn(staying, 'w2');
+  staying.flow.nextQuestion();
+  assert.equal(staying.speechCancels.count, 0, 're-rendering the same card leaves it playing');
 });

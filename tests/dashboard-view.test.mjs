@@ -64,21 +64,76 @@ function makeContainer() {
         addEventListener(type, fn) { this.listeners.push({ type, fn }); },
         click() { this.listeners.filter(l => l.type === 'click').forEach(l => l.fn({})); }
       }));
+      // Flow 6: the recommended-session button and the shortcuts beside it. Parsed the same
+      // way for the same reason — they are the controls the tests press.
+      this.recommendButton = (() => {
+        const tag = (value.match(/<button[^>]*id="dash-start-recommended"[^>]*>/g) || [])[0];
+        if (!tag) return null;
+        const listeners = [];
+        return {
+          dataset: { sessionMode: (tag.match(/data-session-mode="([^"]*)"/) || [])[1] || '' },
+          addEventListener(type, fn) { if (type === 'click') listeners.push(fn); },
+          click() { listeners.forEach(fn => fn({})); }
+        };
+      })();
+      this.gotoButtons = [...value.matchAll(/<button[^>]*data-goto="([^"]*)"[^>]*>/g)].map(match => {
+        const listeners = [];
+        return {
+          dataset: { goto: match[1] },
+          addEventListener(type, fn) { if (type === 'click') listeners.push(fn); },
+          click() { listeners.forEach(fn => fn({})); }
+        };
+      });
+      // The signal panel's Hide buttons are the controls a keyboard learner is standing on
+      // when a row disappears, so they are parsed the same way: an id, the fingerprint the
+      // click carries, and a click that runs what was registered.
+      this.dismissButtons = [...value.matchAll(/<button[^>]*data-signal-dismiss="([^"]*)"[^>]*>/g)]
+        .map((match, index) => {
+          const tag = match[0];
+          const listeners = [];
+          return {
+            id: (tag.match(/id="([^"]*)"/) || [])[1] || `signal-dismiss-${index}`,
+            dataset: {
+              signalDismiss: match[1],
+              signalEvidence: (tag.match(/data-signal-evidence="([^"]*)"/) || [])[1] || ''
+            },
+            addEventListener(type, fn) { if (type === 'click') listeners.push(fn); },
+            click() { listeners.forEach(fn => fn({})); }
+          };
+        });
     },
-    querySelectorAll(selector) { return selector === '[data-session="weak"]' ? this.buttons : []; }
+    querySelectorAll(selector) {
+      if (selector === '[data-session="weak"]') return this.buttons;
+      if (selector === '[data-signal-dismiss]') return this.dismissButtons || [];
+      if (selector === '[data-goto]') return this.gotoButtons || [];
+      return [];
+    },
+    querySelector(selector) {
+      if (!selector.startsWith('#')) return this.querySelectorAll(selector)[0] ?? null;
+      const id = selector.slice(1);
+      if (id === 'dash-start-recommended') return this.recommendButton || null;
+      return (this.dismissButtons || []).find(button => button.id === id)
+        || (id === 'signals-heading' ? { id, focus() {} } : null);
+    }
   };
   return container;
 }
 
 function build({ deck = [], progress = {}, history = [], streak = { current: 0, longest: 0, lastDate: null },
-  seenBadges = new Set(), language = 'vi', poolIds = null, studyConfig = { dailyGoal: 0 } } = {}) {
+  seenBadges = new Set(), language = 'vi', poolIds = null, studyConfig = { dailyGoal: 0 },
+  prefs = null, signals = null, onDismiss = null } = {}) {
   const pool = poolIds ?? new Set(deck.map(entry => entry.id));
   const poolRecords = Object.fromEntries(Object.entries(progress).filter(([id]) => pool.has(id)));
   const calls = [];
+  // `data.studySignals()` is read once for the markup and once more after a dismissal, so the
+  // fixture hands back ONE array the test may shrink — that is what makes recomputing the
+  // length after the click observable instead of an argument from render time.
+  const liveSignals = signals ? [...signals] : null;
   const view = createDashboardView({
-    state: { progress, history, streak, seenBadges, studyConfig, language },
+    state: { progress, history, streak, seenBadges, studyConfig, language, prefs: prefs || undefined },
     data: {
       deck,
+      ...(liveSignals ? { studySignals: () => liveSignals } : {}),
       studyStats: () => calculateStats(poolRecords),
       lifetimeStats: () => calculateStats(progress),
       studyPoolIds: () => new Set(pool),
@@ -90,7 +145,18 @@ function build({ deck = [], progress = {}, history = [], streak = { current: 0, 
       }
     },
     format,
-    actions: { startSession: type => calls.push(type) }
+    actions: {
+      startSession: type => calls.push(type),
+      goto: target => calls.push(['goto', target]),
+      ...(liveSignals ? {
+        dismissSignal: (key, evidence) => {
+          calls.push(['dismissSignal', key, evidence]);
+          if (onDismiss) onDismiss(liveSignals);
+          return true;
+        },
+        rerenderKeepingFocus: target => calls.push(['rerenderKeepingFocus', target])
+      } : {})
+    }
   });
   const container = makeContainer();
   view.renderDashboard(container);
@@ -148,16 +214,30 @@ test('metrics: the pool note reports the pool size against the whole deck', () =
   assert.match(en, /count the 3\/5 words inside the selected CEFR levels/);
 });
 
-test('XP panel: the XP total and level follow the scoring rules', () => {
-  // Correct 17 x 10 plus wrong 20 x 2 over all records = 210. With no history there is no session bonus.
-  const { html } = build({ deck, progress });
-  assert.match(html, /<strong>210<\/strong><span>XP · cấp 1<\/span>/);
+test('XP panel: XP is one award per word, and history and volume add nothing', () => {
+  // GM-02 (recall-only, answer 71). Six records carry 17 correct answers in total, but XP
+  // counts awards, not answers: a word earns its award once, on its first correct unassisted
+  // recall of a due review. Without awards on the records the panel shows zero, however many
+  // answers were correct.
+  const { html: none } = build({ deck, progress });
+  assert.match(none, /<strong>0<\/strong><span>XP · cấp 1<\/span>/, 'correct counts alone earn no XP');
+  // Four words have at least one correct answer, so four awards: 4 x 10 = 40.
+  const awarded = Object.fromEntries(Object.entries(progress).map(([key, record]) =>
+    [key, record.correctCount > 0 ? { ...record, xpAwards: 1 } : record]));
+  const { html } = build({ deck, progress: awarded });
+  assert.match(html, /<strong>40<\/strong><span>XP · cấp 1<\/span>/);
   assert.match(html, /aria-valuenow="\d+" aria-valuemin="0"/);
-  // Each completed session adds 25 XP.
-  const withHistory = build({ deck, progress, history: [
+  // A session in the history adds nothing: XP is per word, never per session.
+  const withHistory = build({ deck, progress: awarded, history: [
     { date: '2026-11-20T08:00:00.000Z', total: 12, correct: 9, wrong: 3, accuracy: 75, mode: 'quick10', durationSec: 300 }
   ] }).html;
-  assert.match(withHistory, /<strong>235<\/strong>/);
+  assert.match(withHistory, /<strong>40<\/strong>/, 'a session adds no XP of its own');
+  const spamSession = build({ deck, progress: awarded, history: [
+    { date: '2026-11-20T08:00:00.000Z', total: 12, correct: 0, wrong: 12, accuracy: 0, mode: 'quick10', durationSec: 300 }
+  ] }).html;
+  assert.match(spamSession, /<strong>40<\/strong>/, 'an all-wrong session adds no XP');
+  // The hint states the rule the panel follows.
+  assert.match(html, /XP cho mỗi từ lần đầu được nhớ đúng khi đến hạn ôn/);
 });
 
 test('badges: an earned badge is marked earned and the rest are locked', () => {
@@ -294,5 +374,130 @@ test('boundary: the module writes no storage and calls no progress mutator', () 
   const source = fs.readFileSync(path.join(APP, 'app', 'dashboard-view.js'), 'utf8');
   for (const forbidden of ['localStorage', 'sessionStorage', 'updateProgress', 'saveHistory', 'saveFavorites', 'savePrefs', 'saveStreak']) {
     assert.ok(!source.includes(forbidden), `dashboard-view.js must not reference ${forbidden}`);
+  }
+});
+
+// PR #120, T24: hiding a row removes the control the learner is standing on, so the redraw
+// has to say where focus goes next. The old arithmetic reused the length from render time: a
+// refused dismissal did not shrink the list, so focus jumped one row up for no reason, and an
+// emptied panel pointed at an index that no longer existed instead of the panel heading.
+test('after Hide the focus fallback matches the list the learner is looking at (T24)', () => {
+  const rows = count => Array.from({ length: count }, (_, index) => ({
+    word: `w${index}`, kind: 'recurring-miss', label: 'Recurring miss',
+    evidence: '14 of 40 in English (35%)', dismissKey: `recurring-miss:w${index}`, fingerprint: ''
+  }));
+  const focusTarget = harness => {
+    const recorded = harness.calls.filter(entry => Array.isArray(entry) && entry[0] === 'rerenderKeepingFocus');
+    assert.ok(recorded.length, 'the redraw is told where focus goes');
+    return recorded[recorded.length - 1][1];
+  };
+
+  // (a) The write was refused: six rows are still on screen, so focus must not move up one.
+  const refused = build({ deck, progress, prefs: { panelSignals: true }, signals: rows(6),
+    onDismiss: () => { /* storage said no: nothing is hidden */ } });
+  const buttons = refused.container.querySelectorAll('[data-signal-dismiss]');
+  assert.equal(buttons.length, 6, 'six Hide buttons are rendered');
+  assert.equal(buttons[5].dataset.signalDismiss, 'recurring-miss:w5');
+  buttons[5].click();
+  assert.equal(focusTarget(refused), '#signal-dismiss-5',
+    'the row did not move, so the focus target does not either');
+
+  // (b) Five of six rows remain: the row that slid into the last position takes the focus.
+  const promoted = build({ deck, progress, prefs: { panelSignals: true }, signals: rows(6),
+    onDismiss: list => list.pop() });
+  promoted.container.querySelectorAll('[data-signal-dismiss]')[5].click();
+  assert.equal(focusTarget(promoted), '#signal-dismiss-4',
+    'the promoted row takes the focus');
+
+  // (c) The panel is empty now: there is no row to move to, so the heading takes focus.
+  const emptied = build({ deck, progress, prefs: { panelSignals: true }, signals: rows(1),
+    onDismiss: list => list.pop() });
+  emptied.container.querySelectorAll('[data-signal-dismiss]')[0].click();
+  assert.equal(focusTarget(emptied), '#signals-heading',
+    'an emptied panel points at the heading, not at an index that is gone');
+});
+
+// ---------------------------------------------------------------- flow 6 — the recommended session (prototype Q)
+
+test('flow 6: the recommended session is the first control on the page', () => {
+  const { html } = build({ deck, progress, streak: { current: 3, longest: 7, lastDate: '2026-12-01' } });
+  const firstButton = html.slice(html.indexOf('<button'));
+  assert.match(firstButton, /^<button type="button" class="btn primary" id="dash-start-recommended"/,
+    'the first thing Tab reaches is the session starter — the whole reason Q beat P by three key presses');
+  const card = html.indexOf('id="dash-recommend-title"');
+  assert.ok(card > -1 && card < html.indexOf('class="metric-grid"'),
+    'and the card that holds it comes before the metric grid, not after it');
+  assert.match(html, /data-session-mode="due"/, 'with something due, the recommendation is the due session');
+});
+
+test('flow 6: English recommendations localize their heading, action and count', () => {
+  const cases = [
+    { state: 'review', nextReview: 0, label: 'Start due review (1 word)' },
+    { state: 'weak', nextReview: FUTURE, label: 'Review weak words (1 word)' },
+    { state: 'new', nextReview: FUTURE, label: 'Study new words (1 word)' }
+  ];
+  for (const { state, nextReview, label } of cases) {
+    const { html } = build({
+      deck: deck.slice(0, 1),
+      progress: { '1': rec('1', state, 0, state === 'weak' ? 1 : 0, nextReview) },
+      language: 'en'
+    });
+    assert.match(html, /Today's recommended session/);
+    assert.ok(html.includes(label), `expected the English recommendation "${label}"`);
+  }
+});
+
+test('flow 6: pressing the recommendation starts exactly that session', () => {
+  const { container, calls } = build({ deck, progress, streak: { current: 0, longest: 0, lastDate: null } });
+  assert.equal(container.recommendButton.dataset.sessionMode, 'due', 'the button carries the mode it will start');
+  container.recommendButton.click();
+  assert.deepEqual(calls.filter(entry => Array.isArray(entry) === false), ['due'],
+    'one click, one startSession, with the mode the card named');
+});
+
+test('flow 6: the recommendation steps due → weak → new, and says so when none applies', () => {
+  // Nothing due (every review is in the future), two weak words: the card must fall back.
+  const noDue = { '1': rec('1', 'weak', 1, 4, FUTURE), '2': rec('2', 'mastered', 9, 0, FUTURE) };
+  const weak = build({ deck: deck.slice(0, 2), progress: noDue });
+  assert.match(weak.html, /data-session-mode="weak"/, 'no due words, so the weak words are recommended');
+  assert.match(weak.html, /Chưa có lượt ôn nào đến hạn/, 'and the reason says why the due session was not chosen');
+
+  // Nothing due and nothing weak: new words are the only thing left to start.
+  const onlyNew = { '1': rec('1', 'new', 0, 0, FUTURE) };
+  const fresh = build({ deck: deck.slice(0, 1), progress: onlyNew });
+  assert.match(fresh.html, /data-session-mode="new"/, 'new words are the last recommendation');
+
+  // Nothing at all: the card stays, the button does not appear.
+  const done = { '1': rec('1', 'mastered', 9, 0, FUTURE), '2': rec('2', 'mastered', 9, 0, FUTURE) };
+  const empty = build({ deck: deck.slice(0, 2), progress: done });
+  assert.ok(!empty.html.includes('dash-start-recommended'),
+    'no button is offered when starting a session would be pointless');
+  assert.match(empty.html, /Không có lượt ôn đến hạn, không có từ yếu và không có từ mới nào chờ/,
+    'and the card explains the absence rather than showing an empty control');
+  assert.ok(empty.html.includes('data-goto="search"'), 'the shortcuts stay, because they are always useful');
+});
+
+test('flow 6: the insight shortcuts move to views the shell already has', () => {
+  const { container, calls } = build({ deck, progress });
+  assert.deepEqual(container.gotoButtons.map(button => button.dataset.goto), ['stats', 'progress', 'search', 'exams'],
+    'four shortcuts: the two screens this flow added, plus the two the dashboard already pointed at');
+  for (const button of container.gotoButtons) button.click();
+  assert.deepEqual(calls.filter(entry => Array.isArray(entry) && entry[0] === 'goto'),
+    [['goto', 'stats'], ['goto', 'progress'], ['goto', 'search'], ['goto', 'exams']],
+    'each press asks the controller for its own view and nothing else');
+});
+
+// The dashboard's own recommendation copy and heatmap labels are shown to English readers. Each
+// one must translate, because browser-english-ui walks the dashboard in English and fails on any
+// Vietnamese text node the translation table does not cover.
+test('dashboard recommendation and activity labels translate in English', async () => {
+  const { translateUiText } = await import(url('i18n/english-ui.js'));
+  const vietnamese = /[àáảãạăâđêôơưèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵ]/i;
+  const labels = ['Phiên nên làm hôm nay', 'Học từ mới (6.841 từ)', 'Ôn từ yếu (3 từ)', 'Bắt đầu phiên đến hạn (12 từ)',
+    'Hoạt động học tập theo ngày', 'Ngày', 'Số từ đã luyện', 'Chưa đặt mục tiêu', '· đã đạt mục tiêu'];
+  for (const label of labels) {
+    const english = translateUiText(label, 'en');
+    assert.notEqual(english, label, `"${label}" has no English translation`);
+    assert.equal(vietnamese.test(english), false, `"${label}" translates to Vietnamese: ${english}`);
   }
 });

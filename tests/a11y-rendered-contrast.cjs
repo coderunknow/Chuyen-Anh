@@ -51,9 +51,34 @@ function collectTextRuns(target) {
     const parent = node.parentElement;
     if (!parent) continue;
     const cs = getComputedStyle(parent);
-    const m = cs.color.match(/^rgba?\(([^)]+)\)$/);
-    if (!m) return { target: target.target, unmeasured: `text colour is not an sRGB value: ${cs.color}`, runs: [] };
-    const p = m[1].split(',').map(v => parseFloat(v));
+    // Chromium serialises a resolved colour in whichever notation produced it, and `color-mix()`
+    // (used across this sheet, and required by any theme-relative ink) comes back as
+    // `color(srgb 0.168 0.218 0.316)`, not `rgb(43, 56, 81)`. Reading only the rgb() form silently
+    // turned every such element "unmeasured", which the gate counts as a failure - so a *style*
+    // change looked like a contrast regression. Percentages are accepted too, and the alpha is
+    // multiplied by the element's effective opacity as before.
+    const tokens = body => body.trim().split(/[\s,/]+/).filter(Boolean);
+    const to255 = (token, scaled) => {
+      const value = parseFloat(token);
+      if (Number.isNaN(value)) return NaN;
+      if (token.endsWith('%')) return (value / 100) * 255;
+      return scaled ? value * 255 : value;
+    };
+    const alpha = (token, fallback) => {
+      if (token === undefined) return fallback;
+      return token.endsWith('%') ? parseFloat(token) / 100 : parseFloat(token);
+    };
+    const rgbMatch = cs.color.match(/^rgba?\(([^)]+)\)$/i);
+    const srgbMatch = cs.color.match(/^color\(\s*srgb(?:\s+linear-rgb)?\s+([^)]+)\)$/i);
+    if (!rgbMatch && !srgbMatch) {
+      return { target: target.target, unmeasured: `text colour is not an sRGB value: ${cs.color}`, runs: [] };
+    }
+    const scaled = Boolean(srgbMatch);
+    const parts = tokens((rgbMatch || srgbMatch)[1]);
+    const p = [to255(parts[0], scaled), to255(parts[1], scaled), to255(parts[2], scaled), alpha(parts[3], 1)];
+    if (p.slice(0, 3).some(Number.isNaN)) {
+      return { target: target.target, unmeasured: `text colour is unreadable: ${cs.color}`, runs: [] };
+    }
     const size = parseFloat(cs.fontSize);
     const weight = parseInt(cs.fontWeight, 10) || 400;
     const large = size >= 24 || (size >= 18.66 && weight >= 700);
@@ -63,7 +88,7 @@ function collectTextRuns(target) {
       if (r.width <= 0 || r.height <= 0) continue;
       runs.push({
         x: r.left, y: r.top, w: r.width, h: r.height,
-        fg: [p[0], p[1], p[2]], a: (p.length > 3 ? p[3] : 1) * alphaOf(parent), large,
+        fg: [p[0], p[1], p[2]], a: p[3] * alphaOf(parent), large,
         text: node.nodeValue.trim().slice(0, 40)
       });
     }

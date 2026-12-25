@@ -138,3 +138,132 @@ One person with repository access opens
 `browser-log-firefox-part-4` and `browser-screenshots-firefox-part-4`, and pastes the first
 failing assertion line (with the screenshot) into this file. Until then the failing
 assertion is **unknown**, and this document says so rather than inferring it.
+
+---
+
+## 7. The assertion arrived: the owner-supplied log (2026-12-20)
+
+§6 asked for the first failing assertion line. It has been supplied, and with it the part of
+the log that explains the two screenshot lines. The screenshot did not survive:
+`gh api repos/coderunknow/Chuyen-Anh/actions/runs/47028583473/artifacts` returns
+`total_count: 0` (re-checked 2026-12-20), so the blob recorded as 96,683 B on 2026-12-09 is
+gone and §6's second half cannot be satisfied for this run by any owner action.
+
+The log, as supplied:
+
+```text
+Error: suite: 3429 lines
+Error: prologue: lines 91-124 (34 lines)
+Error: helper lines: 207-291 (85 lines)
+Error: shard 1: lines 292-959 (668 lines)
+Error: shard 2: lines 960-1553 (594 lines)
+Error: shard 3: lines 1554-2347 (794 lines)
+Error: shard 4: lines 2348-2925 (578 lines)
+Error: shard 5: lines 2926-3414 (489 lines)
+Error: scenario lines across shards: 3123
+Error: every source line is assigned to exactly one region: OK
+Error: browser (firefox): /home/runner/.cache/ms-playwright/firefox-1490/firefox/firefox
+Error: failure screenshot written to /home/runner/work/_temp/browser-shots
+Error: could not capture a failure screenshot: page.screenshot: Target page, context or browser has been closed
+Error: locator.waitFor: Timeout 30000ms exceeded.
+- waiting for locator('[data-session="priority"]') to be visible
+  at tests/.shards/browser-learning.part4.cjs:628:57
+  at async withFreshWorldScenario (tests/helpers/fresh_world.cjs:6:12)
+  at async main (tests/.shards/browser-learning.part4.cjs:612:7)
+Error: Process completed with exit code 1.
+```
+
+### 7.1 What it settles
+
+| # | Question | Answer | Evidence |
+|---|---|---|---|
+| 1 | Which assertion failed? | `[data-session="priority"]` never became visible within Playwright's 30 s default, at `part4.cjs:628:57`, inside `withFreshWorldScenario`, called from `part4.cjs:612:7` | the log itself |
+| 2 | Which scenario? | The RT-04 *match* scenario, "A failed match claim resolved later must not extend the streak either" | §1's mapping, independently reproduced: `node scripts/shard_browser_suite.mjs --write` at `d564141` yields `scenario lines across shards: 3123` and `every source line is assigned to exactly one region: OK`, matching the log's banner exactly |
+| 3 | Which browser? | `firefox-1490` under `/home/runner/.cache/ms-playwright/` | the log |
+| 4 | Did the browser crash? | **No.** The first capture *succeeded* — `failure screenshot written` — so the page existed and was photographable at the moment the scenario failed, and the 30 s timeout then ran to completion against a live page | §7.2 |
+| 5 | Why two screenshot lines for one failure? | One failure, two capture attempts. The fresh-world catch photographs the page, its `finally` closes that scenario's browser, and `main()`'s catch then runs the hook again against the closed page | §7.2 |
+
+**Item 4 is the substantive one.** Before this log, the two lines were read as possibly two
+events, and §1 records that "the shard's cause could not be separated from a crash". They are
+one event plus a doomed retry, and the successful first capture rules the crash out as the
+cause of the timeout.
+
+### 7.2 Why the two lines are one failure
+
+Verified against the hook exactly as it existed at `d564141`:
+
+```js
+async function captureFailureScreenshot() {
+  const dir = process.env.BROWSER_SCREENSHOT_DIR;
+  if (!dir || !failedPage) return;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const engine = (process.env.BROWSER_ENGINE || 'chromium').toLowerCase();
+    await failedPage.screenshot({ path: path.join(dir, `learning-${engine}-failure.png`), fullPage: true });
+    console.error(`failure screenshot written to ${dir}`);
+  } catch (shotError) {
+    console.error(`could not capture a failure screenshot: ${shotError.message}`);
+  }
+}
+```
+
+It is called from two places, and the order in which they run is fixed by the language:
+
+1. `withFreshWorldScenario(..., captureFailureScreenshot)` — its `catch` runs **before** its
+   `finally`, so the page is still open. This is the `failure screenshot written` line.
+2. `finally { await world.ownBrowser.close(); }` — the scenario's browser is now gone, and
+   `failedPage` still points at its page.
+3. `main()`'s `catch { await captureFailureScreenshot(); throw error; }` — the same hook, the
+   same `failedPage`, now closed. `page.screenshot` rejects with exactly the message in the
+   log. This is the `could not capture` line.
+4. `main().catch(error => console.error(error))` — the timeout itself, printed last.
+
+Four lines, one failure, in the order the log shows them. The mechanism is not inferred: it is
+the control flow of the file that produced the log.
+
+### 7.3 What it does not settle
+
+The **trigger**. A page that stays alive for 30 s without rendering the priority button means
+`renderLearn` never ran, because `src/app/app/learn-view.js` emits that button unconditionally
+and `main.js` defaults `view` to `'learn'`. §3 reproduced the shape that produces it — a boot
+failure after the vocabulary loads, which at `d564141` left the learner on
+`Đang tải kho từ vựng…` for ever — and §4 fixed it with `tests/boot-recovery.test.mjs`.
+What is not established is *why* that particular fresh Firefox tab failed to finish booting on
+2026-12-03, and it cannot be: the screenshot that would show the page state has expired.
+
+This document therefore stops where the evidence stops. The assertion is known, the symptom
+mechanism is reproduced and fixed, the crash hypothesis is excluded, and the trigger for that
+one run is unrecoverable.
+
+### 7.4 The fix this log justified
+
+The log's second capture line was itself a diagnosis hazard: a crash-shaped sentence in the
+failure tail, on a shard whose cause was then called inseparable from a crash. Two changes,
+both testable without a browser:
+
+1. `captureFailureScreenshot` moved out of `tests/browser-learning.cjs` into
+   `tests/helpers/failure_capture.cjs`, so `tests/fresh-world-failure.test.cjs` exercises the
+   shipped hook rather than a copy of it — the same reasoning already recorded at the top of
+   `tests/helpers/bounded_scenario.cjs`. `shard_browser_suite.mjs --check` still passes; the
+   `LAYOUT` anchors moved by the same −20 lines.
+2. A closed target — however Playwright words it, and whether or not `page.isClosed()` agrees —
+   is now a **named skip** (`failure screenshot skipped: …`), never
+   `could not capture a failure screenshot: …`. A capture that has already succeeded is
+   reported as already written instead of being attempted again. A genuine failure (a bad
+   directory, a full disk) still surfaces as `could not capture`, so the skip cannot hide one.
+
+Evidence: `tests/fresh-world-failure.test.cjs` 4 → **12 tests, 12 pass, 0 fail**. The two tests
+that pin the crash-shaped line fail if the closed-target branch is disabled (mutation checked
+by hand: 2 failed, then 12 pass on restore). `shard_browser_suite.mjs --check` OK,
+`tests/static-app.test.js` 158/158, `shard-browser-suite` + `boot-recovery` 25 tests, 0 fail.
+
+### 7.5 Owner action, revised
+
+**None for run 47028583473.** §6's request cannot be met — the screenshot blob is expired, and
+no owner action restores it. The item's remaining question (the trigger of that one boot
+failure) can only be answered by a recurrence, and a recurrence is now diagnosable: the
+scenario emits `DIAG priority-session wait failed (…)` with the storage and chip state, the
+boot path reports `chuyen-anh:boot-failed` with a visible reason instead of a bare splash, and
+the capture hook names every outcome including the retry that used to look like a crash.
+
+§6 is superseded by this section.

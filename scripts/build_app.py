@@ -196,7 +196,12 @@ def exam_catalogue_block() -> str:
     It is derived from the same payload exam_block() writes, so the two cannot disagree, and
     `tests/exam-archive-tiers.test.mjs` pins that relationship against the shipped page.
     """
-    data = json.loads(exam_block())
+    # The payload is interned on the way out (embed_archive.serialize_payload), so the catalogue tier
+    # has to read the records back through the same inverse the app uses -- otherwise the two tiers
+    # would disagree about what a record is.
+    import embed_archive  # type: ignore[import-not-found]
+
+    data = embed_archive.deserialize_payload(exam_block())
     head = [{k: v for k, v in record.items() if k not in EXAM_RECORD_HEAVY_FIELDS} for record in data]
     return json.dumps(head, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
@@ -244,6 +249,12 @@ VOCABULARY_FIELDS = (
 SENSE_FIELDS = (
     "senseId", "label", "meaning", "pos", "cefr", "evidence", "confidence",
     "sources", "rationale", "needsIndependentValidation",
+    # C2 / DP-08: the simple English definition and its provenance. The definition is
+    # the learner-facing half of owner answer 65 and must reach the shipped page; the
+    # source and the synset offset travel with it so no definition can appear in the
+    # payload without saying where it came from. Authored by
+    # scripts/author_wordnet_definitions.py, verified by scripts/audit_gloss_phrase.py.
+    "definition", "definitionSource", "definitionLocator",
 )
 # Sense fields the runtime never reads, and why each is safe to drop. The audit trail stays in
 # data/vocabulary.json, which is the source of truth and is not modified by the build.
@@ -263,6 +274,9 @@ OMITTABLE_WHEN_EMPTY = {
     "examples", "tags", "synonyms", "antonyms", "collocations",
     "wordFamily", "register", "connotation", "notes", "familyHead",
     "label", "senseId", "sources", "rationale",
+    # A sense WordNet does not know carries none of these; absence is the honest
+    # value and must not become three empty strings in the shipped payload.
+    "definition", "definitionSource", "definitionLocator",
 }
 
 

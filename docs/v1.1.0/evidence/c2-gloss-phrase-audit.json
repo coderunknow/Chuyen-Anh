@@ -1,0 +1,1334 @@
+{
+  "checks": [
+    {
+      "count": 0,
+      "findings": [],
+      "id": "G1-empty-gloss",
+      "requirement": "every headword carries a non-empty Vietnamese gloss",
+      "status": "PASS"
+    },
+    {
+      "count": 0,
+      "findings": [],
+      "id": "G2-phonetic-notation",
+      "note": "detector is IPA Extensions + transcription modifiers, minus Vietnamese letters; a wider range would flag Vietnamese itself",
+      "requirement": "no gloss carries invented phonetic notation (answer 64 / DP-32)",
+      "status": "PASS"
+    },
+    {
+      "count": 6,
+      "findings": [
+        {
+          "gloss": "internet",
+          "word": "internet"
+        },
+        {
+          "gloss": "modem",
+          "word": "modem"
+        },
+        {
+          "gloss": "kiwi",
+          "word": "kiwi"
+        },
+        {
+          "gloss": "sushi",
+          "word": "sushi"
+        },
+        {
+          "gloss": "pate",
+          "word": "pate"
+        },
+        {
+          "gloss": "cocktail",
+          "word": "cocktail"
+        }
+      ],
+      "id": "G3-gloss-equals-headword",
+      "note": "expected for loanwords where the Vietnamese term is the same word",
+      "requirement": "glosses that repeat the headword are listed for a human, never rewritten here",
+      "status": "REVIEW"
+    },
+    {
+      "count": 115,
+      "findings": [
+        {
+          "gloss": "nhanh",
+          "word": "fast"
+        },
+        {
+          "gloss": "phim",
+          "word": "film"
+        },
+        {
+          "gloss": "tim",
+          "word": "heart"
+        },
+        {
+          "gloss": "cao",
+          "word": "high"
+        },
+        {
+          "gloss": "internet",
+          "word": "internet"
+        },
+        {
+          "gloss": "sai",
+          "word": "wrong"
+        },
+        {
+          "gloss": "chia",
+          "word": "divide"
+        },
+        {
+          "gloss": "tuabin",
+          "word": "turbine"
+        },
+        {
+          "gloss": "gien",
+          "word": "gene"
+        },
+        {
+          "gloss": "khoan",
+          "word": "drill"
+        },
+        {
+          "gloss": "ca-lo",
+          "word": "calorie"
+        },
+        {
+          "gloss": "vi-ta-min",
+          "word": "vitamin"
+        },
+        {
+          "gloss": "y-ga",
+          "word": "yoga"
+        },
+        {
+          "gloss": "bi quan",
+          "word": "pessimistic"
+        },
+        {
+          "gloss": "ghi danh",
+          "word": "enrol"
+        },
+        {
+          "gloss": "phanh",
+          "word": "brake"
+        },
+        {
+          "gloss": "trong khi",
+          "word": "whilst"
+        },
+        {
+          "gloss": "may thay",
+          "word": "fortunately"
+        },
+        {
+          "gloss": "leo thang",
+          "word": "escalate"
+        },
+        {
+          "gloss": "mang thai",
+          "word": "pregnant"
+        },
+        {
+          "gloss": "xua tan",
+          "word": "dispel"
+        },
+        {
+          "gloss": "quanh co, lang thang",
+          "word": "meander"
+        },
+        {
+          "gloss": "vani",
+          "word": "vanilla"
+        },
+        {
+          "gloss": "men",
+          "word": "yeast"
+        },
+        {
+          "gloss": "vai",
+          "word": "shoulder"
+        },
+        {
+          "gloss": "gan",
+          "word": "liver"
+        },
+        {
+          "gloss": "ho",
+          "word": "cough"
+        },
+        {
+          "gloss": "lao",
+          "word": "javelin"
+        },
+        {
+          "gloss": "len",
+          "word": "wool"
+        },
+        {
+          "gloss": "nhung",
+          "word": "velvet"
+        },
+        {
+          "gloss": "va li",
+          "word": "suitcase"
+        },
+        {
+          "gloss": "lau",
+          "word": "wipe"
+        },
+        {
+          "gloss": "treo",
+          "word": "hang"
+        },
+        {
+          "gloss": "chai",
+          "word": "bottle"
+        },
+        {
+          "gloss": "la",
+          "word": "mule"
+        },
+        {
+          "gloss": "tinh tinh",
+          "word": "chimpanzee"
+        },
+        {
+          "gloss": "cua",
+          "word": "crab"
+        },
+        {
+          "gloss": "giun",
+          "word": "worm"
+        },
+        {
+          "gloss": "gai",
+          "word": "thorn"
+        },
+        {
+          "gloss": "hoa tulip",
+          "word": "tulip"
+        },
+        {
+          "gloss": "hoa lan",
+          "word": "orchid"
+        },
+        {
+          "gloss": "ao",
+          "word": "pond"
+        },
+        {
+          "gloss": "cao su",
+          "word": "rubber"
+        },
+        {
+          "gloss": "enzym",
+          "word": "enzyme"
+        },
+        {
+          "gloss": "cacbohydrat",
+          "word": "carbohydrate"
+        },
+        {
+          "gloss": "tem",
+          "word": "stamp"
+        },
+        {
+          "gloss": "tai nghe",
+          "word": "headphones"
+        },
+        {
+          "gloss": "loa",
+          "word": "speaker"
+        },
+        {
+          "gloss": "modem",
+          "word": "modem"
+        },
+        {
+          "gloss": "trang web",
+          "word": "website"
+        },
+        {
+          "gloss": "trang web",
+          "word": "webpage"
+        },
+        {
+          "gloss": "chanh xanh",
+          "word": "lime"
+        },
+        {
+          "gloss": "kiwi",
+          "word": "kiwi"
+        },
+        {
+          "gloss": "cam",
+          "word": "orange"
+        },
+        {
+          "gloss": "nho",
+          "word": "grape"
+        },
+        {
+          "gloss": "siro",
+          "word": "syrup"
+        },
+        {
+          "gloss": "sushi",
+          "word": "sushi"
+        },
+        {
+          "gloss": "pate",
+          "word": "pate"
+        },
+        {
+          "gloss": "bia",
+          "word": "beer"
+        },
+        {
+          "gloss": "cocktail",
+          "word": "cocktail"
+        },
+        {
+          "gloss": "ca cao",
+          "word": "cocoa"
+        },
+        {
+          "gloss": "vec-ni",
+          "word": "varnish"
+        },
+        {
+          "gloss": "cao",
+          "word": "tall"
+        },
+        {
+          "gloss": "mua",
+          "word": "purchase"
+        },
+        {
+          "gloss": "tai",
+          "word": "ear"
+        },
+        {
+          "gloss": "con voi",
+          "word": "elephant"
+        },
+        {
+          "gloss": "chua",
+          "word": "sour"
+        },
+        {
+          "gloss": "ngon",
+          "word": "tasty"
+        },
+        {
+          "gloss": "bao quanh",
+          "word": "surround"
+        },
+        {
+          "gloss": "dung nham",
+          "word": "lava"
+        },
+        {
+          "gloss": "quay quanh",
+          "word": "revolve"
+        },
+        {
+          "gloss": "con dao",
+          "word": "knife"
+        },
+        {
+          "gloss": "phun",
+          "word": "spray"
+        },
+        {
+          "gloss": "cay",
+          "word": "spicy"
+        },
+        {
+          "gloss": "vinh quang",
+          "word": "glory"
+        },
+        {
+          "gloss": "thanh, que",
+          "word": "rod"
+        },
+        {
+          "gloss": "tinh hoa",
+          "word": "elite"
+        },
+        {
+          "gloss": "tia la-de",
+          "word": "laser"
+        },
+        {
+          "gloss": "quay, xoay",
+          "word": "spin"
+        },
+        {
+          "gloss": "con kangaroo",
+          "word": "kangaroo"
+        },
+        {
+          "gloss": "nhai",
+          "word": "chew"
+        },
+        {
+          "gloss": "X-quang",
+          "word": "x-ray"
+        },
+        {
+          "gloss": "trung gian",
+          "word": "intermediary"
+        },
+        {
+          "gloss": "lung lay",
+          "word": "rickety"
+        },
+        {
+          "gloss": "long lanh",
+          "word": "shimmer"
+        },
+        {
+          "gloss": "con tin",
+          "word": "hostage"
+        },
+        {
+          "gloss": "khoe khoang",
+          "word": "brag"
+        },
+        {
+          "gloss": "lang thang",
+          "word": "roam"
+        },
+        {
+          "gloss": "sau, sau khi",
+          "word": "after"
+        },
+        {
+          "gloss": "xung quanh, quanh",
+          "word": "around"
+        },
+        {
+          "gloss": "con ong",
+          "word": "bee"
+        },
+        {
+          "gloss": "con chim",
+          "word": "bird"
+        },
+        {
+          "gloss": "anh, em trai",
+          "word": "brother"
+        },
+        {
+          "gloss": "mua",
+          "word": "buy"
+        },
+        {
+          "gloss": "hoa",
+          "word": "flower"
+        },
+        {
+          "gloss": "nghe",
+          "word": "hear"
+        },
+        {
+          "gloss": "tham gia",
+          "word": "join"
+        },
+        {
+          "gloss": "vua",
+          "word": "king"
+        },
+        {
+          "gloss": "hoa ly",
+          "word": "lily"
+        },
+        {
+          "gloss": "nghe",
+          "word": "listen"
+        },
+        {
+          "gloss": "phim",
+          "word": "movie"
+        },
+        {
+          "gloss": "trang",
+          "word": "page"
+        },
+        {
+          "gloss": "con trai",
+          "word": "son"
+        },
+        {
+          "gloss": "tivi",
+          "word": "TV"
+        },
+        {
+          "gloss": "ai",
+          "word": "who"
+        },
+        {
+          "gloss": "xe taxi",
+          "word": "cab"
+        },
+        {
+          "gloss": "xa",
+          "word": "far"
+        },
+        {
+          "gloss": "khung",
+          "word": "frame"
+        },
+        {
+          "gloss": "tham lam",
+          "word": "greedy"
+        },
+        {
+          "gloss": "tai nghe",
+          "word": "headphone"
+        },
+        {
+          "gloss": "in",
+          "word": "print"
+        },
+        {
+          "gloss": "nhanh",
+          "word": "quick"
+        },
+        {
+          "gloss": "tia",
+          "word": "ray"
+        },
+        {
+          "gloss": "da",
+          "word": "skin"
+        },
+        {
+          "gloss": "trong khi",
+          "word": "while"
+        }
+      ],
+      "id": "G4-ascii-gloss",
+      "note": "unmarked Vietnamese and loanwords are not errors and are not rewritten; DP-32 forbids replacing them by invention",
+      "requirement": "glosses written without Vietnamese diacritics are listed for a human",
+      "status": "REVIEW"
+    },
+    {
+      "count": 53,
+      "findings": [],
+      "id": "P1-phrase-bank",
+      "requirement": "every idiom, phrasal verb, phrase, collocation and prep phrase has a gloss, a sense, a CEFR level and an evidence kind",
+      "status": "PASS"
+    },
+    {
+      "count": 0,
+      "findings": [],
+      "id": "E1-cefr-enum",
+      "requirement": "every sense carries a CEFR level from A1–C2",
+      "status": "PASS"
+    },
+    {
+      "count": 0,
+      "findings": [],
+      "id": "E2-evidence-enum",
+      "requirement": "every sense carries an evidence kind from the four declared values",
+      "status": "PASS"
+    },
+    {
+      "count": 1846,
+      "findings": [],
+      "id": "E3-editorial-estimate-flag",
+      "note": "1846 estimates, 1846 flagged",
+      "requirement": "every editorial_estimate sense is flagged needsIndependentValidation",
+      "status": "PASS"
+    },
+    {
+      "count": 99,
+      "findings": [
+        {
+          "evidence": "source_supported",
+          "senseId": "93-s1",
+          "word": "Advocate"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "93-s2",
+          "word": "Advocate"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "98-s1",
+          "word": "Articulate"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "98-s2",
+          "word": "Articulate"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "139-s1",
+          "word": "Disdain"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "187-s1",
+          "word": "Manifest"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "199-s1",
+          "word": "Adept"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "199-s2",
+          "word": "Adept"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "236-s1",
+          "word": "Breach"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "236-s2",
+          "word": "Breach"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "263-s1",
+          "word": "Conjecture"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "263-s2",
+          "word": "Conjecture"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "272-s1",
+          "word": "Correlate"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "272-s2",
+          "word": "Correlate"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "274-s1",
+          "word": "Cosmopolitan"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "300-s1",
+          "word": "Aesthetic"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "332-s1",
+          "word": "Array"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "370-s1",
+          "word": "Wane"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "375-s1",
+          "word": "Lament"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "384-s1",
+          "word": "Yield"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "384-s2",
+          "word": "Yield"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "413-s1",
+          "word": "Trigger"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "413-s2",
+          "word": "Trigger"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "427-s1",
+          "word": "Attribute"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "427-s2",
+          "word": "Attribute"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "432-s1",
+          "word": "Elaborate"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "432-s2",
+          "word": "Elaborate"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "541-s1",
+          "word": "Quiver"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "541-s2",
+          "word": "Quiver"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "542-s2",
+          "word": "Flutter"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "546-s1",
+          "word": "Surge"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "546-s2",
+          "word": "Surge"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "548-s1",
+          "word": "Summary"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "595-s1",
+          "word": "Extract"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "595-s2",
+          "word": "Extract"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "599-s1",
+          "word": "Preserve"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "621-s1",
+          "word": "Conduct"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "621-s2",
+          "word": "Conduct"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "627-s1",
+          "word": "Superior"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "656-s1",
+          "word": "Resolve"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "666-s1",
+          "word": "Alternative"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "666-s2",
+          "word": "Alternative"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "677-s1",
+          "word": "Complex"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "677-s2",
+          "word": "Complex"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "678-s1",
+          "word": "Concrete"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "678-s2",
+          "word": "Concrete"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "680-s1",
+          "word": "Contemporary"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "699-s1",
+          "word": "Initial"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "699-s2",
+          "word": "Initial"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "704-s1",
+          "word": "Objective"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "704-s2",
+          "word": "Objective"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "706-s1",
+          "word": "Potential"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "706-s2",
+          "word": "Potential"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "737-s1",
+          "word": "Demand"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "737-s2",
+          "word": "Demand"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "738-s1",
+          "word": "Discipline"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "744-s1",
+          "word": "Encounter"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "744-s2",
+          "word": "Encounter"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "755-s1",
+          "word": "Fatigue"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "763-s1",
+          "word": "Impact"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "781-s1",
+          "word": "Prejudice"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "798-s1",
+          "word": "Substitute"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "798-s2",
+          "word": "Substitute"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "800-s1",
+          "word": "Survey"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "800-s2",
+          "word": "Survey"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "806-s1",
+          "word": "Trend"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "822-s1",
+          "word": "Amateur"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "822-s2",
+          "word": "Amateur"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "828-s1",
+          "word": "Bargain"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "828-s2",
+          "word": "Bargain"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "829-s1",
+          "word": "Bias"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "830-s1",
+          "word": "Boost"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "830-s2",
+          "word": "Boost"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "835-s1",
+          "word": "Collapse"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "835-s2",
+          "word": "Collapse"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "836-s1",
+          "word": "Compromise"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "836-s2",
+          "word": "Compromise"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "848-s1",
+          "word": "Decline"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "848-s2",
+          "word": "Decline"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "851-s1",
+          "word": "Guarantee"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "851-s2",
+          "word": "Guarantee"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "869-s2",
+          "word": "Harness"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "887-s1",
+          "word": "Obscure"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "887-s2",
+          "word": "Obscure"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "895-s1",
+          "word": "Recruit"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "895-s2",
+          "word": "Recruit"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "1902-s2",
+          "word": "rest"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "3839-s1",
+          "word": "ring"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "7900-s1",
+          "word": "bank"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "7900-s2",
+          "word": "bank"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "8174-s1",
+          "word": "March"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "8576-s1",
+          "word": "lie"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "8576-s2",
+          "word": "lie"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "8662-s1",
+          "word": "race"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "8662-s2",
+          "word": "race"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "8677-s1",
+          "word": "rock"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "8677-s2",
+          "word": "rock"
+        },
+        {
+          "evidence": "disputed",
+          "senseId": "8780-s2",
+          "word": "tear"
+        },
+        {
+          "evidence": "source_supported",
+          "senseId": "8816-s2",
+          "word": "used"
+        }
+      ],
+      "id": "E4-flagged-outside-estimate",
+      "note": "an estimate is not the only reason to want a second opinion; these stay flagged",
+      "requirement": "senses flagged for validation that are not editorial estimates are reported, not silently cleared",
+      "status": "REVIEW"
+    },
+    {
+      "count": 2461,
+      "findings": [],
+      "id": "D1a-definition-provenance",
+      "note": "2461 definitions are present and every one is a verbatim WordNet gloss (database files wordnet-db 3.1.14 / WordNet 3.1) bound to an 8-digit synset offset through `definitionSource`/`definitionLocator`; the licence notice that has to travel with them is in docs/v1.1.0/WORDNET_NOTICE.md",
+      "requirement": "every definition in the payload names its source and its synset locator (DP-08; CONTENT_QUALITY_PLAN §11 rule 6)",
+      "status": "PASS"
+    },
+    {
+      "count": 2461,
+      "findings": [
+        {
+          "pos": "n",
+          "senseId": "1-s1",
+          "word": "Adversity"
+        },
+        {
+          "pos": "adj",
+          "senseId": "2-s1",
+          "word": "Meticulous"
+        },
+        {
+          "pos": "n",
+          "senseId": "3-s1",
+          "word": "Ambiguity"
+        },
+        {
+          "pos": "v",
+          "senseId": "4-s1",
+          "word": "Deteriorate"
+        },
+        {
+          "pos": "v",
+          "senseId": "5-s1",
+          "word": "Exacerbate"
+        },
+        {
+          "pos": "n",
+          "senseId": "6-s1",
+          "word": "Discrepancy"
+        },
+        {
+          "pos": "n",
+          "senseId": "7-s1",
+          "word": "Constraint"
+        },
+        {
+          "pos": "v",
+          "senseId": "8-s1",
+          "word": "Scrutinize"
+        },
+        {
+          "pos": "adj",
+          "senseId": "11-s1",
+          "word": "Plausible"
+        },
+        {
+          "pos": "adj",
+          "senseId": "12-s1",
+          "word": "Conspicuous"
+        },
+        {
+          "pos": "v",
+          "senseId": "13-s1",
+          "word": "Relinquish"
+        },
+        {
+          "pos": "adj",
+          "senseId": "14-s1",
+          "word": "Disparate"
+        },
+        {
+          "pos": "adj",
+          "senseId": "15-s1",
+          "word": "Indispensable"
+        },
+        {
+          "pos": "v",
+          "senseId": "18-s1",
+          "word": "Alleviate"
+        },
+        {
+          "pos": "adj",
+          "senseId": "19-s1",
+          "word": "Audacious"
+        },
+        {
+          "pos": "adj",
+          "senseId": "20-s1",
+          "word": "Benevolent"
+        },
+        {
+          "pos": "n",
+          "senseId": "21-s1",
+          "word": "Coercion"
+        },
+        {
+          "pos": "adj",
+          "senseId": "22-s1",
+          "word": "Comprehensive"
+        },
+        {
+          "pos": "n",
+          "senseId": "24-s1",
+          "word": "Contingency"
+        },
+        {
+          "pos": "adj",
+          "senseId": "26-s1",
+          "word": "Diligent"
+        },
+        {
+          "pos": "adj",
+          "senseId": "28-s1",
+          "word": "Elusive"
+        },
+        {
+          "pos": "v",
+          "senseId": "29-s1",
+          "word": "Endorse"
+        },
+        {
+          "pos": "v",
+          "senseId": "31-s1",
+          "word": "Eradicate"
+        },
+        {
+          "pos": "adj",
+          "senseId": "32-s1",
+          "word": "Exemplary"
+        },
+        {
+          "pos": "adj",
+          "senseId": "34-s1",
+          "word": "Formidable"
+        },
+        {
+          "pos": "v",
+          "senseId": "35-s1",
+          "word": "Impede"
+        },
+        {
+          "pos": "adj",
+          "senseId": "36-s1",
+          "word": "Imperative"
+        },
+        {
+          "pos": "adj",
+          "senseId": "38-s1",
+          "word": "Inevitable"
+        },
+        {
+          "pos": "adj",
+          "senseId": "39-s1",
+          "word": "Inherent"
+        },
+        {
+          "pos": "adj",
+          "senseId": "40-s1",
+          "word": "Lucid"
+        },
+        {
+          "pos": "v",
+          "senseId": "41-s1",
+          "word": "Mitigate"
+        },
+        {
+          "pos": "adj",
+          "senseId": "44-s1",
+          "word": "Ostentatious"
+        },
+        {
+          "pos": "adj",
+          "senseId": "46-s1",
+          "word": "Pertinent"
+        },
+        {
+          "pos": "adj",
+          "senseId": "47-s1",
+          "word": "Pragmatic"
+        },
+        {
+          "pos": "adj",
+          "senseId": "49-s1",
+          "word": "Reluctant"
+        },
+        {
+          "pos": "adj",
+          "senseId": "50-s1",
+          "word": "Substantial"
+        },
+        {
+          "pos": "adj",
+          "senseId": "51-s1",
+          "word": "Subtle"
+        },
+        {
+          "pos": "v",
+          "senseId": "52-s1",
+          "word": "Surmount"
+        },
+        {
+          "pos": "adj",
+          "senseId": "55-s1",
+          "word": "Vulnerable"
+        },
+        {
+          "pos": "adj",
+          "senseId": "56-s1",
+          "word": "Apprehensive"
+        }
+      ],
+      "id": "D1b-definition-coverage",
+      "note": "2461 of 8928 senses carry a source-backed definition; 6467 do not, and they are not random - WordNet has no lemma for the phrases, idioms, phrasal verbs and multi-word items the payload also contains",
+      "prerequisite": "an editorial authoring pass over the 6467 senses WordNet does not cover; DP-08 defines the field, DP-32 and CONTENT_QUALITY_PLAN §11 rule 6 forbid inventing them",
+      "requirement": "each sense carries a simple English definition (answer 65 / DP-08)",
+      "status": "BLOCKED"
+    },
+    {
+      "count": 0,
+      "findings": [],
+      "id": "D1c-usage-note",
+      "note": "0 of 8928 senses carry a usage note. The payload has no material to derive one from: 0 records hold collocations, 6 hold a register, 305 hold notes and 1 holds an example, so a note written now would be template prose rather than register, collocation, error and exam guidance",
+      "prerequisite": "a source-backed or explicitly editorial authoring pass over 8928 usage notes; DP-08 is the owner decision that defines the field, and the owner confirmed on 2026-12-20 that this half stays BLOCKED while the definitions ship",
+      "requirement": "each sense carries an advanced usage note (answer 65 / DP-08)",
+      "status": "BLOCKED"
+    },
+    {
+      "count": 8852,
+      "findings": [],
+      "id": "N1-no-new-headwords",
+      "note": "payload count recorded so an addition has to be deliberate",
+      "requirement": "C2 adds no headwords to the vocabulary payload",
+      "status": "PASS"
+    }
+  ],
+  "counts": {
+    "headwords": 8852,
+    "phraseBank": 53,
+    "phraseBankByPos": {
+      "collocation": 9,
+      "grammar": 2,
+      "idiom": 24,
+      "phrasal v": 13,
+      "phrase": 3,
+      "prep phrase": 2
+    },
+    "senses": 8928
+  },
+  "generatedBy": "scripts/audit_gloss_phrase.py",
+  "limitations": [
+    "The phonetic detector recognises IPA Extensions and transcription modifiers only; a substitute written in plain ASCII is not detectable by pattern and would need a human.",
+    "ASCII-only glosses are listed, not classified: unmarked Vietnamese and untranslated English are indistinguishable by pattern.",
+    "This audit writes no definition and no usage note; the definitions in the payload were authored by scripts/author_wordnet_definitions.py from the WordNet database (wordnet-db 3.1.14, WordNet 3.1 files, WordNet 3.0 licence text) and are verified here for provenance against the recorded digest, not re-derived.",
+    "A WordNet gloss is a general-dictionary definition. It is not reviewed against this exam list, so D1b's coverage figure says nothing about whether a definition is the right one for a Vietnamese learner sitting these papers.",
+    "The phrase bank is inventoried and checked for completeness, not improved."
+  ],
+  "schema": "c2-gloss-phrase-audit/1",
+  "scope": "audit only: this script reads index.html and writes this report. It never edits the vocabulary payload, never rewrites a gloss and adds no headword.",
+  "summary": {
+    "blocked": 2,
+    "blockedChecks": [
+      "D1b-definition-coverage",
+      "D1c-usage-note"
+    ],
+    "fail": 0,
+    "failing": [],
+    "forReview": [
+      "G3-gloss-equals-headword",
+      "G4-ascii-gloss",
+      "E4-flagged-outside-estimate"
+    ],
+    "pass": 8,
+    "review": 3
+  },
+  "verdict": {
+    "auditPassed": true,
+    "authoringComplete": false,
+    "reason": "Every check this audit can decide without inventing content has passed. Definitions are in the payload with WordNet provenance at 2461 of 8928 senses; the senses WordNet does not cover and every usage note are still blocked on an authoring pass, so C2 is not complete.",
+    "state": "AUDIT_COMPLETE_AUTHORING_BLOCKED"
+  }
+}

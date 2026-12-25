@@ -18,6 +18,7 @@ import { MODES, sessionModeLabel, stateLabel } from '../core/constants.js';
 import { escapeHtml } from '../core/state-and-storage.js';
 import { handOffForDisplay } from '../domain/masks.js';
 import { entryCefrBadgesHtml } from '../domain/cefr.js';
+import { examplesFor } from '../domain/question-builder.js';
 import { consolidationResultNote, consolidationTurnNote, matchFirstLookPairs, selectSprintSession, sprintEligibleCount } from '../domain/session-plan.js';
 import { missedExerciseMap, missedTurnSummary, missedWordIds } from '../domain/session-results.js';
 import { EXERCISE_LABELS, EXERCISE_ORDER, EXERCISE_TYPES } from '../domain/study-config.js';
@@ -26,13 +27,14 @@ import { availabilityReasonLabel, formatCount, reviewExerciseNotice, reviewOmitt
 import { MEANING_MODES } from '../storage/study-settings.js';
 import { exampleHtml, formatDuration, formatNextReview, vocabularyMetadataHtml } from '../ui/format.js';
 import { iconMarkup, recommendedSession } from '../ui/icons.js';
+import { speaksEnglish } from '../domain/pronunciation.js';
 
 export function createLearnView({ state, data, actions }) {
   function renderLearn(container) {
     if (state.session?.length) { renderFlashcard(container); return; }
     if (state.sessionSummary) { renderSummary(container); return; }
     const currentStats = data.studyStats();
-    const xp = calculateXp({ progressMap: state.progress, history: state.history });
+    const xp = calculateXp({ progressMap: state.progress });
     const level = xpLevel(xp);
     // The recommendation must describe the pool the button actually starts: if
     // every due card sits outside the selected levels, "due" would open an empty
@@ -195,11 +197,44 @@ export function createLearnView({ state, data, actions }) {
             </div>`;
   }
 
+  // The pronunciation control. It is drawn only when the learner turned pronunciation on, and
+  // its label names the word it will say, because a row of identical "Hear" buttons in a list
+  // tells a screen-reader user nothing about which word each one speaks.
+  // The sentence the card prints is the sentence the button speaks: one accessor, so a change
+  // to what is displayed can never leave the audio describing a different string.
+  function exampleSentence(vocab) {
+    return examplesFor(vocab)[0]?.en || '';
+  }
+
+  // A feedback panel is written into a container that was already bound, so its buttons are
+  // brand-new nodes: binding has to happen at the panel, not only during the card render that
+  // ran before the answer. Scoping to the panel also keeps this idempotent — the card's own
+  // button, bound once above, is not given a second handler.
+  function bindSpeak(scope) {
+    if (!state.prefs?.speech || !scope) return 0;
+    return actions.bindSpeech?.(scope, button => ({
+      word: button.dataset.speakText,
+      example: button.dataset.speakExample || ''
+    })) || 0;
+  }
+
+  function speakButton(text, { example = '', kind = 'word', lang = 'en' } = {}) {
+    // `lang` is declared by the question builder (`promptLang` in `domain/masks.js`), not
+    // inferred here. Inferring it with `speaksEnglish(text)` tested only for Vietnamese
+    // diacritics, and the shipped entry `divide → chia` is a plain-ASCII Vietnamese meaning:
+    // a recall prompt of `chia` was therefore drawn as an English-voice button and read out
+    // by an `en-*` voice. Absence of a diacritic is not evidence of a language.
+    if (!state.prefs?.speech || lang !== 'en' || !speaksEnglish(text)) return '';
+    const en = state.language === 'en';
+    const label = en ? `Hear: ${text}` : `Nghe phát âm: ${text}`;
+    return `<button type="button" class="btn small speak-btn" data-speak="${kind}" data-speak-text="${escapeHtml(text)}"${example ? ` data-speak-example="${escapeHtml(example)}"` : ''} aria-label="${escapeHtml(label)}">${iconMarkup('speaker', 'icon')}<span>${en ? 'Hear' : 'Nghe'}</span></button>`;
+  }
+
   function firstLookBody(item) {
     if (item.match) return matchFirstLookBody(item);
     return `
             <div class="mode-label">Từ mới · học trước khi kiểm tra</div>
-            <div class="prompt"><span class="vocab-word">${escapeHtml(item.vocab.word)}</span></div><div class="sub-prompt"><span class="vocab-pos">${escapeHtml(item.vocab.pos)}</span></div>
+            <div class="prompt"><span class="vocab-word">${escapeHtml(item.vocab.word)}</span> ${speakButton(item.vocab.word, { example: exampleSentence(item.vocab) })}</div><div class="sub-prompt"><span class="vocab-pos">${escapeHtml(item.vocab.pos)}</span></div>
             <div class="first-look">
               <p class="first-look-meaning"><span>Nghĩa</span><strong class="vocab-meaning">${escapeHtml(item.vocab.meaning)}</strong></p>
               ${vocabularyMetadataHtml(item.vocab)}${exampleHtml(item.vocab)}
@@ -311,7 +346,7 @@ export function createLearnView({ state, data, actions }) {
               <div id="feedback-area"></div>`
             : `
             <div class="mode-label">${item.practice ? 'Luyện lại · ' : ''}${consolidationTurn ? 'Củng cố · ' : ''}${modeText} · ${escapeHtml(item.vocab.pos)}</div>
-            <div class="prompt">${escapeHtml(state.question.prompt)}</div><div class="sub-prompt">${escapeHtml(state.question.subPrompt || '')}</div>
+            <div class="prompt">${escapeHtml(state.question.prompt)} ${speakButton(String(state.question.prompt || ''), { kind: 'prompt', lang: state.question.promptLang || 'en' })}</div><div class="sub-prompt">${escapeHtml(state.question.subPrompt || '')}</div>
             ${exerciseNote(item)}
             <div id="question-area"></div>
             ${state.question.mode === MODES.FLASHCARD && !state.revealed ? `<div class="flip-hint"><span>Nhấn <kbd>Space</kbd> hoặc bấm nút để lật thẻ</span><button class="btn primary" id="flip-card">Lật thẻ</button></div>` : ''}
@@ -399,6 +434,10 @@ export function createLearnView({ state, data, actions }) {
       actions.returnToSkipped(button.dataset.returnId);
     }));
     container.querySelector('#exit-session').addEventListener('click', () => { actions.clearActiveSession(); actions.renderShell(); });
+    // Whatever the button's label names is what it says: for a flashcard that is the
+    // headword, for a cloze it is the sentence on screen. Nothing here can speak text the
+    // learner cannot already read, which is the same rule `sec01-stem-leakage` enforces.
+    bindSpeak(container);
     container.querySelector('#reveal-correct')?.addEventListener('click', () => actions.handleAnswer('__revealed_correct__', true));
     container.querySelector('#reveal-wrong')?.addEventListener('click', () => actions.handleAnswer('__revealed_wrong__', false));
     if (state.answered && !matchTurn) renderFeedback(container);
@@ -434,7 +473,8 @@ export function createLearnView({ state, data, actions }) {
       ? '<p>Lượt luyện đã hoàn tất. Lịch ôn và kết quả lần đầu được giữ nguyên; hãy ôn lại khi đến hạn.</p>' : '';
     const consolidationNote = consolidation
       ? `<p>${escapeHtml(consolidationResultNote(correct, state.answerResult.actualGap))}</p>` : '';
-    container.querySelector('#feedback-area').innerHTML = `<div class="feedback ${correct ? 'correct' : 'wrong'}" role="alert"><div class="feedback-title">${correct ? '✓ Chính xác!' : `✕ Chưa đúng · Đáp án: ${escapeHtml(answerText)}`}</div><p><strong class="vocab-word">${escapeHtml(item.vocab.word)}</strong> ${entryCefrBadgesHtml(item.vocab, state.cefrSelection)} · <span class="vocab-meaning">${escapeHtml(item.vocab.meaning)}</span></p>${vocabularyMetadataHtml(item.vocab)}${retryNote}${practiceNote}${consolidationNote}${state.answerResult.revealed ? '<p>Lượt này được chấm theo tự đánh giá vì bạn đã xem đáp án trước đó.</p>' : ''}${exampleHtml(item.vocab)}<p style="color:var(--muted);font-size:.75rem">Lần ôn tiếp theo: ${formatNextReview(item.progress.nextReview, state.language)} · trạng thái: ${stateLabel(item.progress.state)}</p><div class="actions" style="margin-top:12px"><button class="btn primary full" id="next-card">Tiếp tục <kbd>Enter</kbd></button></div></div>`;
+    container.querySelector('#feedback-area').innerHTML = `<div class="feedback ${correct ? 'correct' : 'wrong'}" role="alert"><div class="feedback-title">${correct ? '✓ Chính xác!' : `✕ Chưa đúng · Đáp án: ${escapeHtml(answerText)}`}</div><p><strong class="vocab-word">${escapeHtml(item.vocab.word)}</strong> ${speakButton(item.vocab.word, { example: exampleSentence(item.vocab) })} ${entryCefrBadgesHtml(item.vocab, state.cefrSelection)} · <span class="vocab-meaning">${escapeHtml(item.vocab.meaning)}</span></p>${vocabularyMetadataHtml(item.vocab)}${retryNote}${practiceNote}${consolidationNote}${state.answerResult.revealed ? '<p>Lượt này được chấm theo tự đánh giá vì bạn đã xem đáp án trước đó.</p>' : ''}${exampleHtml(item.vocab)}<p style="color:var(--muted);font-size:.75rem">Lần ôn tiếp theo: ${formatNextReview(item.progress.nextReview, state.language)} · trạng thái: ${stateLabel(item.progress.state)}</p><div class="actions" style="margin-top:12px"><button class="btn primary full" id="next-card">Tiếp tục <kbd>Enter</kbd></button></div></div>`;
+    bindSpeak(container.querySelector('#feedback-area'));
     const nextButton = container.querySelector('#next-card');
     nextButton.addEventListener('click', actions.advanceCard);
     nextButton.focus({ preventScroll: true });
@@ -444,12 +484,17 @@ export function createLearnView({ state, data, actions }) {
     const result = state.answerResult;
     const turn = data.sessionControl.match()?.turn;
     if (!result?.match || !turn) return;
-    const rows = turn.pairs.map(pair => `<div class="match-result-row ${pair.missed ? 'is-wrong' : 'is-correct'}"><span aria-hidden="true">${pair.missed ? '✕' : '✓'}</span><span><strong class="vocab-word">${escapeHtml(pair.vocab.word)}</strong> · <span class="vocab-meaning">${escapeHtml(pair.vocab.meaning)}</span></span></div>`).join('');
+    // The row prints the word and its meaning and nothing else, so the button reads the word
+    // and nothing else. Passing the example here used to make the control read a sentence the
+    // learner could not see — "the button's label names what it says" is the same rule the
+    // card and the ordinary feedback already follow.
+    const rows = turn.pairs.map(pair => `<div class="match-result-row ${pair.missed ? 'is-wrong' : 'is-correct'}"><span aria-hidden="true">${pair.missed ? '✕' : '✓'}</span><span><strong class="vocab-word">${escapeHtml(pair.vocab.word)}</strong> ${speakButton(pair.vocab.word)}· <span class="vocab-meaning">${escapeHtml(pair.vocab.meaning)}</span></span></div>`).join('');
     container.querySelector('#feedback-area').innerHTML = `<div class="feedback ${result.correct ? 'correct' : 'wrong'}" role="alert">
       <div class="feedback-title">${result.correct ? '✓ Đúng cả bàn' : `✕ ${result.correctCount}/${result.total} cặp đúng ngay lần đầu`}</div>
       <div class="match-result">${rows}</div>
       <p>Mỗi từ trong bàn được chấm đúng một lần. Từ nối sai được tính là chưa đúng ở lần đầu và vẫn đến hạn ôn theo thuật toán hiện có.</p>
       <div class="actions" style="margin-top:12px"><button class="btn primary full" id="next-card">Tiếp tục <kbd>Enter</kbd></button></div></div>`;
+    bindSpeak(container.querySelector('#feedback-area'));
     container.querySelector('#next-card').addEventListener('click', actions.advanceCard);
     container.querySelector('#next-card').focus({ preventScroll: true });
   }

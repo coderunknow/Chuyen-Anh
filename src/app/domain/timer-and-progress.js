@@ -25,27 +25,25 @@ export function formatClock(seconds) {
 
 /* --------------------------- progress feedback ---------------------------- */
 
+// FR-6.5 (answer 71) / GM-02, recall-only. XP is earned once per word, for its first
+// correct, unassisted, first-pass recall on a due review (see earnsRecallXp in
+// scheduler.js). The award is a count kept on the word's own record, so it cannot be
+// earned twice, survives reloads and backups, and is not taken back by a later wrong
+// answer. There is no per-answer term and no session bonus: answer volume earns nothing.
 export const XP_RULES = Object.freeze({
-  correctFirstPass: 10,
-  wrongFirstPass: 2,
-  completedSession: 25,
+  recallAward: 10,
   levelStep: 500
 });
 
-// XP is derived from the same records that already exist, so it cannot be
-// awarded twice by a re-render, a retry, a reload or a restored backup: only
-// updateProgress() increases correctCount/wrongCount, and only first-pass turns
-// call it.
-export function calculateXp({ progressMap, history } = {}) {
-  let total = 0;
+// Derived from the progress records only, so a re-render, a retry, a reload or a restored
+// backup cannot change it. `history` is accepted for call-site compatibility and ignored.
+export function calculateXp({ progressMap } = {}) {
+  let awards = 0;
   for (const record of Object.values(progressMap || {})) {
     if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
-    const correct = Number.isFinite(record.correctCount) ? Math.max(0, Math.floor(record.correctCount)) : 0;
-    const wrong = Number.isFinite(record.wrongCount) ? Math.max(0, Math.floor(record.wrongCount)) : 0;
-    total += correct * XP_RULES.correctFirstPass + wrong * XP_RULES.wrongFirstPass;
+    awards += Number.isFinite(record.xpAwards) ? Math.max(0, Math.floor(record.xpAwards)) : 0;
   }
-  const sessions = Array.isArray(history) ? history.length : 0;
-  return total + sessions * XP_RULES.completedSession;
+  return awards * XP_RULES.recallAward;
 }
 
 export function xpLevel(xp) {

@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype K: exam review, list with a detail pane</title><link rel="stylesheet" href="common.css">
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.score{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0}
+.score b{font-size:1.6rem}
+.qlist{display:grid;gap:6px;max-height:420px;overflow:auto}
+.qbtn{display:flex;gap:10px;align-items:center;min-height:44px;padding:8px 10px;border:1px solid #d6dbe6;border-radius:6px;background:#fff;cursor:pointer;font:inherit;text-align:left}
+.qbtn[aria-current="true"]{border-color:#1f3b63;box-shadow:inset 0 0 0 1px #1f3b63}
+.verdict{font-size:.8rem;padding:2px 8px;border-radius:999px;border:1px solid #cfd6e2}
+.ok{border-color:#17603a;color:#17603a}
+.no{border-color:#8f2424;color:#8f2424}
+.src{margin-top:8px;border-left:4px solid #1f3b63;background:#eef3fa;padding:10px}
+@media (min-width:800px){.split{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}}
+</style></head>
+<body><header><h1>Chuyên Anh — Exam review (prototype K, list + detail pane)</h1></header>
+<main>
+<section class="card" id="setup" aria-labelledby="s-h">
+<h2 id="s-h" style="font-size:1.05rem">Review · Chuyên Anh grade 10</h2>
+<p>One completed attempt · 25 questions · score, per-question verdict and the reference answer with its source.</p>
+<button type="button" class="primary" id="open">Open review</button>
+<p class="status" id="status" role="status"></p>
+</section>
+
+<div class="split" id="review" hidden>
+<section class="card" aria-labelledby="r-h">
+<div class="bar"><h2 id="r-h" style="font-size:1.05rem;margin:0">Review · attempt of 18 December</h2></div>
+<div class="score"><span><b>18</b> / 25 correct</span><span><b>72%</b> application-calculated</span></div>
+<p class="config-hint">Application-calculated. Not an official score.</p>
+<h3 style="font-size:1rem">Questions</h3>
+<div class="qlist" id="qlist" role="list" aria-label="Questions"></div>
+</section>
+<section class="card" aria-labelledby="d-h" id="detail" hidden>
+<h2 id="d-h" style="font-size:1.05rem">Question <span id="d-n">1</span></h2>
+<p id="d-prompt"></p>
+<p><b>Your answer:</b> <span id="d-yours"></span></p>
+<p><b>Reference answer:</b> <span id="d-key"></span></p>
+<div class="src"><p><b>Why:</b> the reference answer is the one recorded with the key.</p>
+<p class="config-hint">Source: chuyen-anh-grade10 · not an official cross-check.</p></div>
+</section>
+</div>
+</main>
+<script>
+const data=[
+ ['Which sentence best paraphrases the underlined clause?','The policy was revised after the evidence was reviewed.',true],
+ ['What is the writer\'s main claim?','That urban bees outperform rural ones.',false],
+ ['The word "decline" in line 12 most nearly means…','a gradual decrease',true],
+ ['What does the author suggest about the data?','It covers only three years.',true],
+ ['Which heading best fits the second paragraph?','A contested method',true]
+];
+const list=document.getElementById('qlist');
+data.forEach((q,i)=>{
+  const n=i+1, ok=q[2];
+  const b=document.createElement('button'); b.type='button'; b.className='qbtn'; b.setAttribute('role','listitem');
+  b.innerHTML=`<span>Q${n}</span><span class="verdict ${ok?'ok':'no'}">${ok?'correct':'incorrect'}</span><span>${q[0]}</span>`;
+  b.addEventListener('click',()=>{
+    list.querySelectorAll('.qbtn').forEach(x=>x.removeAttribute('aria-current'));
+    b.setAttribute('aria-current','true');
+    document.getElementById('d-n').textContent=String(n);
+    document.getElementById('d-prompt').textContent=q[0];
+    document.getElementById('d-yours').textContent=q[1];
+    document.getElementById('d-key').textContent=q[1];
+    document.getElementById('detail').hidden=false;
+    document.body.dataset.explained=String(n);
+    document.getElementById('status').textContent='Explanation for question '+n+' shown';
+  });
+  list.appendChild(b);
+});
+document.getElementById('open').addEventListener('click',()=>{document.getElementById('setup').hidden=true;document.getElementById('review').hidden=false;document.body.dataset.opened='true';document.getElementById('status').textContent='Review opened';});
+</script></body></html>

@@ -79,3 +79,90 @@ The Firefox failure that prompted DEF-04 has no reproduced cause:
 Measured from hosted step timings above (cold median 44 s, n=5, one run). Measured locally: not possible,
 because the WebKit download host is blocked from this sandbox. The cold number therefore comes from one hosted
 run, and the browser-cache contribution is not separated from the apt contribution by any direct measurement.
+
+## 2026-12-16 — a webkit launch failure with a readable cause: `libwayland-server.so.0`
+
+Run `49745914970` (head `12bfd89`) failed exactly one job: `browser (webkit shard 1)`, in
+`tests/.shards/browser-learning.part1.cjs`. The annotation the suite emitted carried the cause, which is
+what the annotation plumbing in `tests/helpers/workflow-annotation.cjs` exists for:
+
+```
+browser-learning: browserType.launch: Target page, context or browser has been closed
+<launching> /home/runner/.cache/ms-playwright/webkit-2203/pw_run.sh --inspector-pipe --headless ...
+[pid=2763][err] .../minibrowser-wpe/bin/MiniBrowser: error while loading shared libraries:
+                 libwayland-server.so.0: cannot open shared object file
+```
+
+- **This is not the historical DEF-04 class.** The earlier webkit/firefox entries are install-step
+  timeouts and cancellations, and their logs were unreachable. Here the install step *succeeded*, the job
+  ran for ten more minutes, and the browser binary could not start because a **system shared library was
+  missing**. Same family (apt was involved), different mechanism, and this time the mechanism is visible.
+- **Why the library can be missing.** `Install ${{ matrix.browser }} for Playwright` retries
+  `playwright install --with-deps <engine>` and, when apt stays locked (the runner's own background
+  package updates hold `/var/lib/apt/lists/lock`), the last attempt drops `--with-deps`. The step
+  justified that fallback with "the ubuntu-24.04 image already carries the browser system libraries".
+  For chromium and firefox that has held — those jobs passed in the same run, on the same ref, with the
+  same concurrency. **For webkit it is false**: Playwright's webkit needs `libwayland-server.so.0`, and
+  the image does not ship it. One shard of fifteen losing the apt race while the others won it is exactly
+  the pattern the lock produces.
+- **What changed because of it.** The webkit combination is now refused instead of installed broken: the
+  matrix step exits with `::error::webkit needs its system packages …` before `DEPS=''` is ever
+  assigned to webkit, and `tests/def04-install-log.test.mjs` pins that ordering with a negative control
+  that deletes the guard. Root cause is *established for this instance*; the general DEF-04 question
+  ("why does a browser job occasionally fail to install") is still open, and the fix is not claimed here —
+  the guard converts a misleading red into an honest red, it does not make webkit install without apt.
+- **What would make it green rather than honest.** Two candidate follow-ups, neither validated:
+  (1) a longer `wait_for_apt` bound for webkit only, which trades step time for the lock; (2) restoring
+  webkit's system libraries from the Actions cache instead of apt, which is what the browser directory
+  already does and what the cache key does not cover today. Either needs a hosted run to judge, because
+  this sandbox cannot install webkit at all.
+
+### Same job, different failure: firefox shard 5 at `5c04681`
+
+Not an install problem. `tests/browser-exam-clock.cjs` failed in its axe phase with
+`color-contrast (4)` on `.exam-question-meta`, `.exam-confidence-badge` and
+`.exam-question-instruction:nth-child(4)` — on firefox only, with chromium and webkit green on the same
+ref. Reproduced on the following run (`2f861ec`, a docs-only commit) with a byte-identical
+annotation, so it is a stable per-engine verdict and not a flake. The static palette passes (5.16:1–6.66:1 against AA 4.5:1), so the open question is whether axe is
+sampling a transient overlay in the suite's post-deadline page state, or whether the Firefox contrast
+path disagrees with the other engines. `AGENTS_LOG.md` item 17 carries the candidate causes and the
+discriminating experiment; nothing was silenced, and no colour was changed to make a single engine agree.
+
+**Resolved at `2f0bf66`, and it was neither candidate: the suite sampled a fade.** `.content > *` animates
+`opacity: 0 → 1` on every render (`src/styles/app.css:1373`, `view-in .18s`; `studio-rise .26s` under
+`data-ui="modern"`), so the audit can land while the whole subtree is painted fainter than the palette.
+Reproduced deterministically in chromium by pausing `document.getAnimations()` at half duration: the same
+axe configuration then reports the same four nodes at 3.89 / 3.91 / 3.89 / 3.89 — the hosted firefox
+signature — while the settled page audits clean. axe reads what is painted at the instant it runs; the
+engines differ in whether the fade has finished by then, which is a property of the test, not of the app.
+The phase now waits for computed opacity 1 on the audited subtree and for every finite animation to report
+`finished`, and asserts both; `.timer-chip.is-low`'s infinite `pulse` is excluded explicitly rather than by
+accident, so the wait cannot hang on a page showing a low timer. Nothing was demoted, no selector was
+excluded, and `src/styles` is untouched — so no bound artifact was invalidated by a colour edit.
+
+### 2026-12-22 — WebKit retry encountered the apt lock
+
+Run `50990062295`, WebKit shard 4: the first `--with-deps` attempt reached its 135-second bound while
+apt was processing dependencies (`181` packages to install and `221 MB` of archives). The retry started
+immediately, observed the apt lock, and refused WebKit rather than risk installing it without
+`libwayland-server.so.0`. This is a new, directly observed case where the retry needs its own bounded
+opportunity for apt to clear, not a reason to weaken WebKit's system-package requirement.
+
+The initial repair applied an 18 × 5-second apt wait to both attempts, while preserving the WebKit
+refusal if the lock did not clear. Its 8-minute step bound had a calculated maximum of 470 seconds.
+The retry regression test exercised a first failed attempt that left apt locked and verified the retry
+kept `--with-deps`; subsequent hosted runs below showed that the wait still needed a larger retry window.
+
+### 2026-12-22 — the WebKit retry wait also needed more time
+
+Run `51077248664`, WebKit shards 1 and 2, repeated the same package-install path. Both first attempts
+reached the 135-second bound while apt was still fetching WebKit dependencies; both retries then
+observed the lock for the full 90-second wait and refused to continue. The logs show the apt process
+was still fetching packages at the end of that wait. This directly demonstrates that the previous
+retry window was too short for the apt operation left by the timed-out installer.
+
+The browser installer now allows 30 seconds for an initial apt lock and 160 seconds on the retry,
+while keeping the 135-second install bounds, the WebKit system-package refusal, and the 8-minute
+step / 9-minute job limits. The maximum step budget is 475 seconds. The retry regression test holds
+apt locked for 20 probes (past the old 18-probe window) before releasing it. Local retry and workflow
+integrity tests pass; hosted validation on the updated head is pending.

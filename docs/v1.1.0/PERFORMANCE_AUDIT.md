@@ -374,6 +374,70 @@ No file under `src/app/**` changed in this round, so the shipped page is still `
 soak, mutation matrix, a11y gate and single-invocation series remain valid as measured. The evidence
 manifest was regenerated, not hand-edited, for the one artifact that changed bytes.
 
+## 9. Startup trace: what the main thread actually did (2026-12-22)
+
+§2 lists six hypotheses and marks every one *unverified*. This section records the first of them
+being measured rather than reasoned about, and it does not touch the other five.
+
+**Re-measure, 2026-12-18.** The trace was re-run in hosted CI run `51525940182` (commit `1a785d4`; the re-measure job committed its artifacts as `878c678`) against `index.html` 14,200,111 bytes
+(`3ce07412…`) on an Azure runner (Chromium 140, 4 vCPUs). Window 660.6 ms median / 747.4 p95; the top exclusive
+components are `other` 33 %, `ParseHTML` 25 % and `RunTask` 24 % of busy time. No component exceeds half, so the
+conclusion below (no dominant phase) still holds on the new run. The tables that follow are the earlier sandbox
+run and are kept for history; they are not the current measurement.
+
+**Method** (`docs/perf/README.md` § *Startup trace*): `scripts/perf_trace_startup.mjs` drives
+headless Chromium through CDP `Tracing`, starts the trace clock at `navigationStart` and stops it on
+the harness mark once the search view is visible, then reports the **exclusive self time** of every
+traced event type in that window — children subtracted, so no category double-counts work another
+category already owns. Recorded run: `docs/perf/PERF_TRACE_STARTUP_PHASE_A.json` (**n = 10, 0 failures**). The artifact's own
+metadata is the source for these numbers: `html` = `index.html` 14,207,976 bytes (sha256 `c9fbd1b9…`), and
+`environment` = GitHub-hosted Linux x64, 4 vCPU, Chromium 140.0.7339.186. That build is the one the artifact
+was measured against; the current `index.html` differs, so the artifact is stale until the hosted re-measure
+regenerates it (review thread 22: earlier prose named a different size, sandbox and CPU count, which were not
+this artifact's).
+
+| | median | p95 |
+|---|---:|---:|
+| window | 842.9 ms | 922.1 ms |
+| busy | 791.9 ms | 874.2 ms |
+| idle | 54.1 ms | 75.9 ms |
+
+Exclusive self time by event type (ms):
+
+| event | median | p95 | share of busy |
+|---|---:|---:|---:|
+| `other` (see below) | 330.8 | 362.6 | 42 % |
+| `ParseHTML` | 184.5 | 209.2 | 23 % |
+| `RunTask` | 147.5 | 172.4 | 19 % |
+| `FunctionCall` | 70.8 | 100.2 | 9 % |
+| `v8.evaluateModule` | 36.6 | 42.9 | 5 % |
+| `Layout` | 30.1 | 35.7 | 4 % |
+| `v8.compileModule` | 14.6 | 18.1 | 2 % |
+| `EvaluateScript` | 12.0 | 17.7 | 2 % |
+| `UpdateLayoutTree` | 6.2 | 7.0 | 1 % |
+| `Paint` | 1.9 | 2.3 | <1 % |
+
+`other` is every event type the instrument's category list does not name, and it is now itself
+decomposed: `RunMicrotasks` 208.0 / 244.7, `v8.evaluateModule` 36.6 / 42.9,
+`V8.GC_SCAVENGER_SCAVENGE_PARALLEL` 25.1 / 38.5, `V8.GC_MC_INCREMENTAL` 7.0 / 18.4,
+`V8.HandleInterrupts` 5.2 / 12.6, then a tail below 1.5 ms. Per-name medians are not summed — medians
+are not additive — and the breakdown note says so.
+
+**What this settles about §2.** Hypothesis 1 (single-file parse cost, "likely the dominant startup
+cost") is now **measured on this desktop host**: `ParseHTML` is 23 % of busy time, second to the
+named microtask drain and ahead of `RunTask`, so on this machine HTML parsing is a large cost and not
+the dominant one. Hypothesis 4's script-evaluation side is likewise visible and bounded —
+`v8.evaluateModule` 36.6, `v8.compileModule` 14.6, `EvaluateScript` 12.0 ms median, about 8 %
+together. Hypotheses 2, 3, 5 and 6 are untouched by this instrument and stay *unverified*.
+
+**What it does not settle.** The dominant-cost claim for **low-end Android** is still unverified —
+that was the wording of hypothesis 1 and it needs DP-04's device, which does not exist in this
+sandbox. No single component exceeds half of busy time (the top three are 26 %, 23 % and 19 %), so
+no dominant phase is claimed, and `RunMicrotasks`' self time is by construction the V8 work no other
+traced event claims rather than a pipeline stage you could point at. This is a decomposition of an
+unchanged workload: **no performance improvement is claimed anywhere in this section**, and the
+A3.4 size/parse work recorded in §8 is a separate measurement on a separate build.
+
 ---
 
 **End of performance audit.** Related: `TECHNICAL_DEBT_AUDIT.md` (TD-05, TD-13), `ARCHITECTURE_PROPOSAL_V1.1.0.md`, `ROADMAP_V1.1.0.md`.

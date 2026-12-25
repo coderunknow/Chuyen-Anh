@@ -1,0 +1,260 @@
+{
+  "protocolVersion": 1,
+  "generatedAt": "2026-12-22T01:18:10.207Z",
+  "browser": "133.0.6943.0",
+  "axeCore": "4.14.0",
+  "note": "Structural measurements only; n=1 per prototype, viewport and task. Not a user study. Not a timing benchmark. Manual keyboard and screen-reader checks are NOT covered here.",
+  "taskDefinitions": {
+    "R1": {
+      "desc": "Open the completed attempt in review",
+      "goal": {
+        "key": "opened",
+        "value": "true"
+      }
+    },
+    "R2": {
+      "desc": "Open the review and reach the explanation for question 3",
+      "goal": {
+        "key": "explained",
+        "value": "3"
+      }
+    },
+    "R3": {
+      "desc": "Open the review and reach the explanation for the last question (Q5)",
+      "goal": {
+        "key": "explained",
+        "value": "5"
+      }
+    }
+  },
+  "results": {
+    "proto-j-review-list.html": {
+      "axe": [
+        {
+          "state": "picker",
+          "violations": []
+        },
+        {
+          "state": "session",
+          "violations": []
+        }
+      ],
+      "viewports": {
+        "mobile-390x844": {
+          "layout": {
+            "pageHeightPx": 925,
+            "firstReviewTopPx": 407,
+            "evidenceScrollPx": 12
+          },
+          "R1": {
+            "interactions": 1,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 2,
+            "keyboardOnlyCompletes": true
+          },
+          "R2": {
+            "interactions": 2,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 6,
+            "keyboardOnlyCompletes": true
+          },
+          "R3": {
+            "interactions": 2,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 39,
+            "keyboardKeyPresses": 8,
+            "keyboardOnlyCompletes": true
+          }
+        },
+        "desktop-1280x800": {
+          "layout": {
+            "pageHeightPx": 800,
+            "firstReviewTopPx": 248,
+            "evidenceScrollPx": 0
+          },
+          "R1": {
+            "interactions": 1,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 2,
+            "keyboardOnlyCompletes": true
+          },
+          "R2": {
+            "interactions": 2,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 6,
+            "keyboardOnlyCompletes": true
+          },
+          "R3": {
+            "interactions": 2,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 8,
+            "keyboardOnlyCompletes": true
+          }
+        }
+      }
+    },
+    "proto-k-review-split.html": {
+      "axe": [
+        {
+          "state": "picker",
+          "violations": []
+        },
+        {
+          "state": "session",
+          "violations": []
+        }
+      ],
+      "viewports": {
+        "mobile-390x844": {
+          "layout": {
+            "pageHeightPx": 844,
+            "firstReviewTopPx": 352,
+            "evidenceScrollPx": 0
+          },
+          "R1": {
+            "interactions": 1,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 2,
+            "keyboardOnlyCompletes": true
+          },
+          "R2": {
+            "interactions": 2,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 6,
+            "keyboardOnlyCompletes": true
+          },
+          "R3": {
+            "interactions": 2,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 8,
+            "keyboardOnlyCompletes": true
+          }
+        },
+        "desktop-1280x800": {
+          "layout": {
+            "pageHeightPx": 812,
+            "firstReviewTopPx": 351,
+            "evidenceScrollPx": 0
+          },
+          "R1": {
+            "interactions": 1,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 2,
+            "keyboardOnlyCompletes": true
+          },
+          "R2": {
+            "interactions": 2,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 6,
+            "keyboardOnlyCompletes": true
+          },
+          "R3": {
+            "interactions": 2,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 97,
+            "keyboardKeyPresses": 8,
+            "keyboardOnlyCompletes": true
+          }
+        }
+      }
+    },
+    "proto-l-review-paged.html": {
+      "axe": [
+        {
+          "state": "picker",
+          "violations": []
+        },
+        {
+          "state": "session",
+          "violations": []
+        }
+      ],
+      "viewports": {
+        "mobile-390x844": {
+          "layout": {
+            "pageHeightPx": 844,
+            "firstReviewTopPx": 176,
+            "evidenceScrollPx": 0
+          },
+          "R1": {
+            "interactions": 1,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 2,
+            "keyboardOnlyCompletes": true
+          },
+          "R2": {
+            "interactions": 3,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 5,
+            "keyboardOnlyCompletes": true
+          },
+          "R3": {
+            "interactions": 5,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 7,
+            "keyboardOnlyCompletes": true
+          }
+        },
+        "desktop-1280x800": {
+          "layout": {
+            "pageHeightPx": 800,
+            "firstReviewTopPx": 123,
+            "evidenceScrollPx": 0
+          },
+          "R1": {
+            "interactions": 1,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 2,
+            "keyboardOnlyCompletes": true
+          },
+          "R2": {
+            "interactions": 3,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 5,
+            "keyboardOnlyCompletes": true
+          },
+          "R3": {
+            "interactions": 5,
+            "startedAfterMouse": false,
+            "taskCompleted": true,
+            "scrollNeededPx": 0,
+            "keyboardKeyPresses": 7,
+            "keyboardOnlyCompletes": true
+          }
+        }
+      }
+    }
+  }
+}

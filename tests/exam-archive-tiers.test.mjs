@@ -70,22 +70,22 @@ test('the catalogue is validated as strictly as the archive, and is far smaller'
 
   // A catalogue built by dropping everything would pass the size check and fail here: each record
   // must still be validated, so a broken record fails at load rather than at render.
-  const broken = JSON.parse(examRaw);
+  const broken = app.expandExamPayload(JSON.parse(examRaw));
   broken[0].quality = 42;
   assert.throws(() => loadExamCatalogue(JSON.stringify(broken)), /thiếu metadata|metadata/,
     'the catalogue loader must reject a record whose metadata is the wrong type');
-  const missingId = JSON.parse(examRaw);
+  const missingId = app.expandExamPayload(JSON.parse(examRaw));
   delete missingId[3].id;
   assert.throws(() => loadExamCatalogue(JSON.stringify(missingId)), /thiếu metadata|metadata/);
 });
 
 test('the full loader still enforces the transcript and answer-key checks the catalogue skips', () => {
-  const short = JSON.parse(examRaw);
+  const short = app.expandExamPayload(JSON.parse(examRaw));
   short[0].markdown = 'too short';
   assert.throws(() => loadExamArchive(JSON.stringify(short)), /thiếu metadata hoặc nội dung/,
     'a truncated transcript must still be rejected by the full loader');
 
-  const badKey = JSON.parse(examRaw);
+  const badKey = app.expandExamPayload(JSON.parse(examRaw));
   badKey[0].answerKeySchemaVersion = 99;
   assert.throws(() => loadExamArchive(JSON.stringify(badKey)), /đáp án của/,
     'a malformed answer key must still be rejected by the full loader');
@@ -99,7 +99,7 @@ test('the full loader still enforces the transcript and answer-key checks the ca
 test('the full archive is identical to a plain JSON.parse of the block', () => {
   // The loader validates but must not transform: a paper rendered from `full` must be exactly the
   // shipped data, or transcript rendering would differ from what the archive records.
-  assert.equal(JSON.stringify(full), JSON.stringify(JSON.parse(examRaw)));
+  assert.equal(JSON.stringify(full), JSON.stringify(app.expandExamPayload(JSON.parse(examRaw))));
 });
 
 test('the exam list does not parse whole records until a paper is opened', () => {
@@ -122,7 +122,7 @@ test('the shipped catalogue block agrees with the archive block it summarises', 
   // The page ships two blocks. If they drift — a rebuild of one and not the other, a field added to
   // one — the list shows papers whose detail page then fails or disagrees. Comparing them here is
   // cheap (the catalogue is small) and is the only thing that binds the two documents together.
-  assert.deepEqual(JSON.parse(catalogueRaw), JSON.parse(examRaw).map(record => {
+  assert.deepEqual(JSON.parse(catalogueRaw), app.expandExamPayload(JSON.parse(examRaw)).map(record => {
     const head = {};
     for (const [key, value] of Object.entries(record)) {
       if (key !== 'markdown' && key !== 'answerKey') head[key] = value;

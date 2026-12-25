@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype AA: statistics as a grid of chart cards</title><link rel="stylesheet" href="common.css">
+<style>
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (min-width:800px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.metric{border:1px solid #d6dbe6;border-radius:10px;background:#fff;padding:12px;font:inherit;text-align:left;cursor:pointer;min-height:132px;display:grid;gap:6px;align-content:start}
+.metric[aria-pressed="true"]{border-color:#1f3b63;box-shadow:inset 0 0 0 1px #1f3b63}
+.metric b{font-size:1.25rem}
+.bars{display:flex;gap:4px;align-items:flex-end;height:44px}
+.bars i{flex:1;background:#c9d3e4;border-radius:2px}
+.metric[aria-pressed="true"] .bars i{background:#1f3b63}
+.chart{border:1px solid #d6dbe6;border-radius:10px;background:#fff;padding:12px;margin-top:12px}
+</style></head>
+<body><header><h1>Chuyên Anh — Statistics (prototype AA, chart-card grid)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="h">
+<h2 id="h" style="font-size:1.1rem">Statistics</h2>
+<p>Six charts, each its own card. The detail control lives on the selected card.</p>
+<div class="grid" id="metrics">
+<button type="button" class="metric" data-metric="accuracy" aria-pressed="false"><b>84%</b><span>First-pass accuracy</span><span class="bars" aria-hidden="true"><i style="height:40%"></i><i style="height:55%"></i><i style="height:60%"></i><i style="height:70%"></i><i style="height:75%"></i><i style="height:84%"></i></span></button>
+<button type="button" class="metric" data-metric="streak" aria-pressed="false"><b>6</b><span>Day streak</span><span class="bars" aria-hidden="true"><i style="height:20%"></i><i style="height:40%"></i><i style="height:60%"></i><i style="height:80%"></i><i style="height:60%"></i><i style="height:70%"></i></span></button>
+<button type="button" class="metric" data-metric="xp" aria-pressed="false"><b>1,080</b><span>Experience</span><span class="bars" aria-hidden="true"><i style="height:30%"></i><i style="height:45%"></i><i style="height:50%"></i><i style="height:65%"></i><i style="height:80%"></i><i style="height:90%"></i></span></button>
+<button type="button" class="metric" data-metric="words" aria-pressed="false"><b>318</b><span>Words reviewed</span><span class="bars" aria-hidden="true"><i style="height:50%"></i><i style="height:35%"></i><i style="height:65%"></i><i style="height:45%"></i><i style="height:70%"></i><i style="height:55%"></i></span></button>
+<button type="button" class="metric" data-metric="listening" aria-pressed="false"><b>61%</b><span>Listening accuracy</span><span class="bars" aria-hidden="true"><i style="height:35%"></i><i style="height:45%"></i><i style="height:40%"></i><i style="height:55%"></i><i style="height:50%"></i><i style="height:61%"></i></span></button>
+<button type="button" class="metric" data-metric="reading" aria-pressed="false"><b>88%</b><span>Reading accuracy</span><span class="bars" aria-hidden="true"><i style="height:60%"></i><i style="height:70%"></i><i style="height:75%"></i><i style="height:80%"></i><i style="height:85%"></i><i style="height:88%"></i></span></button>
+</div>
+<div class="chart">
+<p style="margin:0 0 8px"><b id="chart-title">Select a metric</b></p>
+<button type="button" class="btn" id="breakdown" disabled>Weekly breakdown</button>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+let current = null;
+document.getElementById('metrics').addEventListener('click', e => {
+  const b = e.target.closest('.metric'); if (!b) return;
+  document.querySelectorAll('.metric').forEach(m => m.setAttribute('aria-pressed', String(m === b)));
+  current = b.dataset.metric;
+  document.getElementById('chart-title').textContent = b.querySelector('span').textContent + ' · last 6 weeks';
+  document.getElementById('breakdown').disabled = false;
+  if (current === 'accuracy') document.body.dataset.selected = 'accuracy';
+  document.getElementById('status').textContent = b.querySelector('span').textContent + ' selected';
+});
+document.getElementById('breakdown').addEventListener('click', () => {
+  if (!current) return;
+  document.body.dataset.detail = 'true';
+  document.getElementById('status').textContent = 'Weekly breakdown opened';
+});
+document.body.dataset.opened = 'true';
+</script></body></html>

@@ -5133,7 +5133,10 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "an association organized to promote art or science or education",
+          "definitionSource": "wordnet",
+          "definitionLocator": "08424287"
         }
       ]
     },
@@ -5483,7 +5486,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "an article giving opinions or perspectives",
+          "definitionSource": "wordnet",
+          "definitionLocator": "06279220"
         }
       ]
     },
@@ -5563,7 +5569,10 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true
+          "needsIndependentValidation": true,
+          "definition": "a news report that is reported first by one news organization",
+          "definitionSource": "wordnet",
+          "definitionLocator": "06695928"
         }
       ]
     },
@@ -5600,7 +5609,10 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true
+          "needsIndependentValidation": true,
+          "definition": "an epidemic that is geographically widespread; occurring throughout a region or even throughout the world",
+          "definitionSource": "wordnet",
+          "definitionLocator": "07450313"
         }
       ]
     },
@@ -5709,7 +5721,10 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true
+          "needsIndependentValidation": true,
+          "definition": "psychic activity just below the level of awareness",
+          "definitionSource": "wordnet",
+          "definitionLocator": "05621261"
         }
       ]
     },
@@ -5912,7 +5927,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "financially ruined",
+          "definitionSource": "wordnet",
+          "definitionLocator": "02034007"
         }
       ]
     },
@@ -6008,7 +6026,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "detain in conversation by or as if by holding on to the outer garments of; as for political or economic favors",
+          "definitionSource": "wordnet",
+          "definitionLocator": "02464366"
         }
       ]
     },
@@ -6040,7 +6061,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "a person who travels by foot",
+          "definitionSource": "wordnet",
+          "definitionLocator": "10431800"
         }
       ]
     },
@@ -6267,7 +6291,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "make complete or perfect; supply what is wanting or form the complement to; \"I need some pepper to complement the sweet touch in the soup\"",
+          "definitionSource": "wordnet",
+          "definitionLocator": "00456874"
         }
       ]
     },
@@ -7184,7 +7211,10 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true
+          "needsIndependentValidation": true,
+          "definition": "necessary or important, especially regarding food or commodities",
+          "definitionSource": "wordnet",
+          "definitionLocator": "00905000"
         }
       ]
     },
@@ -7285,7 +7315,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "smash or break forcefully",
+          "definitionSource": "wordnet",
+          "definitionLocator": "01568966"
         }
       ]
     },
@@ -7354,7 +7387,10 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true
+          "needsIndependentValidation": true,
+          "definition": "devoted to a cause or party",
+          "definitionSource": "wordnet",
+          "definitionLocator": "00734175"
         }
       ]
     },
@@ -7391,7 +7427,10 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true
+          "needsIndependentValidation": true,
+          "definition": "capable of meeting financial obligations",
+          "definitionSource": "wordnet",
+          "definitionLocator": "02033690"
         }
       ]
     },
@@ -7498,7 +7537,10 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true
+          "needsIndependentValidation": true,
+          "definition": "run very fast, usually for a short distance",
+          "definitionSource": "wordnet",
+          "definitionLocator": "01932532"
         }
       ]
     },
@@ -7681,7 +7723,10 @@
             }
           ],
           "rationale": "editorial estimate based only on a reference for a different POS; independent validation required",
-          "needsIndependentValidation": true
+          "needsIndependentValidation": true,
+          "definition": "an edge tool with a flat steel blade with a cutting edge",
+          "definitionSource": "wordnet",
+          "definitionLocator": "03024375"
         }
       ]
     },
@@ -8024,7 +8069,10 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B1, oxford=B2); resolved to B1 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "the members of a business organization that owns or operates one or more establishments",
+          "definitionSource": "wordnet",
+          "definitionLocator": "08076706"
         }
       ]
     },
@@ -8431,7 +8479,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "a message that tells the particulars of an act or occurrence or course of events; presented in writing or drama or cinema or as a radio or television program; \"his narrative was interesting\"; \"Disney's stories entertain adults as well as children\"",
+          "definitionSource": "wordnet",
+          "definitionLocator": "07235754"
         }
       ]
     },
@@ -8685,7 +8736,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "maintain the security of by carrying out a patrol",
+          "definitionSource": "wordnet",
+          "definitionLocator": "02460361"
         }
       ]
     },
@@ -8717,7 +8771,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "hoop that covers a wheel",
+          "definitionSource": "wordnet",
+          "definitionLocator": "04447883"
         }
       ]
     },
@@ -8851,7 +8908,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "move through text or graphics in order to display parts that do not fit on the screen",
+          "definitionSource": "wordnet",
+          "definitionLocator": "00124662"
         }
       ]
     },
@@ -8989,7 +9049,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "any of various substances of either mineral origin or plant or animal origin; they are solid at normal temperatures and insoluble in water",
+          "definitionSource": "wordnet",
+          "definitionLocator": "15118861"
         }
       ]
     },
@@ -9213,7 +9276,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "to draw back the lips and reveal the teeth, in a smile, grimace, or snarl",
+          "definitionSource": "wordnet",
+          "definitionLocator": "00029018"
         }
       ]
     },
@@ -9442,7 +9508,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "something apparently sensed but having no physical reality",
+          "definitionSource": "wordnet",
+          "definitionLocator": "01946019"
         }
       ]
     },
@@ -9526,7 +9595,10 @@
             }
           ],
           "rationale": "published references disagree (cefrj=B2, oxford=C1); resolved to B2 by the documented hierarchy (Oxford sense-level, resolved per sense, > Cambridge EVP > CEFR-J > Octanove > Oxford word-level); recorded as disputed, not as verified agreement",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "an instance of questioning",
+          "definitionSource": "wordnet",
+          "definitionLocator": "07208256"
         }
       ]
     },
@@ -9686,7 +9758,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "take (someone) to their seats, as in theaters or auditoriums",
+          "definitionSource": "wordnet",
+          "definitionLocator": "02004579"
         }
       ]
     },
@@ -10634,7 +10709,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "coming next after the second and just before the fourth in position",
+          "definitionSource": "wordnet",
+          "definitionLocator": "02209976"
         }
       ]
     },
@@ -10780,7 +10858,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "without missing a week",
+          "definitionSource": "wordnet",
+          "definitionLocator": "00081941"
         }
       ]
     },
@@ -10812,7 +10893,10 @@
             }
           ],
           "rationale": "level taken directly from the cited published CEFR reference",
-          "needsIndependentValidation": false
+          "needsIndependentValidation": false,
+          "definition": "not only so, but",
+          "definitionSource": "wordnet",
+          "definitionLocator": "00499758"
         }
       ]
     }

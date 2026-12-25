@@ -43,6 +43,8 @@ Use exact behavioral assertions (not loose bounds like `<=`) and ensure test col
 **Regression risk:** Low (tests only).
 **Rollback:** Revert test files; production behavior untouched.
 
+**Status (2026-12-24, PR #121 P2-08).** TD-01 is **PARTIAL**. On the current tree `node scripts/mutation_critical_paths.mjs` reports `mutants: 41, killed: 41, survived: 0, inconclusive: 0` (exit 0; run in the `checks` job on every CI run; committed output `docs/phase-a/evidence/mutation-critical-paths-after.json`). The matrix covers eight areas (scheduler 13, scoring 5, exam-archive 2, persistence 6, telemetry 7, review-exercise 1, import-export 5, answer-key 2), not the seven named above as a whole. Import/export and answer-key integrity now have their own mutants (M51–M57, PR #121 P2-08): the backup size cap, the version gate, the favourite and history refusals, the history trim, the archive asset SHA-256 guard and the paper-key identity. Each is killed by `tests/import-export-answer-key-invariants.test.mjs`. TD-01 stays PARTIAL: the matrix is a targeted set, not a whole-program score, and the other remaining areas (persistence beyond M30–M35, data validation of exam history and correction candidates, and the answer-key verifier script `scripts/exams/verify_curated_keys.mjs`, which is not in the mutated copy) are not claimed as covered.
+
 ### TD-02 — No automated accessibility testing in the release gate
 
 **Evidence:** `.github/workflows/ci.yml` browser job runs Playwright + axe-core, but axe is invoked in `browser-exams.cjs`/`browser-learning.cjs` as part of browser suites, not as a dedicated release-gate a11y step; WCAG 2.2 AA not claimed or verified in CI (see `UX_ACCESSIBILITY_AUDIT.md`). Historical defect D14 (fixed) added `wcag21a,wcag21aa` to the exam suite, but there is no gate that blocks a release on a11y regressions.
@@ -88,6 +90,15 @@ historical content was preserved, not rewritten, per the append-only convention.
 
 ---
 
+**Verification of §1 items (PR #121 P2-08, item by item).** Each item was checked against the code on `cb15043` and the status above; no item is closed by assertion.
+
+| Item | Result | Evidence |
+|---|---|---|
+| TD-01 test effectiveness | **PARTIAL** (targeted matrix, 41 mutants; import/export and answer-key areas added) | `scripts/mutation_critical_paths.mjs`; `docs/phase-a/evidence/mutation-critical-paths-after.json`; `tests/import-export-answer-key-invariants.test.mjs` |
+| TD-02 accessibility in the release gate | **CLOSED as an automated gate** | Blocking `accessibility` job in `.github/workflows/ci.yml` runs `tests/a11y-wcag22-gate.cjs` (axe-core, tags `wcag2a`/`wcag2aa`/`wcag21a`/`wcag21aa`/`wcag22aa`); no `continue-on-error` in the workflow; artifact `docs/phase-a/evidence/a11y-wcag22-chromium.json`. The manual keyboard and screen-reader layers are a named v1.1.x deferral (OWNER-2b). **No WCAG conformance is claimed.** |
+| TD-03 PR #90 divergent gate | **OPEN, unmodified** (owner decision DP-01, no action) | `gh pr view 90`: state OPEN, head `b6099976f27beed9b76fd04ab3d04fbc4d298cda`, base `main`, `mergeStateStatus` DIRTY. Not closed, merged or edited by this audit. |
+| TD-04 stale handoff | **CLOSED** | `HANDOFF_NEXT_AGENT.md` carries a SUPERSEDED banner dated 2026-12-03 and a TD-04 note that names the real `main`, the version pins and the branch topology. The historical body is preserved. |
+
 ## 2. High priority (Phase A/B)
 
 ### TD-05 — Single-file `index.html` (28.3 MB): parse/render & memory cost unmeasured on low-end devices
@@ -115,6 +126,13 @@ Node parse, page boot and exam-open A/Bs stayed inside theirs. Startup, low-end-
 payload size remain open items; the boot/parse half of TD-05 is unchanged by this branch.
 
 ### TD-06 — No PWA manifest / service worker: app is not installable, no offline launch cache
+
+> **Status correction (2026-12-25, debt audit on `arena/27fc588f-chuyen-anh`): the original record below is STALE.**
+> The shipped `index.html` links `manifest.webmanifest` (1 reference) and references `service-worker.js` (2
+> references). `src/app/app/pwa-updates.js` registers the worker at `./service-worker.js` with scope `./`. The
+> manifest, worker and registration exist in the repo, so "no PWA manifest / service worker" is no longer true.
+> What is still open is verification of installability and offline launch on a device (not run here), and the
+> record of how the worker caches `index.html`. The text below is kept as the historical record.
 
 **Evidence:** `index.html` contains no `service-worker` registration and no `manifest.webmanifest` link; branding/README notes deferred favicon/og wiring because the static-app test forbids `<link>`.
 
@@ -164,7 +182,7 @@ payload size remain open items; the boot/parse half of TD-05 is unchanged by thi
 
 ### TD-10 — Telemetry scope audit pending; no documented rollback for expanded sync
 
-**Evidence:** `api/telemetry.js` + Supabase migrations are opt-in, rate-limited, 90-day retention, RLS with no policies, security-definer function. README documents the current opt-in telemetry. Cloud sync is **in v1.1.0 scope** (Phase F, DP-05); the design in `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7 is a starting point, and the rollback and audit are Phase A5 and F5 work.
+**Evidence:** `api/telemetry.js` + Supabase migrations are opt-in, rate-limited, 90-day expiry deleted by write-triggered cleanup (no scheduled purge; DP-25, OWNER-3), RLS with no policies, security-definer function. README documents the current opt-in telemetry. Cloud sync is **in v1.1.0 scope** (Phase F, DP-05); the design in `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7 is a starting point, and the rollback and audit are Phase A5 and F5 work.
 
 **Impact:** If cloud sync is added without an audit, learner data could be over-collected or mishandled (privacy risk, minors in audience).
 
@@ -293,7 +311,7 @@ Method: read the application script (`index.html` lines 547056–558493) and the
 |---|---|---|---|---|---|---|---|
 | DEF-01 | `index.html` line 551316 (`validateImportPayload`) | Repro: one malformed entry for an unknown word makes the whole backup fail (`docs/v1.1.0/evidence/audit/repro_import_validation.mjs`, output in `docs/v1.1.0/evidence/audit/audit_probe_results.json`) | Confirmed defect | Medium: a valid backup cannot be restored after the deck changes | Import error messages tested; this case not tested | Filter before validating; low cost; low risk with regression test | DEF-01, A7 |
 | DEF-02 | Exam UI: `createExamAttempt` line 555007, `examClockState` line 555036 | No call site in the application script (probe); unit test line `static-app.test.js:623` only | Confirmed gap (unwired model; unit tests pass on code the UI never reaches) | High: answer 61 unmet (no countdown, pause, auto-submit in exam practice) | Unit tests only | Wire model into exam UI; medium cost; medium regression risk in exam flow | DEF-02, C5 |
-| DEF-03 | App script: 0 `serviceWorker` references; no manifest link | Probe | Verified debt (TD-06 confirmed) | High for offline and install | None | Service worker and manifest; medium cost | DEF-03, B3 |
+| DEF-03 | App script: 0 `serviceWorker` references; no manifest link | Probe | **Superseded 2026-12-25:** manifest linked, SW registered (see TD-06 status correction). Original probe was stale. | High for offline and install | None | Service worker and manifest; medium cost | DEF-03, B3 |
 | DEF-04 | Hosted CI (`662362c` run `47049796648`, job `144058549489`; `7af810b` run `47038950723`; `d564141` run `47028583473`) | `webkit shard 3` cancelled at "Install webkit for Playwright" (16 of 17 jobs succeeded); `firefox shard 4` failed on `d564141`; cause not established | Unverified risk | Medium: merge confidence | Shards themselves tested | Read logs or reproduce; no rerun as fix | DEF-04, A10 |
 | DEF-05 | `audit/v100/FINAL_READINESS_CHECKLIST.md` | `7af810b` `checks` failure (run `47038950723`) caused by a stale readiness count; `662362c` `checks` succeeded | Verified debt (process) | Low–medium (red CI) | `test_ci_gate_coverage` now detects it | Generate totals from source | DEF-05 / A9 |
 | SEC-01 | App script: 31 `innerHTML` assignments | Probe count; some interpolate data without `escapeHtml` on the same line; not traced to sources | Unverified risk (XSS not confirmed) | Potentially high if user-controlled text reaches markup | Escape helper tested; sites not individually tested | Audit each site; tests with hostile strings | SEC-01, A11 |
@@ -312,7 +330,7 @@ Method: read the application script (`index.html` lines 547056–558493) and the
 | TD-03 PR #90 | Open, unmodified | Owner decision DP-01. |
 | TD-04 handoff | Not re-audited in revision 3 | Handoff document still needs a current-state check. |
 | TD-05 performance | Protocol and baseline exist | Startup trace not done (PERF-01). |
-| TD-06 PWA | Confirmed open | DEF-03. |
+| TD-06 PWA | Superseded: manifest and SW exist (2026-12-25) | DEF-03 record was stale. Device install and offline launch not verified. |
 | TD-07 listening | Open | CQ-04. |
 | TD-08 answer keys | Open | Verification continues; no official key claim. |
 | TD-09 HTML/OCR papers | Open | CQ-05. |
@@ -446,3 +464,64 @@ new page in the order recorded in `AGENTS_LOG.md`; nothing was re-bound without 
 manifest's own rule. The proposed fix is unchanged and now has a second data point: the digest should be
 the input set the artifact actually exercised (a service-worker or documentation change needs no soak;
 a `src/app/domain/cefr.js` change needs the render-latency A/B but not the exam-open one).
+
+## 10. Debt audit 2026-12-25 (branch `arena/27fc588f-chuyen-anh`, base `17658d0`)
+
+Scope: non-feature debt across the repo (defects, debt, maintainability, performance, reliability, CI, release
+readiness). Method: lint pass with ESLint 9 (correctness rules) over `src/**/*.js`, `api/**/*.js`,
+`scripts/**/*.mjs` (112 files, 21 with findings); module-graph and build validators; baseline and after-change
+Node and Python suites; a Node benchmark for each P3 candidate. Every finding has a class, and nothing is claimed
+PASS or optimised without a reproducible command.
+
+### 10.1 Findings and dispositions
+
+| # | Location | Class | Mechanism and reachability | Evidence | Priority | Disposition |
+|---|---|---|---|---|---|---|
+| F1 | `src/app/storage/learner-data.js` (`version` getter) | **Confirmed defect (latent)** | The getter called `fingerprint`, which the module only re-exports (no local binding). Native ESM throws `ReferenceError` on read. The shipped `index.html` is unaffected: the build flattens all modules into one scope. | `tests/learner-data-version.test.mjs` fails before the fix (`ReferenceError: fingerprint is not defined`), passes after. Repro before fix: `THREW ReferenceError`. `build_app.py --check` passes, bundle unchanged (14,208,791 bytes). | P2 (latent) | **Fixed**: import `fingerprint` into the module scope. |
+| F2 | `scripts/validate_module_graph.py` | **Confirmed defect in a control** | The validator treated `export {x} from` as an import binding, so it accepted F1. The module-graph check could not catch its own bug class. | New negative control `test_a_re_export_does_not_bind_the_name_locally` fails on the pre-fix tree (`learner-data.js:308: uses 'fingerprint' which is only re-exported ...`), passes after. Validator passes on the fixed tree (71 modules, 0 findings). | P2 | **Fixed**: a re-export is recorded only as a re-export; re-export targets are still validated (step 2b). |
+| F3 | `scripts/check_app_modules.mjs` | **Architectural limitation** | It links and evaluates each module, but does not call lazy getters, so it passes on the pre-fix tree too. | Ran on the pre-fix tree: passes. | P3 | Recorded. Fixed indirectly by F2. A getter-level smoke check is deferred (not a v1.1.0 gate). |
+| F4 | `src/app/i18n/english-ui.js:676` and `:701` | **Verified debt** | Identical duplicate key with identical value. No conflicting translation, no runtime effect. | `grep` shows both entries, same English text. | P4 | Deferred: remove the second entry in a separate cosmetic pass. |
+| F5 | `scripts/mutation_lock.mjs:63` (`finally` rethrows non-ENOENT `rmdirSync` error) | **Unverified risk (narrow)** | A non-ENOENT failure in the `finally` could replace the "another audit holds" error. Needs a filesystem fault on a directory the function just created. | Could not construct the fault in the sandbox without root-level permission tricks; the scenario is fault-only. | P4 | Deferred; recorded as a hazard. Not changed without a reproduction. |
+| F6 | 21 `no-unused-vars` hits (`scripts/*.mjs` ~17, `src/app/app/dashboard-view.js:101`, `initial-state.js:1`, `word-detail-view.js:22`, `domain/grading.js:4`, `domain/study-signals.js:76`) | **Verified debt (maintainability)** | Dead imports and locals. No behaviour. | `/tmp/lint/report.json`. | P4 | Deferred: cleanup in a separate pass, with the bundle diff checked. |
+| F7 | `scripts/perf_*.mjs` `no-undef` on `window`/`document` | **False positive** | Names are inside `page.evaluate` bodies that run in the browser. | Lint scope only. | — | Rejected as a finding. |
+| F8 | `docs/v1.1.0/TECHNICAL_DEBT_AUDIT.md` TD-06 and DEF-03 | **Stale record** | Record said no manifest or service worker. The shipped `index.html` links `manifest.webmanifest` (1) and references `service-worker.js` (2); `pwa-updates.js` registers it. | `grep` on `index.html`. | P3 | **Corrected** (status note added; original kept). Installability and offline launch on a device are not verified here. |
+| F9 | Readiness counter (`scripts/readiness_counts.py`) | **Verified: not a counter defect** | I first suspected a counter bug (`590/589`). The real cause in my local runs: `scripts/exams/test_archive.py` needs PyMuPDF (`fitz`), which the sandbox lacked; two archive tests errored, so the row read `FAIL`. Installing `scripts/exams/requirements.txt` fixed the archive tests. No counter code was changed. | `scripts/exams/test_archive.py`: `ModuleNotFoundError: fitz` before, `OK` after. | — | Closed. The counter fix I had been approved to make was not needed. |
+| F11 | Hosted `Check readiness checklist counts (DEF-05)` on `24db2b7` | **Confirmed process defect (fixed)** | The checklist and changelog were written by `--write` in a richer environment (venv with PyYAML, no `CI=true`). The hosted `checks` job measures in its own environment (`tests/requirements.txt` and exam requirements installed, `CI=true`, `NODE_PATH` with `yaml@2.9.1`), so the file went stale and the gate failed. The generator's own message says so. | Reproduced under the hosted conditions: `--check` exit 1 ("generated test counts are stale"); after `--write` under the same conditions, `--check` exit 0. CI-parity measure: Python 594 pass / 0 skipped; Node 1621 pass / 5 skipped / 0 fail of 1626. | P2 (CI gate) | **Fixed by regenerating in the CI environment.** Rule: regenerate counts only in the CI-parity environment. |
+| F10 | `api/telemetry.js`, `api/app.js` | **Reviewed, no defect found** | Body cap 16384 bytes, origin allowlist, rate limit, SECURITY DEFINER-only DB path. | Source read. No cloud write made (Supabase and Vercel not written to). | — | No change. |
+
+### 10.2 P3 candidates: revalidated decisions
+
+Benchmark: `scripts/bench_p3_aggregates.mjs` (seeded synthetic state on 8,852 deck rows and 3,520 pool rows; 200 iterations;
+Node v22.22.3; Node figures only, not browser-measured). Evidence file: `docs/perf/P3_AGGREGATES_2026-12-25.json`.
+
+| Candidate | Ledger row | Measured per call (median / p95 ms, heap per call) | Calls per dashboard redraw (traced) | Decision |
+|---|---|---|---|---|
+| Mock-pool allocation | 21 | not in this bench (earlier `poolStats` cache already keyed by a progress generation) | — | **Deferred, unchanged** (no new measurement; existing cache covers the repeated walk). |
+| Study-signal memoisation | 24 | `evaluateStudySignals` pool walk 1.89 / 2.94, ~102 KB | 1 | **Rejected for now**: 1.9 ms median on a 3,520-row pool; a memo would add a second invalidation path for little gain. Revisit only with a browser redraw measurement showing it matters. |
+| Insights partial redraw | 25 | not measurable in Node (DOM work) | — | **Deferred**: needs browser measurement; no evidence it is the bottleneck. |
+| XP aggregation | 26 | `calculateXp` 0.20 / 0.27, ~327 KB | 1 (dashboard) | **Rejected**: 0.2 ms per redraw. |
+| Dashboard activity aggregation | 28 | heatmap + summary 3.19 / 3.77, ~146 KB | 1 (dashboard) | **Declined with evidence**: ledger row 28's "aggregates activity twice" is not reproduced. `dashboard-view.js:128` calls `studyActivity` once; the two `main.js` providers (467, 598) belong to separate shells. The bench previously counted 2, corrected to 1. |
+| Daily-goal progress walk (review thread on `dashboard-view.js:128`) | 28 | `dailyGoalProgress` (`wordsStudiedOnDay`) 2.01 / 2.34, ~27 KB | 1 (dashboard) | **Declined with evidence**: sharing one pass with the heatmap would save at most this walk, about 2 ms per redraw (Node). Not worth the coupling. Revisit with a browser redraw measurement. |
+
+Accounting: about 7.3 ms of Node-measured aggregate work per dashboard redraw (1.9 + 0.2 + 3.2 + 2.0). This is an estimate
+from per-call medians, not a measured redraw. The 82.5 ms figure in `PERFORMANCE_AUDIT.md` is the interface-switch
+dispatch browser measurement, a different path; it is not a per-redraw baseline for these aggregates.
+
+### 10.3 Verification (this turn)
+
+- Node: `node --test` over every `tests/*.test.js|mjs` (108 files), local run without `CI=true`: 1626 declared, **1619 pass, 0 fail, 7 skipped**, exit 0. CI-parity measure (the readiness gate's run): **1621 pass, 5 skipped, 0 fail of 1626**.
+- Python `discover`: 589 tests, OK. Local (no `CI=true`): 11 skipped. CI parity (`CI=true`, `tests/requirements.txt`, exam requirements, `NODE_PATH` with `yaml@2.9.1`): 589 OK, 0 skipped.
+- `readiness_counts.py --check` under CI parity: exit 0 (`ok: readiness counts match the measured suites`). Generated rows regenerated through `--write` in that environment, not hand-edited.
+- `build_app.py --check`: OK, bundle unchanged. `check_app_modules.mjs`: 71 modules link and evaluate.
+- `validate_module_graph.py`: 0 findings; the new control fails on the pre-fix state.
+- Baseline before this turn: Node 1625 declared, 1618 pass, 7 skipped, 0 fail (`17658d0`).
+
+| F12 | Hosted `checks` job, step `Check evidence manifest freshness (blocking)` on `7150de3` | **Confirmed (fixed)** | The manifest binds `index.html` to `src/` and the mutation artifact to `tests/`. My source fix and two new test files changed those inputs, so the blocking check failed, as designed. | `scripts/evidence_manifest.py --check` before: `FAIL index.html` and `FAIL mutation-critical-paths-after.json` ("declared inputs changed"). Re-measured the mutation matrix locally with the CI command: 41 mutants, 41 killed, 0 survived, 0 inconclusive; the output is byte-identical to the committed artifact. `index.html` bytes are unchanged (`build_app.py --check`). `--write` then changed exactly those two entries' input hashes; `--check`: 0 failures. | P2 (CI gate) | **Fixed** by re-measurement, not by re-binding alone. |
+| F13 | Hosted `Re-measure browser evidence artifacts` (`remeasure-evidence.yml`) on `24db2b7` | **Unverified: blocker** | The run failed at `Re-measure the evidence artifacts` after about 50 minutes; its diagnostics commit also failed. Step logs cannot be read from the sandbox, so the failing record is not identified. The browser records (perf protocol, startup trace, interaction latency, exam soak (30 min), a11y gate) cannot run here: no Playwright and no browser in the sandbox. | Check-run annotations give only the exit code. | P2 | **Open blocker.** Not claimed fixed. Next step: identify the failing record from the run, or re-run the workflow on the final head. |
+| F14 | Hosted `browser (webkit shard 4)` on `7150de3` | **Known flake (unchanged)** | `Install webkit for Playwright` failed: "apt stayed locked" (same class as the WebKit apt-lock blocker). | Check-run annotation. | P3 | Not a code failure. Rerun the failed job on the final head. |
+
+### 10.4 Open items (not claimed done)
+
+- F3 getter-level smoke check, F4 duplicate key, F5 mutation-lock hazard, F6 dead code: deferred, classified above.
+- Device install and offline launch of the PWA: not verified here (TD-06 now records what the repo has, not device proof).
+- Release readiness: unchanged. NOT READY (see `docs/v1.1.0/RELEASE_READINESS_CONCLUSION.md`).

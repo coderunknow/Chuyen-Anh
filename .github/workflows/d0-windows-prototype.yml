@@ -1,0 +1,202 @@
+# PR #121 plan P4-01 / P4-03 (owner answer 2026-12-24: runner-only builds). A NON-DISTRIBUTABLE Windows prototype:
+# builds the Tauri 2 shell with an NSIS installer, installs it silently on the runner, launches it, checks that the
+# bundled page loaded from the app's own origin, closes it and uninstalls it. It publishes nothing: no tag, no
+# GitHub Release, no Pages deploy, and the installer is an unsigned workflow artifact that expires after 7 days.
+# Triggers: manual dispatch, and a push to this PR branch that touches the prototype. A workflow that
+# exists only on a feature branch cannot be dispatched by `gh workflow run` (GitHub reads dispatchable
+# workflows from the default branch), so the branch push is the trigger that runs it on the exact SHA.
+# Neither trigger publishes anything.
+name: D0 Windows prototype (non-distributable)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/27fc588f-chuyen-anh]
+    paths:
+      - ".github/workflows/d0-windows-prototype.yml"
+      - "desktop/**"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-prototype:
+    name: Tauri NSIS build, install, launch, uninstall (Windows runner)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Stage the shipped single-file app as the WebView frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p desktop/dist
+          cp index.html desktop/dist/index.html
+          echo "staged $(wc -c < desktop/dist/index.html) bytes of index.html"
+
+      - name: Ensure a Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl -sSf https://sh.rustup.rs -o rustup-init.sh
+            sh rustup-init.sh -y --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+          cargo --version
+          rustc --version
+
+      - name: Install the Tauri CLI (build-time only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false --prefix desktop @tauri-apps/cli@2
+
+      - name: Build the NSIS installer (unsigned)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd desktop
+          # Tauri sets its own WebView2 browser arguments, which override WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+          # (run 51714368207: no remote-debugging port was opened). The supported setting is the window's
+          # additionalBrowserArgs. It goes in a CI-only config overlay, so the shipped tauri.conf.json is unchanged
+          # and the debug port exists only in this non-distributable runner build.
+          node -e '
+            const fs = require("fs");
+            const conf = JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8"));
+            const windows = conf.app.windows.map((w) => ({ ...w, additionalBrowserArgs: "--remote-debugging-port=9223" }));
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/tauri-ci-config.json", JSON.stringify({ app: { windows } }));
+          '
+          npx tauri build --bundles nsis --config "$RUNNER_TEMP/tauri-ci-config.json"
+
+      - name: Record the installer identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe=$(ls desktop/src-tauri/target/release/bundle/nsis/*.exe | head -n 1)
+          echo "installer: $exe"
+          sha256sum "$exe" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "INSTALLER_PATH=$exe" >> "$GITHUB_ENV"
+
+      - name: Install, launch, check the bundled page loaded, close, uninstall
+        shell: pwsh
+        run: |
+          # Every step writes a transcript that is uploaded even when a check fails, because the Actions
+          # step log is not readable from outside GitHub. The transcript is the diagnosis.
+          $ErrorActionPreference = 'Stop'
+          $transcript = Join-Path $env:RUNNER_TEMP 'd0-launch-transcript.txt'
+          Start-Transcript -Path $transcript -Force | Out-Null
+          $proc = $null
+          $installDir = $null
+          try {
+            $installer = (Resolve-Path $env:INSTALLER_PATH).Path
+            $port = 9223
+            Write-Output "installing silently: $installer"
+            $inst = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
+            Write-Output "installer exit code: $($inst.ExitCode)"
+            Start-Sleep -Seconds 3
+            Write-Output "LOCALAPPDATA\Programs:"
+            Get-ChildItem -Path "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "  $($_.FullName)" }
+            Write-Output "ProgramFiles:"
+            Get-ChildItem -Path "$env:ProgramFiles" -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "  $($_.FullName)" }
+            # NSIS per-user installs can land in %LOCALAPPDATA%\<product> or %LOCALAPPDATA%\Programs\<product>,
+            # and a machine install in Program Files. Check one level below each root for the executable.
+            $roots = @("$env:LOCALAPPDATA", "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles")
+            $app = $roots | ForEach-Object { Get-ChildItem -Path $_ -Directory -ErrorAction SilentlyContinue } |
+              ForEach-Object { Join-Path $_.FullName 'chuyen-anh-d0.exe' } |
+              Where-Object { Test-Path $_ } | Select-Object -First 1 | ForEach-Object { Get-Item $_ }
+            if (-not $app) { throw 'the installed executable chuyen-anh-d0.exe was not found under LOCALAPPDATA\Programs or ProgramFiles' }
+            $installDir = $app.DirectoryName
+            Write-Output "installed at $installDir"
+            Write-Output "::notice title=D0 installed::$installDir"
+
+            # WebView2 remote debugging exposes the page URL and title, so the check reads them without a browser.
+              $proc = Start-Process -FilePath $app.FullName -PassThru
+            Write-Output "launched pid $($proc.Id)"
+            Write-Output "::notice title=D0 launched::pid $($proc.Id)"
+            $page = $null
+            $lastError = ''
+            for ($i = 0; $i -lt 60 -and -not $page; $i++) {
+              Start-Sleep -Seconds 2
+              if ($proc.HasExited) { throw "the app exited early with code $($proc.ExitCode)" }
+              try {
+                $pages = Invoke-RestMethod -Uri "http://127.0.0.1:$port/json" -TimeoutSec 3
+                $page = $pages | Where-Object { $_.type -eq 'page' -and ($_.url -like 'tauri://*' -or $_.url -like '*tauri.localhost*') } | Select-Object -First 1
+                if (-not $page -and ($i % 5 -eq 0)) { Write-Output ("::notice title=D0 targets::" + (($pages | ForEach-Object { "$($_.type) $($_.url)" }) -join ' | ')) }
+              } catch { $lastError = $_.Exception.Message }
+              if ($i -eq 5 -and -not $page) {
+                # Why no DevTools port: did WebView2 start, and did it receive the remote-debugging argument?
+                $wv = Get-CimInstance Win32_Process -Filter "Name like 'msedgewebview2%'" -ErrorAction SilentlyContinue
+                Write-Output ("::notice title=D0 webview2 processes::count " + @($wv).Count)
+                foreach ($w in @($wv | Select-Object -First 4)) { Write-Output ("::notice title=D0 webview2 cmd::" + ([string]$w.CommandLine).Substring(0, [Math]::Min(400, ([string]$w.CommandLine).Length))) }
+                $win = Get-Process -Id $proc.Id -ErrorAction SilentlyContinue
+                Write-Output ("::notice title=D0 window::title '" + $win.MainWindowTitle + "' exited " + $proc.HasExited)
+                $listen = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Select-Object -First 25
+                Write-Output ("::notice title=D0 listening::" + (($listen | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort) pid $($_.OwningProcess)" }) -join ' | '))
+              }
+            }
+            if (-not $page) {
+              Write-Output "last DevTools error: $lastError"
+              Write-Output "::error title=D0 DevTools::last error: $lastError"
+              throw 'no page served from the app origin appeared within 120 seconds'
+            }
+            Write-Output "page url: $($page.url)"
+            Write-Output "page title: $($page.title)"
+            Write-Output "::notice title=D0 page::$($page.url) | $($page.title)"
+            if ($page.title -notlike '*Chuyên Anh*') { throw "unexpected page title: $($page.title)" }
+            if ($proc.HasExited) { throw 'the app exited after the page loaded' }
+            Write-Output 'launch check: PASS (bundled page loaded from the app origin; process alive)'
+            Write-Output '::notice title=D0 launch check::PASS'
+          } catch {
+            Write-Output "FAILURE: $($_.Exception.Message)"
+            Write-Output "::error title=D0 launch check failed::$($_.Exception.Message)"
+            Write-Output $_.ScriptStackTrace
+            $script:failed = $true
+          } finally {
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+            Start-Sleep -Seconds 2
+          }
+
+          if (-not $script:failed) {
+            $uninstaller = Join-Path $installDir 'uninstall.exe'
+            if (-not (Test-Path $uninstaller)) { Write-Output 'uninstall.exe was not found' ; $script:failed = $true }
+            else {
+              $un = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+              Write-Output "uninstaller exit code: $($un.ExitCode)"
+              Start-Sleep -Seconds 3
+              if (Test-Path $installDir) { Write-Output "install directory still exists after uninstall: $installDir"; $script:failed = $true }
+              else { Write-Output 'uninstall check: PASS' }
+            }
+          }
+          Stop-Transcript | Out-Null
+          if ($script:failed) {
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value 'D0 prototype: a check FAILED. See the d0-launch-diagnostics artifact.'
+            exit 1
+          }
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value 'D0 prototype: install, launch and uninstall checks PASS. Unsigned, non-distributable.'
+
+      - name: Upload the launch transcript (always, for diagnosis)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: d0-launch-diagnostics
+          path: ${{ runner.temp }}/d0-launch-transcript.txt
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Upload the unsigned prototype installer (7-day workflow artifact, not a release)
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: d0-windows-prototype-unsigned
+          path: ${{ env.INSTALLER_PATH }}
+          retention-days: 7
+          if-no-files-found: error

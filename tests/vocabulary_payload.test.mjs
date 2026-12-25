@@ -122,7 +122,12 @@ test('every sense field in the source is either kept or explicitly dropped, and 
   // in the kept list, and it is not in the dropped list either.
   const sourceKeys = new Set();
   for (const entry of source) for (const sense of entry.senses || []) for (const key of Object.keys(sense)) sourceKeys.add(key);
-  const KEPT = new Set(['senseId', 'label', 'meaning', 'pos', 'cefr', 'evidence', 'confidence', 'needsIndependentValidation']);
+  // C2 (owner decision 2026-12-20): the WordNet definitions are authored into the source
+  // payload with their provenance, so they are kept rather than dropped. `usageNote` is
+  // deliberately absent from both lists: nothing has authored one, so it is not in the
+  // source either, and adding it here would let a fabricated note past this gate.
+  const KEPT = new Set(['senseId', 'label', 'meaning', 'pos', 'cefr', 'evidence', 'confidence', 'needsIndependentValidation',
+    'definition', 'definitionSource', 'definitionLocator']);
   const DROPPED = new Set(['sources', 'rationale']);
   for (const key of sourceKeys) {
     assert.ok(KEPT.has(key) || DROPPED.has(key),
@@ -145,8 +150,11 @@ test('the document carries no field the runtime cannot restore', () => {
   const KNOWN = new Set(['id', 'word', 'pos', 'meaning', 'examples', 'tags', 'difficulty', 'createdAt',
     'wordFamily', 'synonyms', 'antonyms', 'collocations', 'register', 'connotation', 'notes',
     'familyHead', 'senses']);
+  // Known because `entrySenses()` restores them, not because a view happens to read them
+  // today: the restore rule carries these three so the shipped document holds no field the
+  // runtime would silently drop. Rendering them is C3's work.
   const SENSE_KNOWN = new Set(['senseId', 'label', 'meaning', 'pos', 'cefr', 'evidence', 'confidence',
-    'needsIndependentValidation']);
+    'needsIndependentValidation', 'definition', 'definitionSource', 'definitionLocator']);
   for (const entry of embedded) {
     for (const key of Object.keys(entry)) {
       assert.ok(KNOWN.has(key), `unexpected entry field: ${key}`);

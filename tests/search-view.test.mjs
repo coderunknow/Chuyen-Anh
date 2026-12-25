@@ -29,6 +29,54 @@ const { createSearchView } = await import(url('app/search-view.js'));
 const { highlightMatch } = await import(url('core/state-and-storage.js'));
 const { CEFR_SELECTION_VERSION } = await import(url('domain/cefr.js'));
 
+// ------------------------------------------------------- pronunciation ("hear the word")
+
+test('pronunciation: the row button is absent while the switch is off', () => {
+  const w = world();
+  w.draw();
+  w.field().value = 'abandon';
+  w.field().dispatch('input');
+  assert.equal(resultsHtml(w.container).includes('data-speak'), false,
+    'a control that cannot make a sound must not be offered');
+  assert.deepEqual(w.calls.binds.length, 0, 'nothing to bind, so the speech controller is not called');
+});
+
+test('pronunciation: each visible row gets a button that names the word it speaks', () => {
+  const w = world({ prefs: { speech: true } });
+  w.draw();
+  w.calls.binds.length = 0;
+  w.field().value = 'a';
+  w.field().dispatch('input');
+  const html = resultsHtml(w.container);
+  const labels = [...html.matchAll(/data-speak-text="([^"]*)"[^>]*aria-label="([^"]*)"/g)].map(m => m[2]);
+  assert.ok(labels.length >= 3, `rows carry labels, got ${labels.length}`);
+  assert.ok(labels.some(label => label.startsWith('Nghe phát âm: ')), 'the label states what will be read out');
+  assert.ok(html.includes('class="icon"'), 'the speaker icon is drawn from the shared icon set');
+  assert.equal(w.calls.binds.length, 1, 'one draw of the results binds the speech controller once');
+});
+
+test('pronunciation: a hostile headword cannot escape the label or the speak payload', () => {
+  const hostile = '<img id="speak-hostile" src=x onerror=alert(1)>';
+  const w = world({ vocabulary: [ENTRY('9', hostile, 'noun', 'x', 'A1')], prefs: { speech: true } });
+  w.draw();
+  w.field().value = 'src';
+  w.field().dispatch('input');
+  const html = resultsHtml(w.container);
+  assert.equal(html.includes('id="speak-hostile"'), false, 'the word is an attribute value, never markup');
+  const button = html.match(/<button[^>]*data-speak-text="([^"]*)"[^>]*>/);
+  assert.ok(button, 'the button is still drawn for a hostile word');
+  assert.ok(!button[1].includes('<img') || button[1].includes('&lt;'), 'the payload stays escaped');
+  const resolve = w.calls.resolve;
+  // The value a browser puts in `dataset.speakText` is the DECODED attribute, not the string the view
+  // interpolated into the markup. Handing `resolve` the original string meant the assertion compared
+  // the payload against itself: a view that escaped twice would still have passed, and the learner
+  // would have heard `&lt;img ...`.
+  const decoded = decode(button[1]);
+  assert.equal(decoded, hostile, 'the attribute decodes back to the headword exactly once');
+  const payload = resolve({ dataset: { speakText: decoded, speakExample: '' } });
+  assert.deepEqual(payload, { word: hostile }, 'a search row speaks its headword and nothing else; escaping is the markup layer\'s job');
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // Fake DOM.
 const ENTITY = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
@@ -48,7 +96,7 @@ function parseChildren(html) {
   const children = [];
   for (const m of String(html).matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>/g)) {
     const attrs = attrsOf(m[2]);
-    if (attrs.id === undefined && attrs['data-fav'] === undefined && attrs['data-page'] === undefined) continue;
+    if (attrs.id === undefined && attrs['data-fav'] === undefined && attrs['data-page'] === undefined && attrs['data-open-word'] === undefined) continue;
     children.push(makeEl(attrs));
   }
   return children;
@@ -57,6 +105,7 @@ function parseChildren(html) {
 function matches(el, selector) {
   if (selector.startsWith('#')) return el.id === selector.slice(1);
   if (selector === '[data-fav]') return el.dataset.fav !== undefined;
+  if (selector === '[data-open-word]') return el.dataset.openWord !== undefined;
   if (selector === '[data-page]') return el.dataset.page !== undefined;
   throw new Error(`unsupported selector in test fake: ${selector}`);
 }
@@ -72,15 +121,27 @@ function makeEl(attrs = {}) {
     children: [],
     _html: '',
     get innerHTML() { return this._html; },
-    set innerHTML(html) { this._html = String(html); this.children = parseChildren(this._html); },
+    set innerHTML(html) {
+      this._html = String(html);
+      this.children = parseChildren(this._html);
+      // Real DOM: each child knows its parent, so a click on a child bubbles to a delegated listener.
+      for (const child of this.children) child.parent = this;
+    },
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
-    dispatch(type) { for (const fn of this.listeners[type] || []) fn({ type, target: this }); },
+    // Bubbling as in a browser: the element's own listeners run with the original target, then the parent's.
+    dispatch(type, target = this) {
+      for (const fn of this.listeners[type] || []) fn({ type, target });
+      if (this.parent) this.parent.dispatch(type, target);
+    },
     click() { this.dispatch('click'); },
+    closest(selector) { let node = this; while (node) { if (matches(node, selector)) return node; node = node.parent; } return null; },
+    contains(node) { let cur = node; while (cur) { if (cur === this) return true; cur = cur.parent; } return false; },
     focus() { this.focused = true; },
     querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; },
     querySelectorAll(selector) { return this.children.filter(child => matches(child, selector)); }
   };
   if (attrs['data-fav'] !== undefined) el.dataset.fav = attrs['data-fav'];
+  if (attrs['data-open-word'] !== undefined) el.dataset.openWord = attrs['data-open-word'];
   if (attrs['data-page'] !== undefined) el.dataset.page = attrs['data-page'];
   return el;
 }
@@ -100,12 +161,12 @@ const VOCAB = [
 ];
 const PROGRESS = { 1: rec('1', 'weak'), 3: rec('3', 'learning'), 4: rec('4', 'review', 4102444800000), 5: rec('5', 'mastered', 4102444800000) };
 
-function world({ vocabulary = VOCAB, language = 'vi', meanings = 'show', narrow = false, favorites = [], archived = [], levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'], progress = PROGRESS } = {}) {
-  const calls = { telemetry: [], toggles: [], saves: [] };
+function world({ vocabulary = VOCAB, language = 'vi', meanings = 'show', narrow = false, favorites = [], archived = [], levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'], progress = PROGRESS, prefs: extraPrefs = {} } = {}) {
+  const calls = { telemetry: [], toggles: [], saves: [], opened: [] };
   const live = {
     progress: { ...progress },
     favorites: new Set(favorites),
-    prefs: { lookupCefrNarrow: narrow },
+    prefs: { lookupCefrNarrow: narrow, ...extraPrefs },
     language,
     presentation: { meanings, interface: 'classic' },
     cefrSelection: { version: CEFR_SELECTION_VERSION, levels, unclassified: false }
@@ -118,8 +179,12 @@ function world({ vocabulary = VOCAB, language = 'vi', meanings = 'show', narrow 
       calls.toggles.push([id, rerender]);
       if (live.favorites.has(id)) live.favorites.delete(id); else live.favorites.add(id);
     },
-    savePrefs: prefs => calls.saves.push(JSON.parse(JSON.stringify(prefs)))
+    savePrefs: prefs => calls.saves.push(JSON.parse(JSON.stringify(prefs))),
+    openWord: id => calls.opened.push(id),
+    speak: payload => calls.speak.push(payload),
+    bindSpeech: (container, resolve) => { calls.binds.push(container); return calls.resolve = resolve; }
   };
+  calls.speak = []; calls.binds = [];
   const view = createSearchView({ live, data, actions });
   const container = makeEl({});
   const field = () => container.querySelector('#search-field');
@@ -216,6 +281,75 @@ test('typing filters the list, highlights the match, and a new query returns to 
   assert.match(resultsHtml(w.container), /<mark>nghịch<\/mark> cảnh/, 'the gloss is highlighted too');
 });
 
+test('highlighting: a query of reordered terms marks each one where it actually occurs', () => {
+  // `searchVocabulary` requires every term somewhere, in any order. The marker used to ask for the
+  // raw query as one contiguous phrase, so a row the filter matched came back with nothing marked and
+  // no way to see why it was there.
+  assert.equal(highlightMatch('menial work', 'work menial'), '<mark>menial</mark> <mark>work</mark>',
+    'each term is marked in place, not the phrase the text does not contain');
+  assert.equal(highlightMatch('adversity', 'adv'), '<mark>adv</mark>ersity',
+    'a single term behaves exactly as it did');
+  assert.equal(highlightMatch('adversity', 'challengng'), 'adversity',
+    'a tolerant row whose term is absent from the text is not marked with something that is not there');
+
+  const w = world();
+  w.draw();
+  w.field().value = 'cảnh nghịch';
+  w.field().dispatch('input');
+  assert.deepEqual(words(w.container), ['adversity'], 'the reordered query still matches the row');
+  assert.match(resultsHtml(w.container), /<mark>nghịch<\/mark> <mark>cảnh<\/mark>/,
+    'and the row it matched shows both terms underlined');
+});
+
+test('highlighting agrees with the filter: a normalised query marks the row it ranked', () => {
+  // PR #121: the filter matches on `normalize()`d text (NFD, combining marks stripped, `đ` → `d`,
+  // lowercased) while the highlighter built its RegExp from the RAW query and ran it over the RAW row.
+  // A learner typing without diacritics — the natural thing on an English keyboard — got the row in the
+  // list with nothing marked, and no way to see which part of it had matched. The two now share one
+  // normalisation, and the match is mapped back onto the original string so the row still reads as
+  // stored.
+  const w = world();
+  w.draw();
+
+  // 1. No diacritics in the query, diacritics in the row.
+  w.field().value = 'nghich';
+  w.field().dispatch('input');
+  assert.deepEqual(words(w.container), ['adversity'], 'the filter already matched this query');
+  assert.ok(resultsHtml(w.container).includes('<mark>nghịch</mark> cảnh'),
+    'and the highlighter marks the same row the filter ranked: ' + resultsHtml(w.container));
+  assert.equal(highlightMatch('nghịch cảnh', 'nghich'), '<mark>nghịch</mark> cảnh',
+    'the unit agrees with the view');
+
+  // 2. `d` where the row says `đ` — the same substitution the index applies to the headword.
+  assert.equal(highlightMatch('đáng lắm', 'dang'), '<mark>đáng</mark> lắm');
+  assert.equal(highlightMatch('Đắk Lắk', 'dak lak'), '<mark>Đắk</mark> <mark>Lắk</mark>');
+
+  // 3. Combining marks in the query, precomposed characters in the row: two byte-different strings
+  //    that normalise to the same thing.
+  const combiningAcute = 'cafe' + String.fromCharCode(0x301);
+  assert.notEqual(combiningAcute, 'café', 'the fixture really is a different byte sequence');
+  assert.equal(highlightMatch('café', combiningAcute), '<mark>café</mark>');
+
+  // 4. Negative control: a query the filter does NOT match must not mark anything. Sharing the
+  //    normalisation must not become a licence to underline a near miss.
+  w.field().value = 'nghichx';
+  w.field().dispatch('input');
+  assert.deepEqual(words(w.container), [], 'the filter rejects it');
+  assert.equal(resultsHtml(w.container).includes('<mark>'), false, 'and nothing is marked');
+  assert.equal(highlightMatch('nghịch cảnh', 'nghichx'), 'nghịch cảnh');
+
+  // 5. Marking is insertion, never substitution: strip the markers and the row is byte-identical,
+  //    escaping included. The offset map is the part that could break this.
+  const marked = highlightMatch('nghịch cảnh', 'nghich');
+  assert.equal(marked.replaceAll('<mark>', '').replaceAll('</mark>', ''), 'nghịch cảnh',
+    'the learner reads exactly what is stored, accent and all');
+  assert.equal(highlightMatch('<b>x</b> & y', 'y'), '&lt;b&gt;x&lt;/b&gt; &amp; <mark>y</mark>',
+    'escaping is untouched by the offset mapping');
+  assert.equal(highlightMatch('café <script>alert(1)</script>', 'script'),
+    'café &lt;<mark>script</mark>&gt;alert(1)&lt;/<mark>script</mark>&gt;',
+    'a non-ASCII row still cannot escape through the mapped path');
+});
+
 test('input and change events redraw, and the clear button empties the field and focuses it', () => {
   const w = world();
   w.draw();
@@ -261,7 +395,8 @@ test('a favourite toggle calls the transition, keeps the same cached index, and 
   assert.equal(w.live.favorites.has('2'), true);
   assert.equal(w.view.currentSearchIndex(), before, 'the cached index is the same array after the toggle');
   assert.equal(before.find(item => item.entry.id === '2').favorite, true, 'and its favourite flag is updated in place');
-  assert.match(resultsHtml(w.container), /data-fav="2" aria-label="[^"]*" aria-pressed="true"/, 'the star is redrawn as pressed');
+  assert.match(resultsHtml(w.container), /data-fav="2" aria-pressed="true"><span aria-hidden="true">★<\/span><span class="visually-hidden">Bỏ yêu thích: meticulous<\/span>/,
+    'the star is redrawn as pressed, and its name is text rather than an aria-label over a glyph');
 });
 
 test('narrowing to CEFR levels writes the preference, filters the results, and unchecking restores them', () => {
@@ -290,6 +425,28 @@ test('hidden meanings remove the gloss column; shown meanings keep it', () => {
   assert.match(resultsHtml(shown.container), /vocab-meaning/);
 });
 
+test('the favourite toggle carries its name as text, not only as aria-label', () => {
+  // axe reports `label-content-name-mismatch` — "unable to determine if the visible text is part
+  // of the accessible name" — for a button whose only visible content is a ★ glyph under an
+  // aria-label. The learn card and the live toggle in session-flow already avoid it with an
+  // aria-hidden glyph plus a visually-hidden name; the row markup did not, and the WCAG gate only
+  // found it once a state rendered search results with the speaker button. Pinned here because
+  // nothing else in the suite renders a result row into axe's view.
+  const w = world({ favorites: ['2'] });
+  w.draw();
+  const html = resultsHtml(w.container);
+  assert.match(html, /<button class="fav active" data-fav="2" aria-pressed="true"><span aria-hidden="true">★<\/span><span class="visually-hidden">Bỏ yêu thích: meticulous<\/span><\/button>/,
+    'the star is decorative and the name is real text');
+  assert.doesNotMatch(html, /data-fav="[^"]*" aria-label=/, 'no aria-label over glyph-only content');
+  const off = world();
+  off.draw();
+  assert.match(resultsHtml(off.container), /aria-pressed="false"><span aria-hidden="true">☆<\/span><span class="visually-hidden">Thêm yêu thích: adversity<\/span>/,
+    'an unfavourited row names the action it performs');
+  const english = world({ language: 'en', favorites: ['1'] });
+  english.draw();
+  assert.match(resultsHtml(english.container), /visually-hidden">Remove from favorites: adversity<\/span>/, 'the row name follows the interface language');
+});
+
 test('a query containing markup is escaped and never becomes an element', () => {
   const w = world();
   w.draw();
@@ -310,4 +467,28 @@ test('an empty result shows the empty state; the telemetry event and the English
   w.field().dispatch('input');
   assert.match(resultsHtml(w.container), /Không tìm thấy/);
   assert.equal(words(w.container).length, 0);
+});
+
+// ---------------------------------------------------------------- flow 7 — opening a word
+
+test('the headword is a real button that hands its record id to the controller', () => {
+  const w = world();
+  const html = resultsHtml(w.draw());
+  const buttons = [...html.matchAll(/<button type="button" class="vocab-open" data-open-word="([^"]+)"/g)].map(m => m[1]);
+  // Default order is A → Z by headword, which is what the list shows and what the control must follow.
+  assert.deepEqual(buttons, ['4', '1', '3', '6', '5', '2'], 'every row offers the control, in the order the list shows them');
+  const first = w.container.querySelector('#results').querySelectorAll('[data-open-word]')[0];
+  first.dispatch('click');
+  assert.deepEqual(w.calls.opened, ['4'], 'clicking opens exactly that record — the first row the list shows');
+});
+
+test('opening a word leaves the row intact: the headword still reads as the list always read it', () => {
+  const w = world();
+  assert.deepEqual(words(w.draw()), ['abandon', 'adversity', 'ambiguity', 'archive', 'brief', 'meticulous'],
+    'the visible headwords are unchanged, so the control adds an action and not a word');
+  const html = resultsHtml(w.container);
+  assert.match(html, /<span class="vocab-word"><button type="button" class="vocab-open"/,
+    'the button lives inside the existing headword cell, so the row grid does not gain a column');
+  assert.doesNotMatch(html, /<span class="vocab-word">[^<]*<\/span>/,
+    'and no row fell back to a plain, unopenable headword');
 });

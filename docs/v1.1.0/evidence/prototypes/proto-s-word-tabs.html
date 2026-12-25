@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype S: word detail with tabs</title><link rel="stylesheet" href="common.css">
+<style>
+.head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.head h2{margin:0;font-size:1.5rem}
+.tabs{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.tab{min-height:44px;padding:8px 14px;border:1px solid #d6dbe6;border-radius:8px;background:#fff;font:inherit;font-weight:650;cursor:pointer}
+.tab[aria-selected="true"]{background:#1f3b63;color:#fff;border-color:#1f3b63}
+.panel{border:1px solid #d6dbe6;border-radius:8px;background:#fff;padding:12px;margin-top:10px}
+.panel[hidden]{display:none}
+ul{margin:6px 0 0;padding-left:18px}
+</style></head>
+<body><header><h1>Chuyên Anh — Word detail (prototype S, tabs)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="w">
+<div class="head"><h2 id="w">resilient</h2><span class="state-pill">adjective</span></div>
+<p class="config-hint">Meaning, collocations and examples live on three tabs, so only one is on screen at a time.</p>
+<div class="tabs" role="tablist" aria-label="Word detail">
+<button type="button" class="tab" id="tab-meaning" role="tab" aria-selected="true" aria-controls="p-meaning">Meaning</button>
+<button type="button" class="tab" id="tab-collocations" role="tab" aria-selected="false" aria-controls="p-collocations">Collocations</button>
+<button type="button" class="tab" id="tab-examples" role="tab" aria-selected="false" aria-controls="p-examples">Examples</button>
+<button type="button" class="tab" id="tab-family" role="tab" aria-selected="false" aria-controls="p-family">Family</button>
+<button type="button" class="tab" id="tab-synonyms" role="tab" aria-selected="false" aria-controls="p-synonyms">Synonyms</button>
+<button type="button" class="tab" id="tab-register" role="tab" aria-selected="false" aria-controls="p-register">Register</button>
+</div>
+<div class="panel" id="p-meaning" role="tabpanel" aria-labelledby="tab-meaning">
+<p><b>able to recover quickly from difficulty</b></p>
+<p class="config-hint">Source: WordNet 3.0 (provable sense) · classification: dictionary definition</p>
+</div>
+<div class="panel" id="p-collocations" role="tabpanel" aria-labelledby="tab-collocations" hidden>
+<ul id="collocations"><li>resilient economy</li><li>resilient community</li><li>remarkably resilient</li></ul>
+<p class="config-hint">Classification: editorial usage note · not an authority claim</p>
+</div>
+<div class="panel" id="p-examples" role="tabpanel" aria-labelledby="tab-examples" hidden>
+<ul id="examples"><li>The resilient crop survived the drought.</li><li>She remained resilient after the setback.</li></ul>
+</div>
+<div class="panel" id="p-family" role="tabpanel" aria-labelledby="tab-family" hidden>
+<ul id="family"><li>resilience <span class="config-hint">(noun)</span></li><li>resiliently <span class="config-hint">(adverb)</span></li></ul>
+</div>
+<div class="panel" id="p-synonyms" role="tabpanel" aria-labelledby="tab-synonyms" hidden>
+<ul id="synonyms"><li>synonyms: tough, hardy, buoyant</li><li>antonyms: fragile, brittle, vulnerable</li></ul>
+</div>
+<div class="panel" id="p-register" role="tabpanel" aria-labelledby="tab-register" data-last hidden>
+<p style="margin:0">Neutral to formal. Common in news and academic writing; less common in casual speech.</p>
+<p class="config-hint" style="margin-bottom:0">Classification: editorial usage note · compiled and reviewed · not an authority claim</p>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+const tabs = [...document.querySelectorAll('.tab')];
+function select(id){
+  tabs.forEach(t => {
+    const on = t.id === id;
+    t.setAttribute('aria-selected', String(on));
+    document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+  });
+  document.getElementById('status').textContent = id.replace('tab-', '') + ' shown';
+  if (id === 'tab-collocations') document.body.dataset.collocations = 'true';
+  if (id === 'tab-examples') document.body.dataset.examples = 'true';
+  if (id === 'tab-register') document.body.dataset.register = 'true';
+}
+tabs.forEach(t => t.addEventListener('click', () => select(t.id)));
+document.body.dataset.opened = 'true';
+select('tab-meaning');
+</script></body></html>

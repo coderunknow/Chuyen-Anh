@@ -236,6 +236,9 @@ export function buildPhraseQuestion(entry, phrases = [], { mode = null, phrasePr
   const base = {
     id: entry.id,
     mode: exercise,
+    // The prompt is the Vietnamese gloss, and the builder says so: no view may infer
+    // language from the shape of the text (see `masks.js` `promptLang`).
+    promptLang: 'vi',
     // Same leakage guard as the word questions: a phrase gloss that quoted
     // the phrase would print the answer inside its own question.
     prompt: maskAnswerInPrompt(entry.meaning, entry.phrase),

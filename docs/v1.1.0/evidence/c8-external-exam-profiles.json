@@ -1,0 +1,46 @@
+{
+  "schema": "external-exam-profiles/1",
+  "scope": "metadata and external links only; no exam content, answer keys, transcripts or audio (owner OWNER-6, 2026-12-24; C7 report)",
+  "profiles": [
+    {
+      "id": "ielts-academic",
+      "exam": "IELTS Academic",
+      "skills": ["listening", "reading", "writing", "speaking"],
+      "publisher": "IELTS partners (British Council, IDP IELTS, Cambridge University Press & Assessment)",
+      "officialUrl": "https://ielts.org/take-a-test/preparation-resources/sample-test-questions",
+      "rightsPosition": "link-only; redistribution terms not verified",
+      "verifiedAt": "2026-12-24",
+      "verification": "found through search; direct fetch of the path failed; re-check before release"
+    },
+    {
+      "id": "ielts-general-training",
+      "exam": "IELTS General Training",
+      "skills": ["listening", "reading", "writing", "speaking"],
+      "publisher": "IELTS partners (British Council, IDP IELTS, Cambridge University Press & Assessment)",
+      "officialUrl": "https://ielts.org/take-a-test/preparation-resources/sample-test-questions",
+      "rightsPosition": "link-only; redistribution terms not verified",
+      "verifiedAt": "2026-12-24",
+      "verification": "same page as the Academic profile; it lists the General Training sample tasks"
+    },
+    {
+      "id": "toefl-ibt",
+      "exam": "TOEFL iBT",
+      "skills": ["reading", "listening", "speaking", "writing"],
+      "publisher": "ETS",
+      "officialUrl": "https://www.ets.org/toefl/test-takers/ibt/prepare.html",
+      "rightsPosition": "link-only; ETS terms not verified for redistribution",
+      "verifiedAt": "2026-12-24",
+      "verification": "fetched; lists free full-length practice tests"
+    },
+    {
+      "id": "vstep",
+      "exam": "VSTEP (B1–C1)",
+      "skills": ["listening", "reading", "writing", "speaking"],
+      "publisher": "Ministry framework; sample papers published by universities",
+      "officialUrl": null,
+      "rightsPosition": "no link: institutional sample-paper terms not confirmed",
+      "verifiedAt": null,
+      "verification": "not verified; no link is shown until one is checked"
+    }
+  ]
+}

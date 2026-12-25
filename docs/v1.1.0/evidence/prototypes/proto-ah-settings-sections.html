@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype AH: settings grouped into sections with an in-page nav</title><link rel="stylesheet" href="common.css">
+<style>
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;position:sticky;top:0;background:#fff;padding:8px 0;z-index:2;border-bottom:1px solid #eef1f6}
+.jump a{min-height:44px;display:inline-flex;align-items:center;padding:8px 12px;border:1px solid #d6dbe6;border-radius:8px;color:#1f3b63;text-decoration:none;font-weight:650}
+.jump a:hover,.jump a:focus-visible{border-color:#1f3b63}
+.rows{display:grid;gap:8px;margin-top:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff}
+.row .lbl{font-weight:650}
+.row .hint{font-size:.74rem;color:#4a5468;display:block;font-weight:400}
+.opts{display:flex;gap:6px;flex-shrink:0}
+.opt{min-height:44px;min-width:44px;padding:8px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff;font:inherit;cursor:pointer}
+.opt[aria-pressed="true"]{background:#1f3b63;color:#fff;border-color:#1f3b63}
+h3.sec{margin:18px 0 6px;font-size:.95rem}
+h3.sec:first-of-type{margin-top:10px}
+</style></head>
+<body><header><h1>Chuyên Anh — Settings (prototype AH, grouped with a jump nav)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="h">
+<h2 id="h" style="font-size:1.1rem">Settings</h2>
+<nav class="jump" aria-label="Settings sections">
+<a href="#sec-appearance" id="go-appearance">Appearance</a>
+<a href="#sec-study" id="go-study">Study</a>
+<a href="#sec-data" id="go-data">Data</a>
+<a href="#sec-privacy" id="go-privacy">Privacy</a>
+</nav>
+<h3 class="sec" id="sec-appearance">Appearance</h3>
+<div class="rows">
+<div class="row"><span class="lbl">Theme</span><span class="opts" role="group" aria-label="Theme"><button type="button" class="opt" data-theme="light" aria-pressed="true">Light</button><button type="button" class="opt" data-theme="dark" aria-pressed="false">Dark</button></span></div>
+<div class="row"><span class="lbl">Text size</span><span class="opts" role="group" aria-label="Text size"><button type="button" class="opt" data-size="m" aria-pressed="true">M</button><button type="button" class="opt" data-size="l" aria-pressed="false">L</button></span></div>
+<div class="row"><span class="lbl">Reduced motion</span><button type="button" class="opt" id="rm" aria-pressed="false">Off</button></div>
+<div class="row"><span class="lbl">Compact list rows</span><button type="button" class="opt" id="compact" aria-pressed="false">Off</button></div>
+</div>
+<h3 class="sec" id="sec-study">Study</h3>
+<div class="rows">
+<div class="row"><span class="lbl">Daily goal</span><span class="opts" role="group" aria-label="Daily goal"><button type="button" class="opt" data-goal="10" aria-pressed="true">10</button><button type="button" class="opt" data-goal="20" aria-pressed="false">20</button></span></div>
+<div class="row"><span class="lbl">Reminder</span><button type="button" class="opt" id="rem" aria-pressed="false">Off</button></div>
+<div class="row"><span class="lbl">Language</span><span class="opts" role="group" aria-label="Language"><button type="button" class="opt" data-lang="en" aria-pressed="true">EN</button><button type="button" class="opt" data-lang="vi" aria-pressed="false">VI</button></span></div>
+<div class="row"><span class="lbl">Exam timer<span class="hint">Applies to mock papers</span></span><button type="button" class="opt" id="timer" aria-pressed="true">On</button></div>
+<div class="row"><span class="lbl">Auto-advance</span><button type="button" class="opt" id="auto" aria-pressed="false">Off</button></div>
+<div class="row"><span class="lbl">Sound effects<span class="hint">Off by default</span></span><button type="button" class="opt" id="sfx" aria-pressed="false">Off</button></div>
+<div class="row"><span class="lbl">Show pronunciation<span class="hint">Opt-in, off by default</span></span><button type="button" class="opt" id="pron" aria-pressed="false">Off</button></div>
+</div>
+<h3 class="sec" id="sec-data">Data</h3>
+<div class="rows">
+<div class="row"><span class="lbl">Export my data</span><button type="button" class="btn" id="export">Export</button></div>
+<div class="row"><span class="lbl">Import a backup</span><button type="button" class="btn" id="import">Import</button></div>
+<div class="row"><span class="lbl">About</span><span class="hint">v1.1.0</span></div>
+</div>
+<h3 class="sec" id="sec-privacy">Privacy and consent</h3>
+<div class="rows">
+<div class="row"><span class="lbl">What is stored, and where</span><button type="button" class="btn" id="privacy">Manage</button></div>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+document.querySelector('[role="group"][aria-label="Theme"]').addEventListener('click', e => {
+  const b = e.target.closest('.opt'); if (!b) return;
+  e.currentTarget.querySelectorAll('.opt').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+  document.body.dataset.theme = b.dataset.theme;
+});
+document.getElementById('rm').addEventListener('click', e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', String(on));
+  e.currentTarget.textContent = on ? 'On' : 'Off';
+  document.body.dataset.reduced = String(on);
+});
+document.getElementById('privacy').addEventListener('click', () => {
+  document.body.dataset.privacy = 'true';
+  document.getElementById('status').textContent = 'Privacy and consent opened';
+});
+for (const a of document.querySelectorAll('.jump a')) {
+  a.addEventListener('click', () => {
+    if (a.id === 'go-appearance') document.body.dataset.jump = 'appearance';
+    if (a.id === 'go-privacy') document.body.dataset.jump = 'privacy';
+  });
+}
+document.body.dataset.opened = 'true';
+</script></body></html>

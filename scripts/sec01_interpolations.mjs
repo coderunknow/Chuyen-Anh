@@ -47,6 +47,31 @@ export function scanTemplate(src, i, out = []) {
   throw new Error(`unterminated template at offset ${i}`);
 }
 
+
+// A `/` that opens a regular expression literal rather than a comment. Needed because
+// `replace(/[&<>"']/g, …)` contains quote characters that a naive string scanner would
+// treat as an unterminated string (and, before this existed, spin forever).
+const REGEX_PRECEDERS = new Set(['(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '+', '-', '*', '%', '~', '^', '<', '>', '\n', undefined]);
+export function skipRegexLiteral(src, j) {
+  let k = j + 1;
+  let inClass = false;
+  while (k < src.length) {
+    const ch = src[k];
+    if (ch === '\\') { k += 2; continue; }
+    if (ch === '[') inClass = true;
+    else if (ch === ']') inClass = false;
+    else if (ch === '/' && !inClass) return k + 1;
+    else if (ch === '\n') return -1;
+    k += 1;
+  }
+  return -1;
+}
+export function opensRegex(src, j) {
+  let k = j - 1;
+  while (k >= 0 && /\s/.test(src[k])) k -= 1;
+  return REGEX_PRECEDERS.has(k < 0 ? undefined : src[k]);
+}
+
 // Scan from `i` (just after an opening brace) to the matching closing brace.
 // Strings and nested templates are skipped; templates inside are scanned into `out`.
 export function scanBraced(src, i, out = []) {
@@ -57,12 +82,13 @@ export function scanBraced(src, i, out = []) {
     if (c === '`') { j = scanTemplate(src, j, out).end + 1; continue; }
     if (c === '"' || c === "'") {
       j += 1;
-      while (src[j] !== c) { if (src[j] === '\\') j += 1; j += 1; }
+      while (j < src.length && src[j] !== c) { if (src[j] === '\\') j += 1; j += 1; }
       j += 1;
       continue;
     }
     if (c === '/' && src[j + 1] === '/') { while (j < src.length && src[j] !== '\n') j += 1; continue; }
     if (c === '/' && src[j + 1] === '*') { j = src.indexOf('*/', j + 2) + 2; continue; }
+    if (c === '/' && opensRegex(src, j)) { const e = skipRegexLiteral(src, j); if (e < 0) break; j = e; continue; }
     if (c === '{') depth += 1;
     else if (c === '}') { if (depth === 0) return j; depth -= 1; }
     j += 1;
@@ -80,10 +106,11 @@ export function rhsAt(src, eq) {
     if (c === '`') { j = scanTemplate(src, j).end + 1; continue; }
     if (c === '"' || c === "'") {
       j += 1;
-      while (src[j] !== c) { if (src[j] === '\\') j += 1; j += 1; }
+      while (j < src.length && src[j] !== c) { if (src[j] === '\\') j += 1; j += 1; }
       j += 1;
       continue;
     }
+    if (c === '/' && src[j + 1] !== '/' && src[j + 1] !== '*' && opensRegex(src, j)) { const e = skipRegexLiteral(src, j); if (e < 0) break; j = e; continue; }
     if (c === '(' || c === '[' || c === '{') depth += 1;
     else if (c === ')' || c === ']' || c === '}') { if (depth === 0) break; depth -= 1; }
     else if (c === ';' && depth === 0) break;
@@ -136,19 +163,67 @@ export function interpolationsOf(src, rhs, templateFunctions = []) {
   return [...new Set(out.map(expr => expr.replace(/\s+/g, ' ')))];
 }
 
-// Inventory of innerHTML assignments, in the register's order (file order, line order).
+// Every line that assigns to the innerHTML sink, in all three forms a contributor can write:
+// `el.innerHTML = …`, the compound `el.innerHTML += …`, and the computed `el['innerHTML'] = …`.
+// A scanner that only knows the first form would let an injection ship without ever entering the
+// register, so this is exported on its own for the negative controls that prove each form is seen.
+// Every form that WRITES innerHTML is a sink: `=`, `+=`, and the three logical assignment
+// operators `||=`, `&&=`, `??=`. A new element's `innerHTML` is `''`, so `node.innerHTML ||= x`
+// really does write `x` into the HTML. Comparisons (`==`, `===`) are excluded by the `(?!=)`
+// guard on the bare `=`, and reads (`const before = node.innerHTML`) never match because the
+// operator must come straight after the property.
+// Matching works on the WHOLE source, not one line at a time, so a sink split across lines
+// (`el.innerHTML\n  = …`, `el\n  .innerHTML += …`) is seen. One operator grammar serves every form:
+// `=`, `+=`, and the logical assignments `||=`, `&&=`, `??=` (a new element's innerHTML is '', so
+// `node.innerHTML ||= x` really writes x). Comparisons are excluded by `(?![=>])`.
+const SINK_OPERATOR = '(\\+|\\|\\||&&|\\?\\?)?';
+const SINK_PROPERTY = new RegExp('\\.\\s*innerHTML\\s*' + SINK_OPERATOR + '=(?![=>])', 'g');
+// Computed names: 'innerHTML', "innerHTML" and the template form `innerHTML` are all the same property.
+const SINK_COMPUTED = new RegExp('\\[\\s*([\'"`])innerHTML\\1\\s*\\]\\s*' + SINK_OPERATOR + '=(?![=>])', 'g');
+// Reflective writes (Reflect.set / defineProperty, Object.defineProperty / assign) that name innerHTML
+// anywhere in their argument list. The value is not a plain assignment, so the scanner cannot read a
+// right-hand side from it: `inventory()` refuses to run until a person classifies such a call.
+const SINK_REFLECTIVE = /\b(?:Reflect\s*\.\s*(?:set|defineProperty)|Object\s*\.\s*(?:defineProperty|assign))\s*\([^;]{0,400}?(?:['"`]innerHTML['"`]|\binnerHTML\s*:)/g;
+
+function sinkMatches(src) {
+  const out = [];
+  for (const re of [SINK_PROPERTY, SINK_COMPUTED]) {
+    re.lastIndex = 0;
+    for (const m of src.matchAll(re)) out.push({ index: m.index, eq: m.index + m[0].length - 1 });
+  }
+  return out.sort((a, b) => a.index - b.index);
+}
+
+export function reflectiveWrites(src) {
+  SINK_REFLECTIVE.lastIndex = 0;
+  return [...src.matchAll(SINK_REFLECTIVE)].map(m => m.index);
+}
+
+// Line numbers (0-based) on which a sink form starts. Takes an array of lines, as the negative
+// controls do, or a whole source string.
+export function sinkLines(lines) {
+  const src = Array.isArray(lines) ? lines.join('\n') : String(lines);
+  const hits = new Set();
+  for (const { index } of sinkMatches(src)) hits.add(src.slice(0, index).split('\n').length - 1);
+  for (const index of reflectiveWrites(src)) hits.add(src.slice(0, index).split('\n').length - 1);
+  return [...hits].sort((a, b) => a - b);
+}
+
+// Inventory of innerHTML assignments, in the register's order (file order, then source order).
 export function inventory() {
   const sites = [];
   for (const file of listSources(path.join(ROOT, 'src', 'app'))) {
     const src = readFileSync(file, 'utf8');
-    const lines = src.split('\n');
-    let offset = 0;
-    const starts = lines.map(line => { const s = offset; offset += line.length + 1; return s; });
-    lines.forEach((line, index) => {
-      if (!/\.innerHTML\s*=/.test(line)) return;
-      const eq = starts[index] + line.indexOf('=', line.indexOf('innerHTML'));
-      sites.push({ file: path.relative(ROOT, file).split(path.sep).join('/'), line: index + 1, src, eq });
-    });
+    const rel = path.relative(ROOT, file).split(path.sep).join('/');
+    const reflective = reflectiveWrites(src);
+    if (reflective.length) {
+      const line = src.slice(0, reflective[0]).split('\n').length;
+      throw new Error(`${rel}:${line} writes innerHTML through a reflective call; classify it by hand before the scanner can read it`);
+    }
+    for (const { index, eq } of sinkMatches(src)) {
+      const line = src.slice(0, index).split('\n').length;
+      sites.push({ file: rel, line, src, eq });
+    }
   }
   return sites;
 }

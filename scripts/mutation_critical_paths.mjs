@@ -43,6 +43,12 @@ const TELEMETRY_ENTRY = 'tests/telemetry-entrypoint.test.js';
 const FILE_ACTIONS = 'tests/file-actions.test.mjs';
 // The re-practice contract: the word is asked again in the exercise it was missed in.
 const REVIEW_EXERCISE = 'tests/session-review-exercise.test.mjs';
+// Import/export (learner backup) and the answer-key identity suites (TD-01, PR #121 P2-08).
+const LEARNER_STORES = 'tests/learner-stores.test.mjs';
+const BACKUP_PREVIEW = 'tests/backup-preview.test.mjs';
+const ARCHIVE_INTERN = 'tests/exam-archive-interning.test.mjs';
+const MOCK_PERSIST = 'tests/exam-mock-persistence.test.mjs';
+const IMPORT_EXPORT_INVARIANTS = 'tests/import-export-answer-key-invariants.test.mjs';
 
 // `from` must occur exactly once in the target file. `killers` lists the test
 // files that must fail for the mutant to count as killed.
@@ -155,7 +161,49 @@ export const MUTANTS = [
     attacks: 'the planned exercise is dropped, so the word falls back to the classic rotation',
     from: '    item.exercise = type;\n    item.exercisePlanned = true;',
     to: '    item.exercisePlanned = true;',
-    killers: [REVIEW_EXERCISE] }
+    killers: [REVIEW_EXERCISE] },
+  // ---- Import/export: validate-before-write, backup bounds and the history cap (learner-data.js) (TD-01)
+  // The learner backup is the only path that replaces stored progress wholesale, so each refusal it makes
+  // is pinned by a mutant: removing one must make a named suite fail.
+  { id: 'M51', area: 'import-export', file: 'index.html', source: 'src/app/storage/learner-data.js',
+    attacks: 'backup import size cap removed (an oversize file is parsed and validated without a bound)',
+    from: 'if (new TextEncoder().encode(JSON.stringify(payload)).length > PROGRESS_BACKUP_MAX_BYTES) {',
+    to: 'if (false) {',
+    killers: [IMPORT_EXPORT_INVARIANTS, FILE_ACTIONS, BACKUP_PREVIEW, LEARNER_STORES] },
+  { id: 'M52', area: 'import-export', file: 'index.html', source: 'src/app/storage/learner-data.js',
+    attacks: 'backup version gate dropped (a file from another app or version is accepted)',
+    from: "payload.app !== 'chuyen-anh-flashcard' || payload.version !== 1)",
+    to: "payload.app !== 'chuyen-anh-flashcard')",
+    killers: [IMPORT_EXPORT_INVARIANTS, FILE_ACTIONS, BACKUP_PREVIEW, LEARNER_STORES] },
+  { id: 'M53', area: 'import-export', file: 'index.html', source: 'src/app/storage/learner-data.js',
+    attacks: 'non-string favourite id accepted instead of refusing the whole file',
+    from: "payload.favorites.some(id => typeof id !== 'string')) throw",
+    to: 'false) throw',
+    killers: [IMPORT_EXPORT_INVARIANTS, FILE_ACTIONS, LEARNER_STORES] },
+  { id: 'M54', area: 'import-export', file: 'index.html', source: 'src/app/storage/learner-data.js',
+    attacks: 'malformed history entry is kept as null instead of refusing the file',
+    from: 'if (history.some(item => !item)) throw',
+    to: 'if (false) throw',
+    killers: [IMPORT_EXPORT_INVARIANTS, FILE_ACTIONS, LEARNER_STORES] },
+  { id: 'M55', area: 'import-export', file: 'index.html', source: 'src/app/storage/learner-data.js',
+    attacks: 'imported history is no longer trimmed to HISTORY_LIMIT',
+    from: 'history: history.slice(-HISTORY_LIMIT),',
+    to: 'history: history,',
+    killers: [IMPORT_EXPORT_INVARIANTS, LEARNER_STORES, BACKUP_PREVIEW] },
+
+  // ---- Answer-key integrity: archive asset hashes and the paper-key identity (TD-01)
+  // A paper's identity is `${examId}@${contentSha256}`; an archive asset must carry a 64-hex SHA-256.
+  // Either check is what stops an answer key from being bound to material it was not built from.
+  { id: 'M56', area: 'answer-key', file: 'index.html', source: 'src/app/exam/archive.js',
+    attacks: 'archive asset with a missing or malformed SHA-256 is accepted',
+    from: "|| typeof asset.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(asset.sha256))) {",
+    to: "|| typeof asset.sha256 !== 'string')) {",
+    killers: [IMPORT_EXPORT_INVARIANTS, ARCHIVE_INTERN, 'tests/exam-filters.test.mjs', 'tests/static-app.test.js'] },
+  { id: 'M57', area: 'answer-key', file: 'index.html', source: 'src/app/exam/rubric-grading.js',
+    attacks: 'paper key drops the content hash, so two different papers share one key',
+    from: 'return `${examId}@${contentSha256}`; }',
+    to: 'return `${examId}`; }',
+    killers: [IMPORT_EXPORT_INVARIANTS, 'tests/exam-scoring.test.js', MOCK_PERSIST] },
 ];
 
 // Baseline: the unmutated copy must pass every killer set, or the harness is
@@ -203,11 +251,23 @@ export function classifyKillerRun({ file, status, stdout = '', stderr = '' }) {
   return { verdict: 'inconclusive', reason: notOk.length ? 'load-failure' : 'no-test-results' };
 }
 
-export function runKillers(root, killers, runner = spawnSync) {
+export const KILLER_TIMEOUT_SECONDS = 600;
+
+// Runs one killer suite under GNU timeout, which signals the whole process group on expiry and
+// escalates to SIGKILL after `killAfter` seconds. spawnSync's own timeout signals only the direct
+// child: a worker that a mutant sends into an infinite loop survives it and keeps the stdout pipe
+// open, so spawnSync never returns. That hung CI on mutant M57 (exam-scoring killer) until the job
+// was cancelled at its limit. A timed-out run exits 124 with no test results, so it classifies as
+// inconclusive and never as a kill.
+export function runKillerProcess(cmd, args, options, seconds = KILLER_TIMEOUT_SECONDS, killAfter = 15) {
+  return spawnSync('timeout', [`--kill-after=${killAfter}`, String(seconds), cmd, ...args], options);
+}
+
+export function runKillers(root, killers, runner = runKillerProcess) {
   const failing = [];
   const loadFailures = [];
   for (const file of killers) {
-    const result = runner(process.execPath, ['--test', file], { cwd: root, encoding: 'utf8', timeout: 600000, env: { ...process.env, NODE_PATH: process.env.NODE_PATH || '' } });
+    const result = runner(process.execPath, ['--test', file], { cwd: root, encoding: 'utf8', timeout: (KILLER_TIMEOUT_SECONDS + 30) * 1000, env: { ...process.env, NODE_PATH: process.env.NODE_PATH || '' } });
     const verdict = classifyKillerRun({ file, status: result.status, stdout: result.stdout, stderr: result.stderr });
     if (verdict.verdict === 'killed') failing.push(file);
     else if (verdict.verdict === 'inconclusive') loadFailures.push(file);

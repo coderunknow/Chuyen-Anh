@@ -24,7 +24,15 @@ export function miniStat(value, label) { return `<div class="mini-stat"><strong>
 export function renderShellView({ root, view, prefs, streak, presentation, stats: currentStats, deckSize, renderView, handlers }) {
   const examView = view.startsWith('exam');
     function navButton(id, iconName, label, count = null) {
-      const activeView = view.startsWith('exam') ? 'exams' : view === 'phrase-practice' ? 'phrases' : view;
+      // Word detail is a screen inside Tra cứu, not a nav destination of its own: the learner
+      // arrived from the list and returns to it, so the entry they pressed stays current.
+      // Statistics and progress are screens inside Tổng quan, word detail is inside Tra cứu,
+      // and listening is inside Cụm from: none of them is a nav destination, so the entry the
+      // learner came from stays current instead of leaving no highlight at all.
+      const activeView = view.startsWith('exam') ? 'exams'
+        : (view === 'phrase-practice' || view === 'listening') ? 'phrases'
+          : view === 'word-detail' ? 'search'
+            : (view === 'stats' || view === 'progress') ? 'dashboard' : view;
       const active = activeView === id;
       return `<button class="nav-button ${active ? 'active' : ''}" data-view="${id}" ${active ? 'aria-current="page"' : ''}><span class="nav-icon">${iconMarkup(iconName)}</span><span>${label}</span>${count === null ? '' : `<span class="nav-count">${count}</span>`}</button>`;
     }
@@ -52,7 +60,7 @@ export function renderShellView({ root, view, prefs, streak, presentation, stats
         </aside>
         <main class="content" id="content" tabindex="-1"></main>
         <aside class="support-sidebar" aria-label="${examView ? 'Thông tin kho đề' : 'Tiến độ và phím tắt'}">
-          ${examView ? `<section class="panel"><h2 class="panel-heading">Phạm vi kho đề</h2><div class="panel-body data-info"><p><b>106 bản chép</b> · 2022–2026</p><p>Nguồn đăng lại; 22 bản HTML/OCR cần soát, vẫn mở luyện tập có chấm với khóa đáp án độ tin cậy thấp. Các mục trích xuất khác chưa được xác minh từng câu.</p><p>Luyện tập không bấm giờ; chấm tạm theo đáp án bản chép có cảnh báo, không hiển thị đáp án trước khi nộp.</p></div></section>` : `<section class="panel"><h2 class="panel-heading">Tiến độ</h2><div class="panel-body"><div class="mini-stats">
+          ${examView ? `<section class="panel"><h2 class="panel-heading">Phạm vi kho đề</h2><div class="panel-body data-info"><p><b>106 bản chép</b> · 2022–2026</p><p>Nguồn đăng lại; 22 bản HTML/OCR cần soát, vẫn mở luyện tập có chấm với khóa đáp án độ tin cậy thấp. Các mục trích xuất khác chưa được xác minh từng câu.</p><p>Luyện tập có đồng hồ dẫn xuất (60 giây mỗi câu chấm được, không phải thời lượng chính thức); chấm tạm theo đáp án bản chép có cảnh báo, không hiển thị đáp án trước khi nộp.</p></div></section>` : `<section class="panel"><h2 class="panel-heading">Tiến độ</h2><div class="panel-body"><div class="mini-stats">
             ${miniStat(currentStats.total, 'Tổng')}${miniStat(currentStats.mastered, 'Thành thạo')}${miniStat(currentStats.weak, 'Từ yếu')}${miniStat(`${currentStats.accuracy}%`, 'Chính xác')}
           </div></div></section>
           <section class="panel"><h2 class="panel-heading">Phím tắt</h2><div class="panel-body shortcuts">

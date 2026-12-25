@@ -97,7 +97,10 @@ def parse_module(path: Path) -> dict:
         if match:
             names = [name.strip() for name in match.group(1).split(",") if name.strip()]
             reexports.append((names, match.group(2), number))
-            imports.append((names, match.group(2), number))
+            # A re-export is NOT an import binding: `export {x} from` makes x visible to importers
+            # of this module but creates no local binding. It is recorded only in `reexports`, so a
+            # use of x inside this module is still an implicit reference. (Recording it as an import
+            # hid a ReferenceError in learner-data.js: its `version` getter read `fingerprint`.)
             # A re-export is this module's public surface: build_app.py forwards it.
             for exported in names:
                 exports.add(exported.split(" as ")[-1].strip())
@@ -111,9 +114,11 @@ def parse_module(path: Path) -> dict:
         match = TOP_DECL_RE.match(line)
         if match:
             declared.setdefault(match.group(1), number)
-    # Re-export lines stay in the scanned code: they name identifiers, and the scan must see them
-    # as imported-with-a-target rather than as implicit cross-module references.
-    code = strip_comments_and_strings("\n".join(l for l in lines if not l.startswith("import ")))
+    # Import and re-export statements are not uses: their names are bound by the statement itself
+    # (imports) or belong to the target module (re-exports), so both are removed before the scan.
+    # A re-export names x for importers; it does not bind x here.
+    code = strip_comments_and_strings("\n".join(
+        l for l in lines if not l.startswith("import ") and not EXPORT_FROM_RE.match(l)))
     return {"path": path, "imports": imports, "exports": exports, "declared": declared, "code": code,
             "reexports": reexports, "starExports": star_exports}
 
@@ -232,15 +237,39 @@ def main() -> int:
                 imported_here.add(imported)
                 if imported not in modules[target_name]["exports"]:
                     findings.append(f"{name}:{number}: '{imported}' is not exported by {target_name}")
+        # 2b. re-exports resolve to an existing module that exports the name (same checks as imports).
+        for names, spec, number in module["reexports"]:
+            target = (module["path"].parent / spec).resolve()
+            try:
+                target_name = str(target.relative_to(APP)).replace("\\", "/")
+            except ValueError:
+                findings.append(f"{name}:{number}: re-export leaves src/app: {spec}")
+                continue
+            if target_name not in modules:
+                findings.append(f"{name}:{number}: re-export target is not in the manifest: {target_name}")
+                continue
+            for exported in names:
+                source_name = exported.split(" as ")[0].strip()
+                if source_name not in modules[target_name]["exports"]:
+                    findings.append(f"{name}:{number}: '{source_name}' is not exported by {target_name}")
         # 4. implicit references: a name owned by another module must be imported here.
-        # A re-export makes the name available in this module's scope too (`export {x} from`).
-        for reexported_names, _spec, _number in module["reexports"]:
-            for reexported in reexported_names:
-                imported_here.add(reexported.split(" as ")[0].strip())
+        # A re-export (`export {x} from`) makes x visible to importers of THIS module but creates no
+        # local binding, so it does not satisfy a use of x inside this module. Treating it as one
+        # hid a ReferenceError in learner-data.js (its `version` getter read `fingerprint`).
         local = set(module["declared"])
+        # Names this module only re-exports are owned by their target: a use here must still import them.
+        reexport_owner: dict[str, str] = {}
+        for reexported_names, spec, _number in module["reexports"]:
+            for reexported in reexported_names:
+                exported = reexported.split(" as ")[-1].strip()
+                reexport_owner[exported] = spec
         for match in IDENT_RE.finditer(module["code"]):
             ident = match.group(1)
             if ident in local or ident in imported_here:
+                continue
+            if ident in reexport_owner:
+                line_no = module["code"].count("\n", 0, match.start()) + 1
+                findings.append(f"{name}:{line_no}: uses '{ident}' which is only re-exported from {reexport_owner[ident]}; a re-export creates no local binding, so it must be imported")
                 continue
             # `key: value` inside an object literal names a property, not a binding.
             # A ternary branch also has `name :`, so only treat it as a key when the

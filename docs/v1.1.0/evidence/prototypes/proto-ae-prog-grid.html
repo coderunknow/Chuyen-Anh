@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype AE: progress as a calendar heat grid</title><link rel="stylesheet" href="common.css">
+<style>
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:12px;max-width:340px}
+.cell{aspect-ratio:1;min-height:36px;border:1px solid #d6dbe6;border-radius:5px;background:#fff;font:inherit;font-size:.7rem;cursor:pointer;color:#4a5468}
+.cell[data-level="1"]{background:#dbe6f5}
+.cell[data-level="2"]{background:#a9c4ea}
+.cell[data-level="3"]{background:#5f8fd0;color:#fff}
+.cell[aria-pressed="true"]{outline:3px solid #1f3b63;outline-offset:1px}
+.legend{display:flex;gap:8px;align-items:center;font-size:.74rem;color:#4a5468;margin-top:8px}
+.milestones{display:grid;gap:8px;margin-top:14px}
+.ms{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:10px 12px;border:1px solid #d6dbe6;border-radius:8px;background:#fff;font:inherit;text-align:left;cursor:pointer}
+</style></head>
+<body><header><h1>Chuyên Anh — Progress (prototype AE, calendar grid)</h1></header>
+<main>
+<section class="card" id="main" aria-labelledby="h">
+<h2 id="h" style="font-size:1.1rem">Progress</h2>
+<p>Six weeks as a grid. The history is compact, so a single day carries almost no detail on its own.</p>
+<div class="grid" id="entries" role="group" aria-label="Study days, six weeks"></div>
+<p class="legend"><span>less</span><span class="cell" data-level="1" aria-hidden="true" style="pointer-events:none"></span><span class="cell" data-level="2" aria-hidden="true" style="pointer-events:none"></span><span class="cell" data-level="3" aria-hidden="true" style="pointer-events:none"></span><span>more</span></p>
+<div class="milestones" id="milestones">
+<p style="margin:0;font-weight:700">Next milestones</p>
+<button type="button" class="ms" id="milestone"><span>1,200 experience</span><span>1,080 / 1,200</span></button>
+<button type="button" class="ms"><span>10-day streak</span><span>6 / 10</span></button>
+</div>
+<p class="status" id="status" role="status"></p>
+</section>
+</main>
+<script>
+const levels = [0,1,2,3,2,1,0, 1,2,3,3,2,1,0, 2,3,3,2,1,0,0, 1,2,2,3,3,2,1, 0,1,2,3,3,3,2, 1,2,3,3,2,1,0];
+const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const grid = document.getElementById('entries');
+levels.forEach((lv, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'cell';
+  b.dataset.level = String(lv);
+  b.dataset.day = i === 30 ? 'yesterday' : 'day-' + i;
+  b.setAttribute('aria-pressed', 'false');
+  b.setAttribute('aria-label', days[i % 7] + ' week ' + (Math.floor(i / 7) + 1) + ', ' + (lv ? lv + ' sessions' : 'no sessions'));
+  b.textContent = String((i % 28) + 1);
+  grid.appendChild(b);
+});
+grid.addEventListener('click', e => {
+  const b = e.target.closest('.cell'); if (!b) return;
+  grid.querySelectorAll('.cell').forEach(c => c.setAttribute('aria-pressed', String(c === b)));
+  document.body.dataset.entry = b.dataset.day;
+  document.getElementById('status').textContent = b.getAttribute('aria-label') + ' opened';
+});
+document.getElementById('milestone').addEventListener('click', () => {
+  document.body.dataset.milestone = 'true';
+  document.getElementById('status').textContent = 'Milestone opened';
+});
+document.body.dataset.opened = 'true';
+</script></body></html>

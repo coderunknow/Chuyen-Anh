@@ -21,6 +21,7 @@ import { cefrBadgeHtml, entryCefrBadgesHtml, entryMatchesCefr, entrySenses } fro
 import { createSearchIndex, searchVocabulary, updateSearchFavorite } from '../domain/search.js';
 import { meaningConcealed } from '../domain/study-plan.js';
 import { formatCount, translateUiText } from '../i18n/english-ui.js';
+import { iconMarkup } from '../ui/icons.js';
 
 export function createSearchView({ live, data, actions }) {
   // Building the searchable text (NFD normalisation across meaning, notes, tags
@@ -69,6 +70,15 @@ export function createSearchView({ live, data, actions }) {
       // highlight helper
       const q = field.value.trim();
       const hi = (text) => highlightMatch(text, q);
+      // The tolerant pass only runs when the exact pass found nothing, so its rows are near-misses rather
+      // than answers. Saying so is the difference between a dictionary that helps and a dictionary that
+      // quietly guesses: the learner can see the word they meant was not there and fix the spelling.
+      // The query itself is escaped because it is whatever was typed.
+      // No query echo: the sentence is fixed, so nothing the learner typed reaches the markup, and a
+      // translated fragment stitched around user text would be unreadable in the other language anyway.
+      const tolerantNote = matches.length && matches.every(item => item.fuzzy)
+        ? `<p class="config-hint" id="search-fuzzy-note">${translateUiText('Không có kết quả chính xác — đây là những từ gần giống.', live.language)}</p>`
+        : '';
       // The scope note is its own element: it then translates on its own, and the
       // count/pattern line never has to carry a second, unrelated sentence.
       // The separator is its own aria-hidden element: the count node and the scope node
@@ -79,6 +89,9 @@ export function createSearchView({ live, data, actions }) {
       // speech, state and favourite, which is what a lookup without the gloss is
       // still good for.
       const showGloss = !meaningConcealed(live.presentation);
+      // The tolerant notice is a separate element rather than a suffix on the count line: the count
+      // paragraph is a live region, and appending a sentence to it would re-announce the total on every
+      // keystroke.
       // Each sense of a multi-sense headword is shown with its own CEFR badge;
       // a single-sense row keeps the plain gloss plus its badge.
       const glossCell = item => {
@@ -89,15 +102,32 @@ export function createSearchView({ live, data, actions }) {
         }
         return `<span class="vocab-meaning" title="${escapeHtml(item.entry.meaning)}">${hi(item.entry.meaning)}</span>`;
       };
-      results.innerHTML = matches.length ? `<p class="results-meta" role="status" aria-live="polite">${formatCount(matches.length)} kết quả · trang ${page}/${pages}${scopeNote}</p><div class="vocab-list${showGloss ? '' : ' vocab-list--no-gloss'}">${visible.map(item => `<div class="vocab-row${item.archived ? ' vocab-row--archived' : ''}"><span class="vocab-word">${hi(item.entry.word)}</span><span class="card-cefr">${entryCefrBadgesHtml(item.entry)}</span><span class="vocab-pos">${escapeHtml(item.entry.pos)}</span>${glossCell(item)}${item.archived ? `<span class="state-pill state-archived" title="Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.">Lưu trữ</span>` : `<span class="state-pill state-${escapeHtml(item.state)}">${escapeHtml(stateLabel(item.state))}</span><button class="fav ${item.favorite ? 'active' : ''}" data-fav="${escapeHtml(item.entry.id)}" aria-label="${escapeHtml(translateUiText(item.favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language))}: ${escapeHtml(item.entry.word)}" aria-pressed="${item.favorite ? 'true' : 'false'}">${item.favorite ? '★' : '☆'}</button>`}</div>`).join('')}</div>${pages > 1 ? `<div class="pagination" role="group" aria-label="Trang kết quả">${Array.from({ length: pages }, (_, i) => `<button class="btn small ${i + 1 === page ? 'primary' : ''}" data-page="${i + 1}" aria-label="Trang ${i + 1}" ${i + 1 === page ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')}</div>` : ''}` : '<div class="empty" role="status"><strong>Không tìm thấy</strong>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</div>';
-      results.querySelectorAll('[data-fav]').forEach(button => button.addEventListener('click', () => {
-        const id = button.dataset.fav;
+      results.innerHTML = matches.length ? `<p class="results-meta" role="status" aria-live="polite">${formatCount(matches.length)} kết quả · trang ${page}/${pages}${scopeNote}</p>${tolerantNote}<div class="vocab-list${showGloss ? '' : ' vocab-list--no-gloss'}">${visible.map(item => `<div class="vocab-row${item.archived ? ' vocab-row--archived' : ''}"><span class="vocab-word"><button type="button" class="vocab-open" data-open-word="${escapeHtml(item.entry.id)}">${hi(item.entry.word)}</button>${live.prefs?.speech ? `<button type="button" class="btn small speak-btn" data-speak="word" data-speak-text="${escapeHtml(item.entry.word)}" aria-label="${escapeHtml(live.language === 'en' ? `Hear: ${item.entry.word}` : `Nghe phát âm: ${item.entry.word}`)}">${iconMarkup('speaker', 'icon')}</button>` : ''}</span><span class="card-cefr">${entryCefrBadgesHtml(item.entry)}</span><span class="vocab-pos">${escapeHtml(item.entry.pos)}</span>${glossCell(item)}${item.archived ? `<span class="state-pill state-archived" title="Mục này nằm ngoài bộ từ trọng tâm nên không vào phiên học; nghĩa và tiến độ cũ vẫn được giữ.">Lưu trữ</span>` : `<span class="state-pill state-${escapeHtml(item.state)}">${escapeHtml(stateLabel(item.state))}</span><button class="fav ${item.favorite ? 'active' : ''}" data-fav="${escapeHtml(item.entry.id)}" aria-pressed="${item.favorite ? 'true' : 'false'}"><span aria-hidden="true">${item.favorite ? '★' : '☆'}</span><span class="visually-hidden">${escapeHtml(`${translateUiText(item.favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích', live.language)}: ${item.entry.word}`)}</span></button>`}</div>`).join('')}</div>${pages > 1 ? `<div class="pagination" role="group" aria-label="Trang kết quả">${Array.from({ length: pages }, (_, i) => `<button class="btn small ${i + 1 === page ? 'primary' : ''}" data-page="${i + 1}" aria-label="Trang ${i + 1}" ${i + 1 === page ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')}</div>` : ''}` : '<div class="empty" role="status"><strong>Không tìm thấy</strong>Thử từ khóa khác hoặc bỏ bớt bộ lọc.</div>';
+      // Same rule as the study card: the button says the word the row already shows. Guarded
+      // by the switch so a learner who never turned pronunciation on pays nothing per draw.
+      if (live.prefs?.speech) actions.bindSpeech?.(results, button => ({ word: button.dataset.speakText }));
+      // Flow 7: the headword opens the record behind it. The button lives inside the existing
+      // `.vocab-word` cell rather than adding a column, so the row keeps the layout — and the
+      // mobile grid — it had, and the control is a real <button>: reachable by Tab, operable
+      // by Enter, and named by the word it opens.
+    };
+    // One delegated listener on the stable #results container, instead of three selector scans and new
+    // listeners on every keystroke's redraw (review thread 20). Clicks resolve to the nearest control.
+    results.addEventListener('click', event => {
+      const target = event.target;
+      const fav = target.closest?.('[data-fav]');
+      if (fav && results.contains(fav)) {
+        const id = fav.dataset.fav;
         actions.toggleFavorite(id, false); // No shell rerender: the search state must survive.
         updateSearchFavorite(index, id, live.favorites.has(id)); // Keep the cached index truthful.
         draw();
-      }));
-      results.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => { page = Number(button.dataset.page); draw(); }));
-    };
+        return;
+      }
+      const open = target.closest?.('[data-open-word]');
+      if (open && results.contains(open)) { actions.openWord(open.dataset.openWord); return; }
+      const pageButton = target.closest?.('[data-page]');
+      if (pageButton && results.contains(pageButton)) { page = Number(pageButton.dataset.page); draw(); }
+    });
     [field, state, pos, sort].forEach(element => element.addEventListener('input', () => { page = 1; draw(); }));
     [state, pos, sort].forEach(element => element.addEventListener('change', () => { page = 1; draw(); }));
     container.querySelector('#cefr-narrow')?.addEventListener('change', event => {

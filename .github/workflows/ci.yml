@@ -18,9 +18,25 @@ on:
       - "scripts/evidence_manifest.py"
       - "docs/evidence/**"
       - "scripts/sec01_interpolations.mjs"
+      # The classifier the interpolations scanner leans on: it decides what counts as a trusted
+      # interpolation, so a change to it must re-run the same gates as the scanner itself.
+      - "scripts/sec01_invariants.mjs"
+      # C2's authoring and audit scripts read WordNet and write data/vocabulary.json, and the
+      # notice they depend on travels with the shipped definitions; a change to any of them must
+      # re-run the payload, provenance and build checks rather than waiting for a data commit.
+      - "scripts/author_wordnet_definitions.py"
+      - "scripts/audit_gloss_phrase.py"
+      - "docs/v1.1.0/WORDNET_NOTICE.md"
       - "tests/evidence_manifest_controls.py"
       - "scripts/validate_module_graph.py"
       - "scripts/check_app_modules.mjs"
+      # Release identity: the app declares its channel versions, and these two scripts are what keep
+      # the declaration honest (offline consistency and the GitHub comparison). A change to either, or
+      # to the deploy/hold gates they share code with, must re-run the checks that read them.
+      - "scripts/validate_release_channels.py"
+      - "scripts/app_release_gate.py"
+      - "scripts/deploy_gate.py"
+      - "scripts/stage_pages_site.py"
       - "scripts/graph_checks/**"
       # The mutation runner is the harness the M-series evidence and the skip/stale checks depend
       # on: changing it without re-running the checks would leave the evidence describing a
@@ -133,6 +149,15 @@ on:
       - ".github/workflows/exam-validation.yml"
       - ".github/workflows/pages-smoke.yml"
       - ".github/workflows/telemetry-smoke.yml"
+      # The evidence re-measurement job is the only thing that keeps the bound
+      # artifacts honest after an `index.html` change, and `evidence_manifest.py
+      # --check` runs in this workflow's own job: an edit here changes what the
+      # green check means, so it must run it. (It was unlisted when the workflow
+      # was added, and the coverage test failed on `main` for exactly that.)
+      - ".github/workflows/remeasure-evidence.yml"
+      # The D0 Windows prototype (P4-01 / P4-03): non-distributable, publishes nothing. It is listed so the
+      # coverage gate knows it exists; it runs on its own triggers (a branch push touching desktop/, or dispatch).
+      - ".github/workflows/d0-windows-prototype.yml"
       - "DEPLOY_HOLD"
   push:
     branches: [main]
@@ -141,6 +166,13 @@ on:
     # stale. YAML anchors must name their target to work - the anchor was
     # declared and then re-typed, which is not an alias.
     paths: *ci-paths
+  # A run on a named ref, started through the API. `remeasure-evidence.yml` uses
+  # this after it commits: a commit made with the repository GITHUB_TOKEN does not
+  # start a `push` or `pull_request` workflow (GitHub's recursive-workflow guard),
+  # so a green re-bind used to leave the new head with no check at all. A
+  # `workflow_dispatch` is the documented exception to that guard, so the run this
+  # starts does happen, at the head that was just pushed.
+  workflow_dispatch:
 concurrency:
   group: static-checks-${{ github.ref }}
   cancel-in-progress: true
@@ -151,7 +183,11 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 60, not 20: the mutation matrix grew to 41 mutants (PR #121 TD-01). Before the killer bound was added,
+    # mutant M57 looped inside a killer and the run hung to the limit (runs 51695091712, 51697859342 and
+    # 51700825134 were cancelled). With runKillerProcess the full matrix measured 349 s locally (41/41).
+    # The limit keeps headroom for slower hosted runners.
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -177,20 +213,74 @@ jobs:
           python scripts/validate_phrases.py
           python scripts/embed_phrases.py --check
           node scripts/exams/build_answer_keys.mjs --check
+          # C6: the catalogue's skill / question-type axes are computed here and bound to the
+          # transcriptions by contentSha256; embed_archive --check then fails if index.html was
+          # built without them. Without this line a stale index would ship silently mis-filing
+          # every paper under the wrong filter axis.
+          node scripts/exams/build_content_index.mjs --check
           node scripts/exams/verify_curated_keys.mjs
           node scripts/exams/audit_rendering.mjs --check
           node scripts/exams/classify_anomalies.mjs --check
           python scripts/exams/embed_archive.py --check
+          # Not redundant with the line above: embed_archive --check re-serialises from the markdown
+          # archive and compares bytes, so it proves the block is in sync with the TRANSCRIPTIONS. The block's
+          # answerKey entries come from a different artefact (data/exam-answer-keys.json), and a reference
+          # re-pointed at another in-range slot is a legal reference that decodes to the wrong prose -- which
+          # is what grading reads. This compares expanded values against that source instead. (CodeRabbit,
+          # PR #120; the damage is reproduced in tests/exam-archive-interning.test.mjs.)
+          node --input-type=module -e "
+            import { readFile } from 'node:fs/promises';
+            const { auditExamData } = await import('./scripts/independent_exam_audit.mjs');
+            const html = await readFile('index.html', 'utf8');
+            const { examBlockText, parseExamBlock, verifyInternedRoundTrip } = await import('./scripts/exams/exam_block.mjs');
+            const appSource = html.match(/<script type=\"module\" id=\"app-script\">([\\s\\S]*?)<\\/script>/)[1];
+            const app = await import('data:text/javascript;base64,' + Buffer.from(appSource).toString('base64'));
+            const curated = JSON.parse(await readFile('data/exam-curated-keys.json', 'utf8'));
+            const source = JSON.parse(await readFile('data/exam-answer-keys.json', 'utf8'));
+            const report = auditExamData({
+              examData: parseExamBlock(html), curated: curated.entries,
+              parseExamQuestions: app.parseExamQuestions, extractExamAnswerKeys: app.extractExamAnswerKeys
+            });
+            const roundTrip = verifyInternedRoundTrip({ envelope: JSON.parse(examBlockText(html)), sourceRecords: source.records });
+            if (!report.verdictOk || !roundTrip.ok) {
+              console.error('exam audit failed: verdictOk=' + report.verdictOk + ' roundTripOk=' + roundTrip.ok);
+              console.error(JSON.stringify(roundTrip.mismatches.slice(0, 3)));
+              process.exit(1);
+            }
+            console.log('exam audit ok: papers=' + report.papers + ' curatedHashChecked=' + report.curatedHashChecked
+              + ' internedEntriesVerified=' + roundTrip.entries + ' mismatches=' + roundTrip.mismatchTotal);
+          "
           python scripts/audit_vocabulary_quality.py --check
           python scripts/vocabulary_cefr_review.py --check
           python scripts/vocabulary_evidence_review.py --check
           python scripts/rc4_vocabulary_audit.py --check
           python scripts/audit_exam_provenance.py --check
           python scripts/build_app.py --check
-          python3 scripts/evidence_manifest.py --check
-          python3 tests/evidence_manifest_controls.py
           node scripts/check_app_modules.mjs
           python3 scripts/graph_checks/module_graph_negative_controls.py
+
+      # The manifest check gets its own step, and stays blocking. A `run:` block aborts on its
+      # first failing command, so while it shared a block with 26 other checks its failure hid every
+      # command written below it: on the 2026-12-15 runs the job reported "Check vocabulary sources
+      # and embedded HTML" as the culprit and `check_app_modules` plus the module-graph negative
+      # controls never executed on the runner at all. Evidence that is stale because the build moved
+      # must still stop a merge, which is why this is a step and not a warning.
+
+      # The app *declares* its release channels instead of asking a server, because it is one offline
+      # HTML file. A declared version that drifts from the published one is invisible locally, so CI
+      # is the place that can see it: --check is the offline self-consistency, --against-github is
+      # the only step here that consults GitHub, and both fail closed.
+      - name: Verify the declared release channels
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          # `--against-github` asks GitHub which stable releases exist. The token is exported
+          # explicitly (the same way the deploy gates do it) because a `gh` query that cannot
+          # authenticate is otherwise indistinguishable from a repository that has no published
+          # stable release, and the check must not fail closed for the wrong reason.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/validate_release_channels.py --check
+          python3 scripts/validate_release_channels.py --against-github
 
       - name: Run Python unit tests
         # The suite's own dependencies are declared in tests/requirements.txt
@@ -217,7 +307,7 @@ jobs:
       # (exam hash completeness + vocabulary structured pairs) whose regression
       # controls fail when the audited checks are removed.
       - name: Run static app logic, scoring and single-file tests
-        run: node --trace-deprecation --test tests/static-app.test.js tests/exam-view-controller.test.mjs tests/learner-import.test.mjs tests/confetti.test.mjs tests/storage-fault-matrix.test.mjs tests/sec01-static-interpolations.test.mjs tests/critical-path-invariants.test.js tests/sec01-html-escaping.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs tests/app-initial-state.test.mjs tests/learner-stores.test.mjs tests/presentation-controller.test.mjs tests/shell-view.test.mjs tests/study-config-view.test.mjs tests/study-goal.test.mjs tests/study-activity.test.mjs tests/session-controller.test.mjs tests/learn-view.test.mjs tests/dashboard-view.test.mjs tests/search-view.test.mjs tests/phrase-view.test.mjs tests/settings-view.test.mjs tests/file-actions.test.mjs tests/app-composition.test.mjs tests/sec01-stem-leakage.test.mjs tests/storage-multitab-conflict.test.mjs tests/mutation-harness-controls.test.mjs tests/vocabulary_payload.test.mjs tests/page-data-block.test.mjs tests/exam-archive-tiers.test.mjs tests/exam-detail-loading.test.mjs tests/exam-paper-nav-order.test.mjs tests/exam-scored-counts.test.mjs tests/distractor-availability.test.mjs tests/cefr-deck-memo.test.mjs tests/boot-recovery.test.mjs tests/mutation-lock.test.mjs tests/exercise-availability-cache.test.mjs tests/availability-report.test.mjs tests/availability-report-ui.test.mjs tests/plan-equivalence.test.mjs tests/pool-stats.test.mjs tests/typed-text-cache.test.mjs tests/session-results.test.mjs tests/session-review-omission.test.mjs tests/session-review-exercise.test.mjs tests/pwa-offline-notice.test.mjs tests/session-flow-exports.test.mjs tests/composition-root-inputs.test.mjs tests/app-comment-stripping.test.mjs tests/service-worker.test.cjs tests/storage-inventory.test.cjs tests/embedded-data.test.cjs
+        run: node --trace-deprecation --test tests/static-app.test.js tests/c8-link-profiles.test.mjs tests/privacy-retention-wording.test.mjs tests/pr121-status-consistency.test.mjs tests/import-export-answer-key-invariants.test.mjs tests/recall-xp.test.mjs tests/xp-award-persistence.test.mjs tests/exam-mock-persistence.test.mjs tests/exam-view-controller.test.mjs tests/learner-import.test.mjs tests/confetti.test.mjs tests/storage-fault-matrix.test.mjs tests/sec01-static-interpolations.test.mjs tests/sec01-invariants.test.mjs tests/critical-path-invariants.test.js tests/sec01-html-escaping.test.js tests/exam-scoring.test.js tests/exam-anomalies.test.js tests/rc10-cefr.test.js tests/v100-senses.test.js tests/exam-exempt-rubric.test.js tests/core-invariants.test.js tests/exam-persistence.test.js tests/audit-scripts.test.mjs tests/app-initial-state.test.mjs tests/learner-stores.test.mjs tests/presentation-controller.test.mjs tests/shell-view.test.mjs tests/study-config-view.test.mjs tests/study-goal.test.mjs tests/study-activity.test.mjs tests/study-signals.test.mjs tests/pronunciation.test.mjs tests/workflow-annotation.test.mjs tests/css-color-parser.test.mjs tests/release-channels.test.mjs tests/exam-clock.test.mjs tests/exam-profiles.test.mjs tests/mock-composition.test.mjs tests/exam-mock-screen.test.mjs tests/exam-filters.test.mjs tests/motion-budget.test.mjs tests/exam-archive-interning.test.mjs tests/session-controller.test.mjs tests/learn-view.test.mjs tests/dashboard-view.test.mjs tests/search-view.test.mjs tests/phrase-view.test.mjs tests/settings-view.test.mjs tests/exam-profile-consumer.test.mjs tests/insights-view.test.mjs tests/listening-view.test.mjs tests/word-detail-view.test.mjs tests/file-actions.test.mjs tests/app-composition.test.mjs tests/sec01-stem-leakage.test.mjs tests/storage-multitab-conflict.test.mjs tests/mutation-harness-controls.test.mjs tests/vocabulary_payload.test.mjs tests/page-data-block.test.mjs tests/exam-archive-tiers.test.mjs tests/exam-detail-loading.test.mjs tests/exam-paper-nav-order.test.mjs tests/exam-scored-counts.test.mjs tests/distractor-availability.test.mjs tests/cefr-deck-memo.test.mjs tests/boot-recovery.test.mjs tests/mutation-lock.test.mjs tests/exercise-availability-cache.test.mjs tests/availability-report.test.mjs tests/availability-report-ui.test.mjs tests/plan-equivalence.test.mjs tests/pool-stats.test.mjs tests/typed-text-cache.test.mjs tests/session-results.test.mjs tests/session-review-omission.test.mjs tests/session-review-exercise.test.mjs tests/pwa-offline-notice.test.mjs tests/session-flow-exports.test.mjs tests/composition-root-inputs.test.mjs tests/app-comment-stripping.test.mjs tests/service-worker.test.cjs tests/storage-inventory.test.cjs tests/embedded-data.test.cjs tests/backup-preview.test.mjs tests/search-recall.test.mjs tests/harness-report-fidelity.test.mjs tests/evidence-prose-consistency.test.mjs tests/sync-conflict-prototype.test.mjs tests/e0-evidence-protocol.test.mjs tests/sec01-adversarial-sinks.test.mjs tests/t08-ui-fixes.test.mjs tests/t06-scorable-population.test.mjs tests/t07-clock-copy.test.mjs tests/prefs-schema.test.mjs tests/perf-p3-equivalence.test.mjs tests/day-index.test.mjs tests/signals-cache.test.mjs tests/signals-validity.test.mjs tests/learner-data-version.test.mjs tests/sha256.test.mjs tests/perf-ab-stats.test.mjs
 
       # The readiness check runs the archive conversion suite with this same interpreter
       # (`sys.executable`), so the exam pipeline's dependencies must be installed into it.
@@ -253,7 +343,7 @@ jobs:
           npm install --no-save --prefix "$RUNNER_TEMP/scanner-yaml" yaml@2.9.1
           export NODE_PATH="$RUNNER_TEMP/scanner-yaml/node_modules"
           node scripts/shard_browser_suite.mjs --check
-          node --test tests/shard-browser-suite.test.mjs tests/fresh-world-failure.test.cjs tests/workflow-injection-scan.test.mjs tests/def04-install-log.test.mjs tests/heap-snapshot-diff.test.mjs tests/perf-ab-node-parse.test.mjs tests/perf-ab-page-boot.test.mjs tests/perf-ab-render-latency.test.mjs tests/perf-ab-stats.test.mjs tests/i18n-translation-cache.test.mjs
+          node --test tests/shard-browser-suite.test.mjs tests/fresh-world-failure.test.cjs tests/workflow-injection-scan.test.mjs tests/def04-install-log.test.mjs tests/ci-install-retry.test.mjs tests/soak-window-guard.test.mjs tests/heap-snapshot-diff.test.mjs tests/perf-ab-node-parse.test.mjs tests/perf-ab-page-boot.test.mjs tests/perf-ab-render-latency.test.mjs tests/perf-ab-stats.test.mjs tests/i18n-translation-cache.test.mjs
 
       # rc5/rc8: the ingestion endpoint is the only server-side code in the project,
       # so its contract (origins, size limits, stored fields, status codes, fail-closed salt)
@@ -268,6 +358,23 @@ jobs:
   # It runs on chromium only: axe-core's results come from the DOM, not the
   # engine, and the three-engine matrix already executes the functional suites.
   # The positive control inside the gate makes a silent axe failure fail too.
+
+      - name: Check evidence manifest freshness (blocking)
+        run: python3 scripts/evidence_manifest.py --check
+      # Kept out of the vocabulary block on purpose. This file's last case asserts that the committed
+      # manifest matches the repository, which is deliberately red while `DEPLOY_HOLD` awaits the
+      # re-measurement job — so inside a 25-command block it hid the three checks that followed it and
+      # made their coverage look like it had passed. Same rule as the freshness step below: an
+      # intentionally-red check runs in its own step, after the checks that must stay readable.
+      - name: Evidence manifest controls (negative controls + currentness)
+        run: |
+          set -e
+          python3 tests/evidence_manifest_controls.py || {
+            echo "::error::tests/evidence_manifest_controls.py failed. If the case is test_committed_manifest_is_current, that is the known DEPLOY_HOLD staleness awaiting the remeasure job; any other case means an evidence integrity control stopped working."
+            exit 1
+          }
+
+
   accessibility:
     name: accessibility (WCAG 2.2 AA gate)
     runs-on: ubuntu-24.04
@@ -306,9 +413,51 @@ jobs:
           INSTALL_LOG: ${{ runner.temp }}/install-a11y-chromium.log
           INSTALL_ATTEMPTS: 2
           INSTALL_ATTEMPT_SECONDS: 180
+          INSTALL_WAIT_PROBES: 18
+          INSTALL_WAIT_SECONDS: 5
         run: |
           set -o pipefail
           : > "$INSTALL_LOG"
+          # The real cause behind the 2026-12-14 remeasure failures: `--with-deps` shells out to
+          # apt-get, and the runner's own background package updates hold
+          # /var/lib/apt/lists/lock, so the install dies with exit 100 on a busy lock. Waiting it
+          # out beats retrying into the same holder, and a locked apt must not be able to block a
+          # download that does not need the system libraries anyway: GitHub's ubuntu-24.04 image
+          # already carries the ones chromium and firefox need, so the no-deps fallback below is the
+          # answer when apt really is held. Webkit is the exception and refuses that fallback
+          # (docs/phase-a/DEF04_INSTALL_TIMINGS.md, 2026-12-16: libwayland-server.so.0).
+          wait_for_apt() {
+            for _ in $(seq 1 "$INSTALL_WAIT_PROBES"); do
+              # `sudo` is load-bearing, not decoration: an unprivileged `fuser` cannot read another
+              # user's /proc/<pid>/fd, so a root-held lock was invisible, the probe reported "free"
+              # and the wait returned at once — the exact failure the wait exists to prevent.
+              sudo fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
+              echo "apt lock held, waiting" >> "$INSTALL_LOG"
+              sleep "$INSTALL_WAIT_SECONDS"
+            done
+            return 1
+          }
+
+          # Whether a `--with-deps` install can run right now: 0 = yes.
+          #
+          # Two probes, one answer. An earlier attempt WAITS for the lock to clear — the step has
+          # budget for that, and waiting beats retrying into the same holder. The last attempt only
+          # LOOKS: spending what is left of the step on a wait that may never end is the failure this
+          # block exists to avoid. What must not happen is letting the attempt NUMBER decide the
+          # outcome on its own. With `[ "$attempt" -eq "$INSTALL_ATTEMPTS" ] || ! wait_for_apt` the
+          # left side short-circuited, so the webkit refusal below — and the no-deps fallback —
+          # fired while apt was completely free: a transient first-attempt download error was
+          # reported as an apt-lock failure that never happened, and the second attempt, the one
+          # configured to retry, exited instead of running.
+          apt_free() {
+            if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ]; then
+              if sudo fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1; then
+                return 1
+              fi
+              return 0
+            fi
+            wait_for_apt
+          }
           installed=0
           for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
             echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=chromium job=a11y" >> "$INSTALL_LOG"
@@ -319,7 +468,17 @@ jobs:
             # step was killed at 6m13. The log is written to a file and printed after the loop, so
             # nothing is lost without the pipe. Verified locally against a process that ignores TERM:
             # the attempt is cut at INSTALL_ATTEMPT_SECONDS plus the 5-second kill grace.
-            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps chromium >> "$INSTALL_LOG" 2>&1; then
+            # One installer invocation and one redirect to the log: DEF-04's negative controls in
+            # tests/def04-install-log.test.mjs rewrite that single redirect and assert the mutation
+            # is caught, which only holds while there is exactly one of them (a comment quoting the
+            # literal would be rewritten first and the control would pass vacuously). So
+            # --with-deps is a word here, not a second command; an empty $DEPS disappears.
+            DEPS='--with-deps'
+            if ! apt_free; then
+              DEPS=''
+              echo "apt unavailable or locked; installing chromium without system deps" >> "$INSTALL_LOG"
+            fi
+            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install $DEPS chromium >> "$INSTALL_LOG" 2>&1; then
               installed=1
               break
             fi
@@ -374,6 +533,36 @@ jobs:
           export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
           node tests/boot-recovery.test.mjs 2>&1 | tee /tmp/boot-recovery.log
 
+      # Converting between the stable and preview channels needs two served documents on one origin:
+      # the unit suites check the derived paths, only a browser can show the click lands on the other
+      # build and that the landed build names its own channel. It runs here, on chromium, rather than in
+      # the three-engine matrix, because the matrix measured the cost: three loads of a 13.7 MB document
+      # added ~140 s to `browser (firefox shard 5)`, which already uses 417 s of its 540 s budget, and the
+      # job was cancelled at the timeout. The navigation itself is a native anchor click on a relative
+      # href, which the matrix covers for the rest of the app.
+      - name: Run the release-channel switch case
+        run: |
+          set -o pipefail
+          node -e "process.stdout.write(require('playwright-core').chromium.executablePath())" > /tmp/chromium-path
+          export BROWSER_ENGINE=chromium
+          export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
+          node tests/browser-channel-switch.cjs 2>&1 | tee /tmp/channel-switch.log
+
+      # PR #121 P1 regressions (review threads on mock submit, mock listening transcript, listening
+      # reveal, carried XP). Each one fails on the pre-fix build (see docs/v1.1.0/PR121_COMPLETION_PLAN.md
+      # §7.1 item 2), so a green run here is evidence the defect is closed in the shipped page.
+      - name: Run the P1 browser regressions (T-01, T-02, T-04, T-05, T-18)
+        run: |
+          set -o pipefail
+          node -e "process.stdout.write(require('playwright-core').chromium.executablePath())" > /tmp/chromium-path
+          export BROWSER_EXECUTABLE="$(cat /tmp/chromium-path)"
+          # T-18 loads the shipped stable bundle from the v1.0.0 tag; the checkout does not fetch tags.
+          git fetch --no-tags --depth=1 origin +refs/tags/v1.0.0:refs/tags/v1.0.0
+          for suite in tests/browser-t01-mock-submit.cjs tests/browser-t02-mock-listening-transcript.cjs tests/browser-t04-listening-reveal.cjs tests/browser-t05-xp-roundtrip.cjs tests/browser-t18-stable-preview-roundtrip.cjs; do
+            echo "== $suite"
+            node "$suite" 2>&1 | tee -a /tmp/p1-browser.log
+          done
+
   # Run five disjoint learning-suite regions on each engine. The generator's
   # exact-once partition check runs in `checks`; each matrix job regenerates the
   # ignored shards from the checked-in suite. PART unset still runs the original
@@ -412,9 +601,8 @@ jobs:
       # no test ever started. Successful installs on the current code take 15-46 s
       # for Chromium and Firefox and 28-92 s for WebKit (runs 47362778306 and
       # 47342462759). The browser is therefore cached per engine (the 15 shards no
-      # longer each download it), and the install step has its own 5-minute bound,
-      # so a stall fails this step with its log uploaded instead of an unexplained
-      # cancellation. No retry, no continue-on-error, and the job limit is unchanged.
+      # longer each download it). The install step bounds and retries the network-dependent install;
+      # no continue-on-error, and the job limit is unchanged.
       - name: Restore Playwright browser cache (${{ matrix.browser }})
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -430,17 +618,56 @@ jobs:
       # (below the 600-second runtime target), and a step bound at or above it is unreachable: the
       # first version of this retry said 12 and the matrix was killed by the job limit instead, which
       # is exactly the unexplained cancellation this is meant to remove. The installs measured in
-      # docs/phase-a/DEF04_INSTALL_TIMINGS.md take 15-92 s, so two attempts of 135 s leave room for
-      # the shard itself, and a second attempt only happens when the first failed.
+      # docs/phase-a/DEF04_INSTALL_TIMINGS.md take 15-92 s; two bounded attempts plus their bounded
+      # apt waits must still leave the shard itself time to run.
       - name: Install ${{ matrix.browser }} for Playwright
-        timeout-minutes: 6
+        # 8, not 7: the first apt wait is 6 x 5 s, and the retry gets 32 x 5 s because a timed-out
+        # `--with-deps` child can keep installing packages. Together with two 135 s install bounds,
+        # kill grace and the retry pause, the maximum is 475 s, below this step's 8-minute bound
+        # and the browser job's 9-minute bound.
+        timeout-minutes: 8
         env:
           INSTALL_LOG: ${{ runner.temp }}/install-${{ matrix.browser }}.log
           INSTALL_ATTEMPTS: 2
           INSTALL_ATTEMPT_SECONDS: 135
+          INSTALL_WAIT_PROBES: 6
+          INSTALL_RETRY_WAIT_PROBES: 32
+          INSTALL_WAIT_SECONDS: 5
         run: |
           set -o pipefail
           : > "$INSTALL_LOG"
+          # The real cause behind the 2026-12-14 remeasure failures: `--with-deps` shells out to
+          # apt-get, and the runner's own background package updates hold
+          # /var/lib/apt/lists/lock, so the install dies with exit 100 on a busy lock. Waiting it
+          # out beats retrying into the same holder, and a locked apt must not be able to block a
+          # download that does not need the system libraries anyway: GitHub's ubuntu-24.04 image
+          # already carries the ones chromium and firefox need, so the no-deps fallback below is the
+          # answer when apt really is held. Webkit is the exception and refuses that fallback
+          # (docs/phase-a/DEF04_INSTALL_TIMINGS.md, 2026-12-16: libwayland-server.so.0).
+          wait_for_apt() {
+            for _ in $(seq 1 "$INSTALL_WAIT_PROBES"); do
+              # `sudo` is load-bearing, not decoration: an unprivileged `fuser` cannot read another
+              # user's /proc/<pid>/fd, so a root-held lock was invisible, the probe reported "free"
+              # and the wait returned at once — the exact failure the wait exists to prevent.
+              sudo fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
+              echo "apt lock held, waiting" >> "$INSTALL_LOG"
+              sleep "$INSTALL_WAIT_SECONDS"
+            done
+            return 1
+          }
+
+          # Whether a `--with-deps` install can run within the bounded apt wait.
+          apt_free() {
+            if [ "$attempt" -eq "$INSTALL_ATTEMPTS" ]; then
+              for _ in $(seq 1 "$INSTALL_RETRY_WAIT_PROBES"); do
+                sudo fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || return 0
+                echo "apt lock held, waiting for retry" >> "$INSTALL_LOG"
+                sleep "$INSTALL_WAIT_SECONDS"
+              done
+              return 1
+            fi
+            wait_for_apt
+          }
           installed=0
           for attempt in $(seq 1 "$INSTALL_ATTEMPTS"); do
             echo "install attempt $attempt started $(date -u +%Y-%m-%dT%H:%M:%SZ) browser=${{ matrix.browser }} part=${{ matrix.part }}" >> "$INSTALL_LOG"
@@ -451,7 +678,30 @@ jobs:
             # step was killed at 6m13. The log is written to a file and printed after the loop, so
             # nothing is lost without the pipe. Verified locally against a process that ignores TERM:
             # the attempt is cut at INSTALL_ATTEMPT_SECONDS plus the 5-second kill grace.
-            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install --with-deps ${{ matrix.browser }} >> "$INSTALL_LOG" 2>&1; then
+            # One installer invocation and one redirect to the log: DEF-04's negative controls in
+            # tests/def04-install-log.test.mjs rewrite that single redirect and assert the mutation
+            # is caught, which only holds while there is exactly one of them (a comment quoting the
+            # literal would be rewritten first and the control would pass vacuously). So
+            # --with-deps is a word here, not a second command; an empty $DEPS disappears.
+            DEPS='--with-deps'
+            if ! apt_free; then
+              # The no-deps fallback assumes the runner image already carries the browser's system
+              # libraries. That holds for chromium and firefox and it is FALSE for webkit: run
+              # 49745914970 installed webkit after apt stayed locked, and MiniBrowser died on
+              # `error while loading shared libraries: libwayland-server.so.0`. The install step went
+              # green, the suite failed ten minutes later with `browserType.launch: Target page,
+              # context or browser has been closed`, and the annotation blamed
+              # tests/.shards/browser-learning.part1.cjs. A webkit without its system packages cannot
+              # launch, so it is refused here rather than installed broken.
+              if [ "${{ matrix.browser }}" = webkit ]; then
+                cat "$INSTALL_LOG"
+                echo "::error::webkit needs its system packages: apt stayed locked, and playwright's webkit on ubuntu-24.04 cannot launch without libwayland-server.so.0"
+                exit 1
+              fi
+              DEPS=''
+              echo "apt unavailable or locked; installing ${{ matrix.browser }} without system deps" >> "$INSTALL_LOG"
+            fi
+            if timeout -k 5 "$INSTALL_ATTEMPT_SECONDS" npx --yes playwright@1.55.1 install $DEPS ${{ matrix.browser }} >> "$INSTALL_LOG" 2>&1; then
               installed=1
               break
             fi
@@ -484,7 +734,7 @@ jobs:
       # were only 11-61 s; the learning suite was the critical path. Here the
       # learning assertions themselves are partitioned at checked scenario
       # boundaries, and the five shards run concurrently on independent runners.
-      # Part 5 also runs browser-exams.cjs, browser-hostile-input.cjs, browser-exam-hostile.cjs, browser-sec01-learn-hostile.cjs, browser-sec01-ambiguous-hostile.cjs, browser-sec01-dashboard-hostile.cjs, browser-sec01-phrase-hostile.cjs, browser-sec01-match-hostile.cjs, browser-sec01-exam-error-hostile.cjs, browser-sec01-stem-option-hostile.cjs, browser-availability-report.cjs, browser-english-ui.cjs, browser-missed-review.cjs and browser-a5-two-tab-save.cjs, once per engine. Measurements and the
+      # Part 5 also runs browser-exams.cjs, browser-hostile-input.cjs, browser-exam-hostile.cjs, browser-sec01-learn-hostile.cjs, browser-sec01-ambiguous-hostile.cjs, browser-sec01-dashboard-hostile.cjs, browser-sec01-phrase-hostile.cjs, browser-sec01-match-hostile.cjs, browser-sec01-exam-error-hostile.cjs, browser-sec01-stem-option-hostile.cjs, browser-availability-report.cjs, browser-english-ui.cjs, browser-missed-review.cjs, browser-a5-two-tab-save.cjs and browser-speech.cjs, once per engine. Measurements and the
       # decision are recorded in audit-evidence/round9/actions/OPTIMIZATION_REPORT.md.
       #
       # Both suites write failure screenshots into a scratch directory that

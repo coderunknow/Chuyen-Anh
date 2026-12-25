@@ -1,0 +1,317 @@
+# Review findings ledger — successor to PR #120 (v1.1.0-beta1)
+
+**Source:** PR #120 (`coderunknow/Chuyen-Anh#120`), head `72d9dc31fa7a7e1511b5e5b81df57c5402144059`.
+**Re-fetched:** 2026-12-18 (all 76 review threads, every inline comment and reply, plus the
+issue-comment stream and the five deep-review review bodies).
+**Method:** every thread was exported with GraphQL (`reviewThreads` → `isResolved`, `path`,
+`line`, `comments`), deduplicated by *defect* rather than by *comment* (the same defect was
+raised by Codex, by CodeRabbit and by the deep reviews several times each), then each
+deduplicated row was **verified against the working tree at this ledger's HEAD** rather than
+against the text of the comment. A comment that says "Fixed in <sha>" is a claim, not a
+finding: the claim is checked here and marked `VERIFIED` or `STILL OPEN`.
+
+**Status vocabulary**
+
+| status | meaning |
+|---|---|
+| `FIXED-VERIFIED` | the fix is present in the current tree and covered by a test that would fail without it |
+| `FIXED-CLAIMED` | a reply claims a fix, and the tree agrees, but no test pins the specific regression |
+| `OPEN` | the defect is present in the current tree; work required |
+| `NOT A DEFECT` | re-read against the code, the behaviour described does not exist |
+| `ACCEPTED LIMIT` | genuine, deliberately not changed, with the reason recorded |
+
+---
+
+## 1. Deduplicated ledger
+
+Grouped by subsystem. `IDs` are the thread ids in PR #120 so any row can be traced back.
+
+### 1.1 Pronunciation / speech — closed under DP-34
+
+Owner decision **DP-34** for this branch is *retain pronunciation, **local voices only**,
+default off*. That decision converts four previously-debated findings into mandatory work:
+the code still falls back to a network-backed voice, so the finding and the owner decision
+agree and the code must change.
+
+| ID | Finding | Status |
+|---|---|---|
+| `4963074125` → `T67`, `T32`, `T43`, `T63` | **Remote voice selected without consent.** `pickVoice()` falls back to any matching voice when no on-device one exists; `speech.js` calls `speak()` with no `voice` assigned when the list is unknown, which lets the engine resolve `lang` to a network voice. Contradicts "nothing leaves the device". | `FIXED-VERIFIED` (DP-34: `pickVoice` returns null without an on-device match, `speechRequests` returns nothing, `ui/speech.js` refuses an unset `voice`, `unknown` waits for `voiceschanged`; `tests/pronunciation.test.mjs`) |
+| `T34` | **Asynchronous utterance errors are swallowed.** `speak()` returns `true` on `not-allowed` / `synthesis-failed` because those arrive on the utterance's `error` event, after the `try` block. | `FIXED-VERIFIED` (async utterance errors reported (`ui/speech.js` error handler)) |
+| `T25`, `T37`, `T68` | **ASCII-only Vietnamese prompts read as English.** `speaksEnglish()` only rejects diacritics; the shipped entry `divide → chia` is a plain-ASCII Vietnamese meaning, so a recall/spelling prompt of `chia` gets an English-voice button. | `FIXED-VERIFIED` (`promptLang` on both prompt builders; `promptLang` on both prompt builders; `promptLang`; an unknown language refuses instead of guessing) |
+| `T27`, `T16` | **Speech is not cancelled at every card transition.** Only four view wrappers cancel; keyboard `Enter`/`Space` call the raw `advanceCard`/`startFirstLookQuiz`, sprint auto-advance calls `advanceCard()` internally, and `returnToSkipped` is unwrapped. | `FIXED-VERIFIED` (cancel at the card-transition boundary in `session-flow.js`; cancel at the card-transition boundary in `session-flow.js`) |
+| `T26` | **Match-result speakers are bound twice** (`renderMatchFeedback` binds the panel, then `bindSpeak(container)` binds it again) → one click runs two cancel-and-speak sequences. | `FIXED-VERIFIED` (`bind()` is idempotent per button (WeakSet)) |
+| `T22` | **Match feedback speaks an example it does not display.** The row shows word + meaning only, but passes `example`. | `FIXED-VERIFIED` (the match row speaks only what it displays) |
+| `T38` | Active match-board tiles carry no speaker; only the post-resolution rows do. | **ACCEPTED LIMIT** — a speaker *inside* a `<button data-match-word>` would be a nested interactive control (invalid HTML, unreachable by keyboard as a separate target). Recorded in §3. |
+| `T29` | Settings readiness text is stale until the next redraw once `voiceschanged` fires. | `FIXED-VERIFIED` (`speech.onVoiceListChange` re-renders the accent setting) |
+| `T30`, `T44` | **The counted ready-state hint is Vietnamese-only.** `speechHint()` returns five Vietnamese strings and is interpolated without `translateUiText`, so an English Settings page shows Vietnamese. | `FIXED-VERIFIED` (`speechHint()` decision table wrapped in `translateUiText`; `speechHint()` decision table wrapped in `translateUiText`) |
+| `T23` | PRIVACY.md claims a selected *voice name* is stored; only the accent is. | `FIXED-VERIFIED` (PRIVACY Vietnamese now says only the accent is stored) |
+
+### 1.2 Learning signals (E3)
+
+| ID | Finding | Status |
+|---|---|---|
+| `T0` (Codex) | Dismissal fingerprint omitted the turn count. | `FIXED-VERIFIED` (2920b28, `evidenceFingerprint`, asserted in `tests/study-signals.test.mjs`) |
+| `T1`, `T7` | Five-row cap applied before dismissal filtering, so a dismissed row did not promote the next candidate. | `FIXED-VERIFIED` (cap lives inside `visibleSignals(signals, dismissals, limit)`) |
+| `T9`, `T14`, `T28`, `T69` | Preference setters reported success when `persist()` returned `false`. | `FIXED-VERIFIED` (`applyPreference` in `src/app/core/state-and-storage.js`; `settings-view.js` rolls the control back) |
+| `T11` | Copy says a word was *"never listed under weak words"*; `wrongCount` survives a move back to `learning`, so the stored state supports only *"not currently listed"*. | `FIXED-VERIFIED` (copy now says "not currently listed") |
+| `T12` | The hostile-root loop in `tests/study-signals.test.mjs` ignores its `progress` variable and evaluates `signals({})` every iteration. | `FIXED-VERIFIED` (the loop passes its own payload; the helper no longer crashes on it) |
+| `T41` | A dismissal that fails to persist is still kept in memory and reported as success; it disappears on reload. | `FIXED-VERIFIED` (`dismissSignal` assigns only after `saveSignalDismissals` returns true, with a toast on failure) |
+| `T8` | `Hide` re-reads the *current* fingerprint instead of the one the learner saw, so a row can be dismissed on evidence that changed after it was rendered. | `FIXED-VERIFIED` (the row carries `fingerprint` and the click refuses a changed one) |
+| `T24` | Dashboard focus fallback after `Hide` computes `Math.min(index, remaining-1)`, which lands one row above the promoted row when a sixth candidate takes the place. | `FIXED-VERIFIED` (focus fallback recomputed from `data.studySignals().length` after the dismissal) |
+
+### 1.3 Settings focus and unflag focus (DP-33)
+
+| ID | Finding | Status |
+|---|---|---|
+| `T13` | Focus lost after toggling a display option. | `FIXED-VERIFIED` (every Settings control redraws through `rerenderKeepingFocus`) |
+| `T31` | Unflag focus target is taken from the pre-removal id list, so with three rows removing row 0 focuses `#unflag-row-1`, which after removal is the row *after* the successor. | `FIXED-VERIFIED` (focus target derived from the post-removal position) |
+
+### 1.4 Storage / import integrity
+
+| ID | Finding | Status |
+|---|---|---|
+| `T56`, `T66` | Import loss check missed phrase progress, prefs, streak, badges, study config. | `FIXED-VERIFIED` (`describeLocalProgress(state, incoming)` in `backup-preview.js`, four cases in `tests/backup-preview.test.mjs`) |
+| `T74` | Import baseline captured *after* `confirm()`, so another tab's write during the dialog was silently overwritten. | `FIXED-VERIFIED` (`createWriteStaging().preload()` before the dialog, race pinned both ways in `tests/learner-import.test.mjs`) |
+| `T6`, `T70` | **PRIVACY.md described two storage keys with one payload.** Both summaries said `chuyen-anh.prefs.v1` *and* `chuyen-anh.signals.v1` "only hold word ids and counters", which is true of neither: the preferences key holds component switches, session size, release channel, accent and the *Hear the word* opt-in and contains no word id at all; the signals key holds dismissal keys, the evidence fingerprint a dismissal is bound to, and timestamps. | `FIXED-VERIFIED` (both summaries — Vietnamese and English — now state each payload separately, including which one travels in the backup and which does not, in `PRIVACY.md`; `tests/static-app.test.js` refuses the merged claim in either language, and the claim was re-read against `loadPrefs`/`loadSignalDismissals` at this HEAD) |
+| `T33`, `T42` | **`prefs.speechAccent` is not validated on import.** `channel` is checked (`learner-data.js:191`); a present-but-invalid accent is silently coerced to `en-GB` and the restore reports success. | `FIXED-VERIFIED` (`speechAccent` validated on import like `channel`; `speechAccent` validated on import like `channel`) |
+
+### 1.5 Exam clock
+
+| ID | Finding | Status |
+|---|---|---|
+| `T58` | Answers/pause accepted after the deadline. | `FIXED-VERIFIED` (`deadlinePassed()` gates state changes) |
+| `T59` | Leaving the paper cancelled the only submit callback. | `FIXED-VERIFIED` (`visible` gates DOM writes only) |
+| `T65` | Opening paper B cancelled paper A's ticker. | `FIXED-VERIFIED` (`createClockRegistry`, two cases in `tests/exam-clock.test.mjs`) |
+| `T72` | **Section remaining time subtracts total elapsed from each section's *individual* allocation** instead of measuring against cumulative boundaries; the duration default also counts every parsed question while `examSectionBudgets()` and the total disagree about the scorable population. | `FIXED-VERIFIED` (cumulative section windows + scorable-population split) |
+
+### 1.6 Search
+
+| ID | Finding | Status |
+|---|---|---|
+| `T73` | Results are found by reordered terms and by fuzzy fallback, but `highlightMatch(text, q)` still marks only the raw contiguous query, so no matched term is highlighted. | `FIXED-VERIFIED` (`highlightMatch` marks each whitespace term, longest-first) |
+| `T36` | `tests/search-view.test.mjs` asserts the payload it passed in rather than the decoded `data-speak-text` attribute, so double-escaping would pass. | `FIXED-VERIFIED` (the test decodes the attribute before resolving it) |
+
+### 1.7 Release, staging and deploy (DP-36)
+
+| ID | Finding | Status |
+|---|---|---|
+| `T71` | A published prerelease was authorised as the whole-site build. | `FIXED-VERIFIED` (`served_versions()` returns `(stable, version)` for a prerelease; `tests/test_app_release_gate.py`) |
+| `T75` | Prerelease deployments were not bound to the release tag's bytes. | `FIXED-VERIFIED` (preview branch resolves `preview_root_version()` = declared `LATEST_STABLE_VERSION` **and** a published release) |
+| `T64` | Preview staging could perform a stable cutover without `stable_deploy_authorized`. | `FIXED-VERIFIED` (same mechanism) |
+| `T45` | `fetch_tree_ids()` did not request `recursive=1`, so nested `assets/pwa-icon.svg` was invisible. | `FIXED-VERIFIED` (`stage_pages_site.py:143`) |
+| `T47` | Staging the stable tag's older worker could sweep the preview cache. | `FIXED-VERIFIED` (channel-segmented cache names; `tests/service-worker.test.cjs`) |
+| `T55` | `write_stable()` demanded the current build's four-file set from a tag that contains only `index.html`. | `FIXED-VERIFIED` (per-tag file set; `tests/test_stage_pages_site.py`) |
+| `T46` | **`validate_release_channels.gh_json()` still calls `json.loads()` on `gh api --paginate` output**, which concatenates one JSON array per page once the release list paginates. `app_release_gate.newest_published_stable()` already has the `raw_decode` loop for exactly this. | `FIXED-VERIFIED` (`json_stream()` `raw_decode` loop beside its caller) |
+| `T50` | `pages-smoke.yml` derives the expected root identity from *current* release metadata rather than from what the deployment actually serves. | `FIXED-VERIFIED` (the reported scenario — a newer published stable moving the expectation — no longer exists: `preview_root_version()` reads the declared `LATEST_STABLE_VERSION`, not `newest_published_stable()`. What remained was the declaration being read from the PR's own checkout; the pull-request step now fetches `src/app/core/constants.js` at the deployed SHA, passes it into `served_versions(…, declared=…)`, and fails closed when a prerelease's declared stable is not published. `tests/test_pages_smoke.py`, `tests/test_app_release_gate.py`) |
+| `T45b` (`T45` in the 2026-12-14 round) | — (superseded by the recursive-tree fix above) | folded |
+
+### 1.8 CI workflow reliability (A1 / DEF-04)
+
+| ID | Finding | Status |
+|---|---|---|
+| `T17`, `T19` | **The apt-lock probe runs `fuser` unprivileged**, so a root-held lock reads as free and the wait returns at once — the exact failure the wait exists to prevent. Both helpers, all three workflows. | `FIXED-VERIFIED` (`sudo fuser` in all three helpers, with a test; `sudo fuser` in all three helpers, with a test) |
+| `T18`, `T39`, `T40` | **The install budget check ignores the wait time**: `assert_install_fits_inside_the_job` computes `attempts × per_attempt + pauses` and never adds the two `wait_for_apt` windows (up to 90 s each), so a step can exceed its `timeout-minutes` and be killed mid-retry. | `FIXED-VERIFIED` (wait budget declared as env and summed; step bounds raised; wait budget declared as env and summed; step bounds raised; wait budget declared as env and summed; step bounds raised) |
+| `T15` | The re-measure job pushes with `github.token`, which does **not** start a push-triggered workflow, so a green rebind never produces a green check on the new head. | `FIXED-VERIFIED` (`workflow_dispatch` on ci.yml, dispatched after the re-measure push) |
+| `T35` | `tests/browser-speech.cjs` registers server cleanup only after `page.goto`, so an early failure leaks a listening server. | `FIXED-VERIFIED` (server closer registered before `goto`, pinned by an order test) |
+
+### 1.9 Not defects (re-read against the code)
+
+None of the 59 unresolved threads fell into this class after re-reading; every one is either
+still present, already fixed by a different commit than the one the thread names, or listed
+as an accepted limit below.
+
+---
+
+## 2. What the audit did **not** find
+
+The following were re-validated as part of this pass and are **green at this HEAD**:
+
+- Python suite: `python3 -m unittest discover -s tests -p 'test_*.py'` → `OK (skipped=9)`, exit 0.
+- Node static group (the 78-suite `ci.yml` list): **1216 tests, 1211 pass, 0 fail, 5 skipped.**
+- `python3 scripts/evidence_manifest.py --check` and the evidence-manifest negative controls.
+- `python3 scripts/validate_release_channels.py --check`.
+- PR #120 hosted CI at `72d9dc3`: `validate`, `probe`, `checks`, `accessibility`,
+  15/15 browser shards, `remeasure` — all green.
+
+---
+
+## 3. Accepted limits (deliberate, with reasons)
+
+1. **No speaker on an active match-board tile (`T38`).** The tile *is* the button; nesting a
+   second button inside it is invalid HTML and would give a keyboard user one target that does
+   two unrelated things. The feature claim in the PR description is therefore narrowed to
+   *match result rows*, which is where the control exists. Adding a sibling control per tile is
+   a redesign of the board and is not part of this release.
+2. **`unknown` voice list no longer speaks.** Under DP-34's *local voices only* rule an
+   unpopulated list cannot be shown to contain an on-device voice, so speaking anyway would be
+   exactly the network fallback the decision removes. The state stays in the decision table as
+   `unknown` (the list has not arrived), and the button waits for `voiceschanged`.
+3. **E4 stays post-release.** No scheduler change ships: the repository holds no real
+   learner-usage data (DP-24), so there is no evidence a replacement is better.
+
+---
+
+## 4. PR #121 review threads (2026-12-18)
+
+**Source:** PR #121 (`coderunknow/Chuyen-Anh#121`), branch `arena/27fc588f-chuyen-anh`.
+**Re-fetched:** 2026-12-18 via GraphQL `reviewThreads(first: 50, after: …)` with pagination —
+**5 threads, all `isResolved: false`**, plus 4 bot issue comments (Codex limit, Qodo billing,
+CodeRabbit auto-summary) and 0 review objects. Bodies saved under `/tmp/audit/pr121_inline.json`,
+`/tmp/audit/threads121.json`.
+**Method:** same as §1 — each thread was verified against the working tree at this ledger's HEAD
+before anything was changed, fixed at the root, given a regression test with a negative control, and
+mutated back out to prove the test can fail. **A thread is resolved only after the fix is pushed and
+the pushed HEAD's CI is green.**
+
+| thread id | file:line | Finding | Status |
+|---|---|---|---|
+| `PRRT_kwDOUZBbI87GJ8LE` (comment `4978679502`) | `src/app/domain/pronunciation.js:128` | **An absent `localService` was read as "on-device".** `voiceIsOnDevice()` returned `voice.localService !== false`, so a voice that never attested where synthesis happens was counted as local, offered by `pickVoice()`, and reported `ready` in Settings — a locality claim with no evidence behind it, against DP-34. | `FIXED-VERIFIED` — `voice.localService === true` is the only attestation; `tests/pronunciation.test.mjs` (16) pins `true`/`false`/missing/non-boolean, the `pickVoice` refusal for an unattested voice, and the mixed-list readiness counts. Control C4 (restore `!== false`) turns the suite red. |
+| `PRRT_kwDOUZBbI87GJ8LL` (comment `4978679516`) | `src/app/exam/exam-view.js:337` | **`mode: 'off'` removed the only pause control.** The bar hid the readout *and* `#exam-clock-pause`, but a hidden clock still expires and still auto-submits, so the learner had a deadline they could neither see nor stop, and no way to resume a paused one. | `FIXED-VERIFIED` — the button is plain markup in the bar in every mode; `tests/exam-clock.test.mjs` (22) starts a hidden one-minute attempt, pauses past the deadline (no expiry), resumes (expiry submits), and asserts the control is in the markup (the fake container's `querySelector` invents nodes, so a click alone proves nothing). Control C1 (restore the conditional) turns the suite red. |
+| `PRRT_kwDOUZBbI87GJ8LS` (comment `4978679522`) | `src/app/app/file-actions.js:158` | **`clearActiveSession()` ran before `commitLearnerImport()`.** A commit that then refused — quota, cross-tab conflict, failed rollback — left the old stores on the device and the learner's active session already destroyed in memory, for an import that never happened. | `FIXED-VERIFIED` — values are computed into locals, committed, and applied to `state` only after `importSucceeded()`; `tests/file-actions.test.mjs` (31) asserts `clearedSessions === 0` and unchanged storage for a refused write and for a conflict raised from inside the confirmation dialog, with the pre-existing success case as the positive control. Control C2 (clear before the commit) turns the suite red. |
+| `PRRT_kwDOUZBbI87GJ8LY` (comment `4978679529`) | `src/app/core/state-and-storage.js:126` | **The highlighter and the filter used different text.** `searchVocabulary()` matches `normalize()`d text (NFD, combining marks dropped, `đ` → `d`, lowercased) while `highlightMatch()` compiled the raw query and ran it over the raw row, so a query typed without diacritics ranked a row and marked nothing. | `FIXED-VERIFIED` — one normalisation is shared; a non-ASCII row gets a per-character offset table that maps a match back to a slice of the original, with a character that normalises to nothing folded into the previous character's `end` so no displayed code point is dropped; ASCII rows keep the identity mapping. `tests/search-view.test.mjs` (20) covers `nghich` → `nghịch`, `dang` → `đáng`, combining vs precomposed, a negative control for a query the filter rejects, and byte-for-byte restoration with escaping intact. Control C3 (raw query, raw source) turns the suite red. |
+| `PRRT_kwDOUZBbI87GJ8Ld` (comment `4978679542`) | `scripts/readiness_counts.py:315` | **The Python pass count contained the skips.** `unit['pass'] = collected - fail` already includes skipped tests, and `count_cell()` subtracts `skipped` again, so `unmeasured` went negative and a green run with any skip rendered `[ ] FAIL`; `python_status()` also returned `declared` as the numerator on green, which is the same double count. | `FIXED-VERIFIED` — `unit['pass']` excludes skips, a green run requires `passed + skipped >= declared`, and the numerator is the measured pass count. `tests/test_readiness_counts_generation.py` (16) asserts `pass + skipped + fail + unmeasured = declared` on a row that skips and renders `[x] PASS (500 pass, 3 skipped, 0 fail of 503 declared)`, with the old skip-inclusive numerator fed back in as the negative control (`[ ] FAIL`). The shipped checklist now reads `[x] PASS (496 pass, 9 skipped, 0 fail of 505 declared)`. |
+
+**Verification at this ledger's HEAD** (`readiness_counts.py --check` → `ok: readiness counts match
+the measured suites`):
+
+- Node readiness universe (81 files, `NODE_PATH` set): **1343 declared, 1338 pass, 5 skipped, 0 fail**.
+- Python `unittest discover`: **500 OK (skipped=9)**.
+- Mutation matrix `scripts/mutation_critical_paths.mjs`: **41/41 killed** on the current head (34/34 when this section was first measured; M51–M57 added by PR #121 P2-08).
+- `evidence_manifest.py --check`: 0 failures, 0 unbound (13 entries); `evidence-prose-consistency` 10/10.
+- SEC-01 unchanged: **339 roots, 280 proved, 41 in `EXCEPTIONS`**; only register site 39's list moved
+  (232 → 231), re-recorded with `scripts/sec01_interpolations.mjs --write`.
+- Negative controls C1–C4 above, each: mutate → named suite red → restore → suite green.
+
+**Not claimed:** no browser suite ran in this session (no local Playwright), so the browser matrix
+result still comes from CI. Phase A exit remains unclaimed; this section closes review threads only.
+
+
+## 5. PR #121 (41 threads, re-fetched 2026-12-22) — HISTORICAL SNAPSHOT, superseded by section 6
+
+`gh api .../pulls/121/comments?per_page=100` returned **41** conversations (§4 above covers PR #120's
+5 and is historical). All 41 were read in full; `state: RESOLVED` was **not** treated as evidence and
+every thread was re-checked against current source and its regression test.
+
+**Dispositions.** 35 threads were already `FIXED-VERIFIED` from earlier work on this branch (the
+PR #120 T1–T4 fixes plus the B2, GM-04, D1, C5, DEF-04 and matrix work); **1 was a false positive**
+(T6, below); **4 were substantiated P2 and were not fixed**, and they are the reason this section
+exists. Nothing in the 41 was P1.
+
+| # | Site | What was wrong | Disposition |
+|---|---|---|---|
+| T6 | `scripts/sec01_invariants.mjs` | "Cross-function shadowing proves a raw helper as its own argument" | **NOT A DEFECT.** The helper's formal is a fresh binding in `contextFor()`'s declaration order, so at the call site the argument is classified with the argument's position and is unproven when it should be. Reproduced, then re-run with `at` pointing at the helper's own formal — which no shipped call site does. |
+| T7 | `scripts/sec01_invariants.mjs` `proveHelper` | A return that *builds* markup from a raw parameter (`return '<div>' + raw + '</div>'`) was `trusted`; only a bare `return raw` was refused | **FIXED-VERIFIED** — `buildsText()` now gates the return check on a concatenation that actually contains a string literal, so a return is checked only when it is a bare identifier or a literal-bearing concatenation. Arithmetic, table lookups, call results and `||`-default returns are left to their own verdict rather than being refused with a proof the classifier does not have (that over-broad version refused 10 further slots and broke `sec01-invariants`). |
+| T8 | same, `escaperIsCanonical` | A wrapper was an "escaper" if its body *mentioned* `escapeHtml(` — `const wrapped = format.escapeHtml(value); return 'pre ' + value;` proved | **FIXED-VERIFIED** — `forwardsEscaped()` requires **every** `return` of the function to *be* the escaped result, and only functions with a `return` qualify. |
+| T10 | same, `pushParams` | `const { state, count } = dependencies; render({ count })` gave `render`'s bare `state`/`count` parameters an owned shape | **FIXED-VERIFIED** — an object-destructured dependency now passes a `<param-object>` sentinel: its bindings are unowned, and a bare formal parameter never owns a shape for its fields. `rootOwned` still refuses `<param>`, so `navButton(…, count)` keeps its proof. |
+| T18 | `scripts/sec01_interpolations.mjs` | `||=`/`&&=`/`??=` assigning an interpolating call were not sinks | **FIXED-VERIFIED** — `SINK_ASSIGN` matches `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&&=`, `\|\|=`, `??=`, `**=` and `??` with the call on the right (`==`/`===` are not assignments), and `SINK_LINE` reports those assignments alongside `+=`/`=` writes. The inventory test now pins **nine** forms and asserts `==`/`===` are not sinks. |
+
+**Regression tests added (each with a positive control, each proven by mutation):**
+
+- `sec01-invariants` T7: *"a helper that builds text from raw input is not trusted"* — `${'<div>' + raw + '</div>'}` is `unproven`; `total + sessions * RULE` is still `trusted`.
+- `sec01-invariants` T8: *"a wrapper that discards the escaped result is not the escaper"* — the T8 body is `unproven`; a forwarding wrapper is still `trusted`.
+- `sec01-invariants` T10: *"a bare parameter owns no shape for its fields"* — `${state.count}` from an object-destructured dependency is `unproven`; the existing nav-button control keeps `trusted`.
+- `sec01-static-interpolations`: sink inventory now expects **nine** forms and asserts `==`/`===` are not sinks.
+
+Mutation evidence (fix removed → named suite red → restore → green): T7 `37 pass / 2 fail`,
+T8 `38 / 1`, T10 `38 / 1`, T18 `38 / 1`, restored `39 / 0`.
+
+**Frozen slots (44 `EXCEPTIONS` ≤ the `<= 45` bound).** Two, both arrow-callback plain parameters
+whose fields must not be typed from a bare parameter's name — the rule T10's finding demanded:
+`question.number` and `item.number` in `src/app/exam/exam-view.js` (`questions.map((item, i) => …)`).
+No other slot was frozen to land this; a blanket freeze of every view parameter was designed,
+measured against the bound, and rejected as unshippable.
+
+**Verification at this HEAD** (2026-12-22):
+
+- Four SEC-01 suites: **74/74** (`invariants` 33, `static-interpolations` 6, `html-escaping` 15,
+  `stem-leakage` 20).
+- `node scripts/sec01_invariants.mjs`: exit 0, **339 slots, 265 proved (34 number / 143 literal /
+  36 escaped / 50 trusted / 2 fixed), 74 unproven, 0 unproven without a written reason**,
+  `EXCEPTIONS` 44 / `EXCEPTION_SITES` 59 / `REVIEWED` 22.
+- `node scripts/sec01_interpolations.mjs --check`: exit 0, register unchanged (no shipped code moved).
+- Full node list: **1452 pass, 5 skipped, 0 fail of 1457 declared**; Python `unittest discover`
+  **585 OK**; archive tests **5/5 OK**; mutation **34/34 at the time of this run, 41/41 on the current head**; `shard_browser_suite --check` OK (3253);
+  `evidence_manifest --check` 0 failures / 0 unbound; readiness `--check` `ok`.
+
+## 6. PR #121 current review state (fetched 2026-12-24, head `1ee237e`)
+
+Re-fetched with GraphQL, all pages (`reviewThreads`, `hasNextPage` = false): **74 threads, 41 resolved, 33 unresolved**. This section records the disposition of every unresolved thread and the evidence for it. Threads are resolved on GitHub only after the fixes below are pushed and the hosted gates pass.
+
+Disposition key: **Fixed** = code or docs changed in this branch, with a test; **Addressed** = the defect was fixed earlier, the thread text is out of date, and a test pins the fix; **Justified** = not implemented in this change, with the reason stated.
+
+| # | Thread (suffix) | Area | Disposition | Evidence |
+|---|---|---|---|---|
+| 0 | `I87IhLo5` mock records lack a content hash (P1) | exam mock | Addressed (T-01) | The mock identity is derived from its sources (`mockContentSha256`); `tests/exam-mock-persistence.test.mjs` "T-01 submit -> create result -> export -> validate import succeeds" and "a record without contentSha256 is still refused" |
+| 1 | `I87IhLo_` listening transcript dropped in mocks (P1) | exam mock | Addressed (T-02) | `resolveMockItemsFrom` returns a per-question transcript; "T-02 a listening item from a mixed mock keeps its own paper transcript" |
+| 2 | `I87IhLpE` corrections use the mock id (P2) | exam mock | Addressed (T-03) | Corrections apply by the item's source paper; "T-03 a correction is matched to the paper the item came from" and "T-03 scoring a mock applies the source correction" |
+| 3 | `I87IhLpG` stale "no clock" copy (P3) | exam copy | Fixed (T-07) | Copy already carries DP-37 wording in both languages; `tests/t07-clock-copy.test.mjs` pins it and rejects the stale wording (mutation: 1 failure) |
+| 4 | `I87IhXU_` answer phrase before reveal (P1) | listening | Addressed (T-04) | `tests/listening-view*.test.mjs` (10/10 at `1a75e3d`) |
+| 5 | `I87Ihnkg` default duration from the corrected set (P2) | exam clock | Fixed (T-06) | The elapsed (count-up) default read `questions.length`; it now reads `scorableIds.size`. `tests/t06-scorable-population.test.mjs` (mutation: 1 failure) |
+| 6 | `I87IhtSn` carried XP lost on normalisation (P2) | XP | Addressed (T-05) | Commit `784cfa8`; `tests/recall-xp.test.mjs`, `tests/learner-stores.test.mjs`; browser round trip `tests/browser-t05-xp-roundtrip.cjs` (mutation of the award field and of the marker restore each fail) |
+| 7 | `I87Ih4xF` settings search under the sticky topbar (P2) | UI | Addressed (T-08) | Commit `5c64519`; `tests/t08-ui-fixes.test.mjs` |
+| 8 | `I87Ih4xK` enabled speaker with pronunciation off (P2) | UI | Addressed (T-08) | Commit `5c64519`; `tests/t08-ui-fixes.test.mjs`; DP-34 KEEP (owner, 2026-12-24) |
+| 9 | `I87Ih4xQ` grid child count with the speaker cell (P2) | UI | Addressed (T-08) | Commit `5c64519`; `tests/t08-ui-fixes.test.mjs`, `tests/search-view.test.mjs` |
+| 10 | `I87Ih4xW` `aria-controls` target absent (P3) | a11y | Addressed (T-08) | Commit `5c64519`; `tests/listening-view*.test.mjs` |
+| 11 | `I87Ih4xa` insights ordinal week labels (P3) | insights | Addressed (T-08) | `weekRangeLabel` date ranges; `tests/insights-view.test.mjs` |
+| 12 | `I87IiAv-` `innerHTML` split across lines (P2) | SEC-01 | Fixed | Commit `1af128d`: whole-source matching; `tests/sec01-adversarial-sinks.test.mjs` (bypass 1) |
+| 13 | `I87IiAwB` logical-assignment RHS anchor (P2) | SEC-01 | Fixed | Anchored at the operator's own `=`; `tests/sec01-adversarial-sinks.test.mjs` "bypass 2c" uses the thread's exact example |
+| 14 | `I87IiC7T` benchmark population hard-coded as 913 (P3) | benchmark | Fixed | `scripts/bench_search_recall.mjs` derives the limit from `index.length`. The artifact is regenerated by `remeasure-evidence.yml` on hosted runners, not locally |
+| 15 | `I87IiD5S` template-literal computed names (P2) | SEC-01 | Fixed | Commit `1af128d` (bypass 3) |
+| 16 | `I87IiE8Y` child-process heap attributed to the archive (P3) | perf | Fixed (harness) | `scripts/perf_ab_exam_open.mjs` reports `processHeapMb` (total) and an `archiveAttributableMb` estimate with its caveat; the note no longer claims the archive is the whole figure. Artifact regenerated by the hosted workflow |
+| 17 | `I87IiFq1` reflective writes to the setter (P2) | SEC-01 | Fixed | Commit `1af128d` (bypass 4): `inventory()` refuses an unclassified reflective write; `tests/sec01-adversarial-sinks.test.mjs` |
+| 18 | `I87IiKsh` XP across the shared stable/preview store (P2) | DP-36 | Addressed | XP awards live in their own marker key, which the stable build never writes. `tests/browser-t05-xp-roundtrip.cjs` scenario 3 runs preview -> stable write -> preview. **Limit:** the shipped `v1.0.0` bundle could not be fetched in this sandbox (release-asset host not allowed), so the stable write is reproduced from its documented behaviour (progress store rewritten without `xpAwards`, marker untouched). The real stable bundle is not yet exercised |
+| 19 | `I87IiuXB` headword split once per term (P3) | search | Fixed | `matchScore` splits once; `tests/perf-p3-equivalence.test.mjs` |
+| 20 | `I87IiuXD` per-draw listeners on results (P3) | search | Fixed | One delegated listener on `#results`; the test fake now models bubbling; `tests/search-view.test.mjs` 22/22 |
+| 21 | `I87IiuXH` parsed pools retained on first mock entry (P3) | exam mock | Justified (deferred) | The pools feed the entry render (availability and composition). Building them lazily changes the entry UI and needs its own design and a measured baseline. No correctness defect |
+| 22 | `I87IiuXO` trace artifact metadata in the prose (P3) | docs | Fixed | `docs/v1.1.0/PERFORMANCE_AUDIT.md` now states the artifact's own metadata (14,207,976 bytes, `c9fbd1b9…`, 4-vCPU hosted runner, Chromium 140) and says the artifact is stale until re-measured |
+| 23 | `I87Ii40H` study signals walk the whole progress map (P3) | study | Fixed | Walks the pool when given; the ranking ends on the id, so output does not depend on walk order; `tests/perf-p3-equivalence.test.mjs` |
+| 24 | `I87Ii40K` ranked signals not memoised (P3) | dashboard | Justified (deferred) | A memo needs an invalidation key on progress generation. P3 cost, no correctness defect; to be measured before adding a cache |
+| 25 | `I87Ii40N` insights series change redraws the whole panel (P3) | insights | Justified (deferred) | A chart-only update needs a partial DOM update that the view test fake does not model. The full redraw is correct; only redundant work |
+| 26 | `I87Ii40S` XP aggregate recomputed (P3) | XP | Justified (deferred) | Needs a progress-generation cache key. P3, not measured; no correctness defect |
+| 27 | `I87Ii40Z` linear vocabulary lookup on detail (P3) | word detail | Fixed | `entryById`: one id -> first-entry map per vocabulary array, first match wins; `tests/perf-p3-equivalence.test.mjs` |
+| 28 | `I87IjB7P` dashboard aggregates activity twice (P3) | dashboard | Justified (deferred) | Merging the two aggregations changes the dashboard's data flow; P3, to be measured first |
+| 29 | `I87IjB7S` backup counters in separate passes (P3) | backup | Fixed | One pass for touched, mastered and due; `tests/perf-p3-equivalence.test.mjs` |
+| 30 | `I87IjMRN` this ledger not reconciled (P2) | docs | Fixed | This section; section 5 is marked as the historical snapshot |
+| 31 | `I87IjMRb` preference validation repeated (P3) | storage | Fixed | One descriptor per preference drives sanitising and strict import (`src/app/storage/learner-data.js`); `tests/prefs-schema.test.mjs` (mutation of one key: 2 failures) |
+| 32 | `I87IjMRh` deploy Node list vs CI (P3) | CI | Fixed | `tests/test_deploy_node_inventory.py`: every suite deploy runs is also run by CI |
+
+Totals for this section: 33 unresolved threads = 28 fixed or addressed with tests (0–17, 18, 19, 20, 22, 23, 27, 29, 30, 31, 32) and 5 justified deferrals (21, 24, 25, 26, 28). The deferrals are P3 performance items with no correctness defect. They stay open until they are implemented or the owner accepts the deferral.
+
+## Browser re-measurement of deferred P3 items (2026-12-25)
+
+Method: headless Chromium (`@sparticuz/chromium` 131, `puppeteer-core` 23), seeded with 3,485 progress records over the real 8,852-word deck, 30 iterations per run, measured before leaving the dashboard. Three alternating on/off runs were taken for the signals panel; the sandbox varies by about 1.3x between runs.
+
+| Item | Measurement | Disposition |
+|---|---|---|
+| 24 study signals memoisation | Dashboard median, signals on: 28.7, 36.0, 29.6 ms (plus earlier 35.6, 28.0, 27.7, 29.3). Signals off: 34.4, 27.6, 25.6 ms (plus earlier 21.9). Difference about 2 ms, inside run-to-run spread. Node walk estimate 1.9 ms. | Deferred. No demonstrated value above noise. Stays open until owner accepts. |
+| 25 Insights partial redraw | Series switch median 1.6–3.1 ms; p95 2.6–18.2 ms. Whole container replaced per change. | Deferred. Total cost is already at noise level; partial redraw would not be measurable. Stays open until owner accepts. |
+| 26 XP aggregation | Node: 0.20 / 0.27 ms per call (`docs/perf/P3_AGGREGATES_2026-12-25.json`). | Deferred. Below 0.3 ms; no value demonstrated. |
+| 28 dashboard activity and daily goal | Node: activity 3.19 / 3.77 ms; daily-goal walk 2.01 / 2.34 ms. Browser redraw not dominated by these walks. | Deferred. Caching would add invalidation risk without measured gain. |
+| 21 mock-pool allocation | Not re-measured in browser this round. Earlier estimate: `poolStats` about 2–3 ms of an 82.5 ms interface-switch dispatch. | Deferred. Not reproduced as a bottleneck. |
+
+Notes: the per-redraw signals walk and `dueForecast` (uncached, one extra progress walk per dashboard render) are not in the Node ledger; their combined cost is within the same noise band. Browser-bound records (startup trace, interaction latency, 30-minute soak, a11y gate) remain unreproduced; release readiness stays NOT READY.
+
+Owner decision (2026-12-25): the five deferrals (21, 24, 25, 26, 28) are accepted; their threads are resolved.
+
+Readiness counter follow-up (2026-12-25): `scripts/readiness_counts.py --check` failed with "generated test counts are stale" only in the default environment. With the archive requirements (`scripts/exams/requirements.txt`, `tests/requirements.txt`) installed in a venv and `NODE_PATH` set to a `yaml` package, `--check` passes ("ok: readiness counts match the measured suites"). No counter defect was found. `pass` is computed as total minus fail minus skipped, so pass ≤ total holds by construction; a regression test would be tautological and was not added. No `--write` was needed.
+
+Hosted verification on `8564400` (2026-12-25): Static checks run `51785819265` success (all 17 browser, accessibility and mutation jobs green, including Firefox shard 4 and WebKit shard 4, which covers the earlier 404 and apt-lock items on this SHA). `remeasure-evidence.yml` run `51785953230` success (F13 does not reproduce on this head; the run pushed no commits). Pages smoke `51785819274` and Validate exam archive `51785819263` success. Still open: the re-measure push `51578117595` on `d09bab7` (not reproduced), and the browser-bound records (startup trace, interaction latency, 30-minute soak), which need a dedicated run.
+
+## P3 implementation: outcomes after the owner chose "implement" (2026-12-25)
+
+Method: a paired A/B in one headless Chromium with two pages (base = `HEAD` build, final = this branch's build), alternating the timed action between the pages so both share machine drift; 30 iterations (dashboard) or 40 (Insights) after 5 warm-up rounds. A null control (base against base) was run each time. Differences are B − A, medians in ms. Fixture: 3,485 progress records over the real deck, signals panel on. Harness and probes are in `/tmp/bt3` (not committed).
+
+| Row | Item | Disposition | Evidence |
+|---|---|---|---|
+| 24 | Study signals memoisation | Implemented (`createSignalsCache`, `nextSignalChange`) | Walk reuses its result only while progress, generation, pool, deck index, language and dismissals are unchanged and the clock is inside the window the walk reports (the first instant a time rule could change the output). Tests: `tests/signals-validity.test.mjs` (a fresh walk equals the cached one at every sampled instant before the window closes, and the output changes at its end), `tests/signals-cache.test.mjs` (hit/miss per input). Mutants (no window / no generation / no dismissals check): 3 of 3 killed. |
+| 28 | Dashboard activity and daily goal | Implemented (shared day index, `buildDayIndex`, `src/app/app/redraw-caches.js`) | One clock-free index of records by local day serves both the heatmap and the goal, rebuilt only when the progress object or its generation changes. Tests: `tests/day-index.test.mjs` (indexed equals walked for four seeds and four windows; the index holds exactly the finite-date records). Mutants: removing the finite-date check is killed; removing the window filter is equivalent (it has no effect on the grid, which reads only its own keys) and is kept for parity. |
+| 24 + 28 | Dashboard redraw, combined effect | Kept | Final vs base, signals on: median −3.9, −3.5, −3.0 ms (faster in 24, 22, 22 of 30 pairs). Earlier build of the same change: −3.2, −4.0, −4.6, −3.4 ms. Null control: 0.0 and 0.2 ms. p95 overlaps (no tail claim). The two changes were measured together, not separately. Retained heap on the dashboard: about +0.07 MB (19.72 → 19.80 MB). |
+| 25 | Insights partial redraw | Implemented; kept mainly for accessibility | Defect found, reproduced in the browser: changing the series dropped keyboard focus from `#insights-series` to `BODY` on the base build (confirmed by a focus probe). Only the chart body is now rebuilt, so the select keeps focus. Same `stats-open` telemetry event as before. Test: `tests/insights-view.test.mjs`, "the series select keeps its identity on change" (fails on the base source; passes now). Performance: switch median 1.7 / 1.8 ms → 0.3 / 0.3 ms; p95 6.3 / 4.2 → 1.1 / 1.1 ms; faster in 40 of 40 pairs in both runs; null control 0.0 ms. The median gain (about 1.5 ms) is below the 3 ms threshold, so the keep decision rests on the focus fix. |
+| 21 | Mock-pool allocation | Not changed (trade-off recorded) | Measured on the real archive, 3 runs: first entry into the mock screen 2.3–2.6 s and 16.55 MB retained heap. `composeMock` builds its candidate list from every question of every pool on each composition (`src/app/exam/mock-composition.js`, `buildCandidates`), so the pools cannot load lazily. Dropping them after use would trade the one-time cost for a re-parse on every composition. Owner decision needed if the first-entry cost is to be reduced by another route. |
+| 26 | XP aggregation | Not implemented | Node measurement 0.20 ms median, 0.27 ms p95 per call (`docs/perf/P3_AGGREGATES_2026-12-25.json`). The cost is below the browser's detection limit (the null control spreads ±5 ms per pair), so no A/B could show a gain and the code would add risk for none. Owner may still request it. |
+
+Verification for this change set: Node suite on the tree before the final comment-only edits: 1637 declared, 0 failures in the measured run (readiness `--write` in the CI-parity environment: "1632 pass, 5 skipped, 0 fail of 1637 declared"); Python discover: 594 declared, 0 failures; `build_app.py --check` passes; `check_app_modules.mjs`: 72 modules; `validate_module_graph.py`: ok. `scripts/evidence_manifest.py --check` FAILS on 16 artifacts built against the previous `index.html` (`docs/perf/*`, `docs/phase-a/evidence/a11y-wcag22-chromium.json`, `docs/phase-a/evidence/mutation-critical-paths-after.json`). They are regenerated by `remeasure-evidence.yml` on the branch, not by re-binding them by hand. Hosted `Static checks` runs `--check` and will fail until that workflow commits the regenerated artifacts.
+
+Register changes made for the new sink (documented, not hidden): `docs/phase-a/sec01-innerhtml-register.json` gains site 48 (the Insights series body, runtime-verified by `tests/insights-view.test.mjs`); `tests/sec01-adversarial-sinks.test.mjs` count 41 → 42; `src/app/modules.json` lists `app/redraw-caches.js`; `.github/workflows/ci.yml` runs the three new Node suites.
+
+Remaining risks: the browser probes and A/B harness are not in the repository; the mock-pool first-entry cost is unchanged; XP aggregation is not implemented; the performance-protocol records (startup trace, interaction latency, 30-minute soak) are still unreproduced.

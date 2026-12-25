@@ -1,5 +1,5 @@
 import { STATES } from '../core/constants.js';
-import { STORAGE_KEYS, VALID_STATES, memorySafeStorage, readJson, writeJson } from '../core/state-and-storage.js';
+import { STORAGE_KEYS, VALID_STATES, XP_AWARD_STORAGE_KEY, memorySafeStorage, readJson, writeJson } from '../core/state-and-storage.js';
 
 export function createInitialProgress(id, now = Date.now()) {
   return {
@@ -25,7 +25,7 @@ export function deriveStudiedState({ correctCount, wrongCount, streak, interval 
 
 export function sanitizeProgress(value, id, now = Date.now()) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const numeric = ['correctCount', 'wrongCount', 'streak', 'nextReview', 'interval', 'ease', 'difficulty'];
+  const numeric = ['correctCount', 'wrongCount', 'streak', 'nextReview', 'interval', 'ease', 'difficulty', 'xpAwards'];
   if (numeric.some(key => value[key] !== undefined && (!Number.isFinite(value[key]) || value[key] < 0))) return null;
   const correctCount = Math.floor(value.correctCount || 0);
   const wrongCount = Math.floor(value.wrongCount || 0);
@@ -35,13 +35,16 @@ export function sanitizeProgress(value, id, now = Date.now()) {
   const interval = Math.min(180, value.interval || 0);
   const ease = Math.min(2.8, Math.max(1.3, value.ease || 2.5));
   const difficulty = Math.min(1, Math.max(0, value.difficulty || 0));
+  // GM-02: the one-time XP award for this word. Kept on the record so it survives reloads,
+  // backups and later wrong answers; it is never recomputed from counts.
+  const xpAwards = Math.floor(value.xpAwards || 0);
   const hasGradedHistory = correctCount > 0 || wrongCount > 0;
-  const hasScheduleEvidence = hasGradedHistory || lastReviewed !== null || interval > 0 || streak > 0;
+  const hasScheduleEvidence = hasGradedHistory || lastReviewed !== null || interval > 0 || streak > 0 || xpAwards > 0;
 
   // Unstudied entries (or ungraded `new` entries carrying stale seed metadata)
   // always normalize cleanly to `new` so every session mode treats them identically.
   if (!hasScheduleEvidence || (value.state === STATES.NEW && !hasGradedHistory)) {
-    return {
+    const fresh = {
       id: String(id),
       state: STATES.NEW,
       correctCount: 0,
@@ -53,6 +56,10 @@ export function sanitizeProgress(value, id, now = Date.now()) {
       ease: 2.5,
       difficulty: 0
     };
+    // An award is a fact about the past, not about the schedule: a word that was rewarded and then
+    // reset, or a row imported without its history, keeps the marker so it is never paid twice.
+    if (xpAwards > 0) fresh.xpAwards = xpAwards;
+    return fresh;
   }
 
   // Legacy studied entries without a valid state (or stuck on `new` despite real
@@ -61,7 +68,7 @@ export function sanitizeProgress(value, id, now = Date.now()) {
     ? value.state
     : deriveStudiedState({ correctCount, wrongCount, streak, interval });
 
-  return {
+  const record = {
     id: String(id),
     state,
     correctCount,
@@ -73,18 +80,47 @@ export function sanitizeProgress(value, id, now = Date.now()) {
     ease,
     difficulty
   };
+  if (xpAwards > 0) record.xpAwards = xpAwards;
+  return record;
+}
+
+// Award markers, read from their own key. Returns a plain { id: count } map of positive integers.
+function readXpAwardMarkers(storage) {
+  const raw = readJson(storage, XP_AWARD_STORAGE_KEY, {});
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [id, count] of Object.entries(raw)) {
+    if (Number.isFinite(count) && count > 0) out[id] = Math.floor(count);
+  }
+  return out;
 }
 
 export function loadProgress(storage = memorySafeStorage()) {
   const raw = readJson(storage, STORAGE_KEYS.progress, {});
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const markers = readXpAwardMarkers(storage);
   return Object.fromEntries(Object.entries(raw)
-    .map(([id, value]) => [id, sanitizeProgress(value, id)])
+    .map(([id, value]) => {
+      const record = sanitizeProgress(value, id);
+      // The stable build rewrites the progress record without `xpAwards`. The marker in its own key
+      // is then the only copy, so the record takes the larger of the two (monotonic: never lower).
+      if (record && markers[id] && (record.xpAwards || 0) < markers[id]) record.xpAwards = markers[id];
+      return [id, record];
+    })
     .filter(([, value]) => value));
 }
 
 export function saveProgress(progress, storage = memorySafeStorage()) {
-  return writeJson(storage, STORAGE_KEYS.progress, progress);
+  // Markers are written to their own key in the same call, so a staged commit covers both keys. The
+  // merge is monotonic: a marker already stored is never lowered, even by a save that omits it.
+  const markers = readXpAwardMarkers(storage);
+  for (const [id, record] of Object.entries(progress && typeof progress === 'object' ? progress : {})) {
+    const count = Math.floor(record?.xpAwards || 0);
+    if (count > (markers[id] || 0)) markers[id] = count;
+  }
+  const wrote = writeJson(storage, STORAGE_KEYS.progress, progress);
+  const wroteMarkers = Object.keys(markers).length ? writeJson(storage, XP_AWARD_STORAGE_KEY, markers) : true;
+  return wrote && wroteMarkers;
 }
 
 // One headword per root: rows that share a headword's root are merged into it.
@@ -138,6 +174,8 @@ export function mergeFamilyRecord(current, incoming) {
   const pick = (a, b, merge) => (Number.isFinite(a) && Number.isFinite(b) ? merge(a, b) : (Number.isFinite(a) ? a : b));
   const merged = {
     ...current,
+    // Award counts add: each form's award was earned and must not be lost by folding.
+    xpAwards: (current.xpAwards || 0) + (incoming.xpAwards || 0),
     correctCount: (current.correctCount || 0) + (incoming.correctCount || 0),
     wrongCount: (current.wrongCount || 0) + (incoming.wrongCount || 0),
     streak: Math.max(current.streak || 0, incoming.streak || 0),
@@ -148,6 +186,7 @@ export function mergeFamilyRecord(current, incoming) {
     difficulty: Math.max(current.difficulty || 0, incoming.difficulty || 0)
   };
   if (!Number.isFinite(merged.ease)) delete merged.ease;
+  if (!merged.xpAwards) delete merged.xpAwards;
   return merged;
 }
 
@@ -208,6 +247,30 @@ export function updateProgress(progress, correct, responseTimeMs = 0, now = Date
     (total ? next.wrongCount / total : 0) * 0.7 + ((2.8 - next.ease) / 1.5) * 0.3
   ));
   return next;
+}
+
+// GM-02 (answer 71), recall-only XP. A word earns its XP once, on the first correct,
+// unassisted, first-pass recall of a word that is due for review. `before` is the record
+// as it stood before the answer was graded. A word that was awarded already never earns
+// again, and a wrong answer later does not take the award back.
+export function earnsRecallXp(before, { correct, assisted = false } = {}, now = Date.now()) {
+  if (!correct || assisted) return false;
+  if (!before || typeof before !== 'object') return false;
+  if ((before.xpAwards || 0) > 0) return false;
+  return isDue(before, now);
+}
+
+// Import and reload replace the progress map. A backup written before this award existed,
+// or one that lost a row, must not lower what the learner already has, so the higher of the
+// two award counts is kept. Max, not sum, so an award present in both is never counted twice.
+export function carryRecallAwards(progressMap, previousMap) {
+  const result = {};
+  for (const [id, record] of Object.entries(progressMap || {})) {
+    const prior = Math.floor(previousMap?.[id]?.xpAwards || 0);
+    const current = Math.floor(record?.xpAwards || 0);
+    result[id] = prior > current ? { ...record, xpAwards: prior } : record;
+  }
+  return result;
 }
 
 export function isDue(progress, now = Date.now()) {

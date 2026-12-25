@@ -264,6 +264,12 @@ test('search: the CEFR selection narrows the pool, and the note reports the coun
   assert.match(en.root.innerHTML, /CEFR filter: A1 · 1\/8 phrases in scope · 7 hidden by the level filter\./);
 });
 
+test('search: the listening entry point is localized in English', () => {
+  const en = driver({ language: 'en' });
+  en.render();
+  assert.match(en.root.innerHTML, /id="phrase-listening-open"[^>]*>[\s\S]*Practise listening/);
+});
+
 test('search: with every CEFR level switched off the note and the empty state use the format message', () => {
   const d = driver({ levels: [] });
   d.render();
@@ -489,4 +495,14 @@ test('session: a practice screen with no open session falls back to the list', (
   d.view.renderPhrasePractice(d.root);
   assert.deepEqual(d.st.log, ['exit']);
   assert.ok(d.root.querySelector('#phrase-practice-start'));
+});
+
+// PR #120, T68: a phrase question's prompt is the Vietnamese gloss. The builder says so, so
+// that no view infers the language from the shape of the string (see `masks.js` `promptLang`).
+test('a phrase question declares its own prompt language (T68)', () => {
+  for (const entry of PHRASES) {
+    const question = buildPhraseQuestion(entry, PHRASES, {});
+    assert.ok(question, 'every shipped phrase can be asked');
+    assert.equal(question.promptLang, 'vi', `phrase ${entry.id} glosses are Vietnamese and say so`);
+  }
 });

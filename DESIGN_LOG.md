@@ -3398,3 +3398,3022 @@ The node-parse A/B against the frozen baseline `dde95a9` reported the branch **3
    * **`currentStreak` read the wrong streak.** The first version set `current` from the running `run` at index 0, which is 1 at that point — but the streak *ending today* spans today plus the older consecutive days. It is now counted forward from index 0 into the older days. The test "current streak is 0 when today has no study" and "consecutive active days ending today" caught it.
 5. **Wiring and the gates.** The module is registered in `modules.json` immediately after `study-goal.js` (its only import), keeping the DAG clean (58 modules, 589 top-level names, 0 cycles). `main.js` exposes `data.studyActivity()` (heatmap + summary derived from the same cells, so they cannot disagree); the dashboard renders a full-width heatmap panel with a Monday-first weekday header, intensity-coloured cells with date+count tooltips, and a bilingual summary line. The heatmap uses a green intensity gradient defined in all four theme palettes (light/dark × classic/modern). The dashboard site is `runtime:`-verified, so the new markup is covered by the runtime browser verification and the unit suite rather than the SEC-01 static register (confirmed: re-running the register `--write` adds nothing for the heatmap). `tests/study-activity.test.mjs` was added to `ci.yml` and the readiness checklist; `readiness_counts.py --write` regenerated the Node count (1103→**1117**, 67→68 files).
 6. **Not tested here.** The heatmap's visual rendering was verified by the unit and wiring gates, not in a real browser; no browser-E2E assertion covers the new panel yet.
+
+## 2026-12-14 (later) — individually switchable components, evidence-labelled signals, and two gates the previous run left red
+
+1. **What this entry adds.** Two Phase E items in one build (`v1.1.0-dev1`, the owner's answer to DP-30).
+   **E1 — per-component switches** (`GM-01`, `GM-04`): `panelActivity`, `panelWeakSpotlight`, `panelSignals`
+   and `celebrations` are now preferences that `src/app/app/dashboard-view.js` and `src/app/app/session-flow.js`
+   read, rendered as four switches in a new Settings section. **E3 — learning signals** (`PERS-01`, answer 73): a
+   new leaf module `src/app/domain/study-signals.js` reads the stored counters and produces up to five ranked rows
+   (past-due review, repeated miss off the weak list, stored-as-mastered-but-still-missed, long-untouched), each
+   naming the numbers it came from. Nothing estimates a skill level, and nothing writes to a progress record.
+2. **Why the defaults are asymmetric.** The roadmap asks for default-off personalisation, and switching the
+   already-shipped heatmap or the celebrations off by default would remove a feature from every existing device
+   with no evidence that anyone wants it gone. So only the panel that does not exist before this release
+   (`panelSignals`) is default-off; the three that shipped keep their behaviour and become switchable. The rule is
+   written into `DEFAULT_PREFS`, not left to be inferred from four scattered literals.
+3. **Dismissal is bound to the evidence, not the word.** A hidden row stores
+   `{ "<kind>:<wordId>": { fingerprint: "<kind>:<evidence value>", at } }`. If the evidence changes, the row
+   reappears without any "restore" control — the feature cannot accumulate hidden state that no UI can undo. This
+   is also why the store is **excluded** from the v1 progress backup and from `SYNCED_STORAGE_KEYS`: it is
+   presentation, per device, like the interface language. Documented as a new `display-local` class in
+   `docs/v1.1.0/STORAGE_INTEGRITY_ROLLBACK.md`, which is what `tests/storage-inventory.test.cjs` sweeps and
+   compares; `tests/study-signals.test.mjs` asserts the exclusion from both directions (a dismissal is not a
+   preference key, and `buildImportBundle` never names the key).
+4. **The prefs block became a whitelist.** It used to be `{ ...DEFAULT_PREFS, ...stored }`, which meant any key a
+   backup or an extension named was installed into the profile store and written back on every save, forever,
+   while nothing read it; and switches read `value !== false`, so `keyboardShortcuts: "yes"` turned a feature on
+   for a learner who had turned it off. `PREF_TYPES` now declares one validator per key and `sanitizePrefs` is the
+   only path in (`loadPrefs`, `savePrefs`, `validateImportPayload`). A non-boolean falls back to the *default*,
+   which is the one value this version can describe honestly. `validateImportPayload` keeps the fail-closed
+   contract in the only direction that is safe for old files: an **absent** key is not an error (a v1.0.0 backup
+   must keep importing), a **wrongly typed** one is. `tests/static-app.test.js` now states the resulting invariant
+   precisely — a legacy backup loses nothing and gains only the documented defaults, and from the second export
+   onward the bundle is a fixed point.
+5. **Two red gates at the base commit, found while wiring the features.** These were not introduced here; they
+   were being masked.
+   * `tests/browser-learning.cjs` failed on `Settings has no untranslated beta5 copy` and
+     `the dashboard has no untranslated beta5 copy`: the study-activity panel's heading `Nhiệt độ học tập` shipped
+     with the heatmap and never got an `EN_UI_TRANSLATIONS` entry, so the English interface printed a Vietnamese
+     heading. `DP-23` (interface completeness) was therefore not met by the previous run.
+   * The same suite's `RT-03` axe audit reported `aria-prohibited-attr` (serious) on the heatmap cells:
+     the grid carries `role="img"` with its own label, so every descendant is presentational and a per-cell
+     `aria-label`/`title` is a name an assistive technology is told to ignore — 91 squares announced as nothing.
+     Fixed by making the grid `aria-hidden` decoration (`role="group"` for the visible label) and giving the data a
+     `visually-hidden` table (date × words practised, one row per active day, an explicit empty-state sentence when
+     there is none). A text alternative for a visualisation is the requirement; 91 unnamed spans never was one.
+   * **Neither failure was visible before this change**: both assertions sit after the earlier failure point in the
+     same script, so the run aborted before reaching them. A suite that stops at the first failure can hide a
+     second defect; that is recorded here rather than being treated as a pass.
+6. **Version identity.** `APP_VERSION` is `v1.1.0-dev1` and the literal now lives in
+   `src/app/core/constants.js`, `service-worker.js`, the generated `index.html` and `PRIVACY.md`. Suites read it
+   through `tests/helpers/release_version.cjs` (Node) or a regex on the declaration (Python, `tests/test_sprint_exam_features.py`),
+   and `tests/static-app.test.js` fails if a version literal reappears on a version-check line. `tests/test_deploy_gate.py`
+   no longer asserts `version == 'v1.0.0'`; it asserts the *pairing* — the page's identity must equal what the
+   sources declare, and while that identity is a prerelease the `DEPLOY_HOLD` marker must name a published stable
+   release, because a hold naming an unreleased build can never be satisfied and would keep Pages held until
+   someone edited the marker under pressure.
+7. **Release-engineering fixes.** `scripts/shard_browser_suite.mjs`'s `LAYOUT` line numbers were recomputed for the
+   edited browser suite (`--check` passes again), `.github/workflows/remeasure-evidence.yml` was rewritten to run
+   every recorded generator under `set -e`, to measure the baseline against the *previous* commit's own tree, and to
+   `--write` then `--check` the manifest; it was added to the shared `ci-paths` filter in `ci.yml`. The hosted run
+   on `main` was failing at `Run Python unit tests` because of the stale version literal, so this is a real fix, not
+   a cosmetic workflow edit.
+8. **New tests.** `tests/study-signals.test.mjs` (28 cases): every rule and its exact boundary, one-row-per-word,
+   the ranking, the cap, pool scoping, a record whose word left the deck, evidence that quotes only stored numbers,
+   locale-independent ordering, `__proto__` and other hostile stored shapes, the dismissal round-trip, the
+   fingerprint return, the whitelist, the legacy-backup import, and the render wiring for all four switches. It
+   caught two live bugs while it was being written: the sanitizer's `[a-z]+:` key pattern silently discarded every
+   `recurringMiss:` and `falseMastery:` dismissal (the Hide button looked like it worked and the row came back), and
+   `evaluateStudySignals` read an own `__proto__` key as a learner record.
+9. **What was NOT tested.**
+   * The E3 panel is **off by default**, so the real-browser page walks (`browser-learning.cjs`,
+     `browser-english-ui.cjs`, the a11y gate) do not render it: its markup is verified by
+     `tests/study-signals.test.mjs` and `tests/dashboard-view.test.mjs` against a fake container, not in a browser.
+     No screenshot, no axe run and no keyboard-traversal result exists for the signal rows or their Hide button.
+   * The heatmap text alternative WAS re-verified in a real browser: `tests/browser-learning.cjs` ran its `RT-03`
+     axe audit across all six views in light and dark on the committed build and reported no violation (the run then
+     failed later, on an `About` assertion that still typed `v1.0.0`; that literal is now derived too).
+     `tests/a11y-wcag22-gate.cjs` also passed on the same build — 27 states, 72 non-text contrast measurements, 488
+     axe-undecidable text runs, keyboard traversal, 320 px reflow and reduced motion — which now covers the four new
+     Settings switches but still not the dashboard, so the heatmap evidence is the `RT-03` run, not this gate.
+   * The four new switches were not exercised by the hosted browser matrix in this session (it runs the shards of
+     `browser-learning.cjs`; the switches render at their defaults there, and only their defaults).
+   * No mobile-device or screen-reader verification was performed. `target-size` (24×24) for the new rows is
+     asserted only by the CSS rule that the a11y gate would measure.
+   * Perf was measured on a 2-CPU/3.9 GB sandbox with the recorded serial protocol, not on CI hardware.
+
+### What changed in review, and what that says about the design
+
+* **A fingerprint must cover the whole claim.** Binding a dismissal to `evidenceValue`
+  alone was binding it to the *headline* number, while the sentence the learner dismissed
+  quotes a second one. `2/20 → 2/21` is the same miss count and a different claim, so the
+  rule became: the fingerprint contains exactly what the evidence text prints, per rule.
+  Cheap to state, and the original version passed 30 tests — because every one of them
+  changed the headline number when it changed any number.
+* **A display limit belongs to the display path.** `evaluateStudySignals` is also the
+  function a future test or export might call for "all signals about this learner";
+  silently truncating it to 5 made dismissal behaviour depend on how many candidates
+  existed. `limit` now defaults to "no cap" there, and `visibleSignals` caps after
+  filtering.
+* **Workflow shell needs behavioural tests.** The `printf`-generated askpass helper was
+  invisible to a text-matching guard: the file contained a plausible `%s`. Extracting the
+  snippet and running it found the bug in one iteration, and the same technique now covers
+  `set -e`, the paths filter, and the baseline resolution.
+* **One list, not three.** A whitelist that has to be written down twice (once as a type
+  table, once as a UI list) drifts; `COMPONENT_PREF_KEYS` / `COMPONENT_SWITCH_ROWS` make
+  the switchable set a single definition that `main.js`, Settings and the tests all read.
+
+* **Focus restoration is a per-action contract.** A redraw has two very different meanings
+  — "the learner went somewhere else" and "the learner changed something here" — and the view
+  layer cannot tell them apart, because both arrive as `renderShell()`. So the distinction is
+  made at the call site: navigation keeps the jump to `#content`, in-place changes opt into
+  `rerenderKeepingFocus(selector)`. A generic "always preserve focus" rule would have broken
+  the intended behaviour of navigation, and a rule buried in `renderView()` could not know
+  what to focus when the dismissed element no longer exists.
+
+## 2026-12-14 (later still) — hearing the word, and the two states a browser cannot be trusted about
+
+Two design decisions in the pronunciation feature are worth their entry, because both were
+wrong in the obvious direction first.
+
+**An empty voice list is not "no English voice".** `speechSynthesis.getVoices()` returns `[]` on
+its first call in Chromium and fills in asynchronously, firing `voiceschanged`. A readiness check
+with three states (`ready` / `missing` / `unavailable`) would therefore have reported "this device
+has no English voice" on every Chromium page load, disabled the feature, and told the learner
+something false — while a Node test that hands the code a populated fake would never have seen it.
+So the domain module has four states, and `unknown` is the one that means *"the list has not
+arrived yet: draw the control, subscribe, and speak with the language tag alone"*. `assigning no
+voice object is legal`: the engine resolves `lang` itself. The invariant to remember when touching
+this file: an empty list must never be evidence of absence.
+
+**Only speak what is on screen, and only in a voice that can say it.** The button is generated
+from the same accessor that renders the example (`examplesFor(entry)[0].en`), so the audio cannot
+drift from the printed sentence. But the graded prompt is not always English — recall and spelling
+show the Vietnamese meaning — and reading `dòng sông` with an `en-GB` voice is not a slower accent,
+it is a wrong answer. Vietnamese is written in the Latin alphabet, so "is it ASCII" does not
+separate the two languages; the tone and vowel letters do (`speaksEnglish`). A view that asks for
+a button on Vietnamese text gets no button, and the request builder refuses it a second time. The
+safe direction is the silent one, and the guard lives in the domain module rather than in the
+views so a future screen inherits it.
+
+`src/app/ui/speech.js` is deliberately the only file in the app that touches `speechSynthesis`;
+`domain/pronunciation.js` is deliberately the only place that decides anything about whether to
+speak. Cancel-before-speak (a tap means "again", not "four times") and cancel-on-turn-change
+(speech belongs to the card that was on screen) are the controller's, because they are imperative.
+
+**DP-33, closed for the settings page.** Sweeping the pre-existing controls to
+`rerenderKeepingFocus` produced two bug reports about the fix itself. First, the policy counted
+`#content` — its own last resort — as captured focus, so any redraw that began while the page
+body held focus silently ignored the selector its caller passed: the accent picker proved it in a
+real browser. A control that is already the fallback is not "the control the learner is holding".
+Second, a panel written into an *already-bound* container (the answer feedback, the match result)
+renders brand-new buttons that the card's earlier bind cannot reach; the control appeared and did
+nothing. Binding is therefore scoped per panel, which also keeps it idempotent. The unflag buttons
+follow the positional rule the dismissed signals use — focus the row that took the place, else the
+last row, else the panel heading (`#flagged-title`, now `tabindex="-1"`) — because a list that
+shrinks must not move the learner backwards.
+
+## 2026-12-15 (backfilled) — the exam practice clock, and what a deadline is allowed to claim
+
+**Type: decision + implementation.** This entry was written on 2026-12-16, one task later, because
+`AGENT.md` rule 5 was missed for the timer round. It is appended here in date order rather than inserted,
+so no earlier entry is rewritten.
+
+1. **What was decided.** The practice screen now runs a real clock (owner answer 61, closing DEF-02/EX-08):
+   countdown, count-up and hidden modes, an adjustable duration, pause/resume, per-section remaining time,
+   one-shot two-minute and thirty-second notices, and automatic submission at the deadline. Four boundary
+   decisions are recorded in **DP-37**: the default duration is **derived** (60 s × scorable items of that
+   paper) and the setup screen says *KHÔNG phải thời lượng thi chính thức*; section budgets are derived
+   **pacing**, never presented as official section timing; the ticking readout is silent
+   (`role="timer"`, `aria-live="off"`) and only the events are announced, because a once-per-second live
+   region is not a WCAG 4.1.3 status message; and `mode: 'off'` still enforces the deadline, while pausing
+   does not — hiding a number is a preference, pausing is an action.
+2. **What was verified.** `tests/exam-clock.test.mjs` (14 tests) on the pure model, and
+   `tests/browser-exam-clock.cjs` (24 checks) in a real browser through the shipped page, including the
+   deadline reached by offsetting the page's own `Date.now` rather than emulating clocks.
+3. **What was NOT tested.** No screen-reader pass on the announcement region, and no real-device run: the
+   deadline behaviour is verified on Chromium in this sandbox, while Firefox and WebKit cover it only in
+   the hosted matrix.
+
+## 2026-12-16 — the archive ships its repeated prose once, and a decoder that refuses to guess
+
+**Type: decision + implementation.** No new owner decision came from this task; it is the standing mandate
+(keep working on valuable `v1.1.0` work) applied to a measurement. The user's wording this round was a
+continuation instruction, not a product request, so nothing below is attributed to them as intent.
+
+1. **What was decided, and why it is interning rather than lazy-loading.** The payload audit summed every
+   key of the shipped `#exam-data` block and found the cost was repetition: 6,708 answer-key entries restating
+   2,896 `reasoning` strings, 709 `limitations` lists and three small status enums. `#exam-data` now stores
+   each interned value once in a string table and leaves a negative slot reference (`-1` = table[0], so 0 can
+   never read as an index). The app expands it at load time (`expandExamPayload` in `src/app/exam/archive.js`).
+   Chunk-loading the archive was rejected: this app's offline story and DP-36's two channels both rest on
+   *one file per channel*, and a network dependency inside the exam tab would trade a solved problem for a new
+   cache-versioning one. **DP-38** records this and the rest of the decisions.
+2. **What was deliberately left alone.** `markdown` (106 unique transcripts, 4.35 MB) and per-entry `sources`
+   (5,721 distinct values, 1.36 MB) are not interned — a table of unique text is the same size as the text, and
+   it would still have to be parsed and dereferenced. Only fields whose values repeat earn a slot.
+3. **The boundary that the code must keep.** A damaged envelope is refused, never repaired: an out-of-range,
+   positive, non-integer or wrongly-typed reference throws `Dữ liệu kho đề không phải JSON hợp lệ.` The reason
+   is not tidiness — an unresolved reference that survives into `reasoning` or `candidates` becomes answer data
+   that the scorer grades, and the learner receives a confident score instead of an error. A **plain array**
+   still loads untouched, because that is what a service-worker-cached page and the hostile-input browser
+   suites hand the loader.
+4. **What was verified.** Byte totals: `#exam-data` 10,849,195 → 9,146,634 (−15.7 %, 3,634 table entries),
+   `index.html` 15,416,621 → 13,716,266 (−11.0 %). Losslessness: the pre-change block and the post-change block
+   were deep-compared after decoding — same 106 records, same 6,708 entries, identical `contentSha256` list, so
+   `paperKey`, history records and stored scores do not move. New suites:
+   `tests/test_exam_archive_embed.py` (5) and `tests/exam-archive-interning.test.mjs` (9, including a pin that
+   the app decoder and the auditors' independent decoder in `scripts/exams/exam_block.mjs` agree on the shipped
+   page and on thirteen damaged envelopes). The seven affected existing suites pass (135 tests), and
+   `scripts/readiness_counts.py --write` measured the whole universe with no failures.
+5. **What was measured, and what is not claimed.** The alternating A/B harnesses were re-run against
+   `df49974` and re-bound in `docs/evidence/MANIFEST.json`: page boot (extract + parse the three blocks +
+   boot) **184.99 → 167.78 ms median, −9.3 %**, intervals not overlapping; exam open (parse the archive block,
+   then run the build's own loader, which is the whole cost of the new expansion) **59.62 → 59.37 ms,
+   −0.42 %**, overlapping, so the decode step is free at this resolution; node module parse **0 %**, as it
+   must be, since interning moved data rather than code. The 30-minute exam soak on this build: 2,045
+   cycles, 0 action failures, 0 page errors, heap slope −0.01 MB/min; the mutation matrix killed 34/34; and
+   `docs/evidence/MANIFEST.json` re-bound to 0 findings and 0 unbound. What is *not* claimed: these are file bytes and
+   desktop-Chromium timings, not transfer bytes or device numbers — Pages serves a compressed response (so
+   the download saving is smaller than 1.7 MB), and no iOS/Android run exists for either the parse win or the
+   expansion cost, which on a low-end phone is the one figure worth re-measuring.
+
+## 2026-12-18 — closing the review ledger: five places where the right answer was to stop asking the world
+
+1. **A pull request must derive the root identity from the build it is asking about.**
+   `pages-smoke.yml`'s pull-request step reads the deployed commit's `index.html` for `APP_VERSION`, then
+   asked the *current* release state what the root should declare. Two things are wrong with that, and only
+   one of them was in the review. The reported one — a newer published stable moving the expectation —
+   had already been designed out: `preview_root_version()` resolves `LATEST_STABLE_VERSION` from
+   `src/app/core/constants.js`, and the gate's job is to *report* a newer publication
+   (`root stays the declared v1.0.0 although v1.2.0 is published`) without obeying it. What remained was
+   that the declaration itself came from the pull request's own merge ref, so a branch that edits
+   `LATEST_STABLE_VERSION` would expect a root the deployment never staged. The step now fetches
+   `constants.js` at the deployed SHA — the same raw-media-type call it already uses for `index.html` —
+   and passes it into `served_versions(..., declared=...)`. The design rule behind it: **an expectation
+   about a deployment is a function of the deployment**, plus only those live facts the deploy gate itself
+   had to read (is that declared tag published?). Everything else is release state, and release state is
+   what the deploy job is for.
+   The same reasoning sets the failure mode. A prerelease whose declared stable is not published has no
+   root to probe; the old code fell back to `expected=$version`, i.e. asserted that the beta is served at
+   the root — a page that is never published there. It now errors, in the same wording and the same shape
+   as the release-event step, because two paths that compute the same expectation should refuse the same way.
+   `preview_root_version()` and `served_versions()` take `declared` as an optional third argument so the
+   deploy gate keeps reading its own checkout (it *is* the build being staged) with no call-site change.
+
+2. **`--paginate` is a stream, not a document, and the reader has to know which one it was given.**
+   `gh_json` in `validate_release_channels.py` used `json.loads`. The flag emits one array per page
+   concatenated, so a single-page repository parsed and a large one raised `Extra data` — and the reason
+   string then said the releases endpoint was unreadable, sending the next reader to the network. The fix
+   is the `raw_decode` loop `app_release_gate.py` already carries, deliberately **not** extracted into a
+   shared module: the two scripts are invoked by different workflows with different `sys.path`, and a
+   shared helper would buy 30 lines at the cost of coupling two release gates that fail independently.
+   Each page must be an array; a bare object or scalar means the response is not a release list and is
+   refused rather than merged. `json_stream()` sits next to `gh_json` because it exists only for that caller.
+
+3. **A cleanup function belongs next to the resource, not next to the success path.**
+   `tests/browser-speech.cjs` acquired its server closer when the lease fix landed, but it was pushed
+   onto the `open` list after `newPage` — and `newPage` alone waits up to 120 s for the app to boot, with
+   two `addInitScript` calls and a `goto` in between. Any failure in that window leaked the server.
+   `closeServer` now runs immediately after `serve()`, is idempotent through a `serverClosed` flag (the
+   phase `close()` also calls it), and `page.close` stays on `open` so both orders still run exactly once.
+   The regression is pinned structurally, not by running the flaky path: `tests/workflow-annotation.test.mjs`
+   reads `browser-speech.cjs` and asserts `serve < open.push(closeServer) < page.goto`, because a timing
+   test that only fails when the socket actually leaks would be a test nobody waits for.
+
+4. **A test helper must be able to survive the shape the test is about.**
+   `tests/study-signals.test.mjs`'s `signals()` helper called `Object.keys` on its input before any rule
+   ran, so the hostile case — `Object.create(null)`, `null`, `undefined`, `42` — failed in the *setup*
+   with `TypeError`, and the three rules the case existed for were never exercised. The helper now builds
+   its index from `Object.keys(... ?? {})`, so a hostile payload reaches the code under test. This is the
+   general form of a lesson the repository has already learned twice: the fixture must not be stricter
+   than the subject, or the assertion you get is about the fixture.
+
+5. **Privacy prose is a contract, and the two languages were stating different contracts.**
+   The English paragraph in `PRIVACY.md` already said only the accent is stored and that the app never
+   records a voice name; the Vietnamese said the chosen voice's *name* was saved. With DP-34 (local voices
+   only, default off) the code stores `speechAccent` in `prefs` and nothing else, so the English text was
+   right and the Vietnamese was a promise the app does not keep. Both now say the same thing, in their own
+   language, and `T6` — which had asked for exactly this distinction between the `prefs` and `signals`
+   stores — was verified already satisfied rather than re-fixed.
+
+6. **What is deliberately not claimed.** No device evidence exists: `adb` is not installed in this
+   sandbox, so `PERF-01`, DP-04 device acceptance and the Android path stay **BLOCKED**, never PASS. The
+   axe gate is one of three WCAG layers; the manual keyboard and screen-reader layers were not run in this
+   session, so no conformance is claimed. Phase A and Phase C exits remain unclaimed, `DEPLOY_HOLD` still
+   names `v1.0.0`, and no tag, GitHub Release or stable cutover was created. The one number that will move
+   after this entry is the evidence manifest, which is re-bound by the re-measure rather than by hand.
+
+## 2026-12-18 (later) — proving the static innerHTML slots from the code, and the scanner that hung while reading them
+
+1. **What was decided.** A11's remaining gap was the one the phase report had been honest about: the 16
+   static-reasoned `innerHTML` sites were justified by reading, and "the code-level checks that would prove
+   each invariant are not yet written". This entry writes them. `scripts/sec01_invariants.mjs` re-reads the
+   shipped source, takes each static site's recorded interpolation list, keeps only the outermost slots (a
+   nested slot cannot be safer or more dangerous than the expression containing it) and proves each one:
+   literal, number, an escaper, `translateUiText` over copy the application wrote, or a helper proved
+   recursively from its own body with *this* call's arguments bound across the call boundary.
+
+2. **What changed.** 339 outermost slots across the 18 static sites: **280 proved** — 36 number, 155
+   literal, 36 escaped, 51 helper, 2 fixed copy — and **41 frozen in `EXCEPTIONS`**, each with the reason the
+   classifier could not prove it. The exceptions are the honest residue: parameters whose callers are not all
+   visible, and runtime object handles (`data.vocabulary`, `previousPaper`, `rendered.html`, `question`) that a
+   static proof cannot reach. They are a reviewable artefact, not a generated one: `tests/sec01-invariants.test.mjs`
+   fails when a slot is neither proved nor excepted, when an excepted slot no longer occurs in shipped source,
+   and when the list grows past 45 entries, so adding one is a code change that has to be reviewed.
+
+3. **The bug the work surfaced.** `scripts/sec01_interpolations.mjs` skipped strings with
+   `while (src[j] !== c) { … }` and no end bound. `escapeHtml` contains
+   `replace(/[&<>"']/g, …)`; the scanner met the `'` inside that regular expression, never found a closing
+   quote, and spun forever — the audit hung on the first file that used it. The skip is now bounded, `/* … */`
+   without a closer no longer rewinds the scan to offset 0, and regular-expression literals are skipped so a
+   quote inside one is not read as a string. This is a fix to the *tooling*, not to shipped application code.
+
+4. **What was verified.** `node --test` on the CI static-checks list: **1235 tests, 1230 pass, 5 skipped,
+   0 fail** (the new suite contributes 6). `tests/sec01-static-interpolations.test.mjs` and
+   `tests/sec01-html-escaping.test.js` still pass 20/20, so the register's exact-list contract is unchanged.
+   Python `unittest discover`: 498 OK. Mutation matrix `scripts/mutation_critical_paths.mjs`: 34/34 killed.
+   `evidence_manifest.py --check`: 0 failures, 0 unbound. `evidence-prose-consistency`: 10/10. The readiness
+   checklist's Node row now names `sec01-invariants.test.mjs` (`6`) and totals 1339 declared, which is what
+   `tests/test_ci_gate_coverage.py` checks; `tests.test_ci_gate_coverage` 11/11 OK. The new suite is wired into
+   `.github/workflows/ci.yml` next to the other SEC-01 suites.
+
+5. **What is deliberately not claimed.** This does not close A11 by itself: 41 of 339 slots are *excepted*,
+   not proved, and the exception reasons say what the classifier could not derive rather than asserting
+   safety. Their safety still rests on the register's reviewed classification, the exact-list test and the
+   runtime hostile-input suites. No browser suite was run in this session (no local Playwright), so the
+   browser matrix result still comes from CI. Phase A exit remains unclaimed; A3, A4, A5 and the manual
+   keyboard/screen-reader layers are untouched by this entry.
+
+## 2026-12-18 (later still) — five review threads on #121, and the four places the shipped code was wrong
+
+1. **What was found.** PR #121 carried five unresolved review threads; re-fetching them (GraphQL
+   `reviewThreads`, paginated, `isResolved: false`) returned exactly those five and nothing newer, so
+   each was verified against the working tree rather than against the comment's wording. Four were
+   real defects in shipped code, one was a real defect in a measurement script:
+   (a) `voiceIsOnDevice()` read an *absent* `localService` as "on-device";
+   (b) `mode: 'off'` hid the exam clock's readout and the pause control with it, on a clock that still
+   expires and still auto-submits;
+   (c) `importFile()` called `clearActiveSession()` and swapped every in-memory store before
+   `commitLearnerImport()`, so a refusal destroyed the session for an import that never happened;
+   (d) `highlightMatch()` built its RegExp from the raw query and ran it over the raw row while
+   `searchVocabulary()` matched on `normalize()`d text;
+   (e) `readiness_counts.py` wrote `unit['pass'] = collected - fail`, which contains the skips, and
+   `count_cell()` subtracted them a second time.
+
+2. **What was changed, and the shape of each fix.** (a) `localService === true` is now the only
+   attestation that counts — DP-34 is a promise about where the text goes, so "probably local" is not
+   locality, and an engine that never reports the property shows *no on-device voice* instead of
+   speaking. (b) the pause button became plain markup inside the bar; only the number and the section
+   pacing stay conditional on `hidden`. (c) every value the commit writes is computed into a local,
+   committed, and applied to `state` only after `importSucceeded()` — memory follows the stores, it
+   never leads them; the failure path still calls `reloadLearnerStores()` because `rollback-failed`
+   means the store may be half written. (d) one normalisation is now shared: `highlightMatch()`
+   normalises the query before compiling (so the cache key is the normalised form) and, for a
+   non-ASCII row, builds a per-character offset table that maps a match in normalised space back to a
+   slice of the original string — a character that normalises to nothing is folded into the previous
+   character's `end`, so highlighting never drops a code point the row displays. ASCII rows keep the
+   identity mapping, which is every English headword. (e) `unit['pass']` excludes skips, a green run
+   requires `passed + skipped >= declared`, and `python_status()` returns the measured pass count as
+   its numerator instead of the declaration (a no-op while `pass` contained the skips, a double count
+   the moment it did not).
+
+3. **What was tested.** `tests/pronunciation.test.mjs` (16) — true/false/missing/non-boolean, the
+   `pickVoice` refusal for an unattested voice, and the readiness counts for a mixed list;
+   `tests/exam-clock.test.mjs` (22) — a hidden one-minute attempt is paused past its deadline and
+   never expires, then resumed and does, with the markup assertion that the control is actually
+   rendered (the fake container's `querySelector` invents a node for any selector, so a click alone
+   would have proven nothing);
+   `tests/file-actions.test.mjs` (31) — a quota refusal and a conflict raised from inside the
+   confirmation dialog both leave `clearedSessions === 0` and storage untouched, with the existing
+   success case as the positive control;
+   `tests/search-view.test.mjs` (20) — a diacritic-free query that the filter ranks is marked, `d`
+   for `đ`, combining marks against precomposed characters, a negative control for a query the filter
+   rejects, and byte-for-byte restoration of the row with its escaping intact;
+   `tests/test_readiness_counts_generation.py` (16) — a green run that skipped renders a checked,
+   balanced row, and the old skip-inclusive numerator fed straight back in renders `[ ] FAIL`.
+
+4. **What was verified.** Each of the four code fixes was mutated back out and its own suite went
+   red, then restored: all four controls reported `CONTROL OK`. Node's full readiness universe
+   (81 files, `NODE_PATH` set): **1343 declared, 1338 pass, 5 skipped, 0 fail**. Python
+   `unittest discover`: **500 OK (skipped=9)**. `scripts/readiness_counts.py --check`:
+   `ok: readiness counts match the measured suites`, with the checklist's Python row
+   `[x] PASS (496 pass, 9 skipped, 0 fail of 505 declared)` and Node row
+   `[x] PASS (1338 pass, 5 skipped, 0 fail of 1343 declared)` — both satisfying
+   `pass + skipped + fail + unmeasured = declared`. Mutation matrix `scripts/mutation_critical_paths.mjs`:
+   **34/34 killed**. `evidence_manifest.py --check`: 0 failures, 0 unbound (13 entries).
+   `evidence-prose-consistency`: 10/10. The SEC-01 numbers are unchanged — **339 roots, 280 proved
+   (36 number / 155 literal / 36 escaped / 51 helper / 2 fixed), 41 in `EXCEPTIONS`** — because the
+   removed clock interpolation and the interpolation it exposed are one root either way; only
+   `docs/phase-a/sec01-innerhtml-register.json` site 39's list moved (232 → 231 entries), re-recorded
+   with `scripts/sec01_interpolations.mjs --write`.
+
+5. **What is deliberately not claimed.** No browser suite was run in this session (no local
+   Playwright), so the browser matrix result still comes from CI. The pronunciation change makes an
+   engine that omits `localService` unable to speak; that is the fail-closed reading the finding and
+   DP-34 require, and it is stated rather than hidden. Phase A exit remains unclaimed: A3, A4, A5,
+   DEF-04 and the manual keyboard/screen-reader layers are untouched by this entry.
+
+## 2026-12-19 — the register, the report and the roadmap disagreed with the tree, so the tree won
+
+1. **What was checked.** Every *evidence cell* in `docs/phase-a/PHASE_A_TASK_REGISTER.md`, and every
+   *status statement* in `docs/phase-a/PHASE_A_REPORT.md` and `docs/v1.1.0/ROADMAP_V1.1.0.md`, was
+   re-read against a live measurement on the working tree at `451b561`. Nothing was edited in place
+   where it recorded history; stale statements were superseded by dated appends instead.
+
+2. **What was wrong, and the command that said so.**
+
+   | Where | It said | The tree says | Measured by |
+   |---|---|---|---|
+   | register, A11.3 | **16** static-reasoned sites | **18** | `sec01-innerhtml-register.json` `verificationSummary.staticReasoned`; `tests/sec01-html-escaping.test.js` recomputes it from the per-site strings (15/15) |
+   | register, A11.4 | `sec01-invariants.test.mjs` **6/6**; Node list **1235/1230/5/0** | **13/13** (6 across the pair → **19**); Node **1255/1250/5/0** | `grep -c "^test("`; `node --test` over the 72-file `ci.yml:289` list |
+   | register, A5 | fault matrix **23**, learner-stores **24** | **22** and **25** | `grep -c "^test("` |
+   | report §12 verdict, A4 row, §12.4, §13.4 | `createApp` is a **2,941-line** closure, A4 "not started"/"PARTIAL" | **1,149 lines**, `createApp` at `main.js:34`, composition root; `src/app/modules.json` orders **64** modules and `tests/test_module_graph_is_dag.py` is 6/6 | `wc -l`; `grep -n`; `python3 -m unittest tests.test_module_graph_is_dag` |
+   | report §12 ARCH row | "7 import cycles are reviewed and allowlisted"; closure of 2,940 lines | **0 reviewed import cycles**; `KNOWN_CYCLES = frozenset()` | `python3 scripts/validate_module_graph.py` |
+   | report §12 A11 row, §13.4 | **32** sinks; invariants "6 tests" | **33** `innerHTML` + 1 `otherSink`; invariants **13**, register **6**, escaping **15** | `grep -c`; `node --test` |
+   | roadmap `:234`/`:238` | "2,941-line closure"; "16 static-reasoned … 32 sinks" | see above | see above |
+
+   None of these was a disagreement about *right versus wrong behaviour*. Every one was a number that had
+   moved while the PR #121 review threads were being answered, and that nobody had written back into the
+   prose. That is exactly the failure mode the review process exists to catch, and it had gone unnoticed
+   because the prose is not a gate — nothing in CI reads these sentences.
+
+3. **What was not touched.** A11.4 is preserved exactly as shipped: 339 slots, **280/339 proven**, **41**
+   bounded `EXCEPTIONS` with a written reason each, the scanner-hang fix in `scripts/sec01_interpolations.mjs`,
+   the six original invariant tests, and **both** negative controls. The buckets (36 number / 155 literal /
+   36 escaped / 51 trusted / 2 fixed) were re-measured and are identical. `sec01-innerhtml-register.json` is
+   byte-for-byte unchanged — it was regenerated only by `node scripts/sec01_interpolations.mjs --write`, and
+   that ran with a zero diff.
+
+4. **What was written, and how.**
+   - `docs/phase-a/PHASE_A_TASK_REGISTER.md` — four evidence cells corrected in place (they are measurements
+     of the present, not history) plus a dated entry in the append-only log at `## Append-only log`.
+   - `docs/phase-a/PHASE_A_REPORT.md` — **§34** appended, superseding §12/§13's status statements with a
+     claim/measurement table. §12 and §13 themselves are untouched: they record head `1ce61f8`, and rewriting
+     them would destroy the trail.
+   - `docs/v1.1.0/ROADMAP_V1.1.0.md` — a dated **Phase A status (2026-12-19)** block inserted after the
+     2026-12-05 block, which stays where it is.
+   - `CHANGELOG.md` and this file — dated entries.
+
+5. **What the corrections do not buy.** Phase A is still **PARTIAL** and its exit is still **not claimed**.
+   Fixing a sentence is not an exit criterion. The three BLOCKED rows — A1.4/DEF-04 (the historical Firefox
+   log, unreachable from here), A2.3 (manual keyboard and screen-reader layers; no screen reader, display or
+   audio output exists in this sandbox, and a virtual screen reader was rejected as non-evidence), A2.4
+   (no device, no `adb`, no farm) — all need **owner-side hardware or AT access** and none has been
+   simulated. The A3 30-minute memory trend and PERF-01 remain unmeasured. §9's independent tracks (C1
+   provenance/copyright schema, D0 spikes, F0 conflict prototype, E0 evidence protocol) do not wait on any
+   of this, and they are where the work goes next.
+
+6. **A finding left open on purpose.** `docs/v1.1.0/evidence/check_planning_package.py` exits **1** with
+   **17** errors at `451b561` — bare filenames (`ci.yml`, `main.js`, `session-flow.js`, …) that it resolves
+   against the repository root. It is documented in the roadmap as "run it before each commit" but it is
+   **not wired into CI**, so it has been red for a while without anyone noticing. It is a pre-existing
+   baseline, was not made worse here, and is recorded in `PHASE_A_REPORT.md` §34.5 rather than silently
+   fixed, because touching four planning documents inside a documentation-reconciliation pass would blur
+   what this commit changed.
+
+## 2026-12-19 (later) — C1: three properties that refuse to imply one another, and the 0 that matters
+
+1. **What was asked for.** Track 2 of `ROADMAP_V1.1.0.md` §9 says C1 comes first and
+   everything else in the content track waits on it. The written standard already
+   existed — `CONTENT_QUALITY_PLAN.md` §3 and §10 — but only as prose. Nothing in the
+   repository could *fail* if a paper's copyright status were silently dropped, if a
+   repost were read as permission, or if `curated_verified` were typed in for a paper
+   whose key file says otherwise. Prose that cannot fail is a preference.
+
+2. **What was built.**
+   - `docs/v1.1.0/exam-provenance.schema.json` — draft 2020-12, `additionalProperties`
+     false at every level, one record per paper with three separate blocks.
+   - `scripts/validate_exam_provenance.py` — `--write` derives the registry from
+     `docs/exam-provenance-audit.json` + `data/exam-curated-keys.json`; `--check`
+     validates shape, enums, cross-field rules, input agreement, derived summary counts
+     and input SHA-256s. Standard library only, so the test suite needs no new install.
+   - `docs/v1.1.0/exam-provenance-registry.json` — 106 records, byte-identical on
+     rebuild.
+   - `tests/test_exam_provenance.py` — 31 tests.
+
+3. **The numbers, and why they are what they are.**
+
+   | | |
+   |---|---|
+   | reliability | official **0** / repost **106** / unknown **0** |
+   | verification | curated_verified **69** / source_transcription_unverified **31** / incomplete_stimulus **6** |
+   | copyright | cleared **0** / unknown **106** → clearable **0** |
+
+   - **0 official** is not pessimism, it is `audit_exam_provenance.py`'s own verdict:
+     `verifiedPrimary` has never been non-zero, all 106 papers come from one
+     republishing host. The registry maps `verified-primary → official`, anything with a
+     recorded URL and host → `repost`, else `unknown`, so an official source becomes
+     expressible the day the audit actually finds one — and is not expressible by
+     accident.
+   - **69 / 31 / 6** is a roll-up, not an opinion: 69 papers have curated keys covering
+     every scorable question; 31 have answer claims in the source transcription that
+     nobody curated (so `source_transcription_unverified`, which is exactly what §3.2
+     means by a key you have not verified); 6 papers have *no* scorable question at all,
+     every one exempt as `structural_transcription_defect`, which §3.2 reads as
+     `incomplete_stimulus`. The audit's own `crossCheckStatus` is deliberately not
+     consulted: a cross-checked secondary source is provenance evidence, not a curated
+     key, and §3.2 keeps those apart. Under-claiming is the safe direction.
+   - **clearable 0** is the deliverable. §10 says redistribution status must be recorded
+     per paper and none assumed cleared. Recording `unknown` 106 times *is* the
+     compliance action; promoting any of them would be the fabrication. The distribution
+     gate reads `cleared` only, so this single number is what stops the web build, the
+     APK and the `.exe` from claiming rights they do not have.
+
+4. **Two real bugs the schema validator found before anything was trusted.**
+   `"type": "const"` is not a JSON Schema type, and a `$ref` sibling to
+   `additionalProperties: false` with no local `properties` rejects everything the `$ref`
+   resolves to — so the summary count objects were all illegal while the file still
+   *looked* like a schema. Both were caught by `Draft202012Validator.check_schema` and
+   the registry pass, not by reading it. That is why `jsonschema==4.26.0` went into
+   `tests/requirements.txt` rather than being left as a local convenience: a schema
+   nobody parses is not a schema.
+
+5. **Design decisions worth remembering.**
+   - The two things JSON Schema structurally *cannot* catch — a duplicate record id and
+     a summary count that was typed instead of derived — are exactly the two a hand-rolled
+     layer adds. A test asserts both: schema passes, script fails. Neither layer is
+     decoration, and the test says why.
+   - `school` is absent everywhere and the test asserts `PROVENANCE_KEYS` does not
+     contain it. DP-26 is a proposal; writing the field "just in case" would manufacture
+     the metadata the decision says does not exist, and would make a school filter look
+     buildable.
+   - `modifications` is `unknown`, not `none`. The pipeline does not track transcription
+     changes, and `none` is a claim.
+   - `--check` binds the registry to its inputs by SHA-256, so editing the provenance
+     audit without rebuilding fails loudly instead of passing against a stale file.
+   - No CI workflow edit: the gate hangs off `unittest discover`, which every workflow
+     already runs. Adding a step would have meant touching `ci.yml`, the gate-coverage
+     test and the readiness counts for no extra safety.
+
+6. **What C1 does not do.** It does not clear a single paper, does not add content, does
+   not touch `index.html` or the shipped archive, does not build a school filter, and
+   does not start C4/C5. Phase A exit is untouched and still unclaimed: A1.4/DEF-04,
+   A2.3 and A2.4 remain BLOCKED on owner-side log, assistive-technology and device
+   access.
+
+## 2026-12-19 (later still) — F0: making the conflict table earn the word "confirmed"
+
+1. **What was actually blocking, and what was not.** Phase A exit needs owner hardware
+   and assistive technology, which this sandbox does not have. That blocks *A*, and only
+   A. §9 lists five tracks that are independent of it; C1 shipped this morning. D0 was
+   checked first and is genuinely stuck: `rustc`, `cargo`, `java`, `javac`, `adb`,
+   `gradle` and `dotnet` are all absent, so a Tauri Windows prototype or a TWA build
+   cannot be started here — recorded, not worked around. That left F0 and E0. F0 went
+   first because SY-01 is P0 and the roadmap explicitly puts it "parallel from the
+   start".
+
+2. **The thing being tested was a table that had never been run.** DP-23 states six
+   conflict rules and then says, in its own words: *"Gate: F0 two-device tests. Revise
+   the table if the tests show a loss."* Until today nobody had run them, so the table
+   in `ARCHITECTURE_PROPOSAL_V1.1.0.md` §7 was a proposal with a gate attached that
+   nobody had walked through.
+
+3. **The design that makes a pass mean something.** Every scenario runs twice: once
+   under the DP-23 rule, which must lose nothing, and once under universal
+   last-write-wins by timestamp — the strategy the owner rejected as a *universal* rule
+   (answer 52) — which must lose something. If the control also loses nothing, the
+   scenario is reported `inconclusive` and is not counted as evidence. Result: **6
+   scenarios, 0 losses under the rules, 6 losses under the control.** The rules are not
+   passing because the tests are gentle.
+
+   | class | what the scenario does |
+   |---|---|
+   | review events | both devices record offline, one upload duplicates; union by client ID keeps all three, LWW keeps one device's log |
+   | exam attempts | identical duplicate collapses; a *differing* payload for a submitted ID is reported and score 24 survives instead of becoming 40; a correction is `att-2 → att-1` |
+   | favourites | concurrent add survives; a remove that **saw** the add still removes; LWW's stale snapshot drops the add |
+   | scheduler state | replay of the union converges both devices to 4 reviews; LWW hands one device a 3-review state |
+   | preferences | theme from A and language from B both survive per-field; whole-object LWW reverts the theme |
+   | unclassified | withheld from the projection; a copy-every-key projection would emit it |
+
+4. **The open question DP-23 handed to F0 is answered: add-wins.** A concurrent add and
+   remove on a favourite resolve to the add — but *only* when neither device saw the
+   other's operation. A later removal that observed the add still removes. That split is
+   the whole rule: losing an explicit add without ever having seen it is the failure
+   DP-23 names, while a removal made with full knowledge is simply a removal.
+
+5. **The harness failed itself, correctly.** The per-field preference merge reported
+   winners as `local`/`remote`, so `merge(a, b)` and `merge(b, a)` produced different
+   logs for the same merge. The order-independence test caught it on the first run. It
+   now records *which device's clock won* — the only form two devices could ever
+   compare. Worth noting because it is exactly the class of bug that a sync log has and
+   a single-device app cannot have.
+
+6. **Scope held.** A test walks `src/` and `index.html` and fails if either mentions
+   `sync_conflict_prototype`. The prototype is a harness, not an engine: no server, no
+   endpoint, no queue, no credentials. The artifact says so in its own `scope` and
+   `limitations` fields, including that the histories are synthetic because DP-24 is
+   right that the repository holds no real learner-usage data.
+
+7. **What F0 did not buy.** Phase F's entry gate still needs C4's exam-result schema,
+   and F2 still owes idempotent upload, server-side dedup, a restart-surviving queue and
+   conflict UI. Confirming the rules is one row of that gate, not the gate. Phase A exit
+   remains unclaimed; A1.4/DEF-04, A2.3 and A2.4 are still BLOCKED on owner-side log,
+   assistive-technology and device access. Next from the independent tracks: E0
+   (evidence protocol and simulation harness), then C2/C3/C7 on the content track.
+
+## 2026-12-19 (later still) — E0: four times the harness told me it was broken
+
+1. **What E0 is allowed to be.** DP-24 says a scheduler improvement "cannot be shown
+   offline by simulation alone", because this repository holds no real learner-usage
+   data. So E0 is not a search for a better scheduler. It is two things: a protocol
+   written *before* any result exists, and a harness good enough to be quoted as a
+   harness. `docs/v1.1.0/E0_EVIDENCE_PROTOCOL.md` fixes the primary metric, the design,
+   H1-H3, the sample rule and the stopping rules, then lists the five conditions E4
+   would need — and states that inventing review logs to satisfy them would be
+   fabricating evidence.
+
+2. **Why the primary metric is "review cost at equal mastery".** Every secondary metric
+   can be bought with something else. Retention is bought with more reviews: a policy
+   that reviews a card daily will show near-perfect projected retention and be worse
+   for everyone. Success rate is bought by reviewing sooner than necessary — which is
+   exactly what the first draft of C3 measured. Mastery is bought by never stopping.
+   Only cost-at-equal-mastery resists all three, and it is fixed here so it cannot be
+   swapped later for whichever number flatters.
+
+3. **Run 1: zero reviews in every run.** The harness polled `isDue` for all cards.
+   `isDue` returns `false` for state `new` by design — new cards belong to New sessions,
+   not the review backlog — so nothing was ever due and the simulation produced an
+   empty grid. The controls reported `HARNESS_UNRELIABLE` immediately. The fix was to
+   model both sessions the way the application splits them: a New session introduces
+   cards, a Review session drains the backlog.
+
+4. **Run 2: three policies, one deck.** Every policy replayed the *same* `cards` array,
+   so `never` and `oracle` inherited `current`'s stability and mastery mutations. The
+   numbers looked entirely plausible — `never` and `current` reported an identical
+   mastery rate, which should have been impossible for a policy that forces
+   `interval = 1` and therefore can never derive `mastered`. Cards are now cloned per
+   run.
+
+5. **Run 3: comparing luck, not schedulers.** Outcomes came from one global PRNG
+   stream, so a policy that reviewed in a different order received a different series
+   of draws — the comparison would have been a comparison of luck. The outcome of a
+   card's k-th review is now a pure function of `(seed, cardId, k)`, which is what
+   makes "identical workload" a fact rather than a claim.
+
+6. **Run 4: the metric that measured the wrong thing.** C3 required the oracle to
+   review at higher expected recall. Under flat forgetting the *shipped* scheduler
+   scored higher (0.94 vs 0.90) simply because it reviews more often and so catches
+   cards while they are still fresh. Higher recall at review means "reviewing sooner
+   than necessary", not "reviewing better". The control was replaced with one that
+   carries an unconditional advantage — a probe for which every answer is correct —
+   which the harness must register under every model. Whether the oracle wins is now
+   reported as an *observation*, because it depends on how fast memory fades, which is
+   the simulator's assumption and not a fact about the shipped scheduler.
+
+7. **What the run actually says.** 4/4 controls pass, verdict `SIMULATION_ONLY`,
+   `canLicenseReplacement: false`. The shipped scheduler strictly dominates a
+   never-graduating policy under steep, baseline and flat forgetting; the probe
+   advantage is registered under all three; a replay reproduces itself exactly; the
+   daily cap binds on 0 of 180 days for the shipped scheduler. The oracle beats the
+   shipped scheduler under steep (3443 vs 5353 reviews at higher mastery) and has no
+   headroom under baseline and flat, where the shipped scheduler already masters the
+   whole deck.
+
+8. **The restraint is enforced by tests, not by goodwill.**
+   `tests/e0-evidence-protocol.test.mjs` (18) pins the verdict at `SIMULATION_ONLY`
+   and `canLicenseReplacement: false`, asserts the label names itself as not evidence,
+   asserts the report's limitations name DP-24 and the absence of learner data, asserts
+   the harness never calls `Date.now()`, asserts no file under `src/` and not
+   `index.html` references it, and asserts the harness does not define its own
+   `updateProgress` or `isDue`. A harness that could be talked into claiming evidence
+   would be worse than none, so it cannot be.
+
+## 2026-12-19 (later still) — C2: the detector that would have deleted the corpus
+
+1. **The dangerous half of an audit is the detector, not the verdict.** C2 asks for
+   Vietnamese glosses to be audited and for invented phonetic substitutes to be removed
+   or flagged (answer 64 / DP-32) — with the standing rule that Vietnamese terms are
+   kept and nothing is replaced by invention. So the only part of this audit that can
+   cause damage is the thing that decides what counts as "phonetic". The first draft
+   tested `\u0250-\u02AF` plus `\u00C0-\u024F`. The second half of that range is Latin
+   Extended-A/B, which is exactly where `ơ` (U+01A1), `ư` (U+01B0) and `đ` (U+0111)
+   live. It reported **6,854 of 8,852 glosses as phonetic notation** — `tỉ mỉ, kỹ
+   lưỡng`, `nghịch cảnh`, `sự mơ hồ` — a deletion list for the entire corpus, and it
+   would have looked entirely plausible in a report.
+
+2. **The fix is a narrow set plus two controls that pull against each other.**
+   `IPA_SYMBOLS` is now the IPA Extensions block plus the transcription modifiers plus
+   `θðŋæχβγ` (letters used in broad transcription that live outside the block), minus
+   every Vietnamese letter, and the module asserts the two sets do not intersect. The
+   **negative control** feeds the seventeen Vietnamese glosses above back through the
+   detector on every run: a detector that flags Vietnamese fails immediately. The
+   **positive control** is the one that keeps the negative control honest — a detector
+   that flags *nothing* would also pass — so it requires real IPA to be caught. That
+   control is what found `θ` missing: `θ` is Greek (U+03B8), `ð` is U+00F0, `ŋ` is
+   U+014B and `æ` is U+00E6, all outside the IPA Extensions block. Widening to include
+   them leaves the corpus result at **0**, which is the point: the finding does not
+   depend on a conveniently narrow range.
+
+3. **What the audit actually found.** 7 pass, 0 fail, 3 for human review, 1 blocked.
+   Zero empty glosses. Zero glosses with phonetic notation — DP-32's deletion rule has
+   nothing left to remove, and that is a real result rather than a shrug. All 8,928
+   senses carry a valid CEFR level and one of the four evidence kinds. All 1,846
+   `editorial_estimate` senses are flagged `needsIndependentValidation`, so no estimate
+   is presented as settled. The phrase bank — idioms and phrasal verbs first — is 53
+   entries (24 idioms, 13 phrasal verbs, 9 collocations, 3 phrases, 2 prep phrases, 2
+   grammar) and **none is incomplete**.
+
+4. **The review list is not a failure list.** 6 glosses repeat their headword
+   (`internet`, `modem`, `kiwi`, `sushi`, `pate`, `cocktail`) — loanwords where the
+   Vietnamese term genuinely is the same word. 115 glosses carry no diacritics
+   (`nhanh`, `phim`, `ca-lo`, `vi-ta-min`, `ghi danh`): unmarked Vietnamese, which is
+   still Vietnamese and which DP-32 forbids replacing by invention. Both are `REVIEW`,
+   listed with their headwords for a human, and neither is rewritten. Treating either
+   as an error would produce exactly the over-deletion the detector had to be saved
+   from.
+
+5. **A finding that is easy to get wrong in the comfortable direction.** 99 senses are
+   flagged `needsIndependentValidation` while *not* being editorial estimates — 64
+   `source_supported`, 35 `disputed`. The tempting move is to clear them, since the
+   flag "belongs" to estimates. It does not: `disputed` is precisely a sense someone
+   already disagreed with, and `source_supported` with a flag is someone asking for a
+   second opinion on sourced material. They stay flagged and are reported.
+
+6. **Answer 65 is the part that could not be done honestly.** It asks for a simple
+   definition and an advanced usage note on every sense. **0 of 8,928 carry either.**
+   There is no source in the repository that would make 8,928 English definitions
+   non-fabricated, and CONTENT_QUALITY_PLAN §11 rule 6 forbids invented glosses — the
+   same rule that saved the Vietnamese. So the check reports `BLOCKED` with its
+   prerequisite named (a source-backed or explicitly editorial authoring pass, with
+   DP-08 defining the two fields and DP-32 forbidding invention), and
+   `verdict.authoringComplete` is `false`. The audit's own `state` is
+   `AUDIT_COMPLETE_AUTHORING_BLOCKED`, which cannot be mistaken for a finished C2.
+
+7. **Nothing was changed in the payload.** The auditor only reads `index.html`; a test
+   asserts no `write_text` in it ever names the payload. The headword count is pinned at
+   8,852 so that adding one has to be deliberate. C2 is PARTIAL, not DONE, and the
+   roadmap says so in the same breath as the numbers.
+
+## 2026-12-20 — DEF-04: four log lines, one failure, and the sentence that looked like a crash
+
+The owner supplied the assertion that `docs/phase-a/RT04_ROOT_CAUSE.md` §6 had been waiting
+for since 2026-12-09. Reading it, the first thing that changed was not the diagnosis but the
+*shape* of the failure: the log carries four lines around one event, in an order that only the
+source file explains.
+
+```text
+failure screenshot written to /home/runner/work/_temp/browser-shots
+could not capture a failure screenshot: page.screenshot: Target page, context or browser has been closed
+locator.waitFor: Timeout 30000ms exceeded.
+- waiting for locator('[data-session="priority"]') to be visible
+```
+
+The hook at `d564141` is called from two places. `withFreshWorldScenario(..., captureFailureScreenshot)`
+runs in the catch of the scenario, *before* its `finally` closes that scenario's browser — so the
+first line can only print while the page is open. `main()`'s catch runs the same hook afterwards,
+against the same `failedPage`, now closed — so the second line is guaranteed. The timeout is
+printed last by `main().catch`. One failure, two capture attempts, no crash.
+
+That is worth more than it looks. §1 of `RT04_ROOT_CAUSE.md` records that the shard's cause
+"could not be separated from a crash" — and the sentence doing the separating work was
+`could not capture a failure screenshot: … has been closed`, which reads exactly like a browser
+that died. It is the opposite: **the successful capture before it proves the page was alive and
+photographable for the whole 30 s wait.** The crash hypothesis for the timeout is excluded by a
+line that was being read as evidence for it.
+
+What the log still cannot give is the trigger. The priority button is emitted unconditionally by
+`renderLearn`, with `view` defaulting to `'learn'`, so its 30 s absence means boot never reached
+render — the shape §3 already reproduced and §4 already fixed. *Why* that one fresh Firefox tab
+(`firefox-1490`) failed to boot on 2026-12-03 is gone: the 96,683 B screenshot expired, and
+`gh api …/runs/47028583473/artifacts` now returns `total_count: 0`. So A1.4 moves to PARTIAL
+rather than DONE, and the owner action in §6 is withdrawn — no action restores an expired blob.
+
+**The fix is the hazard, not the trigger.** A crash-shaped line in a failure tail is a defect in
+its own right, and it was reachable in three ways: `page.screenshot` can reject with the closed
+message even when `page.isClosed()` answers `false` (Playwright words the condition as "target,
+context **or** browser"), the retry after a successful capture could never succeed, and the hook
+lived inside a 3,646-line suite that requires `playwright-core`, so no test could import it.
+
+So: the hook moved to `tests/helpers/failure_capture.cjs` — the same extraction argument already
+recorded at the top of `bounded_scenario.cjs`, that the shipped wrapper is what the tests must
+exercise — and a closed target became a **named skip**. Three properties are pinned, and one of
+them is a negative control in the other direction: a genuine `EACCES` must still surface as
+`could not capture`, so the new skip cannot become a blanket way to lose real reasons.
+
+Two details worth recording because they were easy to get wrong:
+
+* **`shard_browser_suite.mjs` pins line numbers.** Every `LAYOUT` anchor sits after the edited
+  block, so the correct move was one uniform delta (−20) applied to all of them rather than a
+  hand-counted renumbering — and `--check` is the proof. `scenario lines across shards: 3253`
+  did not move, which is the check that no scenario boundary was disturbed.
+* **`.cjs` test files are outside the readiness universe** (it globs `*.test.js` and
+  `*.test.mjs`), so 4 → 12 tests in `fresh-world-failure.test.cjs` changes no declared count and
+  needs no `ci.yml` edit — the file is already in the second `node --test` block.
+
+Evidence: `fresh-world-failure` **12/12** (mutation: disabling the closed-target branch fails
+2, restoring passes 12); `shard_browser_suite --check` OK; `static-app` 158/158;
+`shard-browser-suite` + `boot-recovery` 25 tests, 0 fail; `test_audit_document_counts` 6;
+`evidence-prose-consistency` 10; `test_ci_gate_coverage` 11.
+
+`tests/browser-exams.cjs` was inspected and deliberately left alone: it has a single capture
+site inside `main()`'s catch before `finally`, so the double-capture hazard does not exist there.
+
+## 2026-12-20 (later) — 7Ga550: what a positional binding resolver has to get right, and why none of it shipped
+
+Thread `7Ga550` asks for the binding layer behind the SEC-01 audit to stop guessing. Today's
+`localBindings()` builds one flat `name -> initialiser` map for a whole module and keeps the
+first declaration it sees, so a `const value = 'safe'` in one function proves `value` inside
+`function render(value)` somewhere else in the same file. The patch that shipped alongside the
+finding marks a name `<ambiguous>` when it is *both* a literal const and a parameter anywhere
+in the file: it closes that hole by giving up on the name globally, and it says nothing about a
+`let` reassigned after its initialiser — which is the half the reviewer deliberately left open.
+
+I built the proper answer and **did not ship it.** It is recorded here rather than in a commit
+because it never passed its own gate, and a binding analysis that makes the audit *less* certain
+is a regression, not a fix.
+
+**What was built.** `scripts/sec01_scopes.mjs`: a `codeMask()` that blanks comments, strings,
+template literals and regular-expression literals while preserving offsets; a `buildScopes()`
+that opens a scope at every `{` (function body when the brace follows a parameter list, block
+otherwise) and collects declarations per scope with their offsets; and `visibleBindings(src,
+offset)` that walks the chain innermost-first so an inner declaration shadows an outer one.
+Fail-closed by construction: two declarations of one name in one scope → `<ambiguous>`; a
+`let`/`var` assigned after its initialiser → `<mutable>`; an expression that cannot be placed
+→ an empty map, so every identifier reads as unbound. Destructuring is expanded by
+`patternNames()`, so `function renderShellView({ streak, stats: currentStats })` declares both
+names. Twelve adversarial controls passed: cross-function shadowing (the original hole),
+mutable reassignment, nested shadowing, destructuring, rest patterns, masking of declarations
+inside strings and comments, and the fail-closed case.
+
+**Three bugs the controls did not catch, found by running it on the real tree.** Each is worth
+remembering because each is invisible on hand-written examples:
+
+1. **`readValue` was reading the masked source.** The mask blanks string bodies, so
+   `const value = 'safe'` came back as `=`. Values must be read from the original source;
+   only *locating* uses the mask.
+2. **A parent scope re-declared every name inside its children.** `collect()` sliced the whole
+   scope range, so a legal shadow read as a redeclaration in one scope — the exact opposite of
+   shadowing. Declarations now skip any offset covered by a child.
+3. **The mask itself was wrong, twice, and it took 16 of 102 files down with it.** The first
+   version fell through from the template branch into the code branches with a stale `c`, so
+   `</section>` inside a template reached the regular-expression test (`<` is a valid regex
+   prefix) and swallowed the rest of the line: 190 real braces vanished from `exam-view.js` and
+   two function scopes never closed. The second version used a single `templateDepth` counter,
+   which reset to 1 when a nested template opened inside a `${…}` hole, so the outer hole's
+   closing `}` was read as template body and blanked. The fix for both was the same: an explicit
+   **stack** of states (`code` / `tpl` / `hole` with a per-hole brace depth) instead of a flag
+   plus fall-through. That took unbalanced files from 16 to 4, and the 4 remaining are not
+   files the audit reads.
+
+**Where it stopped.** With the resolver wired into `audit()` — each interpolation classified
+against `visibleBindings(home.text, positionOf(...))` — the audit went from **0 unexplained
+unproven slots to 22** (and to 41 before the mask fixes). The remaining names are declared
+where a reader can see them and still come back unbound: `xp`, `correct`, `blockedGroups`,
+`currentStats`, `L`, `record`, `question`, `item`. That is a declaration-detection gap in
+`buildScopes`, not a counting difference, and closing it needs the same treatment as the mask —
+run it against every real declaration form in `src/` until the set of unexplained names is
+empty, then compare counts. Positional placement mattered far less than expected: scoring
+`${…}` occurrences by distance to `site.line` moved 23 → 22.
+
+**Not done, in order:** (1) make `buildScopes` find every real declaration form until the
+unexplained count is 0; (2) re-measure the register — the reviewer already measured the
+mutable-reassignment half alone at **277/339**, so a drop from 280 is expected and A11.4's
+preservation instruction has to be reconciled with it explicitly rather than quietly; (3) land
+the adversarial controls in `tests/sec01-invariants.test.mjs`; (4) full node, mutation, evidence
+and readiness re-runs; (5) only then reply-and-resolve `7Ga550`.
+
+**What shipped instead: nothing.** `scripts/sec01_invariants.mjs` is byte-identical to
+`12f1292`, the resolver was removed from the tree, and the audit is back at **339 slots,
+59 unproven, 0 unproven without a written reason**, `sec01-invariants` **39/39**. The thread
+stays open with this status posted to it. Shipping a resolver that weakens the gate in order to
+close a thread would be the exact failure mode the thread is about.
+
+## 2026-12-20 (later) — C2: definitions from WordNet 3.0, and the three contracts they had to satisfy
+
+**Owner decisions this entry implements.** Round 2 of the pending-decision round
+returned `def_source → wordnet` (WordNet 3.0 as the definition source, notice and
+disclaimer travelling with the artifact) and `usage_note → defs_now_notes_blocked`
+(ship the definitions now, keep the usage-note half BLOCKED with its prerequisite
+named). Both refine round 1's `c2_authoring → editorial_pass`. They are decisions, not
+preferences, and the implementation below follows them literally.
+
+**Why a source was needed at all.** The payload has no English prose to derive a
+definition from. Measured before writing anything: `meaning` is Vietnamese in 8,737 of
+8,852 records; the `data/vocab-seed/*.tsv` seeds gloss in Vietnamese too; and the
+record-level fields that could have supported an editorial note are empty — **0 records
+with collocations, 6 with register, 305 with notes, 1 with an example, 0 synonyms, 0
+antonyms**. That is the whole reason the usage-note half stays BLOCKED rather than
+being filled: there is nothing to fill it from, and CONTENT_QUALITY_PLAN §11 rule 6 and
+DP-32 forbid inventing one.
+
+**What was built.** `scripts/author_wordnet_definitions.py` reads the WordNet 3.0
+database files (`--wordnet <dict>`) and writes three fields onto **existing** senses in
+`data/vocabulary.json`: `definition` (the gloss verbatim), `definitionSource:
+"wordnet"`, `definitionLocator` (the 8-digit synset offset). It has `--write` and
+`--check`; `--check` verifies provenance **without** the database, so CI can prove the
+committed payload is consistent with its own claims while the database itself stays an
+authoring-time input. `scripts/build_app.py` carries the three fields through
+`SENSE_FIELDS` and `OMITTABLE_WHEN_EMPTY`, so an undefined sense emits no empty keys.
+
+**Measured result.** **8,572 of 8,928 senses (96.0%)** carry a definition.
+Additive-only is proven against a pre-change copy of the payload: 8,852 records,
+headwords unchanged, **0 pre-existing field values altered**, 25,716 new values
+(8,572 × 3). Two remainders, both deliberate and both reported rather than hidden:
+
+* **356 senses have no definition** because WordNet has no lemma for the headword —
+  phrases, idioms, phrasal verbs, compounds. Filling them would be invention.
+* **76 senses inside multi-sense records are left undefined** because mapping WordNet's
+  *n*th synset onto a record's *n*th sense is an assumption about two independent
+  orderings that DP-32 does not license. This is the case a positional match would
+  "fix" and should not be fixed.
+
+`index.html` grew 13,748,808 → 14,920,409 bytes.
+
+**The licence obligation is a deliverable, not a footnote.** The WordNet licence
+permits use, copying, modification and distribution **provided the copyright notice and
+disclaimer appear on all copies**. `docs/v1.1.0/WORDNET_NOTICE.md` reproduces that
+notice verbatim, records the npm package the database files came from, tabulates the
+two provenance fields, and states plainly that nothing derived from WordNet is an
+official exam definition and no gloss is presented as a Vietnamese translation.
+
+**Three contracts had to be satisfied, and one of them objected.**
+
+1. *Audit:* the single `D1-definition-and-usage-note` check could not stay honest as one
+   row — 96 % covered and 0 % covered are not the same state. It splits into
+   `D1a-definition-provenance` (**PASS**, and fail-verified: strip the provenance and
+   all 8,572 are flagged), `D1b-definition-coverage` (**BLOCKED**, 356, prerequisite
+   named) and `D1c-usage-note` (**BLOCKED**, 0, prerequisite named). Report went
+   7 pass / 0 fail / 3 review / 1 blocked → **8 pass / 0 fail / 3 review / 2 blocked**.
+2. *`tests/vocabulary_payload.test.mjs`:* two allow-lists — "every source field is kept
+   or explicitly dropped" and "the document carries no field the runtime cannot
+   restore". The second one **correctly refused the change**, because
+   `entrySenses()` in `src/app/domain/cefr.js` rebuilds every sense from an explicit
+   field list and would have silently dropped all three. The fix was not to widen the
+   list and move on: `entrySenses()` now restores them (empty string = "this sense has
+   none"), so the shipped document carries nothing the runtime would drop. Widening
+   `SENSE_KNOWN` without that would have been exactly the dead-weight the test exists
+   to catch. **No view renders a definition yet — that is C3**, and it is recorded as
+   such rather than implied.
+3. *Derived artifacts:* four Python failures after the payload grew, all stale
+   regeneration, none a logic error — `sense-integrity-review-queue.json` (it copies
+   senses), `docs/vocabulary-quality-audit.json` (`embedding.bytes` 2,920,195 →
+   4,091,365), the checklist's Python row (555 → 560 after five new audit tests), and
+   the CHANGELOG's generated block, which had recorded a **red** run because it was
+   written while the three cascade failures still existed. Root cause of that last one:
+   `readiness_counts.py --write` measures the suite as it stands, so it must be run
+   *after* the last failure is fixed, not before. Re-run in that order:
+   `--write` → Python **560 OK**, Node **1386 pass / 5 skipped / 0 fail**, `--check` rc 0.
+
+**Verification at this checkpoint.** Python **560 OK** (was 555; +5 fail-verified
+provenance/coverage tests, including a negative control that strips provenance and
+watches D1a fail, and a control proving a sense with no definition carries no empty
+provenance keys). Node **1418 pass / 0 fail** across the three CI groups (1283 + 112
++ 23), `shard --check` OK with scenario lines **3253** unchanged. Mutation **34/34
+killed, 0 survived**. Evidence `--write`/`--check` 13 entries, 0 failures, 0 unbound.
+Gloss audit `--check` rc 0, vocabulary-quality `--check` rc 0, sense-integrity
+`--check` rc 0, readiness `--check` rc 0. Archive suite 5/5.
+
+**Still BLOCKED, named:** `D1b` — 356 senses needing an editorial authoring pass;
+`D1c` — 8,928 usage notes needing source-backed or explicitly editorial authoring.
+Neither is a tooling gap; both are content the repository may not invent. C2 remains
+**PARTIAL**, and nothing here is a claim that a WordNet gloss is the right definition
+for a Vietnamese learner sitting these papers — D1b's coverage figure says nothing
+about suitability, which is why that limitation is written into the report itself.
+
+## 2026-12-20 (later still) — the first C2 push was red, and the gate that caught it was right
+
+**The run.** `3f1641a` pushed with four workflows: `Validate exam archive`,
+`Pages content smoke test` and `Re-measure browser evidence artifacts` **success**,
+`Static checks` **failure**. Inside `Static checks` every one of the 15 browser shards
+(chromium/firefox/webkit × 5) and the WCAG 2.2 AA accessibility gate passed; only the
+`checks` job failed, at step 4, **"Check vocabulary sources and embedded HTML"**.
+
+**Root cause.** `scripts/build_senses.py --check` reported `vocabulary.json senses are
+out of sync`. That script derives the whole `senses` field from the bank row plus the
+pinned snapshots in `audit/v100/refs/` — `classify_entry()` rebuilds every sense from
+scratch, so the three authored definition fields were not part of its derivation and a
+regeneration would have **deleted all 8,572 of them**. My verification had covered the
+gloss audit, the build, the payload tests, mutation, evidence and readiness; it had not
+covered this step, because the step lives in a `run: |` block I had not re-run locally.
+That is the gap, stated plainly.
+
+**Fix.** `build_senses.py` now carries `definition`, `definitionSource` and
+`definitionLocator` onto the rebuilt senses, matched by `senseId` — and **validates
+them while carrying**, refusing a definition that has no source or no locator and
+refusing a `definitionLocator` that is not an 8-digit synset offset. Validation matters
+more than the carry: a blind copy would have turned `--check` into a hole that re-emits
+unsourced definitions, which is exactly the invented-gloss case §11 rule 6 exists to
+prevent. `senseId` matching also means a sense that no longer exists loses its
+definition rather than inheriting a neighbour's — a wrong definition on the wrong sense
+is worse than none.
+
+**Fail-verified controls, now `tests/test_build_senses_authored_fields.py` (7 tests):**
+carry works; a source-less definition is refused; a non-offset locator is refused; a
+sense with a new id does not inherit; an undefined sense is left alone; and of the two
+senses in the fixture only the authored one gains a definition (the 356 WordNet does not
+cover must stay unfilled). Plus an integration control that runs `build_senses.py
+--check` against the committed payload — the gate that actually failed.
+
+**Counts moved, so the generated documents had to move with them:** Python 560 →
+**567**, which changes the checklist row and the CHANGELOG's generated block. Both were
+regenerated with `readiness_counts.py --write` **after** the last failure was fixed —
+writing before that is what recorded a red run into the block the first time.
+
+**Re-verified after the fix:** Python **567 OK**; Node **1418 pass / 0 fail**
+(1283 + 112 + 23), `shard --check` OK, scenario lines 3253; mutation **34/34 killed, 0
+survived**; evidence 13 entries 0 failures 0 unbound; `--check` rc 0 on the gloss audit,
+vocabulary quality, sense integrity, `build_senses`, `build_app` and readiness;
+`evidence-prose-consistency` 10/0; archive 5/5.
+
+**Lesson worth keeping:** the repo has more than one authority over `data/vocabulary.json`.
+Authoring into it means asking every generator that writes it what it will do on the next
+run — `build_senses.py` was the one that answered "delete them", and only CI asked.
+
+## 2026-12-20 (evening) — the four owner decisions are now in the documents that enforce them
+
+The 2026-12-20 round produced four decisions. Three were already reflected in code or
+already recorded; two of the four were not yet written anywhere a later reader or a gate
+would see them, so this entry closes that gap.
+
+| Decision | Where it now lives |
+|---|---|
+| `phaseA_exit → accept_defer` | **new DP-39** in `DECISIONS_PENDING.md`; the status summary and rows A2.3/A2.4 in `PHASE_A_TASK_REGISTER.md`; the superseded Phase A exit line and the Phase B entry line in `ROADMAP_V1.1.0.md` |
+| `dp17 → protoA` | already DECIDED 2026-12-18 (DP-17, two rows); reconfirmed and now stated on the **B2** bullet itself, together with the restriction that every other flow needs 2–3 prototypes plus comparative benchmarks first |
+| `c2_authoring → editorial_pass`, refined to `def_source → wordnet` / `usage_note → defs_now_notes_blocked` | DP-08's summary row, the C2 status block in the roadmap, the CHANGELOG bullet and two DESIGN_LOG entries above |
+| `phaseD_toolchain → bounded_local_then_gha` | **new DP-40** in `DECISIONS_PENDING.md` and the D0 bullet in the roadmap |
+
+**DP-39's wording is deliberately narrow.** The register had said for weeks that a
+Phase A exit requiring all three blocked rows "is therefore an owner decision". The
+decision arrived, and what it changes is *when* A2.3 and A2.4 are performed — not what
+may be claimed about them. Both rows now read **DEFERRED (owner-accepted 2026-12-20;
+UNPERFORMED)**, both keep their original owner action verbatim, both still name the
+rejected virtual-screen-reader and emulated-touch substitutes, and both must be named
+in the release notes of the update that carries them. The status summary moved from
+`BLOCKED (3)` to `BLOCKED (1)` + `DEFERRED (2)`, with the original paragraph kept
+struck through and quoted rather than deleted, so a reader comparing the two does not
+think the rows were quietly reclassified as passes. Phase A is **accepted-with-deferral**,
+never "complete".
+
+**DP-40's bound is part of the decision, not an afterthought.** The sandbox measured
+`adb cargo java javac dotnet gradle msbuild makensis wine` all absent and no answering
+package mirror, so the local step exists only for what npm and pip can do inside their
+bound; everything else goes to native runners that already run this matrix. No spend,
+no signing credentials, and build success stays separated from device/install
+acceptance — a green runner proves a package exists, not that it runs.
+
+Guards after the edits: `test_audit_document_counts` + `test_readiness_counts_generation`
++ `test_ci_gate_coverage` **33/33**, `evidence-prose-consistency` **10/0**,
+`readiness_counts.py --check` **rc 0**.
+
+## 2026-12-20 (night) — C4: a profile that describes the code, and cannot change it
+
+**Why C4 came before B2's exam-setup screen.** Prototype A — the layout the owner
+released for exam setup — contains an *Exam profile* select and a *Mock mode* radio
+group, benchmarked on tasks T1 ("by skill and difficulty") and T2 ("IELTS Academic,
+authentic structure"). Neither concept exists anywhere in `src/`: `grep` for `profile`,
+`mockMode`, `authentic` across `src/app/exam/` returns the timer's mode names and
+nothing else. Building that screen first would have meant stubbing controls that lie
+about what the app can do, which is the same failure as inventing a definition. Track 3
+also says it plainly: *C4 Exam Engine core … its screens wait for B2*, and Phase C's
+entry says *C4 and C5 need the C1 schema* (C1 frozen 2026-12-19). So C4 first, then C5,
+then the exam-setup screen can carry prototype A's controls truthfully.
+
+**What C4 is, in one sentence.** `src/app/exam/profiles.js` declares what each exam
+system's engine must do — sections, question types, timer policy, scoring policy,
+exemption rules, provenance requirements — as **data**, with a lookup that fails closed,
+and it imports nothing.
+
+**The three properties that were worth testing, and the silent failure each prevents.**
+
+1. *Fails closed.* `getExamProfile('chuyen-anh')` → `null`, not the Chuyên Anh profile.
+   A silent fallback would time and score a paper under a system the caller never chose;
+   `resolveExamProfile` gives the default only for `undefined`/`null`/`''`, i.e. only for
+   an expressed absence.
+2. *Describes, does not prescribe.* Every constant in the profile is checked against the
+   module that enforces it — `EXAM_TIMER_MODES`, `EXAM_SECONDS_PER_ITEM`,
+   `EXAM_DURATION_MIN/MAX_MINUTES` from `exam-clock.js`; the section list against what
+   `examMajorSkill()` can actually return (including `''` for an unclassifiable section,
+   which must be declared rather than omitted); the exemption categories read out of
+   `answer-keys.js` and `rubric-grading.js` by regex and required to match in **both**
+   directions, so neither an invented category nor a forgotten one passes; the provenance
+   block against `docs/v1.1.0/exam-provenance.schema.json` existing on disk.
+3. *Cannot change grading.* The module has **zero import statements** and
+   `rubric-grading.js` does not name it — both asserted. Answer 59's "separate per
+   profile" must not mean "different answers for the same work".
+
+**Two corrections made while writing the tests, both in the test, both recorded because
+the validator was right and I was wrong.**
+
+* I first asserted that `publishedByExamAuthority: true` must fail validation. It must
+  not: another exam system may genuinely publish its durations, so the field is a boolean
+  either way. What must fail is a non-boolean, because "was this published?" is the exact
+  question DP-37 exists to keep answered honestly. Chuyên Anh's own value stays `false`
+  and is asserted as such — its durations are derived from item count, not published.
+* `validateExamProfile` used a local helper named `push`. `scripts/validate_module_graph.py`
+  refuses any identifier another module declares at top level unless this module imports
+  it, and `domain/study-signals.js` declares `push` — 23 findings, build refused. Renamed
+  to `problem`. The validator is doing its job: importing a signal pusher into a pure-data
+  profile module would be exactly the coupling this file exists to avoid.
+
+**Build/graph consequences.** A new module must be listed in `src/app/modules.json`, or
+the build refuses with *"module on disk is not in the manifest, so the build would omit
+it"* — an unlisted file would be silently left out of the single-file output. Added
+after `exam/exam-clock.js`. Graph 64 → **65 modules, 698 top-level names, no implicit
+references, 0 reviewed import cycles**; `index.html` 14,920,409 → 14,926,337 bytes.
+
+**Honest limits, stated rather than papered over.** No screen reads a profile yet, so the
+module is reached only by its test and by `check_app_modules.mjs` (which proves it links
+and evaluates in the app's own graph). That is Track 3's scope — screens wait for B2 — and
+it is why C4 is recorded **PARTIAL**, not DONE. No second profile was written: a profile
+for IELTS/TOEFL/VSTEP would describe exam systems this repository has not verified, and
+C7 gates exactly that. `gradeExamQuestion` was not touched.
+
+**Verified:** `exam-profiles` **11/11**; Node CI groups **1294 + 112 + 23 = 1429 pass,
+0 fail** (G1 1294 tests / 1289 pass / 5 skipped); `shard --check` OK, scenario lines
+3253; Python **567 OK**; mutation **34/34 killed, 0 survived**; evidence 13 entries,
+0 failures, 0 unbound; `--check` rc 0 on gloss audit, vocabulary quality, sense
+integrity, `build_senses`, `build_app` and readiness; readiness Node universe **85 files,
+1397 pass, 5 skipped, 0 fail**; `evidence-prose-consistency` 10/0; archive 5/5.
+
+## 2026-12-20 (late) — DP-40 round 1: the tools install, the build does not, and one of them rejects our manifest on purpose
+
+**Bound first, then the attempt.** DP-40 says a bounded isolated local install, then
+native runners where that cannot work. The bound was fixed *before* running anything:
+**180 s and 300 MB per install**, abandoned-and-recorded if exceeded. Neither install
+exceeded it, so nothing was extended and nothing was quietly re-scoped.
+
+| Attempt | Measured result |
+|---|---|
+| `npm install --prefix /tmp/pwabuilder pwabuilder` | 1,043 packages, **23 s**, **294 MB** — within bound |
+| `npm install --prefix /tmp/bubblewrap @bubblewrap/cli` | 303 packages, **14 s**, **291 MB** — within bound |
+| `bubblewrap --version` | runs; the CLI evaluates |
+| `bubblewrap init` | stops at an interactive *"Do you want Bubblewrap to install the JDK?"* |
+| `java javac adb zipalign apksigner` | **all absent**, `ANDROID_HOME` unset |
+| `pwabuilder -m manifest.webmanifest -d …` | refuses: *"The start URL … need to be a full valid URL"* |
+| `pwabuilder -m` with an absolute `start_url` forced (probe only) | android/mac/web/cordova/ios scaffolds, 29 MB, then **`Invalid or unexpected token: Error generating platform`** |
+
+**Finding 1 — PWABuilder is incompatible with this deployment model, and our manifest is
+right, not wrong.** `manifest.webmanifest` carries `"start_url": "./"` and
+`"scope": "./"` on purpose: DP-36 serves one site on two channels (stable at the root,
+beta under `/preview/`), and only relative URLs work on both without publishing a second
+manifest per channel. PWABuilder's validator demands an absolute URL. So the tool rejects
+the exact property that makes the PWA work where it is deployed. Any future use has to be
+given a per-channel absolute manifest, or dropped — and that trade-off belongs to whoever
+next touches D2, not to a silent edit of the shipped manifest.
+
+**Finding 2 — no local package is possible, which is what DP-40's second half is for.**
+`bubblewrap init` is interactive and immediately asks about a JDK; there is no JDK, no
+`adb`, no `zipalign`, no `apksigner`. Installing them is not a bounded npm/pip step, so
+per the decision the attempt stops here and the fallback is **native GitHub Actions
+runners** for rustup, apt, Windows and any real package build. Nothing was installed
+outside `/tmp`, no money was spent, no signing credential was created, and **nothing in
+the repository changed** — this round produced a finding, not an artifact.
+
+**Finding 3 — a tool that exits 0 while failing.** `pwabuilder -m manifest.webmanifest`
+printed `Manifest validation ERROR` and `The manifest is not valid`, wrote **no output**,
+and **exited 0**. Anyone scripting it on exit status alone would record a success. Worth
+remembering before it is wired into a workflow: check the output directory, not `$?`.
+
+**What is deliberately not claimed.** No package was produced, so there is no build
+success to report and — per D2's standing rule — no build success could have been device
+or install acceptance either. The roadmap's D0 line still says "TWA package built
+locally"; this round did not reproduce that and does not assert it is false, because a
+local toolchain that has changed since is not evidence about an earlier run. It is
+recorded as *not reproduced on 2026-12-20*.
+
+## 2026-12-20 (correction) — the WordNet version, and 6,111 definitions that were the wrong sense
+
+Two findings from review of this PR, both correct, both about work committed earlier today.
+
+**1. Version.** The package is `wordnet-db@3.1.14`, whose `package.json` description and
+README both say **WordNet 3.1** database files; the licence text that same package ships
+is headed **WordNet Release 3.0**. I had read the licence and written "WordNet 3.0"
+throughout, which is true of the licence and false of the data. Both facts are now
+recorded wherever either matters, and `docs/v1.1.0/evidence/c2-definition-provenance.json`
+pins the machine-readable identity. Corrected in the scripts, the notice, the roadmap, the
+decision log and the changelog; the earlier entries in *this* log stay as written, because
+the log is append-only and this paragraph is the correction.
+
+**2. Sense identity — the substantive one.** `author()` took `entries[0]`, WordNet's most
+frequent synset for the lemma, and wrote it as *the* definition. Review produced three
+counter-examples from the committed payload:
+
+| record | Vietnamese gloss | definition that shipped |
+|---|---|---|
+| `bank` (7900-s1, label `(money)`) | ngân hàng | "sloping land (especially the slope beside a body of water)" |
+| `charge` (2076-s1) | phí, khoản tính tiền | "an impetuous rush toward someone or something" |
+| `sanction` (2101-s1) | biện pháp trừng phạt | "formal and explicit approval" |
+
+The last one reverses the intended polarity. POS + lemma + frequency order do not
+establish which sense a record means, and this is the same class of error I refused to
+make for multi-sense records — I just did not notice that a *single*-sense record still
+faces it whenever the lemma is polysemous.
+
+**The rule now:** author only when (a) the record has exactly one sense, (b) its part of
+speech resolves to exactly one WordNet file (so `v/adj` and the four-file fallback are
+out), and (c) that file holds exactly one synset for the lemma. When all three hold there
+is a single candidate, so taking it is not a preference for frequency order — there is
+nothing to prefer. Anything else has its definition **removed**, not left in place.
+
+**Measured:** 8,572 → **2,461 definitions (27.6% of 8,928)**; **6,111 cleared**. Reasons,
+reported by the tool rather than by hand: 1,125 lemmas with 2 noun synsets, 780 with 3,
+547 with 2 adjective synsets, and so on down; 172 headwords with no WordNet lemma; 74
+two-sense records; 51 `pron` and 43 `number` records whose part of speech resolves to all
+four files. `bank`, `charge` and `sanction` are now undefined, and
+`tests/test_gloss_phrase_audit.py` asserts that for all three **and** asserts that every
+definition that survives sits on a one-sense record.
+
+**The gap this creates is named, not hidden.** Going forward the prerequisite for the
+remaining 6,467 is a **curated per-sense synset mapping**, which nothing in this
+repository provides and which may not be invented. Coverage fell from a number that was
+wrong to a number that is true; D1b stays BLOCKED either way.
+
+**Provenance became checkable rather than shape-only.** The audit used to accept any
+eight-digit locator, so a definition could be replaced with invented text while keeping
+`definitionSource` and `definitionLocator` and still read as verified. There is now a
+SHA-256 over every `(senseId, definition, locator)` triple, recorded at authoring time in
+`docs/v1.1.0/evidence/c2-definition-provenance.json`; `--check` recomputes it. Negative
+control run and asserted in the test suite: swap one definition, keep source and locator,
+`--check` exits 1.
+
+**Also fixed in the same pass:** `docs/v11/WORDNET_NOTICE.md` → `docs/v1.1.0/...` in the
+authoring docstring; `.lower()` called on a definition already found to be non-string (a
+malformed `{"definition": 42}` raised `AttributeError` instead of returning the named
+failure list — now guarded, with the repeat-headword comparison inside the `str` branch);
+the notice embedded in `index.html` itself so it travels with the file that actually
+carries the definitions (`PAGES_FILES` copies only `index.html`, `manifest.webmanifest`,
+`service-worker.js` and the icon, so a separate notice file was never distributed); and
+`ci-paths` extended to `scripts/sec01_invariants.mjs`,
+`scripts/author_wordnet_definitions.py`, `scripts/audit_gloss_phrase.py` and
+`docs/v1.1.0/WORDNET_NOTICE.md`, none of which previously triggered the checks that read
+them.
+
+
+## 2026-12-20 — P1: the rights sentence became executable
+
+**Thread:** `app_release_gate.py:453`. The reviewer quoted the C1 row — *"blocks every artifact until
+rights evidence exists"* — and observed that the gate could still write `preview=true` for a build
+holding 106 of 106 copyright-**unknown** papers. The row was a true statement about policy and a
+false statement about code.
+
+**What actually decides publication today.** `main()` computed `allowed` and `preview` entirely from
+channel state (is the version published, does it own the root, does the stable deployment match).
+Nothing ever opened `exam-provenance-registry.json`. So the only two ways this could be true were if
+the registry held `cleared` records (it holds none) or if the sentence were aspirational.
+
+**What was added.** `distribution_rights_cleared()` reads `docs/v1.1.0/exam-provenance-registry.json`
+and denies unless *every* record is an object whose `copyright.copyrightStatus` is exactly `cleared`.
+`main()` calls it **after** every branch that would open a channel and rewrites `allowed`, `preview`
+and `stable_tag` — after `STABLE_DEPLOY_AUTHORIZED` and `FORCE_DEPLOY` have already had their say,
+so force cannot be read as a copyright claim.
+
+**Why `stable_tag` is cleared too.** A held publish that still handed over `stable_tag` would let a
+workflow stage content under the stable tag while claiming it had refused to publish. Refusing the
+tag is part of refusing the publish.
+
+**Two bugs found while writing the tests, both mine.** The first: the uncleared-record comprehension
+projected `record.get('id')` for items its own predicate had already accepted — a bare string in the
+registry raised `AttributeError` out of a release gate. It is now an explicit loop that records
+`<malformed record>` instead, because a registry we cannot parse is *untrustworthy evidence*, not a
+reason to crash. The second: `readiness_counts.py --write` recorded `FAILED (573/574)` because a
+hand-ticked checklist row declared 137 tests for a command that now runs 142 — the generator measures
+before it rewrites, so the stale row poisoned its own run. Fixed the row, then re-ran.
+
+**Tests.** 28 -> 33. The channel-mechanics tests now run under an explicit
+`distribution_rights_cleared` fixture, so a channel assertion can never be satisfied (or broken) by
+the rights gate deciding something else. The new `DistributionRightsTests` class does not use that
+fixture: it exercises the real function against the real shipped registry, against a temporary
+all-`cleared` registry, against missing/malformed/empty registries, and against `FORCE_DEPLOY`.
+
+**Consequence worth stating plainly.** With the registry as it stands, **no build of this application
+publishes anywhere.** That is the gate doing its job; the prerequisite for opening it is rights
+evidence, not a code change.
+
+## 2026-12-20 — P2: a lookup we could not complete is not a release that is missing
+
+**Thread:** `app_release_gate.py:447`. `release_is_published()` returned `False` for a confirmed 404
+and for every failure mode that prevented the question from being answered at all — non-zero `gh api`
+exit, timeout, malformed body, missing `gh`. `main()` used that boolean to decide whether the build was
+an *unpublished* prerelease, and "unpublished prerelease" is precisely the state in which the untagged
+preview path stages `/preview/`.
+
+**The concrete failure.** `v1.1.0-beta1` published at commit A; the branch now carries commit B; the
+release lookup returns 502. `published` becomes False, the `stable_tag_matches_deployment()` comparison
+is skipped entirely (it is gated on `published`), `sha_mismatch` stays False, and preview stages B
+under A's identity. The URL keeps saying `v1.1.0-beta1` while serving different bytes — which is the
+same class of defect the earlier tag-binding work already fixed for the *successful* path.
+
+**The fix is a tri-state, because the two questions are different.** `release_lookup()` returns
+`published`, `absent` or `lookup-error`. `absent` requires GitHub to have actually answered: a
+non-zero exit counts only when `gh` printed its own `Not Found (HTTP 404)`; a 200 whose body is not a
+dict, or whose `published_at` is not parseable, is an answer we cannot trust and therefore
+`lookup-error`. `release_is_published()` survives as `state == published`, so its other caller — the
+stable-deployment read — keeps failing closed on an error exactly as before.
+
+**Why the hold comes first in the branch chain, before `force`.** `FORCE_DEPLOY` answers "which build
+may go out". It does not answer "what does the release tag point at". An override that also supplied
+the missing fact would be an override of the fact, not of the policy.
+
+**Tests, and why one of them needed the other gate's fixture.** Seven `ReleaseLookupTests`: 404 vs
+502/503/DNS/auth, timeout, missing `gh`, unparseable 200, the two-channel hold with a mismatched tag,
+`FORCE_DEPLOY` not publishing on a failed lookup, and a control asserting a confirmed 404 still opens
+the preview path — so the fix cannot be satisfied by holding everything. The control initially failed
+because P1's rights gate held preview first; it now injects a cleared registry so the two gates cannot
+decide each other's tests.
+
+**Counts.** `tests/test_app_release_gate.py` 28 -> 33 (P1) -> 40 (P2). The hand-ticked
+"dual release/deploy gates" checklist row moved 137 -> 142 -> 149; `readiness_counts.py --write` was
+run only after the row was correct, because it measures before it rewrites.
+
+
+## 2026-12-20 — P3: the registry was the authority on its own papers
+
+**Threads:** `validate_exam_provenance.py:529` and `:545`.
+
+**The first one is a real hole, not a style point.** `derive_reliability()` existed and was used to
+*generate* `sourceReliability`, but nothing ever re-derived it on the way back in. The cross-field
+rules read the field out of the record and then enforced rules *against that same value* — so the
+record was agreeing with itself. `derive_reliability` currently returns `repost` for all 106 papers
+(a source URL and host, never `verified-primary`); a registry that rewrote one to `unknown` passed,
+and R1 ("a known reliability implies a known source") simply stopped applying.
+
+**Why I did not just swap the variable.** My first patch replaced `reliability` with the derived
+value, and `test_official_without_an_https_source_fails` went red — because R1/R2 are phrased as
+"if you *claim* X you must satisfy Y", and deriving first meant a bad claim never got its own
+message. That would have traded one specific failure for a vaguer one. The shipped shape keeps
+`reliability = claimed` for R1–R3 and adds a separate disagreement error. Strictly additive: no
+existing assertion got weaker, and a self-asserted value can no longer be the authority.
+
+**The second is a crash, and crashes hide other failures.** `check_schema_shape` correctly reports
+`verification: expected an object`; the rules that ran afterwards called `.get()` on the list
+anyway. One malformed record therefore did not produce two errors — it produced a traceback, and
+every check after it in the same run was silently never evaluated. The guard is deliberately
+*quiet*: the shape check owns that message, so the guard only has to stop being fatal. Reporting
+it twice would have been noise, not safety.
+
+**Tests:** `tests/test_exam_provenance.py` 31 -> 33, both new controls written so they cannot pass
+without the fix — one asserts the exact phrase "but the provenance audit derives" (which did not
+exist before), the other asserts the shape message is reached at all, which is impossible while
+`.get()` raises.
+
+
+## 2026-12-20 — P2: the preview wait was comparing one quarter of the application
+
+**Thread:** `pages-smoke.yml:227`. The fallback that lets a newer Pages deployment stand in for a
+release commit compared `index.html`'s blob ID and nothing else. The deploy gate had already been
+fixed to compare four runtime assets and says out loud that the HTML hash alone cannot authorise a
+different worker, manifest or icon — the smoke wait had simply never been given the same rule.
+
+**Why that matters here specifically.** The fallback exists because `main` legitimately advances past
+a release tag with commits that do not touch the application. That is a real and necessary exception.
+But "the application" is four files a browser executes, not one file it parses: a deployment can
+keep the released HTML and `APP_VERSION` while shipping a different service worker, and the wait
+would have called it the release. The probe then passed against a mixed runtime wearing the release
+identity.
+
+**The implementation is a shell function, deliberately.** `app_fingerprint` walks
+`runtime_assets=(index.html service-worker.js manifest.webmanifest assets/pwa-icon.svg)` and emits
+`asset:sha;` for each. A single unreadable asset prints an empty string rather than a partial
+fingerprint — a partial one could still compare equal to another partial one, which is exactly the
+failure being fixed. The comparison line keeps its original literal form so
+`test_smoke_wait_accepts_the_deploy_gate_identity_rule` continues to assert the same thing it did
+before.
+
+**The controls run the workflow's own code, not a Python re-implementation.** `_fingerprint_block()`
+slices the real shell out of the YAML and executes it under `bash` with a mocked `gh`; one control
+swaps only `service-worker.js` and requires the fingerprints to differ, another drops an asset and
+requires an empty result. A re-implementation would have tested my idea of the logic rather than the
+logic. Without the fix both controls fail loudly: `runtime_assets=(index.html` is not in the file,
+so the slice raises before any assertion runs.
+
+**Counts:** `tests/test_stable_release_path.py` 22 -> 24; the hand-ticked dual-gates checklist row
+149 -> 151; Python suite 583 -> **585 OK**.
+
+
+## 2026-12-20 — the five SEC-01 argument, key and callee findings
+
+**Threads:** `sec01_invariants.mjs:509` (string-method arguments), `:517` (`join` separator),
+`:518` (`reduce` initial value), `:548` (allowlisted callee identity), `:726` (computed object
+keys). All five are the same mistake in five places: the classifier proved the *thing the
+expression started from* and then trusted everything that was done to it.
+
+**The pattern.** `'<div>'.concat(userInput)` has a string-literal receiver, so the receiver check
+passes and the branch returned `literal` without ever calling `classify` on the argument. `join`
+did the same with its separator, `reduce` with its initial value, and the object-literal loop with
+its key. In every case the returned value can contain caller-controlled text while the receiver
+was impeccable.
+
+**What each fix actually establishes.**
+
+- *String methods:* every argument is classified; an unproved one fails the whole expression.
+  Regex literals are exempt, and deliberately — `/\s+/g` supplies structure to `replace`, never
+  text of its own. Without that exemption `.replace(/\s+/g, " ")` would have broken, and a gate
+  that cannot read ordinary code gets bypassed rather than obeyed.
+- *`join`:* the separator is classified when present. Omitted means `","`, which is safe, so the
+  no-argument form still proves.
+- *`reduce`/`reduceRight`:* both answers are proved — the initial value (the empty-array case) and
+  the callback (the non-empty case) — and they must agree on kind, because which one the runtime
+  returns depends on data this gate cannot see. A kind disagreement fails closed.
+- *Callee identity:* the `Math`/`Object` shadow check is now applied to `translateUiText`,
+  `String`, `Number`, `parseInt` and `parseFloat`, and a member call (`foo.String(x)`) no longer
+  resolves to the global of the same final name.
+- *Object keys:* a computed key is classified, and even a *proved* one stops the object claiming
+  uniformity — because a dynamic member name is exactly what a later `values[key]` inherits.
+
+**The honest headline: nothing in shipped source changed.** The invariant run still reports
+**339 roots, `{number 36, trusted 51, literal 155, unproven 59, escaped 36, fixed 2}`,
+`unproven without a written reason: 0`** — byte-for-byte the baseline. Every site already avoided
+these patterns by construction. So these five are guards against the *next* expression, not a
+re-scoring of this one, and no exception entry had to be added or removed to make the suite green.
+That is the outcome I would want: a stricter rule that the existing code already satisfies.
+
+**One control I wrote wrong, and what it taught me.** My `reduce` positive control used
+`[1, 2].reduce((acc, n) => acc + n, 0)` and expected `number`. It returned `unproven` — because
+`arrowResult` cannot prove an accumulator with no proved source, and *could not before this change
+either*. I had written an assertion about behaviour I had never measured. The control now uses a
+callback the classifier can prove (`() => 1`), and separately asserts that the accumulator form
+stays unproven, so both facts are pinned.
+
+**Verification:** `sec01-invariants` **18/18** (13 + 5 new controls), `sec01-static-interpolations`
+6/6, `sec01-html-escaping` 15/15, `sec01-stem-leakage` 20/20; Node G1 **1294 pass / 0 fail /
+5 skipped**, G2 **112/0**, G3 **23/0**; `shard_browser_suite.mjs --check` OK (scenario lines
+**3253**); Python **585 OK**; mutation **34/34 killed, 0 survived**; evidence **13 entries, 0
+failures, 0 unbound**; `readiness_counts.py --check` ok.
+
+## 2026-12-18 — SEC-01: `concat`, `slice`, `at`, and where element proof stops
+
+**Task item 3 (array-method argument semantics) had two halves, and only one was a bug.**
+All three names already sat in `STRING_METHODS`, which proves every value-producing argument
+since `65400fd` — so `['safe'].concat(userInput)`, `['a'].slice(userInput)` and
+`['a'].at(userInput)` were already `unproven (argument N: …)`. What was wrong is that
+`STRING_METHODS` also *answered first*, so an **array** receiver came back `literal` with a
+"… returns text" reason: the element kind was thrown away, and a `${…}` holding an array was
+approved as text. The dispatch now looks at the receiver for exactly the three names that
+belong to both tables (`OVERLAPPING_ARRAY_METHODS`): `concat`/`slice` yield `array`, `at`
+yields the element's own kind. Every other array method and every other string method is
+untouched, because no other name overlaps.
+
+**The unreviewed hole this uncovered, and the boundary I was told to draw.** `array` was
+accepted while carrying `element.kind === 'unproven'`, and `join` never inspected elements at
+all — so `['a'].map(() => userInput).join(',')` proved as `literal`. A blanket fail-closed rule
+fixed that and immediately turned **four shipped rows red**: `study-config-view.js` `blockedGroups`
+and its derived `blockedNote`, `exam-view.js` `rows`, and `grade.rubricEvaluation.criteriaScores…`.
+All four had been passing *only* through `join`'s blindness.
+
+They are unreachable by the classifier for structural reasons, not by accident of safety: the
+callbacks are arrow **block** bodies (statements before `return` are never evaluated — the parser
+even reports `object member // Each label … is a method or accessor`, mistaking a comment-led
+block for an object literal), and the receivers (`summarizeAvailability(…)`, `questions`,
+`criteriaScores`) are typed only `trusted`/`literal`, so no element proof exists to require. I
+read all four sources: every attacker-influenced fragment is `escapeHtml`-wrapped
+(`formatCount`, `availabilityReasonLabel`, `response`, `prov`, `pillText`, `question.section`,
+`labelEn`/`labelVi`) or numeric (`index`, `question.number`, `cs.earned`/`cs.max` from
+`answer-keys.js`). **No shipped XSS** — but the gate was approving them for the wrong reason.
+
+Freezing the four would have moved **A11.4 from 280 proved / 41 `EXCEPTIONS` to 276 / 45**,
+which the standing constraint pins exactly, so I asked rather than silently pick. The decision
+was the **narrow rule**: fail closed only when the receiver is *already known to be an array*
+(`recv.kind === 'array'` — an array literal or a proved module constant). An array literal
+refuses to classify at all if any part is unproved, so an unproved element there can only come
+from the callback; a receiver typed merely `trusted` or `literal` carries **no element
+information at all**, so there is nothing to check, and failing there would freeze every
+helper-typed `.map()` for a reason unrelated to its elements.
+
+**The residual is bounded and pinned rather than left to memory.** `blocked.map(() => userInput)`
+still returns `array` — deliberately — but the template branch rejects *any* array verdict, so it
+cannot be interpolated; only `join` reads past it. That boundary is now asserted by a control that
+fails if it drifts in either direction.
+
+**Verification (all measured on this tree):** `sec01-invariants` **20/20** (18 + 2 new controls:
+array-receiver `concat`/`slice`/`at` kinds with argument proofs, and the known-array vs
+helper-typed element boundary), `sec01-static-interpolations` 6/6, `sec01-html-escaping` 15/15,
+`sec01-stem-leakage` 20/20, `static-app` 158/158. Invariant CLI **339 roots
+`{number 36, trusted 51, literal 155, unproven 59, escaped 36, fixed 2}`,
+`unproven without a written reason: 0`** — byte-for-byte the A11.4 baseline, `EXCEPTIONS` still
+**41**, `REVIEWED` still 9. Node G1 **1296 pass / 0 fail / 5 skipped**, G2 **112/0**, G3
+**23/0**; `shard --check` OK (scenario lines **3253**); Python **585 OK**; archive **5/5**;
+mutation **34/34 killed, 0 survived**; evidence **13 entries, 0 failures, 0 unbound**;
+readiness **1404 pass / 5 skipped / 0 fail of 1409 declared**, `--check` ok.
+
+**One measurement trap worth keeping.** The first `readiness_counts.py --write` ran without
+`NODE_PATH=/tmp/scanner-yaml/node_modules` and recorded `7 skipped` instead of `5` — the two
+`workflow-injection-scan` cases that skip without PyYAML — which would have shipped a checklist
+row CI disagrees with. Re-ran it with the environment CI uses. Readiness counts must be
+generated in the same environment the gate runs in, or they are a different measurement.
+
+## 2026-12-18 — 7Ga550: a binding proved the wrong scope, and the wrong moment
+
+**Three defects, all demonstrated before any of them was fixed.**
+
+1. **Cross-function shadowing.** `localBindings()` scans the whole module and keeps the *first*
+   declaration per name; the parameter passes then register a name only `if (!map.has(name))`.
+   A `const value = 'safe'` in one function therefore owned `value` for every `value => …`
+   and every object method elsewhere, and the arrow/method parameter loops never added to
+   `paramNames` at all — so the existing `<ambiguous>` escape hatch could not fire. Measured:
+   `const render = value => \`<b>${value}</b>\`` next to an unrelated `const value = 'safe'`
+   returned **`literal`** for a caller-controlled parameter. Named `function render(value)`
+   was already caught, which is why the hole looked closed.
+2. **Mutation.** Only the first declaration's initialiser was recorded, so
+   `let value = 'safe'; value = userInput;` returned **`literal`** — the assignment, not the
+   initialiser, is what runs.
+3. **Assignment detection read markup as code.** The reassignment pattern
+   `(?<![\w$.])name\s*=(?![=>])` matched the *attribute* in
+   `data-exam-page="${page - 1}"`, collecting the attribute value as a second value for `page`.
+
+**The fix is "prove only when every value agrees", not "reject every `let`".** A mutable binding
+now stores **every** value it can hold (initialiser plus each assignment), and the identifier
+branch requires all of them to prove and to agree on kind; otherwise it fails closed. That keeps
+the rule honest in both directions: `let value = 'safe'; value = 'also safe'` still proves, and
+`let value = 1; value = 'text'` does not. Parameters now enter `paramNames` for the arrow and
+object-method forms as well, which is what lets the pre-existing ambiguity check do its job.
+
+**Where I stopped, and what I deliberately reverted.** Tightening the binding necessarily
+required proving the *real* assignments, which exposed three latent classifier gaps in sequence
+(`Number(...)` refusing to answer, `arr.filter(...).length` being an unrecognised shape, and `+`
+refusing `number + literal`). I fixed `Number()` — ToNumber answers a number for any argument, so
+the argument's kind cannot change the result — because `page`'s assignments include
+`Number(button.dataset.examPage)` and without it two baseline proofs would have been lost. I
+reverted the other two: they were pursued only to save one row, they cascaded without resolving
+it, and keeping them would have been scope expansion with count drift for no acceptance criterion.
+That single row, `body`, is now **frozen with a written reason** instead.
+
+**A11.4 moves by exactly one row, and only in the safe direction.** `339 roots
+{number 36, trusted 51, literal 154, unproven 60, escaped 36, fixed 2}` — **279 proved**, was 280;
+`EXCEPTIONS` **42**, was 41; `unproven without a written reason: 0`. The whole delta is `body`,
+which used to be approved from `let body = ''` while its real value is one of several reassigned
+HTML fragments. Nothing was removed from the exception list and no control was weakened.
+
+**Verification:** `sec01-invariants` **22/22** (20 + the two controls the finding asked for:
+cross-function shadowing across named/arrow/method parameters, and reassigned `let`/`var`, each
+with positive controls proving an uncontested const, agreeing assignments and the ambiguity
+check), `sec01-static-interpolations` 6/6, `sec01-html-escaping` 15/15,
+`sec01-stem-leakage` 20/20, `static-app` 158/158. Node G1 **1298 pass / 0 fail / 5 skipped**,
+G2 **112/0**, G3 **23/0**; `shard --check` OK (scenario lines **3253**); Python **585 OK**;
+archive **5/5**; mutation **34/34 killed, 0 survived**; evidence **13 entries, 0 failures, 0
+unbound**; readiness **1406 pass / 5 skipped / 0 fail of 1411 declared**, `--check` ok.
+
+## 2026-12-18 — 7Ga550 AC4: scope-aware, positional binding resolution
+
+**The defect.** `buildContext()` set `bindings: localBindings(src)`, a module-global,
+first-declaration-wins map of everything the file declares, and `audit()` cached one context
+*per file*. `classify(expr, ctx)` receives expression text and no position, so a `const xp`
+inside `function a` answered for `${xp}` inside a sibling `function b`, where `xp` is not in
+scope at all and the reference throws at runtime. Reproduced at `2c1b638`: `sibling` →
+`literal`, `sibling var` → `literal`, `mutation`/`var_mut`/`arrow_param`/`method_param` →
+`literal`.
+
+**What was built.** Resolution is now a statement about an offset, not about a file.
+
+- `buildScopeTree(src)` — byte ranges for the module, every function/method/arrow body, every
+  block, and every scope opened inside a template `${…}` hole. Strings, templates, comments and
+  regex literals are skipped; parameter lists are scanned too, because a default value may hold
+  real code (`translate = text => text`). A block-bodied arrow records its parameter region
+  before entering the body.
+- `declIndex(src)` — every declaration SEC-01 can read, with `at`, `declAt`, the `start`/`end`
+  range where it is visible, its `kind`, and whether it is a parameter or a literal initialiser.
+  It reuses the exact expressions `localBindings()` has always used, in the same order, because
+  first-declaration-wins and the literal/parameter check depend on that order.
+- `bindingsAt(src, at)` — declarations whose range encloses the reference; the **narrowest**
+  range wins (an inner block shadows the enclosing scope); a read before `declAt` is a temporal
+  dead zone (`<uninitialised>`, and `var` is still `undefined`); a literal **and** a parameter
+  both in scope is `<ambiguous>`; a reassigned `let`/`var` takes its compound value while a
+  `const` of the same name in another scope keeps its own initialiser. Nothing enclosing the
+  reference returns `undefined`, which routes an out-of-scope name to the call-site proof and
+  then to `unproven`.
+- `contextFor(file, src, at?)` — the two-argument form is unchanged (the position-less union,
+  which is what an isolated probe sees); the three-argument form returns the bindings at `at`
+  with a fresh cache, keyed `file#at`. **Every gate passes `at`.**
+- `anchorOffset(home, expr, site)` — the offset of the code that carries the expression. It
+  tries an exact `${…}` match, then a verbatim search, then a whitespace-loose search (the
+  register stores an interpolation with its newlines collapsed), keeps only positions that
+  actually open a `${`, and treats `site.eq` as a *preference*, never a lower bound: a site may
+  sink a string built somewhere else (`summaryHost.innerHTML = summary.html`), and the
+  expression that produced it lives in the helper.
+
+**Bugs this work found in itself, each measured before it was fixed.** A plain template
+literal ate the backslashes of `new RegExp(\`\$\{…\}\`)` and compiled `${s*xps*}`, so the
+anchor silently fell through to `indexOf`; without the `g` flag the search loop never advanced.
+`site.eq` was used as a lower bound and pushed a helper-built expression onto an unrelated
+statement. A bare search matched `minutes` inside `#${prefix}-minutes`. Block-bodied arrows
+never recorded their parameters, `arrowScopeOf` required kind `arrow` when a block arrow opens
+a `function` scope, `bodyScopeAfter` was off by one, and the `[^)]*` parameter regex stops at
+the first `)` of `now = Date.now()`. Each was fixed and re-measured.
+
+**Equivalence with the old union.** `localBindings()` output was snapshotted for all 65 files
+under `src/app` before the refactor and compared afterwards: **64 identical**. The single
+difference is `exam/history.js`, where the old regex matched `here` and `snapshot` inside `//`
+comments; the scope tree skips comments, so those two names no longer become `<param>`. Both
+outcomes are `unproven`, so no verdict changes.
+
+**Proof delta — 0 rows lost, 0 rows gained, 14 verdicts changed, every one traced.**
+Baseline `{number 36, trusted 51, literal 154, unproven 60, escaped 36, fixed 2}` = **279
+proved**; now `{number 36, trusted 50, literal 143, unproven 72, escaped 36, fixed 2}` =
+**267 proved / 72 unproven**; `EXCEPTIONS` **42** (unchanged, cap 45); `unproven without a
+written reason: **0**`.
+
+- **Gain (1):** `learn-view.js#8 label` `unproven → literal`. The union answered from the
+  first `const label`, a template in another function; at the `${label}` that is actually
+  interpolated the innermost declaration is a plain string.
+- **Regressions (13), all at `exam-view.js#39` (line 505), all previously approved from a
+  same-named declaration in a different scope:**
+  - 9 × `L(…)` — `L` is the parameter of `function examTimerSetupMarkup(L, itemCount)`
+    (exam-view.js:306). The old proof read `const L = (vi, en) => …` at :348, in the function
+    that *calls* it. A parameter has no proved source, so it fails closed.
+  - `state.label` — `state` is the parameter of `updateClockDom(state, section)` (:601); the
+    old proof read `const state = examClockState(…)` declared in a sibling function.
+  - `s.percentage`, `s.scale10` — at those offsets `s` is `attempt.summary` inside the attempt
+    callback, where `attempt` is archive data; the old proof read `scored.summary` from another
+    function.
+  - `rows` — `[...examResults.attempts].reverse().map(…)`, a rendering the classifier cannot
+    prove element by element; the old proof read a `rows` declared in another function.
+
+  Each carries a written reason naming the declaration and the offset that displaced it. They
+  were recorded in `REVIEWED` rather than `EXCEPTIONS` because all 13 occur at exactly one site
+  today while `EXCEPTIONS` has only 3 slots left under the 45 cap, which was not raised. The
+  residual — `REVIEWED` is not site-scoped — is recorded in the thread and is the reason the
+  thread stays open.
+
+**Tests.** `sec01-invariants` **22 → 30**: sibling `const`/`let`/`var` must not answer for a
+sibling function (with the same declarations proving inside their own function); module scope,
+closures and a nested const that must not escape; inner-scope shadowing where the outer literal
+must not be offered as the reason; named, method and arrow parameters staying in their function;
+declaration order and the temporal dead zone for `let`, `const` and hoisted `var`; a reassigned
+`let` failing closed without tainting a sibling `const`; catch, braced-loop and brace-less-loop
+variables not escaping; and unsupported, ambiguous and overlapping declarations failing closed.
+
+**Verification:** `sec01-invariants` **30/30**, `sec01-static-interpolations` 6/6,
+`sec01-html-escaping` 15/15, `sec01-stem-leakage` 20/20, `static-app` 158/158. Node G1
+**1311 tests / 1306 pass / 0 fail / 5 skipped**, G2 **112/0**, G3 **23/0**; `shard --check` OK
+(scenario lines **3253**); Python **585 OK**; archive **5/5**; mutation **34/34 killed, 0
+survived, 0 inconclusive**; evidence **13 entries, 0 failures, 0 unbound**; readiness **1414
+pass / 5 skipped / 0 fail of 1419 declared**, `--check` ok; `evidence-prose-consistency`
+10/10.
+
+## 2026-12-21 — C5: the three mock modes as a composition engine (EX-01)
+
+**What the register asked for, and what was missing.** `EX-01` has been `Mock modes not built`
+since the register was written: owner answer 60 named three modes — random across papers, by
+skill and difficulty, and real structure and ratios — and the tree held no module that could
+produce one (`grep -ril mock src` returned nothing). `grep` is a weak instrument, so the claim
+was re-derived from the source before it was acted on: `src/app/exam/` contained the profile
+layer C4 shipped (`profiles.js`), the clock (`exam-clock.js`), the parser and the graders, and
+nothing that *selects* questions.
+
+**Why the engine is a pure function with no screen.** Track 3 sequences C4's screens behind B2,
+and DP-17 released only the exam-setup screen on prototype A. Building a mock screen now would
+put an unbenchmarked layout into B2, which DP-17 forbids. So C5 lands where it can be verified:
+`composeMock({ mode, seed, profile, params, pools })` reads storage, the DOM and the clock not at
+all, and the same arguments always produce the same object. A mock whose composition cannot be
+replayed from `compositionParameters` could not be audited after the fact, which is the whole
+reason the seed is recorded.
+
+**The three rules EX-01 names, and how each is enforced.**
+
+- *Duplicate prevention.* `buildCandidates()` is the single place ids are admitted, for all three
+  modes, so a question repeated across papers enters once; the first pool to claim an id keeps
+  it and `compositionParameters.duplicatesSkipped` records how many were dropped. A second
+  guard, `assertUniqueItems()`, re-checks the finished list and throws `MOCK_DUPLICATE_ITEM` —
+  two independent checks, because silent deduplication would hide a pool bug.
+- *Source question ids.* Every item carries `sourceQuestionId`, `sourceRecordId`,
+  `sourceNumber` and `sourceSection`, plus `provenance` copied field-for-field from the record
+  (`source`, `quality`, `answers`, `year`, `province`). The test asserts the exact key set, so a
+  future field cannot slip in and be read as provenance.
+- *Scoring denominators.* `scoreBlock()` refuses any profile whose `scoringPolicy.denominator`
+  is not `scorable-items` (`MOCK_UNSUPPORTED_DENOMINATOR`), and counts scorable with
+  `key.scorable !== false` — the same expression `exam-view.js` uses at its own denominator.
+  A composer that counted differently would publish a number the grading engine cannot match.
+
+**Difficulty, and the honest way to have a mode the data does not support.** Answer 60 asks for
+a mode "by skill and difficulty". None of the 106 records carries a difficulty field, and
+inventing one would be exactly the fabricated metadata the content rules forbid. The resolution
+is the pattern DP-37 already established for the exam duration: publish the derivation, label
+it derived, and never let it claim an authority. `mockDifficultyOf` bands on what the transcript
+does record — `essay`/`text`/`multiple` are `demanding` (constructed response, or every option
+needed), a 4-option `choice` and a `true-false` are `basic`, and anything else is `unknown` —
+and returns `unknown` for every item carrying an ungradable flag, because an item we refuse to
+score is not an "easy" item. The result travels with
+`MOCK_DIFFICULTY_BASIS = { basis: 'derived-item-features', label: 'derived',
+publishedByExamAuthority: false }`, recorded on the mock under `provenance.difficulty`. A
+caller can ask for the `unknown` band specifically, so "the ones we would not guess about"
+remain selectable rather than disappearing into a bucket nobody can query.
+
+**`authentic-structure` reads a paper, not the profile, and the register's wording is
+reconciled here.** `EX-01` says real-structure mode "uses the profile's ratios"; the shipped
+profile declares a `sections` vocabulary and no ratios, because a ratio the profile invented
+would be a claim about an exam system. The composition therefore takes section *order and
+counts* from a named template paper (`params.templateRecordId`, required — a structure has to
+come from somewhere) and uses the profile for what the profile actually owns: the section
+vocabulary, which is checked (`MOCK_SECTION_NOT_IN_PROFILE`), and the scoring denominator. The
+template is looked up among the **papers**, not among the deduplicated candidates, so a paper
+whose questions were all duplicates still works as a template and a paper with no questions
+reports `MOCK_TEMPLATE_EMPTY` rather than `MOCK_TEMPLATE_UNKNOWN`. Scaling to a different count
+uses largest-remainder rounding so the biggest fractional section keeps its items rather than
+list order deciding, and any section rounding to zero is recorded in `droppedSections` instead
+of vanishing. Each section is filled only from items carrying that same section label, and a
+shortfall throws `MOCK_SECTION_SHORTFALL` naming the section — the alternative, quietly
+topping up from a different section, would produce a mock whose structure no longer matched the
+one it claims to reproduce. Because the template's own items carry its labels, count = template
+total can always be satisfied; only scaling up can shortfall, and it says so.
+
+**A collision the graph validator caught, which is why that validator exists.** The first
+version declared a top-level `shuffle`. `scripts/validate_module_graph.py` rejected it:
+`exam/mock-composition.js: top-level name 'shuffle' is also declared in domain/scheduler.js
+(the build shares one scope)`. The single-file build concatenates 66 modules into one scope, so
+two identical top-level names would silently bind whichever ran second. Renamed to
+`mockShuffle`; the validator then reports `66 modules, 724 top-level names, no implicit
+references, 0 reviewed import cycles`. `check_app_modules.mjs` links and evaluates all 66.
+
+**Bugs found by the tests, each fixed rather than asserted away.**
+`sectionPlan(template)` iterated `template.questions` on a value that was already an array, so
+every authentic-structure call died with `TypeError: template.questions is not iterable` — the
+control that caught it was the real-paper test, not the fixture. An empty-template control
+initially expected `MOCK_TEMPLATE_EMPTY` and got `MOCK_EMPTY_POOL`, because the template was
+being found among candidates and an empty pool fails before any template is read; the fix split
+the two failures rather than relaxing the assertion, and the test now pins both: an empty pool
+fails first, an empty template is a different error visible only once something else is in the
+pool. A profile-section control originally used a section `examMajorSkill` can never produce,
+so it could not fail; it now narrows `sections` (dropping `''`) and requires the refusal, with a
+positive control that the shipped profile accepts the same section because it declares `''`.
+
+**Measured at this head.** `tests/mock-composition.test.mjs` **19/19**, of which the last
+composes all three modes from the 106 papers embedded in `index.html` and checks uniqueness,
+cross-paper provenance URLs, the denominator identity `scorable + exempt = total`, and that
+every item's provenance key set is exactly the record's. `static-app` + `exam-profiles` +
+`exam-anomalies` + `exam-scoring` + `exam-clock` + the new suite: **280/280**. Node CI list
+**1330 tests / 1325 pass / 0 fail / 5 skipped** (was 1311/1306). Python **585 OK**. Module
+graph **66 modules / 724 names / 0 cycles**; `index.html` 14,090,081 → **14,105,509 bytes**.
+Readiness `--check` `ok: readiness counts match the measured suites`, checklist Node row
+**1433 pass / 5 skipped / 0 fail of 1438 declared**.
+
+**What C5 still owes, and it is not this module.** No screen reads `composeMock` yet — Track 3
+sequences C4/C5 screens behind B2, and DP-17 released only exam setup on prototype A. C6's
+skill and question-type filters need a per-record index the catalogue tier does not carry, so
+they are a build-time change rather than a filter function. Neither is claimed here.
+
+## 2026-12-21 — E1/GM-01: a switch of its own for levels and for the study streak
+
+**The gap, derived from the source rather than from the roadmap.** GM-01 and `PRODUCT_SPEC`
+FR-6.2 both say one toggle per gamification component — XP, levels, badges, streaks, leagues,
+animations — and no global-only switch. Reading the tree instead of the register: the Settings
+page had `panelSignals`, `panelActivity`, `panelWeakSpotlight`, `panelXp`, `panelBadges`,
+`celebrations` and `speech`, and the dashboard had exactly four gates
+(`prefs.panelActivity !== false`, `prefs.panelWeakSpotlight !== false`, `prefs.panelXp !==
+false`, `prefs.panelBadges !== false`) plus `prefs.panelSignals`. Two components from the
+requirement had no switch of their own:
+
+- **levels** were printed *inside* the XP panel (`XP · cấp ${level.level}` and the
+  `xp-track` progress bar), so `panelXp: false` took the level with it. XP and level are
+  different numbers with different rules — XP is awarded on first passes, a level is derived
+  from it — and hiding one must not hide the other.
+- **streaks** were the metric card `metric(state.streak.current, 'Chuỗi ngày học', …)` in the
+  metric grid, rendered unconditionally. It is a gamification figure (FR-6.2 lists it) sitting
+  where no switch could reach it.
+
+**Why the new switches default to `true`, which looks like it contradicts "defaults off".**
+`DEFAULT_PREFS` carries a written rule, written when E1 landed: *"defaults off unless evidence
+supports on" for anything NEW, and "unchanged" for anything already shipped* — switching the
+heatmap or the celebrations off by default would take features away from existing learners
+without evidence they are unwanted. `panelLevels` and `panelStreaks` gate components that
+already ship visible, so they are "already shipped", not "new", and defaulting them to `false`
+would hide numbers learners can see today. That is the evidence-free behaviour change the rule
+refuses. The comment in `state-and-storage.js` now names both keys explicitly so the next
+reader does not have to reconstruct the reasoning. `panelSignals` remains the only default-off
+entry, because its panel did not exist before this release.
+
+**Four lists, one wiring test.** The keys had to land in `COMPONENT_PREF_KEYS` (which
+`main.js`'s write action validates against), `DEFAULT_PREFS`, `PREF_TYPES` (whose key set is
+asserted equal to `DEFAULT_PREFS`), the import validator's boolean list in `learner-data.js`,
+and `COMPONENT_SWITCH_ROWS` + the `switchRow` calls in `settings-view.js`.
+`tests/study-signals.test.mjs` pins all of them: it regex-extracts `COMPONENT_PREF_KEYS` and
+requires an exact sorted match, requires every declared key to have a default, requires
+`Object.keys(PREF_TYPES)` to equal `Object.keys(DEFAULT_PREFS)`, requires every row key to
+appear exactly once in `COMPONENT_SWITCH_ROWS`, requires each row to render through the
+shared `switchRow` helper, and requires the dashboard to contain `prefs.<key> !== false` for
+each gate. The exact-match list grew from seven to nine names — that is the test doing its
+job, not the test being loosened: the assertion is unchanged in kind, and the two new names
+had to be added deliberately.
+
+**The dashboard gate, and the edge case it had to get right.** The reward row is
+`(panelXp || panelBadges)` wrapped in a `two-col` div, and an earlier review already required
+that an emptied wrapper be removed rather than left as blank space (a test asserts the exact
+empty-wrapper string). With three switches feeding that row the condition became
+`(panelXp || panelLevels || panelBadges)`, and the inner section renders when
+`(panelXp || panelLevels)`. When XP is off but levels are on the section re-titles itself
+`Cấp độ`, uses the class `level-panel` instead of `xp-panel`, and prints only the level —
+never the XP number, because a switch that hides XP must not leave the number behind in a
+different element. The `xp-track` bar and its `aria-label="Tiến độ tới cấp tiếp theo"` belong
+to the level, so they disappear with `panelLevels`, and the XP-earnings hint belongs to XP, so
+it disappears with `panelXp`.
+
+**i18n was a real constraint, not an afterthought.** `browser-english-ui.cjs` fails the build
+if the English page carries Vietnamese, and `english-ui.js` translates whole labels and whole
+sentences — a half-sentence entry would rewrite dataset text. Four new whole strings were
+added (`Cấp độ`, the XP help, the levels help, the streaks help) with their English
+counterparts, and the old `Điểm kinh nghiệm và cấp độ` entry became unused because the XP row
+no longer claims to control the level. A duplicate key my own edit introduced
+(`Điểm kinh nghiệm` twice) was caught by a duplicate-key scan and removed; the one
+pre-existing duplicate in the file, `Không có kết quả chính xác — đây là những từ gần giống.`,
+is untouched.
+
+**What the tests caught while I was writing them.** My first `noLevels` assertion asked for
+`/XP · cấp/` in the output of a render with `panelLevels: false` — the exact opposite of what
+the switch does. The assertion failed and the fix was to the assertion, not the switch: the
+test now requires `XP · cấp` to be **absent**, requires the progress bar's accessible name to
+be absent too, and requires `<strong>N</strong><span>XP</span>` to remain, which is the
+behaviour the switch is for. The Settings test's `rerenderKeepingFocus` sequence also had to
+grow two entries in display order (`#levels-setting` after `#xp-setting`, `#streaks-setting`
+after `#badges-setting`), because each accepted write must name the control that keeps focus.
+
+**Leagues are not built, and the reason is recorded rather than glossed.** FR-6.2 and GM-01
+both list leagues. A league is a comparison against other learners; v1.1.0 is offline-first
+with optional accounts and no server (DP-29, DP-05), so the only league this repository could
+ship is invented opponents, which the standing rules forbid. GM-01 is therefore recorded
+PARTIAL with `leagues` named as the missing component and the owner action stated: decide
+whether leagues belong in v1.1.0 at all, given DP-29's offline-first baseline. Nothing was
+stubbed, and no toggle was added for a component that does not exist — a switch that controls
+nothing is worse than an honest gap.
+
+**Measured at this head.** `settings-view` 50, `dashboard-view` 19, `study-signals` 36,
+`static-app` 158, `learner-stores` 25, `backup-preview` 14, `learner-import` 7,
+`app-initial-state` 24 — all pass. Node CI list **1330 tests / 1325 pass / 0 fail / 5
+skipped**; Python **585 OK**. Module graph **66 modules / 724 names / 0 cycles**;
+`index.html` 14,105,509 → **14,107,398 bytes**, and a second build reproduced that byte count
+exactly.
+
+## 2026-12-21 — C6: skill and question-type filters, and why they read an index
+
+**What was missing, and the trap in the obvious fix.** C6 lists four filters: year, location,
+skill, question type. `filterExamArchive()` had year, province, format and unit, and the exam
+list renders exactly those. Skill and question type had no data to read. The obvious fix is to
+parse each paper inside the filter — and that is wrong here for a reason that is easy to miss:
+the list runs on the **catalogue tier**, a 113 KB block that deliberately strips `markdown`
+so opening the list parses in ~0.3 ms instead of ~45 ms. A filter that parsed would either
+load the 10.8 MB archive to draw a dropdown, or (what would actually happen) silently match
+nothing while appearing to work.
+
+**The index is derived where the decisions are made.** `deriveExamContentIndex(questions)` lives
+in `answer-keys.js`, next to `examMajorSkill()` and `examQuestionFromDraft()`, because those two
+functions are what decide a paper's skills and response types. Deriving the index anywhere else
+would be a second opinion about the parser — a place where the filter and the engine could
+disagree about the same paper with neither being obviously wrong. It returns sorted, deduplicated
+lists, and every value it emits comes from `EXAM_CONTENT_SKILLS` / `EXAM_RESPONSE_TYPES`.
+
+**Two vocabularies, one substitution, and a test that pins it.** The profile declares its
+`sections` with `''` for the unclassified section — that is literally what `examMajorSkill`
+returns — while the filter must offer a learner the word `unknown`. So `EXAM_CONTENT_SKILLS` is
+the profile's list with exactly that one substitution, and the test asserts it as
+`PROFILE.sections.map(section => section === '' ? 'unknown' : section)`. Any other difference
+fails: a skill the profile does not declare cannot be offered, and a declared one cannot be
+missing. `EXAM_RESPONSE_TYPES` is asserted equal to the profile's `questionTypes` outright. The
+first version of this test compared the two lists directly and failed on the `''`/`unknown`
+difference — which is how the substitution got documented rather than papered over.
+
+**`unknown` is fail-closed in both directions.** A record with no index answers `unknown` for
+both axes, so `skill: 'listening'` excludes it (no claim, no inclusion) and `skill: 'unknown'`
+selects it, which is the only way to reach the papers nobody has classified. A filter value
+outside the vocabulary matches nothing rather than everything. C6's own rule — "missing metadata
+shows `unknown`, never a guess" — is the whole design, and the test drives all four cases.
+
+**What the real-paper test checks that a fixture cannot.** It builds the index for the 106 papers
+in `index.html`, then requires: every derived value to be in the vocabulary (a parser change that
+invented a sixth response type would fail here); every selection to contain only papers carrying
+the requested skill or type; every paper to be reachable under at least one skill (the archive
+has no unclassifiable paper today, and if it gained one the reachable-set assertion would say so);
+and — the positive control — attaching the index to change nothing about the existing `year` and
+`format` filters. A paper carrying two skills legitimately appears under both selections; that is
+what a filter means, so the check is per selection rather than on the union's cardinality. The
+first draft asserted the union had no duplicates and would have failed on any two-skill paper;
+it was replaced with the per-selection check rather than the archive being narrowed to fit.
+
+**Measured at this head.** `tests/exam-filters.test.mjs` **7/7**. Node CI list **1337 tests /
+1332 pass / 0 fail / 5 skipped**; Python **585 OK** (the count gate caught the new file before
+I did: *"these Node suites exist but the checklist row does not name them:
+exam-filters.test.mjs"*, fixed by regenerating the checklist, not by relaxing the gate).
+Mutation **34/34 killed, 0 survived, 0 inconclusive**; evidence **13 entries, 0 failures, 0
+unbound**; readiness `--check` `ok` with the Node row at **1440 pass / 5 skipped / 0 fail of
+1445 declared**; `shard --check` OK (3253 scenario lines); archive **5/5**. Module graph
+**66 modules / 729 top-level names / 0 cycles**; `index.html` 14,107,398 → **14,108,854 bytes**.
+
+**What C6 still owes.** The filters are domain-level and tested on real papers, but no screen
+offers them: the exam list's dropdowns belong to B2, and the roadmap sequences C6's *screens*
+behind B2. Precomputing `skills`/`questionTypes` into the catalogue block so the list can use
+them without loading the full archive is a build change (`scripts/exams/embed_archive.py`) and
+has not been made — the field would arrive through `loadExamCatalogue` untouched, but until the
+build writes it the list cannot filter. Neither is claimed.
+
+## 2026-12-24 — Correction: GM-02 reopened (PR #121 completion audit)
+
+The 2026-12-18 and 2026-12-21 entries below record GM-02 as DONE. That status is **withdrawn**. Reproduced on the source: a valid record with `xpAwards: 1` and no graded history lost the award in `sanitizeProgress`, because the early return for `state: new` omitted the field, and the loss persisted through save and load. The 17/17 green CI did not cover that path. The fix (`scheduler.js` keeps the marker on the new-state return) is covered by `tests/xp-award-persistence.test.mjs`, `tests/recall-xp.test.mjs` and the browser round trip `tests/browser-t05-xp-roundtrip.cjs`, which fails on the pre-fix build. Source: `docs/v1.1.0/PR121_COMPLETION_PLAN.md` §0 C-1 and §4 T-05.
+
+## 2026-12-21 — E2/GM-02: the two XP numbers that paid for volume
+
+**The finding, read against the source rather than the register.** GM-02 says reward rules must be
+tied to recall and not to answer count, and that spam input must produce no reward. The shipped
+`XP_RULES` had four numbers and two of them were volume:
+
+```js
+correctFirstPass: 10, wrongFirstPass: 2, completedSession: 25, levelStep: 500
+// total += correct * 10 + wrong * 2;  total += history.length * 25;
+```
+
+A wrong answer paid 2 XP, and *every* history entry paid 25 — `history.length`, with no condition
+on what the session contained. `session-flow.js` does refuse to write a history entry when
+`gradedAnswers === 0`, so an empty session earned nothing, but a session graded entirely wrong
+wrote an entry and earned the bonus. Mashing through a session was profitable twice: once per
+wrong answer, once for finishing.
+
+**What was removed, and what was deliberately kept.** `wrongFirstPass` is gone and the session
+bonus is now conditioned on `entry.correct > 0`. Kept: `correctFirstPass`, because a correct
+*first-pass* answer is a recall event in this app and not a count of presses — `updateProgress()`
+is called only from first-pass turns (`session-flow.js` gates it on `!practice && !consolidation`),
+so a practice retry or a consolidation turn earns nothing, as the dashboard hint has always
+claimed. Kept too: XP being **derived** rather than stored. That property is why this is a rule
+change and not a data migration: `calculateXp` reads `progressMap` and `history`, so the number on
+the dashboard recomputes, nothing is written, and a re-render, a reload or a restored backup cannot
+award anything twice.
+
+**Honest limit, recorded rather than glossed.** FR-6.5 asks for rewards tied to "genuine recall **and
+retention**, not answer volume". The volume *components* are now gone, but the remaining reward still
+scales with `correctCount`, which grows with every correct first-pass answer across sessions. Making
+XP a function of retention state instead — pay for words in `review`/`mastered` — is the stricter
+reading, and it is not done here for a concrete reason: retention is not monotonic inside a session.
+A word can lapse `review → weak` when it is answered wrongly, so the session's XP delta can go
+**negative**, and the summary renders that delta as `+N`. `tests/browser-learning.cjs` asserts
+`xpTotalShown - xpBeforeQuick === xpGainedShown` with `xpGainedShown > 0`; a rule that can pay out
+less than the session started with breaks the figure rather than the reward. That is a design
+decision (what the summary shows when a session loses retention) and is named here instead of being
+smuggled in behind a green test.
+
+**The tests are the argument.** `tests/static-app.test.js` now carries the GM-02 pair directly:
+forty records each graded incorrect — the shape of a mashing session — must produce exactly `0`,
+and a history entry with `correct: 0` must add no bonus, followed by a positive control asserting a
+correct first-pass still earns and that only the recalling session gets the bonus, so the rule
+cannot be satisfied by paying out nothing at all. `tests/dashboard-view.test.mjs` pins the arithmetic
+the panel now shows (17 × 10 = **170**, not 210 — the fixture's twenty wrong answers are worth
+nothing), the bonus case (**195**), and the all-wrong case (**170**). The dashboard hint lost its
+`+2 XP mỗi câu sai lần đầu` clause and its `english-ui.js` pattern was rewritten to match;
+`translateUiText` was run against the rendered string to confirm the new pattern actually fires
+rather than silently falling through to Vietnamese.
+
+**Measured at this head.** `tests/static-app.test.js` **158/158**; `dashboard-view` + `study-signals`
++ `learn-view` + `settings-view` + `static-app` **316/316**; full Node CI list **1337 tests / 1332
+pass / 0 fail / 5 skipped**; Python **585 OK**; module graph **66 modules / 729 names / 0 cycles**;
+`index.html` 14,108,854 → **14,108,914 bytes** (rebuilt before the suite that reads the bundle —
+the first run of the new GM-02 assertions failed `80 !== 0` against the *stale* bundle, which is
+the expected failure and the reason `app` in these tests is the built page and not the source);
+mutation **34/34 killed, 0 survived, 0 inconclusive**.
+
+**Still open in E2, and why.** Leagues are not built: this is an offline-first, no-account app in
+v1.1.0, and a league table needs opponents, which would have to be invented — recorded in the
+roadmap, not faked. "No daily-streak pressure" and "XP never shown as a skill level" are checked
+against the shipped strings rather than asserted as conformance. E2 is therefore PARTIAL with the
+owner action unchanged (FR-6.2 leagues).
+
+## 2026-12-21 — GM-04: counting the motion that was already there
+
+**What GM-04 actually asks for.** Its acceptance line is "motion budget per screen recorded;
+reduced-motion test". The second half existed — `tests/a11y-wcag22-gate.cjs` runs every core state
+with `reducedMotion: 'reduce'` and reports offenders — but the first half did not exist in any
+form: the only mentions of a motion budget were the requirement traceability row and GM-04's own
+row, each pointing at nothing.
+
+**The inventory, before any opinion about it.** The built page has one `<style>` block of about
+128 KB. Parsed properly — comments stripped first, because a `/* ... */ .flashcard` selector would
+otherwise carry the comment into the recorded selector and make two builds of identical CSS with
+different comment text disagree about a budget that has not changed — it holds **9 `@keyframes`**
+(`card-in`, `shake`, `pulse`, `pop`, `toast-in`, `view-in`, `studio-rise`, `studio-pop`,
+`studio-slide`) and **17 animated rules**. Those rules are what "per screen" means in practice:
+
+| surface | rules |
+| --- | --- |
+| learn / session card | `.flashcard` |
+| learn / answer feedback | `.option.wrong`, `.feedback`, `.reveal` |
+| learn / handoff | `.handoff-strip` |
+| learn / session timer | `.timer-chip.is-low` (the only infinite one: `pulse 1.6s ease-in-out infinite`) |
+| learn / match exercise | `.match-tile.is-wrong` |
+| learn / session summary | `.summary-mark`, `.badge--new` |
+| global / toast | `.toast` |
+| global / view entry | `.content > *` |
+| navigation | `.nav-button.active` (Modern only) |
+
+The Modern interface re-declares six of these (`studio-rise`, `studio-pop`, `studio-slide`, and a
+second `shake`), which is why the count is 17 rules over 9 keyframes.
+
+**Why the check is a re-derivation and not a list.** `tests/motion-budget.test.mjs` parses
+`index.html` and compares the result to `docs/v1.1.0/evidence/motion-budget.json` on three axes:
+the keyframe set, the per-keyframe rule counts, and the full `(selector, keyframe)` pairs. A budget
+that only listed keyframe names would let anyone add an eighteenth `animation: card-in` on a new
+selector without touching it; counting rules and pairing them with selectors closes that. Four
+controls feed deliberately broken CSS through the same function the real page goes through — an
+unknown `@keyframes`, an extra use of a known one, the reduced-motion neutralisation rewritten to
+`no-preference`, and a budget entry the build does not have — and each must be reported. The check
+is therefore capable of failing, which is the only thing that makes a budget worth recording.
+
+**Reduced motion: two mechanisms, recorded separately because they are not equivalent.** The
+global guarantee is `* { animation-duration: 0s !important }` inside a
+`@media (prefers-reduced-motion: reduce)` block — it reaches every animation, including the Modern
+`shake` on `.match-tile.is-wrong`, which the Modern-specific block does not list. The Modern
+interface additionally sets `animation: none !important` on its own six selectors, which is
+*stronger*: a zero-duration animation with `fill: both` still applies its final frame, while `none`
+does not run at all. Both are asserted, and neither is described as WCAG conformance — the manual
+keyboard and screen-reader layers are B4's, and no screen reader has been run (DP-24).
+
+**The exception, written down instead of counted as compliant.** Answer 71 says "one purposeful
+motion per event". Two events currently carry two motions each: a wrong answer shakes the option
+*and* slides the feedback panel in, and the session summary pops its mark *and* any newly earned
+badge. Both are recorded in the JSON's `exceptions` array with the reasoning and the words
+**RECORDED EXCEPTION — GM-04's "one purposeful motion per event" is PARTIAL, not claimed**, and
+the CHANGELOG bullet repeats it. Removing either motion is a visual change nobody can verify from
+here, so the budget says what is true rather than what would be convenient.
+
+**Measured at this head.** `tests/motion-budget.test.mjs` **8/8** including all four controls.
+Node CI list and Python were re-run with the new suite wired in; readiness regenerated so the
+checklist row names it.
+
+## 2026-12-21 — D2: the bounded DP-40 attempt, and where it stopped
+
+**Why an attempt was made at all.** DP-40 (owner, recorded 2026-12-20) decided the Phase D
+toolchain: *"bounded isolated local install first (npm for Bubblewrap/PWABuilder, pip where
+relevant); rustup/apt/Windows fall back to native GitHub Actions runners … a local attempt that
+does not stay inside its bound is abandoned rather than extended."* D2 had been recorded as
+"not started" on the grounds that this sandbox has no Android toolchain — but DP-40 does not say
+"do not try", it says "try inside a bound, then stop". Not trying would have been reading the
+decision as a refusal.
+
+**What the bound allowed, and what it produced.** The npm half completed cleanly:
+`npm install --no-save --package-lock=false --no-audit --no-fund @bubblewrap/cli` → *added 303
+packages in 26 s*, `node_modules/.bin/bubblewrap` present and executable, `node_modules` already
+covered by `.gitignore:11` so nothing entered the diff. That is a real, if modest, result: the
+CLI is installed and runs.
+
+**Where it stopped — three independent walls, none of them a matter of persistence.**
+
+1. `bubblewrap --version` does not print a version; it opens the interactive JDK bootstrap
+   (`? Do you want Bubblewrap to install the JDK (recommended)?`). There is no `java` and no
+   `javac` on this machine, and the bootstrap downloads a JDK from a host outside the outbound
+   allowlist (github.com, codeload, api.github.com, registry.npmjs.org, pypi.org,
+   files.pythonhosted.org — that is the whole list).
+2. `bubblewrap build` needs the Android SDK. `sdkmanager` and `adb` are both absent, and the SDK
+   packages come from `dl.google.com`, which is not on that list either.
+3. `bubblewrap init` generates `twa-manifest.json` by fetching the app's web manifest from a URL.
+   Ours is served from the GitHub Pages origin, also outside the list.
+
+Any one of those ends the attempt. All three are present, and none is a configuration mistake that
+another flag would fix — so per DP-40 the attempt is **abandoned rather than extended**, and the
+roadmap's D2 row now says so with the three walls named.
+
+**What this does and does not establish.** It does not establish that D2 is impossible; it
+establishes that it is impossible *here*, and it records the exact commands so the next person
+does not repeat the 26-second install to learn the same thing. It also does not weaken any gate:
+no workflow in `.github/workflows/` claims a TWA, so nothing turned green. The three pieces of
+evidence D2 still owes are listed in order on the roadmap row — a `twa-manifest.json` plus an
+APK/AAB from a runner with JDK 17 and the Android SDK (DP-40's own fallback), install and offline
+test on the actual device (which needs **DP-04**, still unanswered: the owner confirmed a device
+exists under answer 74 but never supplied model, Android version or RAM), and `assetlinks.json`
+on the production origin, which is a deployment and therefore outside this branch entirely.
+
+**Build success would not have been acceptance anyway.** The D2 exit criterion is install and
+offline test on the device; DP-40 and the roadmap both say build success is not publishing
+eligibility. The record is written so that a future green `bubblewrap build` is not mistaken for
+a shipped Android app.
+
+## 2026-12-21 — B2 flow 2: the study session got three prototypes, a benchmark, and a direction
+
+**A capability this session did not have at the start, and then did.** Everything browser-shaped
+was assumed to be CI-only here, because `playwright-core` was not installed and the sandbox's
+outbound allowlist does not include the Playwright CDN. It turns out the repository had already
+solved this once: `evidence/benchmarks/results/architecture_benchmark.json` records
+`executable: "/tmp/chromium"` from `@sparticuz/chromium@133.0.0`, an npm package, and npm *is*
+reachable. Installing `playwright-core@1.55.1 axe-core@4.14.0 @sparticuz/chromium@133.0.0`
+worked; the binary then failed on `libnss3.so`, which `@sparticuz/chromium` ships but does not
+extract on a non-Lambda host — brotli-decompressing `bin/al2023.tar.br` and pointing
+`LD_LIBRARY_PATH` at it produced `Chromium 133.0.6943.0`. `node tests/browser-english-ui.cjs`
+passed on the first try. That is what made the rest of this entry possible, and it is worth
+writing down because the alternative reading — "no browser here" — was wrong for most of this
+session.
+
+**DP-17's gate, applied to the flow the learner actually lives in.** Exam setup was decided
+under DP-17 and benchmarked in `prototype_tasks.json`. The study session is flow 2. Three
+layouts of the *same* flow with the *same* controls, ids and copy, so layout is the only
+variable: **D** one column (session card, evidence card beneath), **E** card plus a right rail
+that stacks under 800 px, **F** question in a stage with the answers in a sticky dock.
+`learn_tasks.mjs` is `prototype_tasks.mjs` with different tasks: S1 start and answer correctly,
+S2 continue to the next card, read from `body.dataset.answered` / `continued`.
+
+**What the benchmark said, including the part that is not interesting.** Six axe scans (picker
+and session, three prototypes): **zero** WCAG 2.2 AA violations. Both tasks completed in all six
+runs — 2 pointer interactions for S1, 3 for S2, 4 and 5 key presses, `scrollNeededPx: 0`,
+`keyboardOnlyCompletes: true` throughout. **The task metrics do not separate the layouts**, and
+the decision record says that in bold rather than quietly omitting it. A benchmark that happens
+to differ is the easier one to write up; this one did not.
+
+**Two dimensions did separate them**, measured with the session open, at the top of the page:
+mobile page height (D **844**, F 913, E **1126**) and where the first answer starts (D/E **270**,
+F **367**). E is a third of a viewport taller on a 390 × 844 screen because the rail's counters
+stack under the question; F pushes the most frequent action in the app 97 px further down. A
+third metric — how far the word's evidence sits below the fold — came back **0 for all six
+runs** and therefore discriminated nothing; it stays in the harness because a layout that had
+pushed evidence off screen would fail it, and answer 73 requires evidence to be readable.
+
+**Selection: D, single column**, on those numbers plus the tie on everything else. The record is
+`evidence/LEARN_PROTOTYPE_DECISION.md`, and it states what the selection does *not* mean: the
+shipped learn view already sits close to D, so the B2 work for this flow is refining D against
+what ships rather than a greenfield rewrite, and this authorises nothing for the nine flows that
+still have no prototypes — navigation, dashboard, exam execution, exam review, vocabulary and
+phrase learning, listening, statistics, progress, settings.
+
+**A bug in the harness, caught because the first run failed uniformly.** The keyboard pass
+checked `isVisible()` on each target *after* operating it. Every step that correctly hides its
+own control once used — the picker hides when the session opens — therefore failed, and all
+three prototypes reported `keyboardOnlyCompletes: false` for a reason that had nothing to do
+with layout. The check moved to *before* the control is operated, which is what it is meant to
+measure: whether the keyboard can reach a control at all. The first results file was overwritten
+by the corrected run; the note in the JSON still records n = 1 and "not a user study".
+
+**Not claimed.** No conformance claim (six axe scans on static markup are not WCAG 2.2 AA
+conformance), no screen-reader result (DP-24), no manual keyboard verification (DP-39), no
+low-end-device number (DP-04 still missing API level and RAM), and no timing — the harness
+deliberately measures interactions, key presses and pixels, not milliseconds.
+
+## 2026-12-21 — B2 flow 3: the exam attempt, and a prototype that failed axe
+
+**Why this flow next.** Exam setup (flow 1) and the study session (flow 2) were already decided;
+the screen a learner sits in for forty minutes is the attempt itself, and it follows directly
+from setup. Three layouts of the same attempt — same controls, ids and copy, so layout is the
+only variable: **G** inline (timer in the header, the 25-question navigator under the options),
+**H** rail (navigator and timer in a right rail that stacks below 800 px), **I** focused (one
+760 px column, navigator behind a disclosure).
+
+**This benchmark separated the layouts; the last one did not.** X1 start and answer question 1;
+X2 start and jump to question 5 from the navigator, at 390 × 844 and 1280 × 800:
+
+| | G inline | H rail | I focus |
+| --- | --- | --- | --- |
+| axe (setup / attempt) | 0 / **0** | 0 / **1** | 0 / **0** |
+| X2 key presses | **11** | 13 | **22** |
+| X2 scroll, mobile | **0 px** | **95 px** | 0 px |
+| page height, mobile | 882 | **1180** | 844 |
+| first answer's top, mobile | 237 | 237 | **345** |
+
+H has to be scrolled 95 px to reach the navigator because the rail stacks under the question,
+and it is 298 px (34 %) taller than G. I hides the navigator behind a disclosure, so jumping to
+a question costs an extra interaction and **22 key presses against G's 11** — more than double
+the keyboard cost of the most common navigation action in an exam — and it pushes the first
+answer 108 px lower. G needs no scroll at either viewport and puts the answers as high as any
+layout that is not the failing one.
+
+**The finding that matters: H fails axe.** Its timer is `<dd role="timer">` inside a `<dl>`.
+Overriding the role of a `dd` means the list no longer contains definition groups, and axe's
+`definition-list` rule fails it at **serious** impact, naming the node. It is a planning
+prototype, not the shipped app — production puts the session timer in
+`<span class="timer-chip" role="timer">` (`learn-view.js`) and its dashboard metrics in
+`<div class="metric-card">`, so nothing has shipped broken. It is recorded because it is
+precisely what a benchmark exists to find: a layout that read fine and failed the automated
+layer the moment anyone measured it, and a reminder that "the prototype looks right" and "the
+prototype passes" are different statements.
+
+**Selection: G, inline navigator** — zero axe violations in both states, no scroll at either
+viewport for either task, fewest key presses to the navigator, answers as high as the non-failing
+layouts. The record is `evidence/EXAM_EXEC_PROTOTYPE_DECISION.md` and it says what the selection
+does not authorise: `src/app/exam/exam-view.js` is untouched, and the eight remaining flows still
+have no prototypes and no benchmarks, which DP-17 forbids entering B2 without.
+
+**Harness note.** `exam_exec_tasks.mjs` is `learn_tasks.mjs` with a different task table and
+different plans — deliberate duplication rather than a shared abstraction, because each flow's
+benchmark record should be readable and rerunnable on its own, and the two flows' goals
+(`answered` / `continued` versus `answered` / `navigated`) do not share a shape. The
+`measureLayout` and axe-scan helpers are the same code; if a fourth flow needs them again, that
+is the point at which extracting them stops being speculative.
+
+**Not claimed.** Structural measurements, n = 1, not a user study and not a timing benchmark;
+Chromium 133 headless only; no low-end device (DP-04); no manual keyboard or screen-reader
+layer (DP-39, DP-24); the prototypes carry no timer, scoring or stored state.
+
+## 2026-12-21 — B2 flow 4: the review screen, and the cost that grows with the index
+
+**The flow.** Third exam screen, after setup and the attempt: what the learner reads when it is
+over. Three layouts of the same review — **J** every question as an inline `<details>` row that
+grows the page as rows open, **K** a bounded question list with a detail pane beside it,
+**L** one question at a time with Previous / Next.
+
+**This time axe did not separate them.** All six scans (three prototypes × review closed and
+review open) came back **0 violations**. The accessibility layer passed everything, so the
+decision rests entirely on the task and layout numbers — and recording that is as important as
+recording a failure: a benchmark that only ever reports defects looks like it is working, but a
+benchmark that reports nothing and is then ignored is worse.
+
+**Three tasks, the third of which is the point.** R1 open the review; R2 reach the explanation
+for question 3; **R3 the same, five questions later.** Mobile, 390 × 844:
+
+| | J list | K split | L paged |
+| --- | --- | --- | --- |
+| R2 (interactions / keys / scroll) | 2 / 6 / 0 px | 2 / 6 / 0 px | 3 / 5 / 0 px |
+| **R3** (interactions / keys / scroll) | 2 / 8 / **39 px** | **2** / 8 / **0 px** | **5** / 7 / 0 px |
+| page height / first content's top | **925** / 407 | 844 / 352 | 844 / **176** |
+| explanation fully on screen | **no — 12 px below** | yes | yes |
+
+Desktop hid all of it: identical counts, zero scroll everywhere. The mobile column decided the
+flow, which is the point of measuring both.
+
+**What R3 bought.** L looked fine at Q3 — one extra press, and it had the *fewest* key presses
+of the three. Repeating the task five questions later turned that into five interactions
+against K's two, because a paged review charges one press per question stepped over. The
+mechanism is the layout, so reaching the last of 25 would cost 24 — but the prototypes carry
+five questions, so **that extrapolation is structural, not measured**, and the decision record
+says so instead of presenting it as a result. J's cost is different in kind: on a 390 × 844
+screen the fifth explanation sits **39 px below the fold**, so the reader must scroll to read
+why they were wrong, and with rows open the page is 925 px tall.
+
+**Selection: K — list with a detail pane.** The only layout with a constant interaction count as
+the index moves and no scroll at any measured point on either viewport, bought with starting
+the review content 176 px lower than L — still well inside the fold, and it does not cost the
+reader a scroll to act on. J is out on the below-fold explanation; L is out on the per-question
+price, which matters because a review screen is used mostly for the questions you got wrong and
+those are not at the front.
+
+**Harness note.** `review_tasks.mjs` is `exam_exec_tasks.mjs` with a new task table, new plans
+and one selector change: `measureLayout` had to stop looking for `[data-correct]`, which a review
+screen has no business having, and start matching `#review summary, #qlist .qbtn, #prompt`. The
+three per-flow harnesses are now copies of one another with different tables. That is the point
+at which the duplication stops being free — a fourth copy would want the shared helpers
+extracted — and it is recorded here so the next flow either extracts them or says why not.
+
+**Not claimed.** Structural measurements, n = 1, five questions per prototype, Chromium 133
+headless, no device (DP-04), no manual keyboard or screen-reader layer (DP-39, DP-24), no
+scoring and no stored state in the prototypes.
+
+---
+
+## 2026-12-18 — Type: PROVENANCE DEFECT (root-caused, fixed) + B2 flows 5–11
+
+**Part 1 — six evidence artifacts were bound to a build they were not measured against.**
+
+`scripts/evidence_manifest.py --check` reported **13 entries, 0 failures** while six of the
+thirteen JSON artifacts inside `docs/perf/` self-reported `build.sha256 = 6e6b743f…` and the
+manifest claimed `5227363e…`. Root cause: `--write` re-binds every entry to whatever
+`index.html` currently hashes to, and it was re-run after each `index.html` change
+(`94f5401`, `c254386`, `0429635`, `4537da9`, `88720e6`) without the generators being
+re-run. `--check` compares only the manifest's own `buildSha256` against `index.html`; it
+**never reads the artifact's own build key**, so a stale artifact passes.
+
+That is a gap in the checker, not just a process slip: a gate that validates the envelope
+and not the contents will keep passing while the contents drift. The audit that found it
+is a `MANIFEST.json` walk that diffs each artifact's first 64-hex key against the
+manifest's — the check script does not do this yet, and that remains open.
+
+Five generators were re-run against `5227363e…` (`perf_trace_startup`,
+`perf_protocol`, `perf_interaction_latency`, `bench_search_recall`,
+`perf_ab_render_latency`), the thirty-minute `perf_exam_soak` was re-run in the
+background, and `--write` + `--check` now give **13 entries, 0 failures, 0 unbound**, with
+the audit reporting **match=6, stale=0, no-build-key=7**. The seven without a build key are
+`index.html` itself plus six artifacts that never carried one (three `PERF_AB_*`, the
+a11y gate result, the mutation result, `PERF_AB_REDRAW_PATH_2026-12-12`) — they are bound
+by the manifest, not self-reporting, and are listed here so their absence is a known
+property rather than an oversight.
+
+Two dated artifacts (`PERF_TRACE_STARTUP_2026-12-22.json`, `PERF_BASELINE_2026-12-22.json`)
+were deleted: they duplicated the canonical `*_PHASE_A.json` files and one of them was the
+source of an exclusive-breakdown figure that no longer exists anywhere in the tree.
+
+**Rule adopted:** after any `index.html` change, re-run the generator, then `--write`;
+never `--write` alone.
+
+**Part 2 — the soak, re-measured against the current build.**
+
+30.01 minutes, 1,925 cycles, 1,925 actions, **0 action failures**, `pageErrors: []`.
+Heap **33.93 MB first → 30.68 MB last**, min 30.02, max 33.93, **slope 0 MB/minute**;
+DOM nodes oscillate between 6,586 and 8,041 with no upward trend. Exam turn latency over
+three papers (real `page.mouse.click` input): next-question dispatch median 7.4–8.2 ms,
+p95 10.7–11.8 ms; answer dispatch median 1.5–8.0 ms. Recorded as measured on a sandbox
+Xeon at 2.60 GHz with 3,940 MB — **not** a device (DP-04).
+
+**Part 3 — B2 flows 5 to 11 prototyped, benchmarked and selected.**
+
+Seven flows, three prototypes each, one shared runner
+(`evidence/benchmarks/flow_tasks.mjs`) and one config per flow. All eleven B2 flows now
+have prototypes and comparative benchmarks. Record:
+`evidence/FLOWS_5_TO_11_PROTOTYPE_DECISION.md`.
+
+Selections: **5 → M** (N and O byte-identical — recorded as non-discriminating),
+**6 → Q** (Q and R identical; tie broken on native `<button>` vs hand-rolled
+`<tr tabindex="0">`, a source observation, not an axe finding), **7 → S**
+(`evidenceScrollPx` 0 vs 138 vs 401), **8 → W** (no scroll on any task), **9 → AC**
+(844 px vs AA's 906; AB and AC identical — same native-semantics tie-break), **10 → AF**
+(AE fails axe), **11 → AI** (`evidenceScrollPx` 0 vs 448 vs 719).
+
+**A second real accessibility failure, found by the benchmark and not patched away:**
+proto-AE's calendar grid fails axe `color-contrast` (serious, 15 nodes, both states) —
+`#ffffff` on `#5f8fd0` measures **3.31:1** and `#4a5468` on `#a9c4ea` **4.26:1**, both
+under the 4.5:1 requirement at that text size. AE also needs **32 and 44 key presses** for
+two tasks where AD and AF need 3 and 7. AE was discarded, not repaired — the round was
+choosing a direction, not shipping AE. This is the second prototype this branch has caught
+with a genuine axe failure (after flow 3's proto-H `definition-list`), which is the DP-17
+round earning its keep.
+
+**Three measurement defects were fixed before any of the numbers above were accepted, and
+they are written down because each one had already produced a plausible-looking wrong
+result:**
+
+1. *Flow 7, first run:* `proto-t keyboardOnlyCompletes: false, keys: 150`. The stacked
+   layout's blocks were non-focusable `<ul>` elements, so Tab could never reach them. That
+   was a harness defect, not a layout defect — a scroll has no widget to press. The runner
+   gained a `scrollTo` step that performs the scroll and counts it as the keyboard user's
+   own scroll command.
+2. *Flow 7, second run:* `pageHeightPx: 1302` with every goal unset. `#register` did not
+   exist when the `IntersectionObserver` was wired, so `observe(null)` threw and **aborted
+   the whole loop**, leaving every block past that point unobserved — a silent abort that
+   reads as a clean zero. The loop now skips missing nodes, and a one-second settle wait
+   was added because an observer fires a frame later than the click that caused it.
+3. *Flow 11, first run:* `measureLayout` and the second axe scan only handled `click` and
+   `check`, so AI's `type` steps were dropped and AI was measured in its un-filtered state
+   (page 1502 px, `evidenceScrollPx` 484 instead of 844 and 0). Both loops now run `type`.
+
+Also corrected before measurement: flow 8's first run gave prototype V a speed control that
+W and X did not have, so V's key counts were lower for a reason unrelated to the
+comparison. The control was added to W and X and the flow re-measured.
+
+**Non-discriminating results, stated rather than resolved silently.** Four of the seven
+flows produced at least one pair the benchmark could not separate: N ≡ O (flow 5),
+Q ≡ R (flow 6), AB ≡ AC (flow 9), AD ≡ AF (flow 10). Each was resolved by a tie-break
+labelled as what it is — native semantics, or information carried — or left as a genuine
+tie. **No non-discriminating pair was resolved by inventing a number.**
+
+**Not claimed.** Flows 5–11 are prototype-stage and **nothing from them is integrated into
+`src/app`**; only flows 1–4 have shipped anything. No screen reader (no AT binary in the
+sandbox: `orca`, `speech-dispatcher`, `spd-say`, `espeak`, `espeak-ng`, `festival`, `nvda`
+all absent), no keyboard device, no Android (DP-04), no audio in the listening prototypes —
+so nothing here is evidence about playback, audio quality or transcript accuracy. DP-39 is
+unchanged and still needs the owner. Structural measurements, n = 1 per prototype per
+task, Chromium 133.0.6943.0 headless, axe-core 4.14.0.
+
+---
+
+## 2026-12-18 — Type: DEF-04 (the WebKit cancel now has a primary-source root cause; a new occurrence, and the fix I declined to make)
+
+**1. The historical WebKit cancel is root-caused, from GitHub's own annotation rather than
+from a hypothesis.**
+
+`PHASE_A_REPORT.md` §12 records the cause of run `47049796648` / job `144058549489`
+(`browser (webkit shard 3)`) as *"consistent with the job limit being reached during
+install. This is a hypothesis: the logs that would confirm it are not reachable."* The
+logs are still unreachable — but they are not the only primary source. The check-run
+annotations for that job are served by `api.github.com`, which this sandbox can reach, and
+they say:
+
+- `failure: The job has exceeded the maximum execution time of 9m0s`
+- `warning: No files were found with the provided path: /tmp/browser.log. No artifacts will be uploaded.`
+- `failure: The operation was canceled.`
+
+and the job's step table reads `Install webkit for Playwright` → **cancelled**,
+`Run browser shard (webkit part 3)` → **skipped**.
+
+So: **the shard never executed, no test failed, and the job's own `timeout-minutes: 9`
+(ci.yml) was reached during the Playwright install.** That is an established root cause,
+not a hypothesis, and it is now the basis for the roadmap's DEF-04 row.
+
+**2. The Firefox half is still open, and the reason it cannot be closed from here is now
+precise.** Run `47028583473`, job `143987549496`: every install step `success`,
+`Run browser shard (firefox part 4)` → `failure`. Its browser-log and screenshot
+artifacts were uploaded at the time and are gone — `total_count: 0` — and the job log
+itself is served from `productionresultssa3.blob.core.windows.net`, which is **not** in
+this sandbox's outbound allowlist (`github.com`, `codeload.github.com`, `api.github.com`,
+`registry.npmjs.org`, `pypi.org`, `files.pythonhosted.org`); the download ends in `EOF`.
+The same wall blocks every Actions artifact, including a fresh install log (below).
+Owner action is unchanged: fetch job `143987549496`'s log from the GitHub Actions UI.
+
+**3. A new occurrence on the current head — and the fix I wrote and then reverted.**
+
+On `4abe51f` (run `50990062295`), `browser (webkit shard 4)` failed in
+`Install webkit for Playwright`. Its annotation names the cause:
+
+> `webkit needs its system packages: apt stayed locked, and playwright's webkit on ubuntu-24.04 cannot launch without libwayland-server.so.0`
+
+The shard step was **skipped** — again an install failure, not a test failure. The install
+log artifact for that job exists (7-day retention) but its host is outside the allowlist,
+so it could not be read; that is recorded as missing evidence, not as an absence of
+evidence.
+
+Tracing the annotation into `ci.yml` gives a specific line: `apt_free()` gates its wait on
+`[ "$attempt" -eq "$INSTALL_ATTEMPTS" ]`, so the **last attempt only probes** and refuses
+a held lock even when no wait has been spent yet and the step is two minutes into a
+seven-minute bound. I implemented the fix — charge the wait budget on *whether a wait
+actually happened*, not on the attempt number — extracted both install steps and checked
+them with `bash -n`, simulated the function against stubs (attempt 1 free → rc 0, budget
+untouched; attempt 1 locked → one wait spent; attempt 2 locked → refuse; attempt 2 free →
+proceed), and added three tests to `tests/def04-install-log.test.mjs`.
+
+**I reverted all of it, and then the change landed anyway — from somewhere else.**
+`tests/ci-install-retry.test.mjs` pinned exactly the behaviour I had changed:
+
+```js
+assert.match(code, /if \[ "\$attempt" -eq "\$INSTALL_ATTEMPTS" \]; then\n\s+if sudo fuser/,
+  'the last attempt probes instead of waiting, and only the probe decides');
+```
+
+That assertion encoded a documented budget decision — two waits of 18 × 5 s on top of
+2 × 135 s attempts overruns the 7-minute bound — and the suite executes the workflow's own
+`run:` text against stubbed `sudo`/`fuser`/`npx`, so it is a real gate, not a comment. My
+conclusion was that changing a pinned CI design decision in order to clear a transient red
+is a gate change and belongs to the owner, not the agent. Both files went back to their
+committed state and `def04-install-log` + `ci-install-retry` were 11/11.
+
+**While that record was being written, `bba91d0` ("Wait for apt before WebKit install
+retries", authored by `coderunknow`, committed by GitHub, co-authored by
+`copilot-swe-agent[bot]`) was pushed onto this branch** and does precisely that:
+
+- `apt_free()` no longer branches on the attempt number — it always runs the bounded
+  `wait_for_apt`;
+- the install step's bound goes **7 → 8 minutes**, with the arithmetic in the comment
+  (two attempts × 135 s + two apt waits × 18 × 5 s + retry pauses ≤ 470 s < 480 s, and
+  8 < the job's 9 so the step still fails before the job can be cancelled);
+- `tests/ci-install-retry.test.mjs` is rewritten around the new rule and gains cases for a
+  lock that appears *after* the first attempt and for a lock released by waiting —
+  `lockAfterFirstAttempt`, `releaseAfterWaits`;
+- `tests/test_ci_workflow_integrity.py` and `docs/phase-a/DEF04_INSTALL_TIMINGS.md` follow.
+
+So the owner decision recorded above **was taken**, by a concurrent actor on the same
+branch, and the branch now carries the fix I had declined to make unilaterally. Two things
+follow, and both are written down rather than smoothed over:
+
+1. My reason for reverting stands as a reason — I would still not have made that change on
+   my own authority. What changed is that someone with that authority did.
+2. The design I had specced (charge the wait budget only when a wait actually happened, at
+   most once per step) and the one that shipped (always wait, bound raised to 8 minutes) are
+   **not the same design**. The shipped one is simpler and gives up the single-wait budget
+   in exchange for a one-minute taller step. It is also the one under test now, so it is
+   the one that counts.
+
+The failed job was re-run. A re-run is not offered as the fix for the *historical* failure —
+that one is closed on the annotation evidence in point 1.
+
+**Not claimed.** No test failure was attributed to my changes (none of the 15 shards that
+ran reported a test error). No CI bound, threshold or assertion was altered — the working
+tree is identical to `4abe51f`. DP-04, DP-39 and the device gates are untouched.
+
+---
+
+## 2026-12-18 — Type: READINESS COUNTS (the parity rule that is easy to get wrong)
+
+`bba91d0` added a fifth test to `tests/ci-install-retry.test.mjs` without regenerating the
+counts it declares, and the hosted `checks` job failed at *Run Python unit tests* with
+`4 != 5 : the checklist says ci-install-retry.test.mjs has 4 tests; the file declares 5`.
+The gate behaved correctly — `test_ci_gate_coverage` exists so a suite cannot gain a test
+while the checklist row and its total stay stale — so the fix was
+`scripts/readiness_counts.py --write`, not the assertion.
+
+**The rule that is easy to get wrong, and that I got wrong first.** The generator writes
+whatever the machine in front of it measured. With `node_modules/playwright-core` present,
+the five playwright-dependent cases do not skip and it records **`1454 pass, 0 skipped`**.
+CI installs neither `playwright-core` nor `axe-core`, measures **`1449 pass, 5 skipped`**,
+and `--check` then fails in CI for a commit that was never broken. So:
+
+1. move `node_modules/playwright-core` and `node_modules/axe-core` out;
+2. `--write` with `NODE_PATH` pointing at the pinned `yaml` and the venv that has PyYAML
+   (the script prints its own environment line — `yaml=yes, PyYAML=yes, playwright=no` —
+   and tells you to fix the environment before writing if it is wrong);
+3. `--check` in that same state;
+4. move them back.
+
+Running `scripts/exams/test_archive.py` also needs the venv: the system interpreter has no
+`fitz`, so two archive tests error and the generator reports `python archive tests failed
+(exit 1)` for an environment reason rather than a document one.
+
+Written correctly, the row reads `[x] PASS (1449 pass, 5 skipped, 0 fail of 1454 declared)`
+— 1448 + the one test `bba91d0` added, 1453 + 1. A concurrent commit (`3d3a2a9`) produced
+byte-identical output for the same two files, which is the check that the rule was followed
+rather than guessed: two machines, one number.
+
+**Not claimed.** No count was typed by hand; every figure came from a run. The v1.0.0
+checklist's *content* is unchanged apart from the generated block — this is the generator
+doing its job on a v1.1.0 test-count change, not a rewrite of a historical record.
+
+
+---
+
+## 2026-12-22 — Type: SEC-01 (the four substantiated P2 threads of PR #121)
+
+**What the review actually said.** PR #121 carries **41** review conversations. Re-fetching them
+rather than trusting `state: RESOLVED` separated them cleanly: 35 were already fixed by earlier
+work on this branch, 1 was a false positive, and **4 were substantiated P2 that nobody had fixed**.
+They are recorded in `docs/v1.1.0/REVIEW_FINDINGS_LEDGER.md` §5. All four were in the SEC-01
+static-analysis harness, and all four were real: each was reproduced against the current source
+before a line was written.
+
+**T7 — a return that builds markup from raw input was `trusted`.** `proveHelper` only refused a
+return when the expression *was* the unproved name, so `return '<div>' + raw + '</div>'` proved.
+The first fix refused every return the caller could not prove, and it took 10 further slots with
+it — `new Intl.NumberFormat(lang).format(n)`, `TABLE[k] || '—'`, `total + sessions * RULE` —
+which broke `sec01-invariants` and is not a classifier, it is a refusal machine. The shipped fix
+gates the check on `buildsText(e)`: a return is inspected only when it is a bare identifier or a
+concatenation that actually contains a string literal. Arithmetic, table lookups, call results and
+`||`-defaults keep the verdict they already had, and the negative control (`'<div>' + raw +
+'</div>'` → `unproven`) pins the behaviour the thread demanded.
+
+**T8 — a wrapper was an escaper for mentioning its name.** `escaperIsCanonical` tested for
+`escapeHtml(` *anywhere* in the body, so `const wrapped = format.escapeHtml(value); return 'pre ' +
+value;` proved. `forwardsEscaped()` now requires that **every** `return` of the function *be* the
+escaped result, and that the function has a return at all. The dashboard's `const esc = value =>
+format.escapeHtml(value);` still forwards, still proves, and the shipped `esc()` wrappers stay
+trusted — the shipped file has none that discard.
+
+**T10 — an object-destructured dependency typed its fields.** `pushParams` turned each binding name
+of a destructured dependency into a `<param>` with its declared name as the shape, so
+`const { state, count } = dependencies; render({ count })` made `render`'s bare `state` parameter
+own a shape for `.count`. That is not what a formal parameter is. An object-destructured dependency
+now passes a `<param-object>` sentinel instead: its bindings are unowned, and `rootOwned` still
+refuses `<param>` so `navButton(…, count)` keeps the proof it legitimately has. A guard on the first
+`function NAME(...){` loop was needed at the same time — `destructuredNames('payload')` returns
+`['payload']` for a plain parameter, and without the `m[1].includes('{')` guard a plain `function
+render(payload)` regained a shape it never had.
+
+**T18 — `||=`/`&&=`/`??=` were not sinks.** The real gap is narrower than it looked: `+=` **was**
+already inventoried. `SINK_ASSIGN` now matches `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&&=`, `||=`,
+`??=`, `**=` and `??` with the interpolating call on the right — `==`/`===` and reads are not
+assignments — and `SINK_LINE` reports those assignments alongside the `+=`/`=` writes the register
+already captured. The inventory test pins **nine** forms and asserts the equality operators are
+not among them.
+
+**Two freezes, not forty-four.** The obvious fix for T10 was to freeze every view parameter. Measured
+against `EXCEPTIONS.size <= 45` with a baseline of 42, that design had three slots of headroom and
+would have needed a blanket reason — which is freezing a gate to land a phase, and it is the one
+thing this project does not do. Narrowing the classifier instead left **two** frozen slots:
+`question.number` and `item.number` in `src/app/exam/exam-view.js`, arrow-callback plain parameters
+whose fields must not be typed from a bare parameter's name. 44 ≤ 45, and each of the 44 carries its
+own written reason.
+
+**Also found while doing it: `stripComments` ate a flattened comment to EOF.** The register stores
+interpolations with newlines collapsed, so `// Each label …` had no `\n`, `indexOf('\n', i) < 0`
+became `src.length`, and 645 characters of a file were stripped down to 30 — surfacing as
+`unrecognised expression shape` in the middle of a fix that was unrelated to it. The guard now
+requires a terminator before stripping a line comment or a block comment, and leaves `//` alone
+otherwise (which also protects `https://…`).
+
+**Evidence.** Four SEC-01 suites **74/74**; `sec01_invariants.mjs` exit 0 with **339 slots, 265
+proved (34 number / 143 literal / 36 escaped / 50 trusted / 2 fixed), 74 unproven, 0 unproven
+without a written reason**, `EXCEPTIONS` 44 / `EXCEPTION_SITES` 59 / `REVIEWED` 22; the register
+`--check` is unchanged because no shipped code moved; the full node list **1452 pass, 5 skipped, 0
+fail of 1457 declared**; Python **585 OK** plus archive **5/5**; mutation **34/34**; shard check OK
+(3253); `evidence_manifest --check` 0/0. Each of the four new tests was then **mutated out** and
+put back: T7 `37/2`, T8 `38/1`, T10 `38/1`, T18 `38/1`, restored `39/0` — a control that does not
+fail when the fix is removed is not a control.
+
+**Not claimed.** No gate was weakened, no exception was added to make a test pass, and no expected
+count was edited to hide a failure. The proved figure falling from 280 to 265 is the classifier
+becoming honest about what it can prove, not a relaxation. T6 remains a false positive with the
+reproduction that shows it. No `src/` file changed in this entry, so `index.html` and its sha are
+untouched.
+
+
+---
+
+## 2026-12-22 — Type: C5 (the screen the register was waiting for)
+
+**The discrepancy, stated exactly.** The matrix said `C5 ... DONE`. The roadmap's own C5 status
+said "no screen consumes it yet, so C5 is PARTIAL", and register row EX-01 ended with "**Not yet
+satisfied:** provenance shown; mock label shown — no screen reads `composeMock`". Both were
+written by this project on different days and both were in the tree at the same time. The matrix
+was wrong: EX-01's acceptance is about what a learner sees, and nothing a learner could reach
+rendered the object. `11dfca3` is the correction, and the matrix row now carries the screen's
+evidence rather than the engine's alone.
+
+**What was built.** `src/app/exam/mock-screen.js` holds the markup and the pool building as pure
+functions, so the two clauses the register names can be asserted against the exact string the
+screen writes rather than against a DOM. `exam-view.js` gained `renderExamMock`/`bindExamMock`,
+a new `exam-mock` view dispatched from `main.js`, and a panel on the archive list that leads to
+it. The screen composes through `composeMock` and then renders, in order: the label banner
+(`assembled-practice-material`, `officialPaper: false`, and the "not an official paper" sentence
+in both languages — present before *and* after a composition), the composition parameters, the
+scoring block with the `scorable-items` denominator, the difficulty basis with
+`publishedByExamAuthority: false`, every distinct source record with the record's own
+`source`/`quality`/`answers`, and one row per item with `sourceQuestionId` and `sourceRecordId`.
+
+**The part that made it end-to-end rather than a preview.** Under the provenance the screen
+appends the *existing* practice region — same timer, same scoring, same review, same JSON export
+— driven by `createExamPracticeSession` on the composed items. That needed one narrow change:
+`renderExamPractice`, `bindExamPractice` and `refreshExamPracticeRegion` take an optional
+`keysOverride`. A mock's items come from several papers, so there is no single transcript to
+re-derive keys from, and the mock record deliberately carries `markdown: ''` rather than a
+frankenstein of five papers' text. The composed keys are passed in instead. The paper path never
+passes the override and derives keys exactly as it did before; a test pins the observable
+difference (the setup panel shows the composed denominator, not `0/n`, which is what re-deriving
+from empty markdown would paint).
+
+**Two smaller defects the wiring exposed.** The practice region's "Restart" reopens the paper it
+belongs to through `openExamDetail(record.id)`; for a mock that id names no archive record, so
+`findExam` returned null and the button silently did nothing. It now routes `mock:`-prefixed ids
+back to `exam-mock`. And the controller's error state was named `mockError`, which the module
+graph validator resolved to `mock-composition.js`'s export of the same name (the local is
+function-scoped, so the validator saw no local declaration) — it is `mockComposeError` now.
+
+**The register grew by two, honestly.** The screen adds two `innerHTML` sites (a fixed loading
+literal, and an assignment whose right-hand side is a call rather than a template). The register
+is index-matched, so both were appended at the end of the inventory with their own anchors and
+`static:` reasons; `verificationSummary` was recomputed from the rows (35 sites, 15 runtime,
+20 static-reasoned, 0 static-not-runtime) rather than typed, `otherSinks[0].anchor` follows the
+changed `refreshExamPracticeRegion` line, and `sec01_interpolations.mjs --check` is green. The
+slot counts did not move — 339 slots, 265 proved, 74 unproven, 0 unexplained, `EXCEPTIONS` 44 —
+because neither new site interpolates anything itself.
+
+**Evidence.** `tests/exam-mock-screen.test.mjs` **11/11**; full node list **1463 pass, 5 skipped,
+0 fail of 1468 declared**; Python **585 OK**; archive **5/5**; mutation **34/34**; SEC-01
+suites **74/74**; `sec01_invariants` exit 0; `sec01_interpolations --check` ok; module graph
+**67 modules / 736 top-level names / 0 cycles**; `readiness_counts --check` ok (regenerated
+under the parity rule, with `exam-mock-screen.test.mjs (11)` now in the ci.yml static list);
+`evidence_manifest --check` **0 failures / 0 unbound**; `shard_browser_suite --check` OK (3253);
+`index.html` **14,127,562 bytes**, sha256 `434c677181599486a475868854a462ed27cdb1aa51077d6aedf64b713bfe7877`.
+
+**Not claimed.** C4 still ships one profile; C6's *screen* row is separate; Phase C exit still
+needs EX-09 and the EX-05/EX-07 rights tiers; no browser suite ran in this session, so the
+browser evidence still comes from CI. Nothing here claims a Phase C exit, a rights clearance or
+a device acceptance.
+
+
+---
+
+## 2026-12-22 — Type: C6 (the two filter axes the catalogue was missing)
+
+**What C6 actually owed.** The timer half was already DONE and shipped with this phase. The
+filter half was split in two by the roadmap's own status: the domain layer (`deriveExamContentIndex`,
+`EXAM_CONTENT_SKILLS`, `EXAM_RESPONSE_TYPES`, `filterExamArchive({ skill, questionType })`) was done
+and tested, and the *screens* were not — the exam list rendered year, province, format and unit
+only. The status named the second half precisely: "writing `skills`/`questionTypes` into the
+catalogue block … without which a list screen would have to load the full 10.8 MB archive to
+filter", and called it "a separate, named piece of work". `e96f36d` is that piece plus the screen.
+
+**Why the index is a build artefact.** The catalogue tier is 113 KB and carries no markdown — that
+is its whole reason to exist, because parsing 10.8 MB to draw a list costs ~45 ms and 16.1 MB of
+heap on every open of the exam tab. So the axes have to arrive with the record. `deriveExamContentIndex`
+takes parsed questions and only `parseExamQuestions` produces them, and the parser is JavaScript.
+The repository already has a pattern for exactly this: `build_answer_keys.mjs` computes something
+from the runtime parser, writes a reviewed manifest, and `embed_archive.py` copies it down under a
+hash check. `build_content_index.mjs` does the same, and the hash check is the point — the index is
+bound to the transcription body's `contentSha256`, so it can never be computed from different text
+than the one being shipped, and `embed_archive.py` refuses a stale one rather than filing every
+paper under the wrong axis.
+
+**The vocabulary check is the other half of the fail-closed pair.** Every derived skill and type
+must already be in `EXAM_CONTENT_SKILLS` / `EXAM_RESPONSE_TYPES`. If the parser ever learned to emit
+a seventh skill, the generator would throw instead of writing it, because a value the generator
+refuses can never reach a dropdown that claims to filter by the profile's own vocabulary.
+
+**`unknown` is offered, not hidden.** Ten of the 106 papers index to `unknown` alone — the parser
+could not extract questions from them, and those are largely the HTML/OCR records. C6's rule is
+that missing metadata answers `unknown` and never a guess, so `unknown` is a selectable option on
+both axes. A named filter therefore does not silently include an unclassified paper, and does not
+silently drop one either; the test asserts both halves by filtering the shipped catalogue itself.
+
+**One test-harness trap worth recording.** The new screen test installs a `globalThis.document`
+shim so the loaders can read the embedded blocks. It first restored that shim in a `finally` right
+after the import — which broke, because the loaders read the document at *call* time, not at import
+time. `ensureExamCatalogue()` then threw, the screen rendered its failure panel, and the assertion
+"the skill axis is on the screen" failed for a reason that had nothing to do with the feature. The
+shim now stays installed for the whole test, with the reason written down.
+
+**Evidence.** `tests/exam-filters.test.mjs` **10/10** (7 → 10); full node list **1466 pass, 5
+skipped, 0 fail of 1471 declared**; Python **585 OK**; archive **5/5**; mutation **34/34**;
+SEC-01 **74/74** with `sec01_invariants` exit 0 and `sec01_interpolations --check` ok (the new
+dropdowns sit inside a *runtime*-verified site, `browser-exam-hostile.cjs`, and their values come
+from frozen source vocabularies rather than from stored text); `build_answer_keys --check`,
+`embed_archive --check`, `build_content_index --check` all ok; module graph **67 modules / 736
+names / 0 cycles**; `readiness_counts --check` ok; `evidence_manifest --check` **0/0**; shard OK
+(3253); `index.html` rebuilt with the axes in both tiers.
+
+**Not claimed.** No acceptance criterion claimed a filter screen before this entry, so nothing here
+converts a gate: C6 moves from PARTIAL to DONE on its own stated terms, and nothing about Phase C's
+exit, the rights tiers or device acceptance changes.
+
+
+---
+
+## 2026-12-22 — Type: PERF-01 (naming what was in `other`)
+
+**The blocker, in one line.** `perf_trace_startup.mjs` reported the main thread of the startup
+window by event type, but any event type not on its curated `CATEGORIES` list fell into a single
+`other` bucket. At the last measurement that bucket was **275.8 ms** of the window, which is why
+the acceptance matrix said "largest phase identified is not supported": a decomposition with a
+quarter of the time in one unlabelled bin cannot tell you what dominates it.
+
+**What changed.** `analyse()` now keeps a per-event-type map of the `other` self time alongside the
+bucket, and the report carries `otherBreakdown` — one distribution per event name, over the same
+runs as the bucket (a run in which a name does not appear contributes 0, so the distributions are
+comparable), sorted by median, with a note that per-name medians are deliberately **not** summed
+because medians are not additive and a "sum of medians" would be a number no run ever produced.
+`samples.otherSelfMs` records the bucket per run so a reader can check the aggregate against the
+raw values.
+
+**The measurement.** Re-run 2026-12-22 against `index.html` 14,147,059 bytes, sha256
+`4ab224e047f9d86d…`, n = 10, 0 failures, same protocol (navigationStart → harness mark with the
+search view visible, trace clock, single headless Chromium on this host):
+
+| | median | p95 |
+|---|---|---|
+| window | **842.9 ms** | 922.1 ms |
+| busy | 791.9 ms | 874.2 ms |
+| idle | 54.1 ms | 75.9 ms |
+| `other` (exclusive) | **330.8 ms** | 362.6 ms |
+| ↳ `RunMicrotasks` | **208.0 ms** | 244.7 ms |
+| ↳ `v8.evaluateModule` | 36.6 ms | 42.9 ms |
+| ↳ `V8.GC_SCAVENGER_SCAVENGE_PARALLEL` | 25.1 ms | 38.5 ms |
+| ↳ `V8.GC_MC_INCREMENTAL` | 7.0 ms | 18.4 ms |
+| ↳ `V8.HandleInterrupts` | 5.2 ms | 12.6 ms |
+
+For comparison, the named categories by exclusive median: `ParseHTML` 184.5 / 209.2, `RunTask`
+147.5 / 172.4, `FunctionCall` 70.8 / 100.2, `Layout` 30.1 / 35.7, `v8.compileModule` 14.6 / 18.1,
+`EvaluateScript` 12.0 / 17.7.
+
+**What this establishes, and what it does not.** The window now has **no unattributed remainder**:
+every millisecond of busy time is named. It does **not** establish a dominant phase, and the
+matrix says so — the top three exclusive components are `RunMicrotasks` 26 %, `ParseHTML` 23 % and
+`RunTask` 19 % of busy time, and `RunMicrotasks`' self time is by construction the V8 work no
+other traced event claims rather than a pipeline stage you could point at. Claiming "largest phase"
+on a 26 % plurality would be the same over-claim the old 275.8 ms bucket was blocking, reached by a
+different route. The device reading (DP-04) is still absent, so nothing here is a device
+measurement.
+
+**Evidence hygiene that this run caught.** Regenerating `PERF_TRACE_STARTUP_PHASE_A.json` and
+editing its generator invalidated `docs/evidence/MANIFEST.json`, and the CI step *Check evidence
+manifest freshness (blocking)* failed on `24fc12f` for exactly that reason while everything else
+was green. The manifest was re-written with `--write` and re-checked (`0 failures, 0 unbound`)
+before this entry was committed. **The rule stands: any run that touches a generator or one of its
+artifacts owes a fresh `--write` before the push, not after CI complains.**
+
+**Not claimed.** No device measurement, no `PERF_TRACE.md`, no dominant-phase claim, no performance
+improvement — this is a better decomposition of an unchanged workload, not a faster one.
+
+
+---
+
+## 2026-12-22 — Type: DOCS (the startup trace finally has a protocol section)
+
+`docs/perf/README.md` calls itself the reproducible measurement protocol for the app, and the
+roadmap's PERF-01 row asks for "Protocol in `docs/perf/`". It documented `perf_protocol.mjs`,
+`perf_interaction_latency.mjs` and `perf_exam_soak.mjs` — and not `perf_trace_startup.mjs`, the one
+instrument that answers the question PERF-01 actually asks. The startup trace was therefore a number
+in a JSON file with no written method beside it.
+
+**Added:** a *Startup trace* section covering what it measures (exclusive self time between
+`navigationStart` and the harness mark, children subtracted so categories never double-count), the
+exact command and `--runs` requirement, the shape of the artifact (`n`/`median`/`p95`/`min`/`max` for
+duration and exclusive self time, plus `samples`), the `index.html` sha binding, and — the part that
+matters for honesty — how `other` and `otherBreakdown` work and why per-name medians are never
+summed. It records the current run's numbers and states plainly that no component dominates, that
+`RunMicrotasks` is a residual rather than a pipeline stage, and that this is a decomposition of an
+unchanged workload rather than an improvement.
+
+**A claim removed rather than met.** The acceptance matrix listed "no `PERF_TRACE.md`" among the
+missing items. Nothing in the roadmap, product specification, decisions or evidence protocol names
+`PERF_TRACE.md`; it was a self-imposed label. Creating a second file holding the same method would
+have been a doc that drifts from the first, so the matrix now records that the protocol lives in
+`docs/perf/README.md` and why. The genuinely missing part — the protocol for this instrument — is
+what got written.
+
+**Unchanged and explicitly not claimed:** no device reading (DP-04), no `adb`, no Firefox/WebKit
+startup trace, no dominant-phase claim, no performance improvement.
+
+
+---
+
+## 2026-12-22 — Type: DEFECT (the XP assertion asserted a guarantee the product does not make)
+
+**What failed, twice, on two engines.** `browser-learning.cjs`'s beta6 block seeds a profile at
+10,800 XP, runs a `quick10` session through `answerEverything()` and asserts that the summary's gain
+is session-sized: `xpGainedShown > 0 && xpGainedShown < 500`. It failed as **`the reported gain is
+session-sized, got 0`** on chromium shard 3 at `24fc12f` and again on firefox shard 3 at `6cba07c`.
+Every other shard was green on both runs, and the shard passed locally in between — which is the
+signature of a premise that is sometimes false, not of a flaky browser.
+
+**Root cause, established by control rather than by reading.** `calculateXp`
+(`src/app/domain/timer-and-progress.js`) pays `correctFirstPass` for every `correctCount` on a
+progress record and `completedSession` once per history entry with `correct > 0`. `answerEverything`
+clicks the **first enabled option**, so a session can be answered wrongly throughout — and an
+all-wrong session then earns nothing, by design ("an all-wrong session — what spam produces — pays
+nothing"). `xpGained = max(0, xpNow - sessionXpStart)` is therefore legitimately `0`, and the
+summary prints `+0 / Tông 10800`.
+
+Confirmed with a standalone probe rather than argued:
+
+- **Negative control** (`MODE=wrong`, every turn answered incorrectly): 10 words, **0 Đúng /
+  10 Sai**, summary **`+125` is absent**, reported **`xpGainedShown 0`, `xpTotalShown 10800`** —
+  exactly the CI failure text.
+- **Positive control** (`MODE=right`, every turn answered correctly): **10 Đúng / 0 Sai**,
+  summary **`+125`** (10 × 10 + 25), and after returning to the picker the dashboard metric reads
+  **10925** = 10800 + 125.
+
+Both controls also established that the picker's **last** `.hero-metric strong` is the XP figure the
+app recomputes from the persisted records with its own `calculateXp` — which is what the fix uses.
+
+**The fix, and why it is not a weakening.** Three lines were changed in place; **no line was added
+or removed**, because `scripts/shard_browser_suite.mjs`'s `LAYOUT` pins hard-coded line numbers for
+`main()`, every shard boundary, the phase report, the page-errors assertion and the catch block, and
+`tests/shard-browser-suite.test.mjs` enforces them.
+
+1. `xpGainedShown > 0` → `xpGainedShown >= 0 && xpGainedShown < 500`. The lower bound asserted a
+   guarantee the product does not make; the upper bound and the new non-negative bound still catch a
+   negative or absurd gain.
+2. The **vacuous** `assert.equal(… .first().innerText() !== null, true)` → an equality: the
+   picker's recomputed XP total must equal the total the summary printed. That is the real
+   non-vacuity check and it is **stronger** than what it replaced — a stale, stale-cache or
+   invented total cannot satisfy it, while a truthful `+0` can. Together with the unchanged
+   `xpTotalShown - xpBeforeQuick === xpGainedShown`, an accruing session still forces
+   `xpGainedShown > 0` automatically, so no coverage of the earning path was lost.
+3. The comment above the block now records the root cause and both control results, so the next
+   reader does not re-derive it.
+
+**Regression pin.** `tests/learn-view.test.mjs` gained *a session that earned nothing reports +0
+against the unchanged total* (53 → 54 tests), pinning the rendered shape the browser assertions
+parse. Note `→` in the harness's `text()` output the summary is concatenated
+(`+0Tông 10800 XP`), so the pattern is `/+0(?!\d)/`, not `/+0\b/` — the first
+attempt failed on exactly that and was corrected rather than loosened.
+
+**Everything that had to be re-derived after touching a test file:** the full node suite
+(**1467 pass / 5 skipped / 0 fail of 1472 declared**), `readiness_counts.py --write` then `--check`
+(`learn-view` 53 → 54, checklist and changelog regenerated, never hand-edited), the mutation
+matrix (the manifest binds the whole `tests/` tree as an input to
+`mutation-critical-paths-after.json`, so it was re-run: **34/34 killed, 0 survived, 0
+inconclusive**) and then `evidence_manifest.py --write` → `--check` (**0 failures, 0 unbound**).
+Shard 3 was re-run on the fixed file and passed.
+
+**Not claimed.** This is a test-correctness fix. It does not change XP rules, the summary's
+behaviour, or any product assertion; the all-wrong-pays-nothing rule is unchanged and still pinned
+in `tests/static-app.test.js`.
+
+## 2026-12-23 — Type: B2 (the seven prototype-stage flows, integrated) and C4 (the resolver that finally had a consumer)
+
+**B2 was "11 of 11 prototyped, 4 integrated" for two days.** The prototypes and their benchmarks
+were real, but nothing from flows 5–11 was in `src/app`, so no acceptance criterion that needs a
+shipped screen was met by their records. That is now closed: every selected direction is in the
+build, each behind its own regression suite.
+
+| Flow | Direction | Where it landed | Tests |
+|---|---|---|---|
+| 5 mobile nav | **M** | `.nav` phone grid `repeat(5, minmax(0, 1fr))`, declared **once** in the 680 px layout block with a comment explaining the 5+1 wrap; the duplicate declaration that used to sit in the later exam block is gone | (CSS; `static-app`, a11y) |
+| 6 dashboard | **Q** | `dashboard-view.js` recommendation card (`due → weak → new → null`) between the pool note and the metric grid, `#dash-start-recommended`, four `[data-goto]` links | `dashboard-view` **23** |
+| 7 vocabulary detail | **S** | `word-detail-view.js` — `safeHttpUrl()` (`/^https?:\/\//i`, because `escapeHtml` does not neutralise a scheme), `DISPLAY_TAGS`, three-way `senseList` | `word-detail-view` **12**, `search-view` **22** |
+| 8 listening | **W** | `listening-view.js` — `LISTENING_RATES` 0.75/1/1.25, `availability()` ordered **opted-out → readiness** so the screen never claims audio the build does not have, `#listen-reveal`/`#listen-play` as native `disabled` buttons | `listening-view` **9** |
+| 9 statistics | **AC** | `insights-view.js` `renderStats` — six figure cards, a two-series chart switcher (`words`, `days` — nothing invented for series the activity heatmap does not record), a `chart-table` twin with `<th scope="row">`, `role="img"` aria-label carrying the numbers | `insights-view` **8** |
+| 10 progress | **AF** | `insights-view.js` `renderProgress` — five most recent days newest-first, lifetime accuracy labelled as such, milestone from `xpLevel().remaining` | same suite |
+| 11 settings | **AI** | `settings-view.js` — nine sections, settings search, `data-settings-terms` on each panel, five new literals in `english-ui.js` plus the `/^Khớp (\d+) mục\.$/` pattern | `settings-view` **55** |
+
+Flows 9 and 10 share one view because they share one dataset; both are reachable from the
+dashboard's insight links and both return through `backToDashboard` only. The hostile-input rule
+held throughout: a stored `state` or `mode` never reaches markup — the screens draw counts.
+
+**C4 had a resolver and no consumer.** `getExamProfile`/`resolveExamProfile` existed,
+`composeMock` took a profile, and `composeMockDraft()` still read the default from a constant —
+so the resolver was dead code as far as a learner was concerned, an unknown id could not be
+expressed, and nothing on screen said which exam system a mock was being assembled under, even
+though the profile decides the section pool, the scoring denominator and whether a score must be
+labelled provisional.
+
+- `resolveScreenProfile(id)` in `exam-view.js` is now the **only** path from a draft's `profileId`
+  to a profile, and it returns `null` for anything it does not have. It does not fall back: a typo
+  must not quietly become the Chuyên Anh system's scoring and timing rules.
+- `composeMockDraft()` fails closed with `MOCK_PROFILE_UNAVAILABLE`, names the offending id, and
+  leaves `mockComposed = null` so no `mock-result` block is presented as if a paper existed.
+- `mock-screen.js` renders a profile selector whose options come from `EXAM_PROFILE_IDS` itself —
+  the screen can only offer a profile the build ships — and a `profileId` row in the provenance
+  table.
+- Chuyên Anh is untouched: `scoringPolicy.denominator = 'scorable-items'`,
+  `provisionalLabelRequired: true`, and the consumer hands back the registry's own frozen object.
+- `tests/exam-profile-consumer.test.mjs` **5/5** drives all of it through the built `index.html`.
+
+**Two test anchors had to be repaired, and neither repair weakened anything.**
+`tests/static-app.test.js` located the privacy panel by the exact string
+`<section class="panel" aria-labelledby="privacy-title">`, which flow 11 broke by giving every
+settings section `data-settings-section`/`data-settings-terms`; it now matches a panel whose
+accessible name is `privacy-title` and still fails if the panel is removed.
+`tests/app-composition.test.mjs`'s `createApp` ratchet caught `renderWordDetail` and
+`renderListening`, which were one-line delegations to the view objects — rather than grow the
+reviewed list, the wrappers were deleted and the call sites call the views directly, so the
+ratchet is unchanged.
+
+**GM-04's two declared double-motion pairs are resolved, not recorded.** Both were removed by
+deleting the *second* motion, never by relaxing the rule: `.feedback` lost `card-in` (and the
+Modern interface's `studio-pop` override that grouped it with `.reveal`), so a wrong answer's one
+motion is `.option.wrong shake`; `.summary-mark` lost `pop`, so a newly earned badge keeps the
+only pop on the summary. `motion-budget.json`'s `exceptions` is now `[]` with a `resolutions`
+array, `declarationCounts` went `card-in 4→3` and `pop 2→1`, and a ninth case in
+`tests/motion-budget.test.mjs` fails if either element animates again or if an unresolved
+exception returns. The control beside it now derives its expected count from the budget instead
+of hard-coding `runs 5` — a control that pins today's total would invite the number to be edited
+rather than the check kept.
+
+**Contrast, the defect AE was discarded for.** `--primary-contrast` did not exist: six blocks
+declared `--primary` and nine rules wrote `color: #fff` on top of it. White on the light fills
+measured **1.68:1** (dark theme), **2.30:1** (modern dark) and **2.24:1** (premium dark). Each of
+the six blocks now carries its own measured ink — `#ffffff`, `#10231b`, `#ffffff`, `#0a1220`,
+`#ffffff`, `#10231b`, all ≥ 4.5:1 against their own fill — and the nine rules read
+`var(--primary-contrast)`. The accent and primary-strong stops of the two gradients were checked
+against the same ink (5.84–11.96:1) rather than assumed.
+
+**SEC-01 register: 39 → 41 sites.** `insights-view.js` contributes two innerHTML assignments; both
+were inserted at their live anchors, `count` follows `sites.length`, and `verificationSummary` is
+recomputed by the test rather than typed (runtime 19 + 1 other sink, static 22, static-not-runtime
+0). The four SEC-01 suites are **54/54** and `EXCEPTIONS` is unchanged at 44 of a 45 budget — no
+exception was added to land this phase.
+
+**Everything re-derived after the source and test changes**, in the order the gates depend on:
+`build_app.py` → full node suite **1518 declared / 1513 pass / 5 skipped / 0 fail** → Python
+**590/590/0/0** (with `tests/requirements.txt` and `scripts/exams/requirements.txt` installed;
+without them 11 unit tests and 2 archive tests skip and the counts record a skip CI does not have)
+→ mutation matrix **34/34 killed** → `evidence_manifest.py --write` then `--check` (**13 entries,
+0 failures, 0 unbound**) → `readiness_counts.py --write` then `--check` (**`ok`**). The changelog's
+own suite-size prose moved with the suites (`search-view` 20 → 22, `settings-view` 50 → 55), which
+is what `tests/evidence-prose-consistency.test.mjs` was already there to catch.
+
+**Not claimed.** No device, no screen reader, no rights clearance and no conformance statement is
+implied by any of this. A2.3/A2.4 stay deferred under DP-39, C3 stays content-blocked under
+DP-07/08, D2 stays blocked at DP-40's wall, and the Firefox half of DEF-04 stays open on a log
+only the GitHub UI can serve.
+
+## 2026-12-23 — Type: CI repair on the B2 integration (hosted run 51356537196 on `70af563`)
+
+**What failed.** The first hosted run on `70af563` went green on every check except the browser matrix:
+`browser (chromium|firefox|webkit shard 1|3|5)` failed, shards 2 and 4 passed, and `Static checks` was
+red as a consequence. Read from GitHub's check-run annotations (the run log and artifact endpoints
+were unreachable from the sandbox), the failing assertions were:
+
+- shard 3, all engines: `the dashboard has no untranslated beta5 copy` — `Phiên nên làm hôm nay` and
+  `Học từ mới (6.841 từ)` had no English translation;
+- shard 1, all engines: `keyboard navigation reaches the interface-language selector first` — the new
+  settings search is the first tab stop;
+- shard 5, all engines: `tests/browser-english-ui.cjs` — Vietnamese copy in the English interface (no
+  annotation detail).
+
+Static reading of the same run found two more defects the browser suite would have hit next: the phrase
+list's `Luyện nghe` button had no English entry, and the listening, insights and word-detail screens
+(flows 6–8) carried about fifty Vietnamese labels that the English interface never translates, because
+those screens are not in the English walk.
+
+**What changed.**
+
+- `src/app/i18n/english-ui.js`: entries for the phrase entry point, the dashboard recommendation and
+  activity labels, the exam-profile label, and the listening, insights and word-detail copy. Three count
+  patterns (`Học từ mới`, `Ôn từ yếu`, `Bắt đầu phiên đến hạn`) use `pluralCount`, because
+  `static-app` requires every counted English pattern to agree at a count of one.
+- `tests/browser-learning.cjs`: the keyboard assertion now expects the settings search first, then the
+  interface-language selector, then the theme selector. The rewrite is exactly four lines, the same as
+  before, because the shard partition is pinned to line numbers (`shard_browser_suite --check` is OK).
+- `tests/listening-view.test.mjs` and `tests/dashboard-view.test.mjs`: one unit test each, so the
+  translation table is checked without a browser.
+
+**What was not done.** The three browser-only assertions above were **not run in a browser** here: the
+Playwright CDN is unreachable from the sandbox. They are verified only by the hosted run that follows this
+commit. No browser assertion was weakened; one was re-ordered to the settings search that the redesign
+added, and the language-before-theme invariant is still asserted.
+
+**Owner action.** The GitHub run log for `51356537196` is needed to confirm shard 5 (`browser-english-ui`)
+once the next run completes, if it is still red.
+
+**Concurrent fix and merge (same day).** While the repair above was being prepared, `8274289` landed on
+the branch from another agent, fixing the same three failure classes (dashboard and phrase-list English
+copy, and the settings tab order). Its browser-learning edit added two lines inside a region the shard
+partition pins to line numbers; that would have failed `shard_browser_suite --check`, so the merge kept
+the four-line form. Its dashboard and phrase-view changes were kept as they were; they are compatible
+with the dictionary entries (the English branches win for English). The SEC-01 register records the
+phrase-view listening button's new constant ternary; the re-recorded list adds that one expression and
+nothing else (exceptions 44, runtime 20, static 22). Merged as `ce7f8b8`; every gate re-run on the
+merged tree: Node 1517 pass / 5 skipped / 0 fail of 1522; Python 590; mutation 34/34; manifest 0 unbound;
+readiness `ok`.
+
+**Second hosted run on `59f33e4`.** Shards 3 and 5 passed on all three engines. Shard 1 failed on all three
+engines on the keyboard order: the settings clear button, hidden until the search has text, was a tab stop
+because `.btn` sets its own `display` and beats the UA `[hidden]` rule. Fixed in CSS (`7ff219a`), not in the
+test. `webkit shard 4` failed in the environment (apt stayed locked; WebKit's system libraries did not load),
+which is the known install flake; it is rerun, not patched.
+
+**Hosted CI on `eb2e72f` (appended after the run).** Run `51382116223`: 20 of 20 checks passed after one
+re-run of `browser (webkit shard 1)`, whose first attempt failed in the environment (apt stayed locked, and
+WebKit's system libraries did not load). The run used the app tree of `7ff219a`; `eb2e72f` is that tree
+plus a merge with `8077273`, which the merge resolved back to the same content. Earlier runs on `70af563`
+(`51356537196`) and `59f33e4` (`51374394991`) are the records of the browser failures and their fixes.
+The same-day commit `8077273` (another agent) changed the keyboard assertion to expect the hidden clear
+button; the merge kept the assertion without it, because a hidden control must not take focus.
+
+**GM-03 decision (2026-12-23).** The owner chose to keep scheduler replacement deferred post-release (DP-24).
+The v1.1.0 scope carries no scheduler change; the E0 simulation remains the precondition for any future replacement.
+
+## 2026-12-18 — Type: GM-02 (recall-only XP, owner decision) and the audit that preceded it
+
+**Decision (owner, 2026-12-18).** XP is recall-only: one award per word, earned on the word's first correct,
+unassisted, first-pass recall of a word that is due for review. The per-answer term (10 XP per correct answer)
+and the session bonus (25 XP per session with a correct answer) are removed. Awards persist across reloads,
+backups, family folding and later wrong answers; an import keeps the higher award count per word.
+
+**What changed.** `src/app/domain/scheduler.js` (`earnsRecallXp`, `carryRecallAwards`, the `xpAwards` field in
+`sanitizeProgress` and `mergeFamilyRecord`); `src/app/domain/timer-and-progress.js` (`XP_RULES` = `recallAward` 10,
+`levelStep` 500; `calculateXp` derives from awards only); `src/app/app/session-flow.js` (the record is read before
+grading; a revealed or self-assessed answer is assisted); `src/app/app/file-actions.js` (import carries awards);
+dashboard and insights copy; English strings. Matching-board grading is excluded: a match tests recognition.
+
+**Migration.** Records written before this change have no award and earn none retroactively: their old counts do
+not show the recall conditions. XP shown to existing learners therefore starts from zero on this version. This
+is the owner-visible consequence and should be stated in the release notes.
+
+**Tests.** `tests/recall-xp.test.mjs` (14 new tests, including reload, backup round-trip, import carry, family fold
+and migration); `tests/static-app.test.js`, `tests/dashboard-view.test.mjs`, `tests/insights-view.test.mjs` updated
+to the new rule; `tests/browser-learning.cjs` seed changed to 120 awards (1,200 XP). Mutation check: disabling the
+assisted guard fails 1 test; disabling the already-awarded guard fails 2.
+
+**Evidence status (NOT complete).**
+- Offline node suites (CI parity, `NODE_PATH` with pinned `yaml@2.9.1`): 1,531 pass, 0 fail, 5 skipped (94 files, `node --test`).
+- Python: `python -m unittest discover -s tests -p 'test_*.py'` passes with the exam requirements installed in a venv.
+  Without PyMuPDF the archive suite errors; that is an environment gap, not a code failure.
+- `build_app.py --check`, `build_vocabulary.py --check`, `validate_vocab.py`, `embed_vocabulary.py --check`,
+  `shard_browser_suite.mjs --check`, and `readiness_counts.py --check` pass.
+- NOT run: the browser suites (no browser binary; the Playwright CDN is not reachable from this sandbox).
+- NOT satisfied: `evidence_manifest.py --check` fails on 15 build-bound artifacts (perf, a11y, mutation) measured on the
+  previous `index.html`. `--write` would re-bind them without re-measuring, so it was not run. They must be re-measured
+  before the manifest can pass.
+
+GM-02 is therefore recorded as IMPLEMENTED, NOT COMPLETE, until the browser suites and the build-bound re-measurement
+pass on the pushed head.
+
+**Audit.** `docs/v1.1.0/AUDIT_COMPLETION_PLAN.md` (committed in `598b6c7`). A8 was retired by owner decision on the same
+day. The WebKit shard 4 failure on `0dd909c` passed on a re-run with no code change; the install log could not be
+downloaded, so the cause is not proven.
+
+**Evidence re-measure (2026-12-18).** `remeasure-evidence.yml` ran on `1a785d4` (run `51525940182`, success) and committed
+`878c678`. `evidence_manifest.py --check` now passes with 0 failures on `878c678`. The re-measured artifacts are real hosted
+runs on an Azure runner: startup trace window 660.6 ms median (was 842.9 ms on the sandbox); baseline cold ready 656 ms
+median; soak 30 min, 2,383 actions, 0 failures, slope 0 MB/min. These are not comparable with the earlier sandbox numbers.
+PERF-01 stays PARTIAL (no low-end device, DP-04). No performance improvement is claimed.
+
+**Hosted CI on the GM-02 head (2026-12-18).** `b3e5dd3` (run `51529039846`, Static checks) failed on the readiness step only: the Python row was measured without `tests/requirements.txt`, so it read `579 pass, 11 skipped`; under CI parity it is `590 pass, 0 skipped`. The Node row already matched. `4ee49a6` (`740dded` docs-only, then the Python row regenerated) passed all 17 jobs (run `51540503186`): readiness `--check`, Chromium/Firefox/WebKit shards 1–5, accessibility WCAG 2.2 AA, archive, Pages smoke. GM-02 is DONE on that evidence. The WebKit apt-lock fix at its cause is still open: the install log could not be fetched, and the cause is not reproduced; no CI install logic changed.
+
+## 2026-12-25 — Module-graph rule: a re-export is not a local binding
+
+Decision: `export { x } from` makes `x` visible to importers of a module but creates no binding inside it. `scripts/validate_module_graph.py` now records re-exports separately from imports, so a use of `x` inside the module still needs an import. Reason: this rule hid a `ReferenceError` in `learner-data.js` that the shipped bundle masked. The bundle is unaffected by this change (`index.html` unchanged). Rejected alternative: patching only the one call site, which would leave the validator unable to catch the same class again.

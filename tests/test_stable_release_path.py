@@ -215,10 +215,17 @@ class RepositoryDispatchTriggerTests(unittest.TestCase):
         wait = text.split('Wait for the Pages deployment of a released commit', 1)[1]
         wait = wait.split('Determine the version that should be served', 1)[0]
         self.assertIn('tag_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${tag}" --jq .sha)"', wait)
-        self.assertIn('contents/index.html?ref=${tag}', wait)
+        # The wait now reads the tag's application bytes through the four-asset
+        # fingerprint rather than a hard-coded index.html URL.
+        self.assertIn('contents/${asset}?ref=${ref}', wait)
+        self.assertIn('tag_app="$(app_fingerprint \"${tag}\")"', wait)
         self.assertIn('deployments?environment=github-pages&per_page=1', wait)
         self.assertIn('if [ "$newest_app" = "$tag_app" ]', wait,
                       'the fallback must require identical application bytes, not just a newer commit')
+        for asset in ('index.html', 'service-worker.js', 'manifest.webmanifest',
+                      'assets/pwa-icon.svg'):
+            self.assertIn(asset, wait,
+                          f'{asset} is a runtime asset the fallback must fingerprint')
         self.assertIn('candidates+=("$newest")', wait)
         self.assertIn('for sha in "${candidates[@]}"', wait)
         # Still fail closed on anything it cannot prove.
@@ -226,6 +233,69 @@ class RepositoryDispatchTriggerTests(unittest.TestCase):
         self.assertIn('Refusing to wait for an invalid release tag', wait)
         # The exact-commit candidate always comes first.
         self.assertIn('candidates=("${tag_sha}")', wait)
+
+    @staticmethod
+    def _fingerprint_block() -> str:
+        text = (ROOT / '.github/workflows/pages-smoke.yml').read_text(encoding='utf-8')
+        start = text.index('runtime_assets=(index.html')
+        end = text.index('candidates=("${tag_sha}")')
+        return text[start:end]
+
+    def _fingerprints(self, assets_by_ref: dict) -> tuple:
+        """Run the workflow's own `app_fingerprint` under a mocked `gh`."""
+        rows = '\n'.join(
+            "MAP['%s/%s']='%s'" % (ref, asset, sha)
+            for ref, per_asset in assets_by_ref.items()
+            for asset, sha in per_asset.items()
+        )
+        block = self._fingerprint_block()
+        script = (
+            'set -e\n'
+            'declare -A MAP\n'
+            + rows + '\n'
+            'GITHUB_REPOSITORY=owner/repo\n'
+            'gh() {\n'
+            '  local url="$2"\n'
+            '  local rest="${url#*/contents/}"\n'
+            '  local asset="${rest%%\\?*}"\n'
+            '  local ref="${rest##*ref=}"\n'
+            '  printf \'%s\' "${MAP[$ref/$asset]:-}"\n'
+            '}\n'
+            + block + '\n'
+            'printf \'%s\\n\' "$(app_fingerprint v1.0.0)"\n'
+            'printf \'%s\\n\' "$(app_fingerprint main)"\n'
+        )
+        result = subprocess.run(['bash', '-c', script], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), 2, result.stdout)
+        return lines[0], lines[1]
+
+    def test_the_smoke_fingerprint_rejects_a_deployment_that_only_swapped_the_worker(self):
+        """Negative control: identical index.html, different service-worker.js.
+
+        The fallback used to compare index.html alone, so a deployment that kept the released
+        HTML and changed the worker a browser actually executes was accepted as the release.
+        """
+        tag = {'index.html': 'h1', 'service-worker.js': 'w1',
+               'manifest.webmanifest': 'm1', 'assets/pwa-icon.svg': 'i1'}
+        swapped = dict(tag, **{'service-worker.js': 'w2'})
+        tag_fp, same_fp = self._fingerprints({'v1.0.0': tag, 'main': tag})
+        self.assertEqual(tag_fp, same_fp, 'identical bytes must still match')
+        _, other_fp = self._fingerprints({'v1.0.0': tag, 'main': swapped})
+        self.assertNotEqual(tag_fp, other_fp,
+                            'a swapped service-worker.js must break the fallback')
+
+    def test_the_smoke_fingerprint_refuses_to_guess_when_an_asset_cannot_be_read(self):
+        """A missing asset yields an empty fingerprint, which never equals a complete one."""
+        tag = {'index.html': 'h1', 'service-worker.js': 'w1',
+               'manifest.webmanifest': 'm1', 'assets/pwa-icon.svg': 'i1'}
+        partial = {'index.html': 'h1', 'service-worker.js': 'w1',
+                   'manifest.webmanifest': 'm1'}
+        tag_fp, partial_fp = self._fingerprints({'v1.0.0': tag, 'main': partial})
+        self.assertTrue(tag_fp, 'a complete set must fingerprint to something')
+        self.assertEqual(partial_fp, '', 'an unreadable asset must not produce a partial match')
+        self.assertNotEqual(tag_fp, partial_fp)
 
     def test_pages_smoke_can_be_run_by_a_repository_dispatch(self):
         text = (ROOT / '.github/workflows/pages-smoke.yml').read_text(encoding='utf-8')

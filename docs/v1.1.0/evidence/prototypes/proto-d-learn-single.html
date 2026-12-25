@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype D: study session, single column</title><link rel="stylesheet" href="common.css">
+<style>
+.hero{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between}
+.q{font-size:1.35rem;font-weight:700;margin:8px 0 12px}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:10px;border:1px solid #d6dbe6;border-radius:6px;background:#fff;cursor:pointer;font:inherit;text-align:left}
+.opt:hover{border-color:#1f3b63}
+.fb{border-left:4px solid #1f3b63;background:#eef3fa;padding:10px;margin-top:10px}
+.meta{display:flex;gap:14px;flex-wrap:wrap;font-size:.9rem;color:#4a5468}
+</style></head>
+<body><header><h1>Chuyên Anh — Study session (prototype D, single column)</h1></header>
+<main>
+<section class="card" id="picker" aria-labelledby="pick-h">
+<div class="hero"><h2 id="pick-h" style="font-size:1.05rem;margin:0">Start a session</h2><span class="meta"><span>Due 12</span><span>Weak 4</span><span>Streak 3 days</span></span></div>
+<p>Priority order puts the words you are most likely to forget first. Every number below is a count the app recorded, not a prediction.</p>
+<button type="button" class="primary" id="start-priority">Start priority session</button>
+<button type="button" class="nav" id="start-quick">Quick 10</button>
+</section>
+
+<section class="card" id="session" hidden aria-labelledby="q-h">
+<div class="hero"><h2 id="q-h" style="font-size:1.05rem;margin:0">Card 1 of 12</h2><span class="meta"><span id="clock">19:41</span><span>Correct 0 · Wrong 0</span></span></div>
+<p class="q">What does <span class="vocab">sustainable</span> mean?</p>
+<div class="opts" role="group" aria-label="Answer choices">
+<button type="button" class="opt" data-choice="1"><span>1</span><span>Khó phá vỡ; có thể duy trì lâu dài</span></button>
+<button type="button" class="opt" data-correct="true" data-choice="2"><span>2</span><span>Có thể tiếp tục mà không làm cạn kiệt nguồn lực</span></button>
+<button type="button" class="opt" data-choice="3"><span>3</span><span>Chỉ dùng một lần rồi bỏ đi</span></button>
+<button type="button" class="opt" data-choice="4"><span>4</span><span>Thuộc về biển cả</span></button>
+</div>
+<div class="fb" id="feedback" hidden>
+<p id="fb-text" role="status"></p>
+<button type="button" class="primary" id="next">Next card</button>
+</div>
+<p class="meta" id="hint">Press <kbd>1</kbd>–<kbd>4</kbd> to answer, <kbd>Enter</kbd> to continue.</p>
+</section>
+
+<section class="card" id="evidence" data-evidence aria-labelledby="why-h"><h2 id="why-h" style="font-size:1.05rem">Why you are seeing this word</h2>
+<p>Last missed 2 days ago · first seen 11 days ago · interval 3 days. The sentence above is the evidence; nothing here is a guess about your level.</p></section>
+</main>
+<script>
+const picker=document.getElementById('picker'),session=document.getElementById('session'),fb=document.getElementById('feedback');
+function open(){picker.hidden=true;session.hidden=false;document.body.dataset.started='true';document.querySelector('.opt').focus();}
+document.getElementById('start-priority').addEventListener('click',open);
+document.getElementById('start-quick').addEventListener('click',open);
+document.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{
+  const ok=b.dataset.correct==='true';
+  document.body.dataset.answered=ok?'correct':'wrong';
+  fb.hidden=false;
+  document.getElementById('fb-text').textContent=ok?'Đúng. Ghi nhận một lượt nhớ thật.':'Chưa đúng. Từ này sẽ quay lại sớm.';
+  document.getElementById('next').focus();
+}));
+document.getElementById('next').addEventListener('click',()=>{document.body.dataset.continued='true';});
+</script></body></html>

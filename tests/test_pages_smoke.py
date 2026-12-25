@@ -271,7 +271,27 @@ class ExpectedVersionTests(unittest.TestCase):
         self.assertIn('does not declare exactly one valid APP_VERSION', step)
         self.assertIn('from scripts.app_release_gate import app_version', step,
                       'reuse the deploy gate validator instead of a second regex')
-        self.assertIn('echo "expected=$version" >> "$GITHUB_OUTPUT"', step)
+        # The expectation still comes from the deployed build, mapped through the same rule the deploy
+        # gate uses: an unpublished prerelease means the root keeps stable and the beta is at /preview/.
+        self.assertIn('echo "expected=${root:-$version}" >> "$GITHUB_OUTPUT"', step)
+        self.assertIn('served_versions(sys.argv[1], sys.argv[2], sys.argv[3] or None)[0]', step)
+        self.assertIn('served_versions(sys.argv[1], sys.argv[2], sys.argv[3] or None)[1]', step)
+        # T50: the root identity must come from the build that was deployed, not from this
+        # checkout and not from release state. A publication whose deployment has not completed
+        # must not move the expectation: the constants file is fetched at the deployed SHA, and
+        # the declared stable it carries is what the staging step used.
+        self.assertIn('contents/src/app/core/constants.js?ref=${sha}', step,
+                      'the declared stable has to be read from the deployed commit, not the checkout')
+        self.assertIn('LATEST_STABLE_VERSION', step,
+                      'the root identity of a prerelease deployment is the declared stable')
+        self.assertNotIn('newest_published_stable', step,
+                         'the newest published release is release state, not what the deployment staged')
+        # Fails closed in the same shape the release-event step does: a prerelease whose declared
+        # stable is not published has no root to probe, and falling back to the beta would assert
+        # a page that is never served at the root.
+        self.assertIn('the root expectation cannot be derived', step)
+        self.assertNotIn('DEPLOY_HOLD', step.split('# The file is 28 MB')[0].split('id: deployed')[1],
+                         'the marker is not the expectation source for a pull request')
         # The probe must prefer the released-tag override and fall back to it.
         self.assertIn(
             'EXPECTED_VERSION: ${{ steps.expected.outputs.expected || steps.deployed.outputs.expected }}',
