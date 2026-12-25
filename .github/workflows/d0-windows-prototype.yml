@@ -124,6 +124,16 @@ jobs:
                 $page = $pages | Where-Object { $_.type -eq 'page' -and ($_.url -like 'tauri://*' -or $_.url -like '*tauri.localhost*') } | Select-Object -First 1
                 if (-not $page -and ($i % 5 -eq 0)) { Write-Output ("::notice title=D0 targets::" + (($pages | ForEach-Object { "$($_.type) $($_.url)" }) -join ' | ')) }
               } catch { $lastError = $_.Exception.Message }
+              if ($i -eq 5 -and -not $page) {
+                # Why no DevTools port: did WebView2 start, and did it receive the remote-debugging argument?
+                $wv = Get-CimInstance Win32_Process -Filter "Name like 'msedgewebview2%'" -ErrorAction SilentlyContinue
+                Write-Output ("::notice title=D0 webview2 processes::count " + @($wv).Count)
+                foreach ($w in @($wv | Select-Object -First 4)) { Write-Output ("::notice title=D0 webview2 cmd::" + ([string]$w.CommandLine).Substring(0, [Math]::Min(400, ([string]$w.CommandLine).Length))) }
+                $win = Get-Process -Id $proc.Id -ErrorAction SilentlyContinue
+                Write-Output ("::notice title=D0 window::title '" + $win.MainWindowTitle + "' exited " + $proc.HasExited)
+                $listen = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Select-Object -First 25
+                Write-Output ("::notice title=D0 listening::" + (($listen | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort) pid $($_.OwningProcess)" }) -join ' | '))
+              }
             }
             if (-not $page) {
               Write-Output "last DevTools error: $lastError"
