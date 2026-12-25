@@ -155,8 +155,8 @@ on:
       # green check means, so it must run it. (It was unlisted when the workflow
       # was added, and the coverage test failed on `main` for exactly that.)
       - ".github/workflows/remeasure-evidence.yml"
-      # The D0 Windows prototype (P4-01 / P4-03): dispatch-only, non-distributable. It is listed so the
-      # coverage gate knows it exists; its own run is the manual workflow_dispatch, not this trigger.
+      # The D0 Windows prototype (P4-01 / P4-03): non-distributable, publishes nothing. It is listed so the
+      # coverage gate knows it exists; it runs on its own triggers (a branch push touching desktop/, or dispatch).
       - ".github/workflows/d0-windows-prototype.yml"
       - "DEPLOY_HOLD"
   push:

@@ -2,11 +2,19 @@
 # builds the Tauri 2 shell with an NSIS installer, installs it silently on the runner, launches it, checks that the
 # bundled page loaded from the app's own origin, closes it and uninstalls it. It publishes nothing: no tag, no
 # GitHub Release, no Pages deploy, and the installer is an unsigned workflow artifact that expires after 7 days.
-# Trigger: manual dispatch only.
+# Triggers: manual dispatch, and a push to this PR branch that touches the prototype. A workflow that
+# exists only on a feature branch cannot be dispatched by `gh workflow run` (GitHub reads dispatchable
+# workflows from the default branch), so the branch push is the trigger that runs it on the exact SHA.
+# Neither trigger publishes anything.
 name: D0 Windows prototype (non-distributable)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [arena/27fc588f-chuyen-anh]
+    paths:
+      - ".github/workflows/d0-windows-prototype.yml"
+      - "desktop/**"
 
 permissions:
   contents: read
