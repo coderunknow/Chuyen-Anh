@@ -1,11 +1,11 @@
 {
   "protocolVersion": 1,
-  "generatedAt": "2026-12-24T15:59:03.588Z",
+  "generatedAt": "2026-12-25T14:29:01.117Z",
   "trees": {
-    "before": "/tmp/remeasure/base-tree",
+    "before": "/home/runner/work/_temp/base-tree",
     "after": "."
   },
-  "data": "/home/user/Chuyen-Anh/data/vocabulary.json",
+  "data": "/home/runner/work/Chuyen-Anh/Chuyen-Anh/data/vocabulary.json",
   "samplesPerSide": 15,
   "iterationsPerSample": 7,
   "method": "one measurement per child process (cold V8 each time), the two source trees alternated with a seeded coin; one sample is the median of the iterations of one Learn-home redraw",
@@ -23,31 +23,31 @@
   },
   "before": {
     "n": 15,
-    "medianMs": 13.58,
-    "meanMs": 13.8,
-    "sdMs": 1.76,
-    "p95Ms": 16.23,
-    "minMs": 11.46,
-    "maxMs": 16.55,
+    "medianMs": 15.95,
+    "meanMs": 16.2,
+    "sdMs": 1.15,
+    "p95Ms": 18.02,
+    "minMs": 14.42,
+    "maxMs": 18.3,
     "ci95Ms": [
-      12.46,
-      14.69
+      15.22,
+      16.68
     ]
   },
   "after": {
     "n": 15,
-    "medianMs": 14.13,
-    "meanMs": 14.75,
-    "sdMs": 1.8,
-    "p95Ms": 18.29,
-    "minMs": 12.49,
-    "maxMs": 18.78,
+    "medianMs": 16.25,
+    "meanMs": 16.23,
+    "sdMs": 0.82,
+    "p95Ms": 17.44,
+    "minMs": 15.15,
+    "maxMs": 17.47,
     "ci95Ms": [
-      12.99,
-      15.27
+      15.73,
+      16.77
     ]
   },
-  "medianShiftPct": 4.1,
+  "medianShiftPct": 1.9,
   "distinguishableFromNoise": false,
   "reading": "the two 95% intervals overlap; this sample size does not separate the change from noise"
 }

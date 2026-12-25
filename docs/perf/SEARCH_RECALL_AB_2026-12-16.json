@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-24T15:59:14.032Z",
+  "generatedAt": "2026-12-25T14:29:09.014Z",
   "build": {
     "path": "index.html",
-    "sha256": "4644d657f7bc0cec83b34c9ecd42aa894efcadc4097ca965a1e75bcfd064d500",
-    "bytes": 14208791
+    "sha256": "8cc822858730deb6098abbc4ff45c2c7071f9a47f4fe86816d375589fba470e1",
+    "bytes": 14212694
   },
   "method": "both matchers over one shared index of 8852 entries and 359 generated queries, 9 alternating repetitions, median ms per query; queries derived from the deck (reordered non-adjacent term pairs, one-typo headwords, and exact headwords as a control)",
   "queries": {
@@ -39,34 +39,34 @@
   },
   "latencyMsPerQuery": {
     "overall": {
-      "old": 1.0718,
-      "new": 1.4378,
-      "ratio": 1.341
+      "old": 0.7395,
+      "new": 1.0329,
+      "ratio": 1.397
     },
     "byKind": {
       "exact-headword": {
         "n": 351,
-        "oldMs": 0.9767,
-        "newMs": 1.1202,
-        "ratio": 1.147
+        "oldMs": 0.6911,
+        "newMs": 0.7769,
+        "ratio": 1.124
       },
       "reordered": {
         "n": 2160,
-        "oldMs": 1.0794,
-        "newMs": 1.3379,
-        "ratio": 1.239
+        "oldMs": 0.7537,
+        "newMs": 0.9636,
+        "ratio": 1.278
       },
       "typo-delete": {
         "n": 360,
-        "oldMs": 1.0551,
-        "newMs": 3.104,
-        "ratio": 2.942
+        "oldMs": 0.7092,
+        "newMs": 2.7573,
+        "ratio": 3.888
       },
       "typo-transpose": {
         "n": 360,
-        "oldMs": 1.1316,
-        "newMs": 3.2097,
-        "ratio": 2.836
+        "oldMs": 0.7724,
+        "newMs": 2.8528,
+        "ratio": 3.693
       }
     }
   },
