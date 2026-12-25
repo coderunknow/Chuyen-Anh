@@ -8,27 +8,33 @@
   "gcExposed": true,
   "results": {
     "study_signals_pool": {
-      "median_ms": 1.817,
-      "p95_ms": 2.823,
+      "median_ms": 1.894,
+      "p95_ms": 2.944,
       "heap_bytes_per_call": 101907
     },
     "xp_aggregate": {
-      "median_ms": 0.199,
-      "p95_ms": 0.298,
-      "heap_bytes_per_call": 206287
+      "median_ms": 0.197,
+      "p95_ms": 0.268,
+      "heap_bytes_per_call": 326679
     },
     "activity_heatmap": {
-      "median_ms": 3.192,
-      "p95_ms": 5.913,
+      "median_ms": 3.19,
+      "p95_ms": 3.766,
       "heap_bytes_per_call": 145574
+    },
+    "daily_goal_walk": {
+      "median_ms": 2.009,
+      "p95_ms": 2.34,
+      "heap_bytes_per_call": 27168
     }
   },
   "redraw": {
     "calls_per_redraw": {
       "study_signals_pool": 1,
       "xp_aggregate": 1,
-      "activity_heatmap": 1
+      "activity_heatmap": 1,
+      "daily_goal_walk": 1
     },
-    "estimated_ms_per_redraw_median": 5.208
+    "estimated_ms_per_redraw_median": 7.29
   }
 }

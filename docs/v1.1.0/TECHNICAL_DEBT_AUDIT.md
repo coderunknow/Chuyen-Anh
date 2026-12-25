@@ -497,12 +497,13 @@ Node v22.22.3; Node figures only, not browser-measured). Evidence file: `docs/pe
 | Candidate | Ledger row | Measured per call (median / p95 ms, heap per call) | Calls per dashboard redraw (traced) | Decision |
 |---|---|---|---|---|
 | Mock-pool allocation | 21 | not in this bench (earlier `poolStats` cache already keyed by a progress generation) | — | **Deferred, unchanged** (no new measurement; existing cache covers the repeated walk). |
-| Study-signal memoisation | 24 | `evaluateStudySignals` pool walk 1.82 / 2.82, ~102 KB | 1 | **Rejected for now**: 1.8 ms median on a 3,520-row pool; a memo would add a second invalidation path for little gain. Revisit only with a browser redraw measurement showing it matters. |
+| Study-signal memoisation | 24 | `evaluateStudySignals` pool walk 1.89 / 2.94, ~102 KB | 1 | **Rejected for now**: 1.9 ms median on a 3,520-row pool; a memo would add a second invalidation path for little gain. Revisit only with a browser redraw measurement showing it matters. |
 | Insights partial redraw | 25 | not measurable in Node (DOM work) | — | **Deferred**: needs browser measurement; no evidence it is the bottleneck. |
-| XP aggregation | 26 | `calculateXp` 0.20 / 0.30, ~189 KB | 1 (dashboard) | **Rejected**: 0.2 ms per redraw. |
-| Dashboard activity aggregation | 28 | heatmap + summary 3.19 / 5.91, ~146 KB | 1 (dashboard) | **Rejected as stated**: ledger row 28's "aggregates activity twice" is not reproduced. `dashboard-view.js:128` calls `studyActivity` once; the two `main.js` providers (467, 598) belong to separate shells. The bench previously counted 2, corrected to 1. |
+| XP aggregation | 26 | `calculateXp` 0.20 / 0.27, ~327 KB | 1 (dashboard) | **Rejected**: 0.2 ms per redraw. |
+| Dashboard activity aggregation | 28 | heatmap + summary 3.19 / 3.77, ~146 KB | 1 (dashboard) | **Declined with evidence**: ledger row 28's "aggregates activity twice" is not reproduced. `dashboard-view.js:128` calls `studyActivity` once; the two `main.js` providers (467, 598) belong to separate shells. The bench previously counted 2, corrected to 1. |
+| Daily-goal progress walk (review thread on `dashboard-view.js:128`) | 28 | `dailyGoalProgress` (`wordsStudiedOnDay`) 2.01 / 2.34, ~27 KB | 1 (dashboard) | **Declined with evidence**: sharing one pass with the heatmap would save at most this walk, about 2 ms per redraw (Node). Not worth the coupling. Revisit with a browser redraw measurement. |
 
-Accounting: about 5.2 ms of Node-measured aggregate work per dashboard redraw (1.8 + 0.2 + 3.2). This is an estimate
+Accounting: about 7.3 ms of Node-measured aggregate work per dashboard redraw (1.9 + 0.2 + 3.2 + 2.0). This is an estimate
 from per-call medians, not a measured redraw. The 82.5 ms figure in `PERFORMANCE_AUDIT.md` is the interface-switch
 dispatch browser measurement, a different path; it is not a per-redraw baseline for these aggregates.
 

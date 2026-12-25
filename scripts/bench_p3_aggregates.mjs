@@ -34,6 +34,7 @@ const { evaluateStudySignals } = await import(pathToFileURL(path.join(root, 'src
 const { calculateXp } = await import(pathToFileURL(path.join(root, 'src/app/domain/timer-and-progress.js')).href);
 const { activityHeatmap, activitySummary, ACTIVITY_WEEKS_DEFAULT } = await import(pathToFileURL(path.join(root, 'src/app/domain/study-activity.js')).href);
 const { createInitialProgress } = await import(pathToFileURL(path.join(root, 'src/app/domain/scheduler.js')).href);
+const { dailyGoalProgress, localDateKey } = await import(pathToFileURL(path.join(root, 'src/app/domain/study-goal.js')).href);
 
 // Seeded PRNG (mulberry32): the same learner state on every run.
 function rng(seed) {
@@ -109,7 +110,10 @@ const candidates = {
   activity_heatmap: () => {
     const heatmap = activityHeatmap(progress, now, ACTIVITY_WEEKS_DEFAULT);
     return activitySummary(heatmap.weeks.flat().reverse());
-  }
+  },
+  // Review thread on dashboard-view.js:128: the dashboard also calls dailyGoalProgress, which walks the whole
+  // progress map (wordsStudiedOnDay builds a Set). Measured here, not assumed.
+  daily_goal_walk: () => dailyGoalProgress(progress, 20, localDateKey(now))
 };
 
 const results = {};
@@ -125,7 +129,8 @@ for (const [name, fn] of Object.entries(candidates)) {
 const redrawCalls = {
   study_signals_pool: 1,
   xp_aggregate: 1,
-  activity_heatmap: 1
+  activity_heatmap: 1,
+  daily_goal_walk: 1
 };
 const redraw = {
   calls_per_redraw: redrawCalls,
