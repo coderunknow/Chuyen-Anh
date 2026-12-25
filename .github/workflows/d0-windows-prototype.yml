@@ -66,7 +66,17 @@ jobs:
         run: |
           set -euo pipefail
           cd desktop
-          npx tauri build --bundles nsis
+          # Tauri sets its own WebView2 browser arguments, which override WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+          # (run 51714368207: no remote-debugging port was opened). The supported setting is the window's
+          # additionalBrowserArgs. It goes in a CI-only config overlay, so the shipped tauri.conf.json is unchanged
+          # and the debug port exists only in this non-distributable runner build.
+          node -e '
+            const fs = require("fs");
+            const conf = JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8"));
+            const windows = conf.app.windows.map((w) => ({ ...w, additionalBrowserArgs: "--remote-debugging-port=9223" }));
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/tauri-ci-config.json", JSON.stringify({ app: { windows } }));
+          '
+          npx tauri build --bundles nsis --config "$RUNNER_TEMP/tauri-ci-config.json"
 
       - name: Record the installer identity
         shell: bash
@@ -110,8 +120,7 @@ jobs:
             Write-Output "::notice title=D0 installed::$installDir"
 
             # WebView2 remote debugging exposes the page URL and title, so the check reads them without a browser.
-            $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port"
-            $proc = Start-Process -FilePath $app.FullName -PassThru
+              $proc = Start-Process -FilePath $app.FullName -PassThru
             Write-Output "launched pid $($proc.Id)"
             Write-Output "::notice title=D0 launched::pid $($proc.Id)"
             $page = $null
