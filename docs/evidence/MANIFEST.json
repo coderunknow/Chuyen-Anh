@@ -15,7 +15,7 @@
         "scripts/build_app.py",
         "scripts/strip_js_comments.py"
       ],
-      "inputsSha256": "98cb21fddbf99c01628799048ae45c7a290344e446da1ed24ebc7033d67335ab",
+      "inputsSha256": "029824b1810f142531e034f6a26ab4d27584775b14a2684d1ffeea6e8de0a9b5",
       "buildSha256": "4644d657f7bc0cec83b34c9ecd42aa894efcadc4097ca965a1e75bcfd064d500",
       "buildBytes": 14208791
     },
@@ -166,7 +166,7 @@
         "tests",
         "api"
       ],
-      "inputsSha256": "cbbf6ee019a6ad4829726b790f569caa0479821c4076707bea91ee5fec95f8a4",
+      "inputsSha256": "ed45c6f002e908d0ed0c2ffe230ae75fbe67a70a257c567863b9f126c3e27fd7",
       "buildSha256": "4644d657f7bc0cec83b34c9ecd42aa894efcadc4097ca965a1e75bcfd064d500",
       "buildBytes": 14208791
     },
