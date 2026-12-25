@@ -183,10 +183,11 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    # 35, not 20: the mutation matrix grew to 41 mutants (PR #121 P2-08, TD-01) and the job ran past 20
-    # minutes on hosted runners (runs 51695091712 and 51697859342 were cancelled at the limit). A green
-    # run on 70f9355 took 8 minutes with 34 mutants; the cancellation is a time limit, not a failing check.
-    timeout-minutes: 35
+    # 60, not 20: the mutation matrix grew to 41 mutants (PR #121 TD-01). Before the killer bound was added,
+    # mutant M57 looped inside a killer and the run hung to the limit (runs 51695091712, 51697859342 and
+    # 51700825134 were cancelled). With runKillerProcess the full matrix measured 349 s locally (41/41).
+    # The limit keeps headroom for slower hosted runners.
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -20,7 +20,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classifyKillerRun, runKillers, MUTANTS } from '../scripts/mutation_critical_paths.mjs';
+import { classifyKillerRun, runKillers, runKillerProcess, MUTANTS } from '../scripts/mutation_critical_paths.mjs';
 
 const FILE = 'tests/core-invariants.test.js';
 
@@ -70,6 +70,17 @@ test('mutation harness: runKillers routes each verdict and never kills from an i
   const second = runKillers('.', ['tests/exam-scoring.test.js'], onlyLoad);
   assert.deepEqual(second.failing, []);
   assert.deepEqual(second.loadFailures, ['tests/exam-scoring.test.js']);
+});
+
+test('mutation harness: a hung killer is bounded and cannot wedge the run (M57 negative control)', () => {
+  // A child that never exits, the way a mutant-driven infinite loop does. With the bound it must
+  // return in seconds, not hang: the status is non-zero (124 from timeout) and the output is empty.
+  const started = Date.now();
+  const hung = runKillerProcess(process.execPath, ['-e', 'setInterval(() => {}, 1000)'],
+    { encoding: 'utf8' }, 2, 2);
+  assert.ok(Date.now() - started < 30000, 'the bounded run must return, not hang');
+  assert.notEqual(hung.status, 0);
+  assert.equal(classifyKillerRun({ file: 'tests/exam-scoring.test.js', status: hung.status, stdout: hung.stdout }).verdict, 'inconclusive');
 });
 
 test('mutation harness: the overall run fails when any mutant is inconclusive', () => {

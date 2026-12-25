@@ -160,13 +160,13 @@
       "sha256": "4435da3535585a86abb572cb0d468d77b67659bf69757d9c8de5323696a0fdd0",
       "bytes": 17064,
       "generator": "scripts/mutation_critical_paths.mjs",
-      "generatorSha256": "187709e73d4830ce7309ddbf5966d748674c3c44edfc4b67c11d9f6597da466d",
+      "generatorSha256": "6333b1c91ae0a83df8a3a3bd1fed6acf95ef3c6214d840f01c4f314988d4fa0d",
       "inputs": [
         "scripts/mutation_critical_paths.mjs",
         "tests",
         "api"
       ],
-      "inputsSha256": "83e53e3c7cb198193401d1d0212cc84222d948ac5824922ad1f72a7a7319da20",
+      "inputsSha256": "cbbf6ee019a6ad4829726b790f569caa0479821c4076707bea91ee5fec95f8a4",
       "buildSha256": "4644d657f7bc0cec83b34c9ecd42aa894efcadc4097ca965a1e75bcfd064d500",
       "buildBytes": 14208791
     },

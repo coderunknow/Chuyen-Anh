@@ -107,11 +107,13 @@ jobs:
             if (-not $app) { throw 'the installed executable chuyen-anh-d0.exe was not found under LOCALAPPDATA\Programs or ProgramFiles' }
             $installDir = $app.DirectoryName
             Write-Output "installed at $installDir"
+            Write-Output "::notice title=D0 installed::$installDir"
 
             # WebView2 remote debugging exposes the page URL and title, so the check reads them without a browser.
             $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port"
             $proc = Start-Process -FilePath $app.FullName -PassThru
             Write-Output "launched pid $($proc.Id)"
+            Write-Output "::notice title=D0 launched::pid $($proc.Id)"
             $page = $null
             $lastError = ''
             for ($i = 0; $i -lt 60 -and -not $page; $i++) {
@@ -120,20 +122,24 @@ jobs:
               try {
                 $pages = Invoke-RestMethod -Uri "http://127.0.0.1:$port/json" -TimeoutSec 3
                 $page = $pages | Where-Object { $_.type -eq 'page' -and ($_.url -like 'tauri://*' -or $_.url -like '*tauri.localhost*') } | Select-Object -First 1
-                if (-not $page -and ($i % 5 -eq 0)) { Write-Output ("targets seen: " + (($pages | ForEach-Object { "$($_.type) $($_.url)" }) -join ' | ')) }
+                if (-not $page -and ($i % 5 -eq 0)) { Write-Output ("::notice title=D0 targets::" + (($pages | ForEach-Object { "$($_.type) $($_.url)" }) -join ' | ')) }
               } catch { $lastError = $_.Exception.Message }
             }
             if (-not $page) {
               Write-Output "last DevTools error: $lastError"
+              Write-Output "::error title=D0 DevTools::last error: $lastError"
               throw 'no page served from the app origin appeared within 120 seconds'
             }
             Write-Output "page url: $($page.url)"
             Write-Output "page title: $($page.title)"
+            Write-Output "::notice title=D0 page::$($page.url) | $($page.title)"
             if ($page.title -notlike '*Chuyên Anh*') { throw "unexpected page title: $($page.title)" }
             if ($proc.HasExited) { throw 'the app exited after the page loaded' }
             Write-Output 'launch check: PASS (bundled page loaded from the app origin; process alive)'
+            Write-Output '::notice title=D0 launch check::PASS'
           } catch {
             Write-Output "FAILURE: $($_.Exception.Message)"
+            Write-Output "::error title=D0 launch check failed::$($_.Exception.Message)"
             Write-Output $_.ScriptStackTrace
             $script:failed = $true
           } finally {

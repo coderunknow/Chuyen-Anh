@@ -300,7 +300,7 @@ Full pass: `docs/phase-a/PHASE_A_REPORT.md` §34; row-by-row: `docs/phase-a/PHAS
     workload is untested under forced GC.
   - **PERF-01** and the manual two-layer verification remain unrun.
 - **Measured gates at `451b561`:** Node CI list **1255 tests / 1250 pass / 5 skipped / 0 fail**; Python
-  **502 OK**; mutation **34/34 killed**; evidence manifest **13 entries, 0 failures, 0 unbound**; readiness
+  **502 OK**; mutation **34/34 killed at `451b561`** (41/41 on the current head, see the PR #121 completion record); evidence manifest **13 entries, 0 failures, 0 unbound**; readiness
   `--check` `ok` (Python 507 of 507; Node 1354/5/0 of 1359); `scripts/validate_module_graph.py` →
   `64 modules, 691 top-level names, no implicit references, 0 reviewed import cycles`.
 - **Phase A exit is still NOT claimed.** §10.2 and §10.3 require the manual WCAG layers and the device
@@ -1192,7 +1192,7 @@ Built from the owner's answers in `evidence/OWNER_ANSWERS_RECORD.md` (verbatim) 
   deliberately left uncompressed and why two decoders exist.
   The bound artifacts were re-run on this build and `docs/evidence/MANIFEST.json` re-bound from those
   runs — **0 findings, 0 unbound** — including the 30-minute exam soak (2,045 cycles, 0 action failures,
-  heap slope −0.01 MB/min) and the mutation matrix (34/34 killed). Measured on the alternating A/B, not
+  heap slope −0.01 MB/min) and the mutation matrix (34/34 killed at the time of that soak; 41/41 on the current head). Measured on the alternating A/B, not
   across sessions: page boot **−9.3 %** (184.99 → 167.78 ms median, non-overlapping intervals), exam-open
   loader path **−0.42 %** (within noise, so the new decode step costs nothing resolvable), node module
   parse **0 %**. `PERF-01` is still **not** closed: every one of those numbers is desktop Chromium in a

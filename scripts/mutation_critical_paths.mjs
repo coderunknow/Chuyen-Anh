@@ -251,11 +251,23 @@ export function classifyKillerRun({ file, status, stdout = '', stderr = '' }) {
   return { verdict: 'inconclusive', reason: notOk.length ? 'load-failure' : 'no-test-results' };
 }
 
-export function runKillers(root, killers, runner = spawnSync) {
+export const KILLER_TIMEOUT_SECONDS = 600;
+
+// Runs one killer suite under GNU timeout, which signals the whole process group on expiry and
+// escalates to SIGKILL after `killAfter` seconds. spawnSync's own timeout signals only the direct
+// child: a worker that a mutant sends into an infinite loop survives it and keeps the stdout pipe
+// open, so spawnSync never returns. That hung CI on mutant M57 (exam-scoring killer) until the job
+// was cancelled at its limit. A timed-out run exits 124 with no test results, so it classifies as
+// inconclusive and never as a kill.
+export function runKillerProcess(cmd, args, options, seconds = KILLER_TIMEOUT_SECONDS, killAfter = 15) {
+  return spawnSync('timeout', [`--kill-after=${killAfter}`, String(seconds), cmd, ...args], options);
+}
+
+export function runKillers(root, killers, runner = runKillerProcess) {
   const failing = [];
   const loadFailures = [];
   for (const file of killers) {
-    const result = runner(process.execPath, ['--test', file], { cwd: root, encoding: 'utf8', timeout: 600000, env: { ...process.env, NODE_PATH: process.env.NODE_PATH || '' } });
+    const result = runner(process.execPath, ['--test', file], { cwd: root, encoding: 'utf8', timeout: (KILLER_TIMEOUT_SECONDS + 30) * 1000, env: { ...process.env, NODE_PATH: process.env.NODE_PATH || '' } });
     const verdict = classifyKillerRun({ file, status: result.status, stdout: result.stdout, stderr: result.stderr });
     if (verdict.verdict === 'killed') failing.push(file);
     else if (verdict.verdict === 'inconclusive') loadFailures.push(file);

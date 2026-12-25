@@ -176,7 +176,7 @@ the measured suites`):
 
 - Node readiness universe (81 files, `NODE_PATH` set): **1343 declared, 1338 pass, 5 skipped, 0 fail**.
 - Python `unittest discover`: **500 OK (skipped=9)**.
-- Mutation matrix `scripts/mutation_critical_paths.mjs`: **34/34 killed**.
+- Mutation matrix `scripts/mutation_critical_paths.mjs`: **41/41 killed** on the current head (34/34 when this section was first measured; M51–M57 added by PR #121 P2-08).
 - `evidence_manifest.py --check`: 0 failures, 0 unbound (13 entries); `evidence-prose-consistency` 10/10.
 - SEC-01 unchanged: **339 roots, 280 proved, 41 in `EXCEPTIONS`**; only register site 39's list moved
   (232 → 231), re-recorded with `scripts/sec01_interpolations.mjs --write`.
@@ -230,7 +230,7 @@ measured against the bound, and rejected as unshippable.
   `EXCEPTIONS` 44 / `EXCEPTION_SITES` 59 / `REVIEWED` 22.
 - `node scripts/sec01_interpolations.mjs --check`: exit 0, register unchanged (no shipped code moved).
 - Full node list: **1452 pass, 5 skipped, 0 fail of 1457 declared**; Python `unittest discover`
-  **585 OK**; archive tests **5/5 OK**; mutation **34/34**; `shard_browser_suite --check` OK (3253);
+  **585 OK**; archive tests **5/5 OK**; mutation **34/34 at the time of this run, 41/41 on the current head**; `shard_browser_suite --check` OK (3253);
   `evidence_manifest --check` 0 failures / 0 unbound; readiness `--check` `ok`.
 
 ## 6. PR #121 current review state (fetched 2026-12-24, head `1ee237e`)
