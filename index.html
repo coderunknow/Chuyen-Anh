@@ -5346,9 +5346,10 @@ export function wordsStudiedOnDay(progressMap, dayKey) {
 
 
 
-export function dailyGoalProgress(progressMap, goal, dayKey) {
+export function dailyGoalProgress(progressMap, goal, dayKey, index = null) {
   const safeGoal = sanitizeDailyGoal(goal);
-  const studied = wordsStudiedOnDay(progressMap, dayKey);
+  
+  const studied = index ? (index.get(dayKey)?.size ?? 0) : wordsStudiedOnDay(progressMap, dayKey);
   const active = safeGoal > 0;
   return {
     goal: safeGoal,
@@ -5459,11 +5460,36 @@ function mondayOf(timestamp) {
 
 
 
-function activityDayMap(progressMap, startTs, now) {
+
+
+
+export function buildDayIndex(progressMap) {
+  const index = new Map();
+  if (!progressMap || typeof progressMap !== 'object' || Array.isArray(progressMap)) return index;
+  for (const id in progressMap) {
+    if (!Object.hasOwn(progressMap, id)) continue;
+    const record = progressMap[id];
+    if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+    const last = record.lastReviewed;
+    if (typeof last !== 'number' || !Number.isFinite(last)) continue;
+    const key = localDateKey(last);
+    let bucket = index.get(key);
+    if (!bucket) { bucket = new Set(); index.set(key, bucket); }
+    bucket.add(id);
+  }
+  return index;
+}
+
+function activityDayMap(progressMap, startTs, now, index = null) {
   const map = new Map();
+  const startKey = localDateKey(startTs);
+  if (index) {
+    
+    for (const [key, bucket] of index) if (key >= startKey) map.set(key, bucket);
+    return map;
+  }
   if (!progressMap || typeof progressMap !== 'object' || Array.isArray(progressMap)) return map;
   const records = progressMap;
-  const startKey = localDateKey(startTs);
   for (const id in records) {
     if (!Object.hasOwn(records, id)) continue;
     const record = records[id];
@@ -5573,14 +5599,14 @@ export function activitySummary(counts) {
 
 
 
-export function activityHeatmap(progressMap, now = Date.now(), weeks = ACTIVITY_WEEKS_DEFAULT) {
+export function activityHeatmap(progressMap, now = Date.now(), weeks = ACTIVITY_WEEKS_DEFAULT, index = null) {
   const safeWeeks = Math.max(1, Math.floor(weeks));
   
   
   
   
   const start = mondayOf(now) - (safeWeeks - 1) * 7 * DAY_MS;
-  const dayMap = activityDayMap(progressMap, start, now);
+  const dayMap = activityDayMap(progressMap, start, now, index);
   const cells = [];
   let max = 0;
   let total = 0;
@@ -18393,10 +18419,31 @@ function push(list, entry) {
 
 
 
+
+
+
+export function nextSignalChange(anchor, thresholdMs, now) {
+  const elapsed = now - anchor;
+  if (elapsed < thresholdMs) return anchor + thresholdMs;
+  return anchor + (Math.floor(elapsed / SIGNAL_DAY_MS) + 1) * SIGNAL_DAY_MS;
+}
+
+
+
+
+
+
+
 export function evaluateStudySignals({ progress = null, poolIds = null, rowsById = null,
-  language = 'vi', now = Date.now(), limit = null } = {}) {
+  language = 'vi', now = Date.now(), limit = null, validity = null } = {}) {
+  if (validity && typeof validity === 'object') validity.validUntil = Infinity;
   if (!progress || typeof progress !== 'object' || Array.isArray(progress)) return [];
   const found = [];
+  const noteChange = instant => {
+    if (validity && typeof validity === 'object' && instant > now && instant < validity.validUntil) {
+      validity.validUntil = instant;
+    }
+  };
   
   
   const ids = poolIds ? poolIds : Object.keys(progress);
@@ -18439,6 +18486,14 @@ export function evaluateStudySignals({ progress = null, poolIds = null, rowsById
           ? `Missed ${wrongCount} times and not currently listed under "weak words" (state: ${record.state}).`
           : `Đã sai ${wrongCount} lần mà không nằm trong danh sách Từ yếu (trạng thái: ${record.state}).` });
       continue;
+    }
+    
+    
+    if (lastReviewed !== null && record.state === STATES.LEARNING) {
+      noteChange(nextSignalChange(lastReviewed, SIGNAL_RULES.dormantDays * SIGNAL_DAY_MS, now));
+    }
+    if (nextReview !== null) {
+      noteChange(nextSignalChange(nextReview, SIGNAL_RULES.overdueDays * SIGNAL_DAY_MS, now));
     }
     if (record.state === STATES.LEARNING && lastReviewed !== null
       && now - lastReviewed >= SIGNAL_RULES.dormantDays * SIGNAL_DAY_MS) {
@@ -18530,6 +18585,33 @@ export function visibleSignals(signals, dismissals = {}, limit = SIGNAL_LIMIT) {
   });
   const cap = limit === null || limit === undefined ? kept.length : Math.max(0, Number(limit) || 0);
   return kept.slice(0, cap);
+}
+
+
+
+
+
+
+
+
+export function createSignalsCache(compute) {
+  let memo = null;
+  return function cachedSignals(key) {
+    const m = memo;
+    if (m && m.progress === key.progress && m.generation === key.generation
+      && m.poolIds === key.poolIds && m.rowsById === key.rowsById && m.language === key.language
+      && m.dismissals === key.dismissals && key.now >= m.computedAt && key.now < m.validUntil) {
+      return m.rows;
+    }
+    const validity = {};
+    const rows = compute(key, validity);
+    memo = {
+      progress: key.progress, generation: key.generation, poolIds: key.poolIds, rowsById: key.rowsById,
+      language: key.language, dismissals: key.dismissals, computedAt: key.now,
+      validUntil: validity.validUntil ?? key.now, rows
+    };
+    return rows;
+  };
 }
 
  
@@ -19368,6 +19450,24 @@ export function createInsightsView({ state, data, format, actions }) {
   }
 
   
+  
+  function insightsChartBody(buckets, active) {
+    const totals = buckets.map(bucket => bucket[active.id]);
+    const peak = Math.max(1, ...totals);
+    const bars = buckets.map((bucket, index) => {
+      const value = totals[index];
+      const height = Math.round((value / peak) * 100);
+      return `<div class="chart-col"><div class="chart-bar" style="height:${height}%" title="${esc(`${weekRangeLabel(bucket.cells, index)}: ${value}`)}"></div><span class="chart-x">${esc(weekRangeLabel(bucket.cells, index))}</span></div>`;
+    }).join('');
+    const tableRows = buckets.map((bucket, index) => `<tr><th scope="row">${esc(weekRangeLabel(bucket.cells, index))}</th><td>${esc(String(totals[index]))}</td></tr>`).join('');
+    return `<div class="chart" role="img" aria-label="${esc(`${active.label}: ${totals.join(', ')}`)}">${bars}</div>
+        <table class="chart-table"><caption>${esc(active.label)} — ${translateUiText('theo tuần', state.language)}</caption>
+          <thead><tr><th scope="col">${translateUiText('Tuần', state.language)}</th><th scope="col">${esc(active.label)}</th></tr></thead>
+          <tbody>${tableRows}</tbody></table>
+        <p class="metric-hint">${translateUiText('Biểu đồ chỉ vẽ hai chuỗi ứng dụng thực sự ghi lại theo ngày: số từ đã luyện và số ngày có học. Không có chuỗi điểm theo tuần nên biểu đồ không vẽ một.', state.language)}</p>`;
+  }
+
+  
   function renderStats(container) {
     actions.recordTelemetry?.('stats-open', 'thong-ke', {});
     const stats = data.studyStats();
@@ -19377,8 +19477,6 @@ export function createInsightsView({ state, data, format, actions }) {
     const { heatmap } = activity();
     const buckets = weeklyBuckets(heatmap.weeks);
     const active = CHART_SERIES.find(item => item.id === series) || CHART_SERIES[0];
-    const totals = buckets.map(bucket => bucket[active.id]);
-    const peak = Math.max(1, ...totals);
     const back = `<button type="button" class="btn small" data-back="dashboard">${translateUiText('Quay lại Tổng quan', state.language)}</button>`;
 
     const figure = (value, label, hint) => `<div class="metric-card"><strong>${esc(value)}</strong><span class="metric-label">${esc(label)}</span><span class="metric-hint">${esc(hint)}</span></div>`;
@@ -19386,13 +19484,6 @@ export function createInsightsView({ state, data, format, actions }) {
     
     
     
-    const bars = buckets.map((bucket, index) => {
-      const value = totals[index];
-      const height = Math.round((value / peak) * 100);
-      return `<div class="chart-col"><div class="chart-bar" style="height:${height}%" title="${esc(`${weekRangeLabel(bucket.cells, index)}: ${value}`)}"></div><span class="chart-x">${esc(weekRangeLabel(bucket.cells, index))}</span></div>`;
-    }).join('');
-    const tableRows = buckets.map((bucket, index) => `<tr><th scope="row">${esc(weekRangeLabel(bucket.cells, index))}</th><td>${esc(String(totals[index]))}</td></tr>`).join('');
-
     container.innerHTML = `<div class="page-header"><div>${back}
       <h1>${translateUiText('Thống kê', state.language)}</h1>
       <p>${translateUiText('Những con số này ghi lại từ lịch sử học trên thiết bị này; không có con nào là dự đoán.', state.language)}</p>
@@ -19412,20 +19503,22 @@ export function createInsightsView({ state, data, format, actions }) {
           <select class="select" id="insights-series">${CHART_SERIES.map(item => `<option value="${item.id}" ${item.id === series ? 'selected' : ''}>${state.language === 'en' ? item.labelEn : item.label}</option>`).join('')}</select>
         </label>
       </div>
-      <div class="panel-body">
-        <div class="chart" role="img" aria-label="${esc(`${active.label}: ${totals.join(', ')}`)}">${bars}</div>
-        <table class="chart-table"><caption>${esc(active.label)} — ${translateUiText('theo tuần', state.language)}</caption>
-          <thead><tr><th scope="col">${translateUiText('Tuần', state.language)}</th><th scope="col">${esc(active.label)}</th></tr></thead>
-          <tbody>${tableRows}</tbody></table>
-        <p class="metric-hint">${translateUiText('Biểu đồ chỉ vẽ hai chuỗi ứng dụng thực sự ghi lại theo ngày: số từ đã luyện và số ngày có học. Không có chuỗi điểm theo tuần nên biểu đồ không vẽ một.', state.language)}</p>
-      </div>
+      <div class="panel-body" data-chart-body="1">${insightsChartBody(buckets, active)}</div>
     </section>`;
 
     container.querySelector('[data-back]')?.addEventListener('click', () => actions.backToDashboard?.());
     container.querySelector('#insights-series')?.addEventListener('change', event => {
       const next = CHART_SERIES.find(item => item.id === event.target.value);
       series = next ? next.id : 'words';
-      renderStats(container);
+      
+      actions.recordTelemetry?.('stats-open', 'thong-ke', {});
+      const body = container.querySelector('[data-chart-body="1"]');
+      if (!body) { renderStats(container); return; }
+      
+      
+      const { heatmap } = activity();
+      const active = CHART_SERIES.find(item => item.id === series) || CHART_SERIES[0];
+      body.innerHTML = insightsChartBody(weeklyBuckets(heatmap.weeks), active);
     });
   }
 
@@ -21344,6 +21437,30 @@ export function createSessionFlow({ state, derived, actions }) {
   };
 }
 
+
+
+
+
+export function createRedrawCaches() {
+  let dayIndexMemo = null;
+  
+  function dayIndex(progress, generation) {
+    const memo = dayIndexMemo;
+    if (memo && memo.progress === progress && memo.generation === generation) return memo.index;
+    const index = buildDayIndex(progress);
+    dayIndexMemo = { progress, generation, index };
+    return index;
+  }
+
+  
+  const signalsCache = createSignalsCache((key, validity) => visibleSignals(evaluateStudySignals({
+    progress: key.progress, poolIds: key.poolIds, rowsById: key.rowsById, language: key.language,
+    now: key.now, validity
+  }), key.dismissals));
+
+  return { dayIndex, signals: key => signalsCache(key) };
+}
+
 export async function createApp(root) {
   let loaded;
   try {
@@ -21515,6 +21632,8 @@ export async function createApp(root) {
   
   let progressGeneration = 0;
   function noteProgressChange() { progressGeneration += 1; }
+  
+  const redrawCaches = createRedrawCaches();
 
   function reloadLearnerStores() {
     learnerStores.reload();
@@ -21767,7 +21886,7 @@ export async function createApp(root) {
       
       
       
-      dailyGoalProgress: () => dailyGoalProgress(progress, studyConfig.dailyGoal, dateKey()),
+      dailyGoalProgress: () => dailyGoalProgress(progress, studyConfig.dailyGoal, dateKey(), redrawCaches.dayIndex(progress, progressGeneration)),
       dueForecast: () => dueForecast(progress, studyPoolIds()),
       
       
@@ -21775,7 +21894,7 @@ export async function createApp(root) {
       
       
       studyActivity: () => {
-        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT);
+        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT, redrawCaches.dayIndex(progress, progressGeneration));
         const cells = heatmap.weeks.flat().reverse(); 
         return { heatmap, summary: activitySummary(cells) };
       },
@@ -21783,9 +21902,10 @@ export async function createApp(root) {
       
       
       
-      studySignals: () => visibleSignals(evaluateStudySignals({
-        progress, poolIds: studyPoolIds(), rowsById: deckIndex, language, now: Date.now()
-      }), signalDismissals)
+      studySignals: () => redrawCaches.signals({
+        progress, generation: progressGeneration, poolIds: studyPoolIds(), rowsById: deckIndex,
+        language, dismissals: signalDismissals, now: Date.now()
+      })
     },
     format: { escapeHtml, formatCount, formatDate, stateLabel, sessionModeLabel, passiveGlossSegment },
     actions: {
@@ -21906,7 +22026,7 @@ export async function createApp(root) {
       lifetimeStats: stats,
       studyPoolIds,
       studyActivity: () => {
-        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT);
+        const heatmap = activityHeatmap(progress, Date.now(), ACTIVITY_WEEKS_DEFAULT, redrawCaches.dayIndex(progress, progressGeneration));
         const cells = heatmap.weeks.flat().reverse();
         return { heatmap, summary: activitySummary(cells) };
       }
