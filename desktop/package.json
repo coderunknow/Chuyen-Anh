@@ -1,0 +1,9 @@
+{
+  "name": "chuyen-anh-d0-prototype",
+  "private": true,
+  "version": "0.0.0-d0",
+  "description": "Non-distributable D0 Windows prototype (PR #121, P4-01). Not a release; not published.",
+  "scripts": {
+    "build:windows": "tauri build --bundles nsis"
+  }
+}

@@ -785,13 +785,15 @@ Goal: native installable packages that are safe to update.
   build. **Affected gate: none in CI today** — no workflow claims a TWA; build success would not
   be install/device acceptance in any case.
 - **D3 Windows packages (release-blocking).** Tauri 2: NSIS `-setup.exe` (objective). WiX `.msi` only if PL-06 supports it; portable build only if approved. Install, launch, and uninstall tests on the tested Windows version(s). SmartScreen behaviour disclosed if the release is unsigned (DP-02).
+
+  **D3 status (PR #121 completion): runner-only build route added, result pending.** `.github/workflows/d0-windows-prototype.yml` (dispatch-only, read-only permissions, pinned actions) builds the Tauri 2 prototype under `desktop/`, produces an unsigned NSIS installer, runs a silent install, launches it and checks that the bundled page loaded from the app origin, then uninstalls it. It publishes nothing: no tag, no GitHub Release, no Pages deploy, and the installer is a 7-day workflow artifact. It does not satisfy the release-blocking D3 criterion until the hosted run is green and the artifact is judged against the exit criteria; signing stays with DP-02.
 - **D4 Update mechanism (release-blocking).** Web: service-worker lifecycle. Android: wrapper update vs website update. Windows: signed update artifacts when signing is in place; until then, notify-only with a download link. In every case: notify, user downloads, install only after permission, SHA-256 verification, rollback path (answer 44; DP-15).
 - **D5 Other native platforms (optional).** macOS `.dmg` (notarised), Linux AppImage/`.deb`/`.rpm`, iOS. Each needs a prototype, an install test, an update path, and a signing decision before it is listed as shipped. macOS and iOS enrolment needs owner approval (DP-14a).
 - **D6 Android alternative (spike only).** Tauri 2 Android, evaluated only if the TWA route is blocked.
 
 Entry: Phase C clearance gate passed for packaged content; B3 complete (for D2); D1 format frozen (for D3).
 Exit criteria:
-- Android package installs and runs on the test device; core flows work offline (device acceptance needs DP-04 details).
+- Android package installs and runs on the test device; core flows work offline (device acceptance needs DP-04 details). **Owner waiver (PR #121 completion, DP-04): the device install and offline test are waived, not performed. The TWA build itself is still not produced.**
 - Windows `.exe` install, run, and uninstall on the tested Windows version(s); `.msi` only if PL-06 includes it.
 - Export and import round-trip works on each packaged platform; import validation rejects tampered or malformed bundles.
 - Update path verified: notify, user-initiated download, install only after permission, SHA-256 check, rollback on failure.
@@ -967,6 +969,7 @@ Release-blocking set (§7): A, B, C1–C6, D1–D4.
 - WCAG 2.2 AA verified on core flows across all three layers: automated scan; manual keyboard and accessibility testing (including contrast of 4.5:1 for normal text, 3:1 for large text, reflow, and target size); manual screen-reader testing. Automated scanning alone is not sufficient.
   - **Owner amendment (OWNER-2b, 2026-12-24):** the manual keyboard and screen-reader layers are a named v1.1.x deferral. v1.1.0 release notes must state that they were not performed. The automated layer is the only one verified. No WCAG conformance claim is made.
 - Performance budgets confirmed on reference devices, not Node RSS alone.
+  - **Owner waiver (PR #121 completion, DP-04):** device acceptance on the Redmi 13C (install, offline launch, budgets) is waived by the owner. No device result exists. The v1.1.0 release notes must state this gap (`docs/v1.1.0/RELEASE_NOTES_V1.1.0_DRAFT.md`). This is a recorded waiver, not a pass; the criterion stays unmet.
 - Clearance gate passed for every distributed artifact.
 - Optional items either pass their exit criteria and are included, or are recorded as moved to a named v1.1.x update.
 - **Owner amendments (2026-12-24):** F1–F5 and E1–E2 leagues are named v1.1.x deferrals; C2 and C3 are named v1.1.1 deferrals (plan §11.2). Each deferral is recorded here, in the matrix, and in the release criteria before the release-readiness gate is evaluated.

@@ -1,7 +1,7 @@
 {
   "generatedBy": "scripts/mutation_critical_paths.mjs",
-  "total": 34,
-  "killed": 34,
+  "total": 41,
+  "killed": 41,
   "survived": 0,
   "inconclusive": 0,
   "rows": [
@@ -489,6 +489,117 @@
       ],
       "killedBy": [
         "tests/session-review-exercise.test.mjs"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M51",
+      "area": "import-export",
+      "file": "index.html",
+      "attacks": "backup import size cap removed (an oversize file is parsed and validated without a bound)",
+      "killers": [
+        "tests/import-export-answer-key-invariants.test.mjs",
+        "tests/file-actions.test.mjs",
+        "tests/backup-preview.test.mjs",
+        "tests/learner-stores.test.mjs"
+      ],
+      "killedBy": [
+        "tests/import-export-answer-key-invariants.test.mjs"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M52",
+      "area": "import-export",
+      "file": "index.html",
+      "attacks": "backup version gate dropped (a file from another app or version is accepted)",
+      "killers": [
+        "tests/import-export-answer-key-invariants.test.mjs",
+        "tests/file-actions.test.mjs",
+        "tests/backup-preview.test.mjs",
+        "tests/learner-stores.test.mjs"
+      ],
+      "killedBy": [
+        "tests/import-export-answer-key-invariants.test.mjs",
+        "tests/backup-preview.test.mjs"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M53",
+      "area": "import-export",
+      "file": "index.html",
+      "attacks": "non-string favourite id accepted instead of refusing the whole file",
+      "killers": [
+        "tests/import-export-answer-key-invariants.test.mjs",
+        "tests/file-actions.test.mjs",
+        "tests/learner-stores.test.mjs"
+      ],
+      "killedBy": [
+        "tests/import-export-answer-key-invariants.test.mjs"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M54",
+      "area": "import-export",
+      "file": "index.html",
+      "attacks": "malformed history entry is kept as null instead of refusing the file",
+      "killers": [
+        "tests/import-export-answer-key-invariants.test.mjs",
+        "tests/file-actions.test.mjs",
+        "tests/learner-stores.test.mjs"
+      ],
+      "killedBy": [
+        "tests/import-export-answer-key-invariants.test.mjs"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M55",
+      "area": "import-export",
+      "file": "index.html",
+      "attacks": "imported history is no longer trimmed to HISTORY_LIMIT",
+      "killers": [
+        "tests/import-export-answer-key-invariants.test.mjs",
+        "tests/learner-stores.test.mjs",
+        "tests/backup-preview.test.mjs"
+      ],
+      "killedBy": [
+        "tests/import-export-answer-key-invariants.test.mjs"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M56",
+      "area": "answer-key",
+      "file": "index.html",
+      "attacks": "archive asset with a missing or malformed SHA-256 is accepted",
+      "killers": [
+        "tests/import-export-answer-key-invariants.test.mjs",
+        "tests/exam-archive-interning.test.mjs",
+        "tests/exam-filters.test.mjs",
+        "tests/static-app.test.js"
+      ],
+      "killedBy": [
+        "tests/import-export-answer-key-invariants.test.mjs"
+      ],
+      "status": "killed"
+    },
+    {
+      "id": "M57",
+      "area": "answer-key",
+      "file": "index.html",
+      "attacks": "paper key drops the content hash, so two different papers share one key",
+      "killers": [
+        "tests/import-export-answer-key-invariants.test.mjs",
+        "tests/exam-scoring.test.js",
+        "tests/exam-mock-persistence.test.mjs"
+      ],
+      "killedBy": [
+        "tests/import-export-answer-key-invariants.test.mjs",
+        "tests/exam-scoring.test.js",
+        "tests/exam-mock-persistence.test.mjs"
       ],
       "status": "killed"
     }

@@ -43,7 +43,7 @@ Use exact behavioral assertions (not loose bounds like `<=`) and ensure test col
 **Regression risk:** Low (tests only).
 **Rollback:** Revert test files; production behavior untouched.
 
-**Status (2026-12-24, PR #121 P2-08).** TD-01 is **PARTIAL**. On the current tree `node scripts/mutation_critical_paths.mjs` reports `mutants: 34, killed: 34, survived: 0, inconclusive: 0` (exit 0; run in the `checks` job on every CI run). The matrix covers six areas (scheduler 13, scoring 5, exam-archive 2, persistence 6, telemetry 7, review-exercise 1), not the seven named above. The import/export validation and answer-key integrity areas have no mutants of their own, so those two remain open and are not claimed as covered.
+**Status (2026-12-24, PR #121 P2-08).** TD-01 is **PARTIAL**. On the current tree `node scripts/mutation_critical_paths.mjs` reports `mutants: 41, killed: 41, survived: 0, inconclusive: 0` (exit 0; run in the `checks` job on every CI run; committed output `docs/phase-a/evidence/mutation-critical-paths-after.json`). The matrix covers eight areas (scheduler 13, scoring 5, exam-archive 2, persistence 6, telemetry 7, review-exercise 1, import-export 5, answer-key 2), not the seven named above as a whole. Import/export and answer-key integrity now have their own mutants (M51–M57, PR #121 P2-08): the backup size cap, the version gate, the favourite and history refusals, the history trim, the archive asset SHA-256 guard and the paper-key identity. Each is killed by `tests/import-export-answer-key-invariants.test.mjs`. TD-01 stays PARTIAL: the matrix is a targeted set, not a whole-program score, and the other remaining areas (persistence beyond M30–M35, data validation of exam history and correction candidates, and the answer-key verifier script `scripts/exams/verify_curated_keys.mjs`, which is not in the mutated copy) are not claimed as covered.
 
 ### TD-02 — No automated accessibility testing in the release gate
 
@@ -89,6 +89,15 @@ real version pins (`APP_VERSION = 'v1.0.0'`, `DEPLOY_HOLD = v1.0.0`) and the rea
 historical content was preserved, not rewritten, per the append-only convention.
 
 ---
+
+**Verification of §1 items (PR #121 P2-08, item by item).** Each item was checked against the code on `cb15043` and the status above; no item is closed by assertion.
+
+| Item | Result | Evidence |
+|---|---|---|
+| TD-01 test effectiveness | **PARTIAL** (targeted matrix, 41 mutants; import/export and answer-key areas added) | `scripts/mutation_critical_paths.mjs`; `docs/phase-a/evidence/mutation-critical-paths-after.json`; `tests/import-export-answer-key-invariants.test.mjs` |
+| TD-02 accessibility in the release gate | **CLOSED as an automated gate** | Blocking `accessibility` job in `.github/workflows/ci.yml` runs `tests/a11y-wcag22-gate.cjs` (axe-core, tags `wcag2a`/`wcag2aa`/`wcag21a`/`wcag21aa`/`wcag22aa`); no `continue-on-error` in the workflow; artifact `docs/phase-a/evidence/a11y-wcag22-chromium.json`. The manual keyboard and screen-reader layers are a named v1.1.x deferral (OWNER-2b). **No WCAG conformance is claimed.** |
+| TD-03 PR #90 divergent gate | **OPEN, unmodified** (owner decision DP-01, no action) | `gh pr view 90`: state OPEN, head `b6099976f27beed9b76fd04ab3d04fbc4d298cda`, base `main`, `mergeStateStatus` DIRTY. Not closed, merged or edited by this audit. |
+| TD-04 stale handoff | **CLOSED** | `HANDOFF_NEXT_AGENT.md` carries a SUPERSEDED banner dated 2026-12-03 and a TD-04 note that names the real `main`, the version pins and the branch topology. The historical body is preserved. |
 
 ## 2. High priority (Phase A/B)
 

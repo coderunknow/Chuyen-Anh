@@ -108,6 +108,8 @@ Entry types, each labelled:
 **Blocks:** only device-specific performance baseline and Android package acceptance. Web work, the TWA build, and the desktop work are not blocked.
 **Default:** acceptance on the Redmi 13C actually inspected, with the model, API level and RAM recorded in the test report rather than guessed.
 
+**OWNER WAIVER (PR #121 completion, owner answer to the device question):** device acceptance on the Redmi 13C is **waived** for v1.1.0. This covers P2-02 (device performance budgets), P2-06 and P4-02 (Android install and offline test on the device). The waiver is a recorded owner decision, not a measurement: **no device run exists, none is claimed, and the device gap must be named in the release notes** (`docs/v1.1.0/RELEASE_NOTES_V1.1.0_DRAFT.md`). Release readiness stays **NOT READY** (`docs/v1.1.0/RELEASE_READINESS_CONCLUSION.md`). The waiver does not supply the API level or RAM, which stay unknown and must not be assumed.
+
 ---
 
 ## DP-05 — Accounts and cloud sync: IN v1.1.0 SCOPE (optional, opt-in)
