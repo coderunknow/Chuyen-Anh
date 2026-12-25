@@ -4003,3 +4003,12 @@ Branch `arena/55bace8b-chuyen-anh` from `main` `51d49eb49fc7227382872abfe8868730
     `adb` is not installed here), the manual keyboard and screen-reader layers of B4 (so no WCAG 2.2 AA
     conformance), Phase A and Phase C exits, and device acceptance. `tests/evidence_manifest.py --check`
     needs the re-measure in flight to re-bind against this head.
+
+## 2026-12-25 — debt audit on `arena/27fc588f-chuyen-anh` (base `17658d0`)
+
+- Lint pass (ESLint 9, correctness rules) over `src`, `api`, `scripts` found a latent defect: `src/app/storage/learner-data.js` `version` getter read `fingerprint` without a local binding. Native ESM throws `ReferenceError`; the bundle hides it. Fixed with an import; fail-first test `tests/learner-data-version.test.mjs` added.
+- The module-graph validator treated `export {x} from` as an import, so it accepted the defect. Fixed the validator; added negative control `test_a_re_export_does_not_bind_the_name_locally`, which fails on the pre-fix tree.
+- Corrected the stale TD-06 record (manifest and service worker exist). Original kept, with a status note.
+- Readiness counts regenerated through `scripts/readiness_counts.py --write`. The Python row was failing only because `scripts/exams/requirements.txt` (PyMuPDF) was not installed in this sandbox; no counter code changed.
+- P3 candidates measured (`scripts/bench_p3_aggregates.mjs`, `docs/perf/P3_AGGREGATES_2026-12-25.json`). Dashboard calls each aggregate once; ledger row 28's "twice" is not reproduced. Rows 24, 26, 28 rejected on measured cost; 21 and 25 deferred. Details in `docs/v1.1.0/TECHNICAL_DEBT_AUDIT.md` §10.
+- Verification: Node 1626 declared / 1619 pass / 0 fail / 7 skipped; Python discover 589 OK (11 skipped); `readiness_counts.py --check` exit 0; `build_app.py --check` OK, bundle unchanged.
