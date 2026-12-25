@@ -80,47 +80,93 @@ jobs:
       - name: Install, launch, check the bundled page loaded, close, uninstall
         shell: pwsh
         run: |
+          # Every step writes a transcript that is uploaded even when a check fails, because the Actions
+          # step log is not readable from outside GitHub. The transcript is the diagnosis.
           $ErrorActionPreference = 'Stop'
-          $installer = (Resolve-Path $env:INSTALLER_PATH).Path
-          $port = 9223
-          Write-Output "installing silently: $installer"
-          Start-Process -FilePath $installer -ArgumentList '/S' -Wait
-          $app = Get-ChildItem -Path "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles" -Recurse -Filter 'chuyen-anh-d0.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $app) { throw 'the installed executable was not found' }
-          $installDir = $app.DirectoryName
-          Write-Output "installed at $installDir"
-
-          # WebView2 remote debugging exposes the page URL and title so the check can read them without a browser.
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port"
-          $proc = Start-Process -FilePath $app.FullName -PassThru
+          $transcript = Join-Path $env:RUNNER_TEMP 'd0-launch-transcript.txt'
+          Start-Transcript -Path $transcript -Force | Out-Null
+          $proc = $null
+          $installDir = $null
           try {
+            $installer = (Resolve-Path $env:INSTALLER_PATH).Path
+            $port = 9223
+            Write-Output "installing silently: $installer"
+            $inst = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
+            Write-Output "installer exit code: $($inst.ExitCode)"
+            Start-Sleep -Seconds 3
+            Write-Output "LOCALAPPDATA\Programs:"
+            Get-ChildItem -Path "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "  $($_.FullName)" }
+            Write-Output "ProgramFiles:"
+            Get-ChildItem -Path "$env:ProgramFiles" -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "  $($_.FullName)" }
+            # NSIS per-user installs can land in %LOCALAPPDATA%\<product> or %LOCALAPPDATA%\Programs\<product>,
+            # and a machine install in Program Files. Check one level below each root for the executable.
+            $roots = @("$env:LOCALAPPDATA", "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles")
+            $app = $roots | ForEach-Object { Get-ChildItem -Path $_ -Directory -ErrorAction SilentlyContinue } |
+              ForEach-Object { Join-Path $_.FullName 'chuyen-anh-d0.exe' } |
+              Where-Object { Test-Path $_ } | Select-Object -First 1 | ForEach-Object { Get-Item $_ }
+            if (-not $app) { throw 'the installed executable chuyen-anh-d0.exe was not found under LOCALAPPDATA\Programs or ProgramFiles' }
+            $installDir = $app.DirectoryName
+            Write-Output "installed at $installDir"
+
+            # WebView2 remote debugging exposes the page URL and title, so the check reads them without a browser.
+            $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$port"
+            $proc = Start-Process -FilePath $app.FullName -PassThru
+            Write-Output "launched pid $($proc.Id)"
             $page = $null
+            $lastError = ''
             for ($i = 0; $i -lt 60 -and -not $page; $i++) {
               Start-Sleep -Seconds 2
               if ($proc.HasExited) { throw "the app exited early with code $($proc.ExitCode)" }
               try {
                 $pages = Invoke-RestMethod -Uri "http://127.0.0.1:$port/json" -TimeoutSec 3
-                $page = $pages | Where-Object { $_.type -eq 'page' -and ($_.url -like 'tauri://*' -or $_.url -like 'http://tauri.localhost*' -or $_.url -like 'https://tauri.localhost*') } | Select-Object -First 1
-              } catch { }
+                $page = $pages | Where-Object { $_.type -eq 'page' -and ($_.url -like 'tauri://*' -or $_.url -like '*tauri.localhost*') } | Select-Object -First 1
+                if (-not $page -and ($i % 5 -eq 0)) { Write-Output ("targets seen: " + (($pages | ForEach-Object { "$($_.type) $($_.url)" }) -join ' | ')) }
+              } catch { $lastError = $_.Exception.Message }
             }
-            if (-not $page) { throw 'no page served from the app origin appeared within 120 seconds' }
+            if (-not $page) {
+              Write-Output "last DevTools error: $lastError"
+              throw 'no page served from the app origin appeared within 120 seconds'
+            }
             Write-Output "page url: $($page.url)"
             Write-Output "page title: $($page.title)"
             if ($page.title -notlike '*Chuyên Anh*') { throw "unexpected page title: $($page.title)" }
             if ($proc.HasExited) { throw 'the app exited after the page loaded' }
             Write-Output 'launch check: PASS (bundled page loaded from the app origin; process alive)'
+          } catch {
+            Write-Output "FAILURE: $($_.Exception.Message)"
+            Write-Output $_.ScriptStackTrace
+            $script:failed = $true
           } finally {
-            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
             Start-Sleep -Seconds 2
           }
 
-          $uninstaller = Join-Path $installDir 'uninstall.exe'
-          if (-not (Test-Path $uninstaller)) { throw 'uninstall.exe was not found' }
-          Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait
-          Start-Sleep -Seconds 3
-          if (Test-Path $installDir) { throw "the install directory still exists after uninstall: $installDir" }
-          Write-Output 'uninstall check: PASS'
+          if (-not $script:failed) {
+            $uninstaller = Join-Path $installDir 'uninstall.exe'
+            if (-not (Test-Path $uninstaller)) { Write-Output 'uninstall.exe was not found' ; $script:failed = $true }
+            else {
+              $un = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+              Write-Output "uninstaller exit code: $($un.ExitCode)"
+              Start-Sleep -Seconds 3
+              if (Test-Path $installDir) { Write-Output "install directory still exists after uninstall: $installDir"; $script:failed = $true }
+              else { Write-Output 'uninstall check: PASS' }
+            }
+          }
+          Stop-Transcript | Out-Null
+          if ($script:failed) {
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value 'D0 prototype: a check FAILED. See the d0-launch-diagnostics artifact.'
+            exit 1
+          }
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value 'D0 prototype: install, launch and uninstall checks PASS. Unsigned, non-distributable.'
+
+      - name: Upload the launch transcript (always, for diagnosis)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: d0-launch-diagnostics
+          path: ${{ runner.temp }}/d0-launch-transcript.txt
+          retention-days: 7
+          if-no-files-found: warn
 
       - name: Upload the unsigned prototype installer (7-day workflow artifact, not a release)
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
