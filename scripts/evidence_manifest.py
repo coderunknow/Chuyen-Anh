@@ -94,6 +94,16 @@ ARTIFACTS = [
     # page and both tree paths and the data file are recorded inside the artifact.
     {"path": "docs/perf/PERF_AB_REDRAW_PATH_2026-12-12.json", "generator": "scripts/perf_ab_redraw_path.mjs",
      "inputs": ["scripts/perf_ab_redraw_path.mjs", "data/vocabulary.json"], "bound": True},
+    # The P3 deferred-item A/B (rows 21/24/25/26/28): the committed evidence behind those
+    # dispositions. It reads the exam payload from the shipped page (index.html, bound above)
+    # and imports the domain modules it times directly, so those files are declared inputs.
+    {"path": "docs/perf/P3_AB_2026-12-26.json", "generator": "scripts/perf_p3_ab.mjs",
+     "inputs": ["scripts/perf_p3_ab.mjs", "scripts/ab-stats.mjs",
+                "src/app/domain/timer-and-progress.js", "src/app/domain/study-goal.js",
+                "src/app/app/redraw-caches.js", "src/app/exam/mock-screen.js",
+                "src/app/exam/mock-composition.js", "src/app/exam/profiles.js",
+                "src/app/exam/archive.js", "src/app/exam/answer-keys.js",
+                "src/app/exam/rubric-grading.js"], "bound": True},
 ]
 
 

@@ -271,6 +271,11 @@ jobs:
           # regenerated here because evidence_manifest.py binds it, and an artifact that the manifest binds
           # but no workflow regenerates goes stale silently the first time src/app/domain/search.js changes.
           record node scripts/bench_search_recall.mjs --reps 9 --json docs/perf/SEARCH_RECALL_AB_2026-12-16.json
+          # The P3 deferred-item A/B (rows 21/24/25/26/28): two fresh-process runs of paired
+          # samples against the shipped page's payload and the domain modules it imports.
+          # Defaults are the committed protocol (31 pairs/item, 2 runs); the harness pins its
+          # own timezone, so no TZ setup is needed here.
+          record node scripts/perf_p3_ab.mjs --out docs/perf/P3_AB_2026-12-26.json
 
       - name: Prove the re-bound manifest is green
         if: steps.needed.outputs.needed == 'true'
@@ -329,6 +334,7 @@ jobs:
                  docs/perf/PERF_AB_RENDER_LATENCY_2026-12-11.json \
                  docs/perf/PERF_AB_REDRAW_PATH_2026-12-12.json \
                  docs/perf/SEARCH_RECALL_AB_2026-12-16.json \
+                 docs/perf/P3_AB_2026-12-26.json \
                  docs/phase-a/evidence/a11y-wcag22-chromium.json \
                  docs/phase-a/evidence/mutation-critical-paths-after.json \
                  docs/evidence/MANIFEST.json

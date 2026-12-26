@@ -600,6 +600,19 @@ function spawnRun(samples, runIndex) {
   return { run: runIndex, ...record };
 }
 
+const COMMON_METHOD = 'Paired samples with alternating order; parity verified on every pair; effects summarized from paired deltas via scripts/ab-stats.mjs; raw samples and deltas retained for independent recalculation; each run executed in a fresh child process (--worker; pid recorded per run). Phase timings are descriptive-only (no confidence intervals); retained memory is not measured by this harness.';
+
+/**
+ * The repeatability sentence must match what the report actually carries:
+ * with fewer than two runs there is no cross-run record (repeatability is
+ * null), so the method must say so rather than claim a record that is absent.
+ */
+export function repeatabilityMethodNote(runCount) {
+  return runCount >= 2
+    ? 'Repeatability: the repeatability record compares the independent runs (per-item median spreads and the maximum absolute cross-run median delta).'
+    : 'Repeatability: unavailable — this report contains a single run, so no cross-run repeatability record is present (repeatability is null); run with --runs >= 2 to obtain one.';
+}
+
 function buildReport(samples, runs) {
   const runRecords = [];
   for (let r = 1; r <= runs; r += 1) {
@@ -620,7 +633,7 @@ function buildReport(samples, runs) {
       dayKeyRule: 'local calendar date of (NOW - 1 day) under the forced timezone',
       nowIso: new Date(NOW).toISOString(),
     },
-    method: 'Paired samples with alternating order; parity verified on every pair; effects summarized from paired deltas via scripts/ab-stats.mjs; raw samples and deltas retained for independent recalculation; each of the --runs runs executed in a fresh child process (--worker; pid recorded per run) with a cross-run repeatability record derived from those independent runs. Phase timings are descriptive-only (no confidence intervals); retained memory is not measured by this harness.',
+    method: `${COMMON_METHOD} ${repeatabilityMethodNote(runRecords.length)}`,
     runs: runRecords,
     repeatability: computeRepeatability(runRecords),
     notMeasuredInNode: [

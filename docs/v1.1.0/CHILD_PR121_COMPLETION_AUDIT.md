@@ -45,24 +45,28 @@ Fresh paired A/B (`scripts/perf_p3_ab.mjs`, artifact
 **fresh child process** — pids recorded per run in the artifact, so no JIT/heap
 state carries between runs — alternating order, parity verified on every pair,
 effects from paired deltas with raw samples retained and independently
-recalculated — 0 mismatches). Cross-run repeatability is recorded in the artifact
-itself: max median movement 1.23 ms across all arms/items; paired-median spreads
-≤0.60 ms. (The §8 artifact's 1.85 ms figure came from same-process batches and is
+recalculated — 0 mismatches; the report is registered in
+`docs/evidence/MANIFEST.json`, bound to its generator, declared inputs and the
+shipped build). Cross-run repeatability is recorded in the artifact
+itself: max median movement 0.42 ms across all arms/items; paired-median spreads
+≤0.23 ms. (The §8 artifact's 1.85 ms figure came from same-process batches and is
 superseded.) Phase timings are descriptive-only (no confidence intervals at small
 n), and no heap/retained-memory figure is published by this harness. See ledger
-§8/§9 for the thread-by-thread record. In short — **KEEP** 24 (signals cache:
-walk 2.11 ms paired → hit ≈0, 31/31, with generation/expiry/dismissal
-invalidation verified through the shipped cache), 28 (shared day index: −3.23 ms
-per read-pair warm; index-build median 2.00 ms over 31 samples; end-to-end
-including the build is faster from **1 read per generation**, break-even 1);
-**REJECT** caching 26 (XP walk 0.78 ms median at 3,485 records is the upper bound
+§8/§9/§10 for the thread-by-thread record. In short — **KEEP** 24 (signals cache:
+fresh walk paired −1.94 ms (−2.17 run 2) → hit ≈0, 31/31, with
+generation/expiry/dismissal invalidation verified through the shipped cache),
+28 (shared day index: −3.16 ms per read-pair warm (−3.14 run 2); index-build
+median 1.94 ms (1.99 run 2) over 31 samples; end-to-end including the build is
+faster from **1 read per generation**, break-even 1);
+**REJECT** caching 26 (XP walk 0.77 ms median at 3,485 records is the upper bound
 of any saving — this Node measurement does not justify cache/invalidation
 complexity, and browser/device benefit remains unverified under DP-04);
 **ACCEPTED LIMIT/DEFER** 21 (on the real 106-paper archive, phase boundaries
-explicit: payload load ≈0.29 s, question/key parsing ≈1.69 s, combined ≈1.94 s,
-pool build ≈0.6 ms, retained compose vs rebuild-per-composition paired penalty
-+1.31 ms in run 1 (+0.79 ms run 2; B faster 6/31, 9/31), full reparse lifecycle
-≈1.89 s — first-entry cost is parse-dominated, unchanged, and needs an owner
+explicit: payload load ≈0.27 s (0.29 s run 2), question/key parsing ≈1.47 s
+(1.61 s), combined ≈1.76 s (1.85 s), pool build ≈0.6 ms, retained compose vs
+rebuild-per-composition paired penalty +0.78 ms in run 1 (+0.71 ms run 2; B
+faster 7/31 in both runs), full reparse lifecycle ≈2.00 s (1.93 s run 2) —
+first-entry cost is parse-dominated, unchanged, and needs an owner
 design decision to reduce; no phase here is a browser cold-entry estimate).
 Row 25: the 2026-12-25 browser timings are
 **downgraded to historical/manual evidence** (harness not committed, not
@@ -85,7 +89,8 @@ the offline Node counts.
 |---|---|---|
 | `0410140…` (PR base = #121 head, before child commits; no `perf-p3-ab` suite existed) | 1,637 / 1,630 / 7 / 0 | Direct local run, 2026-12-26 (ledger §7) |
 | `9ff9ac1…` (child head after `51cfa0e` added the 8-test harness suite) | Readiness-env 1,645 / 1,640 / 5 / 0; direct local 1,645 / 1,638 / 7 / 0 | Hosted CI run `51908570502` on this SHA: 17/17 jobs (incl. browser shards + accessibility, hosted-only) |
-| This remediation round's final tree (10 harness tests) | Readiness-env 1,647 / 1,642 / 5 / 0; direct local 1,647 / 1,640 / 7 / 0 | Python `unittest discover`: 589 tests OK (the readiness counter's Python row collects 594 declared/pass — a different collection, not a discrepancy to reconcile by hand). Hosted CI on the exact final head: run recorded in the PR #122 description |
+| `4ec489d…` (child head after the second remediation round; 10 harness tests) | Readiness-env 1,647 / 1,642 / 5 / 0; direct local 1,647 / 1,640 / 7 / 0 | Hosted CI run `51928263134` on this SHA: 17/17 jobs (incl. browser shards + accessibility, hosted-only) |
+| This round's final tree (11 harness tests; P3 report registered in the evidence manifest) | Readiness-env 1,648 / 1,643 / 5 / 0; direct local 1,648 / 1,641 / 7 / 0 | Python `unittest discover`: 589 tests OK (the readiness counter's Python row collects 594 declared/pass — a different collection, not a discrepancy to reconcile by hand). Hosted CI on the exact final head: run recorded in the PR #122 description |
 
 Also performed on the final tree: `build_app.py --check`;
 `check_app_modules.mjs` (72 modules); `validate_module_graph.py`;

@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
 const script = path.join(root, 'scripts', 'perf_p3_ab.mjs');
-const { parseArgs, runPaired, computeRepeatability, descriptiveStats } = await import(pathToFileURL(script).href);
+const { parseArgs, runPaired, computeRepeatability, descriptiveStats, repeatabilityMethodNote } = await import(pathToFileURL(script).href);
 
 const medianOf = values => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -132,6 +132,13 @@ test('computeRepeatability derives its bound from the run records it is given', 
   assert.ok(Math.abs(repeatability.comparisons[0].maxAbsDeltaAMs - 0.4) < 1e-9);
   assert.ok(Math.abs(repeatability.maxAbsMedianDeltaMs - 0.4) < 1e-9);
   assert.equal(computeRepeatability([run(10, 20, -5)]), null, 'one run has no repeatability record');
+  // The method string must agree with that contract: a one-run report must
+  // not claim a cross-run record that is absent, and a multi-run report must
+  // describe the record it carries.
+  assert.match(repeatabilityMethodNote(1), /unavailable/, 'single-run method states repeatability is unavailable');
+  assert.match(repeatabilityMethodNote(1), /repeatability is null/);
+  assert.match(repeatabilityMethodNote(2), /compares the independent runs/, 'multi-run method describes the record');
+  assert.doesNotMatch(repeatabilityMethodNote(1), /compares the independent runs/);
 });
 
 // --- End-to-end CLI ----------------------------------------------------------------
@@ -237,6 +244,19 @@ test('each claimed run executes in a fresh child process (distinct pids, repeata
   assert.ok(report.repeatability, 'repeatability is derived from the independent runs');
   assert.equal(report.repeatability.runs, 2);
   assert.ok(report.repeatability.comparisons.length >= 8, 'repeatability covers the paired items');
+  assert.match(report.method, /compares the independent runs/, 'method describes the record the report carries');
+});
+
+test('a single-run report says repeatability is unavailable instead of claiming a record', { timeout: 240000 }, () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'p3ab-one-'));
+  const out = path.join(dir, 'out.json');
+  const child = runCli(['--samples', '1', '--runs', '1', '--out', out]);
+  assert.equal(child.status, 0, child.stderr);
+  const report = JSON.parse(readFileSync(out, 'utf8'));
+  assert.equal(report.runs.length, 1);
+  assert.equal(report.repeatability, null, 'one run has no cross-run record');
+  assert.match(report.method, /Repeatability: unavailable/, 'method matches the absent record');
+  assert.doesNotMatch(report.method, /compares the independent runs/);
 });
 
 test('the CLI exits non-zero when the artifact cannot be written', { timeout: 240000 }, () => {

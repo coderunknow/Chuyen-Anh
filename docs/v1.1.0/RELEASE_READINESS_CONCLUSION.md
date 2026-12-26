@@ -50,15 +50,17 @@ head) and predates that suite; an earlier wording of this addendum implied
 otherwise and is corrected here and in ledger §9. On `9ff9ac1`: Node 1,645
 declared / 0 failures (readiness-environment 1,640 pass / 5 skipped), Python
 `unittest discover` 589 OK, readiness counts and evidence manifest pass in the
-CI-parity environment, hosted CI run `51908570502` 17/17. This remediation round
-re-ran the suites on its own final tree (Node 1,647 declared / 0 failures,
-readiness-environment 1,642 pass / 5 skipped; authoritative generated counts in
-`audit/v100/FINAL_READINESS_CHECKLIST.md`); the exact final head SHA and its
-hosted CI run are recorded in the PR #122 description, since a committed document
-cannot contain its own commit's SHA. The child PR recorded fresh paired A/B
-dispositions for the five P3 threads and remediated the review threads raised
-against that evidence (ledger §8, superseded in part by §9; §8 supersedes §7's
-figures where they differ). None of the §10.3 blockers moved: no device evidence exists
+CI-parity environment, hosted CI run `51908570502` 17/17. The following round
+re-ran the suites on its own final tree `4ec489d` (Node 1,647 declared / 0
+failures, readiness-environment 1,642 pass / 5 skipped; hosted CI run
+`51928263134` 17/17). This round re-ran them again on its final tree (Node
+1,648 declared / 0 failures, readiness-environment 1,643 pass / 5 skipped;
+authoritative generated counts in `audit/v100/FINAL_READINESS_CHECKLIST.md`);
+the exact final head SHA and its hosted CI run are recorded in the PR #122
+description, since a committed document cannot contain its own commit's SHA.
+The child PR recorded fresh paired A/B dispositions for the five P3 threads and
+remediated the review threads raised against that evidence (ledger §8,
+superseded in part by §9 and §10; §8 supersedes §7's figures where they differ). None of the §10.3 blockers moved: no device evidence exists
 (DP-04 waiver stands, is not a pass), the D2 build is still not produced, D3 still
 awaits owner acceptance/signing (DP-02), D4 is still partial, and no clearance
 record exists for any distributed artifact. Browser suites were not run in the
