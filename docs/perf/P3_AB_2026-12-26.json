@@ -1,0 +1,98 @@
+{
+  "schema": "p3-ab-v1",
+  "generatedAt": "2026-12-26T04:28:16.504Z",
+  "environment": {
+    "node": "v22.22.3",
+    "platform": "linux",
+    "arch": "x64",
+    "cpus": 2
+  },
+  "fixture": {
+    "progressRecords": 3485,
+    "deckEntries": 8852,
+    "mockPapers": 40,
+    "mockQuestionsPerPaper": 30
+  },
+  "method": "paired samples, alternating order, median/p95; parity asserted per item",
+  "results": [
+    {
+      "item": "26-xp-aggregation",
+      "samples": 31,
+      "a": {
+        "medianMs": 0.7928190000000086,
+        "p95Ms": 1.3066989999999947,
+        "minMs": 0.6903960000000069
+      },
+      "b": {
+        "medianMs": 0.00070999999999799,
+        "p95Ms": 0.005290000000002237,
+        "minMs": 0.00018599999999935335
+      },
+      "medianDeltaMs": -0.7921090000000106,
+      "medianDeltaPct": -99.91044614218403,
+      "bFasterPairs": 31,
+      "parity": "equal"
+    },
+    {
+      "item": "24-signals-memoization",
+      "samples": 31,
+      "a": {
+        "medianMs": 1.9824309999999912,
+        "p95Ms": 2.745264999999989,
+        "minMs": 1.8133009999999956
+      },
+      "b": {
+        "medianMs": 0.0017809999999940374,
+        "p95Ms": 0.0186480000000131,
+        "minMs": 0.00045800000000895125
+      },
+      "medianDeltaMs": -1.9806499999999971,
+      "medianDeltaPct": -99.91016080761479,
+      "bFasterPairs": 31,
+      "parity": "equal"
+    },
+    {
+      "item": "28-dashboard-activity",
+      "samples": 31,
+      "a": {
+        "medianMs": 3.145907999999963,
+        "p95Ms": 3.619954000000007,
+        "minMs": 3.037180000000035
+      },
+      "b": {
+        "medianMs": 0.0772450000000049,
+        "p95Ms": 0.11334300000004305,
+        "minMs": 0.05527999999998201
+      },
+      "medianDeltaMs": -3.068662999999958,
+      "medianDeltaPct": -97.54458808077014,
+      "bFasterPairs": 31,
+      "parity": "equal",
+      "dayIndexBuildMsSample": 3.0147210000000086
+    },
+    {
+      "item": "21-mock-pool-retention",
+      "samples": 31,
+      "a": {
+        "medianMs": 0.31989599999997154,
+        "p95Ms": 0.7101859999999647,
+        "minMs": 0.2805169999999748
+      },
+      "b": {
+        "medianMs": 0.4510500000000093,
+        "p95Ms": 0.8309610000000021,
+        "minMs": 0.35380499999996573
+      },
+      "medianDeltaMs": 0.13115400000003774,
+      "medianDeltaPct": 40.9989496586545,
+      "bFasterPairs": 5,
+      "parity": "equal"
+    }
+  ],
+  "notMeasuredInNode": [
+    {
+      "item": "25-insights-partial-redraw",
+      "reason": "DOM-bound partial update; see the browser paired A/B in REVIEW_FINDINGS_LEDGER.md (2026-12-25)."
+    }
+  ]
+}
