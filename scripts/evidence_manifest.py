@@ -94,6 +94,22 @@ ARTIFACTS = [
     # page and both tree paths and the data file are recorded inside the artifact.
     {"path": "docs/perf/PERF_AB_REDRAW_PATH_2026-12-12.json", "generator": "scripts/perf_ab_redraw_path.mjs",
      "inputs": ["scripts/perf_ab_redraw_path.mjs", "data/vocabulary.json"], "bound": True},
+    # The P3 deferred-item A/B (rows 21/24/25/26/28): the committed evidence behind those
+    # dispositions. It reads the exam payload from the shipped page (index.html, bound above).
+    # Inputs are the generator's FULL imported closure (direct and transitive), recomputed
+    # from the import graph: an incomplete declaration would let a timed module change
+    # without moving this entry's inputs hash.
+    {"path": "docs/perf/P3_AB_2026-12-26.json", "generator": "scripts/perf_p3_ab.mjs",
+     "inputs": ["scripts/perf_p3_ab.mjs", "scripts/ab-stats.mjs",
+                "src/app/app/redraw-caches.js", "src/app/core/constants.js",
+                "src/app/core/sha256.js", "src/app/core/state-and-storage.js",
+                "src/app/domain/study-activity.js", "src/app/domain/study-config.js",
+                "src/app/domain/study-goal.js", "src/app/domain/study-signals.js",
+                "src/app/domain/timer-and-progress.js", "src/app/exam/answer-keys.js",
+                "src/app/exam/archive.js", "src/app/exam/exam-clock.js",
+                "src/app/exam/exam-text.js", "src/app/exam/mock-composition.js",
+                "src/app/exam/mock-screen.js", "src/app/exam/profiles.js",
+                "src/app/exam/rubric-grading.js"], "bound": True},
 ]
 
 

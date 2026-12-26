@@ -166,7 +166,7 @@
         "tests",
         "api"
       ],
-      "inputsSha256": "2d4313fe580b58ffebe27d5f90bbc10c8b910093482e0e0f11845a7522705ba3",
+      "inputsSha256": "4eec68dd615b30cd1aa8fe2674c1760345e4f3d2d32992567aa0a8bfe38ba787",
       "buildSha256": "8cc822858730deb6098abbc4ff45c2c7071f9a47f4fe86816d375589fba470e1",
       "buildBytes": 14212694
     },
@@ -181,6 +181,37 @@
         "data/vocabulary.json"
       ],
       "inputsSha256": "8421942da824bab8cbac73c4aeea525b6d0727a4ecacb3784ce413ace5e8273e",
+      "buildSha256": "8cc822858730deb6098abbc4ff45c2c7071f9a47f4fe86816d375589fba470e1",
+      "buildBytes": 14212694
+    },
+    {
+      "path": "docs/perf/P3_AB_2026-12-26.json",
+      "sha256": "be5db3e3c9a099eea14e5ad4b9d2459fe7aea10cf2397bbb65e3c5f1cf47b4b4",
+      "bytes": 95521,
+      "generator": "scripts/perf_p3_ab.mjs",
+      "generatorSha256": "6c1b8ad60e1f964c898edf03cbb9f24954f3a944159283db22f90812ff6b870c",
+      "inputs": [
+        "scripts/perf_p3_ab.mjs",
+        "scripts/ab-stats.mjs",
+        "src/app/app/redraw-caches.js",
+        "src/app/core/constants.js",
+        "src/app/core/sha256.js",
+        "src/app/core/state-and-storage.js",
+        "src/app/domain/study-activity.js",
+        "src/app/domain/study-config.js",
+        "src/app/domain/study-goal.js",
+        "src/app/domain/study-signals.js",
+        "src/app/domain/timer-and-progress.js",
+        "src/app/exam/answer-keys.js",
+        "src/app/exam/archive.js",
+        "src/app/exam/exam-clock.js",
+        "src/app/exam/exam-text.js",
+        "src/app/exam/mock-composition.js",
+        "src/app/exam/mock-screen.js",
+        "src/app/exam/profiles.js",
+        "src/app/exam/rubric-grading.js"
+      ],
+      "inputsSha256": "f22d764021ec52e17a9b85c29fbd69599b82fe4f8abe3054cf8ae8e5d6c643d7",
       "buildSha256": "8cc822858730deb6098abbc4ff45c2c7071f9a47f4fe86816d375589fba470e1",
       "buildBytes": 14212694
     }

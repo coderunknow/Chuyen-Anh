@@ -38,3 +38,36 @@ Evidence is as of head `70f9355` on `arena/27fc588f-chuyen-anh` (hosted CI run `
 3. D4 packaged update path with SHA-256 verification and documented rollback.
 4. Clearance records for every distributed artifact.
 5. The owner's authorisation for any tag, release or deployment.
+
+## Addendum (2026-12-26, stacked child revalidation)
+
+The verdict above is unchanged: **NOT READY**. Provenance, corrected: the
+1,645-test Node result was measured on child head
+`9ff9ac135a8e11e177c37ea0d514734e30e9aa88` — the tree containing
+`tests/perf-p3-ab.test.mjs` (introduced by `51cfa0e`) — **not** on
+`0410140244b327b0262907375b3dec260eaa1a5f`, which is this PR's base (and #121's
+head) and predates that suite; an earlier wording of this addendum implied
+otherwise and is corrected here and in ledger §9. On `9ff9ac1`: Node 1,645
+declared / 0 failures (readiness-environment 1,640 pass / 5 skipped), Python
+`unittest discover` 589 OK, readiness counts and evidence manifest pass in the
+CI-parity environment, hosted CI run `51908570502` 17/17. The following round
+re-ran the suites on its own final tree `4ec489d` (Node 1,647 declared / 0
+failures, readiness-environment 1,642 pass / 5 skipped; hosted CI run
+`51928263134` 17/17). The following round re-ran them on its final tree
+`a8a6d57…` (Node 1,648 declared / 0 failures, readiness-environment 1,643
+pass / 5 skipped; hosted CI run `51939465648` 17/17 on attempt 2). This
+round re-ran them again (Node 1,648 declared / 0 failures,
+readiness-environment 1,643 pass / 5 skipped; authoritative generated counts
+in `audit/v100/FINAL_READINESS_CHECKLIST.md`);
+the exact final head SHA and its hosted CI run are recorded in the PR #122
+description, since a committed document cannot contain its own commit's SHA.
+The child PR recorded fresh paired A/B dispositions for the five P3 threads and
+remediated the review threads raised against that evidence (ledger §8,
+superseded in part by §9, §10 and §11; §8 supersedes §7's figures where they differ). None of the §10.3 blockers moved: no device evidence exists
+(DP-04 waiver stands, is not a pass), the D2 build is still not produced, D3 still
+awaits owner acceptance/signing (DP-02), D4 is still partial, and no clearance
+record exists for any distributed artifact. Browser suites were not run in the
+sandbox; hosted CI on the child head is the gate. No tag, GitHub Release,
+deployment, merge or cloud write has been made. See
+`docs/v1.1.0/CHILD_PR121_COMPLETION_AUDIT.md` for the separate child / parent /
+release verdicts.
