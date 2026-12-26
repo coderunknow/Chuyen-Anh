@@ -45,27 +45,29 @@ Fresh paired A/B (`scripts/perf_p3_ab.mjs`, artifact
 **fresh child process** — pids recorded per run in the artifact, so no JIT/heap
 state carries between runs — alternating order, parity verified on every pair,
 effects from paired deltas with raw samples retained and independently
-recalculated — 0 mismatches; the report is registered in
-`docs/evidence/MANIFEST.json`, bound to its generator, declared inputs and the
-shipped build). Cross-run repeatability is recorded in the artifact
-itself: max median movement 0.42 ms across all arms/items; paired-median spreads
-≤0.23 ms. (The §8 artifact's 1.85 ms figure came from same-process batches and is
-superseded.) Phase timings are descriptive-only (no confidence intervals at small
-n), and no heap/retained-memory figure is published by this harness. See ledger
-§8/§9/§10 for the thread-by-thread record. In short — **KEEP** 24 (signals cache:
-fresh walk paired −1.94 ms (−2.17 run 2) → hit ≈0, 31/31, with
+recalculated by the committed `scripts/recalc_p3_ab.py` — 229 checks,
+0 mismatches; the report is registered in `docs/evidence/MANIFEST.json`, bound
+to its generator, its full imported-input closure and the shipped build).
+Cross-run repeatability is recorded in the artifact itself: max median movement
+1.26 ms across all arms/items; paired-median spreads ≤1.18 ms. (The §8
+artifact's 1.85 ms figure came from same-process batches and is superseded.)
+Phase timings are descriptive-only (no confidence intervals at small n), and no
+heap/retained-memory figure is published by this harness. See ledger
+§8/§9/§10/§11 for the thread-by-thread record. In short — **KEEP** 24 (signals cache:
+fresh walk paired −2.40 ms (−3.58 run 2) → hit ≈0, 31/31, with
 generation/expiry/dismissal invalidation verified through the shipped cache),
-28 (shared day index: −3.16 ms per read-pair warm (−3.14 run 2); index-build
-median 1.94 ms (1.99 run 2) over 31 samples; end-to-end including the build is
+28 (shared day index: −3.27 ms per read-pair warm (−4.08 run 2); index-build
+median 2.07 ms (2.42 run 2) over 31 samples; end-to-end including the build is
 faster from **1 read per generation**, break-even 1);
-**REJECT** caching 26 (XP walk 0.77 ms median at 3,485 records is the upper bound
-of any saving — this Node measurement does not justify cache/invalidation
-complexity, and browser/device benefit remains unverified under DP-04);
+**REJECT** caching 26 (XP walk 0.78 ms median at 3,485 records (0.82 run 2) is
+the upper bound of any saving — this Node measurement does not justify
+cache/invalidation complexity, and browser/device benefit remains unverified
+under DP-04);
 **ACCEPTED LIMIT/DEFER** 21 (on the real 106-paper archive, phase boundaries
-explicit: payload load ≈0.27 s (0.29 s run 2), question/key parsing ≈1.47 s
-(1.61 s), combined ≈1.76 s (1.85 s), pool build ≈0.6 ms, retained compose vs
-rebuild-per-composition paired penalty +0.78 ms in run 1 (+0.71 ms run 2; B
-faster 7/31 in both runs), full reparse lifecycle ≈2.00 s (1.93 s run 2) —
+explicit: payload load ≈0.27 s (0.28 s run 2), question/key parsing ≈1.64 s
+(1.66 s), combined ≈1.90 s (1.95 s), pool build ≈0.8 ms, retained compose vs
+rebuild-per-composition paired penalty +1.02 ms in run 1 (+1.22 ms run 2; B
+faster 8/31, 6/31), full reparse lifecycle ≈2.17 s (1.84 s run 2) —
 first-entry cost is parse-dominated, unchanged, and needs an owner
 design decision to reduce; no phase here is a browser cold-entry estimate).
 Row 25: the 2026-12-25 browser timings are
@@ -90,7 +92,8 @@ the offline Node counts.
 | `0410140…` (PR base = #121 head, before child commits; no `perf-p3-ab` suite existed) | 1,637 / 1,630 / 7 / 0 | Direct local run, 2026-12-26 (ledger §7) |
 | `9ff9ac1…` (child head after `51cfa0e` added the 8-test harness suite) | Readiness-env 1,645 / 1,640 / 5 / 0; direct local 1,645 / 1,638 / 7 / 0 | Hosted CI run `51908570502` on this SHA: 17/17 jobs (incl. browser shards + accessibility, hosted-only) |
 | `4ec489d…` (child head after the second remediation round; 10 harness tests) | Readiness-env 1,647 / 1,642 / 5 / 0; direct local 1,647 / 1,640 / 7 / 0 | Hosted CI run `51928263134` on this SHA: 17/17 jobs (incl. browser shards + accessibility, hosted-only) |
-| This round's final tree (11 harness tests; P3 report registered in the evidence manifest) | Readiness-env 1,648 / 1,643 / 5 / 0; direct local 1,648 / 1,641 / 7 / 0 | Python `unittest discover`: 589 tests OK (the readiness counter's Python row collects 594 declared/pass — a different collection, not a discrepancy to reconcile by hand). Hosted CI on the exact final head: run recorded in the PR #122 description |
+| `a8a6d57…` (child head after the third remediation round; 11 harness tests; P3 report registered in the evidence manifest) | Readiness-env 1,648 / 1,643 / 5 / 0; direct local 1,648 / 1,641 / 7 / 0 | Hosted CI run `51939465648` on this SHA: all 17 jobs pass on attempt 2 (firefox shard 5 hit its 9-minute job timeout on attempt 1 and passed on re-run — disclosed in the PR description) |
+| This round's final tree (manifest inputs completed to the full import closure; recalculation script + test committed) | Readiness-env 1,648 / 1,643 / 5 / 0; direct local 1,648 / 1,641 / 7 / 0 | Python `unittest discover`: 591 tests OK (the readiness counter's Python row collects 596 declared/pass — a different collection, not a discrepancy to reconcile by hand). Hosted CI on the exact final head: run recorded in the PR #122 description |
 
 Also performed on the final tree: `build_app.py --check`;
 `check_app_modules.mjs` (72 modules); `validate_module_graph.py`;
@@ -100,13 +103,13 @@ after the `tests/` change — generator re-run locally: 41/41 mutants killed);
 Python recalculation of the benchmark artifact from its raw samples (0 mismatches).
 
 **Not performed locally, stated explicitly:** the Playwright browser suites
-(`.cjs`, 15 shard jobs × 3 engines) and the accessibility gate — no
+(`.cjs`, 15 shard jobs — 5 shards × 3 engines) and the accessibility gate — no
 Chromium/Playwright in this sandbox; they run only in hosted CI (green on
 `9ff9ac1` in run `51908570502`; final-head run recorded in the PR description)
 and gate the verdicts below. Device measurements (Redmi 13C), D2 TWA
 build/install, D3 signing and user-machine install, D4 packaged update, clearance
 records — none exist; see release verdict. Ledger: §7 (base audit), §8 (first
-remediation round), §9 (this round).
+remediation round), §9 (second), §10 (third), §11 (this round).
 
 ## Verdicts (kept separate)
 
@@ -116,7 +119,7 @@ remediation round), §9 (this round).
   new benchmark script and docs.
 - **Parent PR #121 merge-readiness (#121 → `main`): NOT READY yet.** Gate 1 of the
   completion plan §7.1 is unmet: 5 threads remain unresolved on GitHub (dispositioned
-  in ledger §7/§8, awaiting owner resolution), and `reviewDecision` is empty (no
+  in ledger §7, figures updated through §8–§11, awaiting owner resolution), and `reviewDecision` is empty (no
   approving review). Once the owner resolves those threads with the dispositions
   above and hosted CI is green on the merged head, the parent gate can be re-evaluated.
   This child PR does not merge #121.
@@ -140,7 +143,9 @@ remediation round), §9 (this round).
 
 ## Rollback
 
-Child delta is additive (one script, one JSON evidence file, documentation). Roll
+Child delta is additive (benchmark + recalculation scripts, their tests, one JSON
+evidence file with manifest/workflow registrations, generated checklist entries,
+documentation). Roll
 back with `git revert` of the child commits, or close the child PR unmerged — no
 product behaviour, stored data or deployed bytes change either way. Parent #121 and
 historical records are untouched by the revert path.

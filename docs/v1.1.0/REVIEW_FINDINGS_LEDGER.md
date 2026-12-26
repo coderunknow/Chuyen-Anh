@@ -420,3 +420,30 @@ Live re-fetch at `4ec489d` (after hosted run `51928263134` completed 17/17 on th
 Repeatability (independent processes): overall max median movement 0.42 ms; per-item paired-median spreads ≤0.23 ms. This supersedes §9's 1.23/≤0.60 ms, which described the previous regeneration of the same schema.
 
 Verification for this round (exact trees; generated checklist is authoritative): `4ec489d` readiness-env 1,647/1,642/5/0, hosted run `51928263134` 17/17; this round's final tree readiness-env 1,648/1,643/5/0 and direct local 1,648/1,641/7/0, Python `unittest discover` 589 OK, mutation generator re-run 41/41 killed (artifact rebound for the `tests/` change), evidence manifest (now including the P3 report) and readiness counts pass in CI-parity env, independent Python recalculation of the regenerated v3 artifact from raw samples: 178 checks, 0 mismatches. Hosted CI on the exact final head is recorded in the PR #122 description. No product code changed; owner decisions unchanged.
+
+## 11. Fourth remediation round (2026-12-26, follow-up to `a8a6d57`)
+
+A full re-review of the `a8a6d57` head (no new GitHub threads; live re-fetch still 21 threads / 0 unresolved) found six defects in the evidence machinery itself — none in any measurement. Each was verified against the committed files/artifacts before fixing. This section supersedes §10's figures (the artifact was regenerated under the same v3 schema) and corrects §10's `JEeKw` row, which understated the declared inputs; §10 remains the true record for tree `a8a6d57`, including its hosted run `51939465648` (17/17 on attempt 2; firefox shard 5 hit its 9-minute timeout on attempt 1).
+
+| # | Finding → root cause (verified) | Fix | Evidence |
+|---|---|---|---|
+| 1 | P3 manifest entry declared only 9 of the harness's 11 direct `src/` imports (`study-signals.js`, `study-activity.js` missing) and none of 6 transitive ones (closure 19 files); §10/`JEeKw` reply claimed completeness ("nine modules") → import-closure walk | ARTIFACTS inputs completed to the **full imported closure** (generator + `ab-stats.mjs` + 17 `src/` files); the `JEeKw` reply comment was corrected to match | `MANIFEST.json` entry re-bound (19 inputs); `--check` green. No evidence was stale — the build binding already tripped on src changes; the declaration now matches the graph |
+| 2 | Artifact carried `firstComposeAfterPoolBuildMs` outside its own `phaseBoundaries` map (undocumented n=1 field) → artifact audit | Boundary added in the harness: single sample, retained raw, never a phase summary; field kept, now documented | Regenerated artifact `phaseBoundaries` includes it |
+| 3 | Harness header comment claimed a repeatability record unconditionally, unlike the corrected artifact `method` string → source read | Comment now states the `--runs >= 2` condition explicitly | `scripts/perf_p3_ab.mjs` header |
+| 4 | Independent recalculation ("178 checks, 0 mismatches") existed only as prose; no script in the repo → file listing | `scripts/recalc_p3_ab.py` committed (separate implementation: medians, repo p95, delta identity, parity/counts/orders, phase no-CI, distinct pids, method/repeatability contract) + `tests/test_perf_p3_recalc.py` incl. a tampered-artifact negative control | Committed script on the regenerated artifact: **229 checks, 0 mismatches**; tampered copy rejected |
+| 5 | Audit cross-references stale after §10 (§9 called "this round"; verdict pointer §7/§8) → read-back | Pointers updated to §7–§11 | Audit footer/verdicts |
+| 6 | Audit wording: "15 shard jobs × 3 engines" (actual: 15 total = 5×3) and rollback "one script, one JSON" understating the delta → read-back | Wording corrected | Audit W4/Rollback |
+
+**Current figures** (regenerated v3 artifact, 2 fresh processes × 31 pairs/item; paired = median(B−A); phases descriptive-only; regenerated on a settled sandbox — three earlier same-day regenerations on a freshly booted, noisy host were discarded as boot/load transients with repeatability up to 24.5 ms, and the settled regeneration is the one recorded here):
+
+| Row | Figure (run 1; run 2) | Disposition |
+|---|---|---|
+| 26 | Paired −0.78 ms (−0.82), 31/31; walk median 0.78 ms bounds any saving | **REJECT** caching (unchanged) |
+| 24 | Paired −2.40 ms (−3.58), 31/31; invalidation checks pass as in §8 | **KEEP** |
+| 28 | Warm paired −3.27 ms (−4.08), 31/31; build median 2.07 ms (2.42), n=31 descriptive; e2e incl. build: 1 read −1.17, 2 −4.44, 5 −13.92, 10 −31.21; **break-even 1** | **KEEP** |
+| 21 | Repeated composition: paired +1.02 ms (+1.22 run 2), B faster 8/31 (6/31). Phases (medians): payload load 265.96 ms (281.26, n=5), question/key parse 1,642.66 ms (1,655.15, n=5), combined 1,901.23 ms (1,950.07, n=3), pool-build 0.84 ms (0.76, n=31), full reparse lifecycle 2,168.42 ms (1,836.43, n=3). **No heap figure is published** | **ACCEPTED LIMIT / DEFER** (unchanged) |
+| 25 | Unchanged downgrade: historical/manual timings, KEEP on the focus fix only | **KEEP (focus fix)** |
+
+Repeatability (independent processes): overall max median movement 1.26 ms; per-item paired-median spreads ≤1.18 ms. This supersedes §10's 0.42/≤0.23 ms, which described the previous regeneration of the same schema on a quieter host.
+
+Verification for this round (exact trees; generated checklist is authoritative): `a8a6d57` readiness-env 1,648/1,643/5/0, hosted run `51939465648` 17/17 (attempt 2); this round's final tree readiness-env 1,648/1,643/5/0 and direct local 1,648/1,641/7/0, Python `unittest discover` 591 OK (589 + 2 recalculation tests; the counter's Python collection 596), mutation generator re-run 41/41 killed (artifact rebound for the `tests/` change), evidence manifest (P3 entry now bound to the full import closure) and readiness counts pass in CI-parity env, committed recalculation script 229 checks / 0 mismatches on the regenerated artifact. Hosted CI on the exact final head is recorded in the PR #122 description. No product code changed; owner decisions unchanged.

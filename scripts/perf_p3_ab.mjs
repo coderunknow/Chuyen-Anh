@@ -13,8 +13,10 @@
 // the artifact so the summaries can be recalculated independently. The measurement is
 // repeated (`--runs`, default 2), and each claimed run executes in a FRESH CHILD
 // PROCESS (the parent spawns this script with --worker; per-run pid is recorded), so
-// no module state, JIT tiering or heap carries between runs. The report carries a
-// cross-run repeatability record derived from those independent runs' records.
+// no module state, JIT tiering or heap carries between runs. With --runs >= 2 the
+// report carries a cross-run repeatability record derived from those independent
+// runs' records; a one-run report states repeatability is unavailable instead (see
+// repeatabilityMethodNote) — the method string always matches what the report holds.
 //
 // Phase timings (row 21 decomposition, row 28 index build) are single-arm small-sample
 // measurements, summarized DESCRIPTIVELY (median/mean/min/max over the retained raw
@@ -524,6 +526,7 @@ export function measureAll(samples = DEFAULT_SAMPLES) {
         questionKeyParseMs: 'parseExamQuestions + answer-key extraction over already-expanded records (excludes payload load; this is the scope of the former archiveParseMs field)',
         payloadAndQuestionKeyParseMs: 'payloadLoadMs work followed by questionKeyParseMs work, timed end-to-end per sample',
         poolBuildFromParsedMs: 'buildMockPools over already-parsed questions/keys',
+        firstComposeAfterPoolBuildMs: 'one composeMock call over freshly built pools, timed once per run (single sample, retained raw value; not a phase summary and never cited as one)',
         reparseLifecycleMs: 'payload load + question/key parse + pool build + one compose, per composition',
       },
       phaseStatistics: 'descriptive-only (n, medianMs, meanMs, minMs, maxMs over the retained samplesMs); no ci95Ms is published for phases. Confidence intervals appear only on the 31-pair A/B items.',
