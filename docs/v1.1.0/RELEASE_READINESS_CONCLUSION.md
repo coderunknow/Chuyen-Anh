@@ -38,3 +38,18 @@ Evidence is as of head `70f9355` on `arena/27fc588f-chuyen-anh` (hosted CI run `
 3. D4 packaged update path with SHA-256 verification and documented rollback.
 4. Clearance records for every distributed artifact.
 5. The owner's authorisation for any tag, release or deployment.
+
+## Addendum (2026-12-26, stacked child revalidation at `0410140`)
+
+The verdict above is unchanged: **NOT READY**. The stacked child PR re-ran the full
+offline suites on head `0410140244b327b0262907375b3dec260eaa1a5f` (Node 1,637 tests,
+0 failures; Python 589 tests OK; readiness counts and evidence manifest pass in the
+CI-parity environment) and recorded fresh paired A/B dispositions for the five P3
+threads (ledger §7). None of the §10.3 blockers moved: no device evidence exists
+(DP-04 waiver stands, is not a pass), the D2 build is still not produced, D3 still
+awaits owner acceptance/signing (DP-02), D4 is still partial, and no clearance
+record exists for any distributed artifact. Browser suites were not run in the
+sandbox; hosted CI on the child head is the gate. No tag, GitHub Release,
+deployment, merge or cloud write has been made. See
+`docs/v1.1.0/CHILD_PR121_COMPLETION_AUDIT.md` for the separate child / parent /
+release verdicts.
