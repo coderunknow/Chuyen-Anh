@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
 const script = path.join(root, 'scripts', 'perf_p3_ab.mjs');
-const { parseArgs, runPaired, computeRepeatability } = await import(pathToFileURL(script).href);
+const { parseArgs, runPaired, computeRepeatability, descriptiveStats } = await import(pathToFileURL(script).href);
 
 const medianOf = values => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -37,15 +37,31 @@ function runCli(args, env = {}) {
 // --- CLI parsing ---------------------------------------------------------------
 
 test('parseArgs defaults and explicit forms', () => {
-  assert.deepEqual(parseArgs([]), { out: null, samples: 31, runs: 2 });
+  assert.deepEqual(parseArgs([]), { out: null, samples: 31, runs: 2, worker: false });
   assert.deepEqual(
     parseArgs(['--out', 'x.json', '--samples', '3', '--runs', '1']),
-    { out: 'x.json', samples: 3, runs: 1 },
+    { out: 'x.json', samples: 3, runs: 1, worker: false },
   );
   assert.deepEqual(
     parseArgs(['--out=x.json', '--samples=5']),
-    { out: 'x.json', samples: 5, runs: 2 },
+    { out: 'x.json', samples: 5, runs: 2, worker: false },
   );
+  assert.deepEqual(
+    parseArgs(['--worker', '--samples', '3']),
+    { out: null, samples: 3, runs: 2, worker: true },
+    '--worker is the internal one-pass mode the parent spawns per run',
+  );
+  assert.throws(
+    () => parseArgs(['--worker', '--out', 'x.json']),
+    /cannot be combined with --out/,
+    'worker output goes to stdout for the parent to aggregate, never to a file',
+  );
+});
+
+test('descriptiveStats summaries carry no confidence interval (small-n phases stay descriptive)', () => {
+  const summary = descriptiveStats([30, 10, 20]);
+  assert.deepEqual(summary, { n: 3, medianMs: 20, meanMs: 20, minMs: 10, maxMs: 30 });
+  assert.ok(!('ci95Ms' in summary), 'no normal-approximation interval is published for phase timings');
 });
 
 test('parseArgs refuses a missing value, an option token as a value, and malformed values', () => {
@@ -120,7 +136,7 @@ test('computeRepeatability derives its bound from the run records it is given', 
 
 // --- End-to-end CLI ----------------------------------------------------------------
 
-test('the CLI writes a v2 report under a foreign host timezone, with recalculable paired statistics', { timeout: 240000 }, () => {
+test('the CLI writes a v3 report under a foreign host timezone, with recalculable paired statistics', { timeout: 240000 }, () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'p3ab-'));
   const out = path.join(dir, 'out.json');
   const child = runCli(['--samples', '3', '--runs', '1', '--out', out], { TZ: 'America/New_York' });
@@ -129,7 +145,9 @@ test('the CLI writes a v2 report under a foreign host timezone, with recalculabl
   assert.ok(existsSync(out), 'the requested artifact exists');
 
   const report = JSON.parse(readFileSync(out, 'utf8'));
-  assert.equal(report.schema, 'p3-ab-v2');
+  assert.equal(report.schema, 'p3-ab-v3');
+  assert.match(report.processIsolation, /fresh child Node process per run/, 'runs are process-isolated, not same-process batches');
+  assert.equal(typeof report.runs[0].environment.pid, 'number', 'the run records the worker pid that produced it');
   assert.equal(report.timezone.forced, 'Asia/Ho_Chi_Minh');
   assert.equal(report.timezone.offsetMinutesAtNow, 420, 'the pin overrode the host zone');
   assert.equal(report.runs.length, 1);
@@ -171,11 +189,25 @@ test('the CLI writes a v2 report under a foreign host timezone, with recalculabl
 
   const row28 = run.sections.row28Amortization;
   assert.equal(row28.indexBuildMs.n, 3, 'index build is a distribution, not one sample');
+  assert.ok(!('ci95Ms' in row28.indexBuildMs), 'phase timings are descriptive-only (no small-n interval)');
   assert.ok(Number.isInteger(row28.breakEvenReads) && row28.breakEvenReads >= 1, 'break-even reads reported');
 
   const row21 = run.sections.row21Decomposition;
   assert.ok(row21.papers >= 100, 'row 21 decomposition ran on the shipped archive');
-  assert.equal(row21.archiveParseMs.n, 3);
+  // Explicit phase boundaries: payload load is timed separately from question/key
+  // parsing, and neither is presented as a browser cold-entry estimate.
+  assert.equal(row21.payloadLoadMs.n, 5, 'payload load (read+extract+JSON+expand) is its own phase');
+  assert.equal(row21.questionKeyParseMs.n, 5, 'question/key parsing is named for what it excludes');
+  assert.equal(row21.payloadAndQuestionKeyParseMs.n, 3, 'combined load+parse measured end-to-end');
+  assert.equal(row21.reparseLifecycleMs.n, 3);
+  assert.ok(!('archiveParseMs' in row21), 'the old ambiguous archiveParseMs field is gone');
+  for (const field of ['payloadLoadMs', 'questionKeyParseMs', 'payloadAndQuestionKeyParseMs', 'poolBuildFromParsedMs', 'reparseLifecycleMs']) {
+    assert.ok(!('ci95Ms' in row21[field]), `${field} is descriptive-only (no small-n ci95)`);
+  }
+  assert.ok(
+    !Object.keys(row21).some(key => /heap/i.test(key)),
+    'no heap metric is published (an uncontrolled heapUsed delta is not a bound on retained data)',
+  );
 
   assert.match(report.notMeasuredInNode[0].reason, /not reproducible/, 'row 25 evidence is downgraded in the artifact itself');
 });
@@ -191,6 +223,20 @@ test('the CLI exits non-zero and writes nothing when --out has no value', { time
 
   const badSamples = runCli(['--samples', 'abc']);
   assert.equal(badSamples.status, 2);
+});
+
+test('each claimed run executes in a fresh child process (distinct pids, repeatability from independent runs)', { timeout: 420000 }, () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'p3ab-iso-'));
+  const out = path.join(dir, 'out.json');
+  const child = runCli(['--samples', '1', '--runs', '2', '--out', out]);
+  assert.equal(child.status, 0, child.stderr);
+  const report = JSON.parse(readFileSync(out, 'utf8'));
+  assert.equal(report.runs.length, 2);
+  const pids = report.runs.map(r => r.environment.pid);
+  assert.equal(new Set(pids).size, 2, `runs executed in distinct processes (pids ${pids.join(', ')})`);
+  assert.ok(report.repeatability, 'repeatability is derived from the independent runs');
+  assert.equal(report.repeatability.runs, 2);
+  assert.ok(report.repeatability.comparisons.length >= 8, 'repeatability covers the paired items');
 });
 
 test('the CLI exits non-zero when the artifact cannot be written', { timeout: 240000 }, () => {

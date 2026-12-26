@@ -11,8 +11,19 @@
 // are summarized from the paired deltas (B-A per pair) using the shared statistics in
 // scripts/ab-stats.mjs, and the raw per-arm samples and paired deltas are preserved in
 // the artifact so the summaries can be recalculated independently. The measurement is
-// repeated (`--runs`, default 2) and the report carries a cross-run repeatability
-// record derived from the per-run medians it contains.
+// repeated (`--runs`, default 2), and each claimed run executes in a FRESH CHILD
+// PROCESS (the parent spawns this script with --worker; per-run pid is recorded), so
+// no module state, JIT tiering or heap carries between runs. The report carries a
+// cross-run repeatability record derived from those independent runs' records.
+//
+// Phase timings (row 21 decomposition, row 28 index build) are single-arm small-sample
+// measurements, summarized DESCRIPTIVELY (median/mean/min/max over the retained raw
+// samples) with NO confidence interval: at n=2..5 a normal-approximation interval for
+// the median is not a credible 95% interval. Confidence intervals appear only on the
+// paired A/B items (default 31 pairs), computed by scripts/ab-stats.mjs. Retained
+// memory is NOT measured by this harness (an uncontrolled heapUsed delta is neither an
+// upper nor a lower bound on retained data); the earlier browser heap figure stays
+// historical ledger evidence.
 //
 // Determinism: the fixture PRNG is seeded, and the local calendar is pinned by forcing
 // TZ=Asia/Ho_Chi_Minh for this process (the app's day buckets use the local calendar, so
@@ -22,14 +33,16 @@
 // machine-dependent; the environment block is part of the evidence.
 //
 // Usage: node scripts/perf_p3_ab.mjs [--out <path>] [--samples <positive integer>] [--runs <positive integer>]
+// (--worker is internal: the parent spawns it per run; see buildReport.)
 // Exit codes: 0 = report produced (written to --out if given, else stdout), 1 = measurement
 // or write failure (nothing written), 2 = usage error.
 
 process.env.TZ = 'Asia/Ho_Chi_Minh';
 
+import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { calculateXp } from '../src/app/domain/timer-and-progress.js';
 import {
@@ -49,7 +62,7 @@ import { getExamProfile } from '../src/app/exam/profiles.js';
 import { expandExamPayload } from '../src/app/exam/archive.js';
 import { parseExamQuestions } from '../src/app/exam/answer-keys.js';
 import { extractExamAnswerKeys } from '../src/app/exam/rubric-grading.js';
-import { stats } from './ab-stats.mjs';
+import { stats, median } from './ab-stats.mjs';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 26, 10, 0, 0);
@@ -58,10 +71,14 @@ const FORCED_TIMEZONE = 'Asia/Ho_Chi_Minh';
 const FORCED_OFFSET_MINUTES = -420;
 const DEFAULT_SAMPLES = 31;
 const DEFAULT_RUNS = 2;
-// Archive parse samples are ~1s each on the shipped archive; a fixed small count keeps
-// the decomposition honest without making every invocation multi-minute.
-const PARSE_PHASE_SAMPLES = 3;
-const LIFECYCLE_PHASE_SAMPLES = 2;
+// Phase sample counts for the row-21 decomposition. Payload load is a few hundred ms
+// per sample; question/key parsing and the combined/reparse lifecycles are ~1s+ each,
+// so counts stay small — which is exactly why phase summaries are descriptive-only
+// (no confidence intervals) and kept separate from the 31-pair A/B evidence.
+const PAYLOAD_PHASE_SAMPLES = 5;
+const PARSE_PHASE_SAMPLES = 5;
+const LOAD_PARSE_PHASE_SAMPLES = 3;
+const LIFECYCLE_PHASE_SAMPLES = 3;
 const USAGE = 'Usage: node scripts/perf_p3_ab.mjs [--out <path>] [--samples <positive integer>] [--runs <positive integer>]';
 
 /** Usage error: the CLI was invoked in a way that cannot produce the artifact asked for. */
@@ -88,7 +105,7 @@ function positiveInt(flag, raw) {
  * (exit 2), never a silent success with no artifact.
  */
 export function parseArgs(argv) {
-  const options = { out: null, samples: DEFAULT_SAMPLES, runs: DEFAULT_RUNS };
+  const options = { out: null, samples: DEFAULT_SAMPLES, runs: DEFAULT_RUNS, worker: false };
   const takesValue = token => token !== undefined && !token.startsWith('-');
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
@@ -96,6 +113,7 @@ export function parseArgs(argv) {
       ? [token.slice(0, token.indexOf('=')), token.slice(token.indexOf('=') + 1)]
       : [token, undefined];
     if (flag === '--help' || flag === '-h') return { ...options, help: true };
+    if (flag === '--worker') { options.worker = true; continue; }
     if (flag === '--out' || flag === '--samples' || flag === '--runs') {
       let value = inline;
       if (value === undefined) {
@@ -112,6 +130,9 @@ export function parseArgs(argv) {
     }
     if (token.startsWith('-')) throw new UsageError(`unknown option "${token}". ${USAGE}`);
     throw new UsageError(`unexpected argument "${token}". ${USAGE}`);
+  }
+  if (options.worker && options.out) {
+    throw new UsageError('--worker is internal (one measurement pass printed to stdout) and cannot be combined with --out.');
   }
   return options;
 }
@@ -189,6 +210,26 @@ export function runPaired({ name, a, b, parity, samples = DEFAULT_SAMPLES, warmu
   };
 }
 
+/**
+ * Descriptive summary for small single-arm phase samples: median/mean/min/max only.
+ * Deliberately NO confidence interval — at these sample counts the normal
+ * approximation behind stats().ci95Ms is not a credible 95% interval, so publishing
+ * one would overstate what the phase samples establish. Paired A/B items (31 pairs)
+ * keep the interval-bearing summary from ab-stats.mjs; phases do not.
+ */
+export function descriptiveStats(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const round = value => Math.round(value * 100) / 100;
+  const mean = sorted.reduce((sum, value) => sum + value, 0) / sorted.length;
+  return {
+    n: sorted.length,
+    medianMs: round(median(sorted)),
+    meanMs: round(mean),
+    minMs: round(sorted[0]),
+    maxMs: round(sorted[sorted.length - 1]),
+  };
+}
+
 /** Time one function `count` times (no warm-up: the first sample is kept as firstMs). */
 function samplePhase(fn, count) {
   const samples = [];
@@ -198,7 +239,7 @@ function samplePhase(fn, count) {
     samples.push(ms);
     last = result;
   }
-  return { summary: stats(samples), firstMs: samples[0], samplesMs: samples, last };
+  return { summary: descriptiveStats(samples), firstMs: samples[0], samplesMs: samples, last };
 }
 
 /**
@@ -412,20 +453,29 @@ export function measureAll(samples = DEFAULT_SAMPLES) {
 
   // --- Row 21: mock pools, on the real shipped archive -------------------------
   // Repeated-composition microbenchmark (paired, below) PLUS a phase decomposition
-  // that separates archive parsing, pool building, retained composition and the
-  // reparse-per-composition lifecycle. The paired item's scope is repeated
-  // composition only; it does not measure browser cold entry.
+  // with explicit boundaries: payload load (readFile + extract + JSON.parse +
+  // expandExamPayload), question/key parsing over already-expanded records, their
+  // combination, pool building, retained composition, and the full
+  // reparse-per-composition lifecycle (payload load + parse + pool build + compose).
+  // The paired item's scope is repeated composition only; it does not measure
+  // browser cold entry. Phase summaries are descriptive-only (see descriptiveStats).
   {
-    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    const match = html.match(/<script id="exam-data" type="application\/json">([\s\S]*?)<\/script>/i);
-    if (!match) throw new Error('21-mock-pool-retention: index.html carries no exam-data payload');
-    const records = expandExamPayload(JSON.parse(match[1]));
+    const indexPath = new URL('../index.html', import.meta.url);
+    const loadPayload = () => {
+      const html = readFileSync(indexPath, 'utf8');
+      const match = html.match(/<script id="exam-data" type="application\/json">([\s\S]*?)<\/script>/i);
+      if (!match) throw new Error('21-mock-pool-retention: index.html carries no exam-data payload');
+      return expandExamPayload(JSON.parse(match[1]));
+    };
+    // Seed records for the retained pools; every timed phase below loads or parses
+    // on its own so its boundary is the one named in phaseBoundaries.
+    const records = loadPayload();
     const profile = getExamProfile('chuyen-anh-grade10');
 
-    const parseAll = () => {
+    const parseAllFrom = recs => {
       const questions = new Map();
       const keys = new Map();
-      for (const record of records) {
+      for (const record of recs) {
         const parsed = parseExamQuestions(record.markdown, record.id);
         questions.set(record.id, parsed);
         const usable = Array.isArray(record.answerKey)
@@ -435,6 +485,7 @@ export function measureAll(samples = DEFAULT_SAMPLES) {
       }
       return { questions, keys };
     };
+    const parseAll = () => parseAllFrom(records);
     const poolsFrom = parsed => buildMockPools({
       records,
       questionsFor: record => parsed.questions.get(record.id),
@@ -444,11 +495,11 @@ export function measureAll(samples = DEFAULT_SAMPLES) {
       mode: 'random-across-papers', seed: 42, profile, params: { count: 20 }, pools,
     });
 
-    const heapBeforeParse = process.memoryUsage().heapUsed;
+    const payloadPhase = samplePhase(loadPayload, PAYLOAD_PHASE_SAMPLES);
     const parsePhase = samplePhase(parseAll, PARSE_PHASE_SAMPLES);
+    const loadParsePhase = samplePhase(() => parseAllFrom(loadPayload()), LOAD_PARSE_PHASE_SAMPLES);
     const retainedParsed = parsePhase.last;
     const retainedPools = poolsFrom(retainedParsed);
-    const heapAfterPools = process.memoryUsage().heapUsed;
     const firstCompose = timed(() => compose(retainedPools), () => performance.now());
 
     const repeated = runPaired({
@@ -461,19 +512,36 @@ export function measureAll(samples = DEFAULT_SAMPLES) {
     results.push(repeated);
 
     const poolBuildPhase = samplePhase(() => poolsFrom(retainedParsed), samples);
-    const lifecyclePhase = samplePhase(() => compose(poolsFrom(parseAll())), LIFECYCLE_PHASE_SAMPLES);
+    const lifecyclePhase = samplePhase(
+      () => compose(poolsFrom(parseAllFrom(loadPayload()))),
+      LIFECYCLE_PHASE_SAMPLES,
+    );
 
     sections.row21Decomposition = {
-      scope: 'Paired item measures repeated composition from pre-parsed pools only (retained pools vs rebuild-per-composition). The phase fields below separate archive parsing, pool building, first retained composition and the reparse-per-composition lifecycle on the shipped archive in Node. Browser cold mock-screen entry and retained heap in a browser are not reproduced here; the earlier browser figures (2.3-2.6s first entry, 16.55MB retained) are historical ledger evidence, not conclusions of this harness.',
+      scope: 'Paired item measures repeated composition from pre-parsed pools only (retained pools vs rebuild-per-composition). Phase fields below are descriptive-only summaries (median/mean/min/max over small samples; no confidence intervals) with the boundaries named in phaseBoundaries. Retained memory is NOT measured by this harness: an uncontrolled heapUsed delta is neither an upper nor a lower bound on retained data (discarded parse results may or may not have been collected between snapshots), so no heap figure is published. Browser cold mock-screen entry and browser retained heap are not reproduced here; the earlier browser figures (2.3-2.6s first entry, 16.55MB retained) are historical ledger evidence, not conclusions of this harness, and no phase below is a browser cold-entry estimate.',
+      phaseBoundaries: {
+        payloadLoadMs: 'readFileSync(index.html) + extract the exam-data script block + JSON.parse + expandExamPayload',
+        questionKeyParseMs: 'parseExamQuestions + answer-key extraction over already-expanded records (excludes payload load; this is the scope of the former archiveParseMs field)',
+        payloadAndQuestionKeyParseMs: 'payloadLoadMs work followed by questionKeyParseMs work, timed end-to-end per sample',
+        poolBuildFromParsedMs: 'buildMockPools over already-parsed questions/keys',
+        reparseLifecycleMs: 'payload load + question/key parse + pool build + one compose, per composition',
+      },
+      phaseStatistics: 'descriptive-only (n, medianMs, meanMs, minMs, maxMs over the retained samplesMs); no ci95Ms is published for phases. Confidence intervals appear only on the 31-pair A/B items.',
       papers: records.length,
-      archiveParseMs: parsePhase.summary,
-      archiveParseFirstMs: parsePhase.firstMs,
+      payloadLoadMs: payloadPhase.summary,
+      payloadLoadFirstMs: payloadPhase.firstMs,
+      payloadLoadSamplesMs: payloadPhase.samplesMs,
+      questionKeyParseMs: parsePhase.summary,
+      questionKeyParseFirstMs: parsePhase.firstMs,
+      questionKeyParseSamplesMs: parsePhase.samplesMs,
+      payloadAndQuestionKeyParseMs: loadParsePhase.summary,
+      payloadAndQuestionKeyParseFirstMs: loadParsePhase.firstMs,
+      payloadAndQuestionKeyParseSamplesMs: loadParsePhase.samplesMs,
       poolBuildFromParsedMs: poolBuildPhase.summary,
       firstComposeAfterPoolBuildMs: firstCompose.ms,
-      retainedHeapDeltaMbApprox: (heapAfterPools - heapBeforeParse) / 1048576,
-      heapNote: 'heapUsed delta without a forced GC, measured after several parse samples whose discarded results may not have been collected yet; an upper-bound approximation, not a retained-heap measurement.',
       repeatedCompositionItem: repeated.item,
       reparseLifecycleMs: lifecyclePhase.summary,
+      reparseLifecycleSamplesMs: lifecyclePhase.samplesMs,
     };
   }
 
@@ -486,26 +554,60 @@ function environmentBlock() {
     platform: process.platform,
     arch: process.arch,
     cpus: cpus().length,
+    pid: process.pid,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     timezoneOffsetMinutesAtNow: -new Date(NOW).getTimezoneOffset(),
   };
 }
 
+/** One measurement pass in THIS process (the --worker path). */
+function measureOnce(samples) {
+  const measured = measureAll(samples);
+  return {
+    generatedAt: new Date().toISOString(),
+    environment: environmentBlock(),
+    results: measured.results,
+    checks: measured.checks,
+    sections: measured.sections,
+  };
+}
+
+/**
+ * One claimed run = one fresh child process (`--worker`). The parent spawns this
+ * script, parses the worker's stdout JSON, and records the child's pid (in its
+ * environment block) so process isolation is auditable from the artifact itself.
+ * A worker that exits non-zero or emits unparseable output fails the whole report.
+ */
+function spawnRun(samples, runIndex) {
+  const scriptPath = fileURLToPath(import.meta.url);
+  const child = spawnSync(
+    process.execPath,
+    [scriptPath, '--worker', '--samples', String(samples)],
+    { encoding: 'utf8', timeout: 900000, maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (child.error) {
+    throw new Error(`run ${runIndex}: failed to spawn worker process: ${child.error.message}`);
+  }
+  if (child.status !== 0) {
+    throw new Error(`run ${runIndex}: worker exited ${child.status}: ${String(child.stderr || '').slice(0, 500)}`);
+  }
+  let record;
+  try {
+    record = JSON.parse(child.stdout);
+  } catch {
+    throw new Error(`run ${runIndex}: worker stdout was not valid JSON: ${String(child.stdout || '').slice(0, 200)}`);
+  }
+  return { run: runIndex, ...record };
+}
+
 function buildReport(samples, runs) {
   const runRecords = [];
   for (let r = 1; r <= runs; r += 1) {
-    const measured = measureAll(samples);
-    runRecords.push({
-      run: r,
-      generatedAt: new Date().toISOString(),
-      environment: environmentBlock(),
-      results: measured.results,
-      checks: measured.checks,
-      sections: measured.sections,
-    });
+    runRecords.push(spawnRun(samples, r));
   }
   return {
-    schema: 'p3-ab-v2',
+    schema: 'p3-ab-v3',
+    processIsolation: 'fresh child Node process per run (parent spawns this script with --worker; per-run pid recorded in each run environment block)',
     generatedAt: new Date().toISOString(),
     timezone: {
       forced: FORCED_TIMEZONE,
@@ -518,7 +620,7 @@ function buildReport(samples, runs) {
       dayKeyRule: 'local calendar date of (NOW - 1 day) under the forced timezone',
       nowIso: new Date(NOW).toISOString(),
     },
-    method: 'Paired samples with alternating order; parity verified on every pair; effects summarized from paired deltas via scripts/ab-stats.mjs; raw samples and deltas retained for independent recalculation; measureAll repeated --runs times with a cross-run repeatability record.',
+    method: 'Paired samples with alternating order; parity verified on every pair; effects summarized from paired deltas via scripts/ab-stats.mjs; raw samples and deltas retained for independent recalculation; each of the --runs runs executed in a fresh child process (--worker; pid recorded per run) with a cross-run repeatability record derived from those independent runs. Phase timings are descriptive-only (no confidence intervals); retained memory is not measured by this harness.',
     runs: runRecords,
     repeatability: computeRepeatability(runRecords),
     notMeasuredInNode: [
@@ -538,6 +640,8 @@ if (isMain) {
     const options = parseArgs(process.argv.slice(2));
     if (options.help) {
       console.log(USAGE);
+    } else if (options.worker) {
+      console.log(JSON.stringify(measureOnce(options.samples)));
     } else {
       const report = buildReport(options.samples, options.runs);
       if (options.out) {
