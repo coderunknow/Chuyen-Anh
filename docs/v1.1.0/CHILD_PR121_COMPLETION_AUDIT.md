@@ -26,10 +26,14 @@ Release, deployment or cloud write was made.
   4 GB waivers, DP-39 A2.3/A2.4 deferral, OWNER-1…6) were reassessed and are
   **unchanged**. No decision was modified by this PR.
 
-## W2 — remediation, result
+## W2 — remediation, result (scope: inherited product/runtime findings only)
 
-No open P0–P2 defect was found on this head, so no product-code remediation was
-required and none was made. SEC-01, injection surfaces and the `sec01-*` suites pass
+No open P0–P2 **inherited product/runtime** finding was reproduced in T-01–T-08 or
+SEC-01, so no product-code remediation was required and none was made. This
+conclusion covers the inherited product/runtime code only. The benchmark harness
+added by this child PR itself had open P2 findings during review (ledger §8;
+follow-up round in §9), tracked there — this paragraph neither covers them nor
+declares the child diff free of them. SEC-01, injection surfaces and the `sec01-*` suites pass
 in the full Node run; workflow permissions were audited (all default
 `contents: read`, escalations justified — ledger §7); persistent-data compatibility
 is covered by the migration/import suites in the same run.
@@ -37,23 +41,30 @@ is covered by the migration/import suites in the same run.
 ## W3 — performance A/B, dispositions
 
 Fresh paired A/B (`scripts/perf_p3_ab.mjs`, artifact
-`docs/perf/P3_AB_2026-12-26.json`: 2 independent runs × 31 pairs/item, alternating
-order, parity verified on every pair, effects from paired deltas with raw samples
-retained and independently recalculated — 0 mismatches). Cross-run repeatability
-is recorded in the artifact itself: max median movement 1.85 ms (the 10-read
-scenario's −24 ms paired median); the four original items moved ≤0.32 ms. See
-ledger §8 for the thread-by-thread record. In short — **KEEP** 24 (signals cache:
-walk 1.79 ms → hit ≈0, 31/31, with generation/expiry/dismissal invalidation
-verified through the shipped cache), 28 (shared day index: −2.69 ms per read-pair
-warm; 1.70 ms median build; end-to-end including the build is faster from **1 read
-per generation**, break-even 1); **REJECT** caching 26 (XP walk 0.67 ms median at
-3,485 records is the upper bound of any saving — this Node measurement does not
-justify cache/invalidation complexity, and browser/device benefit remains
-unverified under DP-04); **ACCEPTED LIMIT/DEFER** 21 (on the real 106-paper
-archive: parse ≈1.12 s, pool build ≈0.6 ms, retained compose 3.31 ms median vs a
-+0.56 ms paired penalty for rebuilding pools per composition; reparse-per-
-composition ≈1.10 s — first-entry cost is parse-dominated, unchanged, and needs
-an owner design decision to reduce). Row 25: the 2026-12-25 browser timings are
+`docs/perf/P3_AB_2026-12-26.json` schema v3: 2 runs × 31 pairs/item, each run in a
+**fresh child process** — pids recorded per run in the artifact, so no JIT/heap
+state carries between runs — alternating order, parity verified on every pair,
+effects from paired deltas with raw samples retained and independently
+recalculated — 0 mismatches). Cross-run repeatability is recorded in the artifact
+itself: max median movement 1.23 ms across all arms/items; paired-median spreads
+≤0.60 ms. (The §8 artifact's 1.85 ms figure came from same-process batches and is
+superseded.) Phase timings are descriptive-only (no confidence intervals at small
+n), and no heap/retained-memory figure is published by this harness. See ledger
+§8/§9 for the thread-by-thread record. In short — **KEEP** 24 (signals cache:
+walk 2.11 ms paired → hit ≈0, 31/31, with generation/expiry/dismissal
+invalidation verified through the shipped cache), 28 (shared day index: −3.23 ms
+per read-pair warm; index-build median 2.00 ms over 31 samples; end-to-end
+including the build is faster from **1 read per generation**, break-even 1);
+**REJECT** caching 26 (XP walk 0.78 ms median at 3,485 records is the upper bound
+of any saving — this Node measurement does not justify cache/invalidation
+complexity, and browser/device benefit remains unverified under DP-04);
+**ACCEPTED LIMIT/DEFER** 21 (on the real 106-paper archive, phase boundaries
+explicit: payload load ≈0.29 s, question/key parsing ≈1.69 s, combined ≈1.94 s,
+pool build ≈0.6 ms, retained compose vs rebuild-per-composition paired penalty
++1.31 ms in run 1 (+0.79 ms run 2; B faster 6/31, 9/31), full reparse lifecycle
+≈1.89 s — first-entry cost is parse-dominated, unchanged, and needs an owner
+design decision to reduce; no phase here is a browser cold-entry estimate).
+Row 25: the 2026-12-25 browser timings are
 **downgraded to historical/manual evidence** (harness not committed, not
 reproducible from this repository); the KEEP rests on the reproduced focus-loss
 fix pinned by `tests/insights-view.test.mjs`, and no row-25 performance claim is
@@ -61,18 +72,36 @@ made.
 
 ## W4 — verification performed on final child head
 
-Performed locally 2026-12-26 (results in ledger §7): Node suite 1,637 tests
-(1,630 pass, 7 env-skipped, 0 fail); Python suite 589 tests OK (venv, both
-requirements files); `build_app.py --check`; `check_app_modules.mjs` (72 modules);
-`validate_module_graph.py`; `evidence_manifest.py --check` (0 failures);
-`readiness_counts.py --check` in CI-parity env (pass).
+Counts below are tied to the exact tree measured; the generated block in
+`audit/v100/FINAL_READINESS_CHECKLIST.md` (regenerated by
+`scripts/readiness_counts.py --write`) is the single authoritative count source —
+prose figures must match it and are never a substitute for it. Local direct runs
+(sandbox, optional deps absent) and readiness-environment runs (CI-parity:
+venv requirements + `yaml` on `NODE_PATH`) legitimately differ in skip counts;
+hosted browser/accessibility results are separate CI jobs and are **not** part of
+the offline Node counts.
 
-**Not performed here, stated explicitly:** the Playwright browser suites (`.cjs`,
-15 shard jobs × 3 engines) — no Chromium/Playwright in this sandbox; they run in
-hosted CI on the child head and gate the verdicts below. Full mutation campaign
-beyond the harness-control suites included in the Node run. Device measurements
-(Redmi 13C), D2 TWA build/install, D3 signing and user-machine install, D4 packaged
-update, clearance records — none exist; see release verdict.
+| Snapshot (exact tree) | Node declared / pass / skipped / fail | Context |
+|---|---|---|
+| `0410140…` (PR base = #121 head, before child commits; no `perf-p3-ab` suite existed) | 1,637 / 1,630 / 7 / 0 | Direct local run, 2026-12-26 (ledger §7) |
+| `9ff9ac1…` (child head after `51cfa0e` added the 8-test harness suite) | Readiness-env 1,645 / 1,640 / 5 / 0; direct local 1,645 / 1,638 / 7 / 0 | Hosted CI run `51908570502` on this SHA: 17/17 jobs (incl. browser shards + accessibility, hosted-only) |
+| This remediation round's final tree (10 harness tests) | Readiness-env 1,647 / 1,642 / 5 / 0; direct local 1,647 / 1,640 / 7 / 0 | Python `unittest discover`: 589 tests OK (the readiness counter's Python row collects 594 declared/pass — a different collection, not a discrepancy to reconcile by hand). Hosted CI on the exact final head: run recorded in the PR #122 description |
+
+Also performed on the final tree: `build_app.py --check`;
+`check_app_modules.mjs` (72 modules); `validate_module_graph.py`;
+`evidence_manifest.py --write` + `--check` (0 failures; mutation artifact rebound
+after the `tests/` change — generator re-run locally: 41/41 mutants killed);
+`readiness_counts.py --write` + `--check` in CI-parity env (pass); independent
+Python recalculation of the benchmark artifact from its raw samples (0 mismatches).
+
+**Not performed locally, stated explicitly:** the Playwright browser suites
+(`.cjs`, 15 shard jobs × 3 engines) and the accessibility gate — no
+Chromium/Playwright in this sandbox; they run only in hosted CI (green on
+`9ff9ac1` in run `51908570502`; final-head run recorded in the PR description)
+and gate the verdicts below. Device measurements (Redmi 13C), D2 TWA
+build/install, D3 signing and user-machine install, D4 packaged update, clearance
+records — none exist; see release verdict. Ledger: §7 (base audit), §8 (first
+remediation round), §9 (this round).
 
 ## Verdicts (kept separate)
 
@@ -82,7 +111,7 @@ update, clearance records — none exist; see release verdict.
   new benchmark script and docs.
 - **Parent PR #121 merge-readiness (#121 → `main`): NOT READY yet.** Gate 1 of the
   completion plan §7.1 is unmet: 5 threads remain unresolved on GitHub (dispositioned
-  in ledger §7, awaiting owner resolution), and `reviewDecision` is empty (no
+  in ledger §7/§8, awaiting owner resolution), and `reviewDecision` is empty (no
   approving review). Once the owner resolves those threads with the dispositions
   above and hosted CI is green on the merged head, the parent gate can be re-evaluated.
   This child PR does not merge #121.
