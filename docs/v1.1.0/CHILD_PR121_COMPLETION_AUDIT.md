@@ -4,8 +4,9 @@ Scope: one stacked child PR from the exact live head of PR #121
 (`0410140244b327b0262907375b3dec260eaa1a5f`, revalidated with `git ls-remote` and
 `gh pr view 121`) toward parent merge-readiness and v1.1.0 release-readiness.
 Strict feature freeze held: **the child PR changes no product code.** Its delta is
-reproducible P3 benchmark evidence (`scripts/perf_p3_ab.mjs`,
-`docs/perf/P3_AB_2026-12-26.json`) and documentation reconciliation. PR #120 was not
+reproducible P3 benchmark evidence (`scripts/perf_p3_ab.mjs` with regression tests
+in `tests/perf-p3-ab.test.mjs`, artifact `docs/perf/P3_AB_2026-12-26.json`) and
+documentation reconciliation. PR #120 was not
 touched; PR #121 stays open and is not merged anywhere by this work; no tag, GitHub
 Release, deployment or cloud write was made.
 
@@ -35,14 +36,28 @@ is covered by the migration/import suites in the same run.
 
 ## W3 — performance A/B, dispositions
 
-Fresh paired A/B (31 pairs/item, alternating order, parity asserted; two runs
-agreed within 0.2 ms): see ledger §7 for the table. In short — **KEEP** 24 (signals
-cache), 28 (shared day index), 25 (Insights partial redraw, browser evidence of
-record); **REJECT** caching 26 (XP walk 0.79 ms median at 3,485 records: the saving
-is below browser detection); **ACCEPTED LIMIT/DEFER** 21 (retained mock pools beat
-rebuild-per-composition; first-entry cost is parse-dominated and needs an owner
-design decision to reduce). Row 25 was not re-measured in Node (DOM-bound); its
-2026-12-25 browser harness is still uncommitted, which remains an evidence gap.
+Fresh paired A/B (`scripts/perf_p3_ab.mjs`, artifact
+`docs/perf/P3_AB_2026-12-26.json`: 2 independent runs × 31 pairs/item, alternating
+order, parity verified on every pair, effects from paired deltas with raw samples
+retained and independently recalculated — 0 mismatches). Cross-run repeatability
+is recorded in the artifact itself: max median movement 1.85 ms (the 10-read
+scenario's −24 ms paired median); the four original items moved ≤0.32 ms. See
+ledger §8 for the thread-by-thread record. In short — **KEEP** 24 (signals cache:
+walk 1.79 ms → hit ≈0, 31/31, with generation/expiry/dismissal invalidation
+verified through the shipped cache), 28 (shared day index: −2.69 ms per read-pair
+warm; 1.70 ms median build; end-to-end including the build is faster from **1 read
+per generation**, break-even 1); **REJECT** caching 26 (XP walk 0.67 ms median at
+3,485 records is the upper bound of any saving — this Node measurement does not
+justify cache/invalidation complexity, and browser/device benefit remains
+unverified under DP-04); **ACCEPTED LIMIT/DEFER** 21 (on the real 106-paper
+archive: parse ≈1.12 s, pool build ≈0.6 ms, retained compose 3.31 ms median vs a
++0.56 ms paired penalty for rebuilding pools per composition; reparse-per-
+composition ≈1.10 s — first-entry cost is parse-dominated, unchanged, and needs
+an owner design decision to reduce). Row 25: the 2026-12-25 browser timings are
+**downgraded to historical/manual evidence** (harness not committed, not
+reproducible from this repository); the KEEP rests on the reproduced focus-loss
+fix pinned by `tests/insights-view.test.mjs`, and no row-25 performance claim is
+made.
 
 ## W4 — verification performed on final child head
 

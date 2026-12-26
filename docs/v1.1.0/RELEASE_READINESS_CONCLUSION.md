@@ -42,10 +42,11 @@ Evidence is as of head `70f9355` on `arena/27fc588f-chuyen-anh` (hosted CI run `
 ## Addendum (2026-12-26, stacked child revalidation at `0410140`)
 
 The verdict above is unchanged: **NOT READY**. The stacked child PR re-ran the full
-offline suites on head `0410140244b327b0262907375b3dec260eaa1a5f` (Node 1,637 tests,
+offline suites on head `0410140244b327b0262907375b3dec260eaa1a5f` (Node 1,645 tests,
 0 failures; Python 589 tests OK; readiness counts and evidence manifest pass in the
-CI-parity environment) and recorded fresh paired A/B dispositions for the five P3
-threads (ledger §7). None of the §10.3 blockers moved: no device evidence exists
+CI-parity environment), recorded fresh paired A/B dispositions for the five P3
+threads, and remediated the twelve review threads raised against that benchmark
+evidence (ledger §8, which supersedes §7's figures where they differ). None of the §10.3 blockers moved: no device evidence exists
 (DP-04 waiver stands, is not a pass), the D2 build is still not produced, D3 still
 awaits owner acceptance/signing (DP-02), D4 is still partial, and no clearance
 record exists for any distributed artifact. Browser suites were not run in the
